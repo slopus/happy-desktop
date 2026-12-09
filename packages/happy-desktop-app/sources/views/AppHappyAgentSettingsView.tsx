@@ -139,6 +139,7 @@ import {
     type HappyAgentProviderAddDialogProps,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
+    HappyAgentBrowserSettings,
     HappyAgentDangerSettings,
     HappyAgentMembersSettings,
     type HappyAgentTeamChoiceRow,
@@ -203,6 +204,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
     { icon: "mobile", id: "mobile-access", label: "Mobile access", tone: "green" },
     { icon: "call", id: "voice", label: "Voice", tone: "orange" },
+    // The person's own browser profile, where web links opened from Happy
+    // load; offered only by a host that keeps one.
+    { icon: "globe", id: "browser", label: "Browser", tone: "teal" },
     // Who is on a Happy Cloud server and the teams they are in, above what
     // its agents do; offered only there.
     { group: "Server", icon: "users", id: "members", label: "Members", tone: "orange" },
@@ -504,6 +508,7 @@ export interface AppHappyAgentProfilerStore {
 const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     experimental: "Features still being built",
     voice: "Voice calls, controller and prompt",
+    browser: "Your own browser profile for links opened from Happy",
     debug: "Live state, debuggers and renderer profiles",
     general: "Appearance, behavior and new-session defaults",
     sharing: "Which of other people’s tasks, docs, lists and calendars come to you",
@@ -582,6 +587,11 @@ export interface AppHappyAgentSettingsViewProps {
     appearance: AppearanceStore;
     /** Opens a page in the person's own browser, such as a provider's sign-in page. */
     externalLinkOpen?: (url: string) => void;
+    /**
+     * Forgets every cookie, sign-in and stored page of the person's own
+     * browser profile. Absent where the host keeps none, which drops Browser.
+     */
+    browserDataClear?: () => Promise<void>;
     /** Present only in the cloud web app. */
     cloudWebSession?: AppCloudWebSession;
     /** The renderer and native app versions every server shares; absent outside the desktop shell. */
@@ -796,7 +806,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
-        !(props.section === "system-monitor" && !systemMonitorShown)
+        !(props.section === "system-monitor" && !systemMonitorShown) &&
+        !(props.section === "browser" && props.browserDataClear === undefined)
             ? props.section
             : HAPPY_AGENT_SETTINGS_DEFAULT_CATEGORY;
     const stateOpen = section === "debug";
@@ -818,6 +829,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
+            (category.id !== "browser" || props.browserDataClear !== undefined) &&
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
@@ -1621,6 +1633,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         />
                     )}
                 </>
+            ) : section === "browser" && props.browserDataClear ? (
+                <HappyAgentBrowserSettings onDataClear={props.browserDataClear} />
             ) : section === "file-tiers" ? (
                 fileTierSettings(changeTiers, changeTiersStore, unavailable)
             ) : section === "instructions" ? (

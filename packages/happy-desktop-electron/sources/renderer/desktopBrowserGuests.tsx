@@ -118,6 +118,7 @@ export class DesktopBrowserGuests {
             } else if (
                 entry.props.target?.artifactId === undefined &&
                 entry.props.target &&
+                !entry.props.target.local &&
                 entry.props.target.networkId !== tab.networkId
             ) {
                 entry.props = {

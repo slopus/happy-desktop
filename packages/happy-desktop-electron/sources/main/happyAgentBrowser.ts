@@ -38,6 +38,14 @@ export class HappyAgentBrowser {
      * inline page's is kept only in memory and is its own: no `persist:` prefix,
      * and the page's name is part of its identity.
      */
+    /**
+     * The person's own profile: kept on disk, loaded directly from this
+     * computer, and tied to no network, task or agent. Web links opened from
+     * Happy itself, such as one clicked in a message, open here, so a site
+     * signed in to once stays signed in on every later visit.
+     */
+    static readonly localPartition = "persist:happy-browser-local";
+
     static partition(network: DesktopBrowserNetwork, direct = false): string {
         // A live artifact's profile is the artifact's: its network is fixed when
         // the artifact is made, so the artifact alone names it.
@@ -80,23 +88,7 @@ export class HappyAgentBrowser {
         if (direct) {
             if (network.connectionId !== null || network.artifactId !== undefined)
                 throw new Error("Only this computer's own network is reached directly.");
-            const browser = new HappyAgentBrowser(session, undefined, false);
-            try {
-                browser.requestGuardInstall();
-                await session.setProxy({ mode: "direct" });
-                await session.closeAllConnections();
-                const routes = await Promise.all(
-                    ["http://localhost:3000/", "https://example.com/"].map((address) =>
-                        session.resolveProxy(address),
-                    ),
-                );
-                if (routes.some((resolved) => resolved !== "DIRECT"))
-                    throw new Error("Chromium could not establish the workspace browser route.");
-                return browser;
-            } catch (error) {
-                browser.close();
-                throw error;
-            }
+            return await HappyAgentBrowser.directCreate(session);
         }
         const cloud = runtime.browserNetworkCloud(network.connectionId);
         const proxy = await happyAgentBrowserProxyCreate({
@@ -145,6 +137,32 @@ export class HappyAgentBrowser {
                 ),
             );
             if (routes.some((resolved) => resolved !== route))
+                throw new Error("Chromium could not establish the workspace browser route.");
+            return browser;
+        } catch (error) {
+            browser.close();
+            throw error;
+        }
+    }
+
+    /** The person's own profile, in `localPartition`'s session: no proxy, no network. */
+    static async local(session: Session): Promise<HappyAgentBrowser> {
+        return await HappyAgentBrowser.directCreate(session);
+    }
+
+    /** A profile whose pages load directly from this computer, with no proxy. */
+    private static async directCreate(session: Session): Promise<HappyAgentBrowser> {
+        const browser = new HappyAgentBrowser(session, undefined, false);
+        try {
+            browser.requestGuardInstall();
+            await session.setProxy({ mode: "direct" });
+            await session.closeAllConnections();
+            const routes = await Promise.all(
+                ["http://localhost:3000/", "https://example.com/"].map((address) =>
+                    session.resolveProxy(address),
+                ),
+            );
+            if (routes.some((resolved) => resolved !== "DIRECT"))
                 throw new Error("Chromium could not establish the workspace browser route.");
             return browser;
         } catch (error) {

@@ -1357,6 +1357,10 @@ export {
     type HappyAgentDangerSettingsProps,
 } from "./pages/settings/HappyAgentDangerSettings";
 export {
+    HappyAgentBrowserSettings,
+    type HappyAgentBrowserSettingsProps,
+} from "./pages/settings/HappyAgentBrowserSettings";
+export {
     HappyAgentInvitesDialog,
     HappyAgentMemberDialog,
     HappyAgentMembersSettings,

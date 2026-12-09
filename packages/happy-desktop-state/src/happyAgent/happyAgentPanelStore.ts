@@ -92,6 +92,13 @@ export type HappyAgentPanelTabSnapshot =
            */
           readonly reopenings: number;
           /**
+           * Present when the page is in the person's own profile: loaded
+           * directly from this computer, on no agent's network, its sign-ins
+           * kept between visits. Such a page has no network and no compute
+           * closes it.
+           */
+          readonly local?: true;
+          /**
            * The live artifact this page is. Its traffic leaves only through
            * that artifact's own restricted proxy, on the network the artifact
            * was made on (`networkId`), in a browser profile of the artifact's
@@ -367,6 +374,14 @@ export interface HappyAgentPanelStore {
      */
     browserAdd(url?: string): void;
     /**
+     * Opens a web link Happy itself offered, such as one clicked in a message,
+     * in a tab of the open group in the person's own profile: loaded directly
+     * from this computer, never through the agent's compute, its sign-ins kept
+     * between visits. A loopback address names the agent's own machine, so it
+     * opens on the agent's network as `browserAdd` would.
+     */
+    browserLinkAdd(url: string): void;
+    /**
      * Adds a page another page opened. It belongs where its opener does, to the
      * opener's group and on the opener's agent, whichever group is open now.
      */
@@ -518,6 +533,8 @@ interface Tab {
     closed?: HappyAgentBrowserClosure;
     /** How many times a closed browser page was opened again. */
     reopenings?: number;
+    /** A page in the person's own profile, on no agent's network. */
+    readonly local?: true;
 }
 
 /**
@@ -578,6 +595,7 @@ function tabSame(
             before.agentId === next.agentId &&
             before.networkId === next.networkId &&
             before.artifactId === next.artifactId &&
+            before.local === next.local &&
             before.closed === next.closed &&
             before.reopenings === next.reopenings
         );
@@ -735,6 +753,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                       ...(tab.closed === undefined ? {} : { closed: tab.closed }),
                       ...(tab.networkId === undefined ? {} : { networkId: tab.networkId }),
                       ...(tab.artifactId === undefined ? {} : { artifactId: tab.artifactId }),
+                      ...(tab.local ? { local: true as const } : {}),
                   };
         if (tab.kind === "chat")
             return tab.agentId === undefined
@@ -782,6 +801,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                               ...(tab.artifactId === undefined
                                   ? {}
                                   : { artifactId: tab.artifactId }),
+                              ...(tab.local ? { local: true as const } : {}),
                           },
                       ]
                     : [],
@@ -878,14 +898,23 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         if (!group || !deps.memoryWrite) return;
         const addressed = group === groupId;
         // A page not yet bound to a network has loaded nothing, so it is not
-        // written down; it could only come back on a network named later.
-        const browsers = tabs.flatMap((tab) =>
-            tab.groupId === group &&
-            tab.kind === "browser" &&
-            tab.agentId !== undefined &&
-            tab.networkId !== undefined
-                ? [{ tab, agentId: tab.agentId, networkId: tab.networkId }]
-                : [],
+        // written down; it could only come back on a network named later. A
+        // page in the person's own profile has no network to wait for.
+        const browsers = tabs.flatMap(
+            (
+                tab,
+            ): {
+                tab: Tab;
+                agentId: HappyAgentSessionId;
+                networkId: HappyAgentBrowserNetworkId | undefined;
+            }[] =>
+                tab.groupId === group && tab.kind === "browser" && tab.agentId !== undefined
+                    ? tab.local
+                        ? [{ tab, agentId: tab.agentId, networkId: undefined }]
+                        : tab.networkId !== undefined
+                          ? [{ tab, agentId: tab.agentId, networkId: tab.networkId }]
+                          : []
+                    : [],
         );
         const left = addressed ? undefined : viewsByGroup.get(group);
         const selected = addressed
@@ -909,7 +938,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 url: tab.url ?? "about:blank",
                 label: tab.label,
                 agentId,
-                networkId,
+                ...(networkId === undefined ? { local: true as const } : { networkId }),
                 placement: tab.placement,
                 ...(tab.artifactId === undefined ? {} : { artifactId: tab.artifactId }),
             })),
@@ -989,6 +1018,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         candidate?: string,
         label?: string,
         artifactId?: HappyAgentArtifactId,
+        local = false,
     ): boolean => {
         const url = candidate === undefined ? "about:blank" : browserUrl(candidate);
         if (!url) return false;
@@ -1002,7 +1032,10 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             agentId: agent,
             ...(network === undefined ? {} : { networkId: network }),
             ...(artifactId === undefined ? {} : { artifactId }),
-            ...((closed) => (closed === undefined || url === "about:blank" ? {} : { closed }))(
+            ...(local ? { local: true as const } : {}),
+            // The person's own profile is on no compute, so none closes it.
+            ...((closed) =>
+                closed === undefined || url === "about:blank" || local ? {} : { closed })(
                 agentClosure(agent),
             ),
             placement: "panel",
@@ -1043,6 +1076,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 browser.url,
                 browser.label,
                 browser.artifactId,
+                browser.local === true,
             );
             // A page left in the main content comes back to the main content.
             // Where it was being read is part of how the group was arranged.
@@ -1489,6 +1523,17 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             remember();
             recompute();
         },
+        browserLinkAdd(url) {
+            if (disposed || !groupId || !conversationId) return;
+            const local = !browserLoopback(url);
+            if (
+                !browserTabAdd(groupId, conversationId, undefined, url, undefined, undefined, local)
+            )
+                return;
+            localShow();
+            remember();
+            recompute();
+        },
         browserPopupAdd(url, group, agent, network) {
             if (disposed) return;
             if (group === groupId) {
@@ -1550,7 +1595,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (nextUrl && nextUrl !== tab.url) {
                 // A new tab going somewhere is a page its agent's compute serves.
                 const closure =
-                    browserFresh(tab) && tab.agentId !== undefined
+                    browserFresh(tab) && tab.agentId !== undefined && !tab.local
                         ? agentClosure(tab.agentId)
                         : undefined;
                 tab.url = nextUrl;
@@ -1746,7 +1791,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             tunnelRefusalForget(agentId);
             let changed = false;
             for (const tab of tabs) {
-                if (tab.kind !== "browser" || tab.agentId !== agentId) continue;
+                if (tab.kind !== "browser" || tab.agentId !== agentId || tab.local) continue;
                 if (closure !== undefined) {
                     if (tab.closed === closure || browserFresh(tab)) continue;
                     tab.closed = closure;
@@ -1797,6 +1842,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 if (
                     tab.kind === "browser" &&
                     tab.agentId === agent &&
+                    !tab.local &&
                     tab.closed === undefined &&
                     !browserFresh(tab)
                 )
@@ -1842,6 +1888,24 @@ function browserUrl(candidate: string): string | undefined {
             : undefined;
     } catch {
         return undefined;
+    }
+}
+
+/**
+ * Whether an address names the machine it is loaded from. Opened for an agent,
+ * that machine is the agent's: its own dev server, reached on its network.
+ */
+function browserLoopback(candidate: string): boolean {
+    try {
+        const host = new URL(candidate).hostname;
+        return (
+            host === "localhost" ||
+            host.endsWith(".localhost") ||
+            host === "[::1]" ||
+            /^127(?:\.\d{1,3}){3}$/u.test(host)
+        );
+    } catch {
+        return false;
     }
 }
 

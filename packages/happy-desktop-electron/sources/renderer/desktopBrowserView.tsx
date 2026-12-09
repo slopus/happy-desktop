@@ -419,6 +419,18 @@ export class DesktopBrowserGuest extends Component<
                         : "The Happy Agent browser proxy could not be opened.",
             });
         };
+        // The person's own profile is on no network: it is opened as it is,
+        // and a host without it has no profile to put the page in.
+        if (target.local) {
+            if (!desktop.browserLocalProfileOpen) {
+                failed(new Error("Update Happy to open links in your own browser profile."));
+                return;
+            }
+            void desktop.browserLocalProfileOpen().then((partition) => {
+                if (generation === this.proxyGeneration) this.setState({ partition });
+            }, failed);
+            return;
+        }
         // A live artifact's network is fixed when the artifact is made.
         if (target.artifactId !== undefined) {
             this.profileOpen(target.connectionId, target.networkId, generation, failed);
@@ -469,7 +481,7 @@ export class DesktopBrowserGuest extends Component<
             ?.browserNetworkProfileOpen?.(
                 artifactId !== undefined
                     ? { connectionId, networkId, artifactId }
-                    : target && target.artifactId === undefined
+                    : target && target.artifactId === undefined && !target.local
                       ? {
                             connectionId,
                             networkId,
@@ -492,7 +504,8 @@ export class DesktopBrowserGuest extends Component<
         const desktop = window.happyDesktop;
         const target = this.props.target;
         const partition = this.state.partition;
-        if (!desktop?.browserNetworkResolve || !target?.networkId || !partition) return;
+        if (!desktop?.browserNetworkResolve || !target?.networkId || target.local || !partition)
+            return;
         // A live artifact's network is fixed when it is made: only the agent
         // its page was shown for is asked, and without one it fails closed.
         const asked = target.artifactId === undefined ? target : target.recovery;
@@ -614,9 +627,11 @@ export class DesktopBrowserView extends Component<DesktopBrowserProps> {
 function browserTargetKey(target: BrowserContentTarget | undefined): string {
     if (target === undefined) return "";
     return JSON.stringify(
-        target.artifactId === undefined
-            ? ["tab", target.connectionId, target.workspaceId, target.agentId, target.networkId]
-            : ["artifact", target.connectionId, target.artifactId, target.networkId],
+        target.local
+            ? ["local"]
+            : target.artifactId === undefined
+              ? ["tab", target.connectionId, target.workspaceId, target.agentId, target.networkId]
+              : ["artifact", target.connectionId, target.artifactId, target.networkId],
     );
 }
 

@@ -1363,6 +1363,11 @@ export interface AppHappyAgentViewProps {
      * them. Absent in a host whose settings surface has no sections of its own.
      */
     onSettingsSectionOpen?(section: string): void;
+    /**
+     * Opens Settings › Browser, from the gear on a browser tab. Absent in a
+     * host that keeps no browser profile of the person's own to manage.
+     */
+    onBrowserSettingsOpen?(): void;
     /** Opens one Happy Cloud computer's system monitor inside Settings › Compute. */
     onComputerMonitorOpen?(computerId: string): void;
     /** Whether the URL addresses the naming surface for a new bot. */
@@ -5962,6 +5967,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         props.onFileSelect(active.id, groupId, chatId, path, kind, replace)
                     }
                     onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                    {...(props.onBrowserSettingsOpen
+                        ? { onBrowserSettingsOpen: props.onBrowserSettingsOpen }
+                        : {})}
                     linkOpenDefault={settings.linkOpenPlacement}
                     platform={props.platform}
                     projects={active.projects}
@@ -8430,6 +8438,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     ): void;
     /** Opens one web address in the machine's own browser rather than in an embedded tab. */
     onExternalLinkOpen(url: string): void;
+    /** Opens Settings › Browser, from the gear on a browser tab. */
+    onBrowserSettingsOpen?(): void;
     /** Which of the two places a plain click on a link goes, marked in its menu. */
     linkOpenDefault: LinkOpenPlacement;
     /** Which pane has focus, and the peek over main; see `AppHappyAgentViewProps.workspacePlace`. */
@@ -10110,11 +10120,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // else, the read-only preview beside the chat.
                 onFileLinkOpen={documentFileLinkOpen}
                 onLinkOpen={(url, placement) => {
-                    // The side panel's browser tab is this workspace's own; the
-                    // machine's browser is the host's door, and only the host
-                    // knows whether it has one.
+                    // The side panel's browser tab is the person's own profile,
+                    // never the agent's compute; the machine's browser is the
+                    // host's door, and only the host knows whether it has one.
                     if (placement === "browser") props.onExternalLinkOpen(url);
-                    else props.workspace.panel.browserAdd(url);
+                    else props.workspace.panel.browserLinkAdd(url);
                 }}
                 onPreviewOpen={(previewId) =>
                     conversationPreviewOpen({
@@ -10161,6 +10171,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         browserConnectionId: props.browserConnectionId,
         ...(props.browserContent ? { browserContent: props.browserContent } : {}),
         ...(browserComputer === undefined ? {} : { browserComputer }),
+        ...(props.onBrowserSettingsOpen
+            ? { browserSettingsOpen: props.onBrowserSettingsOpen }
+            : {}),
         ...(terminalHappyAgentAvailability === undefined
             ? {}
             : {
@@ -11050,6 +11063,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     !checkoutClosed ? (
                         <HappyAgentPanelBody
                             workspace={props.workspace}
+                            {...(props.onBrowserSettingsOpen
+                                ? { onBrowserSettingsOpen: props.onBrowserSettingsOpen }
+                                : {})}
                             {...(props.settingsDialogs
                                 ? { settingsDialogs: props.settingsDialogs }
                                 : {})}
@@ -13563,7 +13579,7 @@ function HappyAgentConversationSurface(props: {
                                     props.happyAgentOnline()
                                         ? workspace.messageSendCurrent(text)
                                         : Promise.resolve(),
-                                linkOpen: (url) => workspace.panel.browserAdd(url),
+                                linkOpen: (url) => workspace.panel.browserLinkAdd(url),
                             }),
                         }),
               })
@@ -15100,6 +15116,8 @@ function HappyAgentPanelBody(
         };
         browserContent?: BrowserContentRenderer;
         browserConnectionId: string | null;
+        /** Opens Settings › Browser, from the gear on a browser tab. */
+        onBrowserSettingsOpen?: () => void;
         htmlPreview?: HtmlPreviewRenderer;
         mediaWindow?: MediaWindowOpener;
         canStartBrowser: boolean;
@@ -15531,6 +15549,9 @@ function HappyAgentPanelBody(
                                           ? {}
                                           : { browserComputer: computer };
                                   })()
+                                : {}),
+                            ...(props.onBrowserSettingsOpen
+                                ? { browserSettingsOpen: props.onBrowserSettingsOpen }
                                 : {}),
                             browserStart: (tabId) => ({
                                 tools: [
@@ -16017,10 +16038,20 @@ type HappyAgentToolBodyContext = {
     readonly browserStart?: (tabId: HappyAgentPanelTabId) => BrowserPanelProps["start"];
     /** Where the conversation's agent browses from, which its pages' bars name. */
     readonly browserComputer?: BrowserContext;
+    /** Opens Settings › Browser, from the gear on a browser tab. */
+    readonly browserSettingsOpen?: () => void;
     /** The header a page's tab stands under when it is its pane's one row. */
     /** Owning Happy Agent availability applied to retained terminal tabs. */
     readonly happyAgentAvailability?: "reconnecting" | "unavailable";
     readonly happyAgentAvailabilityReason?: string;
+};
+
+/** What a local tab's bar says about where its pages are browsed from. */
+const BROWSER_LOCAL_CONTEXT: BrowserContext = {
+    kind: "local",
+    label: "Local",
+    description:
+        "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
 };
 
 /**
@@ -16039,15 +16070,20 @@ function happyAgentToolTabBody(
                 // A reopened page is a new page, on the address the
                 // tab last committed, with a guest of its own.
                 key={`${tab.id}:${String(tab.reopenings)}`}
-                {...(context.browserComputer === undefined
-                    ? {}
-                    : { context: context.browserComputer })}
+                {...(tab.local
+                    ? { context: BROWSER_LOCAL_CONTEXT }
+                    : context.browserComputer === undefined
+                      ? {}
+                      : { context: context.browserComputer })}
                 onExternalOpen={context.previewContext.externalOpen}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
                 onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}
                 {...(tab.artifactId === undefined ? {} : { inspectable: true })}
                 {...(context.browserStart ? { start: context.browserStart(tab.id) } : {})}
+                {...(context.browserSettingsOpen
+                    ? { onSettingsOpen: context.browserSettingsOpen }
+                    : {})}
                 {...(context.happyAgentAvailability === undefined
                     ? {}
                     : {
@@ -16078,41 +16114,53 @@ function happyAgentToolTabBody(
                                             },
                                         },
                                     })
-                                  : context.browserContent!({
-                                        ...browserProps,
-                                        retention: { id: tab.id, owner: context.browsersLive },
-                                        target: {
-                                            connectionId: context.browserConnectionId,
-                                            workspaceId: tab.workspaceId,
-                                            agentId: tab.agentId,
-                                            ...(tab.networkId === undefined
-                                                ? {}
-                                                : { networkId: tab.networkId }),
-                                        },
-                                        browserRefused: (refusal) =>
-                                            context.store.browserTunnelRefused(tab.id, refusal),
-                                        browserNetworkResolved: (networkId) =>
-                                            context.store.browserNetworkBind(
-                                                tab.id,
-                                                networkId as HappyAgentBrowserNetworkId,
-                                            ),
-                                        // A page's popup opens beside it, on
-                                        // its own agent and network.
-                                        browserPopupRequested: (url) => {
-                                            const networkId = context.store
-                                                .get()
-                                                .browserTabs.find(
-                                                    (browser) => browser.id === tab.id,
-                                                )?.networkId;
-                                            if (networkId === undefined) return;
-                                            context.store.browserPopupAdd(
-                                                url,
-                                                tab.workspaceId,
-                                                tab.agentId,
-                                                networkId,
-                                            );
-                                        },
-                                    })
+                                  : tab.local
+                                    ? // The person's own profile: on no
+                                      // network, so nothing to bind, and no
+                                      // compute to refuse it. A page it
+                                      // opens stays in it, beside it.
+                                      context.browserContent!({
+                                          ...browserProps,
+                                          retention: { id: tab.id, owner: context.browsersLive },
+                                          target: { local: true },
+                                          browserPopupRequested: (url) =>
+                                              context.store.browserLinkAdd(url),
+                                      })
+                                    : context.browserContent!({
+                                          ...browserProps,
+                                          retention: { id: tab.id, owner: context.browsersLive },
+                                          target: {
+                                              connectionId: context.browserConnectionId,
+                                              workspaceId: tab.workspaceId,
+                                              agentId: tab.agentId,
+                                              ...(tab.networkId === undefined
+                                                  ? {}
+                                                  : { networkId: tab.networkId }),
+                                          },
+                                          browserRefused: (refusal) =>
+                                              context.store.browserTunnelRefused(tab.id, refusal),
+                                          browserNetworkResolved: (networkId) =>
+                                              context.store.browserNetworkBind(
+                                                  tab.id,
+                                                  networkId as HappyAgentBrowserNetworkId,
+                                              ),
+                                          // A page's popup opens beside it, on
+                                          // its own agent and network.
+                                          browserPopupRequested: (url) => {
+                                              const networkId = context.store
+                                                  .get()
+                                                  .browserTabs.find(
+                                                      (browser) => browser.id === tab.id,
+                                                  )?.networkId;
+                                              if (networkId === undefined) return;
+                                              context.store.browserPopupAdd(
+                                                  url,
+                                                  tab.workspaceId,
+                                                  tab.agentId,
+                                                  networkId,
+                                              );
+                                          },
+                                      })
                         : undefined
                 }
             />

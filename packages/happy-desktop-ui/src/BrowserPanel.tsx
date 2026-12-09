@@ -94,6 +94,18 @@ export type BrowserContentTarget =
           readonly agentId: string;
           readonly networkId?: string;
           readonly artifactId?: undefined;
+          readonly local?: undefined;
+      }
+    /**
+     * A page in the person's own profile: loaded directly from this computer,
+     * on no agent's network, its cookies and sign-ins kept between visits. A
+     * web link opened from Happy itself, such as one clicked in a message,
+     * opens here, whatever compute the conversation's agent has.
+     */
+    | {
+          readonly local: true;
+          readonly artifactId?: undefined;
+          readonly networkId?: undefined;
       }
     /**
      * A live artifact's page, on the network the artifact was made on, through
@@ -104,6 +116,7 @@ export type BrowserContentTarget =
           readonly connectionId: string | null;
           readonly artifactId: string;
           readonly networkId: string;
+          readonly local?: undefined;
           /**
            * The agent asked again for the network when Happy Agent no longer
            * knows it; the page is retried only if that agent names the same
