@@ -162,7 +162,7 @@ export interface HappyAgentPolicy {
     readonly body: HappyAgentPolicyBody;
     readonly enabled: boolean;
     /** Sent back by every change; a change at a stale version is refused. */
-    readonly version: number;
+    readonly version: string;
     /** What the policy governs; `access` is the only scope today. */
     readonly scope: string;
     readonly createdBy: HappyAgentPolicyAuthor | null;
@@ -346,7 +346,7 @@ export function happyAgentPolicyRead(value: unknown): HappyAgentPolicy | undefin
         targets,
         body,
         enabled: policy.enabled !== false,
-        version: typeof policy.version === "number" ? policy.version : 0,
+        version: typeof policy.version === "string" ? policy.version : "",
         scope: textOrNull(policy.scope) ?? "access",
         createdBy: authorRead(policy.createdBy),
         updatedBy: authorRead(policy.updatedBy),

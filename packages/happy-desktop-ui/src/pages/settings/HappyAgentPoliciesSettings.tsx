@@ -76,11 +76,11 @@ export interface HappyAgentPoliciesSettingsProps {
     /** Replaces one policy at the version it was opened at; rejects with the server's words. */
     onPolicyUpdate: (
         policyId: string,
-        version: number,
+        version: string,
         draft: HappyAgentPolicyDraft,
     ) => Promise<void>;
-    onPolicyEnabledChange: (policyId: string, version: number, enabled: boolean) => Promise<void>;
-    onPolicyDelete: (policyId: string, version: number) => Promise<void>;
+    onPolicyEnabledChange: (policyId: string, version: string, enabled: boolean) => Promise<void>;
+    onPolicyDelete: (policyId: string, version: string) => Promise<void>;
 }
 
 /**

@@ -127,13 +127,13 @@ export interface HappyAgentPoliciesStore {
      */
     policyUpdate(
         policyId: string,
-        version: number,
+        version: string,
         input: HappyAgentPolicyUpdateInput,
     ): Promise<void>;
     /** Turns one policy on or off at `version`. */
-    policyEnabledUpdate(policyId: string, version: number, enabled: boolean): Promise<void>;
+    policyEnabledUpdate(policyId: string, version: string, enabled: boolean): Promise<void>;
     /** Deletes one policy at `version`; one already gone counts as deleted. */
-    policyDelete(policyId: string, version: number): Promise<void>;
+    policyDelete(policyId: string, version: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -570,7 +570,7 @@ export function happyAgentPoliciesStoreCreate(
             mutate(async () => {
                 try {
                     await deps.request("DELETE", path(policyId), undefined, {
-                        "if-match": String(version),
+                        "if-match": version,
                     });
                     policyForget(policyId);
                 } catch (error) {

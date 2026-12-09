@@ -29,7 +29,7 @@ const rulesPolicy = {
     rules: { rules: [{ teams: ["infra"], actions: ["view", "use"] }] },
     targets: { kind: "secret", ids: ["s_stripe"] },
     enabled: true,
-    version: 3,
+    version: "3",
     scope: "access",
     createdBy: { userId: "u_ann", agentId: null },
     updatedBy: { userId: "u_ann", agentId: "a_1" },
@@ -45,7 +45,7 @@ const codePolicy = {
     code: "def allow(request):\n    return True\n",
     targets: { kind: "compute", all: true },
     enabled: false,
-    version: 1,
+    version: "1",
     scope: "access",
     createdBy: { userId: "u_ann", agentId: null },
     updatedBy: null,
@@ -367,7 +367,7 @@ describe("writing a policy", () => {
             },
         });
         await expect(
-            store.policyUpdate("p_secrets", 2, {
+            store.policyUpdate("p_secrets", "2", {
                 targets: { kind: "secret", ids: ["s_stripe"] },
                 mode: "allow",
                 description: "Only Infra.",
@@ -378,15 +378,15 @@ describe("writing a policy", () => {
 
     it("turns one on and off at its version", async () => {
         const { store, sent } = await loaded([rulesPolicy]);
-        await store.policyEnabledUpdate("p_secrets", 3, false);
+        await store.policyEnabledUpdate("p_secrets", "3", false);
         const put = sent.find((request) => request.path === "v0/policies/p_secrets/enabled");
         expect(put?.method).toBe("PUT");
-        expect(put?.body).toEqual({ enabled: false, version: 3 });
+        expect(put?.body).toEqual({ enabled: false, version: "3" });
     });
 
     it("deletes one with its version as If-Match", async () => {
         const { store, sent } = await loaded([rulesPolicy]);
-        await store.policyDelete("p_secrets", 3);
+        await store.policyDelete("p_secrets", "3");
         const deleted = sent.find((request) => request.method === "DELETE");
         expect(deleted?.path).toBe("v0/policies/p_secrets");
         expect(deleted?.headers).toEqual({ "if-match": "3" });
@@ -403,7 +403,7 @@ describe("writing a policy", () => {
                 ),
             },
         });
-        await expect(store.policyDelete("p_secrets", 3)).resolves.toBeUndefined();
+        await expect(store.policyDelete("p_secrets", "3")).resolves.toBeUndefined();
     });
 });
 
@@ -415,7 +415,7 @@ const defaultMemory = {
     rules: { rules: [{ teams: ["members"], actions: ["*"] }] },
     targets: { kind: "memory", all: true },
     enabled: true,
-    version: 1,
+    version: "1",
     scope: "access",
     createdBy: null,
     updatedBy: null,
@@ -483,7 +483,7 @@ describe("memory policies", () => {
             mode: "deny",
             description: salaries.description,
             rules: salaries.rules,
-            version: 1,
+            version: "1",
         });
     });
 
@@ -747,7 +747,7 @@ describe("one object's policy status", () => {
             targets: { kind: "compute", ids: ["c_build01"] },
             body: { format: "rules", rules: [] },
             enabled: true,
-            version: 1,
+            version: "1",
             scope: "access",
             createdBy: null,
             updatedBy: null,
