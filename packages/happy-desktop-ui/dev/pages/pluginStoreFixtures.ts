@@ -347,14 +347,70 @@ const video = simple(
     "Turn a sentence or a photo into a clip",
     CATEGORIES.create,
 );
-const appStore = simple(
+const appStore = plugin(
     "app-store",
     "App Store Connect",
     vendor("app-store"),
-    "TestFlight, builds and App Store reviews",
-    CATEGORIES.apps,
-    installedReady("app-store"),
+    storeOf({
+        tagline: "TestFlight, builds and App Store reviews",
+        category: CATEGORIES.apps,
+        pricing: { kind: "ownAccount", note: "Needs an Apple Developer Program membership" },
+        about: "App Store Connect lets agents ship your iOS app: they upload builds, hand them to TestFlight testers, submit versions for review and answer customer reviews.",
+        toolGroups: [
+            group(
+                "builds",
+                "Builds and TestFlight",
+                "construct-outline",
+                "Upload builds and send them to testers.",
+                [
+                    ["upload_build", "Upload a build"],
+                    ["add_testers", "Invite testers"],
+                ],
+            ),
+            group(
+                "review",
+                "App Review",
+                "checkmark-done-outline",
+                "Submit versions and follow their review.",
+                [["submit_for_review", "Submit for review"]],
+            ),
+            group(
+                "reviews",
+                "Customer reviews",
+                "chatbubbles-outline",
+                "Read reviews and reply to them.",
+                [
+                    ["list_reviews", "Read reviews"],
+                    ["reply_review", "Reply to a review"],
+                ],
+            ),
+        ],
+    }),
+    {
+        version: "0.1.0",
+        authRequired: true,
+        authMethods: [
+            {
+                type: "fields",
+                id: "key",
+                label: "API key",
+                fields: [
+                    {
+                        key: "key",
+                        label: "API key",
+                        help: "",
+                        required: true,
+                        secret: true,
+                        multiline: true,
+                    },
+                ],
+            },
+        ],
+        install: { state: "ready", installationId: "app-store-1" },
+    },
 );
+
+export const appStorePlugin = appStore;
 const googlePlay = simple(
     "google-play",
     "Google Play",

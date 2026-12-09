@@ -64,19 +64,12 @@ export function PluginStoreDetail(props: {
     const groupCount = store.toolGroups.length;
     const actionCount = store.toolGroups.reduce((sum, group) => sum + group.tools.length, 0);
     const installedFor = feature ? "Just for you" : "For the whole team";
-    const paid =
-        store.pricing.kind === "payPerUse"
-            ? "Paid from your Happy credits."
-            : store.pricing.kind === "ownAccount"
-              ? (store.pricing.note ?? "Uses your own account's plan.")
-              : "Free.";
-    const note =
-        state === "notInstalled"
-            ? [`${installedFor}.`, paid]
-            : [
-                  `Installed ${installedFor.toLowerCase()}.`,
-                  state === "needsSetup" ? "Connect an account to turn it on." : paid,
-              ];
+    // Who it is for, and what is left to do when something is; how it is paid
+    // is the facts row's.
+    const note = [
+        state === "notInstalled" ? `${installedFor}.` : `Installed ${installedFor.toLowerCase()}.`,
+        ...(state === "needsSetup" ? ["Connect an account to turn it on."] : []),
+    ];
     const mainPill =
         state === "notInstalled" ? (
             <PluginStorePill
@@ -91,11 +84,10 @@ export function PluginStoreDetail(props: {
                       ? { title: plugin.installRefusal }
                       : {})}
             />
-        ) : configurable(installation) ? (
+        ) : state === "needsSetup" && configurable(installation) ? (
             <PluginStorePill
                 action="configure"
                 onPress={() => setConfiguring(installation!.id)}
-                quiet={state === "ready"}
                 size="large"
             />
         ) : null;
@@ -103,6 +95,17 @@ export function PluginStoreDetail(props: {
         installation === undefined || !actor
             ? []
             : [
+                  // Ready: its settings stay a step away rather than asking for setup.
+                  ...(state === "ready" && configurable(installation)
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "configure",
+                                label: "Configure",
+                                icon: "settings" as const,
+                            },
+                        ]
+                      : []),
                   ...(plugin.multiInstance && props.manage
                       ? [
                             {
@@ -156,6 +159,7 @@ export function PluginStoreDetail(props: {
                                 items={menuItems}
                                 label={`More for ${plugin.name}`}
                                 onSelect={(id) => {
+                                    if (id === "configure") setConfiguring(installation!.id);
                                     if (id === "again")
                                         void install.run(() => page.onInstall(plugin.id));
                                     if (id === "remove") setConfirmingRemove(true);
@@ -172,13 +176,15 @@ export function PluginStoreDetail(props: {
                             />
                         ) : null}
                         <p className="happy-plugin-store-page__note">
-                            {error ?? (
-                                <>
-                                    {note[0]}
-                                    <br />
-                                    {note[1]}
-                                </>
-                            )}
+                            {error ??
+                                note.map((line, index) => (
+                                    <span
+                                        className="happy-plugin-store-page__note-line"
+                                        key={index}
+                                    >
+                                        {line}
+                                    </span>
+                                ))}
                         </p>
                     </div>
                 </div>

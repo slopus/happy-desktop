@@ -534,17 +534,20 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     payments: "Credit, an optional card on file and what agents spend",
 };
 
-/** What a plugin's page inside Plugins is headed with: its name, and its version once known. */
+/**
+ * What a plugin's page inside Plugins is headed with. A store page names the
+ * plugin under its own icon and keeps the version in Information, so the band
+ * carries only the way back; a plain page is headed with its name and version.
+ */
 function pluginHeadingOf(
     plugins: HappyAgentPluginsSnapshot,
     pluginId: string,
-): { readonly title: string; readonly description?: string } {
+): { readonly title: string; readonly description?: string; readonly titleInBody?: true } {
     const plugin = plugins.plugins.find((entry) => entry.id === pluginId);
     const installation = plugins.installations.find((entry) => entry.pluginId === pluginId);
-    return {
-        title: plugin?.name ?? installation?.name ?? pluginId,
-        ...(plugin ? { description: `Version ${plugin.version}` } : {}),
-    };
+    const title = plugin?.name ?? installation?.name ?? pluginId;
+    if (plugin?.store) return { title, titleInBody: true };
+    return { title, ...(plugin ? { description: `Version ${plugin.version}` } : {}) };
 }
 
 /** A computer's monitor page, headed by the computer's name as Compute lists it. */
@@ -1234,6 +1237,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const page = (
         <HappyAgentSettingsShell
             {...shell}
+            {...(pluginHeading?.titleInBody && subpageHeading === pluginHeading
+                ? { titleInBody: true }
+                : {})}
             description={
                 subpageHeading
                     ? subpageHeading.description

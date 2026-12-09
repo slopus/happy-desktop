@@ -57,7 +57,10 @@
     justify-content: center;
     width: 28px;
     height: 28px;
-    margin: 0 -8px 0 -4px;
+    /* The chevron's ink starts 11px into its 28px box: the box hangs that far
+       out so the ink stands on the content column's edge, and gives the same
+       back after it so nothing beside it moves. */
+    margin: 0 -1px 0 -11px;
     padding: 0;
     border: 0;
     border-radius: var(--happy-hover-radius);

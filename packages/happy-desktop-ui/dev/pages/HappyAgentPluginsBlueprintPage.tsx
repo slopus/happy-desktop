@@ -8,7 +8,9 @@ import type {
 import { HappyAgentPluginPage } from "../../src/pages/plugins/HappyAgentPluginPage";
 import { HappyAgentPluginsPage } from "../../src/pages/plugins/HappyAgentPluginsPage";
 import { PluginConfigureDialog } from "../../src/pages/plugins/PluginConfigureDialog";
-import { ThemeScope } from "../../src/ThemeScope";
+import { HappyAgentSettingsShell } from "../../src/pages/settings/HappyAgentSettingsShell";
+import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
+import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
     githubInstallation,
@@ -414,6 +416,31 @@ function DialogStage(props: { readonly children: ReactNode }) {
     );
 }
 
+/** App Store Connect's page inside Settings, headed as the app heads it. */
+function SettingsPluginPage(props: { readonly mode: ThemeMode }) {
+    return (
+        <ThemeScope mode={props.mode}>
+            <HappyAgentSettingsShell
+                activeCategoryId="plugins"
+                categories={HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES}
+                onBack={() => undefined}
+                onCategorySelect={() => undefined}
+                onClose={() => undefined}
+                title="App Store Connect"
+                titleInBody
+                windowControls
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    embedded
+                    pluginId="app-store"
+                    plugins={storeSnapshot}
+                />
+            </HappyAgentSettingsShell>
+        </ThemeScope>
+    );
+}
+
 export function HappyAgentPluginsBlueprintPage() {
     return (
         <ComponentPage
@@ -421,10 +448,24 @@ export function HappyAgentPluginsBlueprintPage() {
             number={componentNumber}
             summary="The plugins a server offers and the team's installations of them, and one plugin's page where each installation is set up."
             title="Plugins"
-            width={WINDOW.width + 64}
+            width={1440 + 64}
         >
+            {([1440, 1000] as const).flatMap((width) =>
+                (["light", "dark"] as const).map((mode) => (
+                    <FullScreenSpecimen
+                        detail="A plugin's page as Settings shows it: the header names where it is, and the page's icon, words and facts stand on one column."
+                        key={`${String(width)}-${mode}`}
+                        label={`In Settings, ${String(width)} px, ${mode}`}
+                        number="H"
+                        screen={`h-settings-${String(width)}-${mode}`}
+                        window={{ width, height: 720 }}
+                    >
+                        <SettingsPluginPage mode={mode} />
+                    </FullScreenSpecimen>
+                )),
+            )}
             <FullScreenSpecimen
-                detail="The store, Discover: search, the three tabs, two featured plugins on their own artwork, what is installed, then a shelf per category. Each row has one pill: Install, Open, or Configure in the warning tone while it waits for setup."
+                detail="The store, Discover: search, the three tabs, featured plugins on their own artwork, then a shelf per category. Discover lists only what is not installed, so each row offers Install; installed plugins live in Installed."
                 label="Store, Discover"
                 number="S1"
                 screen="s1-store-1100x1500"
@@ -450,6 +491,25 @@ export function HappyAgentPluginsBlueprintPage() {
                         plugins={storeSnapshot}
                     />
                 </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Every plugin is installed: Discover has nothing left to offer and says so, with no featured row and no shelves."
+                label="Store, Discover, all installed"
+                number="S2b"
+                screen="s2b-store-all-installed-1100x760"
+                window={WINDOW}
+            >
+                <HappyAgentPluginsPage
+                    onPluginInstall={settle}
+                    onPluginOpen={() => undefined}
+                    plugins={{
+                        ...storeSnapshot,
+                        plugins: storeSnapshot.plugins.map((plugin) => ({
+                            ...plugin,
+                            install: { state: "ready", installationId: plugin.id },
+                        })),
+                    }}
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A plugin not installed: its squircle, name, tagline and maker, Install with who it is for and how it is paid, the facts, the desktop previews in one sideways row, what agents can do, about and information."

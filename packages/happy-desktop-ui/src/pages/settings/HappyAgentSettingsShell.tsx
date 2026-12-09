@@ -43,6 +43,12 @@ export type HappyAgentSettingsShellProps = {
     onBack?: () => void;
     title: string;
     /**
+     * The page names itself in its own body, as a plugin's page does under its
+     * big title: the band keeps only the back control and the controls, and
+     * `title` names the page for assistive technology alone.
+     */
+    titleInBody?: boolean;
+    /**
      * Where the open page sits inside the category, as one breadcrumb line:
      * `[tile] Category › folder › … › title`. The tile and the category's name
      * stand exactly where they do on the category's home, and the name, which
@@ -130,8 +136,9 @@ export function HappyAgentSettingsShell(props: HappyAgentSettingsShellProps) {
             <PanelHeader
                 className="happy-agent-settings__header"
                 data-inline={props.headerInline ?? "column"}
+                {...(props.titleInBody ? { "aria-label": props.title } : {})}
                 title={
-                    props.parent ? (
+                    props.titleInBody ? undefined : props.parent ? (
                         <nav
                             aria-label="Breadcrumb"
                             className="happy-agent-settings__heading"

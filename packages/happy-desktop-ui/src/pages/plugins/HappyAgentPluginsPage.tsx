@@ -43,8 +43,8 @@ type StoreTab = "discover" | "installed" | "team";
 const OTHER_SHELF = { id: "", title: "More plugins", order: Number.MAX_SAFE_INTEGER } as const;
 
 /**
- * HappyAgentPluginsPage — the plugin store. Discover shows the featured
- * plugins, what is installed, then a shelf per category; Installed lists the
+ * HappyAgentPluginsPage — the plugin store. Discover offers what is not
+ * installed yet: the featured plugins, then a shelf per category; Installed lists the
  * team's installations; Made by your team lists the custom plugins agents
  * made. Each row has one pill: Install, Open, or Configure while it waits for
  * setup. A row opens the plugin's page.
@@ -53,8 +53,9 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     const snapshot = props.plugins;
     const [tab, setTab] = useState<StoreTab>("discover");
     const [query, setQuery] = useState("");
-    const installedPlugins = snapshot.plugins.filter(
-        (plugin) => plugin.install.state !== "notInstalled",
+    // Discover offers what is not installed yet; the Installed tab has the rest.
+    const discoverable = snapshot.plugins.filter(
+        (plugin) => plugin.install.state === "notInstalled",
     );
     const customCount = snapshot.customPlugins.length;
     const search = query.trim().toLowerCase();
@@ -62,16 +63,9 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         plugin.name.toLowerCase().includes(search) ||
         (plugin.store?.tagline ?? plugin.description).toLowerCase().includes(search) ||
         (plugin.store?.category.title ?? "").toLowerCase().includes(search);
-    const row = (plugin: HappyAgentPlugin, withStatus = false) => (
+    const row = (plugin: HappyAgentPlugin) => (
         <PluginShelfRow
             key={plugin.id}
-            {...(withStatus
-                ? {
-                      installation: snapshot.installations.find(
-                          (entry) => entry.id === plugin.install.installationId,
-                      ),
-                  }
-                : {})}
             manage={snapshot.manage}
             onInstall={props.onPluginInstall}
             onOpen={props.onPluginOpen}
@@ -82,7 +76,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         string,
         { title: string; order: number; plugins: HappyAgentPlugin[] }
     >();
-    for (const plugin of snapshot.plugins) {
+    for (const plugin of discoverable) {
         const category = plugin.store?.category ?? OTHER_SHELF;
         const shelf = shelves.get(category.id) ?? {
             title: category.title,
@@ -92,7 +86,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         shelf.plugins.push(plugin);
         shelves.set(category.id, shelf);
     }
-    const featured = snapshot.plugins.filter((plugin) => plugin.store?.featured);
+    const featured = discoverable.filter((plugin) => plugin.store?.featured);
     const empty = snapshot.plugins.length + snapshot.installations.length + customCount === 0;
     const body =
         snapshot.loading || empty ? (
@@ -114,10 +108,10 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                     <section className="happy-plugin-store__shelf">
                         <ShelfHeading title="Results" />
                         <div className="happy-plugin-store__grid" role="list">
-                            {found.map((plugin) => row(plugin))}
+                            {found.map(row)}
                         </div>
                     </section>
-                ))(snapshot.plugins.filter(matches))
+                ))((tab === "discover" ? discoverable : snapshot.plugins).filter(matches))
         ) : tab === "installed" ? (
             snapshot.installations.length === 0 ? (
                 <p className="happy-plugin-store__note">
@@ -171,24 +165,21 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                         ))}
                     </div>
                 )}
-                {installedPlugins.length === 0 ? null : (
-                    <section className="happy-plugin-store__shelf">
-                        <ShelfHeading
-                            action={{ label: "See all", onPress: () => setTab("installed") }}
-                            title="Installed"
-                        />
-                        <div className="happy-plugin-store__grid" role="list">
-                            {installedPlugins.slice(0, 3).map((plugin) => row(plugin, true))}
-                        </div>
-                    </section>
-                )}
+                {discoverable.length === 0 ? (
+                    <EmptyState
+                        description="Everything this server offers is in Installed."
+                        icon="plugin"
+                        size="panel"
+                        title="You’ve installed every plugin"
+                    />
+                ) : null}
                 {[...shelves.values()]
                     .sort((left, right) => left.order - right.order)
                     .map((shelf) => (
                         <section className="happy-plugin-store__shelf" key={shelf.title}>
                             <ShelfHeading title={shelf.title} />
                             <div className="happy-plugin-store__grid" role="list">
-                                {shelf.plugins.map((plugin) => row(plugin))}
+                                {shelf.plugins.map(row)}
                             </div>
                         </section>
                     ))}
@@ -263,22 +254,10 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     );
 }
 
-function ShelfHeading(props: {
-    readonly title: string;
-    readonly action?: { readonly label: string; readonly onPress: () => void };
-}) {
+function ShelfHeading(props: { readonly title: string }) {
     return (
         <div className="happy-plugin-store__shelf-heading">
             <h2 className="happy-plugin-store__shelf-title">{props.title}</h2>
-            {props.action ? (
-                <button
-                    className="happy-plugin-store__shelf-action"
-                    onClick={props.action.onPress}
-                    type="button"
-                >
-                    {props.action.label}
-                </button>
-            ) : null}
         </div>
     );
 }
@@ -324,8 +303,6 @@ function usePluginPill(props: {
 
 function PluginShelfRow(props: {
     readonly plugin: HappyAgentPlugin;
-    /** Said under the name in place of the tagline, on the Installed shelf. */
-    readonly installation?: HappyAgentPluginInstallation | undefined;
     readonly manage: boolean;
     readonly onOpen: (pluginId: string) => void;
     readonly onInstall: (pluginId: string) => Promise<unknown>;
@@ -350,12 +327,7 @@ function PluginShelfRow(props: {
                         className="happy-plugin-store-row__tagline"
                         data-tone={pill.error ? "error" : undefined}
                     >
-                        {pill.error ??
-                            (props.installation ? (
-                                <PluginInstallationStatus installation={props.installation} />
-                            ) : (
-                                plugin.store?.tagline || plugin.description
-                            ))}
+                        {pill.error ?? (plugin.store?.tagline || plugin.description)}
                     </span>
                 </span>
             </button>

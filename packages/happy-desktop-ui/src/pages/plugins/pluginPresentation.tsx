@@ -192,8 +192,6 @@ export function PluginStorePill(props: {
     readonly size?: "small" | "large";
     /** A featured card's pill stands on its artwork. */
     readonly onArtwork?: boolean;
-    /** A large pill for something already set up: secondary rather than primary. */
-    readonly quiet?: boolean;
 }) {
     const size = props.size ?? "small";
     return (
@@ -210,11 +208,7 @@ export function PluginStorePill(props: {
             }}
             size={size === "large" ? "medium" : "small"}
             {...(props.title === undefined ? {} : { title: props.title })}
-            variant={
-                size === "large" && props.action !== "open" && props.quiet !== true
-                    ? "primary"
-                    : "secondary"
-            }
+            variant={size === "large" && props.action !== "open" ? "primary" : "secondary"}
         >
             {ACTION_LABEL[props.action]}
         </Button>

@@ -541,20 +541,6 @@
     letter-spacing: -0.01em;
 }
 
-.happy-plugin-store__shelf-action {
-    flex: none;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text-link);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 500;
-    line-height: 20px;
-    cursor: pointer;
-}
-
 /* Rows wrap three to a line, each a third of the shelf less the gaps; two or
    one on a narrower shelf, which the rows read from the shelf's own width. */
 .happy-plugin-store__grid {
@@ -769,10 +755,17 @@
     min-width: 0;
 }
 
+/* The icon's box stands on the column's edge and its top on the title's cap
+   height, so icon and words start on one line. */
 .happy-plugin-store-page__hero {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 24px;
+}
+
+/* 8.5px: where the 32/40 Figtree title's capitals begin, measured at 2×. */
+.happy-plugin-store-page__hero > .happy-agent-plugin-mark {
+    margin-top: 8.5px;
 }
 
 .happy-plugin-store-page__hero-text {
@@ -816,6 +809,10 @@
 
 .happy-plugin-store-page__actions .happy-plugin-store-pill {
     min-width: 112px;
+}
+
+.happy-plugin-store-page__note-line {
+    display: block;
 }
 
 .happy-plugin-store-page__note {
