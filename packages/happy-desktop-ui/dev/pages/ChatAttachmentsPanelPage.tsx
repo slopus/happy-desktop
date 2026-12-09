@@ -4,6 +4,7 @@ import {
     ChatAttachmentsPanel,
     type ChatAttachmentRow,
 } from "../../src/ChatAttachmentsPanel";
+import { BrowserPanel } from "../../src/BrowserPanel";
 import { EmptyState } from "../../src/EmptyState";
 import { ComponentPage, Specimen } from "../kit";
 
@@ -120,7 +121,7 @@ export function ChatAttachmentsPanelPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="beside a side pane: the pane keeps the rest of the width; at 520 px or less the column lies over the pane instead"
+                detail="beside a side pane: the pane keeps the rest of the width"
                 label="Beside the side pane"
                 number="03"
                 stage="surface"
@@ -148,8 +149,8 @@ export function ChatAttachmentsPanelPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="a 400 px side pane: too narrow to share, the column lies over its trailing side"
-                label="Over a narrow pane"
+                detail="a 400 px side pane: the column still takes its own width, so a page under it is never covered"
+                label="Beside a narrow pane"
                 number="04"
                 stage="surface"
             >
@@ -171,6 +172,47 @@ export function ChatAttachmentsPanelPage() {
                             icon="package"
                             size="panel"
                             title="Launch plan"
+                        />
+                    </ChatAttachmentsBeside>
+                </div>
+            </Specimen>
+            <Specimen
+                detail="beside a page a chat's link opened: the page takes the rest of the width, its bar tagged Local"
+                label="Beside a page"
+                number="05"
+                stage="surface"
+            >
+                <div style={{ display: "flex", width: 900, height: 420 }}>
+                    <ChatAttachmentsBeside
+                        attachments={
+                            <ChatAttachmentsPanel
+                                now={NOW}
+                                onClose={() => undefined}
+                                onRowOpen={() => undefined}
+                                rows={rows}
+                                zone={ZONE}
+                            />
+                        }
+                    >
+                        <BrowserPanel
+                            active
+                            context={{
+                                kind: "local",
+                                label: "Local",
+                                description:
+                                    "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
+                            }}
+                            initialUrl="https://github.com/slopus/happy"
+                            onExternalOpen={() => undefined}
+                            onSettingsOpen={() => undefined}
+                            renderContent={() => (
+                                <EmptyState
+                                    description="A real Chromium guest occupies this region in the desktop app."
+                                    icon="globe"
+                                    size="panel"
+                                    title="github.com"
+                                />
+                            )}
                         />
                     </ChatAttachmentsBeside>
                 </div>

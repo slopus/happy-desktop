@@ -35,8 +35,6 @@
 }
 
 .happy-chat-attachments-beside {
-    position: relative;
-    container-type: inline-size;
     display: flex;
     flex: 1 1 auto;
     min-width: 0;
@@ -56,19 +54,9 @@
     width: clamp(200px, 40%, 280px);
 }
 
-/* Too narrow to share, the column lies over the pane's trailing side, which
-   keeps its whole width underneath, until the reader closes it. */
-@container (max-width: 520px) {
-    .happy-chat-attachments-beside > .happy-chat-attachments {
-        position: absolute;
-        top: 0;
-        right: 0;
-        bottom: 0;
-        z-index: 1;
-        width: min(280px, 85%);
-        box-shadow: -8px 0 24px var(--shadow-color);
-    }
-}
+/* However narrow the pane, the column takes its own width rather than lying
+   over the pane: a page or a live artifact there is a guest drawn above the
+   app's own content, and would cover a column laid over it. */
 
 /* The sidebar takes the pane's trailing edge, and with it the room the
    window's caption buttons hold there: the pane beside it no longer meets
