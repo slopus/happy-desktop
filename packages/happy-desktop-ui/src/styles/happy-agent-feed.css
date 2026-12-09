@@ -2,8 +2,8 @@
  * P-028 Happy Agent feed: what happened on the installation, for one reader,
  * and the places it gathers from.
  *
- * The page is the inset grouped card list Happy's phones draw: on the grouped
- * background, one card per date under a small heading, each row an avatar,
+ * The page is the inset grouped card list Happy's phones draw: on the
+ * workspace's own surface, one card per date under a small heading, each row an avatar,
  * the subject's name, and who did what to it. The cards are read down the
  * one content column a chat and the other pages of the main lane share,
  * centred in the lane the same way, and the header, the view switch, and the
@@ -28,7 +28,11 @@
     min-width: 0;
     min-height: 0;
     width: 100%;
-    background: var(--groupped-background);
+    /* The cards' fill and its hovered shade, a step off the page's surface
+       so a card reads as one on it. */
+    --happy-agent-feed-card: var(--input-background);
+    --happy-agent-feed-card-hover: var(--surface-selected);
+    background: var(--surface);
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
@@ -166,7 +170,7 @@
     padding: 0 16px;
     border: 0;
     border-radius: 0;
-    background: var(--surface);
+    background: var(--happy-agent-feed-card);
     color: var(--text);
     font: inherit;
     text-align: left;
@@ -183,7 +187,7 @@
 }
 
 .happy-agent-feed-card-row:hover {
-    background: var(--surface-pressed);
+    background: var(--happy-agent-feed-card-hover);
 }
 
 .happy-agent-feed-card-row:focus-visible {
@@ -420,11 +424,11 @@
 }
 
 .happy-agent-feed-faces__face {
-    box-shadow: 0 0 0 1.5px var(--surface);
+    box-shadow: 0 0 0 1.5px var(--happy-agent-feed-card);
 }
 
 .happy-agent-feed-card-row:hover .happy-agent-feed-faces__face {
-    box-shadow: 0 0 0 1.5px var(--surface-pressed);
+    box-shadow: 0 0 0 1.5px var(--happy-agent-feed-card-hover);
 }
 
 .happy-agent-feed-faces__face + .happy-agent-feed-faces__face {
