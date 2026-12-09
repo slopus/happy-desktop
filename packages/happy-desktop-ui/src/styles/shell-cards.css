@@ -177,11 +177,10 @@
 }
 
 /* Header pills stand on a card, whose fill is the chat's own surface: a
-   capsule a step off it read as a stray blob, so every pill takes the halo,
-   invisible at rest and only feathering text that scrolls under it. */
+   capsule a step off it read as a stray blob, so every pill takes the card's
+   own fill, invisible at rest. */
 .happy-desktop-app-shell .happy-header-pill[data-appearance="capsule"] {
     background: var(--surface);
-    box-shadow: 0 0 10px 6px var(--surface);
 }
 
 /* Main's trailing controls stand in the card's top-right corner, inset off

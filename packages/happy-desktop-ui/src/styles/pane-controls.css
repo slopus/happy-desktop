@@ -143,7 +143,6 @@
     .happy-pane-header[data-layout="strip"]
     > .happy-pane-header__tools {
     background: var(--surface);
-    box-shadow: 0 0 10px 6px var(--surface);
 }
 
 /* The pill stands as far below the strip's hairline as it stands in from

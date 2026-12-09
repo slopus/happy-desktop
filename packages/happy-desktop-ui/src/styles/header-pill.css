@@ -69,11 +69,10 @@
     background: var(--surface-pressed);
 }
 
-/* No shape: the chat's own surface, feathered out past the controls, so the
-   text under them fades out as it does under a strip. */
+/* No shape: the chat's own surface behind the controls, with no feathering
+   past them. */
 .happy-header-pill[data-appearance="halo"] {
     background: var(--surface);
-    box-shadow: 0 0 10px 6px var(--surface);
 }
 
 .happy-header-pill[data-appearance="halo"]

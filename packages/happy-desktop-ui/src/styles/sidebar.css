@@ -268,8 +268,8 @@
     top: 0;
     right: 0;
     left: 0;
-    height: 12px;
-    background: linear-gradient(to bottom, var(--shadow-activity-card), transparent);
+    height: 1px;
+    background: var(--divider);
     opacity: 0;
     pointer-events: none;
 }
