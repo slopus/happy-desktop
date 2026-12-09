@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { DesktopHappyCloud } from "../shared/desktopContract";
+import { happyCloudConnectionId } from "../shared/happyCloud";
 import { desktopCloudConnectStoreCreate } from "./desktopCloudConnectStore";
 
 /*
@@ -360,4 +361,82 @@ it("lists an account's servers, and create goes back to them", async () => {
     expect(store.get()).toMatchObject({ kind: "create", back: true });
     store.back();
     expect(store.get()?.kind).toBe("servers");
+});
+
+it("lists the servers without waiting on the account, and creating the first waits only a few seconds", async () => {
+    vi.useFakeTimers();
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    cloud.account.signedIn = true;
+    // `GET /v1/me` never answers.
+    const unanswered = { ...cloud, accountRead: vi.fn(() => new Promise<never>(() => undefined)) };
+    const server = { id: "s1", name: "acme", displayName: "Acme", url: "https://acme.example" };
+    vi.mocked(cloud.serversList).mockResolvedValueOnce({ ok: true, value: [server] });
+    const store = desktopCloudConnectStoreCreate({
+        cloud: unanswered,
+        bridge: {},
+        connect: async () => ({ ok: true }),
+    });
+    store.connectOpen();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.get()).toMatchObject({ kind: "servers", servers: { status: "ready" } });
+    store.connectCancel();
+    // An account on no server: plain create, once the wait is over.
+    store.connectOpen();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(store.get()).toMatchObject({ kind: "servers", servers: { status: "loading" } });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(store.get()).toEqual(FIRST_SERVER);
+});
+
+it("keeps create opened while the servers load, with what was typed and Back to them", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    cloud.account.signedIn = true;
+    const server = { id: "s1", name: "acme", displayName: "Acme", url: "https://acme.example" };
+    let listAnswer: (value: { ok: true; value: (typeof server)[] }) => void = () => undefined;
+    vi.mocked(cloud.serversList).mockReturnValueOnce(
+        new Promise((resolve) => {
+            listAnswer = resolve;
+        }),
+    );
+    const store = desktopCloudConnectStoreCreate({
+        cloud: {
+            ...cloud,
+            accountRead: async () => ({ ok: true, value: { email: "steve@example.com" } }),
+        },
+        bridge: {},
+        connect: async () => ({ ok: true }),
+    });
+    store.connectOpen();
+    store.createOpen();
+    await vi.waitFor(() => expect(store.get()).toMatchObject({ kind: "create", back: true }));
+    store.createNameUpdate("acme-two");
+    listAnswer({ ok: true, value: [server] });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(store.get()).toMatchObject({ kind: "create", name: "acme-two", back: true });
+    store.back();
+    expect(store.get()).toMatchObject({
+        kind: "servers",
+        servers: { status: "ready", servers: [{ id: "s1" }] },
+    });
+});
+
+it("takes a reservation whose server is banned onto that server", async () => {
+    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
+    let banned = false;
+    const open = vi.fn();
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge: {},
+        connect: async () => ({ ok: true }),
+        open,
+        letIn: () => false,
+        banned: () => banned,
+    });
+    store.waitlistShow("acme");
+    store.waitlistReconcile();
+    expect(store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+    banned = true;
+    store.waitlistReconcile();
+    expect(store.get()).toBeUndefined();
+    expect(open).toHaveBeenCalledWith(happyCloudConnectionId("acme"));
 });

@@ -2531,6 +2531,14 @@ if (mediaPreviewBridge) {
                                       entry.access === undefined &&
                                       entry.signIn === undefined,
                               ),
+                      banned: (connectionId: string) =>
+                          happyAgents
+                              .get()
+                              .happyAgents.some(
+                                  (entry) =>
+                                      entry.remoteId === connectionId &&
+                                      entry.access?.state === "banned",
+                              ),
                       ...(serverHost
                           ? {
                                 signedIn: (connectionId: string) =>

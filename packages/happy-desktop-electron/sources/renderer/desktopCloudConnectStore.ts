@@ -180,6 +180,11 @@ const LOGO_WINDOW_MS = 4000;
 const RESEND_COOLDOWN_MS = 60_000;
 /** How often a reservation on show asks its server again whether it lets its member in. */
 const WAITLIST_POLL_MS = 5_000;
+/**
+ * How long create waits for the account to say whether its new servers start
+ * on the waitlist; unsaid by then, they do not. Nothing else waits on it.
+ */
+const ACCOUNT_WAIT_MS = 3_000;
 
 /** How often the email steps' countdowns are read again. */
 const COUNTDOWN_TICK_MS = 250;
@@ -253,6 +258,11 @@ export function desktopCloudConnectStoreCreate(input: {
      * signed in to, and refusing nothing. A reservation on show for it goes.
      */
     readonly letIn?: (connectionId: string) => boolean;
+    /**
+     * Whether a server in this app, by its connection ID, is banned. A
+     * reservation on show for it goes, onto the server, which says so.
+     */
+    readonly banned?: (connectionId: string) => boolean;
     /** Told what the screen did; nothing waits on it. */
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /**
@@ -300,6 +310,13 @@ export function desktopCloudConnectStoreCreate(input: {
     let generation = 0;
     let attemptId: string | undefined;
     let servers: readonly HappyCloudServer[] = [];
+    // The account's servers are being read for the screen, or could not be,
+    // saying why: what Back from create lists.
+    let listing = false;
+    let listError: string | undefined;
+    // Create pressed while the account had not yet said how its new servers
+    // start, by the opening it was pressed in; it opens once that is known.
+    let createAsked: number | undefined;
     // The account's servers joined from this opening, or being joined, by ID.
     let joins: ReadonlyMap<string, CloudConnectJoin> = new Map();
     // A refresh of the servers on show is on its way.
@@ -317,31 +334,48 @@ export function desktopCloudConnectStoreCreate(input: {
     // by email-code sign-in, or read from the account after any other.
     let accountEmail: string | undefined;
     // Whether a server the account creates starts on the waitlist, as
-    // `GET /v1/me` said. Unknown, it does not: creating never waits on it.
+    // `GET /v1/me` said. Unknown, it does not: only create's choice of
+    // screen waits on it, and only for `ACCOUNT_WAIT_MS`.
     let serverWaitlist = false;
     // That read, once per sign-in and per opening; a failed one is asked
     // again. Each is counted, so one forgotten meanwhile changes nothing.
+    // Answered, either way, create need not wait for it.
     let accountAsked: Promise<void> | undefined;
     let accountGeneration = 0;
+    let accountAnswered = false;
     const accountLearn = (): Promise<void> => {
         if (accountAsked) return accountAsked;
         const asked = accountGeneration;
         accountAsked = (async () => {
             const answer = await cloud.accountRead?.().catch(() => undefined);
             if (asked !== accountGeneration) return;
+            accountAnswered = true;
             if (!answer?.ok) {
                 accountAsked = undefined;
                 return;
             }
             accountEmail ??= answer.value.email;
             serverWaitlist = answer.value.serverWaitlist === true;
+            // The servers, listed before the account answered, say whose they are.
+            if (view?.kind === "servers" && view.servers.status !== "loading" && !view.account)
+                set({ ...view, account: { email: accountEmail } });
         })();
         return accountAsked;
     };
+    /** The account's word, or `ACCOUNT_WAIT_MS` without it, whichever comes first. */
+    const accountWait = (): Promise<void> =>
+        new Promise((resolve) => {
+            const timer = setTimeout(resolve, ACCOUNT_WAIT_MS);
+            void accountLearn().finally(() => {
+                clearTimeout(timer);
+                resolve();
+            });
+        });
     /** Another account, or another look at this one: what `/v1/me` said goes. */
     const accountForget = (): void => {
         accountGeneration += 1;
         accountAsked = undefined;
+        accountAnswered = false;
         serverWaitlist = false;
     };
 
@@ -402,6 +436,18 @@ export function desktopCloudConnectStoreCreate(input: {
         ...(accountEmail === undefined ? {} : { account: { email: accountEmail } }),
         ...(error === undefined ? {} : { error }),
     });
+    /** The account's servers as they stand: still loading, not readable, or read. */
+    const listedView = (): CloudConnectView =>
+        listing
+            ? { kind: "servers", servers: { status: "loading" }, joins }
+            : listError !== undefined
+              ? {
+                    kind: "servers",
+                    servers: { status: "error", message: listError },
+                    joins,
+                    ...(accountEmail === undefined ? {} : { account: { email: accountEmail } }),
+                }
+              : serversView();
     const imagesRead = (asked: number): void => {
         for (const server of servers) {
             if (!server.image || images.has(server.id)) continue;
@@ -430,7 +476,8 @@ export function desktopCloudConnectStoreCreate(input: {
             // Picked once here, so typing the name never changes it.
             placeholderSeed: crypto.randomUUID(),
             availability: "idle",
-            back: servers.length > 0,
+            // Only an account read to be on no server has no list behind it.
+            back: listing || listError !== undefined || servers.length > 0,
             ...(serverWaitlist ? { waitlist: email === undefined ? {} : { email } } : {}),
         };
     };
@@ -466,25 +513,41 @@ export function desktopCloudConnectStoreCreate(input: {
         return serversView();
     };
 
+    /**
+     * Reads the account's servers and lands on them. Create, opened while
+     * they load, is a screen the person chose: the answer only updates what
+     * Back from it lists, and never replaces it.
+     */
     const list = async (asked: number): Promise<"signInRequired" | "listed" | "done"> => {
-        // The account read alongside, so create opens as the account's new
-        // servers start: on the waitlist or not.
-        const [answer] = await Promise.all([cloud.serversList(), accountLearn()]);
+        // The account is read alongside, for create; the list never waits on it.
+        void accountLearn();
+        listing = true;
+        const answer = await cloud.serversList();
         if (!current(asked)) return "done";
+        listing = false;
         if (!answer.ok && answer.code === "sign_in_required") return "signInRequired";
+        const chosen = view?.kind === "create" || createAsked === asked;
         if (!answer.ok) {
             servers = [];
-            set({
-                kind: "servers",
-                servers: { status: "error", message: answer.message },
-                joins,
-                ...(accountEmail === undefined ? {} : { account: { email: accountEmail } }),
-            });
+            listError = answer.message;
+            if (!chosen) set(listedView());
             return "done";
         }
         servers = answer.value;
-        set(home());
+        listError = undefined;
         imagesRead(asked);
+        if (chosen) {
+            // There is no empty list to go back to: Back signs the account
+            // out, as from its first server's create.
+            if (view?.kind === "create" && servers.length === 0 && view.back)
+                set({ ...view, back: false });
+            return "listed";
+        }
+        // An account on no server lands on creating its first, as its new
+        // servers start, once the account has said or the wait is over.
+        if (servers.length === 0) await accountWait();
+        if (!current(asked)) return "done";
+        if (view?.kind !== "create" && createAsked !== asked) set(home());
         return "listed";
     };
     /**
@@ -559,7 +622,8 @@ export function desktopCloudConnectStoreCreate(input: {
             set({ kind: "failed", message: finished.message });
             return undefined;
         }
-        await signedInRemember(way);
+        // Remembered once the account says its email; the list never waits on it.
+        void signedInRemember(way);
         return current(asked) ? (way ? { provider: way } : {}) : undefined;
     };
 
@@ -883,8 +947,10 @@ export function desktopCloudConnectStoreCreate(input: {
             if (view?.kind !== "create" || !view.waitlist?.joined || view.busy) return;
             if (!happyCloudServerNameValid(view.name)) return;
             const connectionId = happyCloudConnectionId(view.name);
-            // Only a server in this app that lets its member in is opened.
-            if (input.letIn?.(connectionId) !== true) return;
+            // Only a server in this app that lets its member in, or banned
+            // them, is opened: in its place, it says it is unavailable.
+            if (input.letIn?.(connectionId) !== true && input.banned?.(connectionId) !== true)
+                return;
             if (!input.open) return;
             // The screen goes first: opening the server is heard here again.
             generation += 1;
@@ -1017,14 +1083,18 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         createOpen() {
             if (view?.kind !== "servers") return;
-            if (view.servers.status !== "loading") {
+            if (view.servers.status !== "loading" && accountAnswered) {
                 set(createView());
                 return;
             }
-            // Pressed while the servers load: create opens once the account
-            // has said whether its new servers start on the waitlist.
+            // Create opens as the account's new servers start, once the
+            // account has said or the wait is over: plain, unsaid. The
+            // servers arriving meanwhile do not take its place.
             const asked = generation;
-            void accountLearn().then(() => {
+            createAsked = asked;
+            void accountWait().then(() => {
+                if (createAsked !== asked) return;
+                createAsked = undefined;
                 if (current(asked) && view?.kind === "servers") set(createView());
             });
         },
@@ -1078,7 +1148,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 accountLeave();
                 return;
             }
-            set(serversView());
+            set(listedView());
         },
         createNameUpdate(raw) {
             if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;

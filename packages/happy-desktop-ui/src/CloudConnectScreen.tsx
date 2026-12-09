@@ -142,7 +142,8 @@ export type CloudConnectView = (
           readonly availability: CloudConnectAvailability;
           /**
            * The account already has servers, and Back lists them. Otherwise this
-           * is its first, opened straight after signing in, and Back leaves.
+           * is its first, opened straight after signing in, and Back signs the
+           * account out for the welcome.
            */
           readonly back: boolean;
           readonly busy?: boolean;
@@ -211,8 +212,9 @@ export interface CloudConnectScreenProps {
     onCreateOpen(): void;
     /**
      * From create back to the servers (create for an account's first server
-     * has none behind it: its Back leaves, as the close button does); from the servers, as "Use another
-     * account", back to the welcome, signed out; from the code back to the
+     * has none behind it: its Back signs the account out for the welcome);
+     * from the servers, as "Use another account", back to the welcome, signed
+     * out; from the code back to the
      * email; and from the email, signing in or a failure back to the welcome.
      */
     onBack(): void;
@@ -927,7 +929,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             // Step 0 of the server's setup, in its frame: its
                             // bar, Back in the corner, and no way to skip it.
                             // An account's first server has no list behind it,
-                            // so Back leaves for wherever the screen was opened.
+                            // so Back signs the account out for the welcome.
                             return (
                                 <SetupPage
                                     {...frame}
@@ -937,15 +939,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Create",
                                         onSelect: props.onCreate,
                                     }}
-                                    back={
-                                        view.back
-                                            ? back(view.busy)
-                                            : {
-                                                  label: "Back",
-                                                  onSelect: dismiss,
-                                                  ...(view.busy ? { disabled: true } : {}),
-                                              }
-                                    }
+                                    back={back(view.busy)}
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
                                     {...(picture
