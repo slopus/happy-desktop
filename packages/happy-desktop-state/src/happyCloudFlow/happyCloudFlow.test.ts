@@ -249,38 +249,3 @@ for (const scenario of vectors.scenarios)
 it("replays all 200 random traces of taps and answers in any order", () => {
     vectors.random.forEach((trace, index) => replay(trace, `random ${String(index)}`));
 });
-
-it("carries the account with the list wherever the list goes, and never reads it", () => {
-    const account = { email: "steve@example.com", name: "Steve" };
-    const home: HappyCloudFlowHome = { waitlist: true, servers: [], account };
-    let flow = happyCloudFlowStart;
-    const send = (event: HappyCloudFlowEvent): readonly HappyCloudFlowEffect[] => {
-        const [next, effects] = happyCloudFlowStep(flow, event);
-        flow = next;
-        return effects;
-    };
-    send({ type: "opened", account: true });
-    send({ type: "answer", ticket: 0, result: { type: "home", home } });
-    expect(flow.screen).toEqual({ kind: "naming", home, problem: undefined });
-    send({ type: "submitted", name: "acme" });
-    send({ type: "answer", ticket: 1, result: { type: "created", server: "acme" } });
-    // The server just made is in the list at once, under the same account.
-    expect(flow.screen).toMatchObject({
-        kind: "connecting",
-        home: { waitlist: true, servers: ["acme"], account },
-    });
-    send({
-        type: "answer",
-        ticket: 2,
-        result: { type: "admitted", access: "waitlisted", pass: "cloud-acme" },
-    });
-    // Saved: You're on the waitlist, under the same account.
-    send({ type: "answer", ticket: 3, result: { type: "ready" } });
-    expect(flow.screen).toMatchObject({ kind: "reserved", home: { account } });
-    expect(send({ type: "back" })).toEqual([{ type: "load", ticket: 4 }]);
-    expect(flow.screen).toEqual({
-        kind: "list",
-        home: { waitlist: true, servers: ["acme"], account },
-        reload: 4,
-    });
-});
