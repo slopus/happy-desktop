@@ -1,0 +1,122 @@
+/* ---- ConversationArtifactCard ------------------------------------------- */
+/*
+ * An artifact in a reply: a card no wider than 360px, its picture across the
+ * top in a 200px box when it has one, over a 44px line of its glyph, title,
+ * and status, inside a 1px hairline. Every height mirrors `artifactCardHeight`,
+ * which the transcript reserves. The card is plain and even all round: a
+ * hairline and the chat's surface, no accent edge of any colour.
+ */
+.happy-artifact-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    width: 100%;
+    max-width: 360px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-family: var(--happy-font-ui);
+    text-align: start;
+    transition: background-color 120ms ease;
+}
+
+button.happy-artifact-card {
+    cursor: pointer;
+}
+
+button.happy-artifact-card:hover {
+    background: var(--surface-high);
+}
+
+button.happy-artifact-card:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+/* The picture fills its box, cropped to it, whatever its shape; its corners
+   run parallel to the card's at the 1px hairline. */
+.happy-artifact-card__preview {
+    position: relative;
+    display: block;
+    flex: none;
+    width: 100%;
+    overflow: hidden;
+    border-radius: calc(var(--happy-radius-md) - 1px) calc(var(--happy-radius-md) - 1px) 0 0;
+    background-color: var(--surface-pressed);
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.happy-artifact-card__preview img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    -webkit-user-drag: none;
+    user-select: none;
+}
+
+.happy-artifact-card__preview img[data-arrived] {
+    opacity: 1;
+}
+
+.happy-artifact-card__preview img[data-arrived="held"] {
+    transition: none;
+}
+
+.happy-artifact-card__line {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-artifact-card__glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-artifact-card__title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-artifact-card__status {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* Says the card opens: at the line's far edge, where it never moves. */
+.happy-artifact-card__open {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-inline-start: auto;
+    color: var(--text-secondary);
+}

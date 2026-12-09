@@ -18,7 +18,6 @@ export function conversationGenUi(
     const height = local.height(rowKey);
     const geometry = {
         placement: "content" as const,
-        collapsed: false,
         ...(height === undefined ? {} : { height }),
     };
     return {

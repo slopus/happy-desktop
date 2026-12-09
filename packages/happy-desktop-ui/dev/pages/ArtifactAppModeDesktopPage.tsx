@@ -258,7 +258,7 @@ export function ArtifactAppModeDesktopPage() {
             width={WINDOW.width + 96}
         >
             <FullScreenSpecimen
-                detail="In a reply the game is its title line: the App note and Open, which opens the viewer. Nothing runs in the chat."
+                detail="In a reply the game is its card, noted App, which opens the viewer. Nothing runs in the chat."
                 label="Chat · app card"
                 number="01"
                 screen="01-chat-1440x900"

@@ -172,6 +172,13 @@ const inline: HappyAgentInlineArtifactsSnapshot = new Map([
             status: "active",
             artifactType: "gen_ui",
             latestVersion: 1,
+            thumbnail: {
+                kind: "cover",
+                aspect: "wide",
+                url: new URL("../assets/feed-cover-revenue.webp", import.meta.url).href,
+                preview: false,
+                thumbhash: null,
+            },
         },
     ],
 ]);
@@ -379,7 +386,7 @@ function DesktopWindow(props: { children: ReactNode }) {
     );
 }
 
-/** The chat with the artifact's call in the reply: its title, which opens it beside the chat. */
+/** The chat with the artifact's call in the reply: its card, which opens it beside the chat. */
 function ReleaseChat() {
     const [draft, setDraft] = useState("");
     return (
@@ -414,12 +421,12 @@ export function GenUiArtifactDesktopPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="A gen_ui artifact in the desktop window with mocked stores: its title in a reply, and open in the artifact viewer. Its compiled render document is drawn from primitives; its actions go to the host."
+            summary="A gen_ui artifact in the desktop window with mocked stores: its card in a reply, and open in the artifact viewer. Its compiled render document is drawn from primitives; its actions go to the host."
             title="Gen UI artifact"
             width={WINDOW.width + 96}
         >
             <FullScreenSpecimen
-                detail="In a reply a Gen UI artifact is only its title line, which opens it beside the chat; it is never drawn in the reply."
+                detail="In a reply a Gen UI artifact is its card, which opens it beside the chat; it is never drawn in the reply."
                 label="Chat · Gen UI artifact"
                 number="01"
                 screen="01-genui-chat-1440x1000"
