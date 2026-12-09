@@ -1388,15 +1388,10 @@ function ArcadeInlineRow() {
         {
             artifacts: arcadeInline,
             artifactsRequest: noop,
-            artifactsContentRequest: noop,
-            artifactRender: () => <ArcadeStandIn />,
             artifactOpen: noop,
             pageOpen: noop,
         },
-        new Map([[arcade.id, entryKey(arcadeEntry)]]),
         {
-            collapsed: () => undefined,
-            collapsedSet: noop,
             height: () => undefined,
             heightSet: noop,
         },

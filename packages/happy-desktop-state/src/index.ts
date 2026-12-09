@@ -133,8 +133,6 @@ export type {
 export * from "./feed/feed.js";
 export type {
     HappyAgentInlineArtifact,
-    HappyAgentInlineArtifactContent,
-    HappyAgentInlineArtifactSite,
     HappyAgentInlineArtifactsSnapshot,
     HappyAgentInlineArtifactsStore,
 } from "./artifacts/artifactInlineStore.js";

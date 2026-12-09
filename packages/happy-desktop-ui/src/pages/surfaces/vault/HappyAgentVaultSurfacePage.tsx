@@ -22,7 +22,7 @@ import {
     type HappyAgentSurfaceChatToggle,
 } from "../HappyAgentSurfaceHeader";
 import type { HappyAgentSurfaceView } from "../surfacePresentation";
-import type { GenUiInlineHost } from "../../artifacts/ArtifactInlineContent";
+import type { GenUiInlineHost } from "../../artifacts/genUiInlineHost";
 import { VaultMoveDialog, VaultNameDialog, VaultSettingsDialog } from "./VaultDialogs";
 import { VaultItemList } from "./VaultItemList";
 import { VaultPreviewPane } from "./VaultPreviewPane";

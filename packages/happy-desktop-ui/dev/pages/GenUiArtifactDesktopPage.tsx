@@ -15,12 +15,10 @@ import { AppShell } from "../../src/AppShell";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import type { GenUiAction } from "../../src/genUi/genUiRender";
-import type { GenUiInlineHost } from "../../src/pages/artifacts/ArtifactInlineContent";
 import type { HappyAgentArtifactLabels } from "../../src/pages/artifacts/artifactPresentation";
 import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
 import { Sidebar } from "../../src/Sidebar";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
-import releaseRender from "../assets/genui/11-release.render.json?raw";
 import galleryRender from "../assets/genui/05-gallery-grid.render.json?raw";
 import agentSecretRender from "../assets/genui/blueprint/agent-secret-requests.render.json?raw";
 import secretRender from "../assets/genui/blueprint/secret-requests.render.json?raw";
@@ -38,7 +36,7 @@ export const componentNumber = "P-044";
 /*
  * A `gen_ui` artifact where the desktop shows one, with mocked data: the
  * happy-agent client does not emit an artifact card for this type yet, so the
- * transcript, the inline store's content, and the viewer's snapshot are built
+ * transcript, the inline store's artifact, and the viewer's snapshot are built
  * here exactly as the stores would publish them. The render documents are the
  * daemon's compiled examples; their pictures are this page's bundled files.
  */
@@ -164,7 +162,7 @@ const entries: readonly ConversationEntry[] = [
     artifactEntry,
 ];
 
-/** The artifact as the inline store holds it once its content is read. */
+/** The artifact as the inline store holds it once it is read. */
 const inline: HappyAgentInlineArtifactsSnapshot = new Map([
     [
         RELEASE_ID,
@@ -174,19 +172,6 @@ const inline: HappyAgentInlineArtifactsSnapshot = new Map([
             status: "active",
             artifactType: "gen_ui",
             latestVersion: 1,
-            display: null,
-            content: {
-                type: "gen_ui",
-                version: 1,
-                source: {
-                    artifactId: RELEASE_ID,
-                    version: 1,
-                    origin: true,
-                    originAgentId: null,
-                },
-                render: releaseRender,
-                files,
-            },
         },
     ],
 ]);
@@ -394,20 +379,9 @@ function DesktopWindow(props: { children: ReactNode }) {
     );
 }
 
-/**
- * The chat with the artifact laid into the reply. Its actions land here the
- * way the app's host receives them: a `message` would be sent as the next
- * message of this chat; here it is written into the composer instead, so the
- * wiring can be tried without a server.
- */
+/** The chat with the artifact's call in the reply: its title, which opens it beside the chat. */
 function ReleaseChat() {
     const [draft, setDraft] = useState("");
-    const genUi: GenUiInlineHost = {
-        actionsSupported: new Set<GenUiAction["type"]>(["message", "open", "copy"]),
-        onAction: (_elementKey, action) => {
-            if (action.type === "message") setDraft(action.text);
-        },
-    };
     return (
         <ConversationView
             agentAuthor={agentAuthor}
@@ -425,10 +399,8 @@ function ReleaseChat() {
             inlinePages={{
                 artifacts: inline,
                 artifactsRequest: noop,
-                artifactsContentRequest: noop,
                 artifactOpen: noop,
                 pageOpen: noop,
-                genUi,
             }}
             running={false}
             style={{ flex: "1 1 auto", minWidth: 0 }}
@@ -442,12 +414,12 @@ export function GenUiArtifactDesktopPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="A gen_ui artifact in the desktop window with mocked stores: laid into a reply on the chat's own surface, and open in the artifact viewer. Its compiled render document is drawn from primitives; its actions go to the host."
+            summary="A gen_ui artifact in the desktop window with mocked stores: its title in a reply, and open in the artifact viewer. Its compiled render document is drawn from primitives; its actions go to the host."
             title="Gen UI artifact"
             width={WINDOW.width + 96}
         >
             <FullScreenSpecimen
-                detail="In a reply a Gen UI artifact starts expanded under its title line, with no frame of its own: the card it draws is the only frame. Its chips report a message action; here that writes into the composer."
+                detail="In a reply a Gen UI artifact is only its title line, which opens it beside the chat; it is never drawn in the reply."
                 label="Chat · Gen UI artifact"
                 number="01"
                 screen="01-genui-chat-1440x1000"

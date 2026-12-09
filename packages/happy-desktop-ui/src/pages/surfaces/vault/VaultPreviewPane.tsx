@@ -22,7 +22,7 @@ import { MarkdownDocument, type MarkdownDocumentReferences } from "../../../Mark
 import { ScrollArea } from "../../../Scrollbar";
 import { SegmentedControl } from "../../../SegmentedControl";
 import { Ionicon } from "../../../vectorIcons/VectorIcon";
-import type { GenUiInlineHost } from "../../artifacts/ArtifactInlineContent";
+import type { GenUiInlineHost } from "../../artifacts/genUiInlineHost";
 import { HappyAgentArtifactHtmlFrame } from "../../artifacts/HappyAgentArtifactHtmlFrame";
 import {
     vaultActorName,

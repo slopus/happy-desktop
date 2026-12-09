@@ -281,8 +281,6 @@ export function ArtifactAppModeDesktopPage() {
                         inlinePages={{
                             artifacts: arcadeInline,
                             artifactsRequest: noop,
-                            artifactsContentRequest: noop,
-                            artifactRender: () => <ArcadeStandIn />,
                             artifactOpen: noop,
                             pageOpen: noop,
                         }}

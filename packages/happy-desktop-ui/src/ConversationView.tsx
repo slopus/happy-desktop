@@ -90,7 +90,6 @@ import {
     type ConversationRowHeightCache,
 } from "./conversationRowHeight";
 import {
-    conversationInlineArtifactLeads,
     conversationInlinePage,
     type ConversationInlinePageLocal,
     type ConversationInlinePages,
@@ -418,25 +417,22 @@ function conversationRowHeightCacheGet(key: string): ConversationRowHeightCache 
     return cache;
 }
 
-/** How many inline pages keep their reader's collapse and last height. */
+/** How many inline pages keep their last height. */
 const INLINE_PAGE_MEMORY_LIMIT = 2_000;
 /*
- * What the reader did to each inline page, and the height its page last
- * reported, by conversation and row. Like the row-layout caches they belong to
- * the module: a row scrolled out of the virtualized list, or a conversation
- * opened again, keeps its page's height and its collapse instead of jumping.
- * Collapse is local to this reader, as the product asks. Map insertion order
- * is the bounded LRU.
+ * The height each inline page last reported, by conversation and row. Like the
+ * row-layout caches it belongs to the module: a row scrolled out of the
+ * virtualized list, or a conversation opened again, keeps its page's height
+ * instead of jumping. Map insertion order is the bounded LRU.
  */
-const inlinePageCollapse = new Map<string, boolean>();
 const inlinePageHeights = new Map<string, number>();
-function inlinePageRemember<Value>(memory: Map<string, Value>, key: string, value: Value): void {
-    memory.delete(key);
-    memory.set(key, value);
-    while (memory.size > INLINE_PAGE_MEMORY_LIMIT) {
-        const oldest = memory.keys().next().value as string | undefined;
+function inlinePageHeightRemember(key: string, height: number): void {
+    inlinePageHeights.delete(key);
+    inlinePageHeights.set(key, height);
+    while (inlinePageHeights.size > INLINE_PAGE_MEMORY_LIMIT) {
+        const oldest = inlinePageHeights.keys().next().value as string | undefined;
         if (oldest === undefined) break;
-        memory.delete(oldest);
+        inlinePageHeights.delete(oldest);
     }
 }
 
@@ -772,20 +768,14 @@ export function ConversationView(props: ConversationViewProps) {
             return list?.isConnected === true && list.checkVisibility();
         },
     }));
-    /* Every change to an inline page's collapse or height is one generation,
-       which re-sizes the rows; the values themselves live in module memory. */
+    /* Every change to an inline page's height is one generation, which
+       re-sizes the rows; the values themselves live in module memory. */
     const [inlinePageGeneration, setInlinePageGeneration] = useState(0);
     const inlinePageLocal: ConversationInlinePageLocal = {
-        collapsed: (key) => inlinePageCollapse.get(key),
-        collapsedSet: (key, collapsed) => {
-            if (inlinePageCollapse.get(key) === collapsed) return;
-            inlinePageRemember(inlinePageCollapse, key, collapsed);
-            setInlinePageGeneration((generation) => generation + 1);
-        },
         height: (key) => inlinePageHeights.get(key),
         heightSet: (key, height) => {
             if (inlinePageHeights.get(key) === height) return;
-            inlinePageRemember(inlinePageHeights, key, height);
+            inlinePageHeightRemember(key, height);
             setInlinePageGeneration((generation) => generation + 1);
         },
     };
@@ -826,9 +816,6 @@ export function ConversationView(props: ConversationViewProps) {
     const cardContentOf = (entry: ConversationEntry | undefined) =>
         artifactPreviewOf(entry)?.preview ?? linkPreviewOf(entry);
     const inlinePages = props.inlinePages;
-    const inlineLeads = inlinePages
-        ? conversationInlineArtifactLeads(steering.transcript)
-        : undefined;
     const inlinePageOf = (entry: ConversationEntry | undefined) => {
         if (entry === undefined) return undefined;
         const direct = conversationGenUi(
@@ -839,13 +826,12 @@ export function ConversationView(props: ConversationViewProps) {
         );
         return (
             direct ??
-            (inlinePages === undefined || inlineLeads === undefined
+            (inlinePages === undefined
                 ? undefined
                 : conversationInlinePage(
                       entry,
                       rowExpansionKey(entry),
                       inlinePages,
-                      inlineLeads,
                       inlinePageLocal,
                   ))
         );
@@ -1230,8 +1216,6 @@ export function ConversationView(props: ConversationViewProps) {
                             conversationReferencesSignature(steering.transcript, props.references),
                             inlinePageGeneration,
                             inlinePages?.artifacts,
-                            inlinePages?.artifactRender === undefined,
-                            inlinePages?.liveRender === undefined,
                         ]}
                         estimateRowSize={(index, width) =>
                             conversationRowHeight(...rowGeometry(index, width))

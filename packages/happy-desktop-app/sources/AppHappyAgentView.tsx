@@ -10115,11 +10115,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 modelUsageWatch={modelUsageWatch}
                 modelUses={props.modelUses}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
-                inlineEngines={{
-                    ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
-                    ...(props.browserContent ? { browserContent: props.browserContent } : {}),
-                    browserConnectionId: props.browserConnectionId,
-                }}
                 referenceEntities={messageReferenceEntities(workspace.list)}
                 {...chiefOfStaffNameProps(workspace.list.bots)}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
@@ -12700,15 +12695,6 @@ function HappyAgentConversationBody(props: {
     artifacts?: HappyAgentArtifacts;
     /** Opens an artifact beside the conversation in its place's own way, such as a task's shared tab. */
     onArtifactBeside?: (artifactId: HappyAgentArtifactId, version?: number) => void;
-    /**
-     * The host's engines for pages tool calls show inline, and the connection
-     * a web page's network belongs to. Absent, every such call keeps its card.
-     */
-    inlineEngines?: {
-        readonly artifactPage?: HtmlPreviewRenderer;
-        readonly browserContent?: BrowserContentRenderer;
-        readonly browserConnectionId: string | null;
-    };
     /** The agents, workspaces, and projects the transcript's references can name. */
     referenceEntities: MessageReferenceEntities;
     /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
@@ -12781,7 +12767,6 @@ function HappyAgentConversationBody(props: {
                 activitySelected={props.activitySelected}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 {...(props.onArtifactBeside ? { onArtifactBeside: props.onArtifactBeside } : {})}
-                {...(props.inlineEngines ? { inlineEngines: props.inlineEngines } : {})}
                 referenceEntities={props.referenceEntities}
                 {...(props.chiefOfStaffName === undefined
                     ? {}
@@ -13475,15 +13460,6 @@ function HappyAgentConversationSurface(props: {
     artifacts?: HappyAgentArtifacts;
     /** Opens an artifact beside the conversation in its place's own way, such as a task's shared tab. */
     onArtifactBeside?: (artifactId: HappyAgentArtifactId, version?: number) => void;
-    /**
-     * The host's engines for pages tool calls show inline, and the connection
-     * a web page's network belongs to. Absent, every such call keeps its card.
-     */
-    inlineEngines?: {
-        readonly artifactPage?: HtmlPreviewRenderer;
-        readonly browserContent?: BrowserContentRenderer;
-        readonly browserConnectionId: string | null;
-    };
     /** The agents, workspaces, and projects the transcript's references can name. */
     referenceEntities: MessageReferenceEntities;
     /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
@@ -13693,49 +13669,23 @@ function HappyAgentConversationSurface(props: {
               }
             : {}),
     });
-    const inlineEngines = props.inlineEngines;
-    const inlinePages =
-        inlineEngines || previews
-            ? conversationInlinePagesCreate({
-                  artifacts: inlineArtifacts,
-                  store: inlineStore,
-                  ...(props.artifacts && inlineEngines?.artifactPage
-                      ? { artifactPage: inlineEngines.artifactPage }
-                      : {}),
-                  ...(inlineEngines?.browserContent
-                      ? { browserContent: inlineEngines.browserContent }
-                      : {}),
-                  browserConnectionId: inlineEngines?.browserConnectionId ?? null,
-                  ...(previews ? { previews } : {}),
-                  workspaceId: props.groupId,
-                  agentId: conversation.conversationId,
-                  artifactOpen: (artifactId, version) =>
-                      props.onArtifactBeside
-                          ? props.onArtifactBeside(artifactId, version)
-                          : props.artifacts
-                            ? artifactBesideOpen({
-                                  artifacts: props.artifacts,
-                                  panel: workspace.panel,
-                                  artifactId,
-                                  ...(version === undefined ? {} : { version }),
-                              })
-                            : workspace.panel.artifactViewOpen(artifactId, version),
-                  pageOpen: (url) => workspace.panel.browserAdd(url),
-                  entities: references,
-                  ...(props.readOnly
-                      ? {}
-                      : {
-                            genUi: genUiInlineHostCreate({
-                                ...genUiMachine,
-                                messageSend: (text) =>
-                                    props.happyAgentOnline()
-                                        ? workspace.messageSendCurrent(text)
-                                        : Promise.resolve(),
-                                linkOpen: (url) => workspace.panel.browserLinkAdd(url),
-                            }),
-                        }),
-              })
-            : undefined;
+    const inlinePages = conversationInlinePagesCreate({
+        artifacts: inlineArtifacts,
+        store: inlineStore,
+        ...(previews ? { previews } : {}),
+        artifactOpen: (artifactId, version) =>
+            props.onArtifactBeside
+                ? props.onArtifactBeside(artifactId, version)
+                : props.artifacts
+                  ? artifactBesideOpen({
+                        artifacts: props.artifacts,
+                        panel: workspace.panel,
+                        artifactId,
+                        ...(version === undefined ? {} : { version }),
+                    })
+                  : workspace.panel.artifactViewOpen(artifactId, version),
+        pageOpen: (url) => workspace.panel.browserAdd(url),
+    });
     return (
         <ConversationView
             {...linkPreviews}
@@ -13754,7 +13704,7 @@ function HappyAgentConversationSurface(props: {
                     : {}),
                 ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
             })}
-            {...(inlinePages ? { inlinePages } : {})}
+            inlinePages={inlinePages}
             emptyContent={props.emptyContent}
             agentAuthor={agentAuthor}
             dock={
@@ -15978,7 +15928,6 @@ function HappyAgentPanelChatSurface(props: {
                           previews,
                           artifacts: inlineArtifactsStoreNoop.get(),
                           artifactsRequest: inlineArtifactsStoreNoop.request,
-                          artifactsContentRequest: inlineArtifactsStoreNoop.contentRequest,
                           artifactOpen: props.artifactOpen,
                           pageOpen: props.previewContext.externalOpen,
                       },
