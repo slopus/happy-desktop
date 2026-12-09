@@ -173,7 +173,7 @@ const SPECIMENS: readonly {
     {
         label: "Servers loading",
         detail: "the account is signed in; its servers are on the way",
-        view: { kind: "servers", servers: { status: "loading" }, joins: new Map() },
+        view: { kind: "servers", servers: { status: "loading" } },
     },
     {
         label: "Servers",
@@ -181,7 +181,6 @@ const SPECIMENS: readonly {
         view: {
             kind: "servers",
             servers: { status: "ready", servers: [ACME, GUILD] },
-            joins: new Map(),
         },
     },
     {
@@ -190,20 +189,25 @@ const SPECIMENS: readonly {
         view: {
             kind: "servers",
             servers: { status: "error", message: "Happy Cloud isn't reachable right now." },
-            joins: new Map(),
-            account: { email: "steve@example.com" },
+        },
+    },
+    {
+        label: "Servers account",
+        detail: "who is signed in, said with the list in the same answer · one already in this app opens",
+        view: {
+            kind: "servers",
+            servers: { status: "ready", servers: [{ ...ACME, inApp: true }, GUILD] },
+            account: { email: "steve@example.com", name: "Steve" },
         },
     },
     {
         label: "Servers joining",
-        detail: "one joined, so Continue shows; another still joining on its button",
+        detail: "one server is being connected on its button · Back leaves it for the list · the others wait",
         view: {
             kind: "servers",
             servers: { status: "ready", servers: [ACME, GUILD] },
-            joins: new Map([
-                [ACME.id, "joined"],
-                [GUILD.id, "joining"],
-            ]),
+            joining: GUILD.id,
+            account: { email: "steve@example.com" },
         },
     },
     {
@@ -280,7 +284,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Waitlist joined from the welcome",
-        detail: "a waitlisted account, in the welcome's place · Back to it, or another account",
+        detail: "a reservation in the welcome's place · Back to the account's servers, which list it",
         view: {
             kind: "create",
             name: "acme",
@@ -288,7 +292,7 @@ const SPECIMENS: readonly {
             availability: "available",
             back: false,
             start: true,
-            waitlist: { accountSwitch: true, email: "you@x.com", joined: true },
+            waitlist: { email: "you@x.com", joined: true },
         },
     },
     {
@@ -370,12 +374,21 @@ const SPECIMENS: readonly {
         view: { kind: "failed", message: "Signing in didn’t finish. Try again." },
     },
     {
+        label: "Connect failed",
+        detail: "the server exists but connecting did not go through · Try again asks it again, Back lists it",
+        view: { kind: "failed", message: "Happy couldn't finish signing in to this server." },
+    },
+    {
+        label: "Banned",
+        detail: "the server chosen is suspended · said here before anything closes · Back to the servers",
+        view: { kind: "banned" },
+    },
+    {
         label: "Small window",
         detail: "720×560 · the page scrolls rather than clipping",
         view: {
             kind: "servers",
             servers: { status: "ready", servers: [ACME, GUILD] },
-            joins: new Map(),
         },
         window: SMALL_WINDOW,
     },
@@ -427,8 +440,6 @@ export function CloudConnectScreenPage() {
                                     onEmailCodeResend={noop}
                                     onEmailChangeOpen={noop}
                                     onServerPick={noop}
-                                    onServerOpen={noop}
-                                    onServersContinue={noop}
                                     onServersRetry={noop}
                                     {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}

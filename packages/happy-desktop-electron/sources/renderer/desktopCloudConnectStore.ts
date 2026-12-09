@@ -1,18 +1,32 @@
 import {
     happyAgentPicturePickStoreCreate,
     happyAgentProfilePhotoRead,
+    happyCloudFlowStart,
+    happyCloudFlowStep,
+    happyCloudFlowWaits,
     type HappyAgentAvatarImage,
     type HappyAgentPicturePickStore,
     type HappyAgentProfilePhotoCodec,
+    type HappyCloudFlow,
+    type HappyCloudFlowEffect,
+    type HappyCloudFlowEvent,
+    type HappyCloudFlowHome,
+    type HappyCloudFlowProblem,
+    type HappyCloudFlowResult,
+    type HappyCloudFlowScreen,
+    type ServerAccess,
 } from "happy-desktop-state";
 import type {
     CloudConnectAvailability,
-    CloudConnectJoin,
     CloudConnectServer,
     CloudConnectSignInMethod,
     CloudConnectView,
 } from "happy-desktop-ui";
-import type { DesktopHappyCloud, HappyDesktopBridge } from "../shared/desktopContract";
+import type {
+    DesktopHappyCloud,
+    DesktopHappyCloudAccount,
+    HappyDesktopBridge,
+} from "../shared/desktopContract";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
@@ -52,28 +66,23 @@ export interface DesktopCloudConnectStore {
     setupServersOpen(): void;
     /**
      * A waitlisted server picked in the sidebar: its reservation, full
-     * window over the app, as it stood when it was made. The server is not
-     * selected behind it, so closing it leaves the window where it was.
+     * window over the app. The server is asked at once, and again every few
+     * seconds while the reservation shows, whether it lets its member in; let
+     * in, the screen goes onto it. It is not selected behind the screen, so
+     * closing it leaves the window where it was.
      */
     waitlistShow(name: string): void;
-    /**
-     * Whether servers wait their turn may have changed. A reservation on
-     * show whose server now lets its member in goes by itself, onto that
-     * server, whose setup then resumes; nothing waits on a press.
-     */
-    waitlistReconcile(): void;
     /** The close button, Esc and Cancel. */
     connectCancel(): void;
-    /** Try again after a failure: signs in the way last chosen, then lists the servers. */
+    /**
+     * Try again after a failure: connecting to the server once more, or,
+     * where signing in failed, signing in the way last chosen.
+     */
     connectConfirm(): void;
     /** The welcome's Apple, Google or GitHub: that provider's sign-in in the browser. */
     signInStart(method: Exclude<CloudConnectSignInMethod, "email">): void;
-    /** Joins one of the account's servers on its row; several can be joined. */
+    /** One of the account's servers, from its row's Join or Open. */
     serverPick(id: string): void;
-    /** A server already in this app, from its row: the screen goes, onto it. */
-    serverOpen(id: string): void;
-    /** Into the app, once at least one server is joined. */
-    serversContinue(): void;
     /** Reads the account's servers again after they could not be read. */
     serversRetry(): void;
     createOpen(): void;
@@ -81,15 +90,16 @@ export interface DesktopCloudConnectStore {
     createNameUpdate(name: string): void;
     serverCreate(): void;
     /**
-     * Reads the account's servers again while they are on show, so one whose
-     * invite was accepted in the browser appears; the window calls it on focus.
+     * Time to ask again: the window came back. The account's servers on show
+     * are read again, so one whose invite was accepted in the browser
+     * appears, and a reservation on show asks its server again.
      */
     serversRefresh(): void;
     /**
      * `happy://cloud/servers`, the browser's hand-back after an invite is
-     * accepted: the account's servers read afresh, each on its own Join. A
-     * screen already open is refreshed where it lists them and otherwise left
-     * as it is; an account that is not signed in lands on the welcome.
+     * accepted: the account's servers read afresh. A screen already open is
+     * refreshed where it lists them and otherwise left as it is; an account
+     * that is not signed in lands on the welcome.
      */
     serversShow(): void;
     /** A press on the welcome's logo; enough of them in a row reveal test sign-in. */
@@ -158,6 +168,42 @@ export type DesktopCloudConnectReport =
     | { readonly kind: "serverJoined"; readonly connectionId: string };
 
 /**
+ * A server's side of the flow's effects, by its connection ID in this app:
+ * what the window does once the shell holds the server's sign-in. The flow
+ * alone decides which is called and when.
+ */
+export interface DesktopCloudConnectServers {
+    /**
+     * `ask`, after the token: lists the server, waits to hear it signed in,
+     * and asks it whether it lets its member in. Keeps nothing and opens
+     * nothing. `access` is `undefined` when the server could not be asked.
+     */
+    ask(
+        connectionId: string,
+    ): Promise<
+        | { readonly ok: true; readonly access: ServerAccess | undefined }
+        | { readonly ok: false; readonly message: string }
+    >;
+    /**
+     * `keep`: the server is kept in this app as one waiting its turn, at
+     * once. `created` marks a server the name form just made.
+     */
+    keep(connectionId: string, created?: { readonly picture?: HappyAgentAvatarImage }): void;
+    /**
+     * `enter`: the server, which lets its member in, is connected, and the
+     * answer waits until its first screen is ready to draw. `created` marks a
+     * server the name form just made, with the picture it is given once its
+     * creator's profile is saved. It is not opened.
+     */
+    enter(
+        connectionId: string,
+        created?: { readonly picture?: HappyAgentAvatarImage },
+    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
+    /** `open`: shows the server, which is in this app and connected. */
+    open(connectionId: string): void;
+}
+
+/**
  * A bundled asset's bytes. The bundler inlines a small one as a `data:` URL,
  * which the window's content policy keeps `fetch` from reading, so that one is
  * decoded here.
@@ -180,18 +226,35 @@ const LOGO_WINDOW_MS = 4000;
 const RESEND_COOLDOWN_MS = 60_000;
 /** How often a reservation on show asks its server again whether it lets its member in. */
 const WAITLIST_POLL_MS = 5_000;
+
 /**
- * How long create waits for the account to say whether its new servers start
- * on the waitlist; unsaid by then, they do not. Nothing else waits on it.
+ * How long each of the flow's effects may take to answer. Past it the flow is
+ * told `failed`, so no screen waits on the network for ever; whatever the
+ * shell answers after that changes nothing.
  */
-const ACCOUNT_WAIT_MS = 3_000;
+const LOAD_LIMIT_MS = 20_000;
+const CREATE_LIMIT_MS = 30_000;
+/** A token, the shell's word that it signed in, and the server's own answer. */
+const ASK_LIMIT_MS = 45_000;
+const ENTER_LIMIT_MS = 30_000;
+/**
+ * Inside `load`, on a shell that reads the account apart from its servers:
+ * how long after the load began the account's word may still hold a list
+ * that has already answered. Later than that, the email is unknown and new
+ * servers do not start on the waitlist. It never fails a load.
+ */
+const HOME_ACCOUNT_MS = 3_000;
 
 /** How often the email steps' countdowns are read again. */
 const COUNTDOWN_TICK_MS = 250;
 
-const unreachable = { message: "Happy Cloud isn't reachable right now." } as const;
+const UNREACHABLE = "Happy Cloud isn't reachable right now.";
+const TIMED_OUT = "Happy Cloud didn't answer in time. Try again.";
+const unreachable = { message: UNREACHABLE } as const;
 /** What the shell says when creating a server failed without the service saying why. */
 const CREATE_FAILED = "The server couldn't be created.";
+const SIGN_IN_FAILED = "Signing in didn't work.";
+const SIGN_IN_REQUIRED = "sign_in_required";
 
 /**
  * How long typing pauses before a new server name is judged: its rules and
@@ -199,15 +262,80 @@ const CREATE_FAILED = "The server couldn't be created.";
  */
 const AVAILABILITY_DELAY_MS = 800;
 
+/** What one of the flow's effects answered, with the shell's words where it failed. */
+interface Answer {
+    readonly result: HappyCloudFlowResult;
+    readonly words?: string;
+}
+
+const FAILED = { type: "failed" } as const;
+const EXPIRED = { type: "expired" } as const;
+
 /**
- * Connecting this window to Happy Cloud from the sidebar. The shell signs in
- * to the person's account and asks the accounts service on the window's
- * behalf; the window never holds a token. For the server the person picks
- * or creates, the shell has the accounts service issue server tokens,
- * lists it, and hands its connection ID to `connect`,
- * which selects it once the shell reports it signed in. An invite is
- * accepted from its link, in the app (`desktopCloudInviteStore`) or, without
- * the app, in the browser; accepted there, its server then appears here.
+ * Why creating failed, from the shell's code: `taken` and every other refusal
+ * are the accounts service's own word; a create nobody answered, or whose
+ * answer the shell could not read, failed.
+ */
+function createProblem(code: string): HappyCloudFlowProblem {
+    switch (code) {
+        case "taken":
+            return "taken";
+        case "unreachable":
+        case "remote_unavailable":
+        case "timed_out":
+        case "failed":
+            return "failed";
+        default:
+            return "refused";
+    }
+}
+
+/** The name form: what is typed into it and what was said of it. The flow holds none of it. */
+interface NameForm {
+    readonly name: string;
+    /** Picked once as the form opens, so typing the name never changes it. */
+    readonly placeholderSeed: string;
+    readonly availability: CloudConnectAvailability;
+    /** Why the last create was not taken on, until the name is typed in again. */
+    readonly error?: string;
+}
+
+/** The sign-in's own steps, which the flow does not model: they show while it is signed out. */
+type SignInView = Extract<
+    CloudConnectView,
+    { kind: "welcome" | "signingIn" | "email" | "emailCode" | "failed" }
+>;
+
+/** Whether the window is on show; a hidden one asks nothing on a timer. */
+const windowShown = (): boolean =>
+    typeof document === "undefined" || document.visibilityState === "visible";
+
+/**
+ * Happy Cloud's connect flow in this window, from the sidebar's "+" to a
+ * server opened or held on the waitlist.
+ *
+ * Where it goes is `happyCloudFlowStep` (happy-desktop-state), the model
+ * every Happy client shares, and nothing else. This store is its driver:
+ *
+ * - It owns the one `HappyCloudFlow`. Every press and every answer from the
+ *   shell becomes an event given to `send`; no handler moves a screen itself.
+ * - It runs the effects the step returns (`run`). Each one with a ticket is
+ *   answered exactly once, within its time limit: a timeout and a promise
+ *   that rejects are both `failed` (`ticketed`).
+ * - It draws `flow.screen` (`project`). What it keeps beside the flow only
+ *   says how a screen is drawn: the name typed into the form, the words of
+ *   a failure, pictures. None of it decides where the flow goes.
+ * - A waitlisted server is kept, and a server opened, only by the `keep` and
+ *   `open` effects. The waitlist setting and the account's email come only
+ *   from `load` (`homeLoad`), inside the list they arrived with.
+ *
+ * Outside the model, around it: the sign-in itself (the welcome's ways, the
+ * browser, the emailed code, a test account), which shows while the flow is
+ * signed out and ends in `signedIn`; the name check as the person types; and
+ * invitations, which have their own store.
+ *
+ * The shell signs in to the person's account and asks the accounts service
+ * on the window's behalf; the window never holds a token.
  */
 export function desktopCloudConnectStoreCreate(input: {
     readonly cloud: DesktopHappyCloud;
@@ -215,6 +343,8 @@ export function desktopCloudConnectStoreCreate(input: {
         HappyDesktopBridge,
         "serverSignInBegin" | "serverSignInFinish" | "serverSignInCancel"
     >;
+    /** A server's side of the flow's effects, once the shell holds its sign-in. */
+    readonly servers: DesktopCloudConnectServers;
     /**
      * The label kept of the last sign-in, its email and way, for the
      * welcome. Absent, nothing is remembered.
@@ -227,42 +357,13 @@ export function desktopCloudConnectStoreCreate(input: {
      * given when no picture was chosen for it. Absent, it is given none.
      */
     readonly placeholderStillUrl?: (seed: string) => string;
-    /**
-     * `created` marks a server the create step just made, with its picture,
-     * which the server is given once its creator's profile is saved.
-     */
-    readonly connect: (
-        connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-    ) => Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /** Whether a server, by its connection ID, is already in this app. */
     readonly inApp?: (connectionId: string) => boolean;
-    /** Shows a server already in this app, by its connection ID. */
-    readonly open?: (connectionId: string) => void;
-    /** Whether this app holds a live sign-in to a server, by its connection ID. */
+    /**
+     * Whether this app holds a live sign-in to a server, by its connection
+     * ID. Asking such a server needs no new token from the account.
+     */
     readonly signedIn?: (connectionId: string) => boolean;
-    /**
-     * Whether a server in this app is waiting its turn, by its connection ID.
-     * An account whose servers all are lands on its reservation, joined.
-     */
-    readonly waitlisted?: (connectionId: string) => boolean;
-    /**
-     * Asks a server waiting its turn, by its connection ID, whether it lets its
-     * member in now. Asked at once and every 5 s while its reservation is on
-     * show and the window is visible; the answer arrives as `waitlisted`
-     * changing, told through `waitlistReconcile`.
-     */
-    readonly accessRecheck?: (connectionId: string) => void;
-    /**
-     * Whether a server in this app, by its connection ID, lets its member in:
-     * signed in to, and refusing nothing. A reservation on show for it goes.
-     */
-    readonly letIn?: (connectionId: string) => boolean;
-    /**
-     * Whether a server in this app, by its connection ID, is banned. A
-     * reservation on show for it goes, onto the server, which says so.
-     */
-    readonly banned?: (connectionId: string) => boolean;
     /** Told what the screen did; nothing waits on it. */
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /**
@@ -284,18 +385,82 @@ export function desktopCloudConnectStoreCreate(input: {
     const picture = input.photoCodec
         ? happyAgentPicturePickStoreCreate({ codec: input.photoCodec })
         : undefined;
+    const report = input.report ?? (() => undefined);
+
+    /** Where the flow is. Only `send` writes it. */
+    let flow: HappyCloudFlow = happyCloudFlowStart;
+    /** `flow.screen` as it is drawn: what `get` answers until the next `publish`. */
     let view: CloudConnectView | undefined;
+
+    /*
+     * Beside the flow: how its screens are drawn. Nothing below is read to
+     * decide where the flow goes.
+     */
     // Opened in a page's place, the start page's or a setup's first step's,
     // rather than over the app from the sidebar's "+".
     let fromStart = false;
     // Whose sign-in this opening is, and whose the screen on show is: a pass
-    // that ended, signed in to again, until the welcome is back.
+    // that ended, signed in to again, until the welcome is left.
     let opened: DesktopCloudConnectSurface = "add_account";
     let surface: DesktopCloudConnectSurface = opened;
-    const report = input.report ?? (() => undefined);
+    // The account was seen signed in since the welcome last showed: its
+    // session ending is then a sign-in again.
+    let accountSeen = false;
+    // The shell's words with the last answer the flow took: why the list
+    // could not be read, or connecting did not go through.
+    let said: string | undefined;
+    let form: NameForm | undefined;
+    // The server this opening's name form made, with the form's placeholder.
+    let made: { readonly server: string; readonly placeholderSeed: string } | undefined;
+    // How the server being connected is drawn while the flow asks and enters:
+    // where the person pressed, the name form's button or a row, or its
+    // reservation once it has one.
+    let drawnAs: "form" | "row" | "reservation" = "row";
+    // What the accounts service said of each server it named, by handle.
+    const known = new Map<string, HappyCloudServer>();
+    // Pictures read for this account, by server ID; a server shows its
+    // ThumbHash until its bytes are here.
+    const images = new Map<string, string>();
+    const imagesAsked = new Set<string>();
+    // Servers that were not in this app when the flow first asked them.
+    const fresh = new Set<string>();
+    // The sign-in just made, whose label is kept once the flow takes the
+    // list read with it: the way it went, where that is known.
+    let label: { readonly method?: CloudConnectSignInMethod } | undefined;
+    // The lists read right after a sign-in, by ticket: each sign-in is told
+    // once, whatever its list says and whether or not the flow still waits.
+    const signInLoads = new Map<
+        number,
+        {
+            readonly surface: DesktopCloudConnectSurface;
+            readonly provider?: CloudConnectSignInMethod;
+        }
+    >();
+    // Leaving the account; whatever asks the accounts service next starts after it.
+    let signedOut: Promise<void> | undefined;
+    let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
+    let pollTimer: ReturnType<typeof setInterval> | undefined;
+
+    /*
+     * The sign-in itself, which the flow does not model: its step while the
+     * flow is signed out, absent on the welcome as it first shows.
+     */
+    let signInView: SignInView | undefined;
+    // The provider chosen on the welcome, which Try again signs in with again.
+    let provider: Exclude<CloudConnectSignInMethod, "email"> | undefined;
+    // The browser's sign-in on its way, to cancel.
+    let attemptId: string | undefined;
+    // The sign-in request on its way; an answer to any other changes nothing.
+    let signInWork: object | undefined;
+    const workBegin = (): (() => boolean) => {
+        const work = {};
+        signInWork = work;
+        return () => signInWork === work;
+    };
+
     const welcome = (
         testSignIn?: Extract<CloudConnectView, { kind: "welcome" }>["testSignIn"],
-    ): CloudConnectView => {
+    ): Extract<CloudConnectView, { kind: "welcome" }> => {
         const remembered = memory?.get();
         return {
             kind: "welcome",
@@ -304,115 +469,10 @@ export function desktopCloudConnectStoreCreate(input: {
             ...(testSignIn ? { testSignIn } : {}),
         };
     };
-    // The provider chosen on the welcome, which Try again signs in with again.
-    let provider: Exclude<CloudConnectSignInMethod, "email"> | undefined;
-    // Each opening of the screen; an answer for an earlier one changes nothing.
-    let generation = 0;
-    let attemptId: string | undefined;
-    let servers: readonly HappyCloudServer[] = [];
-    // The account's servers are being read for the screen, or could not be,
-    // saying why: what Back from create lists.
-    let listing = false;
-    let listError: string | undefined;
-    // Create pressed while the account had not yet said how its new servers
-    // start, by the opening it was pressed in; it opens once that is known.
-    let createAsked: number | undefined;
-    // The account's servers joined from this opening, or being joined, by ID.
-    let joins: ReadonlyMap<string, CloudConnectJoin> = new Map();
-    // A refresh of the servers on show is on its way.
-    let refreshing = false;
-    const joinsSet = (id: string, join: CloudConnectJoin | undefined): void => {
-        const next = new Map(joins);
-        if (join === undefined) next.delete(id);
-        else next.set(id, join);
-        joins = next;
-    };
-    let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
-    // Leaving the account for the welcome; the next sign-in starts after it.
-    let signedOut: Promise<void> | undefined;
-    // The address the account signed in with, where this window was given it:
-    // by email-code sign-in, or read from the account after any other.
-    let accountEmail: string | undefined;
-    // Whether a server the account creates starts on the waitlist, as
-    // `GET /v1/me` said. Unknown, it does not: only create's choice of
-    // screen waits on it, and only for `ACCOUNT_WAIT_MS`.
-    let serverWaitlist = false;
-    // That read, once per sign-in and per opening; a failed one is asked
-    // again. Each is counted, so one forgotten meanwhile changes nothing.
-    // Answered, either way, create need not wait for it.
-    let accountAsked: Promise<void> | undefined;
-    let accountGeneration = 0;
-    let accountAnswered = false;
-    const accountLearn = (): Promise<void> => {
-        if (accountAsked) return accountAsked;
-        const asked = accountGeneration;
-        accountAsked = (async () => {
-            const answer = await cloud.accountRead?.().catch(() => undefined);
-            if (asked !== accountGeneration) return;
-            accountAnswered = true;
-            if (!answer?.ok) {
-                accountAsked = undefined;
-                return;
-            }
-            accountEmail ??= answer.value.email;
-            serverWaitlist = answer.value.serverWaitlist === true;
-            // The servers, listed before the account answered, say whose they are.
-            if (view?.kind === "servers" && view.servers.status !== "loading" && !view.account)
-                set({ ...view, account: { email: accountEmail } });
-        })();
-        return accountAsked;
-    };
-    /** The account's word, or `ACCOUNT_WAIT_MS` without it, whichever comes first. */
-    const accountWait = (): Promise<void> =>
-        new Promise((resolve) => {
-            const timer = setTimeout(resolve, ACCOUNT_WAIT_MS);
-            void accountLearn().finally(() => {
-                clearTimeout(timer);
-                resolve();
-            });
-        });
-    /** Another account, or another look at this one: what `/v1/me` said goes. */
-    const accountForget = (): void => {
-        accountGeneration += 1;
-        accountAsked = undefined;
-        accountAnswered = false;
-        serverWaitlist = false;
-    };
 
-    // The server whose reservation is on show, asked again while it is.
-    let waitlistPoll:
-        | { readonly connectionId: string; readonly timer: ReturnType<typeof setInterval> }
-        | undefined;
-    const waitlistFollow = (): void => {
-        const connectionId =
-            view?.kind === "create" && view.waitlist?.joined && happyCloudServerNameValid(view.name)
-                ? happyCloudConnectionId(view.name)
-                : undefined;
-        if (waitlistPoll?.connectionId === connectionId) return;
-        if (waitlistPoll) clearInterval(waitlistPoll.timer);
-        waitlistPoll = undefined;
-        const recheck = input.accessRecheck;
-        if (connectionId === undefined || !recheck) return;
-        const ask = (): void => {
-            if (document.visibilityState === "visible") recheck(connectionId);
-        };
-        waitlistPoll = { connectionId, timer: setInterval(ask, WAITLIST_POLL_MS) };
-        ask();
-    };
-
-    // Every screen opened from the start page says so, so it keeps the page's place.
-    const set = (next: CloudConnectView | undefined): void => {
-        if (next?.kind === "welcome") surface = opened;
-        view = next && fromStart ? { ...next, start: true } : next;
-        for (const listener of listeners) listener();
-        waitlistFollow();
-    };
-    const current = (asked: number): boolean => asked === generation && view !== undefined;
-
-    // Pictures read for this opening, by server ID; a server shows its
-    // ThumbHash until its bytes are here.
-    const images = new Map<string, string>();
-    const serverView = (server: HappyCloudServer): CloudConnectServer => {
+    const serverView = (name: string): CloudConnectServer => {
+        const server = known.get(name);
+        if (!server) return { id: name, displayName: name, name };
         const url = images.get(server.id);
         return {
             id: server.id,
@@ -429,258 +489,115 @@ export function desktopCloudConnectStoreCreate(input: {
                 : {}),
         };
     };
-    const serversView = (error?: string): CloudConnectView => ({
+    /** Your servers, with who is signed in, as the same answer said both. */
+    const listView = (home: HappyCloudFlowHome, joining?: string): CloudConnectView => ({
         kind: "servers",
-        servers: { status: "ready", servers: servers.map(serverView) },
-        joins,
-        ...(accountEmail === undefined ? {} : { account: { email: accountEmail } }),
-        ...(error === undefined ? {} : { error }),
+        servers: { status: "ready", servers: home.servers.map(serverView) },
+        ...(joining === undefined ? {} : { joining: serverView(joining).id }),
+        ...(home.account ? { account: home.account } : {}),
     });
-    /** The account's servers as they stand: still loading, not readable, or read. */
-    const listedView = (): CloudConnectView =>
-        listing
-            ? { kind: "servers", servers: { status: "loading" }, joins }
-            : listError !== undefined
-              ? {
+    /**
+     * The name form, the same for the account's first server and for "+":
+     * where the list it was read with says new servers start on the
+     * waitlist, it reserves the handle; otherwise it is Create your server.
+     */
+    const formView = (
+        home: HappyCloudFlowHome,
+        shown: NameForm,
+        busy: boolean,
+        /** The server the form just made, which the list now has. */
+        justMade?: string,
+    ): CloudConnectView => ({
+        kind: "create",
+        name: shown.name,
+        placeholderSeed: shown.placeholderSeed,
+        availability: shown.availability,
+        // Whether the account had a server before this one: the form's words.
+        back: home.servers.some((server) => server !== justMade),
+        ...(busy ? { busy: true } : {}),
+        ...(shown.error === undefined || busy ? {} : { error: shown.error }),
+        ...(home.waitlist ? { waitlist: home.account ? { email: home.account.email } : {} } : {}),
+    });
+    /** A server's reservation: joined, its handle settled. */
+    const reservationView = (
+        home: HappyCloudFlowHome | undefined,
+        server: string,
+    ): CloudConnectView => ({
+        kind: "create",
+        name: server,
+        placeholderSeed: server,
+        availability: "available",
+        back: false,
+        waitlist: {
+            ...(home?.account ? { email: home.account.email } : {}),
+            joined: true,
+        },
+    });
+
+    /** `flow.screen` as this window draws it. */
+    const project = (screen: HappyCloudFlowScreen): CloudConnectView | undefined => {
+        switch (screen.kind) {
+            case "closed":
+            case "entered":
+                return undefined;
+            case "signedOut":
+                return signInView ?? welcome();
+            case "loading":
+                return { kind: "servers", servers: { status: "loading" } };
+            case "loadFailed":
+                return {
                     kind: "servers",
-                    servers: { status: "error", message: listError },
-                    joins,
-                    ...(accountEmail === undefined ? {} : { account: { email: accountEmail } }),
-                }
-              : serversView();
-    const imagesRead = (asked: number): void => {
-        for (const server of servers) {
-            if (!server.image || images.has(server.id)) continue;
-            void cloud.imageRead(server.id).then((url) => {
-                if (url === undefined || !current(asked)) return;
-                images.set(server.id, url);
-                if (view?.kind === "servers" && view.servers.status === "ready")
-                    set({
-                        ...view,
-                        servers: { status: "ready", servers: servers.map(serverView) },
-                    });
-            });
-        }
-    };
-    /**
-     * The create step, the same for the account's first server and for "+":
-     * while the account's new servers start on the waitlist, it reserves the
-     * handle and joins it; otherwise it is Create your server, straight in.
-     */
-    const createView = (): CloudConnectView => {
-        picture?.pictureClear();
-        const email = accountEmail ?? memory?.get()?.email;
-        return {
-            kind: "create",
-            name: "",
-            // Picked once here, so typing the name never changes it.
-            placeholderSeed: crypto.randomUUID(),
-            availability: "idle",
-            // Only an account read to be on no server has no list behind it.
-            back: listing || listError !== undefined || servers.length > 0,
-            ...(serverWaitlist ? { waitlist: email === undefined ? {} : { email } } : {}),
-        };
-    };
-    /** A server's reservation as it stood when it was made: joined, its handle settled. */
-    const joinedView = (name: string, accountSwitch: boolean): CloudConnectView => {
-        const email = accountEmail ?? memory?.get()?.email;
-        return {
-            kind: "create",
-            name,
-            placeholderSeed: crypto.randomUUID(),
-            availability: "available",
-            back: false,
-            waitlist: {
-                ...(email === undefined ? {} : { email }),
-                joined: true,
-                ...(accountSwitch ? { accountSwitch: true as const } : {}),
-            },
-        };
-    };
-    /**
-     * Where a first look lands and create goes back to: the account's servers,
-     * or, for an account on none, straight to creating its first. There is no
-     * empty list; Back from that create step leaves the screen. An account
-     * whose servers are all waiting their turn here has nothing to open, so
-     * it lands on its reservation, which offers another account instead.
-     */
-    const home = (): CloudConnectView => {
-        const [first] = servers;
-        if (first === undefined) return createView();
-        const waiting = input.waitlisted;
-        if (waiting && servers.every((server) => waiting(happyCloudConnectionId(server.name))))
-            return joinedView(first.name, true);
-        return serversView();
-    };
-
-    /**
-     * Reads the account's servers and lands on them. Create, opened while
-     * they load, is a screen the person chose: the answer only updates what
-     * Back from it lists, and never replaces it.
-     */
-    const list = async (asked: number): Promise<"signInRequired" | "listed" | "done"> => {
-        // The account is read alongside, for create; the list never waits on it.
-        void accountLearn();
-        listing = true;
-        const answer = await cloud.serversList();
-        if (!current(asked)) return "done";
-        listing = false;
-        if (!answer.ok && answer.code === "sign_in_required") return "signInRequired";
-        const chosen = view?.kind === "create" || createAsked === asked;
-        if (!answer.ok) {
-            servers = [];
-            listError = answer.message;
-            if (!chosen) set(listedView());
-            return "done";
-        }
-        servers = answer.value;
-        listError = undefined;
-        imagesRead(asked);
-        if (chosen) {
-            // There is no empty list to go back to: Back signs the account
-            // out, as from its first server's create.
-            if (view?.kind === "create" && servers.length === 0 && view.back)
-                set({ ...view, back: false });
-            return "listed";
-        }
-        // An account on no server lands on creating its first, as its new
-        // servers start, once the account has said or the wait is over.
-        if (servers.length === 0) await accountWait();
-        if (!current(asked)) return "done";
-        if (view?.kind !== "create" && createAsked !== asked) set(home());
-        return "listed";
-    };
-    /**
-     * The servers listed right after a sign-in, which is told once whatever
-     * the list says: an account the list shows on none is new.
-     */
-    const signedInList = async (
-        asked: number,
-        provider?: CloudConnectSignInMethod,
-    ): Promise<"signInRequired" | "listed" | "done"> => {
-        // This sign-in's, whatever the screen opens as meanwhile.
-        const signedInSurface = surface;
-        let listed: "signInRequired" | "listed" | "done" | undefined;
-        try {
-            listed = await list(asked);
-            return listed;
-        } finally {
-            report({
-                kind: "signInCompleted",
-                surface: signedInSurface,
-                ...(listed === "listed" ? { newAccount: servers.length === 0 } : {}),
-                ...(provider ? { provider } : {}),
-            });
+                    servers: { status: "error", message: said ?? UNREACHABLE },
+                };
+            case "list":
+                return listView(screen.home);
+            case "naming":
+                return form ? formView(screen.home, form, false) : undefined;
+            case "creating":
+                return form ? formView(screen.home, form, true) : undefined;
+            // Connecting is drawn where the person pressed: the name form's
+            // button or the row stays busy, and a reservation stays as it is.
+            case "connecting":
+            case "entering":
+                if (screen.home === undefined || drawnAs === "reservation")
+                    return reservationView(screen.home, screen.server);
+                if (drawnAs === "form" && form)
+                    return formView(screen.home, form, true, screen.server);
+                return listView(screen.home, screen.server);
+            case "failed":
+                return { kind: "failed", message: said ?? UNREACHABLE };
+            case "reserved":
+                return reservationView(screen.home, screen.server);
+            case "banned":
+                return { kind: "banned" };
         }
     };
 
-    /**
-     * Keeps the label of a sign-in just made: the account's email, read from
-     * it unless it is already known, and the way, where that is known.
-     */
-    const signedInRemember = async (method?: CloudConnectSignInMethod): Promise<void> => {
-        await accountLearn();
-        memory?.remember({
-            ...(accountEmail === undefined ? {} : { email: accountEmail }),
-            ...(method ? { method } : {}),
-        });
-    };
-
-    /**
-     * Signs the account in through the browser; once signed in, the way it
-     * went, absent where the browser's page offered every way.
-     */
-    const signIn = async (
-        asked: number,
-    ): Promise<{ readonly provider?: CloudConnectSignInMethod } | undefined> => {
-        if (!bridge.serverSignInBegin || !bridge.serverSignInFinish) return undefined;
-        // Without a way chosen, as when a pass expires, the way last used.
-        const remembered = memory?.get()?.method;
-        const way =
-            provider ??
-            (remembered === undefined || remembered === "email" ? undefined : remembered);
-        const begun = await bridge.serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
-        if (!current(asked)) return undefined;
-        if (!begun.ok) {
-            report({ kind: "signInFailed", code: begun.code, ...(way ? { provider: way } : {}) });
-            set({ kind: "failed", message: begun.message });
-            return undefined;
+    const imagesRead = (): void => {
+        const screen = flow.screen;
+        if (screen.kind !== "list") return;
+        for (const name of screen.home.servers) {
+            const server = known.get(name);
+            if (!server?.image || images.has(server.id) || imagesAsked.has(server.id)) continue;
+            imagesAsked.add(server.id);
+            void cloud
+                .imageRead(server.id)
+                .catch(() => undefined)
+                .then((url) => {
+                    // Asked for an account since left: its pictures are not kept.
+                    if (url === undefined || !imagesAsked.has(server.id)) return;
+                    images.set(server.id, url);
+                    publish();
+                });
         }
-        attemptId = begun.value.attemptId;
-        accountEmail = undefined;
-        accountForget();
-        set({ kind: "signingIn" });
-        const finished = await bridge.serverSignInFinish(begun.value.attemptId);
-        attemptId = undefined;
-        if (!current(asked)) return undefined;
-        if (!finished.ok) {
-            report({
-                kind: "signInFailed",
-                code: finished.code,
-                ...(way ? { provider: way } : {}),
-            });
-            set({ kind: "failed", message: finished.message });
-            return undefined;
-        }
-        // Remembered once the account says its email; the list never waits on it.
-        void signedInRemember(way);
-        return current(asked) ? (way ? { provider: way } : {}) : undefined;
     };
 
-    const open = async (asked: number): Promise<void> => {
-        await signedOut;
-        if ((await list(asked)) !== "signInRequired") return;
-        const signedIn = await signIn(asked);
-        if (signedIn) await signedInList(asked, signedIn.provider);
-    };
-
-    /** A failed create stays on its own step, saying why. */
-    const failed = (message: string): void => {
-        if (view?.kind !== "create") return;
-        // The waitlist says its own words, unless the accounts service gave
-        // one of its own (such as one server per account while waiting).
-        const said =
-            view.waitlist && (message === CREATE_FAILED || message === unreachable.message)
-                ? `Couldn’t join the waitlist, so @${view.name} isn’t reserved yet. Try again.`
-                : message;
-        set({ ...view, busy: undefined, error: said });
-    };
-
-    /**
-     * The account's pass expired or was refused: straight to signing in
-     * again, then back to the servers. Nothing retries silently.
-     */
-    const signInAgain = (): void => {
-        generation += 1;
-        const asked = generation;
-        if (availabilityTimer) clearTimeout(availabilityTimer);
-        surface = "sign_in_again";
-        set({ kind: "signingIn" });
-        void (async () => {
-            const signedIn = await signIn(asked);
-            if (signedIn) await signedInList(asked, signedIn.provider);
-        })().catch(() => {
-            if (current(asked))
-                set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-        });
-    };
-    /** An accounts answer that failed: a sign-in again, or a word on the current step. */
-    const refused = (answer: { readonly message: string; readonly code: string }): void => {
-        if (answer.code === "sign_in_required") signInAgain();
-        else failed(answer.message);
-    };
-
-    /** Signs this app in to one of the account's servers, which selects it behind the screen. */
-    const enter = async (
-        server: HappyCloudServer,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-    ): Promise<
-        | { readonly ok: true }
-        | { readonly ok: false; readonly code?: string; readonly message: string }
-    > => {
-        const added = await cloud.serverConnect(server.id);
-        if (!added.ok) return added;
-        return input.connect(added.value, created);
+    /** Draws the flow as it stands. Every screen opened from the start page keeps the page's place. */
+    const publish = (): void => {
+        const next = project(flow.screen);
+        view = next && fromStart ? { ...next, start: true } : next;
+        for (const listener of listeners) listener();
+        imagesRead();
     };
 
     /**
@@ -698,81 +615,465 @@ export function desktopCloudConnectStoreCreate(input: {
         return still ? happyAgentProfilePhotoRead(still) : undefined;
     };
 
-    /**
-     * A server just created: Create stays busy until its first step is
-     * drawn behind the screen, then the screen goes and that step is there.
+    /*
+     * The flow's effects, as this window runs them.
      */
-    const connect = async (server: HappyCloudServer, placeholderSeed: string): Promise<void> => {
-        const asked = generation;
-        const image = await pictureOf(placeholderSeed).catch(() => undefined);
-        const answer = await enter(server, image ? { picture: image } : {}).catch(() => ({
-            ok: false as const,
-            message: "Happy Cloud isn't reachable right now.",
-        }));
-        if (!current(asked)) return;
-        if (!answer.ok) {
-            if ("code" in answer && answer.code === "sign_in_required") signInAgain();
-            else if (view?.kind === "create" && view.waitlist) {
-                // Reserved, though not signed in to yet: the handle is the
-                // account's, so the step turns joined, once.
-                set({ ...view, busy: undefined, waitlist: { ...view.waitlist, joined: true } });
-            } else if (view?.kind === "create") {
-                // The server exists, so its name is taken now: it waits on
-                // the account's servers, saying why, to be joined from its row.
-                if (!servers.some((entry) => entry.id === server.id))
-                    servers = [...servers, server];
-                set(serversView(answer.message));
-                imagesRead(asked);
-            }
-            return;
-        }
-        // Reserved and waiting its turn: the step turns joined only now, with
-        // the server's answer in hand, so it changes once. The server is in
-        // the sidebar behind the screen, and the screen stays on the
-        // reservation until it is closed. Opening the server shows the same
-        // page. Let in, the screen goes onto its setup.
-        // Created as Create your server, it may wait its turn all the same,
-        // as when the account's word was stale: it turns to the same joined
-        // reservation, signed in and asked again until it is let in.
-        if (view?.kind === "create" && input.waitlisted?.(happyCloudConnectionId(server.name))) {
-            const email = accountEmail ?? memory?.get()?.email;
-            set({
-                ...view,
-                busy: undefined,
-                waitlist: {
-                    ...(view.waitlist ?? (email === undefined ? {} : { email })),
-                    joined: true,
-                },
-            });
-            return;
-        }
-        generation += 1;
-        picture?.pictureClear();
-        set(undefined);
+
+    /** Who the account is, on a shell that reads it apart from its servers; never a failure. */
+    const accountRead = async (): Promise<DesktopHappyCloudAccount | undefined> => {
+        const answer = await cloud.accountRead?.().catch(() => undefined);
+        return answer?.ok ? answer.value : undefined;
     };
 
-    const serversRefresh = (): void => {
-        // The servers, listed or failed: the screen a newly joined server
-        // belongs on. A name being typed is left alone; Back shows it.
-        const listed = view?.kind === "servers" && view.servers.status !== "loading";
-        if (refreshing || !listed) return;
-        refreshing = true;
-        const asked = generation;
-        void cloud
-            .serversList()
-            .then((answer) => {
-                // A refusal leaves what is on show; this was never asked for.
-                if (!current(asked) || !answer.ok) return;
-                if (view?.kind === "servers") {
-                    servers = answer.value;
-                    set(serversView(view.error));
-                    imagesRead(asked);
-                }
-            })
+    /**
+     * `load`: one read of the account's home, answered once.
+     *
+     * THE SEAM for the shell. `GET /v1/servers` says the account's servers,
+     * whether its new servers start on the waitlist, and whose they are, in
+     * one response. A shell that hands all of it over (`homeRead`) is asked
+     * that one thing. A shell from before it could is asked for the servers
+     * and the account side by side, here and nowhere else, and the two are
+     * put together into the one answer: the list alone decides whether the
+     * load failed or the session ended; an account that failed to answer, or
+     * is later than `HOME_ACCOUNT_MS`, only leaves the email unknown and the
+     * waitlist off. Once every shell has `homeRead`, the second half of this
+     * function and `accountRead` above go.
+     */
+    const homeLoad = async (): Promise<Answer> => {
+        await signedOut;
+        const refused = (answer: { readonly code: string; readonly message: string }): Answer =>
+            answer.code === SIGN_IN_REQUIRED
+                ? { result: EXPIRED }
+                : { result: FAILED, words: answer.message };
+        const home = (
+            servers: readonly HappyCloudServer[],
+            about: Pick<DesktopHappyCloudAccount, "email" | "name" | "serverWaitlist"> | undefined,
+            waitlist: boolean,
+        ): Answer => {
+            for (const server of servers) known.set(server.name, server);
+            return {
+                result: {
+                    type: "home",
+                    home: {
+                        waitlist,
+                        servers: servers.map((server) => server.name),
+                        ...(about
+                            ? {
+                                  account: {
+                                      email: about.email,
+                                      ...(about.name === undefined ? {} : { name: about.name }),
+                                  },
+                              }
+                            : {}),
+                    },
+                },
+            };
+        };
+        if (cloud.homeRead) {
+            const answer = await cloud.homeRead();
+            if (!answer.ok) return refused(answer);
+            const { servers, account, serverWaitlist } = answer.value;
+            return home(servers, account, serverWaitlist === true);
+        }
+        const began = now();
+        const account = accountRead();
+        const listed = await cloud.serversList();
+        if (!listed.ok) return refused(listed);
+        const about = await new Promise<DesktopHappyCloudAccount | undefined>((resolve) => {
+            const timer = setTimeout(
+                () => resolve(undefined),
+                Math.max(0, began + HOME_ACCOUNT_MS - now()),
+            );
+            void account.then((value) => {
+                clearTimeout(timer);
+                resolve(value);
+            });
+        });
+        return home(listed.value, about, about?.serverWaitlist === true);
+    };
+
+    /** `create`: a first create's `201` and a repeat's `200` are the shell's one `ok`. */
+    const serverMake = async (name: string): Promise<Answer> => {
+        await signedOut;
+        const startedAt = now();
+        const answer = await cloud
+            .serverCreate(name)
+            .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }));
+        report({
+            kind: "serverCreated",
+            result: answer.ok
+                ? { ok: true, connectionId: happyCloudConnectionId(answer.value.name) }
+                : { ok: false, code: answer.code },
+            durationMs: now() - startedAt,
+        });
+        if (answer.ok) {
+            known.set(answer.value.name, answer.value);
+            return { result: { type: "created", server: answer.value.name } };
+        }
+        if (answer.code === SIGN_IN_REQUIRED) return { result: EXPIRED };
+        const problem = createProblem(answer.code);
+        return problem === "failed"
+            ? { result: FAILED, words: answer.message }
+            : { result: { type: "rejected", problem }, words: answer.message };
+    };
+
+    /**
+     * `ask`: a token for the server, then the server's own answer. The pass
+     * is the server's connection in this app, whose sign-in the shell holds.
+     * A server the app is signed in to already needs no new token, so asking
+     * a reservation again never spends the account's session.
+     */
+    const serverAsk = async (server: string): Promise<Answer> => {
+        if (!happyCloudServerNameValid(server)) return { result: FAILED };
+        let pass = happyCloudConnectionId(server);
+        if (input.inApp?.(pass) !== true) fresh.add(server);
+        if (input.signedIn?.(pass) !== true) {
+            const listed = known.get(server);
+            if (!listed)
+                return { result: FAILED, words: "Sign in to Happy Cloud to open this server." };
+            await signedOut;
+            const added = await cloud.serverConnect(listed.id);
+            if (!added.ok)
+                return added.code === SIGN_IN_REQUIRED
+                    ? { result: EXPIRED }
+                    : { result: FAILED, words: added.message };
+            pass = added.value;
+        }
+        const asked = await input.servers.ask(pass);
+        if (!asked.ok) return { result: FAILED, words: asked.message };
+        if (asked.access === undefined) return { result: FAILED, words: UNREACHABLE };
+        return { result: { type: "admitted", access: asked.access, pass } };
+    };
+
+    /** `enter`: with the pass of the answer that let the account in, and no second token. */
+    const serverEnter = async (server: string, pass: string): Promise<Answer> => {
+        const seed = made?.server === server ? made.placeholderSeed : undefined;
+        const image = seed === undefined ? undefined : await pictureOf(seed).catch(() => undefined);
+        const entered = await input.servers.enter(
+            pass,
+            seed === undefined ? undefined : image ? { picture: image } : {},
+        );
+        return entered.ok
+            ? { result: { type: "ready" } }
+            : { result: FAILED, words: entered.message };
+    };
+
+    /** A server new to this app, joined from its row rather than made here, is told once. */
+    const joinedReport = (server: string): void => {
+        if (fresh.delete(server) && made?.server !== server)
+            report({ kind: "serverJoined", connectionId: happyCloudConnectionId(server) });
+    };
+
+    /** `signOut`: the account's session ends, and what was read with it goes. */
+    const accountSignOut = (): void => {
+        label = undefined;
+        made = undefined;
+        known.clear();
+        images.clear();
+        imagesAsked.clear();
+        fresh.clear();
+        // Asked at once. A shell that cannot be asked leaves nothing to wait for.
+        let asked: Promise<void>;
+        try {
+            asked = cloud.accountSignOut();
+        } catch {
+            asked = Promise.resolve();
+        }
+        const leaving: Promise<void> = asked
             .catch(() => undefined)
             .finally(() => {
-                refreshing = false;
+                if (signedOut === leaving) signedOut = undefined;
             });
+        signedOut = leaving;
+    };
+
+    /**
+     * Runs an effect that answers later: exactly one `answer` for its ticket,
+     * whatever happens. The shell's answer, `failed` when its promise
+     * rejects, or `failed` at the time limit, whichever comes first; anything
+     * after that is dropped here.
+     */
+    const ticketed = (ticket: number, limitMs: number, work: () => Promise<Answer>): void => {
+        let waiting = true;
+        const answer = (answered: Answer): void => {
+            if (!waiting) return;
+            waiting = false;
+            clearTimeout(timer);
+            send({ type: "answer", ticket, result: answered.result }, answered.words);
+        };
+        const timer = setTimeout(() => answer({ result: FAILED, words: TIMED_OUT }), limitMs);
+        void Promise.resolve()
+            .then(work)
+            .then(answer, () => answer({ result: FAILED, words: UNREACHABLE }));
+    };
+
+    const run = (effect: HappyCloudFlowEffect): void => {
+        switch (effect.type) {
+            case "load":
+                ticketed(effect.ticket, LOAD_LIMIT_MS, homeLoad);
+                return;
+            case "create":
+                ticketed(effect.ticket, CREATE_LIMIT_MS, () => serverMake(effect.name));
+                return;
+            case "ask":
+                ticketed(effect.ticket, ASK_LIMIT_MS, () => serverAsk(effect.server));
+                return;
+            case "enter":
+                ticketed(effect.ticket, ENTER_LIMIT_MS, () =>
+                    serverEnter(effect.server, effect.pass),
+                );
+                return;
+            case "keep":
+                input.servers.keep(effect.pass, made?.server === effect.server ? {} : undefined);
+                joinedReport(effect.server);
+                return;
+            case "open":
+                joinedReport(effect.server);
+                input.servers.open(happyCloudConnectionId(effect.server));
+                return;
+            case "signOut":
+                accountSignOut();
+                return;
+            // Off screen is `flow.screen` drawn as nothing; there is nothing else to take down.
+            case "close":
+                return;
+        }
+    };
+
+    /** The sign-in's own step ends: its request and its browser are let go. */
+    const signInReset = (): void => {
+        signInWork = undefined;
+        signInView = undefined;
+        logoPresses = [];
+        countdownStop();
+        if (attemptId !== undefined) void bridge.serverSignInCancel?.(attemptId);
+        attemptId = undefined;
+    };
+
+    const formDrop = (): void => {
+        if (availabilityTimer) clearTimeout(availabilityTimer);
+        availabilityTimer = undefined;
+        if (form) picture?.pictureClear();
+        form = undefined;
+    };
+
+    /** Why a create was not taken on, as the form says it. */
+    const problemSaid = (
+        problem: HappyCloudFlowProblem,
+        name: string,
+        waitlist: boolean,
+        words: string | undefined,
+    ): string => {
+        // The waitlist says its own words, unless the accounts service gave
+        // one of its own (such as one server per account while waiting).
+        if (
+            problem === "failed" &&
+            waitlist &&
+            (words === undefined || words === UNREACHABLE || words === CREATE_FAILED)
+        )
+            return `Couldn’t join the waitlist, so @${name} isn’t reserved yet. Try again.`;
+        return words ?? (problem === "taken" ? "That name is taken." : CREATE_FAILED);
+    };
+
+    /**
+     * What is kept beside the flow follows the screen it reached: none of it
+     * outlives the screens it draws.
+     */
+    const arrive = (
+        before: HappyCloudFlowScreen,
+        after: HappyCloudFlowScreen,
+        expired: boolean,
+        words: string | undefined,
+    ): void => {
+        if ((before.kind === "signedOut") !== (after.kind === "signedOut")) signInReset();
+        if (after.kind === "signedOut" && before.kind !== "signedOut") {
+            surface = expired && accountSeen ? "sign_in_again" : opened;
+            accountSeen = false;
+        }
+        switch (after.kind) {
+            case "naming":
+                if (!form) {
+                    picture?.pictureClear();
+                    form = { name: "", placeholderSeed: crypto.randomUUID(), availability: "idle" };
+                } else if (before.kind === "creating") {
+                    const { error: _error, ...rest } = form;
+                    form =
+                        after.problem === undefined
+                            ? rest
+                            : {
+                                  ...rest,
+                                  error: problemSaid(
+                                      after.problem,
+                                      form.name,
+                                      after.home.waitlist,
+                                      words,
+                                  ),
+                              };
+                }
+                break;
+            case "creating":
+            case "connecting":
+            case "entering":
+            case "failed":
+                break;
+            default:
+                formDrop();
+        }
+        if (after.kind === "connecting" && before.kind === "creating") {
+            drawnAs = "form";
+            if (form) made = { server: after.server, placeholderSeed: form.placeholderSeed };
+        } else if (after.kind === "connecting" && before.kind === "list") drawnAs = "row";
+        else if (after.kind === "reserved") drawnAs = "reservation";
+        // A reservation on show asks its server again every few seconds.
+        if ((after.kind === "reserved") !== (pollTimer !== undefined)) {
+            if (pollTimer !== undefined) clearInterval(pollTimer);
+            pollTimer =
+                after.kind === "reserved"
+                    ? setInterval(() => {
+                          if (windowShown()) send({ type: "tick" });
+                      }, WAITLIST_POLL_MS)
+                    : undefined;
+        }
+    };
+
+    /** The flow took a list: who the account is was seen, and a sign-in just made is remembered. */
+    const homeTaken = (home: HappyCloudFlowHome): void => {
+        accountSeen = true;
+        if (!label) return;
+        memory?.remember({
+            ...(home.account ? { email: home.account.email } : {}),
+            ...label,
+        });
+        label = undefined;
+    };
+
+    /**
+     * The one way the flow moves: `event` is given to the step, what is kept
+     * beside the flow follows the screen it reached, the step's effects are
+     * run, and the screen is drawn. `words` are the shell's, with an answer.
+     */
+    const send = (event: HappyCloudFlowEvent, words?: string): readonly HappyCloudFlowEffect[] => {
+        const before = flow.screen;
+        const taken = event.type === "answer" && happyCloudFlowWaits(before) === event.ticket;
+        const [next, effects] = happyCloudFlowStep(flow, event);
+        flow = next;
+        let signInRefused = false;
+        if (event.type === "answer") {
+            const signInLoad = signInLoads.get(event.ticket);
+            if (signInLoad) {
+                signInLoads.delete(event.ticket);
+                // An account the list shows on no server is new.
+                report({
+                    kind: "signInCompleted",
+                    surface: signInLoad.surface,
+                    ...(event.result.type === "home"
+                        ? { newAccount: event.result.home.servers.length === 0 }
+                        : {}),
+                    ...(signInLoad.provider ? { provider: signInLoad.provider } : {}),
+                });
+                signInRefused = taken && event.result.type === "expired";
+            }
+            if (taken) {
+                said = words;
+                if (event.result.type === "home") homeTaken(event.result.home);
+            }
+        }
+        arrive(
+            before,
+            next.screen,
+            taken && event.type === "answer" && event.result.type === "expired",
+            words,
+        );
+        // A sign-in whose session the accounts service would not take.
+        if (signInRefused && next.screen.kind === "signedOut")
+            signInView = { kind: "failed", message: SIGN_IN_FAILED };
+        for (const effect of effects) run(effect);
+        if (next.screen.kind === "closed" || next.screen.kind === "entered") {
+            label = undefined;
+            made = undefined;
+            said = undefined;
+            fresh.clear();
+            images.clear();
+            imagesAsked.clear();
+        }
+        publish();
+        return effects;
+    };
+
+    /** Shows a step of the sign-in itself, which only a signed-out flow has. */
+    const signInSet = (next: SignInView | undefined): void => {
+        if (flow.screen.kind !== "signedOut") return;
+        signInView = next;
+        publish();
+    };
+
+    /**
+     * The account's session began: the flow reads its servers. The sign-in's
+     * label is kept, and the sign-in told, once that list answers.
+     */
+    const signedIn = (method?: CloudConnectSignInMethod): void => {
+        // This sign-in's, whatever the screen opens as meanwhile.
+        const signedInSurface = surface;
+        const load = send({ type: "signedIn" }).find((effect) => effect.type === "load");
+        if (!load) return;
+        label = method ? { method } : {};
+        accountSeen = true;
+        signInLoads.set(load.ticket, {
+            surface: signedInSurface,
+            ...(method ? { provider: method } : {}),
+        });
+    };
+
+    /**
+     * Signs the account in through the browser, the way chosen on the welcome
+     * or, without one, the way last used.
+     */
+    const browserSignIn = (): void => {
+        const live = workBegin();
+        signInSet({ kind: "signingIn" });
+        void (async () => {
+            const { serverSignInBegin, serverSignInFinish } = bridge;
+            if (!serverSignInBegin || !serverSignInFinish) {
+                signInSet({ kind: "failed", message: UNREACHABLE });
+                return;
+            }
+            await signedOut;
+            if (!live()) return;
+            const remembered = memory?.get()?.method;
+            const way =
+                provider ??
+                (remembered === undefined || remembered === "email" ? undefined : remembered);
+            const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
+            if (!live()) {
+                if (begun.ok) void bridge.serverSignInCancel?.(begun.value.attemptId);
+                return;
+            }
+            if (!begun.ok) {
+                report({
+                    kind: "signInFailed",
+                    code: begun.code,
+                    ...(way ? { provider: way } : {}),
+                });
+                signInSet({ kind: "failed", message: begun.message });
+                return;
+            }
+            attemptId = begun.value.attemptId;
+            const finished = await serverSignInFinish(begun.value.attemptId);
+            if (attemptId === begun.value.attemptId) attemptId = undefined;
+            if (!live()) return;
+            if (!finished.ok) {
+                report({
+                    kind: "signInFailed",
+                    code: finished.code,
+                    ...(way ? { provider: way } : {}),
+                });
+                signInSet({ kind: "failed", message: finished.message });
+                return;
+            }
+            signedIn(way);
+        })().catch(() => {
+            if (live()) signInSet({ kind: "failed", message: UNREACHABLE });
+        });
     };
 
     type EmailView = Extract<CloudConnectView, { kind: "email" | "emailCode" }>;
@@ -802,21 +1103,22 @@ export function desktopCloudConnectStoreCreate(input: {
     };
     const emailSet = (next: EmailView): void => {
         const timed = emailTimed(next);
-        set(timed);
+        signInSet(timed);
         const counting = Boolean(timed.wait) || (timed.kind === "emailCode" && timed.resendIn > 0);
         if (!counting) countdownStop();
         else
             countdownTimer ??= setInterval(() => {
-                if (view?.kind !== "email" && view?.kind !== "emailCode") {
+                const shown = signInView;
+                if (shown?.kind !== "email" && shown?.kind !== "emailCode") {
                     countdownStop();
                     return;
                 }
-                const timed = emailTimed(view);
+                const timed = emailTimed(shown);
                 if (
-                    timed.wait !== view.wait ||
+                    timed.wait !== shown.wait ||
                     (timed.kind === "emailCode" &&
-                        view.kind === "emailCode" &&
-                        timed.resendIn !== view.resendIn)
+                        shown.kind === "emailCode" &&
+                        timed.resendIn !== shown.resendIn)
                 )
                     emailSet(timed);
             }, COUNTDOWN_TICK_MS);
@@ -833,8 +1135,7 @@ export function desktopCloudConnectStoreCreate(input: {
     /** Sends a code; `resend` stays on the code step either way. */
     const emailCodeRequest = (email: string, from: EmailView, resend: boolean): void => {
         if (!emailSignIn) return;
-        generation += 1;
-        const asked = generation;
+        const live = workBegin();
         emailSet(
             from.kind === "emailCode"
                 ? { ...from, resending: true, resent: undefined, error: undefined }
@@ -844,12 +1145,12 @@ export function desktopCloudConnectStoreCreate(input: {
             .start(email)
             .catch(() => ({ ok: false as const, ...unreachable }))
             .then((answer) => {
-                if (!current(asked) || (view?.kind !== "email" && view?.kind !== "emailCode"))
-                    return;
+                const shown = signInView;
+                if (!live() || (shown?.kind !== "email" && shown?.kind !== "emailCode")) return;
                 const settled: EmailView =
-                    view.kind === "emailCode"
-                        ? { ...view, resending: undefined }
-                        : { ...view, busy: undefined };
+                    shown.kind === "emailCode"
+                        ? { ...shown, resending: undefined }
+                        : { ...shown, busy: undefined };
                 if (!answer.ok) {
                     // Without a first code there is no signing in; a refused
                     // resend leaves the code already sent standing.
@@ -873,49 +1174,16 @@ export function desktopCloudConnectStoreCreate(input: {
             });
     };
 
-    /**
-     * Opens on the account's servers. Signed out, the welcome comes first:
-     * signing in is the person's step there, not this one's.
-     */
-    /** Signs the account out and shows the welcome; servers already joined stay in the app. */
-    const accountLeave = (): void => {
-        generation += 1;
-        if (availabilityTimer) clearTimeout(availabilityTimer);
-        logoPresses = [];
-        images.clear();
-        servers = [];
-        joins = new Map();
-        accountEmail = undefined;
-        accountForget();
-        const leaving = cloud
-            .accountSignOut()
-            .catch(() => undefined)
-            .finally(() => {
-                if (signedOut === leaving) signedOut = undefined;
-            });
-        signedOut = leaving;
-        set(welcome());
-    };
-
-    const serversOpen = (inPlace = false, welcomeOpened = false): void => {
+    /** The flow comes on screen, unless it is there already. */
+    const flowOpen = (inPlace: boolean, welcomeOpened: boolean): void => {
+        if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         fromStart = inPlace;
         opened = welcomeOpened && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
-        generation += 1;
-        const asked = generation;
-        logoPresses = [];
-        images.clear();
-        servers = [];
-        joins = new Map();
-        accountForget();
-        set({ kind: "servers", servers: { status: "loading" }, joins });
-        void (async () => {
-            await signedOut;
-            if ((await list(asked)) === "signInRequired" && current(asked)) set(welcome());
-        })().catch(() => {
-            if (current(asked))
-                set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-        });
+        accountSeen = false;
+        // Whether the shell still holds the account's session is the shell's
+        // to say: the list is asked, and a session that ended answers so.
+        send({ type: "opened", account: true });
     };
 
     return {
@@ -927,298 +1195,132 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         surface: () => surface,
         connectOpen() {
-            if (view === undefined) serversOpen();
+            flowOpen(false, false);
         },
         setupServersOpen() {
-            if (view === undefined) serversOpen(true);
+            flowOpen(true, false);
         },
         welcomeConnectOpen() {
-            if (view === undefined) serversOpen(true, true);
+            flowOpen(true, true);
         },
         waitlistShow(name) {
-            if (view !== undefined) return;
+            if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
             fromStart = false;
             opened = "add_account";
             surface = opened;
-            generation += 1;
-            set(joinedView(name, false));
-        },
-        waitlistReconcile() {
-            if (view?.kind !== "create" || !view.waitlist?.joined || view.busy) return;
-            if (!happyCloudServerNameValid(view.name)) return;
-            const connectionId = happyCloudConnectionId(view.name);
-            // Only a server in this app that lets its member in, or banned
-            // them, is opened: in its place, it says it is unavailable.
-            if (input.letIn?.(connectionId) !== true && input.banned?.(connectionId) !== true)
-                return;
-            if (!input.open) return;
-            // The screen goes first: opening the server is heard here again.
-            generation += 1;
-            picture?.pictureClear();
-            set(undefined);
-            input.open(connectionId);
+            accountSeen = false;
+            send({ type: "openedKept", server: name });
         },
         connectCancel() {
-            generation += 1;
-            countdownStop();
-            if (attemptId !== undefined) void bridge.serverSignInCancel?.(attemptId);
-            attemptId = undefined;
-            if (availabilityTimer) clearTimeout(availabilityTimer);
-            set(undefined);
+            send({ type: "dismissed" });
         },
         connectConfirm() {
-            if (view?.kind !== "failed") return;
-            generation += 1;
-            const asked = generation;
-            set({ kind: "signingIn" });
-            void open(asked).catch(() => {
-                if (current(asked))
-                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-            });
+            if (flow.screen.kind === "signedOut") {
+                if (signInView?.kind === "failed") browserSignIn();
+                return;
+            }
+            send({ type: "retry" });
         },
         signInStart(method) {
             if (view?.kind !== "welcome" || view.testSignIn?.busy) return;
             provider = method;
-            generation += 1;
-            const asked = generation;
-            set({ kind: "signingIn" });
-            void open(asked).catch(() => {
-                if (current(asked))
-                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-            });
+            browserSignIn();
         },
         serverPick(id) {
-            const server = servers.find((entry) => entry.id === id);
-            if (!server || view?.kind !== "servers" || joins.has(id)) return;
-            // Each row joins on its own button; several can be on their way.
-            const asked = generation;
-            const connectionId = happyCloudConnectionId(server.name);
-            // A server already in this app is entered again, not joined.
-            const adding = input.inApp?.(connectionId) !== true;
-            joinsSet(id, "joining");
-            set(serversView());
-            void enter(server)
-                .catch(() => ({
-                    ok: false as const,
-                    message: "Happy Cloud isn't reachable right now.",
-                }))
-                .then((answer) => {
-                    if (answer.ok && adding) report({ kind: "serverJoined", connectionId });
-                    if (!current(asked)) return;
-                    // Joining spends the account's sign-in, so the screen goes
-                    // onto the server joined, already selected behind it.
-                    if (answer.ok) {
-                        generation += 1;
-                        set(undefined);
-                        return;
-                    }
-                    joinsSet(id, undefined);
-                    if ("code" in answer && answer.code === "sign_in_required") {
-                        signInAgain();
-                        return;
-                    }
-                    if (view?.kind === "servers") set(serversView(answer.message));
-                });
-        },
-        serverOpen(id) {
-            const server = servers.find((entry) => entry.id === id);
-            if (!server || view?.kind !== "servers" || !input.open) return;
-            const connectionId = happyCloudConnectionId(server.name);
-            if (!input.inApp?.(connectionId) || joins.has(id)) return;
-            if (input.signedIn?.(connectionId) === false) {
-                // Its sign-in here ended, as it does when Happy restarts: the
-                // account signs in to it again, as joining would, and the
-                // screen goes once it is open.
-                const asked = generation;
-                joinsSet(id, "joining");
-                set(serversView());
-                void enter(server)
-                    .catch(() => ({
-                        ok: false as const,
-                        message: "Happy Cloud isn't reachable right now.",
-                    }))
-                    .then((answer) => {
-                        if (!current(asked)) return;
-                        joinsSet(id, undefined);
-                        if (answer.ok) {
-                            generation += 1;
-                            set(undefined);
-                            return;
-                        }
-                        if ("code" in answer && answer.code === "sign_in_required") {
-                            signInAgain();
-                            return;
-                        }
-                        if (view?.kind === "servers") set(serversView(answer.message));
-                    });
-                return;
-            }
-            generation += 1;
-            input.open(connectionId);
-            set(undefined);
-        },
-        serversContinue() {
-            if (view?.kind !== "servers" || ![...joins.values()].includes("joined")) return;
-            // The last server joined is already selected behind the screen,
-            // and its first screen drawn there: a row says joined only then.
-            generation += 1;
-            set(undefined);
+            const screen = flow.screen;
+            if (screen.kind !== "list") return;
+            const server = screen.home.servers.find((name) => serverView(name).id === id);
+            if (server !== undefined) send({ type: "serverTapped", server });
         },
         serversRetry() {
-            if (view?.kind !== "servers" || view.servers.status !== "error") return;
-            generation += 1;
-            const asked = generation;
-            set({ ...view, servers: { status: "loading" } });
-            void (async () => {
-                if ((await list(asked)) === "signInRequired" && current(asked)) signInAgain();
-            })().catch(() => {
-                if (current(asked))
-                    set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
-            });
+            send({ type: "retry" });
         },
-        serversRefresh,
+        serversRefresh() {
+            send({ type: "tick" });
+        },
         serversShow() {
-            if (view !== undefined) serversRefresh();
-            else serversOpen();
+            if (flow.screen.kind === "closed" || flow.screen.kind === "entered")
+                flowOpen(false, false);
+            else send({ type: "tick" });
         },
         createOpen() {
-            if (view?.kind !== "servers") return;
-            if (view.servers.status !== "loading" && accountAnswered) {
-                set(createView());
-                return;
-            }
-            // Create opens as the account's new servers start, once the
-            // account has said or the wait is over: plain, unsaid. The
-            // servers arriving meanwhile do not take its place.
-            const asked = generation;
-            createAsked = asked;
-            void accountWait().then(() => {
-                if (createAsked !== asked) return;
-                createAsked = undefined;
-                if (current(asked) && view?.kind === "servers") set(createView());
-            });
+            send({ type: "createTapped" });
         },
         back() {
-            // Leaving the browser sign-in, the email step, or a failure lands
-            // on the Cloud's welcome.
-            // The code's step before is the email, still typed in.
-            if (view?.kind === "emailCode") {
-                if (view.busy) return;
-                generation += 1;
-                emailSet({ kind: "email", email: view.email });
-                return;
+            // The sign-in's own steps lead back to each other, and to the
+            // welcome: from the code to the email, still typed in, and from
+            // the email, the browser's sign-in or a failure to the welcome.
+            if (flow.screen.kind === "signedOut" && signInView) {
+                const shown = signInView;
+                if (shown.kind === "emailCode") {
+                    if (shown.busy) return;
+                    signInWork = undefined;
+                    emailSet({ kind: "email", email: shown.email });
+                    return;
+                }
+                if (shown.kind === "email" && shown.busy) return;
+                if (shown.kind !== "welcome") {
+                    signInReset();
+                    publish();
+                    return;
+                }
             }
-            if (view?.kind === "email") {
-                if (view.busy) return;
-                generation += 1;
-                countdownStop();
-                logoPresses = [];
-                set(welcome());
-                return;
-            }
-            if (view?.kind === "signingIn" || view?.kind === "failed") {
-                generation += 1;
-                if (attemptId !== undefined) void bridge.serverSignInCancel?.(attemptId);
-                attemptId = undefined;
-                if (availabilityTimer) clearTimeout(availabilityTimer);
-                logoPresses = [];
-                set(welcome());
-                return;
-            }
-            // The servers belong to the account; "Use another account" signs
-            // it out for the welcome. Servers already joined stay in the app.
-            if (view?.kind === "servers") {
-                if ([...joins.values()].includes("joining")) return;
-                accountLeave();
-                return;
-            }
-            // A reservation standing in for the account's servers: "Use
-            // another account", as the servers' own Back is.
-            if (view?.kind === "create" && view.waitlist?.joined) {
-                if (view.waitlist.accountSwitch) accountLeave();
-                return;
-            }
-            if (view?.kind !== "create" || view.busy) return;
-            if (availabilityTimer) clearTimeout(availabilityTimer);
-            // An account's first server has no list behind it: the step
-            // before is the welcome's ways to sign in, so Back signs the
-            // account out there, and the next opening starts from it.
-            if (!view.back) {
-                picture?.pictureClear();
-                accountLeave();
-                return;
-            }
-            set(listedView());
+            // On the list read, the one way back is "Use another account".
+            send({ type: flow.screen.kind === "list" ? "anotherAccount" : "back" });
         },
         createNameUpdate(raw) {
-            if (view?.kind !== "create" || view.busy || view.waitlist?.joined) return;
+            if (flow.screen.kind !== "naming" || !form) return;
             const name = raw.trim().toLowerCase();
             if (availabilityTimer) clearTimeout(availabilityTimer);
             const valid = happyCloudServerNameValid(name);
             const availability: CloudConnectAvailability =
                 name !== "" && valid ? "checking" : "idle";
-            set({ ...view, name, availability, error: undefined });
+            const { error: _error, ...typed } = form;
+            form = { ...typed, name, availability };
+            publish();
             if (name === "") return;
-            const asked = generation;
+            // The same form, with the same name still typed into it.
+            const { placeholderSeed } = form;
+            const checked = (): NameForm | undefined =>
+                flow.screen.kind === "naming" &&
+                form?.placeholderSeed === placeholderSeed &&
+                form.name === name
+                    ? form
+                    : undefined;
             availabilityTimer = setTimeout(() => {
-                if (!current(asked) || view?.kind !== "create" || view.name !== name) return;
+                const shown = checked();
+                if (!shown) return;
                 if (!valid) {
-                    set({ ...view, availability: "invalid" });
+                    form = { ...shown, availability: "invalid" };
+                    publish();
                     return;
                 }
                 void cloud
                     .availability(name)
                     .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
                     .then((answer) => {
-                        if (!current(asked) || view?.kind !== "create" || view.name !== name)
-                            return;
-                        if (!answer.ok && answer.code === "sign_in_required") {
-                            signInAgain();
-                            return;
-                        }
-                        set({
-                            ...view,
+                        const shown = checked();
+                        const screen = flow.screen;
+                        if (!shown || screen.kind !== "naming") return;
+                        const reserving = screen.home.waitlist;
+                        form = {
+                            ...shown,
                             availability: !answer.ok
-                                ? view.waitlist
+                                ? reserving
                                     ? "unreachable"
                                     : "idle"
                                 : answer.value.available
                                   ? "available"
                                   : answer.value.reason,
-                            ...(answer.ok || view.waitlist ? {} : { error: answer.message }),
-                        });
+                            ...(answer.ok || reserving ? {} : { error: answer.message }),
+                        };
+                        publish();
                     });
             }, AVAILABILITY_DELAY_MS);
         },
         serverCreate() {
-            if (view?.kind !== "create" || view.busy || view.availability !== "available") return;
-            if (view.waitlist?.joined) return;
-            const { name, placeholderSeed } = view;
-            const asked = generation;
-            set({ ...view, busy: true, error: undefined });
-            const startedAt = now();
-            void cloud
-                .serverCreate(name)
-                .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
-                .then((answer) => {
-                    report({
-                        kind: "serverCreated",
-                        result: answer.ok
-                            ? { ok: true, connectionId: happyCloudConnectionId(answer.value.name) }
-                            : { ok: false, code: answer.code },
-                        durationMs: now() - startedAt,
-                    });
-                    if (!current(asked)) return;
-                    if (!answer.ok) refused(answer);
-                    else {
-                        // Made: Create or Reserve stays busy while the
-                        // server is signed in to behind the screen and says
-                        // whether it lets its member in; `connect` then moves
-                        // the step once, to joined or onto the server.
-                        if (view?.kind === "create") servers = [...servers, answer.value];
-                        void connect(answer.value, placeholderSeed);
-                    }
-                });
+            if (flow.screen.kind !== "naming" || form?.availability !== "available") return;
+            send({ type: "submitted", name: form.name });
         },
         logoPress() {
             if (view?.kind !== "welcome" || view.testSignIn) return;
@@ -1226,52 +1328,37 @@ export function desktopCloudConnectStoreCreate(input: {
             logoPresses = [...logoPresses.filter((pressed) => at - pressed < LOGO_WINDOW_MS), at];
             if (logoPresses.length < LOGO_PRESSES) return;
             logoPresses = [];
-            set(welcome({ login: "", password: "" }));
+            signInSet(welcome({ login: "", password: "" }));
         },
         testLoginUpdate(login) {
             if (view?.kind !== "welcome" || !view.testSignIn || view.testSignIn.busy) return;
-            set(welcome({ login, password: view.testSignIn.password }));
+            signInSet(welcome({ login, password: view.testSignIn.password }));
         },
         testPasswordUpdate(password) {
             if (view?.kind !== "welcome" || !view.testSignIn || view.testSignIn.busy) return;
-            set(welcome({ login: view.testSignIn.login, password }));
+            signInSet(welcome({ login: view.testSignIn.login, password }));
         },
         testSignIn() {
             if (view?.kind !== "welcome" || !view.testSignIn || view.testSignIn.busy) return;
             const { login, password } = view.testSignIn;
             if (login.trim() === "" || password === "") return;
-            generation += 1;
-            const asked = generation;
+            const live = workBegin();
             // The password leaves this store with the request and is not kept.
-            set(welcome({ login, password: "", busy: true }));
+            signInSet(welcome({ login, password: "", busy: true }));
             const request = () => cloud.passwordSignIn(login.trim(), password);
             void (signedOut ? signedOut.then(request) : request())
-                .then(async (answer) => {
-                    if (!current(asked)) return;
+                .then((answer) => {
+                    if (!live()) return;
                     if (!answer.ok) {
                         report({ kind: "signInFailed", code: answer.code });
-                        set(welcome({ login, password: "", error: answer.message }));
-                        return;
-                    }
-                    accountEmail = undefined;
-                    accountForget();
-                    if ((await signedInList(asked)) === "signInRequired") {
-                        if (current(asked))
-                            set(welcome({ login, password: "", error: "Signing in didn't work." }));
+                        signInSet(welcome({ login, password: "", error: answer.message }));
                         return;
                     }
                     // A test account's way is not one of the welcome's: its email alone.
-                    await signedInRemember();
+                    signedIn();
                 })
                 .catch(() => {
-                    if (current(asked))
-                        set(
-                            welcome({
-                                login,
-                                password: "",
-                                error: "Happy Cloud isn't reachable right now.",
-                            }),
-                        );
+                    if (live()) signInSet(welcome({ login, password: "", error: UNREACHABLE }));
                 });
         },
         emailOpen() {
@@ -1279,69 +1366,57 @@ export function desktopCloudConnectStoreCreate(input: {
             emailSet({ kind: "email", email: memory?.get()?.email ?? "" });
         },
         emailUpdate(email) {
-            if (view?.kind !== "email" || view.busy) return;
-            emailSet({ ...view, email, error: undefined });
+            if (signInView?.kind !== "email" || signInView.busy) return;
+            emailSet({ ...signInView, email, error: undefined });
         },
         emailCodeSend() {
-            if (view?.kind !== "email" || view.busy || view.wait) return;
-            const email = view.email.trim();
+            const shown = signInView;
+            if (shown?.kind !== "email" || shown.busy || shown.wait) return;
+            const email = shown.email.trim();
             if (email === "") return;
-            emailCodeRequest(email, view, false);
+            emailCodeRequest(email, shown, false);
         },
         emailCodeUpdate(code) {
-            if (view?.kind !== "emailCode" || view.busy) return;
-            emailSet({ ...view, code, resent: undefined, error: undefined });
+            if (signInView?.kind !== "emailCode" || signInView.busy) return;
+            emailSet({ ...signInView, code, resent: undefined, error: undefined });
         },
         emailCodeVerify() {
-            if (!emailSignIn || view?.kind !== "emailCode") return;
-            if (view.busy || view.resending || view.wait) return;
-            const { email } = view;
-            const code = view.code.trim();
+            const shown = signInView;
+            if (!emailSignIn || shown?.kind !== "emailCode") return;
+            if (shown.busy || shown.resending || shown.wait) return;
+            const { email } = shown;
+            const code = shown.code.trim();
             if (code === "") return;
-            generation += 1;
-            const asked = generation;
-            emailSet({ ...view, busy: true, resent: undefined, error: undefined });
+            const live = workBegin();
+            emailSet({ ...shown, busy: true, resent: undefined, error: undefined });
             const request = () => emailSignIn.verify(email, code);
             void (signedOut ? signedOut.then(request) : request())
                 .catch(() => ({ ok: false as const, ...unreachable }))
-                .then(async (answer) => {
-                    if (!current(asked) || view?.kind !== "emailCode") return;
+                .then((answer) => {
+                    const shown = signInView;
+                    if (!live() || shown?.kind !== "emailCode") return;
                     if (!answer.ok) {
                         report({
                             kind: "signInFailed",
                             code: "code" in answer ? answer.code : "unreachable",
                             provider: "email",
                         });
-                        emailRefused({ ...view, busy: undefined }, answer);
+                        emailRefused({ ...shown, busy: undefined }, answer);
                         return;
                     }
-                    countdownStop();
-                    accountEmail = email;
-                    accountForget();
-                    void signedInRemember("email");
-                    if ((await signedInList(asked, "email")) === "signInRequired" && current(asked))
-                        emailSet({
-                            kind: "emailCode",
-                            email,
-                            code,
-                            resendIn: 0,
-                            error: "Signing in didn't work.",
-                        });
-                })
-                .catch(() => {
-                    if (current(asked))
-                        set({ kind: "failed", message: "Happy Cloud isn't reachable right now." });
+                    signedIn("email");
                 });
         },
         emailCodeResend() {
-            if (view?.kind !== "emailCode" || view.busy || view.resending) return;
-            if (view.wait || view.resendIn > 0) return;
-            emailCodeRequest(view.email, view, true);
+            const shown = signInView;
+            if (shown?.kind !== "emailCode" || shown.busy || shown.resending) return;
+            if (shown.wait || shown.resendIn > 0) return;
+            emailCodeRequest(shown.email, shown, true);
         },
         emailChangeOpen() {
-            if (view?.kind !== "emailCode" || view.busy) return;
-            generation += 1;
-            emailSet({ kind: "email", email: view.email });
+            if (signInView?.kind !== "emailCode" || signInView.busy) return;
+            signInWork = undefined;
+            emailSet({ kind: "email", email: signInView.email });
         },
     };
 }

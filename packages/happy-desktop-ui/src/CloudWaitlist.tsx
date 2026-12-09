@@ -32,8 +32,6 @@ export interface CloudWaitlistProps {
      * nothing to press; the action's room stays empty.
      */
     readonly local?: { onOpen(): void };
-    /** Joined, "Use another account" under the action, where this stands in for the account's servers. */
-    onAccountSwitch?(): void;
     /** Why the last reservation failed, said in the field's line as every Cloud step does. */
     readonly error?: string;
     /** The step before, in the bottom-left corner as on Create your server. */
@@ -132,14 +130,6 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
             {...(props.back ? { back: props.back } : {})}
-            {...(joined && props.onAccountSwitch
-                ? {
-                      secondary: {
-                          label: "Use another account",
-                          onSelect: () => props.onAccountSwitch?.(),
-                      },
-                  }
-                : {})}
             placement="top"
             title={joined ? "You’re on the waitlist!" : "Reserve server handle"}
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}

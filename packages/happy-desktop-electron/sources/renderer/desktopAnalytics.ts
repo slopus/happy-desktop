@@ -404,6 +404,7 @@ function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | un
             return view.waitlist?.joined ? "waitlist" : "create_server";
         case "signingIn":
         case "connecting":
+        case "banned":
         case "failed":
             return null;
     }

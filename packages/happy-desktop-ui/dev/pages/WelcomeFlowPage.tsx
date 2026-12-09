@@ -154,9 +154,9 @@ const firstServer: CloudConnectView = {
 };
 
 /**
- * An account whose servers all wait their turn, opened from the welcome: its
- * reservation, joined, in the welcome's place, with another account under
- * the way to Happy on this computer.
+ * A reservation opened from the welcome, joined, in the welcome's place: Back
+ * goes to the account's servers, which list it, over the way to Happy on this
+ * computer.
  */
 const waitlistedAccount: CloudConnectView = {
     availability: "available",
@@ -165,7 +165,7 @@ const waitlistedAccount: CloudConnectView = {
     name: "acme",
     placeholderSeed: "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40",
     start: true,
-    waitlist: { accountSwitch: true, email: "you@x.com", joined: true },
+    waitlist: { email: "you@x.com", joined: true },
 };
 
 function cloudSignIn(
@@ -199,9 +199,7 @@ function cloudSignIn(
                 onEmailOpen={noop}
                 onExternalOpen={noop}
                 onLogoPress={noop}
-                onServerOpen={noop}
                 onServerPick={noop}
-                onServersContinue={noop}
                 onServersRetry={noop}
                 onSignIn={noop}
                 onTestLoginChange={noop}

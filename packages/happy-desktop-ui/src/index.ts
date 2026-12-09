@@ -744,7 +744,6 @@ export {
 export {
     CloudConnectScreen,
     type CloudConnectAvailability,
-    type CloudConnectJoin,
     type CloudConnectRemembered,
     type CloudConnectScreenProps,
     type CloudConnectSignInMethod,

@@ -19,6 +19,7 @@ import {
     type HappyAgentNodeIdentity,
     type HappyAgentNodeStore,
     type ServerAccessAnswer,
+    type ServerAccess,
     type ServerAccessRefused,
     type ServerSessionsStore,
     type ServerSource,
@@ -272,6 +273,40 @@ export interface HappyAgentDirectoryStore {
         | { readonly ok: true; readonly selected?: false }
         | { readonly ok: false; readonly message: string }
     >;
+    /**
+     * The first half of `happyAgentCloudConnect`, for the connect flow, which
+     * alone decides what follows it: lists a Happy Cloud server the shell
+     * holds a sign-in for, by its connection ID, waits to hear it signed in,
+     * and asks the server whether it lets its member in. Nothing is selected
+     * and no answer is kept: `access` is the server's word, `undefined` when
+     * it could not be asked.
+     */
+    happyAgentCloudAsk?(
+        connectionId: string,
+    ): Promise<
+        | { readonly ok: true; readonly access: ServerAccess | undefined }
+        | { readonly ok: false; readonly message: string }
+    >;
+    /**
+     * Keeps a listed Happy Cloud server as one waiting its turn, by its
+     * connection ID: it says so in the sidebar and is followed until it lets
+     * its member in. Only the connect flow's `keep` calls it. `created` marks
+     * a server this window just made, as on `happyAgentCloudConnect`.
+     */
+    happyAgentCloudKeep?(
+        connectionId: string,
+        created?: { readonly picture?: HappyAgentAvatarImage },
+    ): void;
+    /**
+     * The second half of `happyAgentCloudConnect`, for the connect flow: a
+     * server that lets its member in is connected, afresh where it was kept
+     * waiting, and the answer waits until its first screen is ready to draw.
+     * It is not selected; the flow's `open` does that.
+     */
+    happyAgentCloudEnter?(
+        connectionId: string,
+        created?: { readonly picture?: HappyAgentAvatarImage },
+    ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /** Stops listing a Happy Cloud server the shell removed. */
     happyAgentCloudForget?(connectionId: string): void;
     /**
@@ -282,6 +317,8 @@ export interface HappyAgentDirectoryStore {
      */
     happyAgentAccessRecheck?(id: string): void;
 }
+
+const CLOUD_UNKNOWN = { ok: false, message: "That server isn't on Happy Cloud." } as const;
 
 const PICTURE_FAILED = "Couldn't set the server picture. You can change it later in Settings.";
 
@@ -1193,6 +1230,53 @@ export function happyAgentDirectoryStoreCreate(
         check();
     };
 
+    /**
+     * Lists a Happy Cloud server the shell holds a sign-in for, waits until
+     * `deadline` to hear it signed in, and asks the server whether it lets
+     * its member in. Nothing is selected and no answer is kept.
+     */
+    const cloudAsk = async (
+        connectionId: string,
+        deadline: number,
+    ): Promise<
+        | { readonly ok: true; readonly access: ServerAccess | undefined }
+        | { readonly ok: false; readonly message: string }
+    > => {
+        const item = cloudItems([connectionId])[0];
+        const sessions = deps.serverSessions;
+        if (!item || !sessions) return CLOUD_UNKNOWN;
+        cloudWanted = new Set([...cloudWanted, connectionId]);
+        sessionsReconcile();
+        // The shell signed in with tokens the accounts service issued; the
+        // window waits to hear it.
+        const signedIn = await waitUntil(
+            deadline,
+            () => sessions.get().sessions.get(connectionId)?.state === "signedIn",
+            sessions.subscribe,
+        );
+        if (!signedIn)
+            return { ok: false, message: "Happy couldn't finish signing in to this server." };
+        // Signed in, the server says whether it lets its member in.
+        const answer = await remotes
+            .get(item.id)
+            ?.accessRead?.()
+            .catch(() => undefined);
+        if (answer === "forbidden")
+            return { ok: false, message: "You’re not a member of this server." };
+        return { ok: true, access: answer };
+    };
+
+    /** Waits, until `deadline`, for a listed server to show what it will show next. */
+    const cloudLand = (id: string, deadline: number): Promise<boolean> =>
+        waitUntil(
+            deadline,
+            () => cloudLanded(id),
+            (listener) => {
+                publishWaiters.add(listener);
+                return () => publishWaiters.delete(listener);
+            },
+        );
+
     function cloudForget(connectionId: string): void {
         const wanted = new Set(cloudWanted);
         wanted.delete(connectionId);
@@ -1897,49 +1981,23 @@ export function happyAgentDirectoryStoreCreate(
                                 wanted?: () => boolean,
                             ) {
                                 const item = cloudItems([connectionId])[0];
-                                const sessions = deps.serverSessions;
-                                if (!item || !sessions)
-                                    return {
-                                        ok: false,
-                                        message: "That server isn't on Happy Cloud.",
-                                    };
                                 // Its creator's setup ends in the Chief of
                                 // Staff's conversation, even after a restart.
-                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
-                                cloudWanted = new Set([...cloudWanted, connectionId]);
-                                sessionsReconcile();
+                                if (item && created && deps.serverSessions)
+                                    desktopCloudServerCreatedUpdate(item.id, true);
                                 const deadline = Date.now() + CLOUD_SIGNED_IN_WAIT_MS;
-                                // The shell signed in with tokens the accounts
-                                // service issued; the window waits to hear it.
-                                const signedIn = await waitUntil(
-                                    deadline,
-                                    () =>
-                                        sessions.get().sessions.get(connectionId)?.state ===
-                                        "signedIn",
-                                    sessions.subscribe,
-                                );
-                                if (!signedIn)
-                                    return {
-                                        ok: false,
-                                        message: "Happy couldn't finish signing in to this server.",
-                                    };
-                                // Signed in, the server says whether it lets
-                                // its member in. A waitlist or a ban is shown
-                                // in the server's place, still signed in; one
-                                // that cannot be read is left to the
-                                // connection, as an older server is let in.
-                                const answer = await remotes
-                                    .get(item.id)
-                                    ?.accessRead?.()
-                                    .catch(() => undefined);
-                                if (answer === "forbidden")
-                                    return {
-                                        ok: false,
-                                        message: "You’re not a member of this server.",
-                                    };
+                                const asked = await cloudAsk(connectionId, deadline);
+                                if (!asked.ok || !item) return asked.ok ? CLOUD_UNKNOWN : asked;
+                                // A waitlist or a ban is shown in the server's
+                                // place, still signed in; one that cannot be
+                                // read is left to the connection, as an older
+                                // server is let in.
                                 const remote = remotes.get(item.id);
-                                if (remote && (answer === "waitlisted" || answer === "banned"))
-                                    accessRefused(remote, answer);
+                                if (
+                                    remote &&
+                                    (asked.access === "waitlisted" || asked.access === "banned")
+                                )
+                                    accessRefused(remote, asked.access);
                                 // Whoever asked may have moved on while the
                                 // shell's word was awaited: the server is in
                                 // the list, and the screen is left as it is.
@@ -1953,14 +2011,45 @@ export function happyAgentDirectoryStoreCreate(
                                 // follows it is drawn behind it, so the window
                                 // changes once. Past the same wait it goes
                                 // anyway, onto the server's own "Connecting".
-                                await waitUntil(
-                                    deadline,
-                                    () => cloudLanded(item.id),
-                                    (listener) => {
-                                        publishWaiters.add(listener);
-                                        return () => publishWaiters.delete(listener);
-                                    },
-                                );
+                                await cloudLand(item.id, deadline);
+                                return { ok: true };
+                            },
+                            happyAgentCloudAsk: (connectionId: string) =>
+                                cloudAsk(connectionId, Date.now() + CLOUD_SIGNED_IN_WAIT_MS),
+                            happyAgentCloudKeep(
+                                connectionId: string,
+                                created?: { readonly picture?: HappyAgentAvatarImage },
+                            ) {
+                                const item = cloudItems([connectionId])[0];
+                                if (!item) return;
+                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
+                                const remote = remotes.get(item.id);
+                                // Not listed yet, it is still remembered as waiting.
+                                if (!remote) {
+                                    deps.waitlist?.waitlisted(connectionId);
+                                    return;
+                                }
+                                if (created?.picture) {
+                                    remote.picturePending = created.picture;
+                                    pictureFollow(remote);
+                                }
+                                accessRefused(remote, "waitlisted");
+                            },
+                            async happyAgentCloudEnter(
+                                connectionId: string,
+                                created?: { readonly picture?: HappyAgentAvatarImage },
+                            ) {
+                                const item = cloudItems([connectionId])[0];
+                                if (!item) return CLOUD_UNKNOWN;
+                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
+                                const remote = remotes.get(item.id);
+                                // Kept waiting its turn until now: it connects afresh.
+                                if (remote?.entry.access) accessAdmitted(remote);
+                                if (created?.picture && remote) {
+                                    remote.picturePending = created.picture;
+                                    pictureFollow(remote);
+                                }
+                                await cloudLand(item.id, Date.now() + CLOUD_SIGNED_IN_WAIT_MS);
                                 return { ok: true };
                             },
                             happyAgentCloudForget: cloudForget,

@@ -67,9 +67,6 @@ export interface CloudConnectRemembered {
     readonly method?: CloudConnectSignInMethod;
 }
 
-/** Where joining one of the account's servers stands: on its row's button. */
-export type CloudConnectJoin = "joining" | "joined";
-
 export type CloudConnectView = (
     | {
           readonly kind: "welcome";
@@ -122,13 +119,15 @@ export type CloudConnectView = (
               | { readonly status: "ready"; readonly servers: readonly CloudConnectServer[] }
               | { readonly status: "error"; readonly message: string };
           /**
-           * Servers joined from here, or being joined, by ID. Several can be
-           * joined at once; Continue appears once one is in.
+           * The server being connected, by ID: its row's button is busy, and
+           * Back leaves it for the list as it was. One at a time.
            */
-          readonly joins: ReadonlyMap<string, CloudConnectJoin>;
-          /** Who is signed in, when this window knows; absent, the page does not say. */
+          readonly joining?: string;
+          /**
+           * Who is signed in, as the same answer that listed the servers
+           * said; absent, the page does not say.
+           */
           readonly account?: CloudConnectAccount;
-          readonly error?: string;
       }
     | {
           readonly kind: "create";
@@ -146,23 +145,33 @@ export type CloudConnectView = (
            * account out for the welcome.
            */
           readonly back: boolean;
+          /**
+           * The name was sent, and the server it made is being connected.
+           * Back still works: the name is the person's again, or, once the
+           * server exists, the account's servers show with it among them.
+           */
           readonly busy?: boolean;
           readonly error?: string;
           /**
            * An account whose new servers start on the waitlist reserves the
            * server's handle and joins it instead: "Reserve server handle", without the
            * picture or the setup's bar. `email` is where its turn is told.
-           * `accountSwitch` marks a reservation standing in for the account's
-           * servers: it offers "Use another account", which is `onBack`.
+           * Joined, Back goes to the account's servers, which now list it.
            */
           readonly waitlist?: {
               readonly email?: string;
               readonly joined?: true;
-              readonly accountSwitch?: true;
           };
       }
     /** Signing in to the chosen server; once in, the screen is gone. */
     | { readonly kind: "connecting"; readonly server: CloudConnectServer }
+    /**
+     * The server the person chose will not let its member in: it is
+     * suspended. Back leaves it, for the account's servers where there are
+     * any.
+     */
+    | { readonly kind: "banned" }
+    /** Signing in, or connecting to the chosen server, did not go through: Try again, or Back. */
     | { readonly kind: "failed"; readonly message: string }
 ) & {
     /**
@@ -201,20 +210,17 @@ export interface CloudConnectScreenProps {
     onContinue(): void;
     /** The welcome's Sign in with Apple or GitHub, in the browser. */
     onSignIn(method: Exclude<CloudConnectSignInMethod, "email">): void;
-    /** A server row's Join. */
+    /** A server row's Join, or its Open for a server already in this app. */
     onServerPick(id: string): void;
     /** Try again, when the account's servers could not be read. */
     onServersRetry(): void;
-    /** A server row's Open, for a server already in this app. */
-    onServerOpen(id: string): void;
-    /** Continue, once a server is joined: into the app. */
-    onServersContinue(): void;
     onCreateOpen(): void;
     /**
      * From create back to the servers (create for an account's first server
      * has none behind it: its Back signs the account out for the welcome);
-     * from the servers, as "Use another account", back to the welcome, signed
-     * out; from the code back to the
+     * from a server being connected, its reservation, or one that is
+     * suspended, back to the servers; from the servers, as "Use another
+     * account", back to the welcome, signed out; from the code back to the
      * email; and from the email, signing in or a failure back to the welcome.
      */
     onBack(): void;
@@ -428,7 +434,9 @@ const CLOUD_DRIFT = [
  * sky: Happy Cloud's welcome with the ways to sign in, account sign-in in the
  * browser or by an emailed code, the account's servers, join or create one,
  * then signing in to it, after which the app is simply there with the new
- * server open. Each state is one `SetupPage`, so titles, content and actions
+ * server open, or its reservation while it waits its turn. A server that is
+ * suspended says so here, before anything closes, and connecting that did not
+ * go through offers Try again. Each state is one `SetupPage`, so titles, content and actions
  * keep their places as it moves, except the welcome: that is a
  * `WelcomeScreen` deck, like the first launch.
  * Esc and the close button in the top-right corner return to the app from
@@ -698,11 +706,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             );
                         }
                         case "servers": {
-                            const joins = [...view.joins.values()];
+                            const joining = view.joining !== undefined;
                             const accountLeave = (
                                 <div className="happy-cloud-connect__links">
                                     <Button
-                                        disabled={joins.includes("joining")}
+                                        disabled={joining}
                                         onClick={props.onBack}
                                         variant="ghost"
                                     >
@@ -717,35 +725,24 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     // way to a new one: one column, centred in the
                                     // window as a block.
                                     className="happy-cloud-connect happy-cloud-connect--servers"
-                                    {...(joins.includes("joined")
+                                    {...(view.servers.status === "error"
                                         ? {
                                               action: {
-                                                  label: "Continue",
-                                                  onSelect: props.onServersContinue,
-                                              },
-                                          }
-                                        : view.servers.status === "error"
-                                          ? {
-                                                action: {
-                                                    autoFocus: true,
-                                                    label: "Try again",
-                                                    onSelect: props.onServersRetry,
-                                                },
-                                            }
-                                          : {})}
-                                    // In a page's place, Back returns to that page;
-                                    // over the app, the close button leaves.
-                                    {...(view.start
-                                        ? {
-                                              back: {
-                                                  label: "Back",
-                                                  onSelect: dismiss,
-                                                  ...(joins.includes("joining")
-                                                      ? { disabled: true }
-                                                      : {}),
+                                                  autoFocus: true,
+                                                  label: "Try again",
+                                                  onSelect: props.onServersRetry,
                                               },
                                           }
                                         : {})}
+                                    // While a server is being connected, Back
+                                    // leaves it for the list. Otherwise, in a
+                                    // page's place, Back returns to that page;
+                                    // over the app, the close button leaves.
+                                    {...(joining
+                                        ? { back: back() }
+                                        : view.start
+                                          ? { back: { label: "Back", onSelect: dismiss } }
+                                          : {})}
                                     // An account on no server never lands here: it
                                     // goes straight to creating its first.
                                     copy="Open a server, join one your account is on, or create your own."
@@ -754,9 +751,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         ? { status: { busy: true, label: "Loading your servers…" } }
                                         : view.servers.status === "error"
                                           ? { status: { label: view.servers.message } }
-                                          : view.error
-                                            ? { status: { label: view.error } }
-                                            : {})}
+                                          : {})}
                                     title="Your servers"
                                 >
                                     <div className="happy-cloud-connect__column">
@@ -795,7 +790,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         {view.servers.status === "ready" ? (
                                             <div className="happy-cloud-connect__servers">
                                                 {view.servers.servers.map((server, index) => {
-                                                    const join = view.joins.get(server.id);
+                                                    const busy = view.joining === server.id;
                                                     return (
                                                         <div
                                                             className="happy-cloud-connect__server"
@@ -814,47 +809,22 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                                     @{server.name}
                                                                 </span>
                                                             </span>
-                                                            {server.inApp && join !== "joined" ? (
-                                                                <Button
-                                                                    aria-label={`Open ${server.displayName}`}
-                                                                    autoFocus={index === 0}
-                                                                    loading={join === "joining"}
-                                                                    onClick={() =>
-                                                                        props.onServerOpen(
-                                                                            server.id,
-                                                                        )
-                                                                    }
-                                                                    variant="secondary"
-                                                                    width={104}
-                                                                >
-                                                                    Open
-                                                                </Button>
-                                                            ) : (
-                                                                <Button
-                                                                    aria-label={`Join ${server.displayName}`}
-                                                                    autoFocus={index === 0}
-                                                                    disabled={join === "joined"}
-                                                                    {...(join === "joined"
-                                                                        ? { icon: "check" as const }
-                                                                        : {})}
-                                                                    loading={join === "joining"}
-                                                                    onClick={() =>
-                                                                        props.onServerPick(
-                                                                            server.id,
-                                                                        )
-                                                                    }
-                                                                    variant={
-                                                                        join === "joined"
-                                                                            ? "ghost"
-                                                                            : "secondary"
-                                                                    }
-                                                                    width={104}
-                                                                >
-                                                                    {join === "joined"
-                                                                        ? "Joined"
-                                                                        : "Join"}
-                                                                </Button>
-                                                            )}
+                                                            <Button
+                                                                aria-label={`${
+                                                                    server.inApp ? "Open" : "Join"
+                                                                } ${server.displayName}`}
+                                                                autoFocus={index === 0}
+                                                                // One server is connected at a time.
+                                                                disabled={joining && !busy}
+                                                                loading={busy}
+                                                                onClick={() =>
+                                                                    props.onServerPick(server.id)
+                                                                }
+                                                                variant="secondary"
+                                                                width={104}
+                                                            >
+                                                                {server.inApp ? "Open" : "Join"}
+                                                            </Button>
                                                         </div>
                                                     );
                                                 })}
@@ -862,6 +832,12 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         ) : null}
                                         <div className="happy-cloud-connect__links">
                                             <Button
+                                                // The form is the list's: it opens
+                                                // once the list is read, and not
+                                                // over a server being connected.
+                                                disabled={
+                                                    view.servers.status !== "ready" || joining
+                                                }
                                                 icon="plus"
                                                 onClick={props.onCreateOpen}
                                                 variant="secondary"
@@ -880,24 +856,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     <CloudWaitlist
                                         appearance={props.appearance}
                                         availability={view.availability}
-                                        // Back leaves the account for the welcome's ways
-                                        // to sign in. Reserved, there is nothing to go
-                                        // back to: over the app the close button leaves,
-                                        // and in a page's place Back returns to it.
-                                        {...(!view.waitlist.joined
-                                            ? {
-                                                  back: {
-                                                      label: "Back",
-                                                      onSelect: props.onBack,
-                                                      ...(view.busy ? { disabled: true } : {}),
-                                                  },
-                                              }
-                                            : view.start
-                                              ? { back: { label: "Back", onSelect: dismiss } }
-                                              : {})}
-                                        {...(view.waitlist.joined && view.waitlist.accountSwitch
-                                            ? { onAccountSwitch: props.onBack }
-                                            : {})}
+                                        // Back works on every step of it, reserving
+                                        // included: to the account's servers where it
+                                        // has any, which a reservation is one of, and
+                                        // otherwise to the welcome's ways to sign in.
+                                        back={back()}
                                         {...(props.local ? { local: props.local } : {})}
                                         className={frame.className}
                                         data-testid={frame["data-testid"]}
@@ -939,7 +902,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Create",
                                         onSelect: props.onCreate,
                                     }}
-                                    back={back(view.busy)}
+                                    // Back works while the server is made and
+                                    // connected, too.
+                                    back={back()}
                                     // Its bar is drawn as the server's setup draws it.
                                     className="happy-cloud-connect happy-cloud-onboarding"
                                     {...(picture
@@ -1025,6 +990,18 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 </SetupPage>
                             );
                         }
+                        case "banned":
+                            // The words are the phones', and the same as where a
+                            // suspended server stands in its own place.
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    back={back()}
+                                    copy="This Happy Cloud server has been suspended. Contact support if you think this is a mistake."
+                                    scene="closed-lock"
+                                    title="This server is unavailable"
+                                />
+                            );
                         case "failed":
                             return (
                                 <SetupPage

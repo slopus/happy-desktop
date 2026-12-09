@@ -1902,8 +1902,6 @@ function DesktopCloudConnect(props: {
             onEmailCodeResend={props.store.emailCodeResend}
             onEmailChangeOpen={props.store.emailChangeOpen}
             onServerPick={props.store.serverPick}
-            onServerOpen={props.store.serverOpen}
-            onServersContinue={props.store.serversContinue}
             onServersRetry={props.store.serversRetry}
             view={view}
         />
@@ -2504,8 +2502,14 @@ if (mediaPreviewBridge) {
                 }
                 return connected;
             };
+        // Happy Cloud's connect flow. Where it goes is the shared model's to
+        // say; the directory only does what the flow's effects ask of a server.
+        const { happyAgentCloudAsk, happyAgentCloudKeep, happyAgentCloudEnter } = happyAgents;
         const cloudConnect =
-            cloudConnectAction && desktopBridge.happyCloud
+            happyAgentCloudAsk &&
+            happyAgentCloudKeep &&
+            happyAgentCloudEnter &&
+            desktopBridge.happyCloud
                 ? desktopCloudConnectStoreCreate({
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
@@ -2513,38 +2517,12 @@ if (mediaPreviewBridge) {
                       photoCodec: { open: imageCropOpen },
                       placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
-                      waitlisted: (connectionId: string) =>
-                          happyAgents
-                              .get()
-                              .happyAgents.some(
-                                  (entry) =>
-                                      entry.remoteId === connectionId &&
-                                      entry.access?.state === "waitlisted",
-                              ),
-                      open: cloudServerOpen,
-                      accessRecheck: (connectionId: string) => {
-                          const entry = happyAgents
-                              .get()
-                              .happyAgents.find((candidate) => candidate.remoteId === connectionId);
-                          if (entry) happyAgents.happyAgentAccessRecheck?.(entry.id);
+                      servers: {
+                          ask: happyAgentCloudAsk,
+                          keep: happyAgentCloudKeep,
+                          enter: happyAgentCloudEnter,
+                          open: cloudServerOpen,
                       },
-                      letIn: (connectionId: string) =>
-                          happyAgents
-                              .get()
-                              .happyAgents.some(
-                                  (entry) =>
-                                      entry.remoteId === connectionId &&
-                                      entry.access === undefined &&
-                                      entry.signIn === undefined,
-                              ),
-                      banned: (connectionId: string) =>
-                          happyAgents
-                              .get()
-                              .happyAgents.some(
-                                  (entry) =>
-                                      entry.remoteId === connectionId &&
-                                      entry.access?.state === "banned",
-                              ),
                       ...(serverHost
                           ? {
                                 signedIn: (connectionId: string) =>
@@ -2552,7 +2530,6 @@ if (mediaPreviewBridge) {
                                     "signedIn",
                             }
                           : {}),
-                      connect: cloudServerConnect(cloudConnectAction),
                       report: (report) => analytics.cloudConnectReport(report),
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
                   })
@@ -2589,7 +2566,8 @@ if (mediaPreviewBridge) {
                 : undefined;
         if (cloudConnect) {
             // An invite is accepted in the browser; coming back to the window
-            // brings its server into the list on show.
+            // brings its server into the list on show, and has a reservation
+            // on show ask its server again.
             const serversRefresh = () => cloudConnect.serversRefresh();
             window.addEventListener("focus", serversRefresh);
             appDisposers.push(() => window.removeEventListener("focus", serversRefresh));
@@ -2608,8 +2586,8 @@ if (mediaPreviewBridge) {
         analytics.appOpened();
         // After `analytics`, which the waitlist reports what it shows to.
         // The waitlist hears which servers are listed and which one's setup is
-        // on screen, and a reservation on show hears its server let it in.
-        if (cloudWaitlist || cloudConnect) {
+        // on screen. A reservation on show asks its server itself.
+        if (cloudWaitlist) {
             const waitlistFollow = (): void => {
                 const directory = happyAgents.get();
                 const listed = new Set<string>();
@@ -2625,8 +2603,7 @@ if (mediaPreviewBridge) {
                     if (entry.id === directory.activeHappyAgentId && entry.access === undefined)
                         opened = connectionId;
                 }
-                cloudWaitlist?.directoryUpdate(listed, opened);
-                cloudConnect?.waitlistReconcile();
+                cloudWaitlist.directoryUpdate(listed, opened);
             };
             appDisposers.push(happyAgents.subscribe(waitlistFollow));
             waitlistFollow();
