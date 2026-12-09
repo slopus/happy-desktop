@@ -32,9 +32,21 @@
     background: transparent;
 }
 
-/* The band's controls stay on the window's own 40px title band, centred on
-   the native traffic lights' line, not pushed down by the cards' gap: the
-   lights' place is the native shell's, which only a native release moves. */
+/* The band's controls stay level with the native traffic lights, wherever
+   the shell puts them: a shell that moves the lights down by the cards' gap
+   brings the sidebar's header and the controls over it down with them, level
+   with the tabs in the cards beside them. */
+.happy-desktop-app-shell[data-sidebar-travel] .happy-desktop-app-shell__sidebar-controls {
+    top: var(--happy-window-controls-top);
+}
+
+.happy-desktop-app-shell__sidebar[data-travel] {
+    padding-top: var(--happy-window-controls-top);
+}
+
+.happy-desktop-app-shell__sidebar[data-travel] > .happy-desktop-app-shell__resize-handle {
+    top: calc(var(--happy-integrated-band-height) + var(--happy-window-controls-top));
+}
 
 /* Folded, the card itself starts the gap in from the window's edge, so its
    tabs start that much less into it to stay past the controls' lane. */

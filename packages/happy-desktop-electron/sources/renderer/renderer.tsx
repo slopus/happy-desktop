@@ -1970,6 +1970,23 @@ const windowZoomWatch = () => {
 };
 windowZoomWatch();
 
+/* How far this shell moved the macOS traffic lights from where a bare 40pt
+   title band puts them, (14, 13): the window chrome's safe area and every
+   control kept level with the lights follow it. A shell that does not say
+   draws them there. */
+const trafficLightShift = (() => {
+    const position = bridge?.trafficLightPosition;
+    return position ? { x: position.x - 14, y: position.y - 13 } : { x: 0, y: 0 };
+})();
+document.documentElement.style.setProperty(
+    "--happy-window-controls-shift-x",
+    `${String(trafficLightShift.x)}px`,
+);
+document.documentElement.style.setProperty(
+    "--happy-window-controls-shift-y",
+    `${String(trafficLightShift.y)}px`,
+);
+
 function DesktopZoomIndicator(): ReactNode {
     const asks = useSyncExternalStore(zoomSubscribe, () => zoomAsks);
     return asks === 0 ? undefined : <ZoomIndicator key={asks} percent={zoomPercent} />;

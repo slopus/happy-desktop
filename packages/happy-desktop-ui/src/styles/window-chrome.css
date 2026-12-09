@@ -20,7 +20,17 @@
        the settings back control, a folded sidebar's reveal, the connection
        rail's title band — takes its inset and height from these. */
     --happy-window-controls-width: calc(
-        (env(titlebar-area-x, 72px) + 12px) / var(--happy-window-zoom)
+        (env(titlebar-area-x, 72px) + 12px + var(--happy-window-controls-shift-x)) /
+            var(--happy-window-zoom)
+    );
+    /* How far the shell moved the lights right and down from that place; the
+       desktop renderer sets both from what its shell reports. */
+    --happy-window-controls-shift-x: 0px;
+    --happy-window-controls-shift-y: 0px;
+    /* The vertical shift in this page's CSS pixels: the band's controls stand
+       this far down so they stay level with the lights. */
+    --happy-window-controls-top: calc(
+        var(--happy-window-controls-shift-y) / var(--happy-window-zoom)
     );
     --happy-window-controls-height: max(40px, calc(40px / var(--happy-window-zoom)));
     --happy-window-caption-right: max(

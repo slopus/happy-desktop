@@ -62,6 +62,7 @@ import {
     doNotTrackArgument,
     happyCloudArgument,
     desktopIpc,
+    desktopMacosTrafficLightPosition,
     happyArtifactPartition,
     happyHtmlPreviewPartition,
     mediaPreviewArgument,
@@ -369,7 +370,6 @@ const developmentRendererOrigin = process.env.VITE_DEV_SERVER_URL
     : undefined;
 const updateCheckIntervalMs = 15 * 60 * 1000;
 const titleBarHeight = 40;
-const macosTrafficLightSize = 14;
 /*
  * macOS hides the native title bar and positions its traffic lights inside the
  * renderer's own 40px bar. Windows does the same with the native caption
@@ -381,10 +381,7 @@ function platformWindowChrome(): Electron.BrowserWindowConstructorOptions {
     return process.platform === "darwin"
         ? {
               titleBarStyle: "hidden",
-              trafficLightPosition: {
-                  x: 14,
-                  y: (titleBarHeight - macosTrafficLightSize) / 2,
-              },
+              trafficLightPosition: desktopMacosTrafficLightPosition,
           }
         : process.platform === "win32"
           ? {

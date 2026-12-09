@@ -1129,6 +1129,19 @@ export type DesktopPreviewNavigation = DesktopPreviewNavigationStep & {
     readonly navigationId: number;
 };
 
+/** Where the shell draws the macOS traffic lights: the first light's top-left, in window points. */
+export type DesktopTrafficLightPosition = { readonly x: number; readonly y: number };
+
+/**
+ * The macOS traffic lights stand on the window's ground, one card gap (8pt)
+ * down and in from where a bare 40pt title band would put them, so they share
+ * a line with the header row of the card beside them.
+ */
+export const desktopMacosTrafficLightPosition: DesktopTrafficLightPosition = {
+    x: 14 + 8,
+    y: (40 - 14) / 2 + 8,
+};
+
 export interface HappyDesktopBridge {
     /** Native window identity; absent from the browser development bridge. */
     readonly liveWindowId?: string;
@@ -1151,6 +1164,11 @@ export interface HappyDesktopBridge {
     readonly happyCloud?: DesktopHappyCloud;
     /** The machine the shell runs on. Absent from shells older than this field. */
     readonly system?: DesktopSystem;
+    /**
+     * Where this shell draws the macOS traffic lights. Absent off macOS and
+     * from shells older than this field, which draw them at (14, 13).
+     */
+    readonly trafficLightPosition?: DesktopTrafficLightPosition;
     /**
      * The native app's own version, as the shell was built. A hosted renderer
      * runs on shells of many versions, so it is told rather than assumed.

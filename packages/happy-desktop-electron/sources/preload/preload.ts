@@ -6,6 +6,7 @@ import {
     doNotTrackArgument,
     happyCloudArgument,
     desktopIpc,
+    desktopMacosTrafficLightPosition,
     mediaPreviewArgument,
     liveWindowArgument,
     type DesktopBrowserNetworkMissing,
@@ -82,6 +83,9 @@ const bridge: HappyDesktopBridge = {
     liveMicrophoneRevoke: () => ipcRenderer.invoke(desktopIpc.liveMicrophoneRevoke),
     ...(identity ? { buildIdentity: identity } : {}),
     ...(appVersion ? { appVersion } : {}),
+    ...(process.platform === "darwin"
+        ? { trafficLightPosition: desktopMacosTrafficLightPosition }
+        : {}),
     ...(process.argv.includes(happyCloudArgument)
         ? {
               happyCloud: {
