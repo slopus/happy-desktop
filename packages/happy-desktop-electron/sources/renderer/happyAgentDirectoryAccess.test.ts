@@ -347,6 +347,7 @@ it("answers a Happy Cloud server's enter only once it lands, and fails one that 
             ]),
         }),
         subscribe: () => () => undefined,
+        refresh: async () => true,
         [Symbol.dispose]: () => undefined,
     };
     const { store, connection, unsubscribe } = directory({
@@ -414,6 +415,7 @@ it("keeps a Happy Cloud server waiting its turn only where its sign-in outlives 
             ]),
         }),
         subscribe: () => () => undefined,
+        refresh: async () => true,
         [Symbol.dispose]: () => undefined,
     };
     const waitlisted = vi.fn((_connectionId: string) => true);
@@ -476,6 +478,7 @@ function sessionsCreate(initial: "signedIn" | "restoring" | "signedOut") {
             listeners.add(listener);
             return () => void listeners.delete(listener);
         },
+        refresh: async () => true,
         [Symbol.dispose]: () => undefined,
         set(next: typeof state) {
             state = next;
@@ -619,6 +622,8 @@ it("brings a waitlisted server whose sign-in ended back to its reservation throu
     await settled();
     expect(flow.get()).toBeUndefined();
     expect(signInShow.mock.calls).toEqual([["cloud-happy3"]]);
+    // On show with its "Sign in again", as `signInShow` puts it.
+    dir.store.happyAgentActivate(SERVER);
     // Sign in again: back on its reservation, which asks the server at once.
     dir.store.happyAgentSignIn!(SERVER);
     await settled();
@@ -631,4 +636,100 @@ it("brings a waitlisted server whose sign-in ended back to its reservation throu
     flow.serversRefresh();
     await vi.waitFor(() => expect(open.mock.calls).toEqual([["cloud-happy3"]]));
     dir.unsubscribe();
+});
+
+it("offers Try again when a server's Sign in again fails after its browser opened", async () => {
+    const sessions = sessionsCreate("signedIn");
+    const dir = directory({
+        cloud: true,
+        servers: quiet({
+            serverSignIn: async (
+                _connectionId: string,
+                progress: { signInOpened(host: string): void },
+            ) => {
+                progress.signInOpened("auth.example");
+                throw new Error("The browser's sign-in was refused.");
+            },
+        }),
+        serverSessions: sessions,
+    });
+    await settled();
+    sessions.set("signedOut");
+    await settled();
+    expect(dir.server().signIn).toEqual({ phase: "required", reason: "ended" });
+    dir.store.happyAgentSignIn!(SERVER);
+    await settled();
+    // Never left on "Signing in…": its failure is said, with the way to try again.
+    expect(dir.server().signIn).toMatchObject({ phase: "failed" });
+    dir.unsubscribe();
+});
+
+it("keeps a valid keep that an invitation covered, and writes it once the invitation is gone", async () => {
+    vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval", "Date"],
+    });
+    try {
+        const sessions = sessionsCreate("signedIn");
+        const outlives = deferred<boolean>();
+        const waitlisted = vi.fn((_connectionId: string) => true);
+        const dir = directory(
+            {
+                cloud: true,
+                servers: quiet(),
+                serverSessions: sessions,
+                waitlist: { remembered: () => false, waitlisted, admitted: () => undefined },
+            },
+            { happyCloud: quiet({ signInsKept: () => outlives.promise }) },
+        );
+        const flow = desktopCloudConnectStoreCreate({
+            cloud: cloudCreate(),
+            bridge: {},
+            servers: {
+                ask: async () => ({ ok: true, access: "waitlisted" }),
+                keep: dir.store.happyAgentCloudKeep!,
+                enter: async () => ({ ok: true }),
+                open: () => undefined,
+                forget: () => undefined,
+            },
+            inApp: () => true,
+            sessions,
+        });
+        flow.connectOpen();
+        await vi.advanceTimersByTimeAsync(0);
+        flow.serverPick("s3");
+        await vi.advanceTimersByTimeAsync(0);
+        // The keep waits for the shell's word on sign-ins; an invitation opens
+        // over the flow, and the word comes while it is up.
+        flow.coveredUpdate(true);
+        outlives.resolve(true);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(waitlisted).not.toHaveBeenCalled();
+        // The invitation is gone well inside the keep's limit: the keep is written.
+        await vi.advanceTimersByTimeAsync(2_000);
+        flow.coveredUpdate(false);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(waitlisted).toHaveBeenCalledWith("cloud-happy3");
+        expect(flow.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+        dir.unsubscribe();
+    } finally {
+        vi.useRealTimers();
+    }
+});
+
+it("brings a waitlisted server signed in to again back to its reservation only while it is on show", () => {
+    const snapshot = (activeHappyAgentId: string) =>
+        ({
+            activeHappyAgentId,
+            happyAgents: [
+                { id: SERVER, remoteId: "cloud-happy3", access: { state: "waitlisted" } },
+                { id: "connection:cloud-guild", remoteId: "cloud-guild" },
+            ],
+        }) as unknown as Parameters<typeof desktopCloudSignedInAgain>[0];
+    const waitlistShow = vi.fn<(name: string) => void>();
+    // Its sign-in finished while the person had moved on to another server.
+    desktopCloudSignedInAgain(snapshot("connection:cloud-guild"), SERVER, { waitlistShow });
+    expect(waitlistShow).not.toHaveBeenCalled();
+    // Finished with the person still on it.
+    desktopCloudSignedInAgain(snapshot(SERVER), SERVER, { waitlistShow });
+    expect(waitlistShow.mock.calls).toEqual([["happy3"]]);
 });

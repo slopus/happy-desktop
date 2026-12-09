@@ -67,7 +67,7 @@ export function desktopCloudInviteStoreCreate(input: {
      * signed the one there out. Whatever was asked as the account before
      * belongs to that account.
      */
-    readonly accountChanged?: () => void;
+    readonly accountChanged?: (change: "signedIn" | "signedOut") => void;
     /**
      * The invitation signs this app in to a server, by its connection ID:
      * whatever else saved that server's connection may no longer remove it.
@@ -113,7 +113,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 const ended = await serverSignInFinish(begun.value.attemptId);
                 attemptId = undefined;
                 if (ended.ok) {
-                    input.accountChanged?.();
+                    input.accountChanged?.("signedIn");
                     report({ kind: "signInCompleted" });
                     return { signedIn: true as const };
                 }
@@ -133,7 +133,7 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         accountSignOut: () => {
             // Left as the shell is asked: whatever answers for it later is the old account's.
-            input.accountChanged?.();
+            input.accountChanged?.("signedOut");
             return cloud.accountSignOut();
         },
         serverInApp: (name) => input.inApp(happyCloudConnectionId(name)),

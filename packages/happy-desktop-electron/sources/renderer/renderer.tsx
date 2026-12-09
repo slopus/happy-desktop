@@ -200,6 +200,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import { desktopCloudSelectionAdopt } from "./desktopCloudSelectionAdopt";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import {
     desktopCloudSignedInAgain,
@@ -2275,6 +2276,14 @@ if (mediaPreviewBridge) {
                                   signInCancel: serverSignInCancel,
                               },
                               desktopBridge.happyCloud,
+                              // A server's "Sign in again" signs the account in:
+                              // an expiry the connect flow heard before ends
+                              // nobody, and an account left signed in is
+                              // followed as any sign-in.
+                              {
+                                  renewed: () => cloudConnect?.accountRenewed(),
+                                  signedIn: () => cloudConnect?.accountChanged("signedIn"),
+                              },
                           ),
                       ),
                       sessions: serverSessionsStoreCreate({
@@ -2348,6 +2357,11 @@ if (mediaPreviewBridge) {
             signInEnded: (happyAgentId, result) => {
                 analytics.signInEnded(happyAgentId, result);
                 // Signed in to again, a server waiting its turn is back on its reservation.
+                const connectionId = happyAgents
+                    .get()
+                    .happyAgents.find((entry) => entry.id === happyAgentId)?.remoteId;
+                if (result.ok && connectionId !== undefined)
+                    cloudConnect?.serverSignedIn(connectionId);
                 if (result.ok && cloudConnect)
                     desktopCloudSignedInAgain(happyAgents.get(), happyAgentId, {
                         ...(cloudWaitlist ? { remembered: cloudWaitlist.remembered } : {}),
@@ -2595,6 +2609,10 @@ if (mediaPreviewBridge) {
             coveredFollow();
         }
         if (cloudConnect) {
+            // A server on show is the person's: the flow never removes it.
+            appDisposers.push(
+                desktopCloudSelectionAdopt(happyAgents, cloudConnect.connectionAdopt),
+            );
             // An invite is accepted in the browser; coming back to the window
             // brings its server into the list on show, and has a reservation
             // on show ask its server again.

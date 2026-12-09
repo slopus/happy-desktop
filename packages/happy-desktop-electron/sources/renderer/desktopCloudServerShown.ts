@@ -47,6 +47,8 @@ export function desktopCloudSignedInAgain(
         readonly waitlistShow: (name: string) => void;
     },
 ): void {
+    // Signed in to from behind another server, it is not brought over the one on show.
+    if (directory.activeHappyAgentId !== happyAgentId) return;
     const entry = directory.happyAgents.find((candidate) => candidate.id === happyAgentId);
     const connectionId = entry?.remoteId;
     if (!entry || connectionId === undefined) return;

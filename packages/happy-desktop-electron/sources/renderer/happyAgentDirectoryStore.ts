@@ -293,14 +293,15 @@ export interface HappyAgentDirectoryStore {
      * its member in. Only the connect flow's `keep` calls it. `created` marks
      * a server this window just made, as on `happyAgentCloudConnect`. `ok`
      * only once the shell holds its sign-in and this computer remembers it
-     * waiting, where a restart finds both. Everything is read first; `wanted`
-     * is asked after that, right before the first write, and once it answers
-     * no nothing is written.
+     * waiting, where a restart finds both. Everything is read first; the
+     * writes, with the check that the sign-in still holds, are handed to
+     * `write`, which runs them whenever whoever asked still wants them and
+     * settles `false` without running them once they do not.
      */
     happyAgentCloudKeep?(
         connectionId: string,
         created?: { readonly picture?: HappyAgentAvatarImage },
-        wanted?: () => boolean,
+        write?: (writes: () => void) => Promise<boolean>,
     ): Promise<{ readonly ok: true } | { readonly ok: false; readonly message: string }>;
     /**
      * The second half of `happyAgentCloudConnect`, for the connect flow: a
@@ -906,7 +907,7 @@ export function happyAgentDirectoryStoreCreate(
             return;
         const followStop = remote.accessFollowStop;
         remote.accessFollowStop = undefined;
-        connectionClose(remote);
+        connectionReplace(remote);
         remote.accessFollowStop = followStop;
         publish();
     };
@@ -1073,11 +1074,13 @@ export function happyAgentDirectoryStoreCreate(
                 },
                 (error: unknown) => {
                     if (remote.signInAbort !== controller) return "Signing in was stopped.";
-                    remote.signInAbort = undefined;
                     const failure = happyAgentUserError(error);
-                    deps.signInEnded?.(remote.entry.id, { ok: false, code: failure.code });
                     const message = failure.message;
+                    // Shown while this sign-in is still the remote's, so its
+                    // Try again replaces "Signing in…"; only then let go.
                     phase({ phase: "failed", message });
+                    remote.signInAbort = undefined;
+                    deps.signInEnded?.(remote.entry.id, { ok: false, code: failure.code });
                     return message;
                 },
             );
@@ -1164,6 +1167,18 @@ export function happyAgentDirectoryStoreCreate(
                 : { ...entry, status: "connecting", message: "Connecting to this Happy Agent." };
             publish();
         }
+    };
+
+    /**
+     * Closes a connection that another takes the place of. A sign-in in the
+     * browser is the person's, not the connection's: it goes on, and ends as
+     * it ends, never left on "Signing in…".
+     */
+    const connectionReplace = (happyAgent: LocalHappyAgent): void => {
+        const signInAbort = happyAgent.signInAbort;
+        happyAgent.signInAbort = undefined;
+        connectionClose(happyAgent);
+        happyAgent.signInAbort = signInAbort;
     };
 
     const connectionClose = (happyAgent: LocalHappyAgent): void => {
@@ -1328,7 +1343,7 @@ export function happyAgentDirectoryStoreCreate(
                 ? undefined
                 : happyCloudServerNameOf(happyAgent.entry.remoteId);
         const access = happyAgent.entry.access;
-        connectionClose(happyAgent);
+        connectionReplace(happyAgent);
         happyAgent.reopen = () => connectionOpen(happyAgent, client, hostServicesUrl);
         happyAgent.url = happyAgentHttpUrl;
         // Only a Happy Cloud server says whether it lets its members in. The
@@ -2044,7 +2059,7 @@ export function happyAgentDirectoryStoreCreate(
                             async happyAgentCloudKeep(
                                 connectionId: string,
                                 created?: { readonly picture?: HappyAgentAvatarImage },
-                                wanted?: () => boolean,
+                                write?: (writes: () => void) => Promise<boolean>,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
@@ -2058,27 +2073,39 @@ export function happyAgentDirectoryStoreCreate(
                                     ?.signInsKept()
                                     .catch(() => false);
                                 if (outlives !== true) return CLOUD_SIGN_INS_NOT_KEPT;
-                                // Every read is done: from here to the last
-                                // write nothing waits. Whoever asked may have
-                                // moved on, or the sign-in ended, meanwhile.
-                                if (wanted && !wanted()) return CLOUD_NOT_WANTED;
-                                if (
-                                    deps.serverSessions?.get().sessions.get(connectionId)?.state !==
-                                    "signedIn"
-                                )
-                                    return CLOUD_NOT_KEPT;
-                                if (created) desktopCloudServerCreatedUpdate(item.id, true);
-                                // Remembered as waiting, listed yet or not.
-                                const remembered = deps.waitlist?.waitlisted(connectionId) ?? true;
-                                const remote = remotes.get(item.id);
-                                if (remote) {
-                                    if (created?.picture) {
-                                        remote.picturePending = created.picture;
-                                        pictureFollow(remote);
+                                // Every read is done. The writes run, from the
+                                // check that the sign-in still holds to the
+                                // last, with nothing waiting between them,
+                                // whenever whoever asked still wants them.
+                                let kept:
+                                    | { readonly ok: true }
+                                    | { readonly ok: false; readonly message: string } =
+                                    CLOUD_NOT_WANTED;
+                                const writes = (): void => {
+                                    if (
+                                        deps.serverSessions?.get().sessions.get(connectionId)
+                                            ?.state !== "signedIn"
+                                    ) {
+                                        kept = CLOUD_NOT_KEPT;
+                                        return;
                                     }
-                                    accessRefused(remote, "waitlisted");
-                                }
-                                return remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
+                                    if (created) desktopCloudServerCreatedUpdate(item.id, true);
+                                    // Remembered as waiting, listed yet or not.
+                                    const remembered =
+                                        deps.waitlist?.waitlisted(connectionId) ?? true;
+                                    const remote = remotes.get(item.id);
+                                    if (remote) {
+                                        if (created?.picture) {
+                                            remote.picturePending = created.picture;
+                                            pictureFollow(remote);
+                                        }
+                                        accessRefused(remote, "waitlisted");
+                                    }
+                                    kept = remembered ? { ok: true as const } : CLOUD_NOT_KEPT;
+                                };
+                                if (!write) writes();
+                                else if (!(await write(writes))) return CLOUD_NOT_WANTED;
+                                return kept;
                             },
                             async happyAgentCloudEnter(
                                 connectionId: string,

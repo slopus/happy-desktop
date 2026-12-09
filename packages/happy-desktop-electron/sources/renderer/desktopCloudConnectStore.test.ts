@@ -9,7 +9,9 @@ import {
     type DesktopCloudConnectReport,
     type DesktopCloudConnectServers,
 } from "./desktopCloudConnectStore";
+import { desktopCloudSelectionAdopt } from "./desktopCloudSelectionAdopt";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
+import type { HappyAgentDirectorySnapshot } from "./happyAgentDirectoryStore";
 
 /** A window with no server to connect: the sign-in's own tests never reach one. */
 const NO_SERVERS: DesktopCloudConnectServers = {
@@ -440,6 +442,12 @@ function world(
         readonly email?: boolean;
         readonly photoCodec?: HappyAgentProfilePhotoCodec;
         readonly placeholderStillUrl?: (seed: string) => string;
+        /**
+         * The window's copy of the shell's sign-ins lags behind the shell:
+         * it is read again only when the shell says they changed, or when
+         * asked to (`refresh`).
+         */
+        readonly staleSessions?: boolean;
     } = {},
 ) {
     vi.useFakeTimers();
@@ -469,24 +477,35 @@ function world(
     const restoring = new Set<string>();
     const app = new Set<string>();
     const sessionListeners = new Set<() => void>();
-    const sessions = {
-        get: () => ({
-            loaded: true,
-            sessions: new Map<string, ServerSession>([
-                ...[...session].map((id): [string, ServerSession] => [
-                    id,
-                    { connectionId: id, state: "signedIn" },
-                ]),
-                ...[...restoring].map((id): [string, ServerSession] => [
-                    id,
-                    { connectionId: id, state: "restoring" },
-                ]),
+    const sessionsRead = () => ({
+        loaded: true,
+        sessions: new Map<string, ServerSession>([
+            ...[...session].map((id): [string, ServerSession] => [
+                id,
+                { connectionId: id, state: "signedIn" },
             ]),
-        }),
+            ...[...restoring].map((id): [string, ServerSession] => [
+                id,
+                { connectionId: id, state: "restoring" },
+            ]),
+        ]),
+    });
+    let sessionsCopy = sessionsRead();
+    const sessions = {
+        get: () => (options.staleSessions ? sessionsCopy : sessionsRead()),
         subscribe(listener: () => void) {
             sessionListeners.add(listener);
             return () => void sessionListeners.delete(listener);
         },
+        ...(options.staleSessions
+            ? {
+                  refresh: async () => {
+                      sessionsCopy = sessionsRead();
+                      for (const listener of sessionListeners) listener();
+                      return true;
+                  },
+              }
+            : {}),
     };
     /** Whose session the shell holds: who signed in last, until it ends. */
     const holder: { current: string | undefined } = { current: undefined };
@@ -578,6 +597,7 @@ function world(
         restoring,
         /** The shell says its sign-ins changed. */
         sessionsChanged() {
+            sessionsCopy = sessionsRead();
             for (const listener of sessionListeners) listener();
         },
         sessionListeners,
@@ -1995,7 +2015,7 @@ it("drops an expiry held for the account an invitation replaced, and reads the s
     take(w.account).answer(SIGN_IN_REQUIRED);
     await settle();
     // Inside the invitation, another account signs in; the invitation closes.
-    w.store.accountChanged();
+    w.store.accountChanged("signedIn");
     w.store.coveredUpdate(false);
     await settle();
     expect(w.accountSignOut).not.toHaveBeenCalled();
@@ -2020,7 +2040,9 @@ it("puts a server's screen from the list up again as the account there now, and 
     w.store.coveredUpdate(true);
     take(w.token).answer(SIGN_IN_REQUIRED);
     await settle();
-    w.store.accountChanged();
+    w.store.accountChanged("signedIn");
+    // Who is signed in now is read: another account.
+    take(w.account).answer({ ok: true, value: { email: "second@example.com" } });
     w.store.coveredUpdate(false);
     await settle();
     // Nobody is signed out, and the servers are read as the account there now.
@@ -2049,7 +2071,8 @@ it("holds the name check's word while covered, and drops it once the account cha
     switched.store.coveredUpdate(true);
     take(check).answer(SIGN_IN_REQUIRED);
     await settle();
-    switched.store.accountChanged();
+    switched.store.accountChanged("signedIn");
+    take(switched.account).answer({ ok: true, value: { email: "second@example.com" } });
     switched.store.coveredUpdate(false);
     await settle();
     expect(switched.accountSignOut).not.toHaveBeenCalled();
@@ -2310,7 +2333,8 @@ it("leaves a server's admission for the account an invitation replaced unopened,
     take(w.ask).answer({ ok: true, access: "active" });
     await settle();
     // Inside it, another account signs in; it closes without entering its server.
-    w.store.accountChanged();
+    w.store.accountChanged("signedIn");
+    take(w.account).answer({ ok: true, value: { email: "second@example.com" } });
     w.store.coveredUpdate(false);
     await settle();
     expect(w.enter.count()).toBe(0);
@@ -2336,7 +2360,7 @@ it("keeps a kept server's own screen up through an account change", async () => 
     w.store.waitlistShow("acme");
     await settle();
     w.store.coveredUpdate(true);
-    w.store.accountChanged();
+    w.store.accountChanged("signedIn");
     take(w.ask).answer({ ok: true, access: "waitlisted" });
     await settle();
     w.store.coveredUpdate(false);
@@ -2445,27 +2469,266 @@ it("never leaves the name typed last checking: an older check's word never takes
 });
 
 it("ends with the name typed last checked, whatever order the checks under an invitation answer in", async () => {
+    for (const currentFirst of [true, false]) {
+        const check = held<[string], Awaited<ReturnType<DesktopHappyCloud["availability"]>>>();
+        const w = world({ availability: check.fn });
+        await w.opened([]);
+        await w.named("alpha");
+        await w.named("bravo");
+        w.store.coveredUpdate(true);
+        const [alpha, bravo] = [take(check), take(check)];
+        const answers = [
+            () => bravo.answer({ ok: true, value: { available: true } }),
+            () => alpha.answer({ ok: true, value: { available: false, reason: "taken" } }),
+        ];
+        if (!currentFirst) answers.reverse();
+        for (const answer of answers) {
+            answer();
+            await settle();
+        }
+        w.store.coveredUpdate(false);
+        await vi.advanceTimersByTimeAsync(800);
+        // The current name's own word, held, ends its check: one check per
+        // name typed, and nothing asked again.
+        expect(check.count()).toBe(2);
+        expect(w.store.get()).toMatchObject({
+            kind: "create",
+            name: "bravo",
+            availability: "available",
+        });
+    }
+});
+
+it("checks the name again, exactly once, when its word was for the session the same account replaced", async () => {
     const check = held<[string], Awaited<ReturnType<DesktopHappyCloud["availability"]>>>();
     const w = world({ availability: check.fn });
     await w.opened([]);
-    await w.named("alpha");
-    await w.named("bravo");
+    await w.named("acme");
+    expect(check.count()).toBe(1);
+    // Under an invitation the same account signs in again, and the check
+    // asked under its session before says that session ended.
     w.store.coveredUpdate(true);
-    const [alpha, bravo] = [take(check), take(check)];
-    bravo.answer({ ok: true, value: { available: true } });
-    await settle();
-    alpha.answer({ ok: true, value: { available: false, reason: "taken" } });
+    w.store.accountChanged("signedIn");
+    take(w.account).answer({ ok: true, value: STEVE });
+    take(check).answer(SIGN_IN_REQUIRED);
     await settle();
     w.store.coveredUpdate(false);
-    // Whatever was held, the name is never left checking with nothing asked:
-    // it is checked again if it has to be, and its own word ends it.
     await vi.advanceTimersByTimeAsync(800);
-    for (const call of check.waiting.splice(0))
-        call.answer({ ok: true, value: { available: true } });
+    // Nobody is signed out; the name is asked about once more.
+    expect(w.accountSignOut).not.toHaveBeenCalled();
+    expect(check.count()).toBe(2);
+    take(check).answer({ ok: true, value: { available: true } });
     await settle();
     expect(w.store.get()).toMatchObject({
         kind: "create",
-        name: "bravo",
+        name: "acme",
         availability: "available",
     });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(check.count()).toBe(2);
+});
+
+it("makes no server once its flow is closed in the turn an invitation over it closes", async () => {
+    const w = world();
+    await w.opened([]);
+    await w.named("acme");
+    w.store.serverCreate();
+    // An invitation opens over the flow before the create is sent.
+    w.store.coveredUpdate(true);
+    await settle();
+    expect(w.create.count()).toBe(0);
+    // It closes, and in the very next turn the person closes the flow.
+    let madeBeforeClosing = -1;
+    w.store.coveredUpdate(false);
+    queueMicrotask(() => {
+        madeBeforeClosing = w.create.count();
+        w.store.connectCancel();
+    });
+    await settle();
+    // Whatever was sent, was sent while the flow still waited for it.
+    expect(w.create.count()).toBe(madeBeforeClosing);
+});
+
+it("asks a server's token again when the same account signs in under an invitation, never signing it out", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    expect(w.token.count()).toBe(1);
+    // Under an invitation the same account signs in again; the token asked
+    // under its session before is refused for that session.
+    w.store.coveredUpdate(true);
+    w.store.accountChanged("signedIn");
+    take(w.token).answer(SIGN_IN_REQUIRED);
+    await settle();
+    // Who is signed in now is read: the account the flow acts as.
+    take(w.account).answer({ ok: true, value: STEVE });
+    w.store.coveredUpdate(false);
+    await settle();
+    // Asked again under the new session, inside the same effect.
+    expect(w.accountSignOut).not.toHaveBeenCalled();
+    expect(w.token.count()).toBe(2);
+    expect(w.store.get()).toMatchObject({ kind: "servers", joining: "s1" });
+    await w.tokenIssued(ACME);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    take(w.enter).answer({ ok: true });
+    await settle();
+    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+});
+
+it("keeps what was held for the same account signed in again under an invitation", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    // The server lets the account in under an invitation, where the same
+    // account then signs in again.
+    w.store.coveredUpdate(true);
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    w.store.accountChanged("signedIn");
+    take(w.account).answer({ ok: true, value: STEVE });
+    w.store.coveredUpdate(false);
+    await settle();
+    // The admission is the account's: the server is entered, the list not read again.
+    expect(w.list.count()).toBe(1);
+    take(w.enter).answer({ ok: true });
+    await settle();
+    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+});
+
+it("reads the servers again for an account it cannot tell is the same", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.coveredUpdate(true);
+    w.store.accountChanged("signedIn");
+    // Who signed in cannot be read.
+    take(w.account).answer({ ok: false, code: "unreachable", message: "No." });
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+    expect(w.accountSignOut).not.toHaveBeenCalled();
+});
+
+it("follows a sign-out under an invitation even when a read of who signed in before it says the same account", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.coveredUpdate(true);
+    w.store.accountChanged("signedIn");
+    // "Use another account": the account is signed out before the read answers.
+    w.store.accountChanged("signedOut");
+    take(w.account).answer({ ok: true, value: STEVE });
+    w.store.coveredUpdate(false);
+    await settle();
+    expect(w.store.get()).toEqual({ kind: "servers", servers: { status: "loading" } });
+});
+
+it("asks a token again after a server's Sign in again renewed the account's session, signing nobody out", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    // Another server's "Sign in again" signs the account in meanwhile, and
+    // the shell ends that session again as it issues that server's sign-in.
+    w.store.accountRenewed();
+    take(w.token).answer(SIGN_IN_REQUIRED);
+    await settle();
+    expect(w.accountSignOut).not.toHaveBeenCalled();
+    expect(w.token.count()).toBe(2);
+    // Refused again with nothing new since: that session has ended.
+    take(w.token).answer(SIGN_IN_REQUIRED);
+    await settle();
+    expect(w.accountSignOut).toHaveBeenCalledTimes(1);
+});
+
+it("asks a kept server again on its reservation when the window's copy of sign-ins lags behind the shell's", async () => {
+    const w = world({ staleSessions: true });
+    w.app.add("cloud-acme");
+    // The shell holds the server's sign-in again; the window has not heard yet.
+    w.session.add("cloud-acme");
+    w.store.waitlistShow("acme");
+    await settle();
+    // The shell is asked afresh: the reservation asks the server, and stays.
+    expect(w.signInShow).not.toHaveBeenCalled();
+    take(w.ask).answer({ ok: true, access: "waitlisted" });
+    await settle();
+    expect(w.store.get()).toMatchObject({ kind: "create", waitlist: { joined: true } });
+});
+
+it("never removes a server the person selected while the flow's ask for it was out", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    // The person leaves the flow, and picks the server in the sidebar.
+    w.store.connectCancel();
+    const listeners = new Set<() => void>();
+    let active = "local";
+    const directory = {
+        get: () =>
+            ({
+                activeHappyAgentId: active,
+                happyAgents: [{ id: "connection:cloud-acme", remoteId: "cloud-acme" }],
+            }) as unknown as HappyAgentDirectorySnapshot,
+        subscribe: (listener: () => void) => {
+            listeners.add(listener);
+            return () => void listeners.delete(listener);
+        },
+    };
+    const stop = desktopCloudSelectionAdopt(directory, w.store.connectionAdopt);
+    active = "connection:cloud-acme";
+    for (const listener of listeners) listener();
+    // The ask settles after.
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    expect(w.serverRemove).not.toHaveBeenCalled();
+    stop();
+});
+
+it("never removes a server the person opened on its reservation while the flow's ask for it was out", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    w.store.connectCancel();
+    // The sidebar's waitlist opens it, and the person leaves it again.
+    w.store.waitlistShow("acme");
+    await settle();
+    w.store.connectCancel();
+    for (const call of w.ask.waiting.splice(0)) call.answer({ ok: true, access: "waitlisted" });
+    await settle();
+    expect(w.serverRemove).not.toHaveBeenCalled();
+});
+
+it("removes the connection a failed ask saved once its screen is left", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    take(w.ask).answer({ ok: false, message: "The server didn't answer." });
+    await settle();
+    // Its screen still uses it.
+    expect(w.serverRemove).not.toHaveBeenCalled();
+    w.store.back();
+    await settle();
+    expect(w.serverRemove.mock.calls).toEqual([["acme"]]);
+});
+
+it("removes the connection of an ask nobody waits for any more without waiting for an invitation to close", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    await w.tokenIssued(ACME);
+    // An invitation opens over the flow, and the server it opens closes the flow.
+    w.store.coveredUpdate(true);
+    w.store.connectCancel();
+    take(w.ask).answer({ ok: true, access: "active" });
+    await settle();
+    expect(w.serverRemove.mock.calls).toEqual([["acme"]]);
 });
