@@ -66,6 +66,10 @@ import {
     userEnvironmentReportRead,
     happyAgentProfileRead,
     happyAgentProfileWireSaved,
+    accountBrowserHttpTransportCreate,
+    accountBrowserMockCreate,
+    accountBrowserStoreCreate,
+    type AccountBrowserStore,
 } from "happy-desktop-state";
 import { imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -142,6 +146,7 @@ export interface HappyAgentSession {
     readonly happyIntegration: () => HappyAgentIntegrationStore;
     /** Phones paired directly with this Happy Agent, and the pairing that adds one. */
     readonly mobileConnector: () => HappyAgentMobileConnectorStore;
+    readonly accountBrowser?: () => AccountBrowserStore;
     readonly profile: () => HappyAgentProfileStore | undefined;
     readonly providerUsage: HappyAgentProviderUsageStore | undefined;
     /** Which model configurations this window sends with, for the picker's quick picks. */
@@ -443,6 +448,16 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
  * Opens the local daemon's Happy Agent connection and composes its live product
  * state with the small set of services that remain owned by the desktop host.
  */
+/** Hands bytes to this computer as a download, the way a page saves a file. */
+function blobSave(data: Blob, name: string): void {
+    const url = URL.createObjectURL(data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
 export function happyAgentConnectionOpen(input: {
     /** The local desktop pairs Happy Mobile through the guided setup. */
     readonly guidedMobileSetup?: boolean;
@@ -507,6 +522,21 @@ export function happyAgentConnectionOpen(input: {
             token: "happy-local-capability",
         });
     const mutationListeners = new Set<(rejection: MutationRejectedDelta) => void>();
+    let accountBrowser: AccountBrowserStore | undefined;
+    // The browser's stream goes through the same proxy as every `/v0` request.
+    // Until this Happy Agent runs a browser of its own, a demo answers instead.
+    const accountBrowserOpen = (): AccountBrowserStore =>
+        accountBrowserStoreCreate({
+            transport: accountBrowserHttpTransportCreate({
+                endpoint: input.happyAgentHttpUrl,
+                token: "happy-local-capability",
+            }),
+            name: /Mac/u.test(navigator.userAgent) ? "Mac" : "Computer",
+            clipboardWrite: (text) =>
+                void navigator.clipboard.writeText(text).catch(() => undefined),
+            fileSave: (fileName, bytes) => blobSave(bytes, fileName),
+            demo: () => accountBrowserMockCreate().transport,
+        });
     // The Electron window has the desktop bridge; any other renderer is a browser tab.
     const deviceKind = window.happyDesktop === undefined ? "web" : "desktop";
     const agentConnection: HappyAgentConnection = connectHappyAgent({
@@ -694,14 +724,7 @@ export function happyAgentConnectionOpen(input: {
                   messagingMessageArrived: (channelId) => {
                       if (!disposed) input.deps.messagingMessageArrived?.(channelId);
                   },
-                  messagingFileSave: (data, name) => {
-                      const url = URL.createObjectURL(data);
-                      const link = document.createElement("a");
-                      link.href = url;
-                      link.download = name;
-                      link.click();
-                      setTimeout(() => URL.revokeObjectURL(url), 30_000);
-                  },
+                  messagingFileSave: blobSave,
               }
             : {}),
         ...(input.cloudServer
@@ -885,6 +908,11 @@ export function happyAgentConnectionOpen(input: {
                             ? pairingObserve.integration(client.happyIntegration())
                             : client.happyIntegration()),
                     mobileConnector: () => client.mobileConnector(),
+                    // The person.s own browser runs on this computer, so only the
+                    // Happy Agent here is asked for one.
+                    ...(input.happyAgentId === "local" && input.happyCloud !== true
+                        ? { accountBrowser: () => (accountBrowser ??= accountBrowserOpen()) }
+                        : {}),
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
@@ -1057,6 +1085,7 @@ export function happyAgentConnectionOpen(input: {
             onboarding[Symbol.dispose]();
             client[Symbol.dispose]();
             mobileConnector[Symbol.dispose]();
+            accountBrowser?.[Symbol.dispose]();
             clock[Symbol.dispose]();
             mutationListeners.clear();
             environmentUnwatch();

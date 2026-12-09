@@ -273,6 +273,7 @@ import {
     happyAgentArtifactSourceLabel,
     commandPaletteStoreNoop,
     experimentsStoreNoop,
+    type AccountBrowserStore,
     projectsVisibilityStoreNoop,
     projectsVisibilityConnection,
     happyAgentVersionAtLeast,
@@ -417,6 +418,7 @@ import {
     type HappyAgentUserInputAnswerMap,
     HappyAgentUsagePanel,
     HappyAgentDevicesPanel,
+    AccountBrowserPanel,
     SegmentedControl,
     Sidebar,
     SidebarFooter,
@@ -917,6 +919,12 @@ export interface AppHappyAgentSession {
     readonly happyIntegration?: () => HappyAgentIntegrationStore;
     /** Phones paired directly with this Happy Agent, and the pairing that adds one. */
     readonly mobileConnector?: () => import("happy-desktop-state").HappyAgentMobileConnectorStore;
+    /**
+     * The person's own browser, which this computer's Happy Agent runs. Absent
+     * for any other Happy Agent: the browser is this computer's, never a
+     * remote machine's or a team server's.
+     */
+    readonly accountBrowser?: () => AccountBrowserStore;
     readonly workspace: HappyAgentWorkspaceStore;
     /**
      * Every question this Happy Agent's agents are waiting on. Absent when the machine
@@ -2243,6 +2251,7 @@ function panelCloseTargetFind(panel: HappyAgentPanelSnapshot): string | undefine
     if (panel.activeViewId === "activity") return "activity";
     if (panel.activeViewId === "usage") return "usage";
     if (panel.activeViewId === "devices") return "devices";
+    if (panel.activeViewId === "accountBrowser") return "accountBrowser";
     if (panel.activeViewId === "preview") return panel.previewEntryId ? "preview" : undefined;
     if (panel.activeViewId === "change") return panel.changeViewPath ? "change" : undefined;
     if (panel.activeViewId === "file") return panel.fileViewOpen ? "file" : undefined;
@@ -5921,6 +5930,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         ? { onInvalidMessageReport: invalidMessageReport }
                         : {})}
                     {...(active.session.viewers ? { viewers: active.session.viewers } : {})}
+                    {...(experimental.accountBrowser && active.session.accountBrowser
+                        ? { accountBrowser: active.session.accountBrowser }
+                        : {})}
                     {...(active.session.checkouts ? { checkoutsOf: active.session.checkouts } : {})}
                     {...(active.session.taskCheckouts
                         ? { taskCheckoutsOf: active.session.taskCheckouts }
@@ -8358,6 +8370,8 @@ function HappyAgentArtifactsPanelSurface(props: {
 interface HappyAgentWorkspaceSurfaceProps {
     /** This Happy Agent runs no workspaces, so its empty pane offers no project. */
     workspacesUnavailable?: true;
+    /** The person's own browser, offered in the side pane; see `AppHappyAgentSession`. */
+    accountBrowser?: () => AccountBrowserStore;
     /** Who else is looking at the session on screen, for its tab strip. */
     viewers?: HappyAgentViewers;
     /**
@@ -9595,6 +9609,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         else if (viewId === "activity") return;
         else if (viewId === "usage") props.workspace.usagePanelClose();
         else if (viewId === "devices") props.workspace.panel.devicesClose();
+        else if (viewId === "accountBrowser") props.workspace.panel.accountBrowserClose();
         else if (viewId === "preview") props.workspace.panel.previewClose();
         else if (viewId === "change") props.workspace.panel.changeViewClose();
         else if (viewId === "file") props.workspace.filePanelClose();
@@ -11224,6 +11239,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     openGroup !== undefined &&
                                     props.chatId !== undefined
                                 }
+                                {...(props.accountBrowser
+                                    ? {
+                                          accountBrowser: {
+                                              store: props.accountBrowser(),
+                                              onExternalOpen: props.onExternalLinkOpen,
+                                          },
+                                      }
+                                    : {})}
                                 {...(deviceBridgeSupport && deviceBridges && openGroup
                                     ? {
                                           devices: {
@@ -14965,6 +14988,27 @@ function changeCheckoutNodes(
     return { nodes, sections, files };
 }
 
+/**
+ * The personal browser: one subscription to the browser's surface store. The
+ * frames reach the panel's canvas through the store directly, never through
+ * this snapshot.
+ */
+function AccountBrowserSurface(props: {
+    store: AccountBrowserStore;
+    onExternalOpen: (url: string) => void;
+}) {
+    const store = props.store;
+    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    return (
+        <AccountBrowserPanel
+            actions={store}
+            frames={store}
+            onExternalOpen={props.onExternalOpen}
+            snapshot={snapshot}
+        />
+    );
+}
+
 /** The Devices tab: one subscription to the open workspace's bridges. */
 function HappyAgentDevicesSurface(props: { store: HappyAgentDeviceBridgesStore }) {
     const store = props.store;
@@ -15253,6 +15297,11 @@ function HappyAgentPanelBody(
          * The open workspace's local bridges, where the host can bridge to its
          * machine. Its Happy Agent says whether Devices is offered at all.
          */
+        /** The person's own browser, where this window offers it. */
+        accountBrowser?: {
+            readonly store: AccountBrowserStore;
+            readonly onExternalOpen: (url: string) => void;
+        };
         devices?: {
             readonly groupId: HappyAgentGroupId;
             readonly support: HappyAgentDeviceBridgeSupportStore;
@@ -15398,6 +15447,16 @@ function HappyAgentPanelBody(
         ...(props.panel.devicesViewOpen && props.devices
             ? [{ closable: true, icon: "link" as const, id: "devices", label: "Devices" }]
             : []),
+        ...(props.panel.accountBrowserViewOpen && props.accountBrowser
+            ? [
+                  {
+                      closable: true,
+                      icon: "browser" as const,
+                      id: "accountBrowser",
+                      label: "Personal browser",
+                  },
+              ]
+            : []),
         ...(props.panel.fileViewOpen && panelFile && !localHidden(HAPPY_AGENT_PANEL_FILE_VIEW_ID)
             ? [
                   {
@@ -15537,6 +15596,7 @@ function HappyAgentPanelBody(
                         else if (tabId === "activity") props.onActivityOpen();
                         else if (tabId === "usage") props.onUsageOpen();
                         else if (tabId === "devices") props.store.devicesSelect();
+                        else if (tabId === "accountBrowser") props.store.accountBrowserSelect();
                         else if (tabId === "preview" && props.panel.previewEntryId)
                             props.store.previewOpen(props.panel.previewEntryId);
                         else if (tabId === "change" && props.panel.changeViewPath)
@@ -15587,6 +15647,7 @@ function HappyAgentPanelBody(
                         tab.id !== "start" &&
                         tab.id !== "usage" &&
                         tab.id !== "devices" &&
+                        tab.id !== "accountBrowser" &&
                         tab.id !== "preview" &&
                         tab.id !== "change" &&
                         !(tab.id === HAPPY_AGENT_PANEL_FILE_VIEW_ID && panelFile?.linked) &&
@@ -15699,6 +15760,21 @@ function HappyAgentPanelBody(
                                                   icon: "doc",
                                                   label: "Document",
                                                   onSelect: () => props.onDocumentNew?.(tabId),
+                                              } satisfies BrowserStartTool,
+                                          ]
+                                        : []),
+                                    // The person's own browser is this viewer's,
+                                    // in a task too: it never becomes a shared tab.
+                                    ...(props.accountBrowser
+                                        ? [
+                                              {
+                                                  id: "accountBrowser",
+                                                  icon: "browser",
+                                                  label: "Personal browser",
+                                                  onSelect: () => {
+                                                      props.store.tabClose(tabId);
+                                                      props.store.accountBrowserSelect();
+                                                  },
                                               } satisfies BrowserStartTool,
                                           ]
                                         : []),
@@ -15834,6 +15910,20 @@ function HappyAgentPanelBody(
                                 icon="link"
                                 size="panel"
                                 title="No devices here"
+                            />
+                        )
+                    ) : activeViewId === "accountBrowser" ? (
+                        props.accountBrowser ? (
+                            <AccountBrowserSurface
+                                onExternalOpen={props.accountBrowser.onExternalOpen}
+                                store={props.accountBrowser.store}
+                            />
+                        ) : (
+                            <EmptyState
+                                description="Your own browser runs on the computer this app is on."
+                                icon="browser"
+                                size="panel"
+                                title="No personal browser here"
                             />
                         )
                     ) : activeViewId === "preview" ? (

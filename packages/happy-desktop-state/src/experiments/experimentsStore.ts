@@ -2,6 +2,7 @@
 export const EXPERIMENTAL_FEATURES = [
     { id: "inbox", label: "Inbox" },
     { id: "voice", label: "Voice calls" },
+    { id: "accountBrowser", label: "Personal browser" },
 ] as const;
 
 export type ExperimentalFeature = (typeof EXPERIMENTAL_FEATURES)[number]["id"];
@@ -36,6 +37,7 @@ export interface ExperimentsStore {
 const DISABLED: ExperimentsSnapshot = {
     inbox: false,
     voice: false,
+    accountBrowser: false,
 };
 
 /**
@@ -54,6 +56,7 @@ function documentParse(value: unknown): ExperimentsSnapshot {
     return {
         inbox: enabled("inbox"),
         voice: enabled("voice"),
+        accountBrowser: enabled("accountBrowser"),
     };
 }
 

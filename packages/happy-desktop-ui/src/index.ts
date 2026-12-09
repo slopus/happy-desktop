@@ -971,6 +971,7 @@ export {
     type BrowserStartRefusal,
     type BrowserStartTool,
 } from "./BrowserPanel";
+export { AccountBrowserPanel, type AccountBrowserPanelProps } from "./AccountBrowserPanel";
 export { WindowCover } from "./WindowOverlay";
 export { SetupCover } from "./SetupCover";
 export { ZoomIndicator } from "./ZoomIndicator";

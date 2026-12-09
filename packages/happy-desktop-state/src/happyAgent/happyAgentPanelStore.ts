@@ -164,6 +164,12 @@ export interface HappyAgentPanelSnapshot {
      */
     readonly devicesViewOpen: boolean;
     /**
+     * Whether the person's own browser is open in the pane. It is this
+     * computer's, not the workspace's or the task's: nobody else on a task
+     * sees it, so it is only ever one of this viewer's own views.
+     */
+    readonly accountBrowserViewOpen: boolean;
+    /**
      * The file this viewer last asked a task's Files to show, from a file
      * tab's "Reveal in Files". Files marks it while no file of its own pane is
      * in front.
@@ -179,6 +185,7 @@ export interface HappyAgentPanelSnapshot {
         | "activity"
         | "usage"
         | "devices"
+        | "accountBrowser"
         | "preview"
         | "change"
         | "file"
@@ -284,6 +291,10 @@ export interface HappyAgentPanelStore {
     devicesSelect(): void;
     /** Closes the Devices tab. Nothing it opened is closed with it. */
     devicesClose(): void;
+    /** Opens or selects the person's own browser. */
+    accountBrowserSelect(): void;
+    /** Closes it here; the browser itself keeps running on this computer. */
+    accountBrowserClose(): void;
     /** Marks a file in a task's Files; see `filesRevealPath`. */
     filesRevealPathSet(path: string | undefined): void;
     /**
@@ -558,6 +569,7 @@ interface PanelGroupViews {
     readonly artifactView?: HappyAgentPanelArtifactView;
     readonly activityViewShown: boolean;
     readonly devicesViewShown: boolean;
+    readonly accountBrowserViewShown: boolean;
     readonly filesViewShown: boolean;
 }
 
@@ -705,6 +717,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let activityViewShown = false;
     let usageViewShown = false;
     let devicesViewShown = false;
+    let accountBrowserViewShown = false;
     let filesRevealPath: string | undefined;
     let previewEntryId: string | undefined;
     let previewMediaIndex: number | undefined;
@@ -740,6 +753,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         activeViewId: "files",
         usageViewOpen: false,
         devicesViewOpen: false,
+        accountBrowserViewOpen: false,
         fileViewOpen: false,
         filesViewOpen: true,
         browserRecent: NO_RECENT,
@@ -787,6 +801,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId,
             usageViewOpen: usageViewShown,
             devicesViewOpen: devicesViewShown,
+            accountBrowserViewOpen: accountBrowserViewShown,
             ...(filesRevealPath === undefined ? {} : { filesRevealPath }),
             fileViewOpen: fileViewShown,
             filesViewOpen: filesViewShown,
@@ -846,6 +861,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             next.activeViewId === snapshot.activeViewId &&
             next.usageViewOpen === snapshot.usageViewOpen &&
             next.devicesViewOpen === snapshot.devicesViewOpen &&
+            next.accountBrowserViewOpen === snapshot.accountBrowserViewOpen &&
             next.filesRevealPath === snapshot.filesRevealPath &&
             next.previewEntryId === snapshot.previewEntryId &&
             next.previewMediaIndex === snapshot.previewMediaIndex &&
@@ -871,6 +887,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activeViewId: next.activeViewId,
             usageViewOpen: next.usageViewOpen,
             devicesViewOpen: next.devicesViewOpen,
+            accountBrowserViewOpen: next.accountBrowserViewOpen,
             ...(next.filesRevealPath === undefined
                 ? {}
                 : { filesRevealPath: next.filesRevealPath }),
@@ -1149,6 +1166,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 artifactView: memory.artifactView,
                 activityViewShown: false,
                 devicesViewShown: false,
+                accountBrowserViewShown: false,
                 filesViewShown: true,
             });
     };
@@ -1191,6 +1209,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                 return activityViewShown;
             case "devices":
                 return devicesViewShown;
+            case "accountBrowser":
+                return accountBrowserViewShown;
             case "artifact":
                 return artifactView !== undefined;
             case "usage":
@@ -1394,6 +1414,21 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             if (disposed || !devicesViewShown) return;
             devicesViewShown = false;
             if (activeViewId === "devices") landing();
+            remember();
+            recompute();
+        },
+        accountBrowserSelect() {
+            if (disposed || !groupId) return;
+            accountBrowserViewShown = true;
+            activeViewId = "accountBrowser";
+            open = true;
+            remember();
+            recompute();
+        },
+        accountBrowserClose() {
+            if (disposed || !accountBrowserViewShown) return;
+            accountBrowserViewShown = false;
+            if (activeViewId === "accountBrowser") landing();
             remember();
             recompute();
         },
@@ -1766,6 +1801,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     ...(artifactView === undefined ? {} : { artifactView }),
                     activityViewShown,
                     devicesViewShown,
+                    accountBrowserViewShown,
                     filesViewShown,
                 });
             }
@@ -1779,6 +1815,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             activityViewShown = left?.activityViewShown ?? false;
             usageViewShown = false;
             devicesViewShown = left?.devicesViewShown ?? false;
+            accountBrowserViewShown = left?.accountBrowserViewShown ?? false;
             fileViewShown = false;
             filesViewShown = left?.filesViewShown ?? true;
             artifactView = left?.artifactView;

@@ -32,5 +32,5 @@ it("reads a document saved with the retired Direct phone connection switch", () 
         read: () => ({ inbox: true, voice: false, directConnection: true }),
         write: () => undefined,
     });
-    expect(store.get()).toEqual({ inbox: true, voice: false });
+    expect(store.get()).toEqual({ inbox: true, voice: false, accountBrowser: false });
 });

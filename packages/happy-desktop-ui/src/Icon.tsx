@@ -69,6 +69,7 @@ export type IconName =
     | "zap"
     | "terminal"
     | "globe"
+    | "browser"
     | "filter"
     | "edit"
     | "compose"
@@ -323,6 +324,9 @@ const glyphs: Record<IconName, IconGlyph> = {
     zap: { set: "ionicons", name: "flash-outline" },
     terminal: { set: "ionicons", name: "terminal-outline" },
     globe: { set: "ionicons", name: "globe-outline" },
+    // A browser of the person's own, apart from the pages agents open: a
+    // window with its tabs, where `globe` is one page on the web.
+    browser: { set: "ionicons", name: "browsers-outline" },
     filter: { set: "ionicons", name: "funnel-outline" },
     // Changing a thing that already exists: renaming it, editing it. Never for
     // starting something new; `compose` is that. A plain pencil, symmetric

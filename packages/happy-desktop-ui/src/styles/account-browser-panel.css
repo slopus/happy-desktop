@@ -1,0 +1,314 @@
+/*
+ * C-392 AccountBrowserPanel — the person's own browser, drawn from the frames
+ * their Happy Agent streams. A column: the tab strip, the toolbar, who is in
+ * control, the page, then any downloads.
+ */
+
+.happy-account-browser {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--surface);
+}
+
+.happy-account-browser[hidden] {
+    display: none;
+}
+
+.happy-account-browser__tabs {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: stretch;
+    gap: 4px;
+    height: 40px;
+    padding: 0 8px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-account-browser__strip {
+    flex: 1 1 0%;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* The row draws the one rule under the tabs, across the new-tab button too. */
+.happy-account-browser__strip.happy-tabs {
+    border-bottom: 0;
+}
+
+.happy-account-browser__new-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+}
+
+.happy-account-browser__toolbar {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 40px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-account-browser__address {
+    flex: 1 1 0%;
+    min-width: 0;
+}
+
+.happy-account-browser__control {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 4px 8px 4px 12px;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    background: var(--surface-high);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-account-browser__control-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-account-browser__failure {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    padding: 8px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-account-browser__page {
+    position: relative;
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--surface-high);
+    touch-action: none;
+}
+
+.happy-account-browser__page[data-live] {
+    cursor: default;
+}
+
+.happy-account-browser__canvas {
+    /* The canvas is painted edge to edge under the covers and prompts that overlay the same region. */
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.happy-account-browser__canvas[hidden] {
+    display: none;
+}
+
+/* The capture that holds the keyboard for the page: present and focusable,
+   never seen. It stands where the page was last clicked, so an input
+   method's candidates open beside that field. */
+.happy-account-browser__keyboard {
+    /* An invisible capture placed at the last click point, outside any flow. */
+    position: absolute;
+    width: 1px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    opacity: 0;
+    resize: none;
+    overflow: hidden;
+    pointer-events: none;
+    caret-color: transparent;
+}
+
+.happy-account-browser__progress {
+    /* A loading line laid over the page's top edge. */
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40%;
+    height: 2px;
+    background: var(--text-link);
+    animation: happy-account-browser-progress 1.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes happy-account-browser-progress {
+    from {
+        transform: translateX(-100%);
+    }
+    to {
+        transform: translateX(250%);
+    }
+}
+
+.happy-account-browser__cover {
+    /* Covers the page region while there is no page to drive. */
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 24px;
+    background: var(--surface);
+}
+
+.happy-account-browser__working {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* A page's question covers the page alone, as Chrome's own dialogs do. */
+.happy-account-browser__prompt {
+    /* Dims only the page region under a page's own dialog. */
+    position: absolute;
+    inset: 0;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: var(--overlay-backdrop);
+}
+
+.happy-account-browser__prompt-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.happy-account-browser__prompt-message {
+    margin: 0;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.happy-account-browser__files {
+    display: none;
+}
+
+/* A <select>'s options: rows straight in the dialog, as a menu's rows are. */
+.happy-account-browser__options {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+}
+
+.happy-account-browser__option-group {
+    padding: 8px 8px 2px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-account-browser__option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 32px;
+    margin: 0;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 14px;
+    line-height: 20px;
+    text-align: left;
+    appearance: none;
+    cursor: pointer;
+}
+
+.happy-account-browser__option:hover:not(:disabled) {
+    background: var(--surface-ripple);
+}
+
+.happy-account-browser__option:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-account-browser__option:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+
+.happy-account-browser__option-check {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
+
+.happy-account-browser__option-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.happy-account-browser__downloads {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 4px 8px;
+    border-top: 1px solid var(--divider);
+    list-style: none;
+}
+
+.happy-account-browser__download {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-account-browser__download-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-account-browser__download-state {
+    flex: none;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+}

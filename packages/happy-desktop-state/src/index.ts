@@ -379,3 +379,7 @@ export * from "./happyAgent/happyAgentWorkspaceMemory.js";
 export * from "./happyAgent/happyAgentWorkspaceStore.js";
 export * from "./happyAgent/happyAgentViewPreferences.js";
 export * from "./happyAgent/happyAgentScrollMemory.js";
+export * from "./accountBrowser/accountBrowserTypes.js";
+export * from "./accountBrowser/accountBrowserStore.js";
+export * from "./accountBrowser/accountBrowserMock.js";
+export * from "./accountBrowser/accountBrowserHttpTransport.js";
