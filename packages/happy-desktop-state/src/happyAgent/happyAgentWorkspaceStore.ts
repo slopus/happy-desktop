@@ -1,3 +1,4 @@
+import { HAPPY_CLOUD_ATTACHMENT_MAX_BYTES } from "./happyAgentAttachmentPlacement.js";
 import {
     HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
     happyAgentTaskLayoutFilePathValid,
@@ -100,6 +101,7 @@ import {
     happyAgentComposerAttachmentCreate,
     happyAgentComposerAttachmentPreviewRelease,
     happyAgentComposerAttachmentPreviewRenew,
+    HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES,
     happyAgentComposerAttachmentsValidate,
     happyAgentImageInputsOf,
     happyAgentWorkspaceAttachmentData,
@@ -2631,6 +2633,10 @@ export function happyAgentWorkspaceStoreCreate(
 ): HappyAgentWorkspaceStore {
     const list: HappyAgentSessionListStore = client.sessionList();
     const output = deps.output ?? (() => undefined);
+    /** The largest file a draft may carry, by the route this connection sends files through. */
+    const attachmentFileMaxBytes = client.attachmentUpload
+        ? HAPPY_CLOUD_ATTACHMENT_MAX_BYTES
+        : HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES;
     const activityRecord = (activity: HappyAgentActivity): void =>
         output({ type: "activityRecorded", activity });
     /** The reader acted on a failure row of the open conversation. */
@@ -5768,7 +5774,7 @@ export function happyAgentWorkspaceStoreCreate(
         text: string,
         attachments: readonly ComposerAttachment[],
     ): Promise<{ readonly text: string; readonly files: readonly HappyCloudFileBlock[] }> => {
-        happyAgentComposerAttachmentsValidate(attachments);
+        happyAgentComposerAttachmentsValidate(attachments, attachmentFileMaxBytes);
         const upload = client.attachmentUpload;
         if (upload) {
             // A Happy Cloud conversation keeps its files itself: each goes to
@@ -6704,7 +6710,7 @@ export function happyAgentWorkspaceStoreCreate(
         const refusal = groupConversationRefusalFind(groupId);
         if (refusal) return Promise.reject(new Error(refusal));
         try {
-            happyAgentComposerAttachmentsValidate(attachments);
+            happyAgentComposerAttachmentsValidate(attachments, attachmentFileMaxBytes);
         } catch (error) {
             return Promise.reject(error);
         }
@@ -7165,7 +7171,8 @@ export function happyAgentWorkspaceStoreCreate(
         // Judged before anything is made, as a group's first message is: a
         // file too large to carry, found out once the bot exists, would leave
         // a bot behind that nobody asked for.
-        if (message !== undefined) happyAgentComposerAttachmentsValidate(message.attachments);
+        if (message !== undefined)
+            happyAgentComposerAttachmentsValidate(message.attachments, attachmentFileMaxBytes);
         if (kind === "task") {
             if (message === undefined) throw new Error("Write a first message to create a task.");
             return taskCreateRun(pending, message);
