@@ -75,7 +75,7 @@ export interface HappyAgentTunnelsSettingsProps {
 const STATUS_TEXT = { online: "Online", offline: "Offline" } as const;
 
 const INTRODUCTION =
-    "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Each route on it lets agents reach one HTTP service there by name.";
+    "A tunnel is a small program, happy-tunnel, running inside another network that dials out to this server. Add as many routes to a tunnel as you need: each one lets agents reach an HTTP service in that network by its own name.";
 
 function HappyAgentTunnelStatus(props: { readonly status: HappyAgentTunnelRow["status"] }) {
     return (
@@ -194,7 +194,8 @@ function HappyAgentTunnelCard(props: {
             <Box className="happy-agent-tunnels__routes" data-happy-desktop-ui="tunnel-routes">
                 {tunnel.routes.length === 0 ? (
                     <span className="happy-agent-tunnels__none">
-                        No routes yet. Agents reach nothing through this tunnel.
+                        No routes yet. Add one for each HTTP service agents should reach through
+                        this tunnel.
                     </span>
                 ) : (
                     tunnel.routes.map((route) => (
@@ -410,8 +411,8 @@ export function HappyAgentTunnelAddDialog(props: HappyAgentTunnelAddDialogProps)
                                 </>
                             )}
                             <p className="happy-agent-tunnels__note">
-                                The tunnel appears in Settings › Tunnels as soon as it joins. Add
-                                its routes there.
+                                The tunnel appears in Settings › Tunnels as soon as it joins. Add a
+                                route there for each service agents should reach.
                             </p>
                         </>
                     ) : (
@@ -643,7 +644,7 @@ export function HappyAgentTunnelRouteAddDialog(props: HappyAgentTunnelRouteAddDi
                     <TextField
                         disabled={creating}
                         fullWidth
-                        hint="The exact DNS name agents' commands use, such as grafana.internal."
+                        hint="The exact DNS name agents' commands use for this service, such as grafana.internal. Each route on the tunnel has its own."
                         label="Host agents use"
                         onSubmit={props.onCreate}
                         onValueChange={props.onHostChange}
