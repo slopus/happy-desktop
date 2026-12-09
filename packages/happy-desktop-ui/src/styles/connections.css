@@ -92,7 +92,10 @@
     padding: 12px 6px 8px 14px;
 }
 .happy-connections__rail[data-window-controls] .happy-connections__items {
-    padding-top: 8px;
+    /* The first tile's centre is the sidebar's first row's: the 32px search
+       row starts 14px under the band, so the 36px tile starts 12px under it,
+       and both move down with the band when the shell moves the lights. */
+    padding-top: calc(4px + var(--happy-window-controls-top, 0px));
 }
 .happy-connections__item {
     display: flex;
