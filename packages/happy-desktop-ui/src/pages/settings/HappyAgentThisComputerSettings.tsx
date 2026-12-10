@@ -116,7 +116,7 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                 </Box>
                 <Switch
                     checked={props.credentialDiscovery}
-                    description="Claude Code, Codex and API keys on this computer, added to your account for you only."
+                    description="Claude Code, Codex and API keys on this computer, added to your account for you only. On a Mac, macOS may ask you to allow access to Claude Code's Keychain item."
                     disabled={props.pending && state.kind !== "off"}
                     label="Find AI sign-ins on this computer"
                     onChange={props.onCredentialDiscoveryChange}

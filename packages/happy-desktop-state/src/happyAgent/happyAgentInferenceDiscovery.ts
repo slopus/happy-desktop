@@ -171,10 +171,11 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
 
 /** Why a look failed, by the server's `error.code`; any other code shows its message. */
 const RUN_FAILURES: ReadonlyMap<string, string> = new Map([
-    ["outdated", "Happy's runner here is too old to look. It updates by itself; try again later."],
-    ["forbidden", "Your role on this server can't add AI connections."],
-    ["timed_out", "This computer took too long to answer."],
-    ["unavailable", "This computer couldn't be reached."],
+    [
+        "forbidden",
+        "This server can only search your own computer, and your role must let you add AI connections.",
+    ],
+    ["unavailable", "This computer isn't connected, or Happy can't search it yet."],
     ["interrupted", "The search was interrupted."],
 ]);
 

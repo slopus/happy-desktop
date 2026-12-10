@@ -566,7 +566,7 @@ const discoveryRows: readonly InferenceDiscoveryRow[] = [
     {
         id: "openai-env",
         label: "OPENAI_API_KEY",
-        detail: "$OPENAI_API_KEY · login shell",
+        detail: "$OPENAI_API_KEY",
         state: { kind: "added" },
     },
     {

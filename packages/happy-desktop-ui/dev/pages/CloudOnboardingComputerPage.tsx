@@ -365,7 +365,7 @@ const FOUND_CLAUDE: InferenceDiscoveryRow = {
 const FOUND_OPENAI: InferenceDiscoveryRow = {
     id: "openai",
     label: "OPENAI_API_KEY",
-    detail: "$OPENAI_API_KEY · login shell",
+    detail: "$OPENAI_API_KEY",
     state: { kind: "added" },
 };
 const FOUND_ANTHROPIC_CHECKING: InferenceDiscoveryRow = {
