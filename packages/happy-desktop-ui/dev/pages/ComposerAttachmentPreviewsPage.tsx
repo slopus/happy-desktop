@@ -78,13 +78,39 @@ const noteItems: readonly ComposerAttachmentPreview[] = [
     },
 ];
 
+const waitingItems: readonly ComposerAttachmentPreview[] = [
+    {
+        id: "compressing",
+        kind: "video",
+        name: "CleanShot 2026-12-09 at 14.02.11.mp4",
+        detail: "Compressing… 42%",
+        progress: 0.42,
+        url: videoClipWide,
+    },
+    {
+        id: "starting",
+        kind: "video",
+        name: "screen-recording.mov",
+        detail: "Compressing… 0%",
+        progress: 0,
+    },
+    {
+        id: "failed",
+        kind: "video",
+        name: "conference-talk.mov",
+        detail: "This video is over 500 MB and couldn’t be made smaller to fit.",
+        failed: true,
+        url: videoClipWide,
+    },
+];
+
 const noop = () => undefined;
 
 export function ComposerAttachmentPreviewsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Compact square previews for image, video, and ordinary files waiting in a composer draft, a pill for the review notes waiting with it, and a removable and read-only treatment."
+            summary="Compact square previews for image, video, and ordinary files waiting in a composer draft, a pill for the review notes waiting with it, progress over a large video being made smaller, and a removable and read-only treatment."
             title="Composer attachment previews"
         >
             <Specimen
@@ -126,6 +152,14 @@ export function ComposerAttachmentPreviewsPage() {
                 stage="surface"
             >
                 <ComposerAttachmentPreviews items={items} onOpen={noop} readOnly />
+            </Specimen>
+            <Specimen
+                detail="veil over the preview · share done in the middle · 3px bar along the foot"
+                label="Large video being made smaller"
+                number="05"
+                stage="surface"
+            >
+                <ComposerAttachmentPreviews items={waitingItems} onOpen={noop} onRemove={noop} />
             </Specimen>
         </ComponentPage>
     );

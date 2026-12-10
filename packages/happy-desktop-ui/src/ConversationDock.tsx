@@ -1,5 +1,9 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import type { ComposerMentionSubject, ComposerSnapshot } from "happy-desktop-state";
+import type {
+    ComposerMentionSubject,
+    ComposerSnapshot,
+    HappyAgentAttachmentCompression,
+} from "happy-desktop-state";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { commandPickerItems } from "./CommandPicker";
@@ -17,6 +21,8 @@ export type ConversationDockProps = {
     className?: string;
     /** The composer surface snapshot; the draft never lives in this component. */
     composer: ComposerSnapshot;
+    /** How far each large draft video has got with being made smaller, by attachment ID. */
+    attachmentCompressions?: ReadonlyMap<string, HappyAgentAttachmentCompression>;
     /** Keeps the session configuration visible while making its write end inert. */
     disabled?: boolean;
     /**
@@ -77,7 +83,10 @@ export type ConversationDockProps = {
 };
 
 /** Projects draft payloads into presentation-only square previews. */
-function attachmentPreviewsOf(composer: ComposerSnapshot): ComposerAttachmentPreview[] {
+function attachmentPreviewsOf(
+    composer: ComposerSnapshot,
+    compressions: ReadonlyMap<string, HappyAgentAttachmentCompression> | undefined,
+): ComposerAttachmentPreview[] {
     return composer.attachments.map((attachment) => {
         // Notes have no bytes and nothing to look at: what the reader needs to
         // see is that they are still going with this message, and how many.
@@ -103,11 +112,25 @@ function attachmentPreviewsOf(composer: ComposerSnapshot): ComposerAttachmentPre
             : mediaType.startsWith("video/")
               ? "video"
               : "file";
+        // A large video shows how far it has got with being made smaller,
+        // then the size it will be sent at.
+        const compression = compressions?.get(attachment.id);
         return {
             id: attachment.id,
             kind,
             name: attachment.name,
-            detail: attachmentSizeFormat(attachment.size),
+            ...(compression?.status === "running"
+                ? {
+                      detail: `Compressing… ${String(Math.round(compression.progress * 100))}%`,
+                      progress: compression.progress,
+                  }
+                : compression?.status === "failed"
+                  ? { detail: compression.message, failed: true }
+                  : {
+                        detail: attachmentSizeFormat(
+                            compression?.status === "ready" ? compression.size : attachment.size,
+                        ),
+                    }),
             ...(attachment.previewUrl ? { url: attachment.previewUrl } : {}),
         };
     });
@@ -208,7 +231,7 @@ export function ConversationDock(props: ConversationDockProps) {
         composer.text.trim().length > 0 ||
         composer.attachments.length > 0 ||
         props.composerHasAttachments === true;
-    const attachmentPreviews = attachmentPreviewsOf(composer);
+    const attachmentPreviews = attachmentPreviewsOf(composer, props.attachmentCompressions);
     const previewMedia = attachmentPreviews.filter(
         (
             item,

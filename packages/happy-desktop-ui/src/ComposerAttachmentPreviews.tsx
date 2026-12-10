@@ -20,11 +20,18 @@ export type ComposerAttachmentNote = {
 
 export type ComposerAttachmentPreview = {
     detail?: string;
+    /** It cannot be sent; `detail` says why. */
+    failed?: boolean;
     id: string;
     kind: ComposerAttachmentPreviewKind;
     name: string;
     /** What a `comments` chip is carrying, revealed under the pointer. */
     notes?: readonly ComposerAttachmentNote[];
+    /**
+     * How much of the work it waits on before it can be sent is done, 0 to 1,
+     * such as a large video being made smaller. Absent once nothing is left.
+     */
+    progress?: number;
     url?: string;
 };
 
@@ -143,13 +150,41 @@ export function ComposerAttachmentPreviews(props: ComposerAttachmentPreviewsProp
                             </div>
                         </div>
                     ) : null}
-                    {item.kind === "video" ? (
+                    {item.kind === "video" && item.progress === undefined && !item.failed ? (
                         <span
                             aria-hidden="true"
                             className="happy-composer-attachments__play"
                             data-happy-desktop-ui="composer-attachment-play"
                         >
                             <Icon name="play" size={12} />
+                        </span>
+                    ) : null}
+                    {item.progress !== undefined ? (
+                        <span
+                            aria-label={item.detail ?? item.name}
+                            aria-valuemax={100}
+                            aria-valuemin={0}
+                            aria-valuenow={Math.round(item.progress * 100)}
+                            className="happy-composer-attachments__progress"
+                            data-happy-desktop-ui="composer-attachment-progress"
+                            role="progressbar"
+                            style={
+                                {
+                                    "--happy-composer-attachment-progress": String(
+                                        Math.min(1, Math.max(0, item.progress)),
+                                    ),
+                                } as CSSProperties
+                            }
+                        >
+                            {`${String(Math.round(item.progress * 100))}%`}
+                        </span>
+                    ) : item.failed ? (
+                        <span
+                            aria-hidden="true"
+                            className="happy-composer-attachments__failed"
+                            data-happy-desktop-ui="composer-attachment-failed"
+                        >
+                            <Icon name="alert" size={20} />
                         </span>
                     ) : null}
                     {(item.kind === "image" || item.kind === "video") &&

@@ -34,6 +34,9 @@ function base64Encode(bytes: Uint8Array): string {
  */
 export const HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
+/** The largest image any chat takes as a file, whatever its route takes of other files. */
+export const HAPPY_AGENT_COMPOSER_IMAGE_MAX_BYTES = 50 * 1024 * 1024;
+
 function mediaPreviewUrl(file: File): string | undefined {
     if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) return undefined;
     if (typeof URL.createObjectURL !== "function") return undefined;
@@ -80,10 +83,20 @@ export function happyAgentComposerAttachmentCreate(
     };
 }
 
-function attachmentSizeAssert(name: string, size: number, maxBytes: number): void {
-    if (size > maxBytes)
+function attachmentSizeAssert(
+    attachment: Extract<ComposerAttachment, { kind: "workspaceFile" }>,
+    maxBytes: number,
+): void {
+    if (attachment.mediaType.startsWith("image/")) {
+        if (attachment.size > HAPPY_AGENT_COMPOSER_IMAGE_MAX_BYTES)
+            throw new Error(
+                `${attachment.name} is too large to attach. Photos can be at most ${String(HAPPY_AGENT_COMPOSER_IMAGE_MAX_BYTES / (1024 * 1024))} MB.`,
+            );
+        return;
+    }
+    if (attachment.size > maxBytes)
         throw new Error(
-            `${name} is too large to attach. This chat takes files up to ${String(maxBytes / (1024 * 1024))} MiB.`,
+            `${attachment.name} is too large to attach. Files can be at most ${String(maxBytes / (1024 * 1024))} MB.`,
         );
 }
 
@@ -105,15 +118,20 @@ function inlineImagesValidate(attachments: readonly ComposerAttachment[]): void 
  * copy where it stands never becomes base64, never becomes a JSON body, and has
  * no reason to be measured against the size of one. `fileMaxBytes` is the
  * ceiling of the route the files will take: a Happy Cloud conversation uploads
- * them in chunks and takes more than a JSON body can carry.
+ * them in chunks and takes more than a JSON body can carry. A large video that
+ * is being made smaller is measured once it is, by the work itself.
  */
 export function happyAgentComposerAttachmentsValidate(
     attachments: readonly ComposerAttachment[],
     fileMaxBytes: number = HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES,
 ): void {
     for (const attachment of attachments)
-        if (attachment.kind === "workspaceFile" && attachment.sourcePath === undefined)
-            attachmentSizeAssert(attachment.name, attachment.size, fileMaxBytes);
+        if (
+            attachment.kind === "workspaceFile" &&
+            attachment.sourcePath === undefined &&
+            attachment.compression === undefined
+        )
+            attachmentSizeAssert(attachment, fileMaxBytes);
     inlineImagesValidate(attachments);
 }
 
@@ -124,7 +142,7 @@ export function happyAgentComposerAttachmentsValidate(
 export async function happyAgentWorkspaceAttachmentData(
     attachment: Extract<ComposerAttachment, { kind: "workspaceFile" }>,
 ): Promise<string> {
-    attachmentSizeAssert(attachment.name, attachment.size, HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES);
+    attachmentSizeAssert(attachment, HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES);
     return base64Encode(new Uint8Array(await attachment.file.arrayBuffer()));
 }
 

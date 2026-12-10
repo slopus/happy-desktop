@@ -72,6 +72,19 @@ export interface ComposerReviewComment {
     readonly stale: boolean;
 }
 
+/**
+ * A large video being re-encoded smaller before it is sent, from the moment it
+ * was attached. The draft holds the work rather than how far it has got: that
+ * changes many times a minute and has a store of its own, while a send needs
+ * only what the work settles on.
+ */
+export interface ComposerAttachmentCompression {
+    /** The file to send in its place; rejects with a `UserError` when nothing fits. */
+    readonly result: Promise<File>;
+    /** Stops the work, for an attachment let go of before it was sent. */
+    cancel(): void;
+}
+
 /** One local file, image, or set of review notes waiting with its draft. */
 export type ComposerAttachment =
     | {
@@ -113,6 +126,8 @@ export type ComposerAttachment =
           readonly sourcePath?: string;
           /** Object URL for image/video thumbnails; owned by the workspace store. */
           readonly previewUrl?: string;
+          /** Present on a large video that is sent re-encoded smaller. */
+          readonly compression?: ComposerAttachmentCompression;
       }
     | {
           /**

@@ -377,5 +377,10 @@ export * from "./happyAgent/happyAgentWindowStore.js";
 export * from "./happyAgent/happyAgentWorkspacePlace.js";
 export * from "./happyAgent/happyAgentWorkspaceMemory.js";
 export * from "./happyAgent/happyAgentWorkspaceStore.js";
+export {
+    happyAgentAttachmentCompressionsNone,
+    type HappyAgentAttachmentCompression,
+    type HappyAgentAttachmentCompressionsStore,
+} from "./happyAgent/happyAgentAttachmentCompression.js";
 export * from "./happyAgent/happyAgentViewPreferences.js";
 export * from "./happyAgent/happyAgentScrollMemory.js";

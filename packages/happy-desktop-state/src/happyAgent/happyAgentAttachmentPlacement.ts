@@ -9,10 +9,13 @@ const MIB = 1024 * 1024;
 
 /**
  * The largest file a Happy Cloud conversation takes from here. The server takes
- * up to 1 GiB in chunks; 200 MiB is what an agent can still copy onto a
- * computer to work with.
+ * up to 1 GiB in chunks; 500 MiB is what an agent can still copy onto a
+ * computer to work with, and a larger video is re-encoded under it first.
  */
-export const HAPPY_CLOUD_ATTACHMENT_MAX_BYTES = 200 * MIB;
+export const HAPPY_CLOUD_ATTACHMENT_MAX_BYTES = 500 * MIB;
+
+/** The largest image it takes as a file. */
+const HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES = 50 * MIB;
 
 /** Bytes per `PUT`: under the route's 25 MiB a request, and cheap to send again. */
 const CHUNK = 8 * MIB;
@@ -134,7 +137,15 @@ export function happyAgentAttachmentPlacementCreate(
         attachmentUpload: async (agentId, attachment) => {
             if (attachment.size > HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
                 throw new UserError(
-                    `${attachment.name} is too large to attach. Happy Cloud takes files up to 200 MiB.`,
+                    `${attachment.name} is too large to attach. Files can be at most 500 MB.`,
+                    "attachment_too_large",
+                );
+            if (
+                attachment.mediaType.startsWith("image/") &&
+                attachment.size > HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES
+            )
+                throw new UserError(
+                    `${attachment.name} is too large to attach. Photos can be at most 50 MB.`,
                     "attachment_too_large",
                 );
             // A file of one chunk goes whole. A larger one is named by its

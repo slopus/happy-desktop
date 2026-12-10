@@ -19,6 +19,9 @@ const allowedExternalSpecifiers = new Set([
     "zustand/vanilla",
     "yjs",
 ]);
+// Mediabunny reads and writes video containers, and nowhere but the worker
+// that re-encodes large videos, so no other code parses media in the page.
+const fileOnlyExternalSpecifiers = new Map([["mediabunny", "media/videoCompressWorker.ts"]]);
 // A test may read the shared protocol message fixtures from disk.
 const testOnlyExternalSpecifiers = new Set(["node:fs", "node:sqlite"]);
 
@@ -42,7 +45,8 @@ for (const file of files) {
         if (specifier.startsWith(".") || specifier.startsWith("/")) continue;
         if (
             !allowedExternalSpecifiers.has(specifier) &&
-            !(testFile && testOnlyExternalSpecifiers.has(specifier))
+            !(testFile && testOnlyExternalSpecifiers.has(specifier)) &&
+            fileOnlyExternalSpecifiers.get(specifier) !== name
         )
             failures.push(`${name}: external package ${specifier} is not allowed in state core`);
     }

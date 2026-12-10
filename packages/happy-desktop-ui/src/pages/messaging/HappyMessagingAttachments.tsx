@@ -28,17 +28,24 @@ export function HappyMessagingDraftAttachments(props: {
         >
             {props.attachments.map((file) => {
                 const uploading = file.status === "uploading";
-                const progress = uploading ? Math.round((file.sent / file.total) * 100) : 0;
+                const compressing = file.status === "compressing";
+                const progress = uploading
+                    ? Math.round((file.sent / file.total) * 100)
+                    : compressing
+                      ? Math.round(file.progress * 100)
+                      : 0;
                 const status =
                     file.status === "failed"
                         ? file.message
                         : file.status === "preparing"
                           ? "Preparing…"
-                          : uploading
-                            ? progress === 100
-                                ? "Finishing…"
-                                : `${progress}% uploaded`
-                            : sizeLabel(file.size);
+                          : compressing
+                            ? `Compressing… ${progress}%`
+                            : uploading
+                              ? progress === 100
+                                  ? "Finishing…"
+                                  : `${progress}% uploaded`
+                              : sizeLabel(file.size);
                 return (
                     <div
                         className="happy-messaging-draft-attachment"
@@ -62,9 +69,9 @@ export function HappyMessagingDraftAttachments(props: {
                             </span>
                         </div>
                         <progress
-                            aria-label={`Uploading ${file.name}`}
+                            aria-label={`${compressing ? "Compressing" : "Uploading"} ${file.name}`}
                             className="happy-messaging-draft-attachment__progress"
-                            hidden={!uploading}
+                            hidden={!uploading && !compressing}
                             max={100}
                             value={progress}
                         />

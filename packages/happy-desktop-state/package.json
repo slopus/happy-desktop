@@ -26,6 +26,7 @@
         "@noble/hashes": "2.2.0",
         "@sinclair/typebox": "^0.34.49",
         "@slopus/happy-agent-client": "0.0.192",
+        "mediabunny": "1.66.5",
         "picomatch": "4.0.5",
         "yjs": "^13.6.31",
         "zustand": "5.0.14"

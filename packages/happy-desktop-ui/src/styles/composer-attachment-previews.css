@@ -231,3 +231,43 @@
     color: var(--text);
     pointer-events: none;
 }
+
+/* Work the attachment waits on before it can be sent, such as a large video
+ * being made smaller: a veil over the preview with how much is done, and a bar
+ * along its foot that fills as it goes. The veil leaves the open action under
+ * it alone, and the remove control stays above it. */
+.happy-composer-attachments__progress,
+.happy-composer-attachments__failed {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--surface) 72%, transparent);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.happy-composer-attachments__progress {
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 14px;
+    font-variant-numeric: lining-nums tabular-nums;
+}
+
+.happy-composer-attachments__progress::after {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: calc(var(--happy-composer-attachment-progress, 0) * 100%);
+    height: 3px;
+    background: var(--text);
+    content: "";
+}
+
+.happy-composer-attachments__failed {
+    color: var(--status-error);
+}

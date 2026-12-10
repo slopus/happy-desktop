@@ -433,6 +433,21 @@ export function happyMessagingChannelStoreCreate(
                         channelPath: path,
                         job,
                         signal,
+                        compressing: (progress) => {
+                            if (signal.aborted) return;
+                            const current = snapshot.draftAttachments.find(
+                                (item) => item.id === id,
+                            );
+                            if (current?.status === "compressing" && current.progress === progress)
+                                return;
+                            attachmentPublish(id, ({ name, size }) => ({
+                                id,
+                                name,
+                                size,
+                                status: "compressing",
+                                progress,
+                            }));
+                        },
                         progress: (sent, total) => {
                             if (signal.aborted) return;
                             const current = snapshot.draftAttachments.find(

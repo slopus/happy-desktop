@@ -18,6 +18,7 @@ import {
     happyAgentPanelStoreCreate,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
     HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
+    happyAgentAttachmentCompressionsNone,
 } from "happy-desktop-state";
 import {
     AppHappyAgentView,
@@ -146,6 +147,7 @@ function workspace() {
         agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
+        attachmentCompressions: happyAgentAttachmentCompressionsNone,
         panel: happyAgentPanelStoreCreate({
             terminalOpen: () => {
                 throw new Error("Unexpected terminal in the bug-report fixture");
