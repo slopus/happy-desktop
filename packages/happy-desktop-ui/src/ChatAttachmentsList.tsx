@@ -1,10 +1,28 @@
 import type { CSSProperties, ReactNode } from "react";
 import { CompactActivityRow } from "./CompactActivityRow";
 import { MediaImageTile } from "./ConversationMedia";
-import type { ChatAttachmentPreview, ChatAttachmentRow } from "./ChatAttachmentsPanel";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import { localAgoTime, type LocalTimeZone } from "./localTime";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
+
+/** What leads an attachment's row: its own picture, or its kind's glyph. */
+export type ChatAttachmentPreview =
+    | { readonly type: "picture"; readonly url: string; readonly thumbhash?: string }
+    | { readonly type: "icon"; readonly icon: IconName };
+
+/** One thing sent in the chat, as its row reads. */
+export interface ChatAttachmentRow {
+    readonly id: string;
+    /** Its name or title. */
+    readonly title: string;
+    /** What it is, in a word or two: "Image", "HTML", "PDF". */
+    readonly kind: string;
+    readonly preview: ChatAttachmentPreview;
+    /** When it was sent, in Unix milliseconds; absent where the chat does not say. */
+    readonly at?: number;
+    /** One more fact told after its time, such as its size. */
+    readonly detail?: string;
+}
 
 export interface ChatAttachmentsListProps {
     /** Everything sent in the chat, newest first. */

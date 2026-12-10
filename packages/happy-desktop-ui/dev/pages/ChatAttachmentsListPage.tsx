@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChatAttachmentsList } from "../../src/ChatAttachmentsList";
-import type { ChatAttachmentRow } from "../../src/ChatAttachmentsPanel";
+import type { ChatAttachmentRow } from "../../src/ChatAttachmentsList";
 import { HappyAgentActivityPanel } from "../../src/HappyAgentActivityPanel";
 import { TabbedPane } from "../../src/TabbedPane";
 import { ComponentPage, Specimen } from "../kit";

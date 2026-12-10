@@ -14,7 +14,7 @@ import { AppShell } from "../../src/AppShell";
 import { BrowserPanel } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
 import { ChatAttachmentsList } from "../../src/ChatAttachmentsList";
-import type { ChatAttachmentRow } from "../../src/ChatAttachmentsPanel";
+import type { ChatAttachmentRow } from "../../src/ChatAttachmentsList";
 import { EmptyState } from "../../src/EmptyState";
 import { HappyAgentActivityPanel } from "../../src/HappyAgentActivityPanel";
 import { TaskLayout } from "../../src/TaskLayout";

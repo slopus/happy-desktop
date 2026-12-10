@@ -379,12 +379,6 @@ export interface HappyAgentConversationSnapshot {
     /** The repository its agent attached, on a Happy Cloud server. */
     readonly repository?: HappyAgentRepositoryBinding;
     readonly activityPanelOpen: boolean;
-    /** Everything the chat sent that opens again, newest first. */
-    readonly attachments: HappyAgentChatSnapshot["attachments"];
-    /** Whether the attachments sidebar is open beside the chat. */
-    readonly attachmentsPanelOpen: boolean;
-    /** The attachment the sidebar shows as the one open, by its `id`. */
-    readonly attachmentSelectedId?: string;
     /** The transcript image opened full size, if any. */
     readonly openImage?: HappyAgentOpenImage;
     readonly menus?: HappyAgentMenusSnapshot;
@@ -2236,13 +2230,6 @@ export interface HappyAgentWorkspaceStore {
     activityPanelOpen(): void;
     activityPanelToggle(): void;
     activityPanelClose(): void;
-    /**
-     * Opens the open conversation's attachments sidebar, with the attachment
-     * `selectedId` names selected when given.
-     */
-    attachmentsPanelShow(selectedId?: string): void;
-    attachmentsPanelClose(): void;
-    attachmentSelect(id: string): void;
     reasoningToggle(): void;
     /** Opens one transcript image of the open conversation full size. */
     imageOpen(messageId: string, attachmentId: string): void;
@@ -3451,11 +3438,6 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.compute ? { compute: chat.compute } : {}),
             ...(chat.repository ? { repository: chat.repository } : {}),
             activityPanelOpen: chat.activityPanelOpen,
-            attachments: chat.attachments,
-            attachmentsPanelOpen: chat.attachmentsPanelOpen,
-            ...(chat.attachmentSelectedId === undefined
-                ? {}
-                : { attachmentSelectedId: chat.attachmentSelectedId }),
             ...(chat.openImage ? { openImage: chat.openImage } : {}),
             ...(chat.menus ? { menus: chat.menus } : pendingMenus ? { menus: pendingMenus } : {}),
             modelLocked: chat.modelLocked,
@@ -10167,9 +10149,6 @@ export function happyAgentWorkspaceStoreCreate(
             chatStore?.activityPanelClose();
             panel.activityHide();
         },
-        attachmentsPanelShow: (selectedId) => chatStore?.attachmentsPanelShow(selectedId),
-        attachmentsPanelClose: () => chatStore?.attachmentsPanelClose(),
-        attachmentSelect: (id) => chatStore?.attachmentSelect(id),
         reasoningToggle: () => chatStore?.reasoningToggle(),
         imageOpen: (messageId, attachmentId) => chatStore?.imageOpen(messageId, attachmentId),
         toolImageOpen: (entryId, index) => chatStore?.toolImageOpen(entryId, index),
@@ -10945,7 +10924,6 @@ const NO_TASKS: readonly HappyAgentTodo[] = [];
 const NO_SUBAGENTS: readonly SubagentSummary[] = [];
 const NO_PROCESSES: readonly HappyAgentBackgroundProcess[] = [];
 const NO_PROCESS_IDS: ReadonlySet<number> = new Set();
-const NO_ATTACHMENTS: HappyAgentChatSnapshot["attachments"] = [];
 const NO_TURNS: ReadonlySet<string> = new Set();
 
 /**
@@ -10987,8 +10965,6 @@ function conversationAcquiring(
         expandedMessageIds: NO_TURNS,
         usageLoading: false,
         activityPanelOpen: false,
-        attachments: NO_ATTACHMENTS,
-        attachmentsPanelOpen: false,
         modelLocked: false,
         failureSwitchSupported: false,
     };
