@@ -256,22 +256,14 @@ export type SidebarItem = {
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
  * which centres the 20px leading lane 16px from the row's edge, as far as the
- * row's top. Restated here because an indented row and a tree stem are
- * positioned from script.
+ * row's top. Restated here because an indented row is positioned from script.
  */
 export const SIDEBAR_ROW_PADDING_X = 6;
 /** Additional left inset applied per nesting level so children sit under their parent. */
 export const SIDEBAR_ROW_INDENT = 16;
-/** A plain row's height, which the drag surface and the tree connectors assume. */
+/** A plain row's height, which the drag surface assumes. */
 export const SIDEBAR_ROW_HEIGHT = 32;
 export const SIDEBAR_ROW_GAP = 2;
-/** Width of the leading lane whose centre carries a tree stem. */
-export const SIDEBAR_LEADING_SLOT = 20;
-/**
- * How far below the parent row's centre a stem begins, so it starts 2px under
- * that row's 16px glyph rather than at the row's midline.
- */
-export const SIDEBAR_BRANCH_STEM_INSET = 10;
 /**
  * The square a row's trailing marks occupy: the activity spinner and each
  * control are the same box, so one can take the other's place without moving.
@@ -716,7 +708,7 @@ interface SidebarVisibleRow {
  * row reopened later is found as it was left rather than having quietly unfolded
  * while nobody could see it.
  *
- * Everything downstream — the tree connectors, the drag units, the keyboard
+ * Everything downstream — the tree elbows, the drag units, the keyboard
  * moves — reads the rows this returns, so a fold is one filter at the top rather
  * than a condition each of them has to remember.
  */
@@ -1356,7 +1348,7 @@ function blockShift(drag: SidebarDrag, index: number): number {
     return 0;
 }
 
-/** The visual offset shared by rows and the connector layer during a drag. */
+/** The visual offset shared by rows and the carried surface during a drag. */
 /** Whether two arrays hold the same values, by identity, in the same order. */
 function arrayItemsSame<Value>(left: readonly Value[], right: readonly Value[]): boolean {
     if (left === right) return true;
@@ -1373,69 +1365,27 @@ function rowDragShift(drag: SidebarDrag | undefined, index: number): number {
     return unitIndex === drag.from ? drag.deltaY : blockShift(drag, unitIndex);
 }
 
-interface SidebarConnectorGroup {
-    readonly parentId: string;
-    readonly parentIndex: number;
-    readonly depth: number;
-    readonly childIndexes: readonly number[];
-}
-
-/**
- * Finds each row's direct children in one pass over the flattened tree. A
- * connector belongs to a parent rather than to a child row, so the same stem
- * owns the complete vertical run at rest and while rows move.
- */
-function sidebarConnectorGroups(items: readonly SidebarItem[]): readonly SidebarConnectorGroup[] {
-    const groups: SidebarConnectorGroup[] = [];
-    const childIndexesByParent = new Map<number, number[]>();
-    const parentAtDepth: (number | undefined)[] = [];
-    for (const [index, item] of items.entries()) {
-        const depth = Math.max(0, item.depth ?? 0);
-        parentAtDepth.length = depth;
-        const parentIndex = depth > 0 ? parentAtDepth[depth - 1] : undefined;
-        if (parentIndex !== undefined) {
-            let childIndexes = childIndexesByParent.get(parentIndex);
-            if (!childIndexes) {
-                childIndexes = [];
-                childIndexesByParent.set(parentIndex, childIndexes);
-                groups.push({
-                    childIndexes,
-                    depth: Math.max(0, items[parentIndex]!.depth ?? 0),
-                    parentId: items[parentIndex]!.id,
-                    parentIndex,
-                });
-            }
-            childIndexes.push(index);
-        }
-        parentAtDepth[depth] = index;
-    }
-    return groups;
-}
-
-interface SidebarTreeConnectorsProps {
+interface SidebarTreeGeometryProps {
     readonly carriedItemIds: readonly string[];
     readonly items: readonly SidebarItem[];
     readonly drag?: SidebarDrag;
-    readonly listId: SidebarListId;
-    readonly onElement: (key: string, element: HTMLSpanElement | null) => void;
 }
 
 /**
- * The tree's one vertical-connector layer. Each parent owns one continuous stem
- * from beneath its glyph to its lowest direct child. Rows own only their
- * horizontal elbows, so the joint is never double-painted.
+ * The tree's measured-geometry layer: it fits the carried surface to the rows
+ * it backs. Each nested row draws its own curved elbow, so no geometry here
+ * joins one row to another.
  */
-function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
-    const groups = sidebarConnectorGroups(props.items);
+function SidebarTreeGeometry(props: SidebarTreeGeometryProps) {
     const layerRef = useRef<HTMLDivElement>(null);
     /*
-     * What the stems were last aligned from, and the observer that keeps them
+     * What the surface was last aligned from, and the observer that keeps it
      * aligned while nothing here renders. Aligning reads every row's box, so it
      * forces a layout in the middle of the commit; a sidebar renders on every
      * row's status change, and one tree per section re-aligning on each of
      * those was most of what such a commit cost. A commit that brought this
      * tree nothing new — the same row objects, the same drag, the same carried
-     * rows — leaves the stems alone, and the observer catches any change of
+     * rows — leaves the surface alone, and the observer catches any change of
      * row geometry those do not account for.
      */
     const aligned = useRef<
@@ -1450,7 +1400,7 @@ function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
           }
         | undefined
     >(undefined);
-    // eslint-disable-next-line happy-react/no-layout-effect -- Connector endpoints require the browser's used row pitch after zoom quantizes flex row heights and gaps; one tree observer keeps that measured geometry current and is cleaned up with the layer.
+    // eslint-disable-next-line happy-react/no-layout-effect -- The carried surface requires the browser's used row pitch after zoom quantizes flex row heights and gaps; one tree observer keeps that measured geometry current and is cleaned up with the layer.
     useLayoutEffect(() => {
         const layer = layerRef.current;
         const tree = layer?.parentElement;
@@ -1467,6 +1417,10 @@ function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
         )
             return;
         const align = (): void => {
+            const surface = tree.querySelector<HTMLSpanElement>(
+                ":scope > .happy-sidebar__tree-carried-surface",
+            );
+            if (!surface) return;
             // Relative drag offsets do not change the flex tree's extent. Read
             // its uniform row geometry once, then apply the same explicit drag
             // shift as the rows. Reading moving row tops would count it twice.
@@ -1506,29 +1460,12 @@ function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
                 rowTops.push(top + margins[index]!);
                 return top + margins[index]! + height + rowGap;
             }, 0);
-            const rowCenter = (index: number): number =>
-                rowTops[index]! + heights[index]! / 2 + rowDragShift(props.drag, index);
-            const geometry = groups.map((group) => {
-                const top = rowCenter(group.parentIndex) + SIDEBAR_BRANCH_STEM_INSET;
-                const bottom = Math.max(...group.childIndexes.map(rowCenter)) + 1;
-                return { top, height: Math.max(0, bottom - top) };
-            });
-            const surface = tree.querySelector<HTMLSpanElement>(
-                ":scope > .happy-sidebar__tree-carried-surface",
-            );
             const carriedIndexes = props.items.flatMap((item, index) =>
                 props.carriedItemIds.includes(item.id) ? [index] : [],
             );
             const firstCarried = carriedIndexes[0];
             const lastCarried = carriedIndexes[carriedIndexes.length - 1];
-            for (const [index, bounds] of geometry.entries()) {
-                const node = layer.children[index] as HTMLSpanElement;
-                const top = `${String(bounds.top)}px`;
-                const height = `${String(bounds.height)}px`;
-                if (node.style.top !== top) node.style.top = top;
-                if (node.style.height !== height) node.style.height = height;
-            }
-            if (surface && firstCarried !== undefined && lastCarried !== undefined) {
+            if (firstCarried !== undefined && lastCarried !== undefined) {
                 const top = `${String(
                     rowTops[firstCarried]! + rowDragShift(props.drag, firstCarried),
                 )}px`;
@@ -1577,39 +1514,10 @@ function SidebarTreeConnectors(props: SidebarTreeConnectorsProps) {
     return (
         <div
             aria-hidden="true"
-            className="happy-sidebar__tree-connectors"
-            data-happy-desktop-ui="sidebar-tree-connectors"
+            className="happy-sidebar__tree-geometry"
+            data-happy-desktop-ui="sidebar-tree-geometry"
             ref={layerRef}
-        >
-            {groups.map((group) => {
-                const key = rowKey(props.listId, group.parentId);
-                return (
-                    <span
-                        className="happy-sidebar__tree-connector"
-                        data-carried={
-                            props.carriedItemIds.includes(group.parentId) ||
-                            group.childIndexes.some((index) =>
-                                props.carriedItemIds.includes(props.items[index]!.id),
-                            )
-                                ? ""
-                                : undefined
-                        }
-                        data-parent-id={group.parentId}
-                        data-happy-desktop-ui="sidebar-tree-connector"
-                        key={group.parentId}
-                        ref={(element) => props.onElement(key, element)}
-                        style={{
-                            left: `${String(
-                                SIDEBAR_ROW_PADDING_X +
-                                    group.depth * SIDEBAR_ROW_INDENT +
-                                    SIDEBAR_LEADING_SLOT / 2 -
-                                    0.5,
-                            )}px`,
-                        }}
-                    />
-                );
-            })}
-        </div>
+        />
     );
 }
 
@@ -3162,9 +3070,6 @@ export function Sidebar(props: SidebarProps) {
     // thing another one does, and one list's registration must not delete
     // another's node out from under a drop.
     const [rowNodes] = useState(() => new Map<string, HTMLElement>());
-    // Connector stems have stable parent keys, so the drop can animate their
-    // endpoint separately from the rows that carry the horizontal elbows.
-    const [connectorNodes] = useState(() => new Map<string, HTMLSpanElement>());
     const [carriedSurfaceNodes] = useState(() => new Map<SidebarListId, HTMLSpanElement>());
     // Row tops captured at the drop, consumed by the layout effect below.
     const flipRef = useRef<Map<string, number> | undefined>(undefined);
@@ -3176,9 +3081,6 @@ export function Sidebar(props: SidebarProps) {
     >(undefined);
     // Rows whose offset transition the drop took away until it has measured them.
     const flipTransitionless = useRef<HTMLElement[]>([]);
-    const connectorFlipRef = useRef<
-        Map<string, { readonly height: number; readonly top: number }> | undefined
-    >(undefined);
     // The arrangement the drop asked for, and the row to read it from, so the
     // render that applies it can be recognised even when it moves nothing.
     const settleRef = useRef<
@@ -3289,7 +3191,7 @@ export function Sidebar(props: SidebarProps) {
         readonly base: number;
     }>();
     // Only the destination changes across sections. Every tree paints the same
-    // production drag: one measured unit, opaque backing, shadow and connectors.
+    // production drag: one measured unit, opaque backing and shadow.
     const sectionDragOf = (
         listId: SidebarListId,
         items: readonly SidebarItem[],
@@ -4008,21 +3910,9 @@ export function Sidebar(props: SidebarProps) {
         // Flushed now, so the style the commit changes from has no transition.
         if (transitionless.length > 0) void transitionless[0]!.getBoundingClientRect();
         flipTransitionless.current = transitionless;
-        const connectorFirsts = new Map<
-            string,
-            { readonly height: number; readonly top: number }
-        >();
-        for (const group of sidebarConnectorGroups(items)) {
-            const key = rowKey(listId, group.parentId);
-            const node = connectorNodes.get(key);
-            if (!node) continue;
-            const bounds = node.getBoundingClientRect();
-            connectorFirsts.set(key, { height: bounds.height, top: bounds.top });
-        }
         flipRef.current = firsts;
         flipTargets.current = targets;
         flipHeld.current = undefined;
-        connectorFlipRef.current = connectorFirsts;
         settleRef.current = { expected, key: rowKey(listId, movedId) };
         // Released lit, not resting: the highlight is handed from the drag to
         // the travelling row and only let go once it has arrived.
@@ -4063,7 +3953,6 @@ export function Sidebar(props: SidebarProps) {
             flipTransitionless.current = [];
             flipRef.current = undefined;
             flipHeld.current = undefined;
-            connectorFlipRef.current = undefined;
             settleRef.current = undefined;
             setDropped(undefined);
         }, SETTLE_WAIT_MS);
@@ -4288,7 +4177,6 @@ export function Sidebar(props: SidebarProps) {
     useLayoutEffect(() => {
         const firsts = flipRef.current;
         if (!firsts) return;
-        const connectorFirsts = connectorFlipRef.current;
         const settle = settleRef.current;
         const arranged =
             settle !== undefined && orderArranged(rowNodes.get(settle.key), settle.expected);
@@ -4358,28 +4246,6 @@ export function Sidebar(props: SidebarProps) {
                 }
             }
         }
-        if (connectorFirsts) {
-            for (const [key, first] of connectorFirsts) {
-                const node = connectorNodes.get(key);
-                if (!node) continue;
-                const bounds = node.getBoundingClientRect();
-                const delta = first.top - bounds.top;
-                if (delta === 0 && first.height === bounds.height) continue;
-                const top = Number.parseFloat(getComputedStyle(node).top);
-                played.push(
-                    node.animate(
-                        [
-                            {
-                                top: `${String(top + delta)}px`,
-                                height: `${String(first.height)}px`,
-                            },
-                            { top: `${String(top)}px`, height: `${String(bounds.height)}px` },
-                        ],
-                        { duration: SETTLE_MS, easing: SETTLE_EASING },
-                    ),
-                );
-            }
-        }
         // Played only once the list is actually arranged the way the drop asked:
         // the reorder may reach it one render later than the drop, and playing on
         // the first pass would glide every row back toward the old order and then
@@ -4388,7 +4254,6 @@ export function Sidebar(props: SidebarProps) {
         // what is waited for, and a pass that arranged the rows without moving
         // any of them is still the pass that finished the drop.
         flipRef.current = undefined;
-        connectorFlipRef.current = undefined;
         settleRef.current = undefined;
         flipWaitClear();
         // Arrived without travelling: there is nothing to stay lit for, and
@@ -4956,22 +4821,6 @@ export function Sidebar(props: SidebarProps) {
                             data-happy-desktop-ui="sidebar-actions"
                             data-reordering={dragOf(ACTIONS_LIST) ? "" : undefined}
                         >
-                            {actionsTree ? (
-                                <SidebarTreeConnectors
-                                    carriedItemIds={[]}
-                                    drag={
-                                        dragOf(ACTIONS_LIST)?.moved === true
-                                            ? dragOf(ACTIONS_LIST)
-                                            : undefined
-                                    }
-                                    items={actions}
-                                    listId={ACTIONS_LIST}
-                                    onElement={(key, node) => {
-                                        if (node) connectorNodes.set(key, node);
-                                        else connectorNodes.delete(key);
-                                    }}
-                                />
-                            ) : null}
                             {actionRows.map(({ foldable, folded, item: action }, index) => {
                                 const drag = dragOf(ACTIONS_LIST);
                                 const dragging = drag?.moved === true;
@@ -5049,7 +4898,7 @@ export function Sidebar(props: SidebarProps) {
                     ) : null}
                     {sections.flatMap((section) => {
                         // The rows as they stand on screen. Everything below —
-                        // the tree connectors, a drag's units, a keyboard move —
+                        // the tree elbows, a drag's units, a keyboard move —
                         // is stated against these rather than against the rows
                         // the caller gave, so a row folded away can neither be
                         // dragged past nor counted as a neighbour of anything.
@@ -5365,7 +5214,7 @@ export function Sidebar(props: SidebarProps) {
                                                 }}
                                             />
                                         ) : null}
-                                        <SidebarTreeConnectors
+                                        <SidebarTreeGeometry
                                             carriedItemIds={carriedItemIds}
                                             drag={
                                                 sectionDrag?.moved === true
@@ -5373,11 +5222,6 @@ export function Sidebar(props: SidebarProps) {
                                                     : undefined
                                             }
                                             items={shownItems}
-                                            listId={section.id}
-                                            onElement={(key, node) => {
-                                                if (node) connectorNodes.set(key, node);
-                                                else connectorNodes.delete(key);
-                                            }}
                                         />
                                         {shown.map(({ foldable, folded, item }, index) => {
                                             const reorderable =

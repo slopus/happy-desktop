@@ -1051,43 +1051,6 @@ it("renders a photo avatar in the leading lane when a row supplies imageUrl", as
 }, 120_000);
 
 /*
- * The pinned group under a divider pads below its last row. That space belongs
- * to the divider, so a pinned parent's stem still stops at its child's elbow.
- */
-it("stops a pinned parent's stem at its child above the divider", async () => {
-    const view = createRenderer();
-    view.render(
-        () => (
-            <Sidebar
-                actions={[
-                    { id: "happy", kind: "channel", label: "Happy" },
-                    { depth: 1, id: "inbox", kind: "channel", label: "Inbox" },
-                ]}
-                actionsDivider
-                activeItemId="happy"
-                data-testid="pinned"
-                onItemSelect={() => undefined}
-                sections={[]}
-                title="Pinned"
-            />
-        ),
-        { width: 360, height: 240 },
-    );
-    await view.ready();
-
-    const child = view.$('[data-testid="pinned"] [data-item-id="inbox"]').bounds();
-    const stem = view
-        .$(
-            '[data-testid="pinned"] [data-happy-desktop-ui="sidebar-tree-connector"][data-parent-id="happy"]',
-        )
-        .bounds();
-    expect(stem.y + stem.height, "stem ends at the child's elbow").toBeCloseTo(
-        child.y + child.height / 2 + 1,
-        0,
-    );
-});
-
-/*
  * Child channels render directly under their parent, one 16px indent level
  * deeper, keeping their own stable `data-item-id`. Archived rows keep their
  * position and remain clickable but dim uniformly to 0.55 opacity so the state
@@ -1147,11 +1110,6 @@ it("nests child channels under their parent and dims archived rows", async () =>
         view.$(
             `[data-testid="nested"] [data-item-id="${id}"] [data-happy-desktop-ui="sidebar-item-branch"]`,
         );
-    const connector = (parentId: string) =>
-        view.$(
-            `[data-testid="nested"] [data-happy-desktop-ui="sidebar-tree-connector"][data-parent-id="${parentId}"]`,
-        );
-
     /* ---- Indentation --------------------------------------------------- */
     expect(row("launch").computedStyle("padding-left"), "parent padding").toBe("6px");
     expect(row("launch").element.getAttribute("data-depth"), "parent depth attr").toBeNull();
@@ -1159,48 +1117,30 @@ it("nests child channels under their parent and dims archived rows", async () =>
     expect(row("ios").element.getAttribute("data-depth"), "child depth attr").toBe("1");
     expect(row("legacy").computedStyle("padding-left"), "archived child padding").toBe("22px");
 
-    /* ---- Tree connectors replace the nested hash ------------------------ */
+    /* ---- Tree elbows replace the nested hash ---------------------------- */
     /* Only a top-level channel keeps the hash; children are introduced by the tree. */
     expect(leadingNode("launch"), "top-level keeps its glyph").not.toBeNull();
     expect(leadingNode("ios"), "child drops the hash").toBeNull();
     expect(leadingNode("legacy"), "archived child drops the hash").toBeNull();
 
-    /* One parent-owned stem serves all of its direct children. Its single-pixel
-       centre rides the parent's leading lane, rather than duplicating a stem in
-       every child row. */
+    /* Each child draws its own curved elbow, unjoined to its siblings: it drops
+       from under the parent's glyph, centred on the parent's leading lane, and
+       turns into the row at its centre. */
     const parentLane = leading("launch").bounds();
-    const launchStem = connector("launch").bounds();
-    expect(
-        launchStem.x + launchStem.width / 2,
-        "parent stem centred in the leading lane",
-    ).toBeCloseTo(parentLane.x + parentLane.width / 2, 1);
-    expect(connector("server").element.getAttribute("data-parent-id")).toBe("server");
-
-    /* A tee runs from the gap above to the row's bottom edge, so consecutive children
-       read as one line; the last child's stem stops at its elbow. Each row draws only
-       into the gap above it, so no two segments overlap. */
-    const tee = await branch("ios").visibleMetrics();
-    const end = await branch("legacy").visibleMetrics();
-    expect(tee.bounds.height, "tee spans the full row").toBeCloseTo(row("ios").bounds().height, 0);
-    /* Half the row, plus the elbow's own hairline sitting on the centre line. */
-    expect(end.bounds.height, "elbow stops at the row centre").toBeCloseTo(
-        row("legacy").bounds().height / 2 + 1,
-        0,
-    );
-    /* A lone child still gets its elbow, while its parent's one stem rises from
-       the parent glyph to that elbow. */
-    const solo = await branch("root").visibleMetrics();
-    expect(connector("server").bounds().height, "lone child stem reaches its elbow").toBeCloseTo(
-        row("root").bounds().y +
-            row("root").bounds().height / 2 -
-            connector("server").bounds().y +
+    for (const id of ["ios", "legacy", "root"]) {
+        const box = branch(id).bounds();
+        const elbow = await branch(id).visibleMetrics();
+        const bounds = row(id).bounds();
+        expect(box.x + box.width / 2, `${id} elbow rides the parent lane`).toBeCloseTo(
+            parentLane.x + parentLane.width / 2,
             1,
-        0,
-    );
-    expect(solo.bounds.height, "lone child's stem reaches its elbow").toBeCloseTo(
-        row("root").bounds().height / 2 + 1,
-        0,
-    );
+        );
+        expect(elbow.bounds.y, `${id} elbow starts inside its own row`).toBeGreaterThan(0);
+        expect(
+            elbow.bounds.y + elbow.bounds.height,
+            `${id} elbow turns at the row centre`,
+        ).toBeCloseTo(bounds.height / 2 + 1, 0);
+    }
     /* Its own icon still identifies it; the branch only replaces the default hash. */
     expect(leadingNode("root"), "an explicit icon survives nesting").not.toBeNull();
 
@@ -1208,7 +1148,7 @@ it("nests child channels under their parent and dims archived rows", async () =>
     expect(
         getComputedStyle(branch("legacy").element, "::after").opacity,
         "archived rows keep the shared line tone",
-    ).toBe("0.509");
+    ).toBe("0.727");
 
     /* ---- Archived dimming ---------------------------------------------- */
     expect(row("launch").computedStyle("opacity"), "resting opacity").toBe("1");

@@ -745,8 +745,8 @@
 }
 
 /*
- * The tree wrapper owns row spacing while its connector layer leaves the flow.
- * The layer is an overlay by design: it describes geometry behind the rows and
+ * The tree wrapper owns row spacing while its geometry layer leaves the flow.
+ * The layer is an overlay by design: it measures geometry behind the rows and
  * must not add a box or intercept a pointer intended for a row.
  */
 .happy-sidebar__tree {
@@ -782,7 +782,7 @@
    node rather than a mount and an unmount. */
 .happy-sidebar__tree-drag-surface {
     position: absolute;
-    /* Once released, the face sits below ordinary rows and stems. */
+    /* Once released, the face sits below ordinary rows. */
     z-index: 0;
     right: 0;
     left: 0;
@@ -841,29 +841,10 @@
     pointer-events: none;
 }
 
-.happy-sidebar__tree-connectors {
+.happy-sidebar__tree-geometry {
     position: absolute;
-    /* Individual stems share the tree's stack: ordinary ink is under the lift,
-       while stems attached to the carried rows stay over their opaque fill. */
     inset: 0;
     pointer-events: none;
-}
-
-.happy-sidebar__tree-connector {
-    position: absolute;
-    z-index: 1;
-    display: block;
-    width: 1px;
-    /* Anchor the stroke to the edge where the row's horizontal border begins.
-       Borders quantize their width once; a filled box rounds its two edges
-       independently and can alternate between thin and thick at browser zoom. */
-    border-right: 1px solid var(--text-secondary);
-    opacity: 0.28;
-    transition: none;
-}
-
-.happy-sidebar__tree-connector[data-carried] {
-    z-index: 4;
 }
 
 .happy-sidebar__empty {
@@ -1161,7 +1142,8 @@
     color: var(--text);
 }
 
-/* The horizontal elbow from the parent-owned stem into one nested row. */
+/* A nested row's own curved elbow: it drops from under the parent's glyph and
+   turns into the row. Each child draws one, unjoined to its siblings. */
 .happy-sidebar__item-branch {
     position: relative;
     flex: none;
@@ -1173,23 +1155,23 @@
 .happy-sidebar__item-branch::after {
     position: absolute;
     pointer-events: none;
-    /* Use the same border stroke as the stem. A 1px filled rectangle can paint
-       two or four backing rows at 125% zoom solely because its top moved. */
+    /* Borders, not a filled box: they quantize their width once, so the stroke
+       stays one even line at any browser zoom. */
     border-bottom: 1px solid var(--text-secondary);
+    border-left: 1px solid var(--text-secondary);
+    border-bottom-left-radius: 6px;
     content: "";
-    opacity: 0.28;
-    /* The stem ends 1px below the row centre. Anchor this edge too, so the
-       browser's quantized border width cannot leave a gap or a trailing stem. */
+    opacity: 0.4;
+    top: 5px;
     bottom: calc(50% - 1px);
-    /* Start at the stem's far edge, never on top of its painted pixel. */
-    left: calc(50% + 0.5px);
+    /* The lane's centre is the centre of the parent's glyph above. */
+    left: calc(50% - 0.5px);
     width: 9px;
-    height: 0;
 }
 
-/* Cancel the archived row's 0.55 dimming so the elbow keeps the stem's tone. */
+/* Cancel the archived row's 0.55 dimming so the elbow keeps its tone. */
 .happy-sidebar__item[data-archived] .happy-sidebar__item-branch::after {
-    opacity: 0.509;
+    opacity: 0.727;
 }
 
 .happy-sidebar__item-leading {
