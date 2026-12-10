@@ -715,10 +715,7 @@ export {
     type CloudOnboardingToolsJob,
 } from "./CloudOnboardingTools";
 export {
-    CloudOnboardingComputerAddDialog,
-    CloudOnboardingComputerExplainerDialog,
     type CloudOnboardingComputerCommand,
-    type CloudOnboardingComputerConnect,
     type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerSetup,
     type CloudOnboardingComputerOs,

@@ -22,61 +22,37 @@ export type HappyAgentOnboardingComputerCommand =
       }
     | { readonly step: "failed"; readonly error: string };
 
-/**
- * "Connect this Mac" where the desktop shell has no runner of its own: the
- * press copies the command, and the first computer of the reader's that
- * shows up after it is taken to be this one. A shell with a runner sets this
- * computer up through `thisComputer` instead.
- */
-export type HappyAgentOnboardingThisComputer =
-    | { readonly step: "idle" }
-    /** Getting the token ready and copying the command. */
-    | { readonly step: "preparing" }
-    /** The command was copied; no new computer of the reader's has shown up yet. */
-    | { readonly step: "waiting" }
-    /** The first computer of the reader's that showed up after the press, by ID. */
-    | { readonly step: "joined"; readonly computerId: string }
-    | { readonly step: "failed"; readonly error: string };
-
-export type HappyAgentOnboardingComputerDialog = "add" | "explainer";
-
 export interface HappyAgentOnboardingComputerSnapshot {
-    readonly dialog?: HappyAgentOnboardingComputerDialog;
     /**
-     * Where the shell runs this computer itself: the reader chose to start
-     * with a remote server instead, so the step offers a setup command.
+     * Where the shell runs this computer itself: the reader opened
+     * "Advanced", so the step shows the command for another machine.
      */
     readonly remote: boolean;
+    /** The command for another machine, minted while the step shows it. */
     readonly command: HappyAgentOnboardingComputerCommand;
-    readonly thisComputer: HappyAgentOnboardingThisComputer;
-}
-
-/** Where "Connect this Mac" sends the command when the shell has no runner: the clipboard. */
-export interface HappyAgentOnboardingComputerConnectTarget {
-    copy(text: string): Promise<void>;
 }
 
 /** The computer gate's own actions, while it is on screen. */
 export interface HappyAgentOnboardingComputerStore {
-    /**
-     * This computer through the desktop shell's own runner, where it has
-     * one; "Connect this Mac" then sets it up there instead of copying.
-     */
+    /** This computer through the desktop shell's own runner, where it has one. */
     readonly thisComputer: HappyAgentThisComputerStore | undefined;
     get(): HappyAgentOnboardingComputerSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Opens a dialog; "add" mints the command its rows show. */
-    dialogOpen(dialog: HappyAgentOnboardingComputerDialog): void;
-    dialogClose(): void;
-    /** "Start with a remote server instead", or back to this computer. */
+    /** "Advanced": the command for another machine, or back to this computer. */
     remoteUpdate(value: boolean): void;
-    /** Copies the command to `target`, where the shell has no runner of its own. */
-    thisComputerConnect(target: HappyAgentOnboardingComputerConnectTarget): void;
+    /**
+     * "Use this Mac", where the shell runs this computer itself: sets it up,
+     * and the step moves on by itself once the server counts it.
+     */
+    thisComputerUse(): void;
 }
 
 /** The onboarding store's side: the gate as the server last said it, and disposal. */
 export interface HappyAgentOnboardingComputerOwner extends HappyAgentOnboardingComputerStore {
-    gateUpdate(gate: HappyAgentOnboardingGate | undefined): void;
+    /** The computer gate, and whether it is the one on screen. */
+    gateUpdate(gate: HappyAgentOnboardingGate | undefined, current: boolean): void;
+    /** Whether "Use this Mac" was pressed since last asked, so the step moves on once; clears it. */
+    usedTake(): boolean;
     [Symbol.dispose](): void;
 }
 
@@ -106,36 +82,34 @@ export function happyAgentOnboardingComputerCreate(deps: {
 }): HappyAgentOnboardingComputerOwner {
     let snapshot: HappyAgentOnboardingComputerSnapshot = {
         command: { step: "none" },
-        thisComputer: { step: "idle" },
         remote: false,
     };
     const listeners = new Set<() => void>();
     let disposed = false;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     let minting: Promise<CommandReady> | undefined;
-    let pending = false;
+    /** "Use this Mac" was pressed, and the step has not moved on for it yet. */
+    let used = false;
+    /** The computer gate is the one on screen. */
+    let current = false;
     /** The reader's own computers on the last gate read, by ID; absent before the first. */
     let known: ReadonlySet<string> | undefined;
-    /** The reader's own computers when "Connect this Mac" was pressed. */
-    let before: ReadonlySet<string> = new Set();
 
     const set = (change: Partial<HappyAgentOnboardingComputerSnapshot>): void => {
         snapshot = { ...snapshot, ...change };
         for (const listener of listeners) listener();
     };
 
+    /** The step shows the command: on screen, without a runner here or with "Advanced" open. */
+    const commandShown = (): boolean =>
+        current && (snapshot.remote || deps.thisComputer?.() === undefined);
+
     /** The command is gone: it expired, or a computer that joined may have spent it. */
-    const commandDrop = (reason: "expired" | "spent"): void => {
+    const commandDrop = (): void => {
         if (expiry) clearTimeout(expiry);
         expiry = undefined;
-        const waiting = snapshot.thisComputer.step === "waiting";
-        set({
-            command: { step: "none" },
-            ...(waiting && reason === "expired"
-                ? { thisComputer: { step: "failed", error: "The command expired." } }
-                : {}),
-        });
-        if (snapshot.dialog === "add") void commandEnsure();
+        set({ command: { step: "none" } });
+        commandShow();
     };
 
     const commandMint = async (request: HappyCloudRequest): Promise<CommandReady> => {
@@ -151,7 +125,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
             expiry = setTimeout(
                 () => {
                     expiry = undefined;
-                    if (snapshot.command === command) commandDrop("expired");
+                    if (snapshot.command === command) commandDrop();
                 },
                 Math.max(0, command.expiresAt - Date.now()),
             );
@@ -163,10 +137,10 @@ export function happyAgentOnboardingComputerCreate(deps: {
         }
     };
 
-    /** The dialog and "Connect this Mac" share a pending token request. */
+    /** One pending token request, however many times the command is asked for. */
     const commandEnsure = async (): Promise<CommandReady> => {
-        const current = snapshot.command;
-        if (current.step === "ready" && current.expiresAt > Date.now()) return current;
+        const ready = snapshot.command;
+        if (ready.step === "ready" && ready.expiresAt > Date.now()) return ready;
         if (minting) return minting;
         const request = deps.request;
         if (!request) throw new UserError("This server can't add computers.");
@@ -181,6 +155,12 @@ export function happyAgentOnboardingComputerCreate(deps: {
         return minting;
     };
 
+    /** Mints the command once the step shows it and it has none; a refusal stays shown. */
+    const commandShow = (): void => {
+        if (disposed || !commandShown() || snapshot.command.step !== "none") return;
+        void commandEnsure().catch(() => undefined);
+    };
+
     return {
         get thisComputer() {
             return deps.thisComputer?.();
@@ -190,55 +170,25 @@ export function happyAgentOnboardingComputerCreate(deps: {
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        dialogOpen(dialog) {
-            if (disposed) return;
-            set({ dialog });
-            if (dialog === "add" && snapshot.command.step !== "minting")
-                void commandEnsure().catch(() => undefined);
-        },
         remoteUpdate(value) {
-            if (!disposed && value !== snapshot.remote) set({ remote: value });
+            if (disposed || value === snapshot.remote) return;
+            set({ remote: value });
+            commandShow();
         },
-        dialogClose() {
-            if (disposed || !snapshot.dialog) return;
-            const { dialog: _closed, ...rest } = snapshot;
-            snapshot = rest;
-            for (const listener of listeners) listener();
+        thisComputerUse() {
+            const store = deps.thisComputer?.();
+            if (disposed || !store) return;
+            used = true;
+            store.thisComputerConnect();
         },
-        thisComputerConnect(target) {
-            const mine = snapshot.thisComputer;
-            if (disposed || pending || (mine.step !== "idle" && mine.step !== "failed")) return;
-            pending = true;
-            set({ thisComputer: { step: "preparing" } });
-            void commandEnsure()
-                .then(async (command) => {
-                    if (disposed) return;
-                    if (command.expiresAt <= Date.now())
-                        throw new UserError("The command expired.");
-                    try {
-                        await target.copy(command.unix);
-                    } catch {
-                        throw new UserError("Happy couldn't copy the command.");
-                    }
-                    if (disposed) return;
-                    before = known ?? new Set();
-                    set({ thisComputer: { step: "waiting" } });
-                })
-                .catch((error: unknown) => {
-                    if (!disposed)
-                        set({
-                            thisComputer: {
-                                step: "failed",
-                                error: happyAgentUserError(error).message,
-                            },
-                        });
-                })
-                .finally(() => {
-                    pending = false;
-                });
+        usedTake() {
+            const was = used;
+            used = false;
+            return was;
         },
-        gateUpdate(gate) {
+        gateUpdate(gate, shown) {
             if (disposed || gate?.kind !== "computer") return;
+            current = shown;
             const own = new Set(
                 gate.computers
                     .filter((computer) => computer.access === "private")
@@ -246,13 +196,8 @@ export function happyAgentOnboardingComputerCreate(deps: {
             );
             const arrived = known ? [...own].filter((id) => !known!.has(id)) : [];
             known = own;
-            const mine = snapshot.thisComputer;
-            if (mine.step === "waiting") {
-                const joined = [...own].find((id) => !before.has(id));
-                if (joined) set({ thisComputer: { step: "joined", computerId: joined } });
-            } else if (mine.step === "joined" && !own.has(mine.computerId))
-                set({ thisComputer: { step: "idle" } });
-            if (arrived.length > 0 && snapshot.command.step === "ready") commandDrop("spent");
+            if (arrived.length > 0 && snapshot.command.step === "ready") commandDrop();
+            else commandShow();
         },
         [Symbol.dispose]() {
             disposed = true;

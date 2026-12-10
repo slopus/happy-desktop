@@ -16,10 +16,7 @@ import {
 } from "happy-desktop-state";
 import {
     CloudOnboardingProviderDialog,
-    CloudOnboardingComputerAddDialog,
-    CloudOnboardingComputerExplainerDialog,
     type CloudOnboardingComputerCommand,
-    type CloudOnboardingComputerConnect,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerRow,
@@ -139,20 +136,6 @@ const THIS_COMPUTER: Readonly<Record<CloudOnboardingComputerOs, string>> = {
     windows: "this PC",
 };
 
-/** This machine's row while the shell sets it up. */
-const THIS_COMPUTER_ROW: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "This Mac",
-    linux: "This machine",
-    windows: "This PC",
-};
-
-/** Where to paste the copied command on this machine. */
-const PASTE_INTO: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "Terminal",
-    linux: "a terminal",
-    windows: "PowerShell",
-};
-
 function computerOs(os: string | null): CloudOnboardingComputerRow["os"] {
     return os === "macos" ? "mac" : os === "linux" || os === "windows" ? os : "other";
 }
@@ -169,83 +152,6 @@ function computerRow(entry: ComputerGate["computers"][number]): CloudOnboardingC
                   ? { kind: "joining" }
                   : { kind: "offline" },
     };
-}
-
-/**
- * The list and the first button, from the gate and "Connect this Mac" where
- * the app has no runner: the press copies the command, and the first
- * computer of the reader's that shows up after it is this one, and takes the
- * row this machine held, at the end of the list.
- */
-function computerStep(
-    gate: ComputerGate,
-    local: HappyAgentOnboardingComputerSnapshot,
-    os: CloudOnboardingComputerOs,
-): {
-    readonly connect: CloudOnboardingComputerConnect;
-    readonly computers: readonly CloudOnboardingComputerRow[];
-} {
-    const mine = local.thisComputer;
-    const joinedId = mine.step === "joined" ? mine.computerId : undefined;
-    const joined = gate.computers.find((entry) => entry.id === joinedId);
-    const rows = gate.computers.filter((entry) => entry !== joined).map(computerRow);
-    const here = THIS_COMPUTER[os];
-    switch (mine.step) {
-        case "idle":
-            return { connect: { kind: "idle" }, computers: rows };
-        case "waiting":
-            return {
-                connect: { kind: "working" },
-                computers: [
-                    ...rows,
-                    {
-                        id: "this",
-                        name: `Waiting for ${here}`,
-                        os,
-                        state: { kind: "joining" },
-                        note: `Copied. Paste in ${PASTE_INTO[os]}.`,
-                    },
-                ],
-            };
-        case "preparing":
-            return {
-                connect: { kind: "working" },
-                computers: [
-                    ...rows,
-                    {
-                        id: "this",
-                        name: THIS_COMPUTER_ROW[os],
-                        os,
-                        state: { kind: "joining" },
-                        note: "Preparing",
-                    },
-                ],
-            };
-        case "joined": {
-            if (!joined) return { connect: { kind: "working" }, computers: rows };
-            const row = computerRow(joined);
-            return {
-                connect: { kind: row.state.kind === "online" ? "connected" : "working" },
-                computers: [
-                    ...rows,
-                    joined.status === "enrolling" ? { ...row, note: "Connecting" } : row,
-                ],
-            };
-        }
-        case "failed":
-            return {
-                connect: { kind: "failed" },
-                computers: [
-                    ...rows,
-                    {
-                        id: "this",
-                        name: here,
-                        os,
-                        state: { kind: "failed", reason: mine.error },
-                    },
-                ],
-            };
-    }
 }
 
 /** How far "Use this Mac" got, where the app runs this computer itself. */
@@ -297,8 +203,6 @@ function computerCommand(
             return { kind: "minting" };
     }
 }
-
-const copyTarget = { copy: (text: string) => navigator.clipboard.writeText(text) };
 
 /**
  * A Happy Cloud server's onboarding: the gate the server puts on screen, drawn
@@ -611,9 +515,14 @@ export function AppCloudOnboarding(props: {
                 const reader = gate.owner === true ? "owner" : "member";
                 const owner = flow.owners[0] ?? "an owner";
                 // Where the app runs this computer itself, the step asks to use
-                // it; the remote setup is the way around it.
+                // it and moves on by itself once it is connected; "Advanced"
+                // is the remote setup.
                 if (thisComputerStore && thisComputer && !local.remote) {
-                    const progress = thisComputerProgress(thisComputer);
+                    // Connected and moving on: the button keeps its spinner until the next step.
+                    const progress =
+                        thisComputer.state.kind === "connected" && pending
+                            ? ({ kind: "working", label: "Continuing" } as const)
+                            : thisComputerProgress(thisComputer);
                     return {
                         view: {
                             kind: "computer",
@@ -622,22 +531,16 @@ export function AppCloudOnboarding(props: {
                             shared: gate.shared,
                             hostOs: os,
                             setup: "app",
-                            connect: { kind: "idle" },
                             computers: [],
-                            ...(thisComputer.user ? { runsAs: thisComputer.user } : {}),
                             progress,
+                            onUse: store.computer.thisComputerUse,
                             onRemote: () => store.computer.remoteUpdate(true),
                         },
-                        action:
-                            progress.kind === "connected"
-                                ? proceed
-                                : {
-                                      label: `Use ${THIS_COMPUTER[os]}`,
-                                      busy: progress.kind === "working",
-                                      disabled: false,
-                                      onSelect: thisComputerStore.thisComputerConnect,
-                                  },
-                        ...(skip ? { skip } : {}),
+                        // Back on a step already done, Continue; otherwise the
+                        // step's own button, which moves on once connected.
+                        ...(progress.kind === "connected" && done && !pending
+                            ? { action: proceed }
+                            : {}),
                     };
                 }
                 return {
@@ -647,22 +550,18 @@ export function AppCloudOnboarding(props: {
                         required: gate.requirement === "required",
                         shared: gate.shared,
                         hostOs: os,
-                        ...computerStep(gate, local, os),
-                        onConnect: () => store.computer.thisComputerConnect(copyTarget),
+                        command: computerCommand(local.command),
+                        computers: gate.computers.map(computerRow),
                         ...(thisComputerStore
                             ? { onLocal: () => store.computer.remoteUpdate(false) }
                             : {}),
-                        onAdd: () => store.computer.dialogOpen("add"),
-                        onExplain: () => store.computer.dialogOpen("explainer"),
                     },
                     action: proceed,
                     ...(skip ? { skip } : {}),
                     footnote:
                         reader === "owner"
-                            ? "Add a computer to continue."
-                            : os === "windows"
-                              ? `No Mac or Linux computer? Ask ${owner}.`
-                              : `Can’t add one? Ask ${owner}.`,
+                            ? "Run the command on a machine to continue."
+                            : `Can’t connect one? Ask ${owner}.`,
                 };
             }
             case "teammates": {
@@ -868,19 +767,6 @@ export function AppCloudOnboarding(props: {
                       ),
                   )
                 : null}
-            {computerStore && computer?.dialog === "add" ? (
-                <CloudOnboardingComputerAddDialog
-                    command={computerCommand(computer.command)}
-                    onClose={computerStore.dialogClose}
-                />
-            ) : null}
-            {computerStore && computer?.dialog === "explainer" ? (
-                <CloudOnboardingComputerExplainerDialog
-                    onClose={computerStore.dialogClose}
-                    reader={gate.kind === "computer" && gate.owner === true ? "owner" : "member"}
-                    serverName={props.serverLabel ?? "your server"}
-                />
-            ) : null}
             {customStore && custom ? (
                 <AppCustomProviderDialog snapshot={custom} store={customStore} />
             ) : null}

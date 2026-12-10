@@ -1,7 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import {
-    CloudOnboardingComputerAddDialog,
-    CloudOnboardingComputerExplainerDialog,
+    type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerReader,
     type CloudOnboardingComputerRow,
@@ -210,39 +209,19 @@ interface State {
     readonly required?: boolean;
     readonly shared?: boolean;
     readonly hostOs?: "mac" | "linux" | "windows";
-    readonly connect?: "idle" | "working" | "connected" | "failed";
+    /** The command setup: no runner here, or "Advanced" open. */
+    readonly command?: CloudOnboardingComputerCommand;
     readonly computers?: readonly CloudOnboardingComputerRow[];
     /** Done: a computer of the reader's is online. */
     readonly done?: boolean;
-    readonly dialog?: "add" | "explainer";
-    /** The add dialog's command, when it is not ready yet. */
-    readonly command?: "minting" | "failed";
-    /** The list scrolled as far as it goes. */
-    readonly end?: boolean;
-    /** The app runs this computer itself, and asks to use it. */
+    /** The app runs this computer itself: asking to use it, or "Advanced" open. */
     readonly app?: {
         readonly progress?: CloudOnboardingComputerProgress;
-        /** The account agents' commands run as here. */
-        readonly runsAs?: string;
-        /** "Start with a remote server instead" was pressed: the remote setup. */
         readonly remote?: boolean;
     };
 }
 
-/** This machine, as the app's button names it. */
-const HERE = { mac: "this Mac", linux: "this machine", windows: "this PC" } as const;
-
-function footnote(state: State): string {
-    if (state.reader === "owner") return "Add a computer to continue.";
-    return state.hostOs === "windows"
-        ? "No Mac or Linux computer? Ask Olga."
-        : "Can’t add one? Ask Olga.";
-}
-
-function scrollListToEnd(element: HTMLDivElement | null) {
-    const list = element?.querySelector(".happy-computer-step__list");
-    if (list) list.scrollTop = list.scrollHeight;
-}
+const READY: CloudOnboardingComputerCommand = { kind: "ready", text: COMMAND };
 
 function Step(props: {
     readonly mode: ThemeMode;
@@ -251,8 +230,7 @@ function Step(props: {
 }) {
     const { state } = props;
     const done = state.done === true;
-    const asking =
-        state.app && !state.app.remote ? (state.app.progress ?? { kind: "idle" }) : undefined;
+    const asking = state.app !== undefined && state.app.remote !== true;
     const screen: CloudOnboardingScreenProps = {
         appearance: props.mode,
         serverLabel: SERVER,
@@ -264,39 +242,29 @@ function Step(props: {
             required: state.required === true,
             shared: state.shared === true,
             hostOs: state.hostOs ?? "mac",
-            connect: { kind: state.connect ?? "idle" },
             computers: state.computers ?? [],
-            ...(state.app && !state.app.remote
+            ...(asking
                 ? {
                       setup: "app" as const,
-                      progress: state.app.progress ?? { kind: "idle" },
-                      ...(state.app.runsAs ? { runsAs: state.app.runsAs } : {}),
+                      progress: state.app?.progress ?? { kind: "idle" },
+                      onUse: noop,
                       onRemote: noop,
                   }
-                : state.app
-                  ? { onLocal: noop }
-                  : {}),
-            onConnect: noop,
-            onAdd: noop,
-            onExplain: noop,
+                : {
+                      command: state.command ?? READY,
+                      ...(state.app ? { onLocal: noop } : {}),
+                  }),
         },
+        // The app's step has its own button, and moves on by itself once connected.
         ...(asking
-            ? {
-                  // "Use this Mac" until it is connected, then Continue.
-                  action:
-                      asking.kind === "connected"
-                          ? { label: "Continue", onSelect: noop }
-                          : {
-                                label: `Use ${HERE[state.hostOs ?? "mac"]}`,
-                                busy: asking.kind === "working",
-                                onSelect: noop,
-                            },
-                  ...(state.required ? {} : { skip: { onSelect: noop } }),
-              }
+            ? {}
             : {
                   action: { label: "Continue", disabled: !done, onSelect: noop },
                   ...(!done && !state.required ? { skip: { onSelect: noop } } : {}),
-                  footnote: footnote(state),
+                  footnote:
+                      state.reader === "owner"
+                          ? "Run the command on a machine to continue."
+                          : "Can’t connect one? Ask Olga.",
               }),
         back: { onSelect: noop },
         exit: { onSelect: noop },
@@ -304,31 +272,7 @@ function Step(props: {
     return (
         <Window chrome={props.chrome}>
             <SetupCover>
-                <div ref={state.end ? scrollListToEnd : undefined} style={{ display: "contents" }}>
-                    <CloudOnboardingScreen {...screen} />
-                </div>
-                {state.dialog === "add" ? (
-                    <CloudOnboardingComputerAddDialog
-                        command={
-                            state.command === "minting"
-                                ? { kind: "minting" }
-                                : state.command === "failed"
-                                  ? {
-                                        kind: "failed",
-                                        // Two lines: they fit the command box, so the card keeps its drawn top and height.
-                                        error: "You can't add computers on Acme. Ask an owner to add one for you or to give you access.",
-                                    }
-                                  : { kind: "ready", text: COMMAND }
-                        }
-                        onClose={noop}
-                    />
-                ) : state.dialog === "explainer" ? (
-                    <CloudOnboardingComputerExplainerDialog
-                        onClose={noop}
-                        reader={state.reader}
-                        serverName={SERVER}
-                    />
-                ) : null}
+                <CloudOnboardingScreen {...screen} />
             </SetupCover>
         </Window>
     );
@@ -336,13 +280,6 @@ function Step(props: {
 
 /* ---- The rows, as the adapter makes them from the gate -------------------- */
 
-const waiting = (here: string, paste: string, os: "mac" | "linux"): CloudOnboardingComputerRow => ({
-    id: "this",
-    name: `Waiting for ${here}`,
-    os,
-    state: { kind: "joining" },
-    note: `Copied. Paste in ${paste}.`,
-});
 const OLGA_MAC: CloudOnboardingComputerRow = {
     id: "mac",
     name: "Olga’s MacBook Pro",
@@ -368,24 +305,7 @@ const GPU: CloudOnboardingComputerRow = {
     os: "linux",
     state: { kind: "joining" },
 };
-const ENROLLING: CloudOnboardingComputerRow = {
-    ...OLGA_MAC,
-    state: { kind: "joining" },
-    note: "Connecting",
-};
-const OFFLINE: CloudOnboardingComputerRow = { ...BUILD, state: { kind: "offline" } };
-const WINDOWS_PC: CloudOnboardingComputerRow = {
-    id: "pc",
-    name: "OLGA-DESKTOP",
-    os: "windows",
-    state: { kind: "unsupported" },
-};
-const FAILED: CloudOnboardingComputerRow = {
-    id: "this",
-    name: "this Mac",
-    os: "mac",
-    state: { kind: "failed", reason: "The command expired." },
-};
+const JOINING: CloudOnboardingComputerRow = { ...BUILD, state: { kind: "joining" } };
 
 interface Shot {
     readonly id: string;
@@ -402,222 +322,84 @@ const OWNER: State = { reader: "owner" };
 const MEMBER: State = { reader: "member" };
 
 const shots: readonly Shot[] = [
-    { id: "o17-computer", label: "Owner · first seen", state: OWNER, light: true },
-    {
-        id: "o17a-computer-connecting",
-        label: "Owner · where the app has no runner: command copied, waiting",
-        state: {
-            ...OWNER,
-            connect: "working",
-            computers: [waiting("this Mac", "Terminal", "mac")],
-        },
-        light: true,
-    },
-    {
-        id: "o18-computer-online",
-        label: "Owner · this Mac online",
-        state: { ...OWNER, connect: "connected", computers: [OLGA_MAC], done: true },
-    },
     {
         id: "a00-computer-app",
-        label: "Owner · the app runs this Mac · asking to use it",
-        state: { ...OWNER, app: { runsAs: "olga" } },
+        label: "Owner · the app runs this Mac · Use this Mac, Advanced under it",
+        state: { ...OWNER, app: {} },
         light: true,
     },
     {
-        id: "a01-computer-app-downloading",
+        id: "a01-computer-app-connecting",
+        label: "Owner · Use this Mac pressed · the spinner on the button",
+        state: { ...OWNER, app: { progress: { kind: "working", label: "Connecting" } } },
         light: true,
-        label: "Owner · Use this Mac pressed · downloading the runner",
-        state: {
-            ...OWNER,
-            app: { runsAs: "olga", progress: { kind: "working", label: "Downloading 42%" } },
-        },
     },
     {
-        id: "a02-computer-app-connecting",
-        label: "Owner · Use this Mac pressed · connecting to Acme",
-        state: {
-            ...OWNER,
-            app: { runsAs: "olga", progress: { kind: "working", label: "Connecting" } },
-        },
+        id: "a02-computer-app-connected",
+        label: "Owner · connected, moving on by itself",
+        state: { ...OWNER, done: true, app: { progress: { kind: "connected" } } },
     },
     {
-        id: "a03-computer-app-connected",
-        light: true,
-        label: "Owner · this Mac connected, Continue",
-        state: { ...OWNER, done: true, app: { runsAs: "olga", progress: { kind: "connected" } } },
-    },
-    {
-        id: "a04-computer-app-stopped",
-        label: "Owner · the runner couldn't be set up, with why, and Use this Mac again",
+        id: "a03-computer-app-stopped",
+        label: "Owner · it couldn't be set up: why, under Advanced, and Try again",
         state: {
             ...OWNER,
             app: {
-                runsAs: "olga",
                 progress: { kind: "failed", reason: "Happy couldn't reach get.happy.engineering." },
             },
         },
     },
     {
-        id: "a05-computer-app-removed",
-        label: "Owner · the server removed this Mac",
+        id: "a04-computer-app-advanced",
+        label: "Owner · Advanced: connect another machine with the command, and back to this Mac",
+        state: { ...OWNER, app: { remote: true } },
+        light: true,
+    },
+    {
+        id: "a05-computer-app-advanced-joined",
+        label: "Owner · Advanced: a machine joined, one joining",
+        state: { ...OWNER, app: { remote: true }, computers: [OLGA_MAC, JOINING], done: true },
+    },
+    {
+        id: "a06-computer-app-linux",
+        label: "Owner · the app runs this Linux machine",
+        state: { ...OWNER, hostOs: "linux", app: {} },
+    },
+    {
+        id: "a07-computer-app-member",
+        label: "Member · the app runs this Mac",
+        state: { ...MEMBER, app: {} },
+    },
+    {
+        id: "o17-computer",
+        label: "Owner · where the app has no runner: the command, while it is made",
+        state: { ...OWNER, command: { kind: "minting" } },
+    },
+    {
+        id: "o18-computer-online",
+        label: "Owner · where the app has no runner: a machine joined",
+        state: { ...OWNER, computers: [BUILD], done: true },
+    },
+    {
+        id: "o19-computer-refused",
+        label: "Owner · the command refused",
         state: {
             ...OWNER,
-            app: {
-                runsAs: "olga",
-                progress: {
-                    kind: "failed",
-                    reason: "This server removed this computer. Try again to add it back.",
-                },
+            command: {
+                kind: "failed",
+                error: "You can't add computers on Acme. Ask an owner to give you access.",
             },
         },
     },
     {
-        id: "a06-computer-app-remote",
-        light: true,
-        label: "Owner · Start with a remote server instead: the remote setup, and back to this Mac",
-        state: { ...OWNER, app: { remote: true } },
-    },
-    {
-        id: "a07-computer-app-linux",
-        label: "Owner · the app runs this Linux machine",
-        state: { ...OWNER, hostOs: "linux", app: { runsAs: "olga" } },
-    },
-    {
-        id: "a08-computer-app-member",
-        label: "Member · the app runs this Mac, optional",
-        state: { ...MEMBER, app: { runsAs: "sam" } },
-    },
-    {
-        id: "a09-computer-app-explainer",
-        label: "Owner · How is this secured?, from the remote setup",
-        state: { ...OWNER, dialog: "explainer", app: { remote: true } },
-    },
-    {
-        id: "o18a-computer-failed",
-        label: "Owner · the command expired",
-        state: { ...OWNER, connect: "failed", computers: [FAILED] },
-    },
-    {
-        id: "o19-computer-two",
-        label: "Owner · two computers",
-        state: { ...OWNER, connect: "connected", computers: [OLGA_MAC, BUILD], done: true },
-    },
-    {
-        id: "o19a-computer-four",
-        label: "Owner · four computers, one still joining, at rest",
-        state: {
-            ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC, BUILD, STUDIO, GPU],
-            done: true,
-        },
-    },
-    {
-        id: "o19e-computer-four-end",
-        label: "Owner · four computers, scrolled to the end",
-        state: {
-            ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC, BUILD, STUDIO, GPU],
-            done: true,
-            end: true,
-        },
-    },
-    {
-        id: "o19b-computer-dialog",
-        label: "Owner · Add server or sandbox",
-        state: { ...OWNER, dialog: "add" },
-        light: true,
-    },
-    {
-        id: "o19c-computer-explainer",
-        label: "Owner · How is this secured?",
-        state: { ...OWNER, dialog: "explainer" },
-    },
-    {
-        id: "o19d-computer-windows",
-        label: "Owner · on Windows",
-        state: { ...OWNER, hostOs: "windows" },
-    },
-    {
-        id: "x01-computer-enrolling",
-        label: "Not in the mockups · this Mac's computer joined and is connecting",
-        state: { ...OWNER, connect: "working", computers: [ENROLLING] },
-    },
-    {
-        id: "x02-computer-offline-windows",
-        label: "Not in the mockups · a computer offline, and a Windows PC that joined",
-        state: { ...OWNER, computers: [OFFLINE, WINDOWS_PC] },
-    },
-    {
-        id: "x03-computer-linux",
-        label: "Not in the mockups · on Linux, Connect pressed",
-        state: {
-            ...OWNER,
-            hostOs: "linux",
-            connect: "working",
-            computers: [waiting("this machine", "a terminal", "linux")],
-        },
-    },
-    {
-        id: "x04-computer-dialog-minting",
-        label: "Not in the mockups · Add server or sandbox while its command is made",
-        state: { ...OWNER, dialog: "add", command: "minting" },
-    },
-    {
-        id: "x05-computer-dialog-refused",
-        label: "Not in the mockups · Add server or sandbox, the command refused",
-        state: { ...OWNER, dialog: "add", command: "failed" },
-    },
-    { id: "m04-next-computer-optional", label: "Member · optional", state: MEMBER, light: true },
-    {
-        id: "m05-next-computer-optional-shared",
-        // Kirill: a shared team computer completes the step too, so the gate is
-        // done and Continue is live, though the person may still add their own.
-        label: "Member · optional, the team has a shared computer",
-        state: { ...MEMBER, shared: true, done: true },
-    },
-    {
-        id: "m06-next-computer-installing",
-        label: "Member · Connect this Mac pressed",
-        state: {
-            ...MEMBER,
-            connect: "working",
-            computers: [waiting("this Mac", "Terminal", "mac")],
-        },
-    },
-    {
-        id: "m07-next-computer-connected",
-        label: "Member · this Mac online",
-        state: { ...MEMBER, connect: "connected", computers: [SAM_MAC], done: true },
-    },
-    {
-        id: "m08-next-computer-explainer",
-        label: "Member · How is this secured?",
-        state: { ...MEMBER, dialog: "explainer" },
-    },
-    {
-        id: "m09-next-computer-add",
-        label: "Member · Add server or sandbox",
-        state: { ...MEMBER, dialog: "add" },
-    },
-    {
         id: "m10-next-computer-required",
-        label: "Member · required",
+        label: "Member · required, where the app has no runner",
         state: { ...MEMBER, required: true },
     },
     {
-        id: "m11-next-windows-optional",
-        label: "Member · on Windows, optional",
-        state: { ...MEMBER, hostOs: "windows" },
-        chrome: "windows",
-    },
-    {
-        id: "m12-next-windows-required",
-        label: "Member · on Windows, required",
-        state: { ...MEMBER, hostOs: "windows", required: true },
-        chrome: "windows",
+        id: "m05-next-computer-optional-shared",
+        label: "Member · optional, the team has a shared computer",
+        state: { ...MEMBER, shared: true, done: true },
     },
     {
         id: "m17-next-left-required",
@@ -776,11 +558,6 @@ const MANUAL_ROWS = [
 /** The computer step as the app draws it, on the journey's bar. */
 function journeyComputer(progress: CloudOnboardingComputerProgress) {
     return {
-        action:
-            progress.kind === "connected"
-                ? { label: "Continue", onSelect: noop }
-                : { label: "Use this Mac", busy: progress.kind === "working", onSelect: noop },
-        skip: { onSelect: noop },
         view: {
             kind: "computer",
             reader: "owner",
@@ -788,10 +565,9 @@ function journeyComputer(progress: CloudOnboardingComputerProgress) {
             shared: false,
             hostOs: "mac",
             setup: "app",
-            runsAs: "olga",
             progress,
-            connect: { kind: "idle" },
             computers: [],
+            onUse: noop,
             onRemote: noop,
         },
     } as const;
@@ -867,7 +643,7 @@ const journeyShots: readonly Shot[] = [
     },
     {
         id: "j04-journey-computer-connected",
-        label: "Journey · Computer, this Mac connected",
+        label: "Journey · Computer, connected: moving on by itself",
         light: true,
         render: (mode) => (
             <Journey

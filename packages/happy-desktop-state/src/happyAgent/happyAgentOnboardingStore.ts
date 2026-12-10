@@ -493,7 +493,25 @@ export function happyAgentOnboardingStoreCreate(
             ...(pluginDialog && !connected ? { pluginDialog } : {}),
         };
         for (const listener of listeners) listener();
-        computer.gateUpdate(flow?.gates.find((gate) => gate.kind === "computer"));
+        computer.gateUpdate(
+            flow?.gates.find((gate) => gate.kind === "computer"),
+            flow?.current?.kind === "computer",
+        );
+        // "Use this Mac" was pressed and the server now counts it: the step moves on.
+        if (
+            gate?.kind === "computer" &&
+            gate.status === "done" &&
+            !gate.blocking &&
+            !flow?.finishing &&
+            gatePending === undefined &&
+            computer.usedTake()
+        ) {
+            const gateId = gate.id;
+            queueMicrotask(() => {
+                if (snapshot.flow?.current?.id !== gateId || gatePending !== undefined) return;
+                gateRun(gateId, (signal) => gateLeaveOrSkip(gateId, signal));
+            });
+        }
         // The AI step opens on what this computer has: the look starts as it does.
         if (gate?.kind === "inference") options.thisComputer?.()?.discovery.searchEnsure();
     };
