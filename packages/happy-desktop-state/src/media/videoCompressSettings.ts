@@ -23,13 +23,14 @@ export const videoCompressSettings = {
     /** The highest frame rate kept; a faster video is brought down to it. */
     maxFrameRate: 30,
     /**
-     * Tried in order, each first on hardware and then on any encoder. HEVC is
-     * the smallest for its quality, H.264 plays everywhere, and VP9 is what a
-     * browser without either still encodes.
+     * Tried in order, each first on hardware and then on any encoder. H.264
+     * comes first because it plays everywhere the file is sent; HEVC is
+     * smaller for its quality but not every player decodes it, and VP9 is
+     * what a browser without either still encodes.
      */
     codecs: [
-        { codec: "hevc", container: "mp4", bitrate1080p: 2_500_000 },
         { codec: "avc", container: "mp4", bitrate1080p: 4_000_000 },
+        { codec: "hevc", container: "mp4", bitrate1080p: 2_500_000 },
         { codec: "vp9", container: "webm", bitrate1080p: 3_000_000 },
     ] satisfies readonly VideoCompressCodec[] as readonly VideoCompressCodec[],
     /** The lowest video bitrate any frame size is given, however small. */
