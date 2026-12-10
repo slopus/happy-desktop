@@ -21,6 +21,7 @@ import {
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerConnect,
     type CloudOnboardingComputerOs,
+    type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerRow,
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
@@ -30,7 +31,11 @@ import {
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
-import { appInferenceDiscoveryProps } from "./appThisComputer";
+import {
+    appInferenceDiscoveryChosen,
+    appInferenceDiscoveryEmpty,
+    appInferenceDiscoveryProps,
+} from "./appThisComputer";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
@@ -77,9 +82,9 @@ const SERVER_STEP = { id: "server", label: "Create your server", group: SERVER_G
  */
 const SERVER_STEPS_EXPECTED: readonly HappyAgentOnboardingGate["kind"][] = [
     "profile",
+    "computer",
     "inference",
     "plugins",
-    "computer",
     "teammates",
     "mobileApp",
 ];
@@ -243,83 +248,39 @@ function computerStep(
     }
 }
 
-/**
- * The list and the first button where the app runs this computer itself:
- * this machine's row says how far setup got, and once the server lists it,
- * it is the server's row in the same place, at the end of the list.
- */
-function thisComputerStep(
-    gate: ComputerGate,
+/** How far "Use this Mac" got, where the app runs this computer itself. */
+function thisComputerProgress(
     local: HappyAgentThisComputerSnapshot,
-    os: CloudOnboardingComputerOs,
-): {
-    readonly connect: CloudOnboardingComputerConnect;
-    readonly computers: readonly CloudOnboardingComputerRow[];
-} {
+): CloudOnboardingComputerProgress {
     const { state } = local;
-    const computerId =
-        state.kind === "connecting" || state.kind === "connected" || state.kind === "revoked"
-            ? state.computerId
-            : undefined;
-    const listed = gate.computers.find((entry) => entry.id === computerId);
-    const rows = gate.computers.filter((entry) => entry !== listed).map(computerRow);
-    const working = (note: string) => ({
-        connect: { kind: "working" } as const,
-        computers: [
-            ...rows,
-            {
-                id: "this",
-                name: THIS_COMPUTER_ROW[os],
-                os,
-                state: { kind: "joining" } as const,
-                note,
-            },
-        ],
-    });
-    const failed = (reason: string, note?: string) => ({
-        connect: { kind: "failed" } as const,
-        computers: [
-            ...rows,
-            {
-                id: "this",
-                name: THIS_COMPUTER_ROW[os],
-                os,
-                state: { kind: "failed", reason } as const,
-                ...(note ? { note } : {}),
-            },
-        ],
-    });
     switch (state.kind) {
         case "none":
-            if (local.pending) return working("Preparing");
-            if (local.error) return failed("Setup failed", local.error);
-            return { connect: { kind: "idle" }, computers: rows };
+            if (local.pending) return { kind: "working", label: "Preparing" };
+            if (local.error) return { kind: "failed", reason: local.error };
+            return { kind: "idle" };
         case "installing":
-            return working(
-                state.progress === null
-                    ? "Downloading"
-                    : `Downloading ${String(Math.round(state.progress * 100))}%`,
-            );
-        case "starting":
-            return working("Starting");
-        case "joining":
-            return working("Joining");
-        case "connecting":
-        case "connected": {
-            if (!listed) return working("Connecting");
-            const row = computerRow(listed);
             return {
-                connect: { kind: row.state.kind === "online" ? "connected" : "working" },
-                computers: [
-                    ...rows,
-                    row.state.kind === "online" ? row : { ...row, note: "Connecting" },
-                ],
+                kind: "working",
+                label:
+                    state.progress === null
+                        ? "Downloading"
+                        : `Downloading ${String(Math.round(state.progress * 100))}%`,
             };
-        }
+        case "starting":
+            return { kind: "working", label: "Starting" };
+        case "joining":
+            return { kind: "working", label: "Joining" };
+        case "connecting":
+            return { kind: "working", label: "Connecting" };
+        case "connected":
+            return { kind: "connected" };
         case "revoked":
-            return failed("Removed from this server", "Set it up again to use it.");
+            return {
+                kind: "failed",
+                reason: "This server removed this computer. Try again to add it back.",
+            };
         case "failed":
-            return failed("Setup stopped", state.error);
+            return { kind: "failed", reason: state.error };
     }
 }
 
@@ -405,7 +366,9 @@ export function AppCloudOnboarding(props: {
         paymentsStore?.get ?? noSnapshot,
         paymentsStore?.get ?? noSnapshot,
     );
-    const computerStore = gate.kind === "computer" ? props.store.computer : undefined;
+    // The AI step imports from this computer, as the computer step left it.
+    const computerStore =
+        gate.kind === "computer" || gate.kind === "inference" ? props.store.computer : undefined;
     const computer = useSyncExternalStore(
         computerStore?.subscribe ?? noopSubscribe,
         computerStore?.get ?? noSnapshot,
@@ -456,7 +419,7 @@ export function AppCloudOnboarding(props: {
             : undefined;
     const screen = ((): Pick<
         CloudOnboardingScreenProps,
-        "view" | "action" | "skip" | "footnote"
+        "view" | "action" | "skip" | "footnote" | "alternative"
     > => {
         if (flow.stance && flow.stance !== "act")
             return {
@@ -532,7 +495,70 @@ export function AppCloudOnboarding(props: {
                     footnote: "Add your name to continue.",
                 };
             }
-            case "inference":
+            case "inference": {
+                const here = THIS_COMPUTER[hostOs()];
+                const local = computer ?? store.computer.get();
+                const found =
+                    thisComputer && discoveryStore && discovery && !local.remote
+                        ? appInferenceDiscoveryProps(thisComputer, discovery, discoveryStore, here)
+                        : undefined;
+                const empty = discovery ? appInferenceDiscoveryEmpty(discovery) : false;
+                // What was found, to import from, until the reader sets AI up
+                // by hand or there turns out to be nothing to import.
+                if (
+                    discoveryStore &&
+                    discovery &&
+                    found &&
+                    !discovery.manual &&
+                    !empty &&
+                    found.status !== "failed"
+                ) {
+                    const chosen = appInferenceDiscoveryChosen(discovery);
+                    const imported = discovery.mode === "import" && found.status === "done";
+                    return {
+                        view: {
+                            kind: "inference",
+                            rows: [],
+                            found,
+                            here,
+                            ...((gateError ?? discovery.error)
+                                ? { error: gateError ?? discovery.error }
+                                : {}),
+                        },
+                        action: imported
+                            ? proceed
+                            : {
+                                  label: chosen > 0 ? `Import ${String(chosen)}` : "Import",
+                                  busy: found.status === "importing",
+                                  disabled: found.status !== "ready" || chosen === 0,
+                                  onSelect: discoveryStore.importStart,
+                              },
+                        alternative: {
+                            label: "Set up manually",
+                            disabled: found.status === "importing",
+                            onSelect: () => discoveryStore.manualUpdate(true),
+                        },
+                    };
+                }
+                const manualNote = !found
+                    ? undefined
+                    : found.status === "failed"
+                      ? (found.error ?? `Looking on ${here} didn’t work.`)
+                      : empty
+                        ? `Nothing to import was found on ${here}.`
+                        : undefined;
+                // Back to what was found, for a reader who chose to set it up by hand.
+                const back =
+                    discoveryStore &&
+                    found &&
+                    discovery?.manual &&
+                    !empty &&
+                    found.status !== "failed"
+                        ? {
+                              label: "Import from " + here,
+                              onSelect: () => discoveryStore.manualUpdate(false),
+                          }
+                        : undefined;
                 return {
                     view: {
                         kind: "inference",
@@ -553,16 +579,18 @@ export function AppCloudOnboarding(props: {
                                         : undefined,
                             },
                         ),
+                        ...(manualNote ? { manualNote } : {}),
                         ...((gateError ?? providers?.error?.message)
                             ? { error: gateError ?? providers?.error?.message }
                             : {}),
                     },
                     action: proceed,
-                    ...(skip ? { skip } : {}),
+                    ...(back ? { alternative: back } : skip ? { skip } : {}),
                     ...(!done && gate.requirement === "required"
                         ? { footnote: "Connect one to continue." }
                         : {}),
                 };
+            }
             case "plugins":
                 return {
                     view: {
@@ -582,27 +610,36 @@ export function AppCloudOnboarding(props: {
                 // A server that does not say who the reader is reads as a member.
                 const reader = gate.owner === true ? "owner" : "member";
                 const owner = flow.owners[0] ?? "an owner";
-                const app =
-                    thisComputerStore && thisComputer && discoveryStore && discovery
-                        ? {
-                              setup: "app" as const,
-                              ...thisComputerStep(gate, thisComputer, os),
-                              consent: {
-                                  checked: discovery.consent,
-                                  disabled: thisComputer.pending || discovery.consentUpdating,
-                                  onChange: discoveryStore.consentUpdate,
-                              },
-                              ...((discoveryProps) =>
-                                  discoveryProps ? { discovery: discoveryProps } : {})(
-                                  appInferenceDiscoveryProps(
-                                      thisComputer,
-                                      discovery,
-                                      discoveryStore,
-                                  ),
-                              ),
-                              onConnect: thisComputerStore.thisComputerConnect,
-                          }
-                        : undefined;
+                // Where the app runs this computer itself, the step asks to use
+                // it; the remote setup is the way around it.
+                if (thisComputerStore && thisComputer && !local.remote) {
+                    const progress = thisComputerProgress(thisComputer);
+                    return {
+                        view: {
+                            kind: "computer",
+                            reader,
+                            required: gate.requirement === "required",
+                            shared: gate.shared,
+                            hostOs: os,
+                            setup: "app",
+                            connect: { kind: "idle" },
+                            computers: [],
+                            ...(thisComputer.user ? { runsAs: thisComputer.user } : {}),
+                            progress,
+                            onRemote: () => store.computer.remoteUpdate(true),
+                        },
+                        action:
+                            progress.kind === "connected"
+                                ? proceed
+                                : {
+                                      label: `Use ${THIS_COMPUTER[os]}`,
+                                      busy: progress.kind === "working",
+                                      disabled: false,
+                                      onSelect: thisComputerStore.thisComputerConnect,
+                                  },
+                        ...(skip ? { skip } : {}),
+                    };
+                }
                 return {
                     view: {
                         kind: "computer",
@@ -610,10 +647,11 @@ export function AppCloudOnboarding(props: {
                         required: gate.requirement === "required",
                         shared: gate.shared,
                         hostOs: os,
-                        ...(app ?? {
-                            ...computerStep(gate, local, os),
-                            onConnect: () => store.computer.thisComputerConnect(copyTarget),
-                        }),
+                        ...computerStep(gate, local, os),
+                        onConnect: () => store.computer.thisComputerConnect(copyTarget),
+                        ...(thisComputerStore
+                            ? { onLocal: () => store.computer.remoteUpdate(false) }
+                            : {}),
                         onAdd: () => store.computer.dialogOpen("add"),
                         onExplain: () => store.computer.dialogOpen("explainer"),
                     },
@@ -841,7 +879,6 @@ export function AppCloudOnboarding(props: {
                     onClose={computerStore.dialogClose}
                     reader={gate.kind === "computer" && gate.owner === true ? "owner" : "member"}
                     serverName={props.serverLabel ?? "your server"}
-                    setup={thisComputerStore ? "app" : "command"}
                 />
             ) : null}
             {customStore && custom ? (

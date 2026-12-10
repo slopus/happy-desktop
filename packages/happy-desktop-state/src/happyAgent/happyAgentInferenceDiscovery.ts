@@ -8,21 +8,39 @@ import { happyAgentUserError } from "./happyAgentSupport.js";
 /** What a credential found on this computer is: how the server stores it. */
 export type HappyAgentInferenceDiscoveryKind = "api_key" | "oauth_token" | "oauth" | "aws_keys";
 
-/** What became of one credential the server found on this computer. */
+/** Who an imported credential is for: the whole team, or only the reader. */
+export type HappyAgentInferenceDiscoveryScope = "team" | "personal";
+
+/**
+ * What the server made of one credential found on this computer. A search
+ * keeps nothing; only an import does.
+ */
 export type HappyAgentInferenceDiscoveryResult =
-    /** Checked and kept as one of the reader's own connections. */
-    | { readonly kind: "configured" }
-    /** The reader already had it. */
-    | { readonly kind: "duplicate" }
     | { readonly kind: "checking" }
-    /**
-     * A subscription's sign-in, which only an explicit "use" takes over: the
-     * server then holds its only live sign-in, so the vendor's own tool on
-     * this computer signs out.
-     */
-    | { readonly kind: "available"; readonly reason: string }
+    /** Search: its vendor accepted it. */
+    | { readonly kind: "works" }
+    /** A subscription's sign-in, which a search does not check: checking would take it over. */
+    | { readonly kind: "available" }
+    /** The reader already keeps this secret. */
+    | { readonly kind: "duplicate" }
+    /** Import: kept as one of the reader's or the team's connections. */
+    | { readonly kind: "imported" }
     | { readonly kind: "failed"; readonly message: string }
     | { readonly kind: "unsupported"; readonly reason: string };
+
+/** Where on this computer a credential was found, as the server types it. */
+export type HappyAgentInferenceDiscoveryOrigin =
+    /** The login shell's environment. */
+    "shell_env" | "happy_agent" | "codex" | "claude_code" | "grok" | "aws";
+
+const ORIGINS: readonly HappyAgentInferenceDiscoveryOrigin[] = [
+    "shell_env",
+    "happy_agent",
+    "codex",
+    "claude_code",
+    "grok",
+    "aws",
+];
 
 /** One credential found on this computer. Never its secret. */
 export interface HappyAgentInferenceDiscoveryItem {
@@ -37,18 +55,31 @@ export interface HappyAgentInferenceDiscoveryItem {
     readonly label: string;
     /** The account it signs in as, when its vendor's files say. */
     readonly account: string | null;
-    /** Where it was found, such as `~/.codex/auth.json`. */
+    /** Where it was found, raw, such as `~/.codex/auth.json`: for a tooltip only, never as text. */
     readonly source: string;
+    /** Where it was found (`source.kind`); absent for a kind this app doesn't know. */
+    readonly origin?: HappyAgentInferenceDiscoveryOrigin;
+    /** A subscription's account email, where its files say. */
+    readonly email: string | null;
+    /** A long key's last four characters (an AWS access key ID's); never a sign-in's. */
+    readonly last4: string | null;
+    /** A subscription's plan, such as `max`, where its vendor's files say. */
+    readonly plan: string | null;
+    /**
+     * A subscription's sign-in (Claude Code, Codex): importing it takes it
+     * over, which signs that CLI out on this computer.
+     */
+    readonly signsOut: boolean;
     readonly result: HappyAgentInferenceDiscoveryResult;
 }
 
 /**
- * The server's search of this computer for AI sign-ins.
+ * The server's look at this computer.
  *
  * - `unknown`: not read yet, or no computer to read it for.
- * - `unavailable`: the server does not search computers.
- * - `none`: never searched, or the reader opted out.
- * - `waiting`: allowed, and waiting for this computer to come online.
+ * - `unavailable`: the server does not look at computers.
+ * - `none`: nothing asked yet.
+ * - `waiting`: asked, and waiting for this computer to connect.
  */
 export type HappyAgentInferenceDiscoveryStatus =
     | "unknown"
@@ -59,52 +90,67 @@ export type HappyAgentInferenceDiscoveryStatus =
     | "done"
     | "failed";
 
+/** For whom the reader may import, as the server says. */
+export interface HappyAgentInferenceDiscoveryScopes {
+    readonly team: boolean;
+    readonly personal: boolean;
+}
+
+/** The reader's choice for one found credential. */
+export interface HappyAgentInferenceDiscoveryPick {
+    readonly selected: boolean;
+    readonly scope: HappyAgentInferenceDiscoveryScope;
+}
+
 export interface HappyAgentInferenceDiscoverySnapshot {
     readonly status: HappyAgentInferenceDiscoveryStatus;
-    /**
-     * Whether the reader lets this server search this computer: their choice
-     * for setup before it joined, the server's word once read.
-     */
-    readonly consent: boolean;
-    /** A consent change was sent and the server has not answered yet. */
-    readonly consentUpdating: boolean;
-    /** Why the last consent change failed. */
-    readonly consentError?: string;
+    /** What the last run was: a search, which keeps nothing, or an import. */
+    readonly mode: "search" | "import" | null;
     readonly items: readonly HappyAgentInferenceDiscoveryItem[];
-    /** Sign-ins the reader asked to use, until the server answers. */
-    readonly adopting: ReadonlySet<string>;
-    /** A new search was asked for and the server has not answered yet. */
-    readonly starting: boolean;
-    /** Why the search, or the last request about it, failed. */
+    /**
+     * The reader's choices from the last search, by item ID: what works is
+     * chosen for the team until they change it; a sign-in that signs its CLI
+     * out is not chosen.
+     */
+    readonly picks: ReadonlyMap<string, HappyAgentInferenceDiscoveryPick>;
+    /** For whom the reader may import: the team's (`providers.manage`), their own (`providers.own`). */
+    readonly scopes: HappyAgentInferenceDiscoveryScopes;
+    /** Chosen items an import did not find on this computer again. */
+    readonly missing: readonly string[];
+    /** The reader chose to set AI up by hand instead. */
+    readonly manual: boolean;
+    /** A search or import that was asked for and the server has not answered yet. */
+    readonly sending: "search" | "import" | null;
+    /** Why the run, or the last request about it, failed. */
     readonly error?: string;
 }
 
 /**
- * The server's search of one computer of the reader's for AI sign-ins, what
- * it kept, and the reader's consent to it, which only the server holds. Read while a surface shows it, again on each
- * `computers.inference_discovery.updated` hint, and every few seconds while
- * the search goes on, for a server that sends no hint. A store per connection.
+ * The server's look at one computer of the reader's for AI sign-ins and
+ * keys, and the reader's choice of what to import. A search keeps nothing on
+ * the server; only an import does. Read while a surface shows it, again on
+ * each `computers.inference_discovery.updated` hint, and every few seconds
+ * while a run goes on. A store per connection.
  */
 export interface HappyAgentInferenceDiscoveryStore {
     get(): HappyAgentInferenceDiscoverySnapshot;
     subscribe(listener: () => void): () => void;
-    /**
-     * Allows or stops the search. Before this computer joined it is the
-     * choice setup gives the server once it knows this computer; after, the server is told.
-     */
-    consentUpdate(value: boolean): void;
-    /** Searches this computer again now; the request is the reader's consent. */
-    discoveryStart(): void;
-    /** Takes over a sign-in the search listed as available. */
-    itemAdopt(itemId: string): void;
+    /** Looks at this computer now. */
+    searchStart(): void;
+    /** Looks once for this computer, when nothing was looked for yet here. */
+    searchEnsure(): void;
+    itemSelectedUpdate(itemId: string, value: boolean): void;
+    itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
+    /** Imports what is chosen, each for whom it is chosen. */
+    importStart(): void;
+    /** Shows the manual setup in place of what was found, or goes back to it. */
+    manualUpdate(value: boolean): void;
 }
 
-/** The owner's side: which computer it reads, and change hints. */
+/** The owner's side: which computer it reads, and disposal. */
 export interface HappyAgentInferenceDiscoveryOwner extends HappyAgentInferenceDiscoveryStore {
     /** The computer this app runs as on the server, once it joined; `undefined` before. */
     computerUpdate(computerId: string | undefined): void;
-    /** The server said this computer's search changed: it is read again. */
-    discoveryChanged(): void;
     [Symbol.dispose](): void;
 }
 
@@ -130,12 +176,12 @@ function textOf(value: unknown): string {
 function resultRead(value: unknown): HappyAgentInferenceDiscoveryResult | undefined {
     const result = recordOf(value);
     switch (result?.kind) {
-        case "configured":
-        case "duplicate":
         case "checking":
-            return { kind: result.kind };
+        case "works":
         case "available":
-            return { kind: "available", reason: textOf(result.reason) };
+        case "duplicate":
+        case "imported":
+            return { kind: result.kind };
         case "failed":
             return {
                 kind: "failed",
@@ -164,26 +210,37 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
         kind,
         label: textOf(item.label),
         account: textOf(item.account) || null,
-        source: textOf(item.source),
+        source: textOf(recordOf(item.source)?.detail),
+        ...((origin) => (origin ? { origin } : {}))(
+            ORIGINS.find((entry) => entry === recordOf(item.source)?.kind),
+        ),
+        email: textOf(item.email) || null,
+        last4: textOf(item.last4) || null,
+        plan: textOf(item.plan) || null,
+        signsOut: item.signsOut === true,
         result,
     };
 }
 
-/** Why a look failed, by the server's `error.code`; any other code shows its message. */
+/** Why a run failed, by the server's `error.code`; any other code shows its message. */
 const RUN_FAILURES: ReadonlyMap<string, string> = new Map([
     [
         "forbidden",
-        "This server can only search your own computer, and your role must let you add AI connections.",
+        "Happy can only look on your own computer, and your role must let you add AI connections.",
     ],
-    ["unavailable", "This computer isn't connected, or Happy can't search it yet."],
+    ["unavailable", "This computer isn't connected, or Happy can't look on it yet."],
     ["interrupted", "The search was interrupted."],
+    ["offline", "This computer didn't connect in time."],
+    ["rate_limited", "Happy looked on this computer too often. Try again in a minute."],
 ]);
 
 /** `GET /v0/computers/{id}/inference-discovery`, as this store keeps it. */
 function discoveryRead(answer: unknown): {
     readonly status: Exclude<HappyAgentInferenceDiscoveryStatus, "unknown" | "unavailable">;
-    readonly consent: boolean;
+    readonly mode: "search" | "import" | null;
     readonly items: readonly HappyAgentInferenceDiscoveryItem[];
+    readonly scopes: HappyAgentInferenceDiscoveryScopes;
+    readonly missing: readonly string[];
     readonly error?: string;
 } {
     const body = recordOf(answer);
@@ -192,13 +249,30 @@ function discoveryRead(answer: unknown): {
     const error = RUN_FAILURES.get(textOf(failure?.code)) ?? textOf(failure?.message);
     return {
         status,
-        consent: body?.consent === true,
+        mode: body?.mode === "search" || body?.mode === "import" ? body.mode : null,
         items: (Array.isArray(body?.items) ? body.items : []).flatMap((entry) => {
             const item = itemRead(entry);
             return item ? [item] : [];
         }),
+        scopes: scopesRead(body),
+        missing: Array.isArray(body?.missing)
+            ? body.missing.filter((entry): entry is string => typeof entry === "string")
+            : [],
         ...(status === "failed" && error !== "" ? { error } : {}),
     };
+}
+
+/** For whom the server lets the reader import; both until it says. */
+function scopesRead(body: Record<string, unknown> | undefined): HappyAgentInferenceDiscoveryScopes {
+    const scopes = recordOf(body?.scopes);
+    return { team: scopes?.team !== false, personal: scopes?.personal !== false };
+}
+
+/** The body of an import: each chosen item, and for whom. */
+function importBody(
+    picks: readonly (readonly [string, HappyAgentInferenceDiscoveryScope])[],
+): unknown {
+    return { import: picks.map(([itemId, scope]) => ({ itemId, scope })) };
 }
 
 /** Keeps an unchanged item's object, so its row keeps its identity. */
@@ -218,6 +292,11 @@ function itemsReconcile(
             old.label === item.label &&
             old.account === item.account &&
             old.source === item.source &&
+            old.origin === item.origin &&
+            old.email === item.email &&
+            old.last4 === item.last4 &&
+            old.plan === item.plan &&
+            old.signsOut === item.signsOut &&
             JSON.stringify(old.result) === JSON.stringify(item.result);
         if (!same || previous[index] !== old) changed = true;
         return same ? old : item;
@@ -229,21 +308,102 @@ function isMissing(error: unknown): boolean {
     return error instanceof HappyCloudRequestRefusal && error.status === 404;
 }
 
-const NONE: ReadonlySet<string> = new Set();
+/** What a search item starts as: chosen when it works, for the team where the reader may. */
+function pickFresh(
+    item: HappyAgentInferenceDiscoveryItem,
+    scopes: HappyAgentInferenceDiscoveryScopes,
+): HappyAgentInferenceDiscoveryPick {
+    return {
+        selected: item.result.kind === "works",
+        scope: scopes.team || !scopes.personal ? "team" : "personal",
+    };
+}
+
+/** Where a credential was found, in the reader's words. */
+const ORIGIN_PHRASES: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
+    shell_env: "From your terminal setup",
+    happy_agent: "From Happy Agent",
+    codex: "From Codex",
+    claude_code: "From Claude Code",
+    grok: "From Grok",
+    aws: "From your AWS settings",
+};
+
+/** A key's or sign-in's name by its provider, as the reader knows it. */
+const KEY_NAMES: Readonly<Record<string, string>> = {
+    openai: "OpenAI API key",
+    anthropic: "Anthropic API key",
+    grok: "Grok API key",
+    xai: "Grok API key",
+    gemini: "Gemini API key",
+    bedrock: "Amazon Bedrock",
+};
+const SUBSCRIPTION_NAMES: Readonly<Record<string, string>> = {
+    "claude-code": "Claude subscription",
+    anthropic: "Claude subscription",
+    codex: "ChatGPT subscription",
+    openai: "ChatGPT subscription",
+};
+
+function planName(plan: string): string {
+    return plan.charAt(0).toUpperCase() + plan.slice(1);
+}
+
+/**
+ * One found credential as onboarding and Settings name it: a casual title,
+ * such as "Claude subscription (olga@acme.dev, Max)", and where it came from
+ * in plain words, such as "From your terminal setup · ends in 4f2a". Never a
+ * path, a variable name or a section; the raw `source` is for a tooltip.
+ */
+export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscoveryItem): {
+    readonly title: string;
+    readonly from: string;
+} {
+    const subscription = item.kind === "oauth" || item.kind === "oauth_token";
+    const name = subscription
+        ? (SUBSCRIPTION_NAMES[item.provider] ?? `${item.providerName} subscription`)
+        : item.kind === "aws_keys"
+          ? "Amazon Bedrock"
+          : (KEY_NAMES[item.provider] ?? `${item.providerName} API key`);
+    const about = subscription
+        ? [item.email, item.plan === null ? null : planName(item.plan)].filter(
+              (part): part is string => part !== null,
+          )
+        : [];
+    return {
+        title: about.length > 0 ? `${name} (${about.join(", ")})` : name,
+        from: [
+            item.origin ? ORIGIN_PHRASES[item.origin] : null,
+            item.last4 === null ? null : `ends in ${item.last4}`,
+        ]
+            .filter((part): part is string => part !== null)
+            .join(" · "),
+    };
+}
+
+/** Whether the reader may choose to import it. */
+export function happyAgentInferenceDiscoveryImportable(
+    item: HappyAgentInferenceDiscoveryItem,
+): boolean {
+    return item.result.kind === "works" || item.result.kind === "available";
+}
 
 export function happyAgentInferenceDiscoveryCreate(deps: {
     readonly request: HappyCloudRequest;
-    /** The connection's realtime hints, while a surface shows the search. */
+    /** The connection's realtime hints, while a surface shows the run. */
     readonly sync?: HappyAgentSync;
 }): HappyAgentInferenceDiscoveryOwner {
-    let snapshot: HappyAgentInferenceDiscoverySnapshot = {
+    const empty = (): HappyAgentInferenceDiscoverySnapshot => ({
         status: "unknown",
-        consent: true,
-        consentUpdating: false,
+        mode: null,
         items: [],
-        adopting: NONE,
-        starting: false,
-    };
+        picks: new Map(),
+        scopes: { team: true, personal: true },
+        missing: [],
+        manual: false,
+        sending: null,
+    });
+    let snapshot = empty();
     const listeners = new Set<() => void>();
     let computerId: string | undefined;
     let disposed = false;
@@ -252,6 +412,11 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     /** Counts reads, so an older answer never replaces a newer one. */
     let generation = 0;
     let follow: AbortController | undefined;
+    /** Items whose choice the reader changed, so a read never overrides it. */
+    let touched = new Set<string>();
+    /** A search was asked for this computer, here or by `searchEnsure` before it joined. */
+    let searched = false;
+    let searchWanted = false;
 
     const followStart = (): void => {
         const sync = deps.sync;
@@ -281,21 +446,15 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         snapshot = { ...snapshot, ...change };
         for (const listener of listeners) listener();
     };
-    /** Replaces the whole snapshot, the last error with it. */
-    const replace = (next: HappyAgentInferenceDiscoverySnapshot): void => {
-        snapshot = next;
-        for (const listener of listeners) listener();
-    };
     const path = (id: string): string =>
         `v0/computers/${encodeURIComponent(id)}/inference-discovery`;
 
-    /** Whether the search may still change by itself, so it is read again soon. */
+    /** Whether the run may still change by itself, so it is read again soon. */
     const moving = (): boolean =>
         snapshot.status === "unknown" ||
         snapshot.status === "waiting" ||
         snapshot.status === "running" ||
-        snapshot.items.some((item) => item.result.kind === "checking") ||
-        snapshot.adopting.size > 0;
+        snapshot.items.some((item) => item.result.kind === "checking");
 
     const pollSchedule = (): void => {
         clearTimeout(poll);
@@ -310,11 +469,36 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const answerApply = (answer: unknown): void => {
         const read = discoveryRead(answer);
         const { error: _previous, ...rest } = snapshot;
+        const items = itemsReconcile(snapshot.items, read.items);
+        // An import's items are only what was chosen: the search's choices stand.
+        let picks = snapshot.picks;
+        if (read.mode === "search") {
+            const next = new Map<string, HappyAgentInferenceDiscoveryPick>();
+            for (const item of items) {
+                const kept = picks.get(item.id);
+                const fresh = pickFresh(item, read.scopes);
+                next.set(
+                    item.id,
+                    kept && touched.has(item.id) && read.scopes[kept.scope]
+                        ? kept
+                        : kept && touched.has(item.id)
+                          ? { ...kept, scope: fresh.scope }
+                          : fresh,
+                );
+            }
+            picks = next;
+        }
         snapshot = {
             ...rest,
             status: read.status,
-            consent: read.consent,
-            items: itemsReconcile(snapshot.items, read.items),
+            mode: read.mode,
+            items:
+                read.mode === "import" && snapshot.mode === "search" && read.items.length === 0
+                    ? snapshot.items
+                    : items,
+            picks,
+            scopes: read.scopes,
+            missing: read.missing,
             ...(read.error ? { error: read.error } : {}),
         };
         for (const listener of listeners) listener();
@@ -342,27 +526,38 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         );
     };
 
-    const post = (body: unknown, done: () => void): void => {
+    const post = (sending: "search" | "import", body: unknown): void => {
         const id = computerId;
-        if (disposed || id === undefined) return;
+        if (disposed || id === undefined || snapshot.sending !== null) return;
         ++generation;
         reading?.abort();
+        const { error: _previous, ...rest } = snapshot;
+        snapshot = { ...rest, sending };
+        for (const listener of listeners) listener();
         deps.request("POST", path(id), body).then(
             (answer) => {
                 if (disposed || id !== computerId) return;
-                done();
+                snapshot = { ...snapshot, sending: null };
                 answerApply(answer);
                 pollSchedule();
             },
             (error: unknown) => {
                 if (disposed || id !== computerId) return;
-                done();
-                // One already going is the search the reader asked for.
+                snapshot = { ...snapshot, sending: null };
+                // One already going is read instead.
                 if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
                 else set({ error: happyAgentUserError(error).message });
                 pollSchedule();
             },
         );
+    };
+
+    const search = (): void => {
+        searched = true;
+        searchWanted = false;
+        touched = new Set();
+        set({ manual: false });
+        post("search", {});
     };
 
     return {
@@ -383,70 +578,42 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 }
             };
         },
-        consentUpdate(value) {
-            if (disposed || snapshot.consentUpdating || value === snapshot.consent) return;
-            const { consentError: _previous, ...rest } = snapshot;
-            const id = computerId;
-            if (id === undefined) {
-                replace({ ...rest, consent: value });
-                return;
-            }
-            replace({ ...rest, consent: value, consentUpdating: true });
-            ++generation;
-            reading?.abort();
-            const sent = value
-                ? deps.request("POST", path(id), {})
-                : deps.request("DELETE", path(id), undefined);
-            sent.then(
-                (answer) => {
-                    if (disposed || id !== computerId) return;
-                    snapshot = { ...snapshot, consentUpdating: false };
-                    if (recordOf(answer)?.status === undefined) read();
-                    else answerApply(answer);
-                    pollSchedule();
-                },
-                (error: unknown) => {
-                    if (disposed || id !== computerId) return;
-                    // One already going is the search the reader allowed.
-                    if (
-                        value &&
-                        error instanceof HappyCloudRequestRefusal &&
-                        error.status === 409
-                    ) {
-                        set({ consentUpdating: false });
-                        read();
-                        return;
-                    }
-                    set({
-                        consent: !value,
-                        consentUpdating: false,
-                        consentError: happyAgentUserError(error).message,
-                    });
-                    pollSchedule();
-                },
-            );
+        searchStart() {
+            if (disposed || computerId === undefined) return;
+            search();
         },
-        discoveryStart() {
-            if (disposed || computerId === undefined || snapshot.starting) return;
-            const { error: _previous, ...rest } = snapshot;
-            snapshot = { ...rest, starting: true };
-            for (const listener of listeners) listener();
-            post({}, () => {
-                snapshot = { ...snapshot, starting: false };
-            });
+        searchEnsure() {
+            if (disposed || searched) return;
+            if (computerId === undefined) searchWanted = true;
+            else search();
         },
-        itemAdopt(itemId) {
+        itemSelectedUpdate(itemId, value) {
+            const pick = snapshot.picks.get(itemId);
             const item = snapshot.items.find((entry) => entry.id === itemId);
-            if (disposed || item?.result.kind !== "available" || snapshot.adopting.has(itemId))
-                return;
-            const { error: _previous, ...rest } = snapshot;
-            snapshot = { ...rest, adopting: new Set([...snapshot.adopting, itemId]) };
-            for (const listener of listeners) listener();
-            post({ adopt: [itemId] }, () => {
-                const adopting = new Set(snapshot.adopting);
-                adopting.delete(itemId);
-                snapshot = { ...snapshot, adopting: adopting.size > 0 ? adopting : NONE };
+            if (!pick || !item || pick.selected === value) return;
+            if (!happyAgentInferenceDiscoveryImportable(item)) return;
+            touched.add(itemId);
+            set({ picks: new Map(snapshot.picks).set(itemId, { ...pick, selected: value }) });
+        },
+        itemScopeUpdate(itemId, value) {
+            const pick = snapshot.picks.get(itemId);
+            if (!pick || pick.scope === value || !snapshot.scopes[value]) return;
+            touched.add(itemId);
+            set({ picks: new Map(snapshot.picks).set(itemId, { ...pick, scope: value }) });
+        },
+        importStart() {
+            if (snapshot.mode !== "search" || snapshot.status !== "done") return;
+            const chosen = snapshot.items.flatMap((item) => {
+                const pick = snapshot.picks.get(item.id);
+                return pick?.selected && happyAgentInferenceDiscoveryImportable(item)
+                    ? [[item.id, pick.scope] as const]
+                    : [];
             });
+            if (chosen.length === 0) return;
+            post("import", importBody(chosen.slice(0, 32)));
+        },
+        manualUpdate(value) {
+            if (value !== snapshot.manual) set({ manual: value });
         },
         computerUpdate(next) {
             if (disposed || next === computerId) return;
@@ -455,19 +622,13 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             ++generation;
             clearTimeout(poll);
             poll = undefined;
-            // The consent setup sent stands until the server's is read.
-            replace({
-                status: "unknown",
-                consent: snapshot.consent,
-                consentUpdating: false,
-                items: [],
-                adopting: NONE,
-                starting: false,
-            });
-            if (listeners.size > 0) read();
-        },
-        discoveryChanged() {
-            if (listeners.size > 0) read();
+            touched = new Set();
+            const wanted = searchWanted;
+            searched = false;
+            snapshot = { ...empty(), manual: snapshot.manual };
+            for (const listener of listeners) listener();
+            if (next !== undefined && wanted) search();
+            else if (listeners.size > 0) read();
         },
         [Symbol.dispose]() {
             disposed = true;

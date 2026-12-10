@@ -42,6 +42,11 @@ export type HappyAgentOnboardingComputerDialog = "add" | "explainer";
 
 export interface HappyAgentOnboardingComputerSnapshot {
     readonly dialog?: HappyAgentOnboardingComputerDialog;
+    /**
+     * Where the shell runs this computer itself: the reader chose to start
+     * with a remote server instead, so the step offers a setup command.
+     */
+    readonly remote: boolean;
     readonly command: HappyAgentOnboardingComputerCommand;
     readonly thisComputer: HappyAgentOnboardingThisComputer;
 }
@@ -63,6 +68,8 @@ export interface HappyAgentOnboardingComputerStore {
     /** Opens a dialog; "add" mints the command its rows show. */
     dialogOpen(dialog: HappyAgentOnboardingComputerDialog): void;
     dialogClose(): void;
+    /** "Start with a remote server instead", or back to this computer. */
+    remoteUpdate(value: boolean): void;
     /** Copies the command to `target`, where the shell has no runner of its own. */
     thisComputerConnect(target: HappyAgentOnboardingComputerConnectTarget): void;
 }
@@ -100,6 +107,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
     let snapshot: HappyAgentOnboardingComputerSnapshot = {
         command: { step: "none" },
         thisComputer: { step: "idle" },
+        remote: false,
     };
     const listeners = new Set<() => void>();
     let disposed = false;
@@ -187,6 +195,9 @@ export function happyAgentOnboardingComputerCreate(deps: {
             set({ dialog });
             if (dialog === "add" && snapshot.command.step !== "minting")
                 void commandEnsure().catch(() => undefined);
+        },
+        remoteUpdate(value) {
+            if (!disposed && value !== snapshot.remote) set({ remote: value });
         },
         dialogClose() {
             if (disposed || !snapshot.dialog) return;

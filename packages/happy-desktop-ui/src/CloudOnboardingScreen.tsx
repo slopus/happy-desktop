@@ -9,6 +9,7 @@ import {
     CloudOnboardingToolsBody,
     type CloudOnboardingToolsBodyProps,
 } from "./CloudOnboardingTools";
+import { InferenceDiscoveryList, type InferenceDiscoveryListProps } from "./InferenceDiscoveryList";
 import { QRCode } from "./QRCode";
 import { ScrollArea } from "./Scrollbar";
 import { Spinner } from "./Spinner";
@@ -84,6 +85,15 @@ export type CloudOnboardingView =
           /** One row per provider, plans first. */
           readonly rows: readonly CloudOnboardingProviderRow[];
           readonly error?: string;
+          /**
+           * What Happy found on this computer, to import from in place of the
+           * provider rows; absent for setting AI up by hand.
+           */
+          readonly found?: InferenceDiscoveryListProps;
+          /** This computer, as the line about the look names it: "this Mac". */
+          readonly here?: string;
+          /** Over the provider rows: why the look offers nothing to import. */
+          readonly manualNote?: string;
       }
     | ({
           /** GitHub in the Code box, then every other tool by the job it does. */
@@ -166,6 +176,8 @@ export interface CloudOnboardingScreenProps {
     readonly skip?: Omit<SetupPageSecondaryAction, "label">;
     /** Why the action is not available yet, said quietly under it when there is no skip. */
     readonly footnote?: string;
+    /** Another way through the step, in skip's place, such as "Set up manually". */
+    readonly alternative?: SetupPageSecondaryAction;
     /** A message shown throughout the final handoff, independent of the gate's action. */
     readonly completionStatus?: string;
     readonly completionExit?: SetupPageSecondaryAction;
@@ -263,11 +275,28 @@ function page(
                 body: <ProfileSetupFields {...view} />,
             };
         case "inference":
+            if (view.found)
+                return {
+                    title: "Connect your AI",
+                    copy: `Happy checks ${view.here ?? "this computer"} for AI sign-ins and keys. Nothing is added until you import it.`,
+                    body: (
+                        <div
+                            className="happy-cloud-onboarding__found"
+                            data-happy-desktop-ui="cloud-onboarding-found"
+                        >
+                            <InferenceDiscoveryList {...view.found} />
+                            {view.error ? <Hint text={view.error} /> : null}
+                        </div>
+                    ),
+                };
             return {
                 title: "Connect your AI",
                 copy: "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
+                        {view.manualNote ? (
+                            <p className="happy-cloud-onboarding__manual-note">{view.manualNote}</p>
+                        ) : null}
                         <CloudOnboardingProviderRows rows={view.rows} />
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
@@ -291,6 +320,7 @@ function page(
                     required,
                     shared,
                     setup: view.setup ?? "command",
+                    hostOs: view.hostOs,
                 }),
                 body: <CloudOnboardingComputerBody {...body} serverName={server} />,
             };
@@ -687,7 +717,11 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     return (
         <SetupPage
             {...(props.action ? { action: props.action } : {})}
-            {...(props.skip ? { secondary: { ...props.skip, label: "Skip for now" } } : {})}
+            {...(props.alternative
+                ? { secondary: props.alternative }
+                : props.skip
+                  ? { secondary: { ...props.skip, label: "Skip for now" } }
+                  : {})}
             {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
             {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
             {...(props.completionExit ? { secondary: props.completionExit } : {})}

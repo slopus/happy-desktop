@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button";
-import { Checkbox } from "./Checkbox";
-import { InferenceDiscoveryList, type InferenceDiscoveryListProps } from "./InferenceDiscoveryList";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
@@ -19,6 +17,13 @@ import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
 
 /** The system the app runs on. A Windows computer joins but runs no work yet. */
 export type CloudOnboardingComputerOs = "mac" | "linux" | "windows";
+
+/** This computer, as a sentence names it. */
+const HERE: Readonly<Record<CloudOnboardingComputerOs, string>> = {
+    mac: "this Mac",
+    linux: "this computer",
+    windows: "this PC",
+};
 
 /** Who is setting up: an owner has nobody to ask; a member's server card says the team reads along. */
 export type CloudOnboardingComputerReader = "owner" | "member";
@@ -55,27 +60,32 @@ export type CloudOnboardingComputerConnect =
     | { readonly kind: "failed" };
 
 /**
- * How this computer joins: `app`, through the app's own runner, which also
- * finds the AI sign-ins on it; `command`, a setup command copied to a
- * terminal, where the app has no runner.
+ * How this computer joins: `app`, the app runs it once the reader agrees to
+ * it; `command`, a setup command copied to a terminal, for a remote server
+ * or where the app has no runner.
  */
 export type CloudOnboardingComputerSetup = "app" | "command";
 
-/** The reader's consent to the server looking for AI sign-ins on this computer. */
-export interface CloudOnboardingComputerConsent {
-    readonly checked: boolean;
-    readonly disabled?: boolean;
-    onChange(value: boolean): void;
-}
+/** Where the app's own runner stands, in the line under what using this computer means. */
+export type CloudOnboardingComputerProgress =
+    | { readonly kind: "idle" }
+    /** Setting up; `label` says which part, such as "Downloading 42%". */
+    | { readonly kind: "working"; readonly label: string }
+    | { readonly kind: "connected" }
+    | { readonly kind: "failed"; readonly reason: string };
 
 export interface CloudOnboardingComputerBodyProps {
     readonly reader: CloudOnboardingComputerReader;
     /** `command` when absent. */
     readonly setup?: CloudOnboardingComputerSetup;
-    /** With the app's runner: the line under the buttons that asks before looking. */
-    readonly consent?: CloudOnboardingComputerConsent;
-    /** With the app's runner: what the server found on this computer, under the computers. */
-    readonly discovery?: InferenceDiscoveryListProps;
+    /** With the app's runner: the account on this computer agents' commands run as. */
+    readonly runsAs?: string;
+    /** With the app's runner: where it stands, once the reader agreed. */
+    readonly progress?: CloudOnboardingComputerProgress;
+    /** With the app's runner: "Start with a remote server instead". */
+    onRemote?(): void;
+    /** In the remote setup, where the app has a runner: back to using this computer. */
+    onLocal?(): void;
     /** The server, as its rail tile names it. */
     readonly serverName: string;
     /** The system the app runs on. It names the first button. */
@@ -100,11 +110,12 @@ export function cloudOnboardingComputerCopy(props: {
     /** The team already has a shared computer the reader's agents may use. */
     readonly shared: boolean;
     readonly setup: CloudOnboardingComputerSetup;
+    readonly hostOs: CloudOnboardingComputerOs;
 }): { readonly title: string; readonly copy: string } {
     if (props.setup === "app")
         return {
-            title: "Set up this computer",
-            copy: "Your agents work here, with the AI you already signed in to.",
+            title: `Use ${HERE[props.hostOs]} for your agents?`,
+            copy: "They run commands here while Happy is open.",
         };
     const title = "Add a computer";
     if (props.shared && !props.required)
@@ -252,15 +263,10 @@ const OS_GLYPH: Readonly<Record<CloudOnboardingComputerRow["os"], IoniconName>> 
     other: "desktop-outline",
 };
 
-const CONNECT_THIS: Readonly<
-    Record<CloudOnboardingComputerSetup, Readonly<Record<CloudOnboardingComputerOs, string>>>
-> = {
-    command: {
-        mac: "Connect this Mac",
-        linux: "Connect this Linux machine",
-        windows: "Connect this PC",
-    },
-    app: { mac: "Set up this Mac", linux: "Set up this machine", windows: "Set up this PC" },
+const CONNECT_THIS: Readonly<Record<CloudOnboardingComputerOs, string>> = {
+    mac: "Connect this Mac",
+    linux: "Connect this Linux machine",
+    windows: "Connect this PC",
 };
 
 const THIS_CONNECTED: Readonly<Record<CloudOnboardingComputerOs, string>> = {
@@ -277,7 +283,6 @@ function runsWork(os: CloudOnboardingComputerOs): boolean {
 /** The first button's one box, which never changes size or place. */
 function ConnectThis(props: {
     readonly os: CloudOnboardingComputerOs;
-    readonly setup: CloudOnboardingComputerSetup;
     readonly connect: CloudOnboardingComputerConnect;
     readonly onConnect: (() => void) | undefined;
 }) {
@@ -302,7 +307,7 @@ function ConnectThis(props: {
             size="medium"
             width={232}
         >
-            {props.connect.kind === "failed" ? "Try again" : CONNECT_THIS[props.setup][props.os]}
+            {props.connect.kind === "failed" ? "Try again" : CONNECT_THIS[props.os]}
         </Button>
     );
 }
@@ -366,24 +371,20 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
  */
 export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyProps) {
     const setup = props.setup ?? "command";
+    if (setup === "app") return <ThisComputerAsk {...props} />;
     return (
         <div
             className="happy-computer-step"
             data-happy-desktop-ui="cloud-onboarding-computer-step"
             data-setup={setup}
         >
-            {/* With the app's runner the list holds what was found here too, so the
-                diagram lives only in "How is this secured?". */}
-            {setup === "command" ? (
-                <Diagram reader={props.reader} serverName={props.serverName} surface="page" />
-            ) : null}
+            <Diagram reader={props.reader} serverName={props.serverName} surface="page" />
             <div className="happy-computer-step__actions">
                 <div className="happy-computer-step__pair">
                     <ConnectThis
                         connect={props.connect}
                         onConnect={props.onConnect}
                         os={props.hostOs}
-                        setup={setup}
                     />
                     <Button
                         icon="plus"
@@ -395,16 +396,6 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                         Add server or sandbox
                     </Button>
                 </div>
-                {props.consent ? (
-                    <span className="happy-computer-step__consent">
-                        <Checkbox
-                            checked={props.consent.checked}
-                            disabled={props.consent.disabled}
-                            label="Also find AI sign-ins on this computer and add them to my account"
-                            onChange={props.consent.onChange}
-                        />
-                    </span>
-                ) : null}
                 <Button icon="shield" onClick={props.onExplain} size="small" variant="ghost">
                     How is this secured?
                 </Button>
@@ -421,12 +412,84 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                         Windows can’t run agents’ work yet. Add a server instead.
                     </p>
                 )}
-                {props.discovery ? (
-                    <div className="happy-computer-step__found">
-                        <InferenceDiscoveryList {...props.discovery} />
-                    </div>
-                ) : null}
             </div>
+            {props.onLocal ? (
+                <span className="happy-computer-step__aside">
+                    <Button onClick={props.onLocal} size="small" variant="ghost">
+                        Use {HERE[props.hostOs]} instead
+                    </Button>
+                </span>
+            ) : null}
+        </div>
+    );
+}
+
+/** Said where the step lets a computer wait: more can join once the server is ready. */
+const LATER =
+    "You can add more computers and sandboxes in Settings › Compute once your server is ready.";
+
+/**
+ * The app runs this computer itself, once the reader agrees: what that means,
+ * where setting it up stands, and the way to a remote server instead. The
+ * page's own button agrees. Every line has its room from the start.
+ */
+function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
+    const user = props.runsAs;
+    const progress = props.progress ?? { kind: "idle" };
+    return (
+        <div
+            className="happy-computer-step"
+            data-happy-desktop-ui="cloud-onboarding-computer-step"
+            data-setup="app"
+        >
+            <ul className="happy-computer-step__terms">
+                <li className="happy-computer-step__term">
+                    <span aria-hidden className="happy-computer-step__term-icon">
+                        <Ionicon name="person-circle-outline" size={16} />
+                    </span>
+                    <span>
+                        Commands run as{" "}
+                        {user ? <code className="happy-computer-step__user">{user}</code> : "you"}{" "}
+                        on {HERE[props.hostOs]}.
+                    </span>
+                </li>
+                <li className="happy-computer-step__term">
+                    <span aria-hidden className="happy-computer-step__term-icon">
+                        <Ionicon name="folder-open-outline" size={16} />
+                    </span>
+                    <span>They can read and change {user ? `${user}’s` : "your"} files.</span>
+                </li>
+                <li className="happy-computer-step__term">
+                    <span aria-hidden className="happy-computer-step__term-icon">
+                        <Ionicon name="lock-closed-outline" size={16} />
+                    </span>
+                    <span>Only your own agents use it, never your team’s.</span>
+                </li>
+            </ul>
+            <p className="happy-computer-step__progress" data-state={progress.kind} role="status">
+                {progress.kind === "working" ? (
+                    <>
+                        <Spinner size={14} tone="muted" />
+                        {progress.label}
+                    </>
+                ) : progress.kind === "connected" ? (
+                    <>
+                        <Icon name="check" size={14} />
+                        Connected
+                    </>
+                ) : progress.kind === "failed" ? (
+                    <>
+                        <Icon name="alert" size={14} />
+                        {progress.reason}
+                    </>
+                ) : null}
+            </p>
+            <span className="happy-computer-step__aside">
+                <Button onClick={props.onRemote} size="small" variant="ghost">
+                    Start with a remote server instead
+                </Button>
+                <span className="happy-computer-step__later">{LATER}</span>
+            </span>
         </div>
     );
 }
@@ -552,31 +615,13 @@ type FactIcon = IoniconName;
 function facts(
     reader: CloudOnboardingComputerReader,
     server: string,
-    setup: CloudOnboardingComputerSetup,
 ): readonly { readonly icon: FactIcon; readonly lead: string; readonly text: string }[] {
-    const runs =
-        setup === "app"
-            ? ({
-                  icon: "download-outline",
-                  lead: "Runs inside Happy:",
-                  text: "a signed runner, as you, while Happy is open. Nothing is installed and no admin password is needed.",
-              } as const)
-            : ({
-                  icon: "download-outline",
-                  lead: "Installs",
-                  text: "a signed runner in your user account. No admin password is needed. It starts when you log in.",
-              } as const);
     const all = [
-        runs,
-        ...(setup === "app"
-            ? ([
-                  {
-                      icon: "sparkles-outline",
-                      lead: "AI sign-ins, if you allow it:",
-                      text: `${server} looks for Claude Code, Codex and API keys here and adds the working ones to your account, for you only. A subscription is used only when you choose it.`,
-                  },
-              ] as const)
-            : []),
+        {
+            icon: "download-outline",
+            lead: "Installs",
+            text: "a signed runner in your user account. No admin password is needed. It starts when you log in.",
+        },
         {
             icon: "terminal-outline",
             lead: "Agents can",
@@ -600,10 +645,7 @@ function facts(
         {
             icon: "person-outline",
             lead: "Only yours.",
-            text:
-                setup === "app"
-                    ? "Only your agents can use it."
-                    : "Only your agents can use it, and you approve each one.",
+            text: "Only your agents can use it, and you approve each one.",
         },
         {
             icon: "trash-outline",
@@ -637,25 +679,17 @@ const EXPLAINER_HEIGHT: Readonly<Record<CloudOnboardingComputerReader, number>> 
     member: 507,
 };
 
-/** The app's runner adds the AI sign-ins fact: two lines and the gap above them. */
-const EXPLAINER_APP_EXTRA = 44;
-
 /** "How is this secured?": the page's diagram, one to one without the buttons, and the plain statements under it. */
 export function CloudOnboardingComputerExplainerDialog(props: {
     readonly reader: CloudOnboardingComputerReader;
     readonly serverName: string;
-    /** `command` when absent. */
-    readonly setup?: CloudOnboardingComputerSetup;
     onClose(): void;
 }) {
-    const setup = props.setup ?? "command";
     return (
         <ModalOverlay className="happy-computer-step-overlay" onDismiss={props.onClose}>
             <Modal
-                anchorHeight={
-                    EXPLAINER_HEIGHT[props.reader] + (setup === "app" ? EXPLAINER_APP_EXTRA : 0)
-                }
-                className={`happy-computer-step-dialog happy-computer-step-dialog--explainer happy-computer-step-dialog--${props.reader}${setup === "app" ? " happy-computer-step-dialog--app" : ""}`}
+                anchorHeight={EXPLAINER_HEIGHT[props.reader]}
+                className={`happy-computer-step-dialog happy-computer-step-dialog--explainer happy-computer-step-dialog--${props.reader}`}
                 frame="anchored"
                 leading={<Chip glyph="shield-checkmark-outline" />}
                 onClose={props.onClose}
@@ -665,7 +699,7 @@ export function CloudOnboardingComputerExplainerDialog(props: {
                 <div className="happy-computer-step__explainer">
                     <Diagram reader={props.reader} serverName={props.serverName} surface="dialog" />
                     <ul className="happy-computer-step__facts">
-                        {facts(props.reader, props.serverName, setup).map((fact) => (
+                        {facts(props.reader, props.serverName).map((fact) => (
                             <li className="happy-computer-step__fact" key={fact.lead}>
                                 <span className="happy-computer-step__fact-icon">
                                     <Ionicon name={fact.icon} size={14} />

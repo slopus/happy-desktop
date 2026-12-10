@@ -494,3 +494,25 @@
 .happy-setup-page[data-art] .happy-profile-setup__name {
     margin-top: 0;
 }
+
+/* What Happy found on this computer: the checklist the AI step imports from,
+   as wide as the provider rows it stands in for, its room held from the first
+   frame so the calm line becomes the rows without moving the page. */
+.happy-cloud-onboarding__found {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 600px;
+    min-height: 200px;
+    margin: 0 auto;
+}
+
+/* Over the provider rows when the look offered nothing to import. */
+.happy-cloud-onboarding__manual-note {
+    margin: 0 0 12px;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
+}

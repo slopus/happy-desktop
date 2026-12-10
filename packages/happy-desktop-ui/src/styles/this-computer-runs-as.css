@@ -1,0 +1,52 @@
+/*
+ * Who this computer works as (ThisComputerRunsAs.tsx). One ink, the
+ * surrounding text colour, quiet parts mixed to 72%, so it reads on the
+ * onboarding sky and in Settings alike. Two 16px lines in a 52px box: a long
+ * account name is cut short, never wrapped, so the box never changes height.
+ */
+
+.happy-this-computer-runs-as {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    height: 52px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+    border-radius: 10px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-this-computer-runs-as__mark {
+    display: flex;
+    flex: none;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.happy-this-computer-runs-as__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-this-computer-runs-as__title,
+.happy-this-computer-runs-as__detail {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.happy-this-computer-runs-as__title {
+    font-weight: 600;
+}
+
+.happy-this-computer-runs-as__user {
+    font-family: var(--happy-font-mono);
+    font-weight: 500;
+}
+
+.happy-this-computer-runs-as__detail {
+    color: color-mix(in srgb, currentColor 72%, transparent);
+}

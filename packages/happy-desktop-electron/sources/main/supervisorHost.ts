@@ -57,6 +57,8 @@ export interface SupervisorHostDeps {
     readonly servers: () => ReadonlyMap<string, string>;
     /** What a server calls this computer when it first connects. */
     readonly computerName: string;
+    /** The account on this computer the app runs as, and so every supervisor it starts. */
+    readonly user: string;
 }
 
 /**
@@ -89,13 +91,8 @@ export interface SupervisorHost {
      * Makes this computer one of the person's own on a signed-in server:
      * installs the supervisor and starts this server's process if needed,
      * and connects it with a connect token from the server. A removed, revoked or broken link is replaced by a new computer.
-     * `discoverInference` is the person's consent to the server looking for
-     * AI sign-ins here, which the server is given once it knows this computer.
      */
-    linkAdd(
-        connectionId: string,
-        discoverInference: boolean,
-    ): Promise<DesktopServerSignInResult<void>>;
+    linkAdd(connectionId: string): Promise<DesktopServerSignInResult<void>>;
     /**
      * Before signing out of a server: has it forget this computer with the
      * sign-in still held, then stops that server's process and deletes its
@@ -205,7 +202,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     const listeners = new Set<() => void>();
     /** Each set-up server's process, by connection ID. */
     const workers = new Map<string, Worker>();
-    let snapshot: DesktopSupervisorSnapshot = { links: [] };
+    let snapshot: DesktopSupervisorSnapshot = { user: deps.user, links: [] };
     /** The shared download of the release, while one runs, and who waits on it. */
     let installing: Promise<string> | undefined;
     let installProgress: DesktopSupervisorProcess = {
@@ -235,7 +232,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 ...(message ? { message } : {}),
             });
         }
-        snapshot = { links };
+        snapshot = { user: deps.user, links };
         for (const listener of listeners) listener();
     };
     const processSet = (worker: Worker, next: DesktopSupervisorProcess): void => {
@@ -730,36 +727,6 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         })();
     };
 
-    /** The person's consent to the server looking for AI sign-ins here; a failure leaves it off. */
-    const consentSend = async (connectionId: string, computerId: string): Promise<void> => {
-        const credential = deps.sessions.credential(connectionId);
-        if (!credential) return;
-        const origin = new URL(credential.serverUrl).origin;
-        await deps
-            .fetch(
-                new URL(
-                    `/v0/computers/${encodeURIComponent(computerId)}/inference-discovery`,
-                    origin,
-                ).href,
-                {
-                    method: "POST",
-                    headers: {
-                        accept: "application/json",
-                        authorization: `Bearer ${credential.accessToken}`,
-                        "content-type": "application/json",
-                    },
-                    body: "{}",
-                    credentials: "omit",
-                    redirect: "error",
-                    signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
-                },
-            )
-            .then(
-                (response) => response.body?.cancel(),
-                () => undefined,
-            );
-    };
-
     const failure = (error: unknown): DesktopServerSignInResult<never> => ({
         ok: false,
         code: error instanceof SupervisorRefusal ? error.kind : "failed",
@@ -821,7 +788,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 }
             })();
         },
-        async linkAdd(connectionId, discoverInference) {
+        async linkAdd(connectionId) {
             const stateDir = stateDirOf(connectionId);
             if (!stateDir)
                 return { ok: false, code: "not_found", message: "Happy doesn't know this server." };
@@ -863,7 +830,6 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     LINK_ADD_TIMEOUT_MS,
                 );
                 worker.link = wireLinkOf(answer.link) ?? worker.link;
-                if (discoverInference) await consentSend(connectionId, nodeId);
                 return { ok: true, value: undefined };
             } catch (error) {
                 // A second try asks the server for a new computer.

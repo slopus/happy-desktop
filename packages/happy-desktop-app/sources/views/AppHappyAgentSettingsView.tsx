@@ -179,6 +179,7 @@ import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import {
+    appInferenceDiscoveryChosen,
     appInferenceDiscoveryProps,
     appThisComputerSettingsState,
 } from "../components/appThisComputer";
@@ -1772,18 +1773,33 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ) : null}
                     {thisComputerStore && thisComputer && discoveryStore && discovery ? (
                         <HappyAgentThisComputerSettings
-                            credentialDiscovery={discovery.consent}
-                            {...((props) => (props ? { discovery: props } : {}))(
-                                appInferenceDiscoveryProps(thisComputer, discovery, discoveryStore),
+                            {...((found) => (found ? { discovery: found } : {}))(
+                                // Nothing to draw before the reader asked for a look.
+                                discovery.status === "none" && discovery.sending === null
+                                    ? undefined
+                                    : appInferenceDiscoveryProps(
+                                          thisComputer,
+                                          discovery,
+                                          discoveryStore,
+                                      ),
                             )}
-                            {...((error) => (error ? { error } : {}))(
-                                thisComputer.error ?? discovery.consentError,
-                            )}
+                            {...((chosen) =>
+                                chosen > 0 || discovery.sending === "import"
+                                    ? {
+                                          importAction: {
+                                              label: `Import ${String(chosen)}`,
+                                              disabled: discovery.status !== "done" || chosen === 0,
+                                              busy: discovery.sending === "import",
+                                              onImport: discoveryStore.importStart,
+                                          },
+                                      }
+                                    : {})(appInferenceDiscoveryChosen(discovery))}
+                            {...((error) => (error ? { error } : {}))(thisComputer.error)}
                             onConnect={thisComputerStore.thisComputerConnect}
-                            onCredentialDiscoveryChange={discoveryStore.consentUpdate}
-                            onSearch={discoveryStore.discoveryStart}
-                            pending={thisComputer.pending || discovery.consentUpdating}
-                            searching={discovery.starting}
+                            onSearch={discoveryStore.searchStart}
+                            pending={thisComputer.pending}
+                            searching={discovery.sending === "search"}
+                            {...(thisComputer.user ? { runsAs: thisComputer.user } : {})}
                             state={appThisComputerSettingsState(thisComputer)}
                         />
                     ) : null}
@@ -3081,7 +3097,9 @@ function providerDetailProps(
                       const kind =
                           credential.reason === "signin_missing"
                               ? "Signed out"
-                              : CLOUD_KIND_NAMES[credential.kind];
+                              : credential.imported
+                                ? "Imported token"
+                                : CLOUD_KIND_NAMES[credential.kind];
                       return {
                           id: credential.id,
                           label: credential.label,
@@ -3112,8 +3130,22 @@ function providerDetailProps(
                           ...(credential.kind === "oauth" &&
                           ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
                               (credential.vendor === "claude-code" &&
-                                  snapshot.signIns.has("claude")))
+                                  (snapshot.signIns.has("claude") ||
+                                      (credential.imported && snapshot.setupToken))))
                               ? { reauth: true }
+                              : {}),
+                          ...(credential.imported
+                              ? {
+                                    imported: {
+                                        // The vendor refused it: only signing in directly helps.
+                                        expired:
+                                            credential.state === "invalid" &&
+                                            credential.reason === "signin_missing",
+                                        ...(credential.imported.warning
+                                            ? { warning: credential.imported.warning }
+                                            : {}),
+                                    },
+                                }
                               : {}),
                           ...(read && read.windows.length > 0 ? { windows: read.windows } : {}),
                       } satisfies HappyAgentAiProviderCredentialRow;

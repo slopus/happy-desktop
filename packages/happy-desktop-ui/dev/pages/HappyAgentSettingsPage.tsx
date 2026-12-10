@@ -565,38 +565,42 @@ const fileTierRows: readonly HappyAgentFileTierRow[] = [
 const discoveryRows: readonly InferenceDiscoveryRow[] = [
     {
         id: "openai-env",
-        label: "OPENAI_API_KEY",
-        detail: "$OPENAI_API_KEY",
-        state: { kind: "added" },
+        label: "OpenAI API key",
+        detail: "From your terminal setup · ends in 4f2a",
+        source: "$OPENAI_API_KEY",
+        state: { kind: "works" },
+        pick: { selected: true, scope: "team" },
     },
     {
         id: "claude-sub",
-        label: "Claude subscription",
-        detail: "ada@example.com · Max · Claude Code here will sign in again",
-        state: { kind: "available", busy: false },
+        label: "Claude subscription (ada@example.com, Max)",
+        detail: "Imported token · From Claude Code",
+        note: "A token copied from this computer: it may stop working, and Claude Code here signs out. Signing in directly is better.",
+        state: { kind: "token" },
+        pick: { selected: false, scope: "team" },
     },
     {
         id: "anthropic-env",
-        label: "ANTHROPIC_API_KEY",
-        detail: "$ANTHROPIC_API_KEY",
+        label: "Anthropic API key",
+        detail: "From your terminal setup · ends in 9c1e",
         state: { kind: "duplicate" },
     },
     {
         id: "codex-key",
-        label: "Codex API key",
-        detail: "~/.codex/auth.json",
+        label: "OpenAI API key",
+        detail: "From Codex · ends in 77b0",
         state: { kind: "checking" },
     },
     {
         id: "grok-key",
         label: "Grok API key",
-        detail: "~/.grok/auth.json",
+        detail: "From Grok · ends in e3d5",
         state: { kind: "failed", message: "xAI refused this key: it has been revoked." },
     },
     {
         id: "aws-session",
-        label: "AWS work",
-        detail: "~/.aws/credentials [work]",
+        label: "Amazon Bedrock",
+        detail: "From your AWS settings",
         state: {
             kind: "unsupported",
             reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
@@ -1449,7 +1453,7 @@ export function HappyAgentSettingsBlueprintPage() {
                 </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="This computer: connected, with what the server found here: an added key, a Claude subscription to use, a key the reader had, one being checked, a refused one, and one the server can't use"
+                detail="This computer: connected, with what the last look found here: a key that works, chosen for the team, a Claude subscription as an imported token, left out, a key the reader had, one being checked, a refused one, and one the server can't use; Import 1 under it"
                 label="Happy Agent settings — this computer"
                 number="03d"
                 screen="providers-import"
@@ -1463,12 +1467,22 @@ export function HappyAgentSettingsBlueprintPage() {
                     title="Inference"
                 >
                     <HappyAgentThisComputerSettings
-                        credentialDiscovery
-                        discovery={{ status: "done", rows: discoveryRows, onUse: noop }}
+                        discovery={{
+                            status: "ready",
+                            rows: discoveryRows,
+                            onSelectedChange: noop,
+                            onScopeChange: noop,
+                        }}
+                        importAction={{
+                            label: "Import 1",
+                            disabled: false,
+                            busy: false,
+                            onImport: noop,
+                        }}
                         onConnect={noop}
-                        onCredentialDiscoveryChange={noop}
                         onSearch={noop}
                         pending={false}
+                        runsAs="olga"
                         state={{ kind: "connected" }}
                     />
                     <HappyAgentProviderSettings

@@ -1,44 +1,34 @@
 /*
- * What a Happy Cloud server found on this computer to use for AI
+ * What Happy Cloud found on this computer to use for AI, as a checklist
  * (InferenceDiscoveryList.tsx). One ink, the surrounding text colour, so it
- * reads on the onboarding sky and in a dialog alike: quiet parts mix it to
- * 72%. A status line, then 36px rows 4px apart. Every row's end is one fixed
- * box, so its words never move as a spinner becomes a check or a button.
+ * reads on the onboarding sky and in Settings alike: quiet parts mix it to
+ * 72%. Rows are 44px, 72px with a two-line warning, 4px apart. The checkbox, the
+ * Team / Just me picker and the row's end each keep one fixed box, so the
+ * words never move as a spinner becomes a check or a choice is made.
  */
 
 .happy-inference-discovery {
     display: flex;
     flex-direction: column;
-    gap: 4px;
     min-width: 0;
 }
 
-.happy-inference-discovery__status {
+/* The calm line that stands in the list's room while the look runs. */
+.happy-inference-discovery__resting {
     display: flex;
     align-items: center;
-    gap: 6px;
-    box-sizing: border-box;
-    height: 24px;
+    justify-content: center;
+    gap: 8px;
+    min-height: 96px;
     margin: 0;
-    padding: 0 10px;
     color: color-mix(in srgb, currentColor 72%, transparent);
-    font-size: 12px;
-    line-height: 16px;
+    font-size: 13px;
+    line-height: 20px;
+    text-align: center;
 }
 
-.happy-inference-discovery__status-mark {
-    display: flex;
-    flex: none;
-}
-
-.happy-inference-discovery[data-status="failed"] .happy-inference-discovery__status-mark {
+.happy-inference-discovery__resting[data-tone="attention"] {
     color: var(--text-destructive);
-}
-
-.happy-inference-discovery__status-text {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 .happy-inference-discovery__rows {
@@ -54,13 +44,24 @@
     display: flex;
     flex: none;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     box-sizing: border-box;
-    height: 36px;
+    height: 44px;
     padding: 0 10px;
     border-radius: 8px;
     background: color-mix(in srgb, currentColor 6%, transparent);
     font-size: 12px;
+}
+
+/* A noted row holds its warning on up to two lines. */
+.happy-inference-discovery__row[data-noted="true"] {
+    height: 72px;
+}
+
+.happy-inference-discovery__check {
+    display: flex;
+    flex: none;
+    width: 18px;
 }
 
 .happy-inference-discovery__text {
@@ -88,12 +89,29 @@
     line-height: 14px;
 }
 
+.happy-inference-discovery__note {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    color: var(--warning);
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.happy-inference-discovery__scope {
+    display: flex;
+    flex: none;
+    justify-content: flex-end;
+    width: 128px;
+}
+
 .happy-inference-discovery__end {
     display: flex;
     flex: none;
     align-items: center;
     justify-content: flex-end;
-    width: 72px;
+    width: 64px;
     color: color-mix(in srgb, currentColor 72%, transparent);
     font-size: 11px;
 }

@@ -32,6 +32,22 @@ export interface HappyAgentCloudCredential {
     readonly auth?: HappyAgentCloudCredentialAuth;
     /** The headers it adds to every request to `baseUrl`, by name only: their values never come back. */
     readonly headerNames?: readonly string[];
+    /**
+     * A subscription's sign-in copied from one of the reader's computers
+     * (`type: imported_oauth`) rather than signed in here: it may stop
+     * working, and signing in directly is better.
+     */
+    readonly imported?: HappyAgentCloudImported;
+}
+
+/** Where an imported sign-in came from, and what the server says about it. */
+export interface HappyAgentCloudImported {
+    /** The computer it was copied from, by name. */
+    readonly computerName: string | null;
+    /** The raw place it was copied from, for a tooltip only; null for one an app imported. */
+    readonly sourceDetail: string | null;
+    /** The server's warning, such as that it may stop working. */
+    readonly warning: string | null;
 }
 
 /**
@@ -216,14 +232,36 @@ function stringsOf(value: unknown): readonly string[] {
         : [];
 }
 
+function importedRead(entry: Record<string, unknown>): HappyAgentCloudImported {
+    const imported = recordOf(entry.imported);
+    const warning = recordOf(entry.warning);
+    return {
+        computerName:
+            typeof imported?.computerName === "string" && imported.computerName !== ""
+                ? imported.computerName
+                : null,
+        sourceDetail: ((detail) => (typeof detail === "string" && detail !== "" ? detail : null))(
+            recordOf(imported?.source)?.detail,
+        ),
+        warning:
+            typeof warning?.message === "string" && warning.message !== "" ? warning.message : null,
+    };
+}
+
 function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
     const entry = recordOf(value);
+    // An imported sign-in is a sign-in, whatever older fields say.
+    const kind =
+        entry?.type === "imported_oauth"
+            ? "oauth"
+            : typeof entry?.kind === "string" && KINDS.has(entry.kind)
+              ? entry.kind
+              : undefined;
     if (
         !entry ||
         typeof entry.id !== "string" ||
         typeof entry.vendor !== "string" ||
-        typeof entry.kind !== "string" ||
-        !KINDS.has(entry.kind) ||
+        kind === undefined ||
         typeof entry.state !== "string" ||
         !STATES.has(entry.state)
     )
@@ -231,7 +269,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
     return {
         id: entry.id,
         vendor: entry.vendor,
-        kind: entry.kind as HappyAgentCloudCredentialKind,
+        kind: kind as HappyAgentCloudCredentialKind,
         label: typeof entry.label === "string" ? entry.label : entry.vendor,
         enabled: entry.enabled !== false,
         state: entry.state as HappyAgentCloudCredentialState,
@@ -241,6 +279,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
                 ? entry.coolingUntil
                 : null,
         ...(entry.usage === undefined ? {} : { usage: entry.usage }),
+        ...(entry.type === "imported_oauth" ? { imported: importedRead(entry) } : {}),
         ...(typeof entry.baseUrl === "string" && entry.baseUrl !== ""
             ? { baseUrl: entry.baseUrl }
             : {}),

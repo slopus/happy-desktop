@@ -61,7 +61,7 @@ function sameSnapshot(
     left: HappyAgentThisComputerHostSnapshot,
     right: HappyAgentThisComputerHostSnapshot,
 ): boolean {
-    return JSON.stringify(left.state) === JSON.stringify(right.state);
+    return left.user === right.user && JSON.stringify(left.state) === JSON.stringify(right.state);
 }
 
 /**
@@ -77,7 +77,8 @@ export function desktopThisComputerHostCreate(
     const listeners = new Set<() => void>();
     let unsubscribe: (() => void) | undefined;
     const receive = (next: DesktopSupervisorSnapshot): void => {
-        const mine = snapshotOf(next, connectionId);
+        const found = snapshotOf(next, connectionId);
+        const mine = next.user && found !== NONE ? { ...found, user: next.user } : found;
         if (sameSnapshot(mine, snapshot)) return;
         snapshot = mine;
         for (const listener of listeners) listener();
@@ -101,8 +102,8 @@ export function desktopThisComputerHostCreate(
                 }
             };
         },
-        async connect(options) {
-            answer(await supervisor.linkAdd(connectionId, options));
+        async connect() {
+            answer(await supervisor.linkAdd(connectionId));
         },
     };
 }

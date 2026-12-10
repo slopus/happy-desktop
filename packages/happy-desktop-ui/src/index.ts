@@ -719,7 +719,7 @@ export {
     CloudOnboardingComputerExplainerDialog,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerConnect,
-    type CloudOnboardingComputerConsent,
+    type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerSetup,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerReader,
@@ -733,6 +733,7 @@ export {
     type InferenceDiscoveryRowState,
     type InferenceDiscoveryStatus,
 } from "./InferenceDiscoveryList";
+export { ThisComputerRunsAs, type ThisComputerRunsAsProps } from "./ThisComputerRunsAs";
 export {
     CloudOnboardingScreen,
     type CloudOnboardingAmount,

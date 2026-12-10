@@ -29,6 +29,8 @@ export type HappyAgentThisComputerState =
 /** What the shell says of this computer for one server. */
 export interface HappyAgentThisComputerHostSnapshot {
     readonly state: HappyAgentThisComputerState;
+    /** The account on this computer the runner works as, when the shell says. */
+    readonly user?: string;
 }
 
 /**
@@ -38,15 +40,17 @@ export interface HappyAgentThisComputerHostSnapshot {
 export interface HappyAgentThisComputerHost {
     get(): HappyAgentThisComputerHostSnapshot;
     subscribe(listener: () => void): () => void;
-    /**
-     * Sets this computer up for the server, with the reader's consent to it
-     * looking for AI sign-ins here; rejects with a displayable `UserError`.
-     */
-    connect(options: { readonly discoverInference: boolean }): Promise<void>;
+    /** Sets this computer up for the server; rejects with a displayable `UserError`. */
+    connect(): Promise<void>;
 }
 
 export interface HappyAgentThisComputerSnapshot {
     readonly state: HappyAgentThisComputerState;
+    /**
+     * The account on this computer the runner works as: agents' commands run
+     * as it and can read and change its files.
+     */
+    readonly user?: string;
     /** Setup was asked for and has not finished. */
     readonly pending: boolean;
     /** Why the last setup failed. */
@@ -59,14 +63,11 @@ export interface HappyAgentThisComputerSnapshot {
  * AI. Onboarding and Settings share it, one per connection.
  */
 export interface HappyAgentThisComputerStore {
-    /** The server's search of this computer for AI sign-ins, and the reader's consent to it. */
+    /** The server's look at this computer for AI sign-ins and keys, and what to import. */
     readonly discovery: HappyAgentInferenceDiscoveryStore;
     get(): HappyAgentThisComputerSnapshot;
     subscribe(listener: () => void): () => void;
-    /**
-     * Sets this computer up, or again after the server removed it, with the
-     * consent the discovery store holds.
-     */
+    /** Sets this computer up, or again after the server removed it. */
     thisComputerConnect(): void;
 }
 
@@ -97,6 +98,7 @@ export function happyAgentThisComputerCreate(deps: {
         const host = deps.host.get();
         return {
             state: host.state,
+            ...(host.user ? { user: host.user } : {}),
             pending: connecting,
             ...(error === undefined ? {} : { error }),
         };
@@ -108,6 +110,7 @@ export function happyAgentThisComputerCreate(deps: {
         discovery.computerUpdate(computerIdOf(next.state));
         if (
             next.state === snapshot.state &&
+            next.user === snapshot.user &&
             next.pending === snapshot.pending &&
             next.error === snapshot.error
         )
@@ -142,7 +145,7 @@ export function happyAgentThisComputerCreate(deps: {
             connecting = true;
             error = undefined;
             publish();
-            deps.host.connect({ discoverInference: discovery.get().consent }).then(
+            deps.host.connect().then(
                 () => {
                     connecting = false;
                     if (!disposed) publish();

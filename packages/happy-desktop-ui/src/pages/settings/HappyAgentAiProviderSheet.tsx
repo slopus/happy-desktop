@@ -49,6 +49,15 @@ export interface HappyAgentAiProviderCredentialRow {
     /** Whether its sign-in can be run again here. */
     readonly reauth?: boolean;
     /**
+     * A subscription's sign-in copied from the reader's computer, which may
+     * stop working; `expired` once it has. Its sign-in is then "Sign in directly".
+     */
+    readonly imported?: {
+        readonly expired: boolean;
+        /** The server's own warning, said in place of the general one. */
+        readonly warning?: string;
+    };
+    /**
      * Where and how an API key connects, when it may say: its own endpoint,
      * such as a proxy, its auth and its headers' names. Absent for a sign-in
      * or setup token, which always run on the vendor's own.
@@ -481,6 +490,17 @@ function CredentialList(props: HappyAgentAiProviderSheetProps) {
                                 />
                             ) : null}
                         </Box>
+                        {entry.imported ? (
+                            <span
+                                className="happy-agent-ai-provider-sheet__imported"
+                                data-expired={entry.imported.expired ? "true" : undefined}
+                            >
+                                {entry.imported.expired
+                                    ? "This imported token stopped working. Sign in directly to keep using it."
+                                    : (entry.imported.warning ??
+                                      "Imported token, copied from your computer. It may stop working; signing in directly is better.")}
+                            </span>
+                        ) : null}
                         {entry.windows && entry.windows.length > 0 ? (
                             <Box className="happy-agent-ai-provider-sheet__credential-usage">
                                 <HappyAgentCloudWindowBars
@@ -536,7 +556,7 @@ function CredentialList(props: HappyAgentAiProviderSheetProps) {
                                         size="small"
                                         variant="ghost"
                                     >
-                                        Sign in again
+                                        {entry.imported ? "Sign in directly" : "Sign in again"}
                                     </Button>
                                 ) : null}
                                 <Button

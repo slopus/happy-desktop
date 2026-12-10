@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import {
     CloudOnboardingComputerAddDialog,
     CloudOnboardingComputerExplainerDialog,
+    type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerReader,
     type CloudOnboardingComputerRow,
 } from "../../src/CloudOnboardingComputer";
@@ -174,10 +175,32 @@ const MEMBER_STEPS = [
     { id: "computer", label: "Computer" },
     { id: "mobileApp", label: "Phone" },
 ] as const;
+/**
+ * Where the app runs this computer itself, the computer step comes before AI:
+ * the AI step then imports from what Happy finds here.
+ */
+const APP_OWNER_STEPS = [
+    { id: "server", label: "Create your server" },
+    { id: "profile", label: "Profile" },
+    { id: "computer", label: "Computer" },
+    { id: "inference", label: "AI" },
+    { id: "plugins", label: "Tools" },
+    { id: "teammates", label: "Team" },
+    { id: "mobileApp", label: "Phone", barHidden: true },
+] as const;
 
-function bar(reader: CloudOnboardingComputerReader): readonly CloudOnboardingStep[] {
-    const steps = reader === "owner" ? OWNER_STEPS : MEMBER_STEPS;
-    const index = steps.findIndex((step) => step.id === "computer");
+function bar(
+    reader: CloudOnboardingComputerReader,
+    app = false,
+    current = "computer",
+): readonly CloudOnboardingStep[] {
+    const steps =
+        app && reader === "owner"
+            ? APP_OWNER_STEPS
+            : reader === "owner"
+              ? OWNER_STEPS
+              : MEMBER_STEPS;
+    const index = steps.findIndex((step) => step.id === current);
     return steps.map((step, position) => ({ ...step, done: position < index }));
 }
 
@@ -196,12 +219,18 @@ interface State {
     readonly command?: "minting" | "failed";
     /** The list scrolled as far as it goes. */
     readonly end?: boolean;
-    /** The app runs this computer itself, and asks before looking for AI sign-ins. */
+    /** The app runs this computer itself, and asks to use it. */
     readonly app?: {
-        readonly consent: boolean;
-        readonly discovery?: Omit<InferenceDiscoveryListProps, "onUse">;
+        readonly progress?: CloudOnboardingComputerProgress;
+        /** The account agents' commands run as here. */
+        readonly runsAs?: string;
+        /** "Start with a remote server instead" was pressed: the remote setup. */
+        readonly remote?: boolean;
     };
 }
+
+/** This machine, as the app's button names it. */
+const HERE = { mac: "this Mac", linux: "this machine", windows: "this PC" } as const;
 
 function footnote(state: State): string {
     if (state.reader === "owner") return "Add a computer to continue.";
@@ -222,10 +251,12 @@ function Step(props: {
 }) {
     const { state } = props;
     const done = state.done === true;
+    const asking =
+        state.app && !state.app.remote ? (state.app.progress ?? { kind: "idle" }) : undefined;
     const screen: CloudOnboardingScreenProps = {
         appearance: props.mode,
         serverLabel: SERVER,
-        steps: bar(state.reader),
+        steps: bar(state.reader, state.app !== undefined),
         currentStep: "computer",
         view: {
             kind: "computer",
@@ -235,26 +266,38 @@ function Step(props: {
             hostOs: state.hostOs ?? "mac",
             connect: { kind: state.connect ?? "idle" },
             computers: state.computers ?? [],
-            ...(state.app
+            ...(state.app && !state.app.remote
                 ? {
                       setup: "app" as const,
-                      consent: {
-                          checked: state.app.consent,
-                          disabled: state.connect === "working",
-                          onChange: noop,
-                      },
-                      ...(state.app.discovery
-                          ? { discovery: { ...state.app.discovery, onUse: noop } }
-                          : {}),
+                      progress: state.app.progress ?? { kind: "idle" },
+                      ...(state.app.runsAs ? { runsAs: state.app.runsAs } : {}),
+                      onRemote: noop,
                   }
-                : {}),
+                : state.app
+                  ? { onLocal: noop }
+                  : {}),
             onConnect: noop,
             onAdd: noop,
             onExplain: noop,
         },
-        action: { label: "Continue", disabled: !done, onSelect: noop },
-        ...(!done && !state.required ? { skip: { onSelect: noop } } : {}),
-        footnote: footnote(state),
+        ...(asking
+            ? {
+                  // "Use this Mac" until it is connected, then Continue.
+                  action:
+                      asking.kind === "connected"
+                          ? { label: "Continue", onSelect: noop }
+                          : {
+                                label: `Use ${HERE[state.hostOs ?? "mac"]}`,
+                                busy: asking.kind === "working",
+                                onSelect: noop,
+                            },
+                  ...(state.required ? {} : { skip: { onSelect: noop } }),
+              }
+            : {
+                  action: { label: "Continue", disabled: !done, onSelect: noop },
+                  ...(!done && !state.required ? { skip: { onSelect: noop } } : {}),
+                  footnote: footnote(state),
+              }),
         back: { onSelect: noop },
         exit: { onSelect: noop },
     };
@@ -284,7 +327,6 @@ function Step(props: {
                         onClose={noop}
                         reader={state.reader}
                         serverName={SERVER}
-                        setup={state.app ? "app" : "command"}
                     />
                 ) : null}
             </SetupCover>
@@ -345,45 +387,6 @@ const FAILED: CloudOnboardingComputerRow = {
     state: { kind: "failed", reason: "The command expired." },
 };
 
-/** This Mac's row while the app sets it up through its own runner, and after that failed. */
-const setup = (note: string, reason?: string): CloudOnboardingComputerRow => ({
-    ...(reason ? FAILED : { ...FAILED, name: "This Mac" }),
-    name: "This Mac",
-    state: reason ? { kind: "failed", reason } : { kind: "joining" },
-    note,
-});
-const SETUP_STOPPED = setup("Happy couldn't reach get.happy.engineering.", "Setup stopped");
-const SETUP_REMOVED = setup("Set it up again to use it.", "Removed from this server");
-
-/** What the server found on this Mac, as the adapter makes it from the search. */
-const FOUND_CLAUDE: InferenceDiscoveryRow = {
-    id: "claude",
-    label: "Claude subscription",
-    detail: "olga@acme.dev · Max · Claude Code here will need to sign in again",
-    state: { kind: "available", busy: false },
-};
-const FOUND_OPENAI: InferenceDiscoveryRow = {
-    id: "openai",
-    label: "OPENAI_API_KEY",
-    detail: "$OPENAI_API_KEY",
-    state: { kind: "added" },
-};
-const FOUND_ANTHROPIC_CHECKING: InferenceDiscoveryRow = {
-    id: "anthropic",
-    label: "Happy Agent claude",
-    detail: "~/Happy/Config/happy.toml [claude]",
-    state: { kind: "checking" },
-};
-const FOUND_AWS: InferenceDiscoveryRow = {
-    id: "aws",
-    label: "AWS default",
-    detail: "~/.aws/credentials [default]",
-    state: {
-        kind: "unsupported",
-        reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
-    },
-};
-
 interface Shot {
     readonly id: string;
     readonly label: string;
@@ -417,100 +420,78 @@ const shots: readonly Shot[] = [
     },
     {
         id: "a00-computer-app",
-        label: "Owner · the app runs this Mac · first seen, asking before it looks",
-        state: { ...OWNER, app: { consent: true } },
+        label: "Owner · the app runs this Mac · asking to use it",
+        state: { ...OWNER, app: { runsAs: "olga" } },
         light: true,
     },
     {
         id: "a01-computer-app-downloading",
-        label: "Owner · the app runs this Mac · downloading the runner",
+        light: true,
+        label: "Owner · Use this Mac pressed · downloading the runner",
         state: {
             ...OWNER,
-            connect: "working",
-            computers: [setup("Downloading 42%")],
-            app: { consent: true },
+            app: { runsAs: "olga", progress: { kind: "working", label: "Downloading 42%" } },
         },
     },
     {
-        id: "a02-computer-app-joining",
-        label: "Owner · the app runs this Mac · joining",
+        id: "a02-computer-app-connecting",
+        label: "Owner · Use this Mac pressed · connecting to Acme",
         state: {
             ...OWNER,
-            connect: "working",
-            computers: [setup("Joining")],
-            app: { consent: true },
+            app: { runsAs: "olga", progress: { kind: "working", label: "Connecting" } },
         },
     },
     {
-        id: "a03-computer-app-searching",
-        label: "Owner · this Mac online, the server looking for AI sign-ins",
-        state: {
-            ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC],
-            done: true,
-            app: { consent: true, discovery: { status: "searching", rows: [] } },
-        },
+        id: "a03-computer-app-connected",
+        light: true,
+        label: "Owner · this Mac connected, Continue",
+        state: { ...OWNER, done: true, app: { runsAs: "olga", progress: { kind: "connected" } } },
     },
     {
-        id: "a04-computer-app-found",
-        label: "Owner · this Mac online, with a key added, one checking, a subscription to use and one the server can't use",
+        id: "a04-computer-app-stopped",
+        label: "Owner · the runner couldn't be set up, with why, and Use this Mac again",
         state: {
             ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC],
-            done: true,
             app: {
-                consent: true,
-                discovery: {
-                    status: "searching",
-                    rows: [FOUND_OPENAI, FOUND_ANTHROPIC_CHECKING, FOUND_CLAUDE, FOUND_AWS],
+                runsAs: "olga",
+                progress: { kind: "failed", reason: "Happy couldn't reach get.happy.engineering." },
+            },
+        },
+    },
+    {
+        id: "a05-computer-app-removed",
+        label: "Owner · the server removed this Mac",
+        state: {
+            ...OWNER,
+            app: {
+                runsAs: "olga",
+                progress: {
+                    kind: "failed",
+                    reason: "This server removed this computer. Try again to add it back.",
                 },
             },
         },
+    },
+    {
+        id: "a06-computer-app-remote",
         light: true,
+        label: "Owner · Start with a remote server instead: the remote setup, and back to this Mac",
+        state: { ...OWNER, app: { remote: true } },
     },
     {
-        id: "a05-computer-app-nothing",
-        label: "Owner · this Mac online, no AI sign-ins on it",
-        state: {
-            ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC],
-            done: true,
-            app: { consent: true, discovery: { status: "done", rows: [] } },
-        },
+        id: "a07-computer-app-linux",
+        label: "Owner · the app runs this Linux machine",
+        state: { ...OWNER, hostOs: "linux", app: { runsAs: "olga" } },
     },
     {
-        id: "a06-computer-app-off",
-        label: "Owner · this Mac online, the reader said not to look",
-        state: {
-            ...OWNER,
-            connect: "connected",
-            computers: [OLGA_MAC],
-            done: true,
-            app: { consent: false, discovery: { status: "off", rows: [] } },
-        },
-    },
-    {
-        id: "a07-computer-app-stopped",
-        label: "Owner · the runner couldn't be set up, with why",
-        state: { ...OWNER, connect: "failed", computers: [SETUP_STOPPED], app: { consent: true } },
-    },
-    {
-        id: "a08-computer-app-removed",
-        label: "Owner · the server removed this Mac",
-        state: { ...OWNER, connect: "failed", computers: [SETUP_REMOVED], app: { consent: true } },
+        id: "a08-computer-app-member",
+        label: "Member · the app runs this Mac, optional",
+        state: { ...MEMBER, app: { runsAs: "sam" } },
     },
     {
         id: "a09-computer-app-explainer",
-        label: "Owner · How is this secured?, with the app's runner",
-        state: { ...OWNER, dialog: "explainer", app: { consent: true } },
-    },
-    {
-        id: "a10-computer-app-member-explainer",
-        label: "Member · How is this secured?, with the app's runner",
-        state: { ...MEMBER, dialog: "explainer", app: { consent: true } },
+        label: "Owner · How is this secured?, from the remote setup",
+        state: { ...OWNER, dialog: "explainer", app: { remote: true } },
     },
     {
         id: "o18a-computer-failed",
@@ -699,6 +680,396 @@ const shots: readonly Shot[] = [
     },
 ];
 
+/* ---- The whole desktop journey, in the order the app walks it -------------- */
+
+const APP_STORE = "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505";
+const PLAY_STORE = "https://play.google.com/store/apps/details?id=com.ex3ndr.happy";
+
+/** Another step of the same onboarding, on the bar the app draws when it runs this Mac. */
+function Journey(props: {
+    readonly mode: ThemeMode;
+    readonly current: string;
+    readonly screen: Omit<
+        CloudOnboardingScreenProps,
+        "appearance" | "steps" | "serverLabel" | "currentStep"
+    >;
+}) {
+    return (
+        <Window>
+            <SetupCover>
+                <CloudOnboardingScreen
+                    appearance={props.mode}
+                    back={{ onSelect: noop }}
+                    currentStep={props.current}
+                    exit={{ onSelect: noop }}
+                    serverLabel={SERVER}
+                    steps={bar("owner", true, props.current)}
+                    {...props.screen}
+                />
+            </SetupCover>
+        </Window>
+    );
+}
+
+/** What the server found on this Mac, as the adapter makes it from the search. */
+const FOUND_OPENAI: InferenceDiscoveryRow = {
+    id: "openai",
+    label: "OpenAI API key",
+    detail: "From your terminal setup · ends in 4f2a",
+    source: "~/.zshrc",
+    state: { kind: "works" },
+    pick: { selected: true, scope: "team" },
+};
+const FOUND_ANTHROPIC: InferenceDiscoveryRow = {
+    id: "anthropic",
+    label: "Anthropic API key",
+    detail: "From Happy Agent · ends in 9c1e",
+    source: "~/Happy/Config/happy.toml [claude]",
+    state: { kind: "works" },
+    pick: { selected: true, scope: "personal" },
+};
+const FOUND_CLAUDE: InferenceDiscoveryRow = {
+    id: "claude",
+    label: "Claude subscription (olga@acme.dev, Max)",
+    detail: "Imported token · From Claude Code",
+    source: "macOS Keychain · Claude Code-credentials",
+    note: "A token copied from this Mac: it may stop working, and Claude Code here signs out. Signing in directly is better.",
+    state: { kind: "token" },
+    pick: { selected: false, scope: "team" },
+};
+const FOUND_CHATGPT: InferenceDiscoveryRow = {
+    id: "chatgpt",
+    label: "ChatGPT subscription (olga@acme.dev, Plus)",
+    detail: "Imported token · From Codex",
+    source: "~/.codex/auth.json",
+    note: "A token copied from this Mac: it may stop working, and Codex here signs out. Signing in directly is better.",
+    state: { kind: "token" },
+    pick: { selected: false, scope: "team" },
+};
+const FOUND_AWS: InferenceDiscoveryRow = {
+    id: "aws",
+    label: "Amazon Bedrock",
+    detail: "From your AWS settings",
+    source: "~/.aws/credentials [default]",
+    state: {
+        kind: "unsupported",
+        reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
+    },
+};
+const FOUND = [FOUND_OPENAI, FOUND_ANTHROPIC, FOUND_CLAUDE, FOUND_CHATGPT, FOUND_AWS];
+const TEAM_REFUSAL = "Your role can't add AI connections for the team.";
+
+/** The rows the import answered with: what was chosen, kept. */
+const IMPORTED = [
+    { ...FOUND_OPENAI, state: { kind: "imported" } },
+    { ...FOUND_ANTHROPIC, state: { kind: "imported" } },
+] satisfies readonly InferenceDiscoveryRow[];
+
+const MANUAL_ROWS = [
+    { id: "chatgpt", accounts: 0, onOpen: noop },
+    { id: "claude", accounts: 0, onOpen: noop },
+    { id: "xai", accounts: 0, onOpen: noop },
+    { id: "bedrock", accounts: 0, onOpen: noop },
+    { id: "custom", accounts: 0, onOpen: noop },
+] as const;
+
+/** The computer step as the app draws it, on the journey's bar. */
+function journeyComputer(progress: CloudOnboardingComputerProgress) {
+    return {
+        action:
+            progress.kind === "connected"
+                ? { label: "Continue", onSelect: noop }
+                : { label: "Use this Mac", busy: progress.kind === "working", onSelect: noop },
+        skip: { onSelect: noop },
+        view: {
+            kind: "computer",
+            reader: "owner",
+            required: false,
+            shared: false,
+            hostOs: "mac",
+            setup: "app",
+            runsAs: "olga",
+            progress,
+            connect: { kind: "idle" },
+            computers: [],
+            onRemote: noop,
+        },
+    } as const;
+}
+
+/** The AI step importing from what was found, as the app draws it. */
+function journeyFound(found: Omit<InferenceDiscoveryListProps, "here">, imported = false) {
+    const chosen = found.rows.filter((row) => row.pick?.selected).length;
+    return {
+        action: imported
+            ? { label: "Continue", onSelect: noop }
+            : {
+                  label: chosen > 0 ? `Import ${String(chosen)}` : "Import",
+                  busy: found.status === "importing",
+                  disabled: found.status !== "ready" || chosen === 0,
+                  onSelect: noop,
+              },
+        alternative: { label: "Set up manually", onSelect: noop },
+        view: {
+            kind: "inference",
+            rows: [],
+            here: "this Mac",
+            found: { ...found, here: "this Mac", onSelectedChange: noop, onScopeChange: noop },
+        },
+    } as const;
+}
+
+const journeyShots: readonly Shot[] = [
+    {
+        id: "j01-journey-profile",
+        label: "Journey · Profile",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="profile"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", onSelect: noop },
+                    view: {
+                        kind: "profile",
+                        busy: false,
+                        name: "Olga Petrova",
+                        placeholderSeed: "acme",
+                        onNameChange: noop,
+                        onSubmit: noop,
+                        onPhotoChoose: noop,
+                        onPhotoCropCancel: noop,
+                        onPhotoCropConfirm: noop,
+                    },
+                }}
+            />
+        ),
+    },
+    {
+        id: "j02-journey-computer",
+        label: "Journey · Computer, asking to use this Mac",
+        light: true,
+        render: (mode) => (
+            <Journey current="computer" mode={mode} screen={journeyComputer({ kind: "idle" })} />
+        ),
+    },
+    {
+        id: "j03-journey-computer-connecting",
+        label: "Journey · Computer, Use this Mac pressed",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="computer"
+                mode={mode}
+                screen={journeyComputer({ kind: "working", label: "Connecting" })}
+            />
+        ),
+    },
+    {
+        id: "j04-journey-computer-connected",
+        label: "Journey · Computer, this Mac connected",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="computer"
+                mode={mode}
+                screen={journeyComputer({ kind: "connected" })}
+            />
+        ),
+    },
+    {
+        id: "j05-journey-ai-searching",
+        label: "Journey · AI, looking on this Mac",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={journeyFound({ status: "searching", rows: [] })}
+            />
+        ),
+    },
+    {
+        id: "j06-journey-ai-found",
+        label: "Journey · AI, what was found: keys that work chosen, subscriptions as imported tokens left out",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={journeyFound({ status: "ready", rows: FOUND })}
+            />
+        ),
+    },
+    {
+        id: "j06b-journey-ai-found-member",
+        light: true,
+        label: "Journey · AI, a reader who can't add the team's connections: Just me only",
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={journeyFound({
+                    status: "ready",
+                    rows: FOUND.map((row) =>
+                        row.pick
+                            ? {
+                                  ...row,
+                                  pick: {
+                                      ...row.pick,
+                                      scope: "personal",
+                                      teamRefusal: TEAM_REFUSAL,
+                                  },
+                              }
+                            : row,
+                    ),
+                })}
+            />
+        ),
+    },
+    {
+        id: "j07-journey-ai-importing",
+        light: true,
+        label: "Journey · AI, Import 2 pressed",
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={journeyFound({ status: "importing", rows: FOUND })}
+            />
+        ),
+    },
+    {
+        id: "j08-journey-ai-imported",
+        label: "Journey · AI, imported, Continue",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={journeyFound({ status: "done", rows: IMPORTED }, true)}
+            />
+        ),
+    },
+    {
+        id: "j09-journey-ai-nothing",
+        light: true,
+        label: "Journey · AI, nothing found on this Mac: straight to setting it up by hand",
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", disabled: true, onSelect: noop },
+                    view: {
+                        kind: "inference",
+                        rows: MANUAL_ROWS,
+                        manualNote: "Nothing to import was found on this Mac.",
+                    },
+                }}
+            />
+        ),
+    },
+    {
+        id: "j09b-journey-ai-manual",
+        light: true,
+        label: "Journey · AI, Set up manually, with the way back to what was found",
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", disabled: true, onSelect: noop },
+                    alternative: { label: "Import from this Mac", onSelect: noop },
+                    view: { kind: "inference", rows: MANUAL_ROWS },
+                }}
+            />
+        ),
+    },
+    {
+        id: "j10-journey-tools",
+        label: "Journey · Tools",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="plugins"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", onSelect: noop },
+                    skip: { onSelect: noop },
+                    view: {
+                        kind: "plugins",
+                        github: { image: null, connected: false, app: true, onConnect: noop },
+                        jobs: [
+                            {
+                                id: "ship",
+                                title: "Ship",
+                                kind: "job",
+                                tools: [
+                                    {
+                                        id: "vercel",
+                                        name: "Vercel",
+                                        image: null,
+                                        summary: "Deployments, logs and domains",
+                                        needs: "Access token",
+                                        connected: false,
+                                    },
+                                ],
+                                onOpen: noop,
+                            },
+                        ],
+                    },
+                }}
+            />
+        ),
+    },
+    {
+        id: "j11-journey-team",
+        label: "Journey · Team",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="teammates"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", onSelect: noop },
+                    skip: { onSelect: noop },
+                    view: {
+                        kind: "teammates",
+                        email: "",
+                        busy: false,
+                        invites: [],
+                        onEmailChange: noop,
+                        onInvite: noop,
+                        onLinkCreate: noop,
+                    },
+                }}
+            />
+        ),
+    },
+    {
+        id: "j12-journey-opening",
+        label: "Journey · Phone, then the app opens your conversation",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="mobileApp"
+                mode={mode}
+                screen={{
+                    action: { label: "Continue", busy: true, onSelect: noop },
+                    completionStatus: "Opening your conversation…",
+                    view: {
+                        kind: "mobileApp",
+                        appStoreUrl: APP_STORE,
+                        playStoreUrl: PLAY_STORE,
+                        registered: true,
+                    },
+                }}
+            />
+        ),
+    },
+];
+
 /**
  * A dialog focuses its first control as it mounts; none of these pictures has
  * been pressed or typed in, so the page lets go of any focus it was not given
@@ -728,7 +1099,7 @@ function captures(): readonly {
     readonly window: Window;
 }[] {
     return [LARGE, SMALL, MINIMUM].flatMap((window) =>
-        shots.flatMap((shot) =>
+        [...shots, ...journeyShots].flatMap((shot) =>
             (shot.light && window === LARGE
                 ? (["dark", "light"] as const)
                 : (["dark"] as const)

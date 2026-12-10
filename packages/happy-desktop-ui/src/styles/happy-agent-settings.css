@@ -1307,6 +1307,18 @@ button.happy-agent-members__row:focus-visible {
 
 /* The actions start under the token's name; a ghost button's own 8px of
    padding is taken back so its words line up with the name. */
+/* An imported token's warning, under its row: one or two lines, never truncated. */
+.happy-agent-ai-provider-sheet__imported {
+    padding-inline-start: 26px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-ai-provider-sheet__imported[data-expired="true"] {
+    color: var(--warning-critical);
+}
+
 .happy-agent-ai-provider-sheet__credential-actions {
     display: flex;
     flex-wrap: wrap;
@@ -2802,4 +2814,9 @@ button.happy-agent-members__row:focus-visible {
     color: var(--text-secondary);
     font-size: 13px;
     line-height: 18px;
+}
+
+.happy-agent-this-computer__import {
+    display: flex;
+    justify-content: flex-end;
 }

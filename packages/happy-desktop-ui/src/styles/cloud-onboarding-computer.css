@@ -415,37 +415,73 @@
 
 /* ---- The app's own runner --------------------------------------------------- */
 
-/* The consent line sits between the pair and "How is this secured?", in the
-   pair's ink, its room held in every state. */
-.happy-computer-step__consent {
+/* Asking to use this computer: what it means, three lines in one column as
+   wide as the page's button, where setting it up stands in one line whose
+   room is held from the start, and the way to a remote server. */
+.happy-computer-step[data-setup="app"] {
+    align-items: center;
+    gap: 20px;
+}
+
+.happy-computer-step__terms {
     display: flex;
-    justify-content: center;
-    color: var(--onboarding-foreground);
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-computer-step__term {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.happy-computer-step__term-icon {
+    display: flex;
+    flex: none;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+}
+
+.happy-computer-step__user {
+    font-family: var(--happy-font-mono);
+    font-weight: 600;
+}
+
+.happy-computer-step__progress {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    margin: 0;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-computer-step__progress[data-state="connected"] {
+    color: var(--success);
+}
+
+.happy-computer-step__progress[data-state="failed"] {
+    color: var(--text-destructive);
+}
+
+.happy-computer-step__aside {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.happy-computer-step__later {
+    color: color-mix(in srgb, currentColor 64%, transparent);
     font-size: 12px;
-}
-
-/* Without the diagram, the buttons lead, and the list also holds what the
-   server found for AI: wider, and six rows tall, with the found sign-ins
-   under the computers. */
-.happy-computer-step[data-setup="app"] .happy-computer-step__actions {
-    padding-top: 0;
-}
-
-.happy-computer-step[data-setup="app"] .happy-computer-step__list {
-    width: 400px;
-    height: calc(6 * var(--cs-row) + 5 * var(--cs-row-gap) + 2 * var(--cs-fade));
-}
-
-.happy-computer-step__rows:has(+ .happy-computer-step__found) {
-    padding-bottom: var(--cs-row-gap);
-}
-
-.happy-computer-step__found {
-    padding-bottom: var(--cs-fade);
-}
-
-.happy-computer-step__found:first-child {
-    padding-top: var(--cs-fade);
+    line-height: 16px;
+    text-align: center;
 }
 
 /* ---- Compact: a window shorter than 760px ---------------------------------- */
@@ -462,10 +498,6 @@
 
     .happy-computer-step__list {
         height: calc(var(--cs-row) + 2 * var(--cs-fade));
-    }
-
-    .happy-computer-step[data-setup="app"] .happy-computer-step__list {
-        height: calc(4 * var(--cs-row) + 3 * var(--cs-row-gap) + 2 * var(--cs-fade));
     }
 }
 
@@ -488,14 +520,6 @@
 
     .happy-modal.happy-computer-step-dialog--member {
         --happy-modal-frame-height: 493px !important;
-    }
-
-    .happy-modal.happy-computer-step-dialog--owner.happy-computer-step-dialog--app {
-        --happy-modal-frame-height: 461px !important;
-    }
-
-    .happy-modal.happy-computer-step-dialog--member.happy-computer-step-dialog--app {
-        --happy-modal-frame-height: 537px !important;
     }
 }
 

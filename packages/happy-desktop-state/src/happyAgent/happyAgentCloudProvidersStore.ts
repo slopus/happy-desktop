@@ -157,7 +157,10 @@ export interface HappyAgentCloudProvidersStore {
     }): void;
     /** Opens adding a token to the open provider, in its sheet. */
     credentialAddOpen(): void;
-    /** Signs one subscription token of the open provider in again, in its sheet. */
+    /**
+     * Signs one subscription token of the open provider in again, in its
+     * sheet; for an imported sign-in, signs in directly, which replaces it.
+     */
     credentialReauthStart(credentialId: string): void;
     addFlowSelect(flow: HappyAgentCloudProviderAddFlow): void;
     /** Stops adding; a sign-in waiting on the vendor is cancelled. */
@@ -1039,12 +1042,20 @@ export function happyAgentCloudProvidersStoreCreate(
                     : credential.vendor === "claude-code"
                       ? "claude"
                       : undefined;
-            if (!cli || !store.getState().signIns.has(cli)) return;
+            if (!cli) return;
+            const asked: HappyAgentCloudProviderAddFlow =
+                cli === "codex" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false };
+            // An imported sign-in is replaced by any direct one this server
+            // offers: a Claude setup token where it has no Claude sign-in.
+            const flow = credential.imported ? flowOffered(asked) : asked;
+            const signIn = flow.kind === "chatgpt" || (flow.kind === "claude" && !flow.setupToken);
+            if (credential.imported ? flow.kind === "apiKey" : !store.getState().signIns.has(cli))
+                return;
             signInAbandon();
             created = undefined;
             detailSet({ connectionId: detail.connectionId, phase: "idle" });
             addSet({
-                flow: cli === "codex" ? { kind: "chatgpt" } : { kind: "claude", setupToken: false },
+                flow,
                 anchor: { connectionId: connection.id, credentialId },
                 to: connection.scope,
                 // Signing the same account in again keeps the token's name.
@@ -1054,7 +1065,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 destination: { kind: "existing", connectionId: connection.id },
                 phase: "idle",
             });
-            actions.signInStart();
+            if (signIn) actions.signInStart();
         },
         addFlowSelect(flow) {
             const add = store.getState().add;

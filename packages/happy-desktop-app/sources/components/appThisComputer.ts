@@ -1,92 +1,149 @@
-import type {
-    HappyAgentInferenceDiscoveryItem,
-    HappyAgentInferenceDiscoverySnapshot,
-    HappyAgentInferenceDiscoveryStore,
-    HappyAgentThisComputerSnapshot,
+import {
+    happyAgentInferenceDiscoveryImportable,
+    happyAgentInferenceDiscoveryName,
+    type HappyAgentInferenceDiscoveryItem,
+    type HappyAgentInferenceDiscoverySnapshot,
+    type HappyAgentInferenceDiscoveryStore,
+    type HappyAgentThisComputerSnapshot,
 } from "happy-desktop-state";
 import type {
     HappyAgentThisComputerSettingsState,
     InferenceDiscoveryListProps,
     InferenceDiscoveryRow,
+    InferenceDiscoveryRowState,
 } from "happy-desktop-ui";
 
-/** The app a subscription's sign-in belongs to, which signs out here once it is used elsewhere. */
+/** Why the reader can't import for whom, when the server says so. */
+const TEAM_REFUSAL = "Your role can't add AI connections for the team.";
+const PERSONAL_REFUSAL = "Your role can't add AI connections of your own.";
+
+/** The app a subscription's sign-in belongs to, which signs out here once it is imported. */
 function signInApp(item: HappyAgentInferenceDiscoveryItem): string {
     if (item.provider === "claude-code") return "Claude Code";
     if (item.provider === "codex") return "Codex";
     return item.providerName;
 }
 
-function discoveryRow(
-    item: HappyAgentInferenceDiscoveryItem,
-    adopting: ReadonlySet<string>,
-): InferenceDiscoveryRow {
-    const found = [item.account, item.source].filter(Boolean).join(" · ");
+function rowState(item: HappyAgentInferenceDiscoveryItem): InferenceDiscoveryRowState {
     switch (item.result.kind) {
-        case "configured":
-            return { id: item.id, label: item.label, detail: found, state: { kind: "added" } };
-        case "duplicate":
-            return { id: item.id, label: item.label, detail: found, state: { kind: "duplicate" } };
         case "checking":
-            return { id: item.id, label: item.label, detail: found, state: { kind: "checking" } };
+        case "works":
+        case "duplicate":
+        case "imported":
+            return { kind: item.result.kind };
         case "available":
-            return {
-                id: item.id,
-                label: item.label,
-                detail: [
-                    item.account,
-                    item.result.reason || `${signInApp(item)} here will need to sign in again`,
-                ]
-                    .filter(Boolean)
-                    .join(" · "),
-                state: { kind: "available", busy: adopting.has(item.id) },
-            };
+            return { kind: "token" };
         case "failed":
-            return {
-                id: item.id,
-                label: item.label,
-                detail: found,
-                state: { kind: "failed", message: item.result.message },
-            };
+            return { kind: "failed", message: item.result.message };
         case "unsupported":
-            return {
-                id: item.id,
-                label: item.label,
-                detail: found,
-                state: { kind: "unsupported", reason: item.result.reason },
-            };
+            return { kind: "unsupported", reason: item.result.reason };
     }
 }
 
+function discoveryRow(
+    item: HappyAgentInferenceDiscoveryItem,
+    discovery: HappyAgentInferenceDiscoverySnapshot,
+    here: string,
+): InferenceDiscoveryRow {
+    const token = item.result.kind === "available";
+    const pick = discovery.picks.get(item.id);
+    const choosable =
+        discovery.mode === "search" &&
+        pick !== undefined &&
+        happyAgentInferenceDiscoveryImportable(item);
+    const name = happyAgentInferenceDiscoveryName(item);
+    return {
+        id: item.id,
+        label: name.title,
+        detail: [token ? "Imported token" : null, name.from || null].filter(Boolean).join(" · "),
+        ...(item.source === "" ? {} : { source: item.source }),
+        ...(token
+            ? {
+                  note: item.signsOut
+                      ? `A token copied from ${here}: it may stop working, and ${signInApp(item)} here signs out. Signing in directly is better.`
+                      : `A token copied from ${here}: it may stop working. Signing in directly is better.`,
+              }
+            : {}),
+        state: rowState(item),
+        ...(choosable
+            ? {
+                  pick: {
+                      selected: pick.selected,
+                      scope: pick.scope,
+                      ...(discovery.scopes.team ? {} : { teamRefusal: TEAM_REFUSAL }),
+                      ...(discovery.scopes.personal ? {} : { personalRefusal: PERSONAL_REFUSAL }),
+                  },
+              }
+            : {}),
+    };
+}
+
+/** How many found items the reader chose to import. */
+export function appInferenceDiscoveryChosen(
+    discovery: HappyAgentInferenceDiscoverySnapshot,
+): number {
+    if (discovery.mode !== "search") return 0;
+    return discovery.items.filter(
+        (item) =>
+            discovery.picks.get(item.id)?.selected === true &&
+            happyAgentInferenceDiscoveryImportable(item),
+    ).length;
+}
+
+/** Whether a search ran and found nothing the reader could import. */
+export function appInferenceDiscoveryEmpty(
+    discovery: HappyAgentInferenceDiscoverySnapshot,
+): boolean {
+    return (
+        discovery.mode === "search" &&
+        discovery.status === "done" &&
+        discovery.sending === null &&
+        !discovery.items.some(
+            (item) =>
+                happyAgentInferenceDiscoveryImportable(item) || item.result.kind === "checking",
+        )
+    );
+}
+
 /**
- * What the server found on this computer, as the list draws it; nothing
- * before this computer joined, or where the server does not search.
+ * What the server found on this computer, as the checklist draws it, with
+ * the reader's choices; nothing before this computer joined, or where the
+ * server does not look.
  */
 export function appInferenceDiscoveryProps(
     computer: HappyAgentThisComputerSnapshot,
     discovery: HappyAgentInferenceDiscoverySnapshot,
     store: HappyAgentInferenceDiscoveryStore,
+    here = "this computer",
 ): InferenceDiscoveryListProps | undefined {
     const joined = computer.state.kind === "connecting" || computer.state.kind === "connected";
     if (!joined || discovery.status === "unavailable") return undefined;
-    const rows = discovery.items.map((item) => discoveryRow(item, discovery.adopting));
-    const onUse = (id: string) => store.itemAdopt(id);
-    if (!discovery.consent) return { status: "off", rows, onUse };
+    const rows = discovery.items.map((item) => discoveryRow(item, discovery, here));
+    const base = {
+        rows,
+        here,
+        onSelectedChange: store.itemSelectedUpdate,
+        onScopeChange: store.itemScopeUpdate,
+    };
     const checking = discovery.items.some((item) => item.result.kind === "checking");
+    if (discovery.sending === "search") return { ...base, status: "searching" };
+    if (discovery.sending === "import") return { ...base, status: "importing" };
     switch (discovery.status) {
         case "unknown":
-        case "running":
-            return { status: "searching", rows, onUse };
         case "none":
+            return { ...base, status: "searching" };
         case "waiting":
-            return { status: discovery.starting ? "searching" : "waiting", rows, onUse };
+            return { ...base, status: "waiting" };
+        case "running":
+            return { ...base, status: discovery.mode === "import" ? "importing" : "searching" };
         case "done":
-            return { status: checking ? "searching" : "done", rows, onUse };
+            if (discovery.mode === "import")
+                return { ...base, status: checking ? "importing" : "done" };
+            return { ...base, status: checking ? "searching" : "ready" };
         case "failed":
             return {
+                ...base,
                 status: "failed",
-                rows,
-                onUse,
                 ...(discovery.error ? { error: discovery.error } : {}),
             };
     }

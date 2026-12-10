@@ -494,6 +494,8 @@ export function happyAgentOnboardingStoreCreate(
         };
         for (const listener of listeners) listener();
         computer.gateUpdate(flow?.gates.find((gate) => gate.kind === "computer"));
+        // The AI step opens on what this computer has: the look starts as it does.
+        if (gate?.kind === "inference") options.thisComputer?.()?.discovery.searchEnsure();
     };
     const reconcile = async (signal: AbortSignal): Promise<void> => {
         const request = ++readRequest;

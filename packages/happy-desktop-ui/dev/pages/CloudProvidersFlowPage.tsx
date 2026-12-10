@@ -105,6 +105,37 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
     },
     {
         row: {
+            id: "claude-imported",
+            name: "Claude",
+            tile: { mark: "claude", tone: "orange" },
+            meta: "2 tokens · Needs attention",
+            tone: "danger",
+        },
+        scope: "team",
+        named: false,
+        credentials: [
+            {
+                id: "c6",
+                label: "olga@acme.dev",
+                meta: "Claude · Imported token · Max",
+                enabled: true,
+                state: "ready",
+                reauth: true,
+                imported: { expired: false },
+            },
+            {
+                id: "c7",
+                label: "sam@acme.dev",
+                meta: "Claude · Imported token · Pro",
+                enabled: true,
+                state: "invalid",
+                reauth: true,
+                imported: { expired: true },
+            },
+        ],
+    },
+    {
+        row: {
             id: "p-research",
             name: "Research",
             tile: { mark: "openai", tone: "green" },
@@ -494,6 +525,13 @@ export function CloudProvidersFlowPage() {
                 step="04-provider"
             >
                 {() => <AiProvidersSpecimen detail={{ id: "anthropic" }} />}
+            </Screens>
+            <Screens
+                detail="Subscriptions imported from a computer during onboarding: each an imported token, warned that it may stop working, with Sign in directly; one already stopped"
+                label="Imported tokens"
+                step="04b-imported"
+            >
+                {() => <AiProvidersSpecimen detail={{ id: "claude-imported" }} />}
             </Screens>
             <Screens
                 detail="Rename opens a dialog of its own over the provider"

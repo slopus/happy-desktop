@@ -97,6 +97,11 @@ export interface DesktopSupervisorLink {
 }
 
 export interface DesktopSupervisorSnapshot {
+    /**
+     * The account on this computer every runner works as: the app's own, so
+     * agents' commands read and change this account's files.
+     */
+    readonly user: string;
     /** One per server this computer is set up for. */
     readonly links: readonly DesktopSupervisorLink[];
 }
@@ -110,13 +115,8 @@ export interface DesktopSupervisor {
      * Sets this computer up as one of the person's own on a signed-in Happy
      * Cloud server: the shell installs and starts the runner if needed,
      * gets a connect token with its own sign-in, and connects.
-     * `discoverInference` is the person's consent, given to the server with
-     * the token, to look for AI sign-ins here once it joined.
      */
-    linkAdd(
-        connectionId: string,
-        options: { readonly discoverInference: boolean },
-    ): Promise<DesktopServerSignInResult<void>>;
+    linkAdd(connectionId: string): Promise<DesktopServerSignInResult<void>>;
 }
 
 /** The accounts API, asked by the shell with the account's token. */

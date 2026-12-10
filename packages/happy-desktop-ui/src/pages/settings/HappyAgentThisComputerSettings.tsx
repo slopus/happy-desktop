@@ -4,7 +4,7 @@ import {
     InferenceDiscoveryList,
     type InferenceDiscoveryListProps,
 } from "../../InferenceDiscoveryList";
-import { Switch } from "../../Switch";
+import { ThisComputerRunsAs } from "../../ThisComputerRunsAs";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 import { HappyAgentSettingsStatus } from "./HappyAgentSettingsStatus";
 
@@ -21,19 +21,25 @@ export type HappyAgentThisComputerSettingsState =
 
 export interface HappyAgentThisComputerSettingsProps {
     readonly state: HappyAgentThisComputerSettingsState;
-    /** Whether the server may look for AI sign-ins on this computer. */
-    readonly credentialDiscovery: boolean;
-    /** A setup or consent change is on its way. */
+    /** Setup is on its way. */
     readonly pending: boolean;
-    /** What the server found here, once this computer joined and it may look. */
+    /** What Happy found here on the last look, once this computer joined. */
     readonly discovery?: InferenceDiscoveryListProps;
-    /** A new search was asked for and has not been answered. */
+    /** A look was asked for and has not been answered. */
     readonly searching?: boolean;
-    /** Why the last setup or consent change failed. */
+    /** "Import N", while there is something chosen to import. */
+    readonly importAction?: {
+        readonly label: string;
+        readonly disabled: boolean;
+        readonly busy: boolean;
+        onImport(): void;
+    };
+    /** Why the last setup failed. */
     readonly error?: string;
+    /** The account this computer works as, from the moment it is set up. */
+    readonly runsAs?: string;
     onConnect(): void;
-    onCredentialDiscoveryChange(value: boolean): void;
-    /** "Look again": a new search of this computer. */
+    /** "Look for AI sign-ins": a new look at this computer, which keeps nothing. */
     onSearch?(): void;
 }
 
@@ -60,8 +66,8 @@ function statusOf(state: HappyAgentThisComputerSettingsState): {
 /**
  * Settings › AI providers › This computer: whether this computer is one of
  * the reader's own on the server, run by the app while it is open, and the
- * AI sign-ins the server found on it. The reader sets it up here, turns the
- * search on or off, and takes over a subscription the search listed.
+ * AI sign-ins the server found on it. The reader sets it up here, asks for
+ * a new look, which keeps nothing, and imports what they choose from it.
  */
 export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSettingsProps) {
     const { state } = props;
@@ -84,7 +90,7 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                 : props.error;
     return (
         <HappyAgentSettingsSection
-            description="Your agents can work on this computer while Happy is open, and use the AI sign-ins found here."
+            description="Your agents can work on this computer while Happy is open, and you can import the AI sign-ins and keys found here."
             title="This computer"
         >
             <Box
@@ -103,25 +109,31 @@ export function HappyAgentThisComputerSettings(props: HappyAgentThisComputerSett
                         >
                             {action}
                         </Button>
-                    ) : props.onSearch && props.credentialDiscovery ? (
+                    ) : props.onSearch ? (
                         <Button
                             loading={props.searching === true}
                             onClick={props.onSearch}
                             size="small"
                             variant="ghost"
                         >
-                            Look again
+                            Look for AI sign-ins
                         </Button>
                     ) : null}
                 </Box>
-                <Switch
-                    checked={props.credentialDiscovery}
-                    description="Claude Code, Codex and API keys on this computer, added to your account for you only. On a Mac, macOS may ask you to allow access to Claude Code's Keychain item."
-                    disabled={props.pending && state.kind !== "off"}
-                    label="Find AI sign-ins on this computer"
-                    onChange={props.onCredentialDiscoveryChange}
-                />
+                {props.runsAs ? <ThisComputerRunsAs user={props.runsAs} /> : null}
                 {props.discovery ? <InferenceDiscoveryList {...props.discovery} /> : null}
+                {props.importAction ? (
+                    <Box className="happy-agent-this-computer__import">
+                        <Button
+                            disabled={props.importAction.disabled}
+                            loading={props.importAction.busy}
+                            onClick={props.importAction.onImport}
+                            size="small"
+                        >
+                            {props.importAction.label}
+                        </Button>
+                    </Box>
+                ) : null}
             </Box>
         </HappyAgentSettingsSection>
     );

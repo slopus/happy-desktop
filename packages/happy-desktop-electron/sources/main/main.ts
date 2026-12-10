@@ -23,7 +23,7 @@ import {
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { homedir, hostname } from "node:os";
+import { homedir, hostname, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DesktopRuntime } from "./desktopRuntime";
@@ -519,6 +519,15 @@ const serverSessions = serverSessionsCreate({
     },
     healthRead: (connectionId) => runtime.serverHealthRead(connectionId),
 });
+/** The account this app runs as; the OS's word for it, else the environment's. */
+function processUser(): string {
+    try {
+        return userInfo().username;
+    } catch {
+        return process.env.USER ?? process.env.USERNAME ?? "";
+    }
+}
+
 /**
  * Happy's runner: the happy-supervisor binary, run hidden as the signed-in
  * user while the app runs, one link per Happy Cloud server this computer was
@@ -534,6 +543,7 @@ const supervisorHost = supervisorHostCreate({
     sessions: serverSessions,
     servers: () => happyCloud.direct.servers(),
     computerName: hostname(),
+    user: processUser(),
 });
 supervisorHost.subscribe(() => {
     const window = windowLifecycle.get();
@@ -2333,16 +2343,11 @@ void app
             });
             ipcMain.handle(
                 desktopIpc.happyCloudSupervisorLinkAdd,
-                (event, connectionId: unknown, discoverInference: unknown) => {
+                (event, connectionId: unknown) => {
                     desktopDaemonSenderRequire(event.sender);
                     if (event.senderFrame !== event.sender.mainFrame)
                         throw new Error("Only Happy can set up this computer.");
-                    if (typeof discoverInference !== "boolean")
-                        throw new Error("Happy asked to set up this computer without a choice.");
-                    return supervisorHost.linkAdd(
-                        supervisorConnection(connectionId),
-                        discoverInference,
-                    );
+                    return supervisorHost.linkAdd(supervisorConnection(connectionId));
                 },
             );
             supervisorHost.resume();
