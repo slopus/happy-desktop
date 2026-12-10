@@ -7,8 +7,6 @@ import type {
 } from "./desktopProfiler";
 import type {
     CustomTheme,
-    HappyAgentOnboardingComputerJoinProgress,
-    HappyAgentOnboardingComputerJoinResult,
     HappyCloudInviteAcceptResult,
     HappyCloudInvitePreviewResult,
 } from "happy-desktop-state";
@@ -54,95 +52,74 @@ export type DesktopHappyCloudAvailability =
     | { readonly available: true }
     | { readonly available: false; readonly reason: "taken" | "reserved" | "invalid" };
 
-/** The vendor a credential found on this computer is for, as Happy Cloud names it. */
-export type DesktopCredentialVendor =
-    | "openai"
-    | "anthropic"
-    | "grok"
-    | "bedrock"
-    | "codex"
-    | "claude-code"
-    | "openrouter"
-    | "deepseek"
-    | "mistral"
-    | "groq"
-    | "together"
-    | "fireworks"
-    | "moonshot";
-
 /**
- * How a credential that can be copied signs in: a key, an AWS key pair,
- * Claude Code's long-lived setup token, or a subscription's own sign-in
- * (ChatGPT's or Claude's tokens, as their tools keep them).
- */
-export type DesktopCredentialKind = "api_key" | "aws_keys" | "oauth_token" | "oauth";
-
-/**
- * What can be done with a found credential.
+ * Happy's runner on this computer: the happy-supervisor binary in personal
+ * mode, which the shell downloads, checks and runs hidden for as long as the
+ * app runs.
  *
- * - `import`: copied to Happy Cloud as it is. A sign-in (`oauth`) is taken
- *   over by the server, so the copy on this computer may stop working.
- * - `unsupported`: Happy Cloud can't use it; `reason` says why.
+ * - `stopped`: never set up on this computer, so nothing runs.
+ * - `installing`: its release is being downloaded and checked.
+ * - `failed`: it stopped, or could not start; the shell starts it again by itself.
+ * - `unsupported`: it cannot run here, such as for a root user.
  */
-export type DesktopCredentialUse =
-    | { readonly kind: "import"; readonly credential: DesktopCredentialKind }
-    | { readonly kind: "unsupported"; readonly reason: string };
-
-/**
- * A model provider credential the shell found on this computer. Never the
- * secret: only enough for a person to recognize and pick it.
- */
-export interface DesktopCredentialFound {
-    /** Names this entry of the last scan; not stable across scans. */
-    readonly id: string;
-    readonly vendor: DesktopCredentialVendor;
-    /** The vendor's display name, such as "OpenAI". */
-    readonly vendorName: string;
-    readonly use: DesktopCredentialUse;
-    /** Where it was found, such as `~/.codex/auth.json` or `$OPENAI_API_KEY`. */
-    readonly source: string;
-    /** A suggested name for it. */
-    readonly label: string;
-    /** The account it signs in as, when its vendor's own files say: an email or a plan. */
-    readonly account?: string;
-    /** The last four characters behind dots; absent for a sign-in, whose secret is never read. */
-    readonly masked?: string;
-}
-
-/** Where one imported credential goes on the server. */
-export type DesktopCredentialImportScope = "team" | "private";
-
-export interface DesktopCredentialImportItem {
-    /** The found entry, by its ID in the last scan. */
-    readonly id: string;
-    readonly scope: DesktopCredentialImportScope;
-}
-
-/** How one credential's import ended. */
-export type DesktopCredentialImportResult =
+export type DesktopSupervisorProcess =
+    | { readonly kind: "stopped" }
     | {
-          readonly id: string;
-          readonly ok: true;
-          /** It was already there; nothing was stored. */
-          readonly duplicate: boolean;
-          readonly account?: string;
+          readonly kind: "installing";
+          readonly receivedBytes: number;
+          readonly totalBytes: number | null;
       }
-    | {
-          readonly id: string;
-          readonly ok: false;
-          /** The server's fixed reason, such as `unauthorized` or `forbidden_scope`. */
-          readonly code: string;
-          readonly message: string;
-      };
+    | { readonly kind: "starting" }
+    | { readonly kind: "running"; readonly version: string }
+    | { readonly kind: "failed"; readonly message: string }
+    | { readonly kind: "unsupported"; readonly message: string };
 
 /**
- * "Connect this Mac" run by the shell: the installer it fetched itself, run
- * with a join token as the person, never as root. Exiting proves nothing; the
- * server listing the computer does.
+ * This computer on one Happy Cloud server: one link of the runner, a private
+ * computer of the person there. Never its token.
  */
-export type DesktopComputeJoinState =
-    | HappyAgentOnboardingComputerJoinProgress
-    | HappyAgentOnboardingComputerJoinResult;
+export interface DesktopSupervisorLink {
+    readonly connectionId: string;
+    /**
+     * - `joining`: the shell is minting a join token and joining.
+     * - `connecting`: joined, dialing or waiting to dial again.
+     * - `revoked`: the server removed this computer.
+     * - `error`: the link can never work as it is; set it up again.
+     */
+    readonly state: "joining" | "connecting" | "connected" | "revoked" | "error";
+    /** The computer's ID on the server; `null` while joining. */
+    readonly computerId: string | null;
+    /** Whether the person lets the server look for AI sign-ins on this computer. */
+    readonly credentialDiscovery: boolean;
+    /** Why the last dial failed, or why the link cannot work. */
+    readonly message?: string;
+}
+
+export interface DesktopSupervisorSnapshot {
+    readonly process: DesktopSupervisorProcess;
+    readonly links: readonly DesktopSupervisorLink[];
+}
+
+/** The runner, as the window may ask it about the servers it is signed in to. */
+export interface DesktopSupervisor {
+    get(): Promise<DesktopSupervisorSnapshot>;
+    /** Every change of the process or a link; the first call follows `get`. */
+    subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void): () => void;
+    /**
+     * Sets this computer up as one of the person's own on a signed-in Happy
+     * Cloud server: the shell installs and starts the runner if needed,
+     * mints the join token with its own sign-in, and joins.
+     */
+    linkAdd(
+        connectionId: string,
+        options: { readonly credentialDiscovery: boolean },
+    ): Promise<DesktopServerSignInResult<void>>;
+    /** Changes the person's consent to the server looking for AI sign-ins here. */
+    linkUpdate(
+        connectionId: string,
+        options: { readonly credentialDiscovery: boolean },
+    ): Promise<DesktopServerSignInResult<void>>;
+}
 
 /** The accounts API, asked by the shell with the account's token. */
 /** A way into Happy Cloud that its sign-in page can open on directly. */
@@ -221,42 +198,10 @@ export interface DesktopHappyCloud {
      */
     inviteAccept?(token: string): Promise<HappyCloudInviteAcceptResult>;
     /**
-     * Looks for model provider credentials on this computer, where the
-     * vendors' own tools keep them. The shell holds what it found for a few
-     * minutes and answers with masked entries only.
+     * Happy's runner on this computer. Absent on a shell from before it ran
+     * one, where the window copies the setup command instead.
      */
-    credentialScan(options?: {
-        /**
-         * Also reads the environment the person's login shell sets up, which
-         * an app opened from the Dock or Start menu never sees. Only when asked.
-         */
-        readonly shell?: boolean;
-    }): Promise<readonly DesktopCredentialFound[]>;
-    /**
-     * Copies credentials from the last scan to a Happy Cloud server the
-     * window is signed in to. The shell sends the secrets; the server checks
-     * each before it keeps it.
-     */
-    credentialImport(
-        connectionId: string,
-        items: readonly DesktopCredentialImportItem[],
-    ): Promise<DesktopServerSignInResult<readonly DesktopCredentialImportResult[]>>;
-    /**
-     * Joins this computer to a Happy Cloud server the window is signed in to,
-     * as one of the person's own, with a token the server minted for them.
-     * Progress arrives through `computeJoinSubscribe`. Older hosts send the
-     * final result that way too and return void. Only scoped hosts re-link.
-     */
-    computeJoin?(
-        connectionId: string,
-        token: string,
-    ): Promise<HappyAgentOnboardingComputerJoinResult | void>;
-    readonly computeJoinScoped?: true;
-    /** Stops the running join's installer. */
-    computeJoinCancel?(connectionId?: string): Promise<void>;
-    computeJoinSubscribe?(
-        listener: (state: DesktopComputeJoinState, connectionId?: string) => void,
-    ): () => void;
+    readonly supervisor?: DesktopSupervisor;
 }
 
 export interface DesktopCloudAuthConfiguration {
@@ -1493,12 +1438,11 @@ export const desktopIpc = {
     happyCloudEmailCodeVerify: "happy:happy-cloud:email-code-verify",
     happyCloudInvitePreview: "happy:happy-cloud:invite-preview",
     happyCloudInviteAccept: "happy:happy-cloud:invite-accept",
-    happyCloudCredentialScan: "happy:happy-cloud:credential-scan",
-    happyCloudCredentialImport: "happy:happy-cloud:credential-import",
-    happyCloudComputeJoin: "happy:happy-cloud:compute-join",
-    happyCloudComputeJoinCancel: "happy:happy-cloud:compute-join-cancel",
-    /** Main → renderer: the state of the join this window started. */
-    happyCloudComputeJoinChanged: "happy:happy-cloud:compute-join-changed",
+    happyCloudSupervisorGet: "happy:happy-cloud:supervisor-get",
+    happyCloudSupervisorLinkAdd: "happy:happy-cloud:supervisor-link-add",
+    happyCloudSupervisorLinkUpdate: "happy:happy-cloud:supervisor-link-update",
+    /** Main → renderer: the runner or one of its links changed. */
+    happyCloudSupervisorChanged: "happy:happy-cloud:supervisor-changed",
     serverSessionsChanged: "happy:server-sessions:changed",
     happyLinkExternalReceived: "happy:happy-link:external-received",
     happyLinkExternalTake: "happy:happy-link:external-take",

@@ -1062,12 +1062,13 @@ export interface AppHappyAgentSession {
     /** How much each provider's pooled accounts have used, for Settings › Inference and the model picker on Happy Cloud. */
     readonly cloudUsage?: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
     /**
-     * Settings › Inference › Import, which copies credentials found on this
-     * computer to the server. Absent, or answering undefined, where there is
-     * no such import: anywhere but a Happy Cloud server reached from a desktop.
+     * Settings › AI providers › This computer: this computer as one of the
+     * reader's own on the server, run by the desktop, and the AI sign-ins the
+     * server found on it. Absent, or answering undefined, anywhere but a
+     * Happy Cloud server reached from a desktop that runs one.
      */
-    readonly credentialImport?: () =>
-        | import("happy-desktop-state").HappyAgentCredentialImportStore
+    readonly thisComputer?: () =>
+        | import("happy-desktop-state").HappyAgentThisComputerStore
         | undefined;
     /** The voice controller and prompt this machine's calls start with, as Voice settings edit them. */
     readonly voiceSettings?: HappyAgentVoiceSettingsStore;

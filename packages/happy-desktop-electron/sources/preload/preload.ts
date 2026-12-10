@@ -16,7 +16,6 @@ import {
     type DesktopNavigationStep,
     type DesktopPreviewNavigation,
     type DesktopBuildIdentity,
-    type DesktopComputeJoinState,
     type DesktopDebugSnapshot,
     type DesktopDiagnosticsKind,
     type DesktopConfig,
@@ -25,7 +24,7 @@ import {
     type DesktopMediaPreview,
     type DesktopRuntimeSnapshot,
     type DesktopStartRequest,
-    type DesktopCredentialImportItem,
+    type DesktopSupervisorSnapshot,
     type DesktopSystem,
     type DesktopWindowState,
     type HappyDesktopBridge,
@@ -117,51 +116,39 @@ const bridge: HappyDesktopBridge = {
                       ipcRenderer.invoke(desktopIpc.happyCloudInvitePreview, token),
                   inviteAccept: (token: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudInviteAccept, token),
-                  credentialScan: (options?: { readonly shell?: boolean }) =>
-                      ipcRenderer.invoke(desktopIpc.happyCloudCredentialScan, options),
-                  credentialImport: (
-                      connectionId: string,
-                      items: readonly DesktopCredentialImportItem[],
-                  ) =>
-                      ipcRenderer.invoke(
-                          desktopIpc.happyCloudCredentialImport,
-                          connectionId,
-                          items,
-                      ),
-                  ...(process.platform === "darwin" || process.platform === "linux"
-                      ? {
-                            computeJoinScoped: true,
-                            computeJoin: (connectionId: string, token: string) =>
-                                ipcRenderer.invoke(
-                                    desktopIpc.happyCloudComputeJoin,
-                                    connectionId,
-                                    token,
-                                ),
-                            computeJoinCancel: (connectionId?: string) =>
-                                ipcRenderer.invoke(
-                                    desktopIpc.happyCloudComputeJoinCancel,
-                                    connectionId,
-                                ),
-                            computeJoinSubscribe(
-                                listener: (
-                                    state: DesktopComputeJoinState,
-                                    connectionId?: string,
-                                ) => void,
-                            ) {
-                                const receive = (
-                                    _event: Electron.IpcRendererEvent,
-                                    state: DesktopComputeJoinState,
-                                    connectionId?: string,
-                                ) => listener(state, connectionId);
-                                ipcRenderer.on(desktopIpc.happyCloudComputeJoinChanged, receive);
-                                return () =>
-                                    ipcRenderer.removeListener(
-                                        desktopIpc.happyCloudComputeJoinChanged,
-                                        receive,
-                                    );
-                            },
-                        }
-                      : {}),
+                  supervisor: {
+                      get: () => ipcRenderer.invoke(desktopIpc.happyCloudSupervisorGet),
+                      subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void) {
+                          const receive = (
+                              _event: Electron.IpcRendererEvent,
+                              snapshot: DesktopSupervisorSnapshot,
+                          ) => listener(snapshot);
+                          ipcRenderer.on(desktopIpc.happyCloudSupervisorChanged, receive);
+                          return () =>
+                              ipcRenderer.removeListener(
+                                  desktopIpc.happyCloudSupervisorChanged,
+                                  receive,
+                              );
+                      },
+                      linkAdd: (
+                          connectionId: string,
+                          options: { readonly credentialDiscovery: boolean },
+                      ) =>
+                          ipcRenderer.invoke(
+                              desktopIpc.happyCloudSupervisorLinkAdd,
+                              connectionId,
+                              options.credentialDiscovery,
+                          ),
+                      linkUpdate: (
+                          connectionId: string,
+                          options: { readonly credentialDiscovery: boolean },
+                      ) =>
+                          ipcRenderer.invoke(
+                              desktopIpc.happyCloudSupervisorLinkUpdate,
+                              connectionId,
+                              options.credentialDiscovery,
+                          ),
+                  },
               },
           }
         : {}),

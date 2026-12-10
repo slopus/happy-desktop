@@ -1,0 +1,114 @@
+/*
+ * What a Happy Cloud server found on this computer to use for AI
+ * (InferenceDiscoveryList.tsx). One ink, the surrounding text colour, so it
+ * reads on the onboarding sky and in a dialog alike: quiet parts mix it to
+ * 72%. A status line, then 36px rows 4px apart. Every row's end is one fixed
+ * box, so its words never move as a spinner becomes a check or a button.
+ */
+
+.happy-inference-discovery {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-inference-discovery__status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 24px;
+    margin: 0;
+    padding: 0 10px;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-inference-discovery__status-mark {
+    display: flex;
+    flex: none;
+}
+
+.happy-inference-discovery[data-status="failed"] .happy-inference-discovery__status-mark {
+    color: var(--text-destructive);
+}
+
+.happy-inference-discovery__status-text {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.happy-inference-discovery__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-inference-discovery__row {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, currentColor 6%, transparent);
+    font-size: 12px;
+}
+
+.happy-inference-discovery__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-inference-discovery__label,
+.happy-inference-discovery__detail {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.happy-inference-discovery__label {
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-inference-discovery__detail {
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 11px;
+    line-height: 14px;
+}
+
+.happy-inference-discovery__end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 72px;
+    color: color-mix(in srgb, currentColor 72%, transparent);
+    font-size: 11px;
+}
+
+.happy-inference-discovery__done {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-inference-discovery__done .happy-icon {
+    color: var(--success);
+}
+
+.happy-inference-discovery__failed {
+    display: flex;
+    color: var(--text-destructive);
+}

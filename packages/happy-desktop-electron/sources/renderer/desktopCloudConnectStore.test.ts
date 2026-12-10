@@ -42,8 +42,6 @@ function cloudCreate(passwordSignIn: DesktopHappyCloud["passwordSignIn"]) {
             if (answer.ok) account.signedIn = true;
             return answer;
         }),
-        credentialScan: vi.fn(async () => []),
-        credentialImport: vi.fn(async () => ({ ok: true as const, value: [] })),
         serverSignOut: vi.fn(async () => undefined),
         signInsKept: vi.fn(async () => true),
     };

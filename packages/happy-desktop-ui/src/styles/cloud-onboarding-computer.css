@@ -413,6 +413,41 @@
     color: var(--success);
 }
 
+/* ---- The app's own runner --------------------------------------------------- */
+
+/* The consent line sits between the pair and "How is this secured?", in the
+   pair's ink, its room held in every state. */
+.happy-computer-step__consent {
+    display: flex;
+    justify-content: center;
+    color: var(--onboarding-foreground);
+    font-size: 12px;
+}
+
+/* Without the diagram, the buttons lead, and the list also holds what the
+   server found for AI: wider, and six rows tall, with the found sign-ins
+   under the computers. */
+.happy-computer-step[data-setup="app"] .happy-computer-step__actions {
+    padding-top: 0;
+}
+
+.happy-computer-step[data-setup="app"] .happy-computer-step__list {
+    width: 400px;
+    height: calc(6 * var(--cs-row) + 5 * var(--cs-row-gap) + 2 * var(--cs-fade));
+}
+
+.happy-computer-step__rows:has(+ .happy-computer-step__found) {
+    padding-bottom: var(--cs-row-gap);
+}
+
+.happy-computer-step__found {
+    padding-bottom: var(--cs-fade);
+}
+
+.happy-computer-step__found:first-child {
+    padding-top: var(--cs-fade);
+}
+
 /* ---- Compact: a window shorter than 760px ---------------------------------- */
 
 /* The page is measured on the setup page, which is the window. */
@@ -427,6 +462,10 @@
 
     .happy-computer-step__list {
         height: calc(var(--cs-row) + 2 * var(--cs-fade));
+    }
+
+    .happy-computer-step[data-setup="app"] .happy-computer-step__list {
+        height: calc(4 * var(--cs-row) + 3 * var(--cs-row-gap) + 2 * var(--cs-fade));
     }
 }
 
@@ -449,6 +488,14 @@
 
     .happy-modal.happy-computer-step-dialog--member {
         --happy-modal-frame-height: 493px !important;
+    }
+
+    .happy-modal.happy-computer-step-dialog--owner.happy-computer-step-dialog--app {
+        --happy-modal-frame-height: 461px !important;
+    }
+
+    .happy-modal.happy-computer-step-dialog--member.happy-computer-step-dialog--app {
+        --happy-modal-frame-height: 537px !important;
     }
 }
 

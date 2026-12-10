@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 import {
+    type HappyAgentInferenceDiscoverySnapshot,
     type HappyAgentOnboardingComputerSnapshot,
+    type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
     type HappyAgentOnboardingGate,
     type HappyAgentOnboardingSnapshot,
@@ -28,6 +30,7 @@ import {
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
+import { appInferenceDiscoveryProps } from "./appThisComputer";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
@@ -94,6 +97,8 @@ export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
 
 const noopSubscribe = () => () => undefined;
 const noSnapshot = () => undefined;
+const noThisComputer = (): HappyAgentThisComputerSnapshot | undefined => undefined;
+const noDiscovery = (): HappyAgentInferenceDiscoverySnapshot | undefined => undefined;
 
 /** Why the plugins step's Continue waits: the required plugins still to connect, by name. */
 function pluginsFootnote(
@@ -162,9 +167,8 @@ function computerRow(entry: ComputerGate["computers"][number]): CloudOnboardingC
 }
 
 /**
- * The list and the first button, from the gate and "Connect this Mac". The
- * desktop shell runs the installer itself where it can, and the row says how
- * far it got; elsewhere the press copies the command. Either way the first
+ * The list and the first button, from the gate and "Connect this Mac" where
+ * the app has no runner: the press copies the command, and the first
  * computer of the reader's that shows up after it is this one, and takes the
  * row this machine held, at the end of the list.
  */
@@ -199,10 +203,6 @@ function computerStep(
                 ],
             };
         case "preparing":
-        case "downloading":
-        case "installing":
-        case "confirming":
-        case "relinking":
             return {
                 connect: { kind: "working" },
                 computers: [
@@ -212,16 +212,7 @@ function computerStep(
                         name: THIS_COMPUTER_ROW[os],
                         os,
                         state: { kind: "joining" },
-                        note:
-                            mine.step === "preparing"
-                                ? "Preparing"
-                                : mine.step === "downloading"
-                                  ? "Downloading"
-                                  : mine.step === "confirming"
-                                    ? "Waiting for your choice"
-                                    : mine.step === "relinking"
-                                      ? "Preparing to re-link"
-                                      : "Installing",
+                        note: "Preparing",
                     },
                 ],
             };
@@ -246,10 +237,89 @@ function computerStep(
                         name: here,
                         os,
                         state: { kind: "failed", reason: mine.error },
-                        ...(mine.detail ? { note: mine.detail } : {}),
                     },
                 ],
             };
+    }
+}
+
+/**
+ * The list and the first button where the app runs this computer itself:
+ * this machine's row says how far setup got, and once the server lists it,
+ * it is the server's row in the same place, at the end of the list.
+ */
+function thisComputerStep(
+    gate: ComputerGate,
+    local: HappyAgentThisComputerSnapshot,
+    os: CloudOnboardingComputerOs,
+): {
+    readonly connect: CloudOnboardingComputerConnect;
+    readonly computers: readonly CloudOnboardingComputerRow[];
+} {
+    const { state } = local;
+    const computerId =
+        state.kind === "connecting" || state.kind === "connected" || state.kind === "revoked"
+            ? state.computerId
+            : undefined;
+    const listed = gate.computers.find((entry) => entry.id === computerId);
+    const rows = gate.computers.filter((entry) => entry !== listed).map(computerRow);
+    const working = (note: string) => ({
+        connect: { kind: "working" } as const,
+        computers: [
+            ...rows,
+            {
+                id: "this",
+                name: THIS_COMPUTER_ROW[os],
+                os,
+                state: { kind: "joining" } as const,
+                note,
+            },
+        ],
+    });
+    const failed = (reason: string, note?: string) => ({
+        connect: { kind: "failed" } as const,
+        computers: [
+            ...rows,
+            {
+                id: "this",
+                name: THIS_COMPUTER_ROW[os],
+                os,
+                state: { kind: "failed", reason } as const,
+                ...(note ? { note } : {}),
+            },
+        ],
+    });
+    switch (state.kind) {
+        case "none":
+            if (local.pending) return working("Preparing");
+            if (local.error) return failed("Setup failed", local.error);
+            return { connect: { kind: "idle" }, computers: rows };
+        case "installing":
+            return working(
+                state.progress === null
+                    ? "Downloading"
+                    : `Downloading ${String(Math.round(state.progress * 100))}%`,
+            );
+        case "starting":
+            return working("Starting");
+        case "joining":
+            return working("Joining");
+        case "connecting":
+        case "connected": {
+            if (!listed) return working("Connecting");
+            const row = computerRow(listed);
+            return {
+                connect: { kind: row.state.kind === "online" ? "connected" : "working" },
+                computers: [
+                    ...rows,
+                    row.state.kind === "online" ? row : { ...row, note: "Connecting" },
+                ],
+            };
+        }
+        case "revoked":
+            return failed("Removed from this server", "Set it up again to use it.");
+        case "failed":
+            return failed("Setup stopped", state.error);
     }
 }
 
@@ -340,6 +410,18 @@ export function AppCloudOnboarding(props: {
         computerStore?.subscribe ?? noopSubscribe,
         computerStore?.get ?? noSnapshot,
         computerStore?.get ?? noSnapshot,
+    );
+    const thisComputerStore = computerStore?.thisComputer;
+    const thisComputer = useSyncExternalStore(
+        thisComputerStore?.subscribe ?? noopSubscribe,
+        thisComputerStore?.get ?? noThisComputer,
+        thisComputerStore?.get ?? noThisComputer,
+    );
+    const discoveryStore = thisComputerStore?.discovery;
+    const discovery = useSyncExternalStore(
+        discoveryStore?.subscribe ?? noopSubscribe,
+        discoveryStore?.get ?? noDiscovery,
+        discoveryStore?.get ?? noDiscovery,
     );
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
@@ -500,6 +582,27 @@ export function AppCloudOnboarding(props: {
                 // A server that does not say who the reader is reads as a member.
                 const reader = gate.owner === true ? "owner" : "member";
                 const owner = flow.owners[0] ?? "an owner";
+                const app =
+                    thisComputerStore && thisComputer && discoveryStore && discovery
+                        ? {
+                              setup: "app" as const,
+                              ...thisComputerStep(gate, thisComputer, os),
+                              consent: {
+                                  checked: thisComputer.credentialDiscovery,
+                                  disabled: thisComputer.pending,
+                                  onChange: thisComputerStore.credentialDiscoveryUpdate,
+                              },
+                              ...((discoveryProps) =>
+                                  discoveryProps ? { discovery: discoveryProps } : {})(
+                                  appInferenceDiscoveryProps(
+                                      thisComputer,
+                                      discovery,
+                                      discoveryStore,
+                                  ),
+                              ),
+                              onConnect: thisComputerStore.thisComputerConnect,
+                          }
+                        : undefined;
                 return {
                     view: {
                         kind: "computer",
@@ -507,8 +610,10 @@ export function AppCloudOnboarding(props: {
                         required: gate.requirement === "required",
                         shared: gate.shared,
                         hostOs: os,
-                        ...computerStep(gate, local, os),
-                        onConnect: () => store.computer.thisComputerConnect(copyTarget),
+                        ...(app ?? {
+                            ...computerStep(gate, local, os),
+                            onConnect: () => store.computer.thisComputerConnect(copyTarget),
+                        }),
                         onAdd: () => store.computer.dialogOpen("add"),
                         onExplain: () => store.computer.dialogOpen("explainer"),
                     },
@@ -736,6 +841,7 @@ export function AppCloudOnboarding(props: {
                     onClose={computerStore.dialogClose}
                     reader={gate.kind === "computer" && gate.owner === true ? "owner" : "member"}
                     serverName={props.serverLabel ?? "your server"}
+                    setup={thisComputerStore ? "app" : "command"}
                 />
             ) : null}
             {customStore && custom ? (

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { Checkbox } from "./Checkbox";
+import { InferenceDiscoveryList, type InferenceDiscoveryListProps } from "./InferenceDiscoveryList";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
@@ -52,8 +54,28 @@ export type CloudOnboardingComputerConnect =
     | { readonly kind: "connected" }
     | { readonly kind: "failed" };
 
+/**
+ * How this computer joins: `app`, through the app's own runner, which also
+ * finds the AI sign-ins on it; `command`, a setup command copied to a
+ * terminal, where the app has no runner.
+ */
+export type CloudOnboardingComputerSetup = "app" | "command";
+
+/** The reader's consent to the server looking for AI sign-ins on this computer. */
+export interface CloudOnboardingComputerConsent {
+    readonly checked: boolean;
+    readonly disabled?: boolean;
+    onChange(value: boolean): void;
+}
+
 export interface CloudOnboardingComputerBodyProps {
     readonly reader: CloudOnboardingComputerReader;
+    /** `command` when absent. */
+    readonly setup?: CloudOnboardingComputerSetup;
+    /** With the app's runner: the line under the buttons that asks before looking. */
+    readonly consent?: CloudOnboardingComputerConsent;
+    /** With the app's runner: what the server found on this computer, under the computers. */
+    readonly discovery?: InferenceDiscoveryListProps;
     /** The server, as its rail tile names it. */
     readonly serverName: string;
     /** The system the app runs on. It names the first button. */
@@ -77,7 +99,13 @@ export function cloudOnboardingComputerCopy(props: {
     readonly required: boolean;
     /** The team already has a shared computer the reader's agents may use. */
     readonly shared: boolean;
+    readonly setup: CloudOnboardingComputerSetup;
 }): { readonly title: string; readonly copy: string } {
+    if (props.setup === "app")
+        return {
+            title: "Set up this computer",
+            copy: "Your agents work here, with the AI you already signed in to.",
+        };
     const title = "Add a computer";
     if (props.shared && !props.required)
         return {
@@ -224,10 +252,15 @@ const OS_GLYPH: Readonly<Record<CloudOnboardingComputerRow["os"], IoniconName>> 
     other: "desktop-outline",
 };
 
-const CONNECT_THIS: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "Connect this Mac",
-    linux: "Connect this Linux machine",
-    windows: "Connect this PC",
+const CONNECT_THIS: Readonly<
+    Record<CloudOnboardingComputerSetup, Readonly<Record<CloudOnboardingComputerOs, string>>>
+> = {
+    command: {
+        mac: "Connect this Mac",
+        linux: "Connect this Linux machine",
+        windows: "Connect this PC",
+    },
+    app: { mac: "Set up this Mac", linux: "Set up this machine", windows: "Set up this PC" },
 };
 
 const THIS_CONNECTED: Readonly<Record<CloudOnboardingComputerOs, string>> = {
@@ -244,6 +277,7 @@ function runsWork(os: CloudOnboardingComputerOs): boolean {
 /** The first button's one box, which never changes size or place. */
 function ConnectThis(props: {
     readonly os: CloudOnboardingComputerOs;
+    readonly setup: CloudOnboardingComputerSetup;
     readonly connect: CloudOnboardingComputerConnect;
     readonly onConnect: (() => void) | undefined;
 }) {
@@ -268,7 +302,7 @@ function ConnectThis(props: {
             size="medium"
             width={232}
         >
-            {props.connect.kind === "failed" ? "Try again" : CONNECT_THIS[props.os]}
+            {props.connect.kind === "failed" ? "Try again" : CONNECT_THIS[props.setup][props.os]}
         </Button>
     );
 }
@@ -331,15 +365,25 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
  * it holds why this PC cannot join yet, in the first row's place.
  */
 export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyProps) {
+    const setup = props.setup ?? "command";
     return (
-        <div className="happy-computer-step" data-happy-desktop-ui="cloud-onboarding-computer-step">
-            <Diagram reader={props.reader} serverName={props.serverName} surface="page" />
+        <div
+            className="happy-computer-step"
+            data-happy-desktop-ui="cloud-onboarding-computer-step"
+            data-setup={setup}
+        >
+            {/* With the app's runner the list holds what was found here too, so the
+                diagram lives only in "How is this secured?". */}
+            {setup === "command" ? (
+                <Diagram reader={props.reader} serverName={props.serverName} surface="page" />
+            ) : null}
             <div className="happy-computer-step__actions">
                 <div className="happy-computer-step__pair">
                     <ConnectThis
                         connect={props.connect}
                         onConnect={props.onConnect}
                         os={props.hostOs}
+                        setup={setup}
                     />
                     <Button
                         icon="plus"
@@ -351,6 +395,16 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                         Add server or sandbox
                     </Button>
                 </div>
+                {props.consent ? (
+                    <span className="happy-computer-step__consent">
+                        <Checkbox
+                            checked={props.consent.checked}
+                            disabled={props.consent.disabled}
+                            label="Also find AI sign-ins on this computer and add them to my account"
+                            onChange={props.consent.onChange}
+                        />
+                    </span>
+                ) : null}
                 <Button icon="shield" onClick={props.onExplain} size="small" variant="ghost">
                     How is this secured?
                 </Button>
@@ -367,6 +421,11 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                         Windows can’t run agents’ work yet. Add a server instead.
                     </p>
                 )}
+                {props.discovery ? (
+                    <div className="happy-computer-step__found">
+                        <InferenceDiscoveryList {...props.discovery} />
+                    </div>
+                ) : null}
             </div>
         </div>
     );
@@ -493,13 +552,31 @@ type FactIcon = IoniconName;
 function facts(
     reader: CloudOnboardingComputerReader,
     server: string,
+    setup: CloudOnboardingComputerSetup,
 ): readonly { readonly icon: FactIcon; readonly lead: string; readonly text: string }[] {
+    const runs =
+        setup === "app"
+            ? ({
+                  icon: "download-outline",
+                  lead: "Runs inside Happy:",
+                  text: "a signed runner, as you, while Happy is open. Nothing is installed and no admin password is needed.",
+              } as const)
+            : ({
+                  icon: "download-outline",
+                  lead: "Installs",
+                  text: "a signed runner in your user account. No admin password is needed. It starts when you log in.",
+              } as const);
     const all = [
-        {
-            icon: "download-outline",
-            lead: "Installs",
-            text: "a signed runner in your user account. No admin password is needed. It starts when you log in.",
-        },
+        runs,
+        ...(setup === "app"
+            ? ([
+                  {
+                      icon: "sparkles-outline",
+                      lead: "AI sign-ins, if you allow it:",
+                      text: `${server} looks for Claude Code, Codex and API keys here and adds the working ones to your account, for you only. A subscription is used only when you choose it.`,
+                  },
+              ] as const)
+            : []),
         {
             icon: "terminal-outline",
             lead: "Agents can",
@@ -523,7 +600,10 @@ function facts(
         {
             icon: "person-outline",
             lead: "Only yours.",
-            text: "Only your agents can use it, and you approve each one.",
+            text:
+                setup === "app"
+                    ? "Only your agents can use it."
+                    : "Only your agents can use it, and you approve each one.",
         },
         {
             icon: "trash-outline",
@@ -557,17 +637,25 @@ const EXPLAINER_HEIGHT: Readonly<Record<CloudOnboardingComputerReader, number>> 
     member: 507,
 };
 
+/** The app's runner adds the AI sign-ins fact: two lines and the gap above them. */
+const EXPLAINER_APP_EXTRA = 44;
+
 /** "How is this secured?": the page's diagram, one to one without the buttons, and the plain statements under it. */
 export function CloudOnboardingComputerExplainerDialog(props: {
     readonly reader: CloudOnboardingComputerReader;
     readonly serverName: string;
+    /** `command` when absent. */
+    readonly setup?: CloudOnboardingComputerSetup;
     onClose(): void;
 }) {
+    const setup = props.setup ?? "command";
     return (
         <ModalOverlay className="happy-computer-step-overlay" onDismiss={props.onClose}>
             <Modal
-                anchorHeight={EXPLAINER_HEIGHT[props.reader]}
-                className={`happy-computer-step-dialog happy-computer-step-dialog--explainer happy-computer-step-dialog--${props.reader}`}
+                anchorHeight={
+                    EXPLAINER_HEIGHT[props.reader] + (setup === "app" ? EXPLAINER_APP_EXTRA : 0)
+                }
+                className={`happy-computer-step-dialog happy-computer-step-dialog--explainer happy-computer-step-dialog--${props.reader}${setup === "app" ? " happy-computer-step-dialog--app" : ""}`}
                 frame="anchored"
                 leading={<Chip glyph="shield-checkmark-outline" />}
                 onClose={props.onClose}
@@ -577,7 +665,7 @@ export function CloudOnboardingComputerExplainerDialog(props: {
                 <div className="happy-computer-step__explainer">
                     <Diagram reader={props.reader} serverName={props.serverName} surface="dialog" />
                     <ul className="happy-computer-step__facts">
-                        {facts(props.reader, props.serverName).map((fact) => (
+                        {facts(props.reader, props.serverName, setup).map((fact) => (
                             <li className="happy-computer-step__fact" key={fact.lead}>
                                 <span className="happy-computer-step__fact-icon">
                                     <Ionicon name={fact.icon} size={14} />

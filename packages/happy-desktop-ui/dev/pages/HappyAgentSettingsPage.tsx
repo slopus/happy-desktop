@@ -10,8 +10,8 @@ import {
     HappyAgentMobileSettings,
     HappyAgentProviderSettings,
     HappyAgentCustomProviderDialog,
-    HappyAgentCredentialImport,
-    type HappyAgentCredentialImportRow,
+    HappyAgentThisComputerSettings,
+    type InferenceDiscoveryRow,
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
@@ -561,67 +561,50 @@ const fileTierRows: readonly HappyAgentFileTierRow[] = [
     { id: "docs", name: "Docs", patterns: ["docs/", "*.md"] },
 ];
 
-/** The File tiers category wired to its own state, so every control answers. */
-const credentialImportRows: readonly HappyAgentCredentialImportRow[] = [
+/** What the server found on this computer, one row per state a row can be in. */
+const discoveryRows: readonly InferenceDiscoveryRow[] = [
     {
         id: "openai-env",
-        vendorName: "OpenAI",
-        label: "OpenAI API key",
-        source: "$OPENAI_API_KEY",
-        use: "import",
-        subscription: false,
-        masked: "••••3f9a",
-        picked: "private",
-    },
-    {
-        id: "codex-sub",
-        vendorName: "ChatGPT",
-        label: "ChatGPT subscription",
-        source: "~/.codex/auth.json",
-        account: "ada@example.com · Pro",
-        use: "import",
-        subscription: true,
-        picked: "team",
-    },
-    {
-        id: "anthropic-env",
-        vendorName: "Anthropic",
-        label: "Anthropic API key",
-        source: "$ANTHROPIC_API_KEY",
-        use: "import",
-        subscription: false,
-        masked: "••••k2Lw",
-        result: { ok: true, duplicate: false },
-    },
-    {
-        id: "grok-key",
-        vendorName: "xAI",
-        label: "Grok API key",
-        source: "~/.grok/auth.json",
-        use: "import",
-        subscription: false,
-        masked: "••••09cd",
-        result: { ok: false, message: "xAI refused this key: it has been revoked." },
+        label: "OPENAI_API_KEY",
+        detail: "$OPENAI_API_KEY · login shell",
+        state: { kind: "added" },
     },
     {
         id: "claude-sub",
-        vendorName: "Claude",
         label: "Claude subscription",
-        source: "Keychain · Claude Code",
-        account: "Max",
-        use: "import",
-        subscription: true,
+        detail: "ada@example.com · Max · Claude Code here will sign in again",
+        state: { kind: "available", busy: false },
+    },
+    {
+        id: "anthropic-env",
+        label: "ANTHROPIC_API_KEY",
+        detail: "$ANTHROPIC_API_KEY",
+        state: { kind: "duplicate" },
+    },
+    {
+        id: "codex-key",
+        label: "Codex API key",
+        detail: "~/.codex/auth.json",
+        state: { kind: "checking" },
+    },
+    {
+        id: "grok-key",
+        label: "Grok API key",
+        detail: "~/.grok/auth.json",
+        state: { kind: "failed", message: "xAI refused this key: it has been revoked." },
     },
     {
         id: "aws-session",
-        vendorName: "Amazon Bedrock",
-        label: "AWS access keys · work",
-        source: "~/.aws/credentials",
-        use: "unsupported",
-        reason: "Temporary AWS keys expire. Use an IAM user's keys or a Bedrock API key.",
+        label: "AWS work",
+        detail: "~/.aws/credentials [work]",
+        state: {
+            kind: "unsupported",
+            reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
+        },
     },
 ];
 
+/** The File tiers category wired to its own state, so every control answers. */
 function FileTierSettingsSpecimen(props: {
     detail: string;
     label: string;
@@ -1466,8 +1449,8 @@ export function HappyAgentSettingsBlueprintPage() {
                 </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Import from this computer: a key for my account, a ChatGPT sign-in picked for the team with the take-over warning, an imported key, a refused one, an unpicked Claude sign-in, and one the server can't use"
-                label="Happy Agent settings — providers import"
+                detail="This computer: connected, with what the server found here: an added key, a Claude subscription to use, a key the reader had, one being checked, a refused one, and one the server can't use"
+                label="Happy Agent settings — this computer"
                 number="03d"
                 screen="providers-import"
             >
@@ -1479,18 +1462,14 @@ export function HappyAgentSettingsBlueprintPage() {
                     onClose={noop}
                     title="Inference"
                 >
-                    <HappyAgentCredentialImport
-                        onClose={noop}
-                        onImport={noop}
-                        onOpen={noop}
-                        open
-                        onPickScopeChange={noop}
-                        onPickToggle={noop}
-                        onScan={noop}
-                        phase="ready"
-                        rows={credentialImportRows}
-                        shellScanned={false}
-                        teamAllowed
+                    <HappyAgentThisComputerSettings
+                        credentialDiscovery
+                        discovery={{ status: "done", rows: discoveryRows, onUse: noop }}
+                        onConnect={noop}
+                        onCredentialDiscoveryChange={noop}
+                        onSearch={noop}
+                        pending={false}
+                        state={{ kind: "connected" }}
                     />
                     <HappyAgentProviderSettings
                         currentTime={PROVIDERS_NOW}

@@ -62,7 +62,6 @@ import {
     type HappyAgentProviderUsageStore,
     happyAgentProvidersStoreNoop,
     happyAgentProviderSignInStoreNoop,
-    happyAgentCredentialImportStoreNoop,
     happyAgentCloudProvidersStoreNoop,
     happyAgentCloudUsageStoreNoop,
     type HappyAgentCloudUsageReading,
@@ -97,7 +96,8 @@ import {
     type HappyAgentInviteNotice,
     type HappyAgentMember,
     type HappyAgentMembersSnapshot,
-    type HappyAgentCredentialImportSnapshot,
+    type HappyAgentInferenceDiscoverySnapshot,
+    type HappyAgentThisComputerSnapshot,
     happyAgentSecretsStoreNoop,
     happyAgentClusterSecretsStoreNoop,
     happyAgentVoiceSettingsStoreNoop,
@@ -129,7 +129,7 @@ import {
     HappyAgentCustomProviderDialog,
     type HappyAgentCustomProviderDialogProps,
     HappyAgentProviderSettings,
-    HappyAgentCredentialImport,
+    HappyAgentThisComputerSettings,
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentAiProviders,
     type HappyAgentAiProviderCredentialRow,
@@ -146,7 +146,6 @@ import {
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     Banner,
-    type HappyAgentCredentialImportRow,
     HappyAgentProfilerSettings,
     HappyAgentProfileSettings,
     HappyAgentSecretSettings,
@@ -179,6 +178,10 @@ import { AppHandbookSettings } from "./AppHandbookSettings";
 import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
+import {
+    appInferenceDiscoveryProps,
+    appThisComputerSettingsState,
+} from "../components/appThisComputer";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
 import {
     AppMobileDirectSection,
@@ -192,6 +195,10 @@ import {
     type AppHappyAgentAppVersions,
     type AppHappyAgentEntry,
 } from "../AppHappyAgentView";
+
+const noThisComputerSubscribe = () => () => undefined;
+const noThisComputer = (): HappyAgentThisComputerSnapshot | undefined => undefined;
+const noDiscovery = (): HappyAgentInferenceDiscoverySnapshot | undefined => undefined;
 
 /** The categories the local settings window offers, in the order they are listed. */
 export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategory[] = [
@@ -291,23 +298,22 @@ export function happyAgentSettingsSectionOf(page: string): string | undefined {
 }
 
 /**
- * Opens what a settings page names beyond its category: Import's scan on a
- * desktop, or an AI provider's add dialog. Where there is no scan, as on the
- * web, the import page opens the add dialog's choices instead.
+ * Opens what a settings page names beyond its category: an AI provider's
+ * add dialog. The import page is the category itself on a desktop, whose
+ * This computer section finds the sign-ins on it; elsewhere, as on the web,
+ * it opens the add dialog's choices instead.
  */
 export function happyAgentSettingsPageOpen(
     session:
         | {
-              readonly credentialImport?: () => { dialogOpen(): void } | undefined;
+              readonly thisComputer?: () => unknown;
               readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
           }
         | undefined,
     page: string,
 ): void {
     if (page === "providers/import") {
-        const scan = session?.credentialImport?.();
-        if (scan) scan.dialogOpen();
-        else session?.cloudProviders?.()?.addOpen();
+        if (!session?.thisComputer?.()) session?.cloudProviders?.()?.addOpen();
         return;
     }
     const add = happyAgentProviderAddLinkParse(page);
@@ -957,10 +963,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         providerSignInStore.get,
         providerSignInStore.get,
     );
-    // Import exists only on a Happy Cloud server reached from a desktop, and
-    // looks for nothing until the person asks it to.
-    const credentialImportStore =
-        section === "providers" ? host?.session?.credentialImport?.() : undefined;
+    // This computer exists only on a Happy Cloud server reached from a
+    // desktop that runs one; its search is read only while it is on screen.
+    const thisComputerStore = section === "providers" ? host?.session?.thisComputer?.() : undefined;
     // The member list is read, and re-read every few seconds, while Settings
     // is open on a Happy Cloud server; the reader's role picks the Admin group.
     const membersShown = section === "members" ? membersStore : undefined;
@@ -1046,10 +1051,16 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
         (cloudUsageStore ?? happyAgentCloudUsageStoreNoop).get,
     );
-    const credentialImport = useSyncExternalStore(
-        (credentialImportStore ?? happyAgentCredentialImportStoreNoop).subscribe,
-        (credentialImportStore ?? happyAgentCredentialImportStoreNoop).get,
-        (credentialImportStore ?? happyAgentCredentialImportStoreNoop).get,
+    const thisComputer = useSyncExternalStore(
+        thisComputerStore?.subscribe ?? noThisComputerSubscribe,
+        thisComputerStore?.get ?? noThisComputer,
+        thisComputerStore?.get ?? noThisComputer,
+    );
+    const discoveryStore = thisComputerStore?.discovery;
+    const discovery = useSyncExternalStore(
+        discoveryStore?.subscribe ?? noThisComputerSubscribe,
+        discoveryStore?.get ?? noDiscovery,
+        discoveryStore?.get ?? noDiscovery,
     );
     // The voice controller and prompt are read, and re-read every few seconds,
     // only while the Voice category is on screen, including while calls are off.
@@ -1759,24 +1770,21 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 : {})}
                         />
                     ) : null}
-                    {credentialImportStore ? (
-                        <HappyAgentCredentialImport
-                            open={credentialImport.open}
-                            onOpen={() => credentialImportStore.dialogOpen()}
-                            onClose={() => credentialImportStore.dialogClose()}
-                            phase={credentialImport.phase}
-                            rows={credentialImportRows(credentialImport)}
-                            shellScanned={credentialImport.shellScanned}
-                            teamAllowed={credentialImport.teamAllowed}
-                            {...(credentialImport.error
-                                ? { error: credentialImport.error.message }
-                                : {})}
-                            onScan={(options) => credentialImportStore.scanStart(options)}
-                            onPickToggle={(id) => credentialImportStore.pickToggle(id)}
-                            onPickScopeChange={(id, scope) =>
-                                credentialImportStore.pickScopeUpdate(id, scope)
+                    {thisComputerStore && thisComputer && discoveryStore && discovery ? (
+                        <HappyAgentThisComputerSettings
+                            credentialDiscovery={thisComputer.credentialDiscovery}
+                            {...((props) => (props ? { discovery: props } : {}))(
+                                appInferenceDiscoveryProps(thisComputer, discovery, discoveryStore),
+                            )}
+                            {...(thisComputer.error ? { error: thisComputer.error } : {})}
+                            onConnect={thisComputerStore.thisComputerConnect}
+                            onCredentialDiscoveryChange={
+                                thisComputerStore.credentialDiscoveryUpdate
                             }
-                            onImport={() => credentialImportStore.importSubmit()}
+                            onSearch={discoveryStore.discoveryStart}
+                            pending={thisComputer.pending}
+                            searching={discovery.starting}
+                            state={appThisComputerSettingsState(thisComputer)}
                         />
                     ) : null}
                     {/* Happy Cloud lists only what was added: its providers above, and
@@ -3301,39 +3309,6 @@ function secretRows(secrets: readonly HappyAgentSecret[]): readonly HappyAgentSe
             timeStyle: "short",
         }).format(new Date(secret.updatedAt)),
     }));
-}
-
-/** What Import lists: each found credential with its pick or how its import ended. */
-function credentialImportRows(
-    snapshot: HappyAgentCredentialImportSnapshot,
-): HappyAgentCredentialImportRow[] {
-    return snapshot.found.map((entry): HappyAgentCredentialImportRow => {
-        const base = {
-            id: entry.id,
-            vendorName: entry.vendorName,
-            label: entry.label,
-            source: entry.source,
-            ...(entry.account === undefined ? {} : { account: entry.account }),
-        };
-        if (entry.use.kind === "unsupported")
-            return { ...base, use: "unsupported", reason: entry.use.reason };
-        const picked = snapshot.picked.get(entry.id);
-        const result = snapshot.results.get(entry.id);
-        return {
-            ...base,
-            use: "import",
-            subscription: entry.use.subscription,
-            ...(entry.masked === undefined ? {} : { masked: entry.masked }),
-            ...(picked === undefined ? {} : { picked }),
-            ...(result === undefined
-                ? {}
-                : {
-                      result: result.ok
-                          ? { ok: true, duplicate: result.duplicate }
-                          : { ok: false, message: result.message },
-                  }),
-        };
-    });
 }
 
 /** The service named beside a provider, unless its own name already says it. */

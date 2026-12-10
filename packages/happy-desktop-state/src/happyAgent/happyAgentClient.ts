@@ -136,10 +136,11 @@ import {
     type HappyAgentProviderSignInStore,
 } from "./happyAgentProviderSignInStore.js";
 import {
-    happyAgentCredentialImportStoreCreate,
-    type HappyAgentCredentialImportHost,
-    type HappyAgentCredentialImportStore,
-} from "./happyAgentCredentialImportStore.js";
+    happyAgentThisComputerCreate,
+    type HappyAgentThisComputerHost,
+    type HappyAgentThisComputerOwner,
+    type HappyAgentThisComputerStore,
+} from "./happyAgentThisComputer.js";
 import {
     happyAgentCloudProvidersStoreCreate,
     type HappyAgentCloudProvidersStore,
@@ -366,11 +367,12 @@ export interface HappyAgentWorkspaceClient {
      */
     providerSignIn(): HappyAgentProviderSignInStore | undefined;
     /**
-     * Settings › Inference › Import: copies credentials found on this computer
-     * to the server. Only a Happy Cloud server reached from a desktop shell
-     * has one; elsewhere this is undefined.
+     * This computer as one of the reader's own on the server, through the
+     * desktop shell's runner, and the AI sign-ins the server found on it.
+     * Only a Happy Cloud server reached from a desktop shell that runs one
+     * has it; elsewhere this is undefined.
      */
-    credentialImport(): HappyAgentCredentialImportStore | undefined;
+    thisComputer(): HappyAgentThisComputerStore | undefined;
     /**
      * Settings › AI providers on Happy Cloud: what conversations run on, and
      * adding keys and sign-ins to it. Undefined anywhere but Happy Cloud.
@@ -759,8 +761,8 @@ export interface HappyAgentWorkspaceClientDeps {
         /** Whether the daemon runs on this computer, where a browser sign-in can finish. */
         readonly daemonLocal: boolean;
     };
-    /** The desktop shell's credential import, for a Happy Cloud server. */
-    readonly credentialImportHost?: HappyAgentCredentialImportHost;
+    /** The desktop shell's runner for this computer, for a Happy Cloud server. */
+    readonly thisComputerHost?: HappyAgentThisComputerHost;
     /**
      * Happy Cloud's provider routes, on every Happy Cloud connection, in the
      * desktop and on the web. Its connections replace the configuration's
@@ -1033,7 +1035,7 @@ export function happyAgentWorkspaceClientCreate(
     let profileStore: HappyAgentProfileStore | undefined;
     let providersStore: HappyAgentProvidersStore | undefined;
     let providerSignInStore: HappyAgentProviderSignInStore | undefined;
-    let credentialImportStore: HappyAgentCredentialImportStore | undefined;
+    let thisComputerStore: HappyAgentThisComputerOwner | undefined;
     let cloudProvidersStore: HappyAgentCloudProvidersStore | undefined;
     let cloudUsageStore: HappyAgentCloudUsageStore | undefined;
     let repositoriesStore: HappyAgentRepositoriesStore | undefined;
@@ -1599,14 +1601,15 @@ export function happyAgentWorkspaceClientCreate(
             });
             return providerSignInStore;
         },
-        credentialImport() {
+        thisComputer() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
-            if (!deps.credentialImportHost || !deps.providerCredentials) return undefined;
-            credentialImportStore ??= happyAgentCredentialImportStoreCreate({
-                host: deps.credentialImportHost,
-                credentials: deps.providerCredentials,
+            if (!deps.thisComputerHost || !deps.cloudRequest) return undefined;
+            thisComputerStore ??= happyAgentThisComputerCreate({
+                host: deps.thisComputerHost,
+                request: deps.cloudRequest,
+                sync: deps.connection.sync,
             });
-            return credentialImportStore;
+            return thisComputerStore;
         },
         cloudProviders() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2173,8 +2176,8 @@ export function happyAgentWorkspaceClientCreate(
             providersStore = undefined;
             providerSignInStore?.[Symbol.dispose]();
             providerSignInStore = undefined;
-            credentialImportStore?.[Symbol.dispose]();
-            credentialImportStore = undefined;
+            thisComputerStore?.[Symbol.dispose]();
+            thisComputerStore = undefined;
             cloudUsageStore?.[Symbol.dispose]();
             cloudUsageStore = undefined;
             cloudProvidersStore?.[Symbol.dispose]();

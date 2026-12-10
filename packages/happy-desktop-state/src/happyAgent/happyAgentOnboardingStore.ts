@@ -8,11 +8,12 @@ import {
 } from "../onboarding/happyMobileOnboardingStore.js";
 import {
     happyAgentOnboardingComputerCreate,
-    type HappyAgentOnboardingComputerJoinHost,
     type HappyAgentOnboardingComputerStore,
 } from "./happyAgentOnboardingComputer.js";
+import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
     happyAgentOnboardingFlowDerive,
+    happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingCompletion,
     type HappyAgentOnboardingCompletion,
@@ -330,8 +331,12 @@ export function happyAgentOnboardingStoreCreate(
         readonly mobileConnector?: HappyAgentMobileConnectorStore;
         /** Happy Cloud's own routes, which skip gates and make invites. */
         readonly cloudRequest?: HappyCloudRequest;
-        /** The desktop shell's own installer run for "Connect this Mac", on macOS and Linux. */
-        readonly computerJoin?: HappyAgentOnboardingComputerJoinHost;
+        /**
+         * This computer through the desktop shell's own runner. Where there is
+         * one, the computer step comes before the AI step: setting this
+         * computer up finds the AI sign-ins on it, which usually finishes both.
+         */
+        readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -393,7 +398,7 @@ export function happyAgentOnboardingStoreCreate(
     });
     const computer = happyAgentOnboardingComputerCreate({
         request: options.cloudRequest,
-        join: options.computerJoin,
+        thisComputer: options.thisComputer,
     });
     /** The gate on screen, held until the reader leaves it. */
     let pinned: string | undefined;
@@ -417,8 +422,9 @@ export function happyAgentOnboardingStoreCreate(
         state: HappyAgentOnboardingState | undefined,
         leaving?: HappyAgentOnboardingGate,
     ): HappyAgentOnboardingFlow | undefined => {
-        const gates = state ? happyAgentOnboardingGatesRead(state) : undefined;
-        if (!gates) return undefined;
+        const read = state ? happyAgentOnboardingGatesRead(state) : undefined;
+        if (!read) return undefined;
+        const gates = options.thisComputer ? happyAgentOnboardingGatesComputerFirst(read) : read;
         const { finished, owners } = happyAgentOnboardingSummaryRead(state);
         const flow = happyAgentOnboardingFlowDerive({
             gates,

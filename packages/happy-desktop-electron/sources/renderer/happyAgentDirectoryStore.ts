@@ -52,8 +52,7 @@ import {
     type HappyAgentSession,
 } from "./happyAgentConnection";
 import type { DesktopRuntimeStore } from "./runtimeStore";
-import { desktopComputerJoinHostCreate } from "./desktopComputerJoinHost";
-import { desktopCredentialImportHostCreate } from "./desktopCredentialImportHost";
+import { desktopThisComputerHostCreate } from "./desktopThisComputerHost";
 import { desktopCloudServerCreatedUpdate } from "./desktopCloudServerCreated";
 
 export const LOCAL_HAPPY_AGENT_ID = "local";
@@ -1374,14 +1373,14 @@ export function happyAgentDirectoryStoreCreate(
             // takes it out of this window, as removing it from the rail does.
             ...(bridge.happyCloud && cloudName !== undefined && happyAgent.entry.remoteId
                 ? {
-                      credentialImportHost: desktopCredentialImportHostCreate(
-                          bridge.happyCloud,
-                          happyAgent.entry.remoteId,
-                      ),
-                      computerJoinHost: desktopComputerJoinHostCreate(
-                          bridge.happyCloud,
-                          happyAgent.entry.remoteId,
-                      ),
+                      ...(bridge.happyCloud.supervisor
+                          ? {
+                                thisComputerHost: desktopThisComputerHostCreate(
+                                    bridge.happyCloud.supervisor,
+                                    happyAgent.entry.remoteId,
+                                ),
+                            }
+                          : {}),
                       cloudServer: {
                           name: cloudName,
                           forget: cloudServerForgetOf(happyAgent.entry.remoteId),

@@ -58,8 +58,7 @@ import {
     type HappyAgentWorkspaceMemoryDocument,
     type HappyAgentWorkspaceMemoryPersistence,
     type HappyAgentWorkspaceStore,
-    type HappyAgentCredentialImportHost,
-    type HappyAgentOnboardingComputerJoinHost,
+    type HappyAgentThisComputerHost,
     type ServerCompatibility,
     type TerminalColorScheme,
     UserError,
@@ -216,8 +215,8 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
         | undefined;
     readonly cloudUsage: () => import("happy-desktop-state").HappyAgentCloudUsageStore | undefined;
-    readonly credentialImport: () =>
-        | import("happy-desktop-state").HappyAgentCredentialImportStore
+    readonly thisComputer: () =>
+        | import("happy-desktop-state").HappyAgentThisComputerStore
         | undefined;
     readonly voiceSettings: HappyAgentVoiceSettingsStore;
     readonly taskSettings: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
@@ -469,10 +468,8 @@ export function happyAgentConnectionOpen(input: {
     readonly hostServicesUrl?: string;
     /** Whether this computer's USB devices and ports can be bridged to this Happy Agent. */
     readonly deviceBridges?: boolean;
-    /** The shell's credential import, when this is a Happy Cloud server. */
-    readonly credentialImportHost?: HappyAgentCredentialImportHost;
-    /** The shell's own "Connect this Mac", when this is a Happy Cloud server and it offers one. */
-    readonly computerJoinHost?: HappyAgentOnboardingComputerJoinHost | undefined;
+    /** The shell's runner for this computer, when this is a Happy Cloud server and it has one. */
+    readonly thisComputerHost?: HappyAgentThisComputerHost;
     /** Drops this Happy Cloud server from the window, after leaving or deleting it. */
     readonly cloudServer?: { readonly name: string; readonly forget: () => Promise<void> };
     /** Whether this is a Happy Cloud server, in the desktop or on the web. */
@@ -592,7 +589,7 @@ export function happyAgentConnectionOpen(input: {
         ...(cloudRequest
             ? {
                   cloudRequest,
-                  ...(input.computerJoinHost ? { computerJoin: input.computerJoinHost } : {}),
+                  ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   ...(input.deps.cloudObserve
@@ -688,7 +685,7 @@ export function happyAgentConnectionOpen(input: {
                 input.happyCloud !== true &&
                 window.happyDesktop !== undefined,
         },
-        ...(input.credentialImportHost ? { credentialImportHost: input.credentialImportHost } : {}),
+        ...(input.thisComputerHost ? { thisComputerHost: input.thisComputerHost } : {}),
         ...(cloudRequest
             ? {
                   cloudRequest,
@@ -893,7 +890,7 @@ export function happyAgentConnectionOpen(input: {
                     modelUses,
                     providers: client.providers(),
                     providerSignIn: () => client.providerSignIn(),
-                    credentialImport: () => client.credentialImport(),
+                    thisComputer: () => client.thisComputer(),
                     cloudProviders: () => client.cloudProviders(),
                     cloudUsage: () => client.cloudUsage(),
                     repositories: () => client.repositories(),

@@ -290,6 +290,7 @@ function page(
                     serverName: server,
                     required,
                     shared,
+                    setup: view.setup ?? "command",
                 }),
                 body: <CloudOnboardingComputerBody {...body} serverName={server} />,
             };

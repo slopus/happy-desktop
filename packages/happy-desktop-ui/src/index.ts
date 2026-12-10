@@ -719,11 +719,20 @@ export {
     CloudOnboardingComputerExplainerDialog,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerConnect,
+    type CloudOnboardingComputerConsent,
+    type CloudOnboardingComputerSetup,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerReader,
     type CloudOnboardingComputerRow,
     type CloudOnboardingComputerRowState,
 } from "./CloudOnboardingComputer";
+export {
+    InferenceDiscoveryList,
+    type InferenceDiscoveryListProps,
+    type InferenceDiscoveryRow,
+    type InferenceDiscoveryRowState,
+    type InferenceDiscoveryStatus,
+} from "./InferenceDiscoveryList";
 export {
     CloudOnboardingScreen,
     type CloudOnboardingAmount,
@@ -1522,11 +1531,10 @@ export {
     type HappyAgentTunnelsSettingsProps,
 } from "./pages/settings/HappyAgentTunnelsSettings";
 export {
-    HappyAgentCredentialImport,
-    type HappyAgentCredentialImportProps,
-    type HappyAgentCredentialImportRow,
-    type HappyAgentCredentialImportScope,
-} from "./pages/settings/HappyAgentCredentialImport";
+    HappyAgentThisComputerSettings,
+    type HappyAgentThisComputerSettingsProps,
+    type HappyAgentThisComputerSettingsState,
+} from "./pages/settings/HappyAgentThisComputerSettings";
 export {
     HappyAgentAiProviders,
     type HappyAgentAiProviderPool,

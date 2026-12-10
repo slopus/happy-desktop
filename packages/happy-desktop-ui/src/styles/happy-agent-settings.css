@@ -1173,74 +1173,25 @@ button.happy-agent-members__row:focus-visible {
 
 /* ---- Credential import -------------------------------------------------- */
 
-.happy-agent-credential-import {
+/* Settings › AI providers › This computer: its status and what to do, the
+   search's switch, and what the search found. */
+.happy-agent-this-computer {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-}
-
-.happy-agent-credential-import__pending {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 52px;
-    color: var(--text-secondary);
-    font-size: 13px;
-    line-height: 18px;
-}
-
-/* The shell choice and "Look again" share one row under the list. */
-.happy-agent-credential-import .happy-agent-credential-import__actions {
-    justify-content: space-between;
-}
-
-.happy-agent-credential-import__actions {
-    display: flex;
-    align-items: center;
     gap: 12px;
     padding: 8px 0;
 }
 
-.happy-agent-credential-import__list {
-    display: flex;
-    flex-direction: column;
-}
-
-.happy-agent-credential-import__row {
-    box-sizing: border-box;
+.happy-agent-this-computer__head {
     display: flex;
     align-items: center;
     gap: 12px;
-    min-height: 52px;
-    padding: 8px 0;
-    border-bottom: 1px solid var(--divider);
+    min-height: 32px;
 }
 
-/* Rows without a checkbox keep their text in the same column as rows with one. */
-.happy-agent-credential-import__spacer {
-    flex: none;
-    width: 18px;
-}
-
-.happy-agent-credential-import__text {
-    display: flex;
+.happy-agent-this-computer__note {
     flex: 1 1 0%;
-    flex-direction: column;
-    gap: 2px;
     min-width: 0;
-}
-
-.happy-agent-credential-import__name {
-    overflow: hidden;
-    color: var(--text);
-    font-size: 13px;
-    line-height: 18px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-agent-credential-import__meta,
-.happy-agent-credential-import__empty {
     overflow: hidden;
     color: var(--text-secondary);
     font-size: 12px;
@@ -1249,19 +1200,8 @@ button.happy-agent-members__row:focus-visible {
     white-space: nowrap;
 }
 
-.happy-agent-credential-import__empty {
-    padding: 8px 0;
-}
-
-.happy-agent-credential-import__error {
-    color: var(--status-error);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-agent-credential-import__scope {
-    flex: none;
-    width: 160px;
+.happy-agent-this-computer .happy-inference-discovery {
+    color: var(--text);
 }
 
 /* ---- AI providers ------------------------------------------------------ */

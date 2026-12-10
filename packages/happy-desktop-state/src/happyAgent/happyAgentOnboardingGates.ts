@@ -267,6 +267,22 @@ export function happyAgentOnboardingGatesRead(
 }
 
 /**
+ * The gates with the computer step moved to just before the AI step, where
+ * the server put it after: in a desktop that sets this computer up itself,
+ * the computer step finds the AI sign-ins on it.
+ */
+export function happyAgentOnboardingGatesComputerFirst(
+    gates: readonly HappyAgentOnboardingGate[],
+): readonly HappyAgentOnboardingGate[] {
+    const inference = gates.findIndex((gate) => gate.kind === "inference");
+    const computer = gates.findIndex((gate) => gate.kind === "computer");
+    if (inference < 0 || computer < inference) return gates;
+    const moved = gates.filter((_, index) => index !== computer);
+    moved.splice(inference, 0, gates[computer]!);
+    return moved;
+}
+
+/**
  * What `GET /v0/onboarding` says around its gates: whether nothing is left for
  * the reader, absent from a server that predates `finished`, and the owners a
  * member waits on.

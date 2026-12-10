@@ -33,7 +33,7 @@ import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import { happyCloudCreate } from "./happyCloud";
 import { happyCloudVaultCreate } from "./happyCloudVault";
-import { happyCloudServerNameOf } from "../shared/happyCloud";
+import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
 import { browserPermissionsClear, browserPermissionsInstall } from "./browserPermissions";
 import { desktopInstanceMenuTargets } from "./applicationMenu";
 import {
@@ -82,8 +82,6 @@ import {
     type DesktopPreviewNavigation,
     type DesktopPreviewNavigationStep,
     type DesktopAppearanceMode,
-    type DesktopCredentialImportItem,
-    type DesktopComputeJoinState,
     type DesktopConfig,
     desktopHappyCloudSignInProviderIs,
 } from "../shared/desktopContract";
@@ -152,8 +150,7 @@ import { powerSavingInstall } from "./powerSaving";
 import { cloudAuthProductionRedirectUri, serverOAuthRedirectUri } from "../shared/cloudAuthConfig";
 import { clipboardImagesRead } from "./clipboardImages";
 import { cloudAuthCallbackRead } from "./cloudAuthCallback";
-import { credentialImportCreate, credentialImportSend } from "./credentialImport";
-import { computeJoinCreate } from "./computeJoin";
+import { supervisorHostCreate } from "./supervisorHost";
 import {
     happyExternalLinkUrl,
     happyInviteLinkUrl,
@@ -521,6 +518,26 @@ const serverSessions = serverSessionsCreate({
         await shell.openExternal(url);
     },
     healthRead: (connectionId) => runtime.serverHealthRead(connectionId),
+});
+/**
+ * Happy's runner: the happy-supervisor binary, run hidden as the signed-in
+ * user while the app runs, one link per Happy Cloud server this computer was
+ * set up for. Nothing runs until the person sets this computer up once.
+ */
+const supervisorHost = supervisorHostCreate({
+    root: join(app.getPath("userData"), "supervisor"),
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    env: process.env,
+    platform: process.platform,
+    arch: process.arch,
+    uid: process.getuid?.(),
+    sessions: serverSessions,
+    servers: () => happyCloud.direct.servers(),
+});
+supervisorHost.subscribe(() => {
+    const window = windowLifecycle.get();
+    if (!window || window.isDestroyed() || window.webContents.isDestroyed()) return;
+    window.webContents.send(desktopIpc.happyCloudSupervisorChanged, supervisorHost.get());
 });
 serverSessions.subscribe(() => {
     const window = windowLifecycle.get();
@@ -2211,7 +2228,6 @@ void app
             const cloud = happyCloud;
             // The secret store answers only once the app is ready.
             serverSessions.directRestore();
-            const credentialImport = credentialImportCreate();
             const name = (value: unknown): string => {
                 if (typeof value !== "string" || value.length > 64)
                     throw new Error("Happy asked about an invalid server name.");
@@ -2246,9 +2262,11 @@ void app
                 desktopDaemonSenderRequire(event.sender);
                 return typeof value === "string" ? cloud.imageRead(value) : undefined;
             });
-            ipcMain.handle(desktopIpc.happyCloudServerRemove, (event, value: unknown) => {
+            ipcMain.handle(desktopIpc.happyCloudServerRemove, async (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);
-                return cloud.serverRemove(name(value));
+                const server = name(value);
+                await supervisorHost.linkForget(happyCloudConnectionId(server));
+                return cloud.serverRemove(server);
             });
             ipcMain.handle(
                 desktopIpc.happyCloudPasswordSignIn,
@@ -2299,157 +2317,55 @@ void app
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.inviteAccept(inviteToken(value));
             });
-            ipcMain.handle(desktopIpc.happyCloudCredentialScan, (event, options: unknown) => {
+            const supervisorConnection = (connectionId: unknown): string => {
+                if (
+                    typeof connectionId !== "string" ||
+                    happyCloudServerNameOf(connectionId) === undefined ||
+                    !serverSessions.credential(connectionId)
+                )
+                    throw new Error("Happy asked about a server it isn't signed in to.");
+                return connectionId;
+            };
+            ipcMain.handle(desktopIpc.happyCloudSupervisorGet, (event) => {
                 desktopDaemonSenderRequire(event.sender);
-                return credentialImport.scan({
-                    shell:
-                        typeof options === "object" &&
-                        options !== null &&
-                        (options as { shell?: unknown }).shell === true,
-                });
+                return supervisorHost.get();
             });
             ipcMain.handle(
-                desktopIpc.happyCloudCredentialImport,
-                (event, connectionId: unknown, items: unknown) => {
+                desktopIpc.happyCloudSupervisorLinkAdd,
+                (event, connectionId: unknown, credentialDiscovery: unknown) => {
                     desktopDaemonSenderRequire(event.sender);
-                    if (
-                        typeof connectionId !== "string" ||
-                        happyCloudServerNameOf(connectionId) === undefined ||
-                        !Array.isArray(items) ||
-                        items.length === 0 ||
-                        items.length > 200 ||
-                        !items.every(
-                            (item: unknown) =>
-                                typeof item === "object" &&
-                                item !== null &&
-                                typeof (item as { id?: unknown }).id === "string" &&
-                                ((item as { scope?: unknown }).scope === "team" ||
-                                    (item as { scope?: unknown }).scope === "private"),
-                        )
-                    )
-                        throw new Error("Happy asked to import invalid credentials.");
-                    return credentialImportSend({
-                        importer: credentialImport,
-                        sessions: serverSessions,
-                        fetch: (input, init) =>
-                            net.fetch(input instanceof URL ? input.href : input, init),
-                        connectionId,
-                        items: items as readonly DesktopCredentialImportItem[],
-                    });
+                    if (event.senderFrame !== event.sender.mainFrame)
+                        throw new Error("Only Happy can set up this computer.");
+                    if (typeof credentialDiscovery !== "boolean")
+                        throw new Error("Happy asked to set up this computer without a choice.");
+                    return supervisorHost.linkAdd(
+                        supervisorConnection(connectionId),
+                        credentialDiscovery,
+                    );
                 },
             );
-            if (process.platform === "darwin" || process.platform === "linux") {
-                const computeJoin = computeJoinCreate({
-                    fetch: (input, init) =>
-                        net.fetch(input instanceof URL ? input.href : input, init),
-                    env: process.env,
-                    tmp: app.getPath("temp"),
-                    uid: process.getuid?.(),
-                });
-                ipcMain.handle(
-                    desktopIpc.happyCloudComputeJoin,
-                    async (event, connectionId: unknown, token: unknown) => {
-                        const sender = event.sender;
-                        desktopDaemonSenderRequire(sender);
-                        if (event.senderFrame !== sender.mainFrame)
-                            throw new Error("Only Happy can set up this computer.");
-                        // The server is one this shell holds a sign-in for,
-                        // at the address that sign-in is bound to.
-                        if (
-                            typeof connectionId !== "string" ||
-                            happyCloudServerNameOf(connectionId) === undefined
-                        )
-                            throw new Error("Happy asked to join a server it isn't signed in to.");
-                        const credential = serverSessions.credential(connectionId);
-                        if (!credential || typeof token !== "string")
-                            throw new Error("Happy asked to join a server it isn't signed in to.");
-                        const scope = { windowId: sender.id, connectionId };
-                        const owner = windowLifecycle.get();
-                        let documentActive = true;
-                        const isCurrent = (): boolean => {
-                            if (
-                                !documentActive ||
-                                sender.isDestroyed() ||
-                                windowLifecycle.get()?.webContents !== sender
-                            )
-                                return false;
-                            const signedIn = serverSessions.credential(connectionId);
-                            return (
-                                signedIn?.serverUrl === credential.serverUrl &&
-                                signedIn.accessToken === credential.accessToken
-                            );
-                        };
-                        // Neither a replacement document nor a closed window inherits the prompt.
-                        const cancel = (): void => {
-                            documentActive = false;
-                            computeJoin.cancel(scope.windowId, scope.connectionId);
-                        };
-                        const onNavigation = (
-                            details: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>,
-                        ): void => {
-                            if (details.isMainFrame && !details.isSameDocument) cancel();
-                        };
-                        sender.once("destroyed", cancel);
-                        sender.on("did-start-navigation", onNavigation);
-                        sender.on("render-process-gone", cancel);
-                        try {
-                            const publish = (state: DesktopComputeJoinState): void => {
-                                if (documentActive && !sender.isDestroyed())
-                                    sender.send(
-                                        desktopIpc.happyCloudComputeJoinChanged,
-                                        state,
-                                        connectionId,
-                                    );
-                            };
-                            const result = await computeJoin.start(
-                                { ...scope, ...credential, token, isCurrent },
-                                publish,
-                                async (serverOrigin, signal) => {
-                                    if (
-                                        desktopWindowsHidden ||
-                                        signal.aborted ||
-                                        !owner ||
-                                        owner.isDestroyed() ||
-                                        !owner.isVisible() ||
-                                        !owner.isFocused()
-                                    )
-                                        return false;
-                                    const { response } = await dialog.showMessageBox(owner, {
-                                        type: "warning",
-                                        message: "Switch server?",
-                                        detail: `This computer is already linked. Re-linking will disconnect it from its current server and connect it to ${serverOrigin} as a private computer.`,
-                                        buttons: ["Cancel", "Re-link"],
-                                        defaultId: 0,
-                                        cancelId: 0,
-                                        noLink: true,
-                                        signal,
-                                    });
-                                    return response === 1;
-                                },
-                            );
-                            publish(result); // Older hosted renderers receive results on this channel.
-                            return result;
-                        } finally {
-                            sender.off("destroyed", cancel);
-                            sender.off("did-start-navigation", onNavigation);
-                            sender.off("render-process-gone", cancel);
-                        }
-                    },
-                );
-                ipcMain.handle(
-                    desktopIpc.happyCloudComputeJoinCancel,
-                    (event, connectionId: unknown) => {
-                        desktopDaemonSenderRequire(event.sender);
-                        if (event.senderFrame !== event.sender.mainFrame)
-                            throw new Error("Only Happy can cancel computer setup.");
-                        if (connectionId === undefined || typeof connectionId === "string")
-                            computeJoin.cancel(event.sender.id, connectionId);
-                    },
-                );
-            }
-            ipcMain.handle(desktopIpc.happyCloudServerSignOut, (event, value: unknown) => {
+            ipcMain.handle(
+                desktopIpc.happyCloudSupervisorLinkUpdate,
+                (event, connectionId: unknown, credentialDiscovery: unknown) => {
+                    desktopDaemonSenderRequire(event.sender);
+                    if (event.senderFrame !== event.sender.mainFrame)
+                        throw new Error("Only Happy can change this computer.");
+                    if (typeof credentialDiscovery !== "boolean")
+                        throw new Error("Happy asked to change this computer without a choice.");
+                    return supervisorHost.linkUpdate(
+                        supervisorConnection(connectionId),
+                        credentialDiscovery,
+                    );
+                },
+            );
+            supervisorHost.resume();
+            // Signing out of a server, or removing it, takes this computer off it
+            // first, while the sign-in that may ask the server to forget it is held.
+            ipcMain.handle(desktopIpc.happyCloudServerSignOut, async (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);
-                return cloud.serverSignOut(name(value));
+                const server = name(value);
+                await supervisorHost.linkForget(happyCloudConnectionId(server));
+                return cloud.serverSignOut(server);
             });
             ipcMain.handle(desktopIpc.happyCloudSignInsKept, (event) => {
                 desktopDaemonSenderRequire(event.sender);
@@ -2864,6 +2780,8 @@ app.on("before-quit", (event) => {
         desktopProfilerController?.close(),
         // Closing a bridge's WebSocket is what detaches its device and stops its listener.
         deviceBridges.close(),
+        // Its links end their sessions and its commands stop with the app.
+        supervisorHost.close(),
     ]).finally(() => {
         for (const proxy of browserProxies.values()) proxy.close();
         browserProxies.clear();

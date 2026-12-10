@@ -5,6 +5,10 @@ import {
     type CloudOnboardingComputerReader,
     type CloudOnboardingComputerRow,
 } from "../../src/CloudOnboardingComputer";
+import type {
+    InferenceDiscoveryListProps,
+    InferenceDiscoveryRow,
+} from "../../src/InferenceDiscoveryList";
 import {
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
@@ -192,6 +196,11 @@ interface State {
     readonly command?: "minting" | "failed";
     /** The list scrolled as far as it goes. */
     readonly end?: boolean;
+    /** The app runs this computer itself, and asks before looking for AI sign-ins. */
+    readonly app?: {
+        readonly consent: boolean;
+        readonly discovery?: Omit<InferenceDiscoveryListProps, "onUse">;
+    };
 }
 
 function footnote(state: State): string {
@@ -226,6 +235,19 @@ function Step(props: {
             hostOs: state.hostOs ?? "mac",
             connect: { kind: state.connect ?? "idle" },
             computers: state.computers ?? [],
+            ...(state.app
+                ? {
+                      setup: "app" as const,
+                      consent: {
+                          checked: state.app.consent,
+                          disabled: state.connect === "working",
+                          onChange: noop,
+                      },
+                      ...(state.app.discovery
+                          ? { discovery: { ...state.app.discovery, onUse: noop } }
+                          : {}),
+                  }
+                : {}),
             onConnect: noop,
             onAdd: noop,
             onExplain: noop,
@@ -262,6 +284,7 @@ function Step(props: {
                         onClose={noop}
                         reader={state.reader}
                         serverName={SERVER}
+                        setup={state.app ? "app" : "command"}
                     />
                 ) : null}
             </SetupCover>
@@ -322,17 +345,44 @@ const FAILED: CloudOnboardingComputerRow = {
     state: { kind: "failed", reason: "The command expired." },
 };
 
-/** This Mac's row while the app runs the installer itself, and after it failed. */
+/** This Mac's row while the app sets it up through its own runner, and after that failed. */
 const setup = (note: string, reason?: string): CloudOnboardingComputerRow => ({
     ...(reason ? FAILED : { ...FAILED, name: "This Mac" }),
+    name: "This Mac",
     state: reason ? { kind: "failed", reason } : { kind: "joining" },
     note,
 });
-const SETUP_FAILED = setup("Happy couldn't run the installer.", "Setup failed");
-const SETUP_STOPPED = setup(
-    "error: launchctl bootstrap gui/501 /Users/olga/Library/LaunchAgents/dev.happy.runner.plist failed: 5: Input/output error",
-    "Setup stopped",
-);
+const SETUP_STOPPED = setup("Happy couldn't reach get.happy.engineering.", "Setup stopped");
+const SETUP_REMOVED = setup("Set it up again to use it.", "Removed from this server");
+
+/** What the server found on this Mac, as the adapter makes it from the search. */
+const FOUND_CLAUDE: InferenceDiscoveryRow = {
+    id: "claude",
+    label: "Claude subscription",
+    detail: "olga@acme.dev · Max · Claude Code here will need to sign in again",
+    state: { kind: "available", busy: false },
+};
+const FOUND_OPENAI: InferenceDiscoveryRow = {
+    id: "openai",
+    label: "OPENAI_API_KEY",
+    detail: "$OPENAI_API_KEY · login shell",
+    state: { kind: "added" },
+};
+const FOUND_ANTHROPIC_CHECKING: InferenceDiscoveryRow = {
+    id: "anthropic",
+    label: "Happy Agent claude",
+    detail: "~/Happy/Config/happy.toml [claude]",
+    state: { kind: "checking" },
+};
+const FOUND_AWS: InferenceDiscoveryRow = {
+    id: "aws",
+    label: "AWS default",
+    detail: "~/.aws/credentials [default]",
+    state: {
+        kind: "unsupported",
+        reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
+    },
+};
 
 interface Shot {
     readonly id: string;
@@ -352,7 +402,7 @@ const shots: readonly Shot[] = [
     { id: "o17-computer", label: "Owner · first seen", state: OWNER, light: true },
     {
         id: "o17a-computer-connecting",
-        label: "Owner · manual setup where the shell isn't available: command copied, waiting",
+        label: "Owner · where the app has no runner: command copied, waiting",
         state: {
             ...OWNER,
             connect: "working",
@@ -366,39 +416,101 @@ const shots: readonly Shot[] = [
         state: { ...OWNER, connect: "connected", computers: [OLGA_MAC], done: true },
     },
     {
-        id: "h00-computer-preparing",
-        label: "Owner · the app sets this Mac up · preparing",
-        state: { ...OWNER, connect: "working", computers: [setup("Preparing")] },
+        id: "a00-computer-app",
+        label: "Owner · the app runs this Mac · first seen, asking before it looks",
+        state: { ...OWNER, app: { consent: true } },
+        light: true,
     },
     {
-        id: "h01-computer-downloading",
-        label: "Owner · the app sets this Mac up · downloading",
-        state: { ...OWNER, connect: "working", computers: [setup("Downloading")] },
+        id: "a01-computer-app-downloading",
+        label: "Owner · the app runs this Mac · downloading the runner",
+        state: {
+            ...OWNER,
+            connect: "working",
+            computers: [setup("Downloading 42%")],
+            app: { consent: true },
+        },
     },
     {
-        id: "h02-computer-installing",
-        label: "Owner · the app sets this Mac up · installing",
-        state: { ...OWNER, connect: "working", computers: [setup("Installing")] },
+        id: "a02-computer-app-joining",
+        label: "Owner · the app runs this Mac · joining",
+        state: {
+            ...OWNER,
+            connect: "working",
+            computers: [setup("Joining")],
+            app: { consent: true },
+        },
     },
     {
-        id: "h05-computer-confirming",
-        label: "Owner · waiting for the native switch server confirmation",
-        state: { ...OWNER, connect: "working", computers: [setup("Waiting for your choice")] },
+        id: "a03-computer-app-searching",
+        label: "Owner · this Mac online, the server looking for AI sign-ins",
+        state: {
+            ...OWNER,
+            connect: "connected",
+            computers: [OLGA_MAC],
+            done: true,
+            app: { consent: true, discovery: { status: "searching", rows: [] } },
+        },
     },
     {
-        id: "h06-computer-relinking",
-        label: "Owner · preparing to re-link after confirmation",
-        state: { ...OWNER, connect: "working", computers: [setup("Preparing to re-link")] },
+        id: "a04-computer-app-found",
+        label: "Owner · this Mac online, with a key added, one checking, a subscription to use and one the server can't use",
+        state: {
+            ...OWNER,
+            connect: "connected",
+            computers: [OLGA_MAC],
+            done: true,
+            app: {
+                consent: true,
+                discovery: {
+                    status: "searching",
+                    rows: [FOUND_OPENAI, FOUND_ANTHROPIC_CHECKING, FOUND_CLAUDE, FOUND_AWS],
+                },
+            },
+        },
+        light: true,
     },
     {
-        id: "h03-computer-setup-failed",
-        label: "Owner · the app couldn't run the installer and offers to try again",
-        state: { ...OWNER, connect: "failed", computers: [SETUP_FAILED] },
+        id: "a05-computer-app-nothing",
+        label: "Owner · this Mac online, no AI sign-ins on it",
+        state: {
+            ...OWNER,
+            connect: "connected",
+            computers: [OLGA_MAC],
+            done: true,
+            app: { consent: true, discovery: { status: "done", rows: [] } },
+        },
     },
     {
-        id: "h04-computer-setup-stopped",
-        label: "Owner · the installer stopped, with what it said last",
-        state: { ...OWNER, connect: "failed", computers: [SETUP_STOPPED] },
+        id: "a06-computer-app-off",
+        label: "Owner · this Mac online, the reader said not to look",
+        state: {
+            ...OWNER,
+            connect: "connected",
+            computers: [OLGA_MAC],
+            done: true,
+            app: { consent: false, discovery: { status: "off", rows: [] } },
+        },
+    },
+    {
+        id: "a07-computer-app-stopped",
+        label: "Owner · the runner couldn't be set up, with why",
+        state: { ...OWNER, connect: "failed", computers: [SETUP_STOPPED], app: { consent: true } },
+    },
+    {
+        id: "a08-computer-app-removed",
+        label: "Owner · the server removed this Mac",
+        state: { ...OWNER, connect: "failed", computers: [SETUP_REMOVED], app: { consent: true } },
+    },
+    {
+        id: "a09-computer-app-explainer",
+        label: "Owner · How is this secured?, with the app's runner",
+        state: { ...OWNER, dialog: "explainer", app: { consent: true } },
+    },
+    {
+        id: "a10-computer-app-member-explainer",
+        label: "Member · How is this secured?, with the app's runner",
+        state: { ...MEMBER, dialog: "explainer", app: { consent: true } },
     },
     {
         id: "o18a-computer-failed",
