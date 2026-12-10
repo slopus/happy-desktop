@@ -891,6 +891,15 @@ function desktopReservationShown(entry: DesktopDirectoryEntry | undefined): bool
     return entry?.access?.state === "waitlisted" && entry.signIn === undefined;
 }
 
+/** The Happy Cloud server this app shows as its reservation, if there is one. */
+function desktopReservedName(directory: HappyAgentDirectorySnapshot): string | undefined {
+    for (const entry of directory.happyAgents) {
+        const name = desktopReservationShown(entry) ? cloudServerNameOf(entry.id) : undefined;
+        if (name !== undefined) return name;
+    }
+    return undefined;
+}
+
 /** Whether any server in this app is waiting its turn on Happy Cloud's waitlist. */
 /**
  * How the setup a welcome's Local started is going, said under its action,
@@ -1100,7 +1109,14 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                       ...desktopWelcomeWayCloud(waitlisted),
                                       onAction: () => {
                                           props.analytics.wayChosen("happy_cloud", "start");
-                                          cloudConnect.welcomeConnectOpen();
+                                          // A server kept waiting its turn: its reservation,
+                                          // which needs no account sign-in.
+                                          const reserved = desktopReservedName(
+                                              props.happyAgents.get(),
+                                          );
+                                          if (reserved !== undefined)
+                                              cloudConnect.waitlistShow(reserved);
+                                          else cloudConnect.welcomeConnectOpen();
                                       },
                                   },
                               ],
