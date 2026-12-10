@@ -7,33 +7,32 @@ import type { DesktopSupervisor, DesktopSupervisorSnapshot } from "../shared/des
 
 const NONE: HappyAgentThisComputerHostSnapshot = { state: { kind: "none" } };
 
-/** This server's part of the runner's word: its link, read with the process it runs in. */
+/** This server's runner: its own process, and its link. */
 function snapshotOf(
     supervisor: DesktopSupervisorSnapshot,
     connectionId: string,
 ): HappyAgentThisComputerHostSnapshot {
     const link = supervisor.links.find((entry) => entry.connectionId === connectionId);
     if (!link) return NONE;
-    const { process } = supervisor;
-    if (link.state === "joining") {
-        if (process.kind === "installing")
-            return {
-                state: {
-                    kind: "installing",
-                    progress:
-                        process.totalBytes === null
-                            ? null
-                            : Math.min(1, process.receivedBytes / process.totalBytes),
-                },
-            };
-        if (process.kind === "stopped" || process.kind === "starting")
-            return { state: { kind: "starting" } };
-        return { state: { kind: "joining" } };
-    }
-    // A runner that stopped is started again by the shell; until then its links are down.
+    const { process } = link;
+    if (process.kind === "installing")
+        return {
+            state: {
+                kind: "installing",
+                progress:
+                    process.totalBytes === null
+                        ? null
+                        : Math.min(1, process.receivedBytes / process.totalBytes),
+            },
+        };
+    // A runner that stopped is started again by the shell; until then its link is down.
     if (process.kind === "failed" || process.kind === "unsupported")
         return { state: { kind: "failed", error: process.message } };
-    const computerId = link.computerId ?? "";
+    if (link.state === "joining")
+        return { state: { kind: process.kind === "running" ? "joining" : "starting" } };
+    if (link.state === "starting" || link.computerId === null)
+        return { state: { kind: "starting" } };
+    const computerId = link.computerId;
     if (process.kind !== "running") return { state: { kind: "connecting", computerId } };
     switch (link.state) {
         case "connected":

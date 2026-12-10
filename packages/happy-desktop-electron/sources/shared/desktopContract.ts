@@ -53,11 +53,11 @@ export type DesktopHappyCloudAvailability =
     | { readonly available: false; readonly reason: "taken" | "reserved" | "invalid" };
 
 /**
- * Happy's runner on this computer: the happy-supervisor binary in personal
- * mode, which the shell downloads, checks and runs hidden for as long as the
- * app runs.
+ * Happy's runner for one server on this computer: a happy-supervisor process
+ * in personal mode, which the shell downloads, checks and runs hidden for as
+ * long as the app runs, one per server.
  *
- * - `stopped`: never set up on this computer, so nothing runs.
+ * - `stopped`: not started yet.
  * - `installing`: its release is being downloaded and checked.
  * - `failed`: it stopped, or could not start; the shell starts it again by itself.
  * - `unsupported`: it cannot run here, such as for a root user.
@@ -75,26 +75,29 @@ export type DesktopSupervisorProcess =
     | { readonly kind: "unsupported"; readonly message: string };
 
 /**
- * This computer on one Happy Cloud server: one link of the runner, a private
- * computer of the person there. Never its token.
+ * This computer on one Happy Cloud server: that server's own runner and its
+ * one link, a private computer of the person there. Never its token.
  */
 export interface DesktopSupervisorLink {
     readonly connectionId: string;
+    /** This server's own process. */
+    readonly process: DesktopSupervisorProcess;
     /**
+     * - `starting`: its process has not said its link yet.
      * - `joining`: the shell is minting a join token and joining.
      * - `connecting`: joined, dialing or waiting to dial again.
      * - `revoked`: the server removed this computer.
      * - `error`: the link can never work as it is; set it up again.
      */
-    readonly state: "joining" | "connecting" | "connected" | "revoked" | "error";
-    /** The computer's ID on the server; `null` while joining. */
+    readonly state: "starting" | "joining" | "connecting" | "connected" | "revoked" | "error";
+    /** The computer's ID on the server; `null` while starting or joining. */
     readonly computerId: string | null;
     /** Why the last dial failed, or why the link cannot work. */
     readonly message?: string;
 }
 
 export interface DesktopSupervisorSnapshot {
-    readonly process: DesktopSupervisorProcess;
+    /** One per server this computer is set up for. */
     readonly links: readonly DesktopSupervisorLink[];
 }
 

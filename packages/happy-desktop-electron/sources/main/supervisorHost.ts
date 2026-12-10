@@ -1,4 +1,5 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir, rm } from "node:fs/promises";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import type {
     DesktopServerSignInResult,
@@ -6,6 +7,7 @@ import type {
     DesktopSupervisorProcess,
     DesktopSupervisorSnapshot,
 } from "../shared/desktopContract";
+import { happyCloudServerNameOf } from "../shared/happyCloud";
 import { spawnHidden } from "./childProcess";
 import type { ServerSessions } from "./serverSessions";
 import {
@@ -56,24 +58,30 @@ export interface SupervisorHostDeps {
 
 /**
  * Happy's own computer: the happy-supervisor binary in personal mode, run
- * hidden as the signed-in user for as long as the app runs. One process
- * holds one link per Happy Cloud server, each its own private computer of
- * the person there. The app keys each link by its connection ID.
+ * hidden as the signed-in user for as long as the app runs. Each Happy Cloud
+ * server this computer is set up for gets its own process, with its own
+ * state folder (`state/<connection ID>`) and its one link, so one server's
+ * runner never holds another's credential. The binary, its checks and its
+ * updates are shared.
  *
- * Nothing runs until the person sets this computer up once; after that it
- * starts with the app, its links kept in its own state folder. Join tokens
- * are minted here with the person's sign-in and go only to the supervisor's
- * stdin; the window sees states and computer IDs, never a token.
+ * Nothing runs for a server until the person sets this computer up for it;
+ * after that its process starts with the app, until the person signs out of
+ * that server or removes it. Join tokens are minted here with the person's
+ * sign-in and go only to that server's supervisor's stdin; the window sees
+ * states and computer IDs, never a token.
  */
 export interface SupervisorHost {
     get(): DesktopSupervisorSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Starts the supervisor installed before, if any, and looks for a newer release. */
+    /**
+     * Starts the process of every listed server set up before, drops the
+     * state of any server no longer listed, and looks for a newer release.
+     */
     resume(): void;
     /**
      * Makes this computer one of the person's own on a signed-in server:
-     * installs and starts the supervisor if needed, mints a join token and
-     * joins. A revoked or broken link is replaced. `discoverInference` is
+     * installs the supervisor and starts this server's process if needed,
+     * mints a join token and joins. A revoked or broken link is replaced. `discoverInference` is
      * the person's consent, minted into the token, to the server looking for
      * AI sign-ins here; the server holds it from then on.
      */
@@ -83,10 +91,11 @@ export interface SupervisorHost {
     ): Promise<DesktopServerSignInResult<void>>;
     /**
      * Before signing out of a server: has it forget this computer with the
-     * sign-in still held, then removes the link and its credentials here.
+     * sign-in still held, then stops that server's process and deletes its
+     * state, credential included.
      */
     linkForget(connectionId: string): Promise<void>;
-    /** Stops the supervisor: its stdin closes, so it ends every link's session and exits. */
+    /** Stops every process: each one's stdin closes, so it ends its session and exits. */
     close(): Promise<void>;
 }
 
@@ -106,6 +115,23 @@ class SupervisorRefusal extends Error {
     ) {
         super(message);
     }
+}
+
+/** One server's supervisor process, and its one link. */
+interface Worker {
+    readonly connectionId: string;
+    readonly stateDir: string;
+    process: DesktopSupervisorProcess;
+    running: Running | undefined;
+    starting: Promise<Running> | undefined;
+    restarts: number;
+    restartTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The link, as the process last said; `undefined` before it said, or once removed. */
+    link: WireLink | undefined;
+    /** This app is joining the server right now. */
+    joining: boolean;
+    /** The server signed out or was removed: nothing starts this process again. */
+    removed: boolean;
 }
 
 interface Running {
@@ -161,40 +187,44 @@ function lastLine(log: string): string | undefined {
 export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     const paths = supervisorPaths(deps.root);
     const listeners = new Set<() => void>();
-    let processState: DesktopSupervisorProcess = { kind: "stopped" };
-    /** The supervisor's links, by link ID, as it last said. */
-    let wire = new Map<string, WireLink>();
-    /** Links this app is adding right now. */
-    const joining = new Set<string>();
-    let snapshot: DesktopSupervisorSnapshot = { process: processState, links: [] };
-    let running: Running | undefined;
-    let starting: Promise<Running> | undefined;
+    /** Each set-up server's process, by connection ID. */
+    const workers = new Map<string, Worker>();
+    let snapshot: DesktopSupervisorSnapshot = { links: [] };
+    /** The shared download of the release, while one runs, and who waits on it. */
+    let installing: Promise<string> | undefined;
+    let installProgress: DesktopSupervisorProcess = {
+        kind: "installing",
+        receivedBytes: 0,
+        totalBytes: null,
+    };
+    const installWaiting = new Set<Worker>();
     let closed = false;
-    let restarts = 0;
-    let restartTimer: ReturnType<typeof setTimeout> | undefined;
     let updateTimer: ReturnType<typeof setInterval> | undefined;
     let updating: Promise<void> | undefined;
     let nextId = 1;
 
     const publish = (): void => {
         const links: DesktopSupervisorLink[] = [];
-        for (const connectionId of joining)
-            links.push({ connectionId, state: "joining", computerId: null });
-        for (const link of wire.values()) {
-            if (joining.has(link.link)) continue;
-            const message = link.state === "error" ? link.message : link.lastError;
+        for (const worker of workers.values()) {
+            const { link } = worker;
+            const message = worker.joining
+                ? undefined
+                : link?.state === "error"
+                  ? link.message
+                  : link?.lastError;
             links.push({
-                connectionId: link.link,
-                state: link.state,
-                computerId: link.nodeId,
+                connectionId: worker.connectionId,
+                process: worker.process,
+                state: worker.joining ? "joining" : (link?.state ?? "starting"),
+                computerId: worker.joining ? null : (link?.nodeId ?? null),
                 ...(message ? { message } : {}),
             });
         }
-        snapshot = { process: processState, links };
+        snapshot = { links };
         for (const listener of listeners) listener();
     };
-    const processSet = (next: DesktopSupervisorProcess): void => {
-        processState = next;
+    const processSet = (worker: Worker, next: DesktopSupervisorProcess): void => {
+        worker.process = next;
         publish();
     };
 
@@ -204,6 +234,12 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         if (deps.uid === 0) return "Happy runs as root here, so it can't set this computer up.";
         return undefined;
     };
+
+    /** A server's own state folder; only a Happy Cloud connection ID names one. */
+    const stateDirOf = (connectionId: string): string | undefined =>
+        happyCloudServerNameOf(connectionId) === undefined
+            ? undefined
+            : join(paths.state, connectionId);
 
     const request = (
         target: Running,
@@ -232,7 +268,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         });
     };
 
-    const receive = (target: Running, line: string, ready: () => void): void => {
+    const receive = (worker: Worker, target: Running, line: string, ready: () => void): void => {
         let message: Record<string, unknown> | undefined;
         try {
             message = recordOf(JSON.parse(line));
@@ -255,38 +291,42 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             else waiter.resolve(recordOf(message.ok) ?? {});
             return;
         }
+        if (worker.running !== target) return;
         switch (message.event) {
             case "ready": {
-                const links = Array.isArray(message.links) ? message.links : [];
-                wire = new Map(
-                    links.flatMap((entry) => {
+                const links = (Array.isArray(message.links) ? message.links : []).flatMap(
+                    (entry) => {
                         const link = wireLinkOf(entry);
-                        return link ? [[link.link, link] as const] : [];
-                    }),
+                        return link ? [link] : [];
+                    },
                 );
+                worker.link = links.find((link) => link.link === worker.connectionId) ?? links[0];
                 ready();
                 return;
             }
             case "link": {
                 const link = wireLinkOf(message.link);
                 if (!link) return;
-                wire.set(link.link, link);
+                worker.link = link;
                 publish();
                 return;
             }
             case "linkRemoved":
-                if (typeof message.link === "string" && wire.delete(message.link)) publish();
+                if (message.link === worker.link?.link) {
+                    worker.link = undefined;
+                    publish();
+                }
                 return;
         }
     };
 
-    const spawnVersion = (version: string): Running => {
+    const spawnVersion = (worker: Worker, version: string): Running => {
         const env: NodeJS.ProcessEnv = {};
         for (const [name, value] of Object.entries(deps.env))
             if (!name.startsWith("HAPPY_")) env[name] = value;
         const child = spawnHidden(
             supervisorBinaryPath(paths, version, deps.platform),
-            ["personal", "--state-dir", paths.state],
+            ["personal", "--state-dir", worker.stateDir],
             { env, stdio: ["pipe", "pipe", "pipe"] },
         );
         let readyResolve!: () => void;
@@ -319,7 +359,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         });
         if (child.stdout)
             createInterface({ input: child.stdout, crlfDelay: Infinity }).on("line", (line) =>
-                receive(target, line, readyResolve),
+                receive(worker, target, line, readyResolve),
             );
         const ended = (reason: string): void => {
             if (target.exited) return;
@@ -328,11 +368,11 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             readyReject(error);
             for (const waiter of target.pending.values()) waiter.reject(error);
             target.pending.clear();
-            if (running !== target) return;
-            running = undefined;
-            if (closed) return;
-            // Its links are kept as last said: the restart reads them again.
-            restartSchedule(target, reason);
+            if (worker.running !== target) return;
+            worker.running = undefined;
+            if (closed || worker.removed) return;
+            // Its link is kept as last said: the restart reads it again.
+            restartSchedule(worker, target, reason);
         };
         child.once("error", () => ended("Happy couldn't start its computer."));
         let started = false;
@@ -353,61 +393,84 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         return target;
     };
 
-    /** A supervisor that ended on its own starts again, after a wait that grows with each failure. */
-    const restartSchedule = (previous: Running, reason: string): void => {
-        if (Date.now() - previous.startedAt > RESTART_HEALTHY_MS) restarts = 0;
-        const wait = RESTART_DELAYS_MS[restarts];
-        processSet({ kind: "failed", message: reason });
+    /** A process that ended on its own starts again, after a wait that grows with each failure. */
+    const restartSchedule = (worker: Worker, previous: Running, reason: string): void => {
+        if (Date.now() - previous.startedAt > RESTART_HEALTHY_MS) worker.restarts = 0;
+        const wait = RESTART_DELAYS_MS[worker.restarts];
+        processSet(worker, { kind: "failed", message: reason });
         if (wait === undefined) return;
-        restarts += 1;
-        restartTimer = setTimeout(() => {
-            restartTimer = undefined;
-            if (!closed && !running) void ensure().catch(() => undefined);
+        worker.restarts += 1;
+        worker.restartTimer = setTimeout(() => {
+            worker.restartTimer = undefined;
+            if (!closed && !worker.removed && !worker.running)
+                void ensure(worker).catch(() => undefined);
         }, wait);
     };
 
-    /** The running supervisor, after installing and starting it as needed. */
-    const ensure = (): Promise<Running> => {
-        if (running && !running.exited) return running.ready.then(() => running!);
-        starting ??= (async () => {
+    /** The installed version, downloading and checking the latest release first if none is. */
+    const versionReady = async (worker: Worker): Promise<string> => {
+        const current = await supervisorReleaseCurrent(paths, deps.platform);
+        if (current !== undefined) return current;
+        installWaiting.add(worker);
+        processSet(worker, installProgress);
+        installing ??= (async () => {
+            try {
+                const version = await supervisorReleaseLatest(deps.fetch);
+                let reported = 0;
+                await supervisorReleaseInstall({
+                    fetch: deps.fetch,
+                    paths,
+                    version,
+                    platform: deps.platform,
+                    arch: deps.arch,
+                    onProgress(receivedBytes, totalBytes) {
+                        // A redraw per tenth of a megabyte is plenty.
+                        if (receivedBytes - reported < 100_000 && receivedBytes !== totalBytes)
+                            return;
+                        reported = receivedBytes;
+                        installProgress = { kind: "installing", receivedBytes, totalBytes };
+                        for (const waiting of installWaiting) waiting.process = installProgress;
+                        publish();
+                    },
+                });
+                return version;
+            } finally {
+                installing = undefined;
+                installProgress = { kind: "installing", receivedBytes: 0, totalBytes: null };
+            }
+        })();
+        try {
+            return await installing;
+        } finally {
+            installWaiting.delete(worker);
+        }
+    };
+
+    /** A server's running process, after installing and starting it as needed. */
+    const ensure = (worker: Worker): Promise<Running> => {
+        const live = worker.running;
+        if (live && !live.exited) return live.ready.then(() => live);
+        worker.starting ??= (async () => {
             const refusal = unsupported();
             if (refusal) {
-                processSet({ kind: "unsupported", message: refusal });
+                processSet(worker, { kind: "unsupported", message: refusal });
                 throw new SupervisorReleaseError(refusal, "unavailable");
             }
             try {
-                let version = await supervisorReleaseCurrent(paths, deps.platform);
-                if (version === undefined) {
-                    processSet({ kind: "installing", receivedBytes: 0, totalBytes: null });
-                    version = await supervisorReleaseLatest(deps.fetch);
-                    let reported = 0;
-                    await supervisorReleaseInstall({
-                        fetch: deps.fetch,
-                        paths,
-                        version,
-                        platform: deps.platform,
-                        arch: deps.arch,
-                        onProgress(receivedBytes, totalBytes) {
-                            // A redraw per tenth of a megabyte is plenty.
-                            if (receivedBytes - reported < 100_000 && receivedBytes !== totalBytes)
-                                return;
-                            reported = receivedBytes;
-                            processSet({ kind: "installing", receivedBytes, totalBytes });
-                        },
-                    });
-                }
-                if (closed) throw new Error("Happy is closing.");
-                processSet({ kind: "starting" });
-                await mkdir(paths.state, { recursive: true, mode: 0o700 });
-                const target = spawnVersion(version);
-                running = target;
+                const version = await versionReady(worker);
+                if (closed || worker.removed) throw new Error("Happy is closing.");
+                processSet(worker, { kind: "starting" });
+                await mkdir(worker.stateDir, { recursive: true, mode: 0o700 });
+                if (closed || worker.removed) throw new Error("Happy is closing.");
+                const target = spawnVersion(worker, version);
+                worker.running = target;
                 await target.ready;
-                processSet({ kind: "running", version });
+                processSet(worker, { kind: "running", version });
                 updateWatch();
                 return target;
             } catch (error) {
-                if (processState.kind !== "unsupported")
-                    processSet({
+                if (worker.process.kind !== "unsupported")
+                    processSet(worker, {
                         kind: "failed",
                         message:
                             error instanceof Error
@@ -416,17 +479,17 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     });
                 throw error;
             } finally {
-                starting = undefined;
+                worker.starting = undefined;
             }
         })();
-        return starting;
+        return worker.starting;
     };
 
     /**
      * Fetches a newer release in the background and makes it the one that
-     * starts next. The running supervisor is not interrupted, since that
-     * would stop every agent's command on this computer: the new version
-     * runs from the next start of the app or of the supervisor.
+     * starts next. Running processes are not interrupted, since that would
+     * stop every agent's command on this computer: the new version runs from
+     * the next start of the app or of each process.
      */
     const updateCheck = (): Promise<void> => {
         updating ??= (async () => {
@@ -441,10 +504,10 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                         platform: deps.platform,
                         arch: deps.arch,
                     });
-                await supervisorReleasePrune(
-                    paths,
-                    new Set([latest, ...(running ? [running.version] : [])]),
-                );
+                const kept = new Set([latest]);
+                for (const worker of workers.values())
+                    if (worker.running) kept.add(worker.running.version);
+                await supervisorReleasePrune(paths, kept);
             } catch {
                 // The next check tries again; the installed version keeps running.
             } finally {
@@ -460,10 +523,60 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         updateTimer.unref?.();
     };
 
-    /** Removes a link, and drops it here as soon as the supervisor answers, before its event. */
-    const linkRemove = async (target: Running, link: string): Promise<void> => {
-        await request(target, "link.remove", { link });
-        if (wire.delete(link)) publish();
+    const workerCreate = (connectionId: string, stateDir: string): Worker => {
+        const worker: Worker = {
+            connectionId,
+            stateDir,
+            process: { kind: "stopped" },
+            running: undefined,
+            starting: undefined,
+            restarts: 0,
+            restartTimer: undefined,
+            link: undefined,
+            joining: false,
+            removed: false,
+        };
+        workers.set(connectionId, worker);
+        return worker;
+    };
+
+    /** Ends one process: its stdin closes, then it is told, then made, to stop. */
+    const workerStop = async (worker: Worker): Promise<void> => {
+        clearTimeout(worker.restartTimer);
+        worker.restartTimer = undefined;
+        const target = worker.running;
+        if (!target || target.exited) return;
+        const exited = new Promise<void>((resolve) => {
+            if (target.exited) resolve();
+            target.child.once("exit", () => resolve());
+        });
+        target.child.stdin?.end();
+        const stop = setTimeout(() => {
+            target.child.kill("SIGTERM");
+            setTimeout(() => target.child.kill("SIGKILL"), KILL_AFTER_MS).unref?.();
+        }, STOP_GRACE_MS);
+        await exited;
+        clearTimeout(stop);
+    };
+
+    /** Stops a server's process for good and deletes its state, credential included. */
+    const workerDrop = async (worker: Worker): Promise<void> => {
+        worker.removed = true;
+        if (workers.get(worker.connectionId) === worker) workers.delete(worker.connectionId);
+        publish();
+        await workerStop(worker);
+        await rm(worker.stateDir, { recursive: true, force: true }).catch(() => undefined);
+    };
+
+    /** Removes the link, and drops it here as soon as the process answers, before its event. */
+    const linkRemove = async (worker: Worker, target: Running): Promise<void> => {
+        const link = worker.link;
+        if (!link) return;
+        await request(target, "link.remove", { link: link.link });
+        if (worker.link === link) {
+            worker.link = undefined;
+            publish();
+        }
     };
 
     const tokenMint = async (
@@ -555,30 +668,52 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             return () => listeners.delete(listener);
         },
         resume() {
-            void supervisorReleaseCurrent(paths, deps.platform).then(async (version) => {
+            void (async () => {
+                const version = await supervisorReleaseCurrent(paths, deps.platform);
                 if (version === undefined || closed || unsupported()) return;
-                const target = await ensure().catch(() => undefined);
-                if (!target) return;
-                // A server taken off this app's list while it was closed loses its link too.
+                const entries = await readdir(paths.state, { withFileTypes: true }).catch(() => []);
                 const servers = deps.servers();
-                for (const link of [...wire.values()])
-                    if (!servers.has(link.link))
-                        await linkRemove(target, link.link).catch(() => undefined);
-            });
+                for (const entry of entries) {
+                    if (closed) return;
+                    const stateDir = stateDirOf(entry.name);
+                    // A server taken off this app's list while it was closed loses its state too.
+                    if (!entry.isDirectory() || !stateDir || !servers.has(entry.name)) {
+                        await rm(join(paths.state, entry.name), {
+                            recursive: true,
+                            force: true,
+                        }).catch(() => undefined);
+                        continue;
+                    }
+                    if (workers.has(entry.name)) continue;
+                    const worker = workerCreate(entry.name, stateDir);
+                    publish();
+                    // A process that holds no link has nothing to run for.
+                    void ensure(worker).then(
+                        () => {
+                            if (!worker.link && !worker.joining) void workerDrop(worker);
+                        },
+                        () => undefined,
+                    );
+                }
+            })();
         },
         async linkAdd(connectionId, discoverInference) {
-            if (joining.has(connectionId))
+            const stateDir = stateDirOf(connectionId);
+            if (!stateDir)
+                return { ok: false, code: "not_found", message: "Happy doesn't know this server." };
+            const worker = workers.get(connectionId) ?? workerCreate(connectionId, stateDir);
+            if (worker.joining)
                 return { ok: false, code: "busy", message: "Happy is already setting this up." };
-            joining.add(connectionId);
+            worker.joining = true;
             publish();
             try {
-                const target = await ensure();
+                const target = await ensure(worker);
                 // A link that still holds its credential keeps it: the server
                 // lets a person hold only a few unused personal join tokens.
-                const held = wire.get(connectionId);
+                const held = worker.link;
                 if (held && (held.state === "connected" || held.state === "connecting"))
                     return { ok: true, value: undefined };
-                if (held) await linkRemove(target, connectionId);
+                await linkRemove(worker, target);
                 const { token, joinUrl } = await tokenMint(connectionId, discoverInference);
                 const answer = await request(
                     target,
@@ -586,40 +721,30 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     { link: connectionId, joinUrl, joinToken: token },
                     LINK_ADD_TIMEOUT_MS,
                 );
-                const link = wireLinkOf(answer.link);
-                if (link) wire.set(link.link, link);
+                worker.link = wireLinkOf(answer.link) ?? worker.link;
                 return { ok: true, value: undefined };
             } catch (error) {
                 return failure(error);
             } finally {
-                joining.delete(connectionId);
-                publish();
+                worker.joining = false;
+                // A process left without a link has nothing to run for.
+                if (!worker.link && !worker.removed) void workerDrop(worker);
+                else publish();
             }
         },
         async linkForget(connectionId) {
-            const link = wire.get(connectionId);
-            if (!link) return;
-            await computerForget(connectionId, link.nodeId);
-            if (running) await linkRemove(running, connectionId).catch(() => undefined);
+            const stateDir = stateDirOf(connectionId);
+            if (!stateDir) return;
+            const worker = workers.get(connectionId);
+            if (worker?.link) await computerForget(connectionId, worker.link.nodeId);
+            if (worker) await workerDrop(worker);
+            else await rm(stateDir, { recursive: true, force: true }).catch(() => undefined);
         },
         async close() {
             closed = true;
-            clearTimeout(restartTimer);
             clearInterval(updateTimer);
             // A release still downloading has nothing to stop.
-            const target = running;
-            if (!target || target.exited) return;
-            const exited = new Promise<void>((resolve) => {
-                if (target.exited) resolve();
-                target.child.once("exit", () => resolve());
-            });
-            target.child.stdin?.end();
-            const stop = setTimeout(() => {
-                target.child.kill("SIGTERM");
-                setTimeout(() => target.child.kill("SIGKILL"), KILL_AFTER_MS).unref?.();
-            }, STOP_GRACE_MS);
-            await exited;
-            clearTimeout(stop);
+            await Promise.all([...workers.values()].map(workerStop));
         },
     };
 }
