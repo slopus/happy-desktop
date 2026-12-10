@@ -33,7 +33,7 @@ export interface HappyAgentThisComputerHostSnapshot {
 
 /**
  * The desktop shell's runner, for one Happy Cloud server. The shell holds
- * the reader's sign-in and mints the join token itself; this side only asks.
+ * the reader's sign-in and gets each connect token itself; this side only asks.
  */
 export interface HappyAgentThisComputerHost {
     get(): HappyAgentThisComputerHostSnapshot;

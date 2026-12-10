@@ -90,7 +90,7 @@ export interface HappyAgentInferenceDiscoveryStore {
     subscribe(listener: () => void): () => void;
     /**
      * Allows or stops the search. Before this computer joined it is the
-     * choice setup sends with the join token; after, the server is told.
+     * choice setup gives the server once it knows this computer; after, the server is told.
      */
     consentUpdate(value: boolean): void;
     /** Searches this computer again now; the request is the reader's consent. */

@@ -34,11 +34,12 @@ const RESTART_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000];
 /** A supervisor that ran this long without ending starts its restarts from the first delay. */
 const RESTART_HEALTHY_MS = 5 * 60_000;
 const UPDATE_INTERVAL_MS = 6 * 60 * 60_000;
-const TOKEN_TIMEOUT_MS = 15_000;
+/** How long one call to the server may take. */
+const SERVER_TIMEOUT_MS = 15_000;
 /** The end of the supervisor's log kept, for the line that says why it stopped. */
 const LOG_KEPT = 16 * 1024;
-/** A join token is an EdDSA JWT: three base64url parts, its signature 64 bytes. */
-const TOKEN = /^[\w-]{16,256}\.[\w-]{16,2048}\.[\w-]{86}$/u;
+/** A connect token: printable, without spaces, and of a sane length. */
+const TOKEN = /^[\x21-\x7e]{16,8192}$/u;
 
 export interface SupervisorHostDeps {
     /** `<app data>/supervisor`: its binaries and its state, credentials included. */
@@ -50,10 +51,12 @@ export interface SupervisorHostDeps {
     readonly arch: NodeJS.Architecture;
     /** This process's user; root is refused, since a personal computer never runs as root. */
     readonly uid: number | undefined;
-    /** The person's sign-ins, which mint each link's join token and forget its computer. */
+    /** The person's sign-ins, which get each connect token and forget the computer. */
     readonly sessions: Pick<ServerSessions, "credential" | "refresh">;
     /** The Happy Cloud servers this app lists, by connection ID, at their addresses. */
     readonly servers: () => ReadonlyMap<string, string>;
+    /** What a server calls this computer when it first connects. */
+    readonly computerName: string;
 }
 
 /**
@@ -66,9 +69,13 @@ export interface SupervisorHostDeps {
  *
  * Nothing runs for a server until the person sets this computer up for it;
  * after that its process starts with the app, until the person signs out of
- * that server or removes it. Join tokens are minted here with the person's
- * sign-in and go only to that server's supervisor's stdin; the window sees
- * states and computer IDs, never a token.
+ * that server or removes it.
+ *
+ * No token is ever stored. Before each connect the supervisor asks for one
+ * (`tokenNeeded`); the shell gets a short-lived, single-use connect token
+ * from the server with the person's sign-in and hands it over stdin at once.
+ * It is never kept here, written to disk, put in an environment, argument
+ * or log, or shown to the window, which sees states and computer IDs.
  */
 export interface SupervisorHost {
     get(): DesktopSupervisorSnapshot;
@@ -81,9 +88,9 @@ export interface SupervisorHost {
     /**
      * Makes this computer one of the person's own on a signed-in server:
      * installs the supervisor and starts this server's process if needed,
-     * mints a join token and joins. A revoked or broken link is replaced. `discoverInference` is
-     * the person's consent, minted into the token, to the server looking for
-     * AI sign-ins here; the server holds it from then on.
+     * and connects it with a connect token from the server. A removed, revoked or broken link is replaced by a new computer.
+     * `discoverInference` is the person's consent to the server looking for
+     * AI sign-ins here, which the server is given once it knows this computer.
      */
     linkAdd(
         connectionId: string,
@@ -128,8 +135,15 @@ interface Worker {
     restartTimer: ReturnType<typeof setTimeout> | undefined;
     /** The link, as the process last said; `undefined` before it said, or once removed. */
     link: WireLink | undefined;
-    /** This app is joining the server right now. */
+    /** This app is connecting the server's computer right now. */
     joining: boolean;
+    /** A connect token on its way for the supervisor's `tokenNeeded`. */
+    tokenFetch: Promise<void> | undefined;
+    /**
+     * Why the shell can't give the supervisor a token: the person removed
+     * this computer on the server (`revoked`), or the sign-in ended.
+     */
+    trouble: { readonly revoked: boolean; readonly message: string } | undefined;
     /** The server signed out or was removed: nothing starts this process again. */
     removed: boolean;
 }
@@ -143,6 +157,8 @@ interface Running {
     readonly ready: Promise<void>;
     readonly startedAt: number;
     readonly version: string;
+    /** This process's own installation, from its `ready` event. */
+    installationId: string | undefined;
     log: string;
     exited: boolean;
 }
@@ -206,16 +222,15 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     const publish = (): void => {
         const links: DesktopSupervisorLink[] = [];
         for (const worker of workers.values()) {
-            const { link } = worker;
+            const { link, trouble } = worker;
             const message = worker.joining
                 ? undefined
-                : link?.state === "error"
-                  ? link.message
-                  : link?.lastError;
+                : (trouble?.message ?? (link?.state === "error" ? link.message : link?.lastError));
+            const state = link?.state ?? "starting";
             links.push({
                 connectionId: worker.connectionId,
                 process: worker.process,
-                state: worker.joining ? "joining" : (link?.state ?? "starting"),
+                state: worker.joining ? "joining" : trouble?.revoked && link ? "revoked" : state,
                 computerId: worker.joining ? null : (link?.nodeId ?? null),
                 ...(message ? { message } : {}),
             });
@@ -301,6 +316,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     },
                 );
                 worker.link = links.find((link) => link.link === worker.connectionId) ?? links[0];
+                if (typeof message.installationId === "string")
+                    target.installationId = message.installationId;
                 ready();
                 return;
             }
@@ -308,9 +325,13 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 const link = wireLinkOf(message.link);
                 if (!link) return;
                 worker.link = link;
+                if (link.state === "connected") worker.trouble = undefined;
                 publish();
                 return;
             }
+            case "tokenNeeded":
+                if (message.link === worker.link?.link) tokenSupply(worker, target);
+                return;
             case "linkRemoved":
                 if (message.link === worker.link?.link) {
                     worker.link = undefined;
@@ -341,6 +362,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             ready,
             startedAt: Date.now(),
             version,
+            installationId: undefined,
             log: "",
             exited: false,
         };
@@ -534,6 +556,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             restartTimer: undefined,
             link: undefined,
             joining: false,
+            tokenFetch: undefined,
+            trouble: undefined,
             removed: false,
         };
         workers.set(connectionId, worker);
@@ -579,32 +603,46 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
         }
     };
 
-    const tokenMint = async (
+    /**
+     * A connect token for this computer from the server, with the person's
+     * sign-in, refreshed once if it was refused. The first call for this
+     * installation makes the person's computer there; `reconnect` makes a
+     * new one after the person removed it.
+     */
+    const connectTokenGet = async (
         connectionId: string,
-        discoverInference: boolean,
-    ): Promise<{ readonly token: string; readonly joinUrl: string }> => {
+        installationId: string,
+        reconnect: boolean,
+    ): Promise<{
+        readonly nodeId: string;
+        readonly endpoint: string;
+        readonly token: string;
+    }> => {
         let credential = deps.sessions.credential(connectionId);
         for (let attempt = 0; attempt < 2; attempt += 1) {
             if (!credential) break;
-            const origin = new URL(credential.serverUrl).origin;
+            const origin = new URL(credential.serverUrl);
             let response: Response;
             try {
-                response = await deps.fetch(new URL("/v0/computers/join-tokens", origin).href, {
-                    method: "POST",
-                    headers: {
-                        accept: "application/json",
-                        authorization: `Bearer ${credential.accessToken}`,
-                        "content-type": "application/json",
+                response = await deps.fetch(
+                    new URL("/v0/computers/personal/connect-tokens", origin.origin).href,
+                    {
+                        method: "POST",
+                        headers: {
+                            accept: "application/json",
+                            authorization: `Bearer ${credential.accessToken}`,
+                            "content-type": "application/json",
+                        },
+                        body: JSON.stringify({
+                            installationId,
+                            name: deps.computerName.slice(0, 64) || "Personal computer",
+                            ...(reconnect ? { reconnect: true } : {}),
+                        }),
+                        credentials: "omit",
+                        redirect: "error",
+                        signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
                     },
-                    body: JSON.stringify({
-                        access: "private",
-                        personal: true,
-                        discoverInference,
-                    }),
-                    credentials: "omit",
-                    redirect: "error",
-                    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-                });
+                );
             } catch {
                 throw new SupervisorRefusal(
                     "This server isn't reachable right now.",
@@ -616,24 +654,110 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 continue;
             }
             const answer = recordOf(await response.json().catch(() => undefined));
-            if (!response.ok) {
-                const error = recordOf(answer?.error);
+            const error = recordOf(answer?.error);
+            const code = typeof error?.code === "string" ? error.code : answer?.code;
+            if (response.status === 410 || code === "computer_removed")
                 throw new SupervisorRefusal(
-                    typeof error?.message === "string"
-                        ? error.message
-                        : typeof answer?.error === "string"
-                          ? answer.error
-                          : "This server didn't let this computer join.",
-                    "refused",
+                    "This computer was removed from the server.",
+                    "computer_removed",
                 );
-            }
-            const token = answer?.token;
-            if (typeof token !== "string" || !TOKEN.test(token))
-                throw new SupervisorRefusal("This server didn't send a way to join.", "refused");
-            // The join address is always the signed-in server's own.
-            return { token, joinUrl: new URL("/v0/supervisors/join", origin).href };
+            if (response.status === 401)
+                throw new SupervisorRefusal(
+                    "Sign in to this server again to connect this computer.",
+                    "sign_in_required",
+                );
+            if (!response.ok)
+                throw new SupervisorRefusal(
+                    response.status === 409
+                        ? "You have as many personal computers on this server as it allows. Remove one in Settings › Compute."
+                        : typeof error?.message === "string"
+                          ? error.message
+                          : "This server didn't let this computer connect.",
+                    response.status === 409 ? "limit" : "refused",
+                );
+            const { nodeId, endpoint, token } = answer ?? {};
+            // The token only ever goes to this server's own address.
+            const address = typeof endpoint === "string" ? URL.parse(endpoint) : null;
+            if (
+                typeof nodeId !== "string" ||
+                nodeId === "" ||
+                typeof token !== "string" ||
+                !TOKEN.test(token) ||
+                !address ||
+                address.protocol !== "wss:" ||
+                address.hostname !== origin.hostname
+            )
+                throw new SupervisorRefusal("This server didn't send a way to connect.", "refused");
+            return { nodeId, endpoint: address.href, token };
         }
-        throw new SupervisorRefusal("Sign in to this server first.", "sign_in_required");
+        throw new SupervisorRefusal(
+            "Sign in to this server again to connect this computer.",
+            "sign_in_required",
+        );
+    };
+
+    /**
+     * Answers the supervisor's `tokenNeeded` with a fresh connect token. A
+     * failure is shown on the link; the supervisor asks again on its own.
+     */
+    const tokenSupply = (worker: Worker, target: Running): void => {
+        if (worker.tokenFetch || worker.removed || closed || worker.trouble?.revoked) return;
+        const installationId = target.installationId;
+        const link = worker.link;
+        if (!installationId || !link) return;
+        worker.tokenFetch = (async () => {
+            try {
+                const { token } = await connectTokenGet(worker.connectionId, installationId, false);
+                if (worker.removed || worker.running !== target) return;
+                await request(target, "link.token", { link: link.link, token });
+                if (worker.trouble) {
+                    worker.trouble = undefined;
+                    publish();
+                }
+            } catch (error) {
+                if (worker.removed) return;
+                const kind = error instanceof SupervisorRefusal ? error.kind : "";
+                if (kind === "computer_removed" || kind === "sign_in_required") {
+                    worker.trouble = {
+                        revoked: kind === "computer_removed",
+                        message: (error as Error).message,
+                    };
+                    publish();
+                }
+            } finally {
+                worker.tokenFetch = undefined;
+            }
+        })();
+    };
+
+    /** The person's consent to the server looking for AI sign-ins here; a failure leaves it off. */
+    const consentSend = async (connectionId: string, computerId: string): Promise<void> => {
+        const credential = deps.sessions.credential(connectionId);
+        if (!credential) return;
+        const origin = new URL(credential.serverUrl).origin;
+        await deps
+            .fetch(
+                new URL(
+                    `/v0/computers/${encodeURIComponent(computerId)}/inference-discovery`,
+                    origin,
+                ).href,
+                {
+                    method: "POST",
+                    headers: {
+                        accept: "application/json",
+                        authorization: `Bearer ${credential.accessToken}`,
+                        "content-type": "application/json",
+                    },
+                    body: "{}",
+                    credentials: "omit",
+                    redirect: "error",
+                    signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
+                },
+            )
+            .then(
+                (response) => response.body?.cancel(),
+                () => undefined,
+            );
     };
 
     const failure = (error: unknown): DesktopServerSignInResult<never> => ({
@@ -653,7 +777,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 headers: { authorization: `Bearer ${credential.accessToken}` },
                 credentials: "omit",
                 redirect: "error",
-                signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
+                signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
             })
             .then(
                 (response) => response.body?.cancel(),
@@ -708,22 +832,43 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             publish();
             try {
                 const target = await ensure(worker);
-                // A link that still holds its credential keeps it: the server
-                // lets a person hold only a few unused personal join tokens.
+                // A live link is already this server's computer.
                 const held = worker.link;
-                if (held && (held.state === "connected" || held.state === "connecting"))
+                if (
+                    held &&
+                    !worker.trouble &&
+                    (held.state === "connected" || held.state === "connecting")
+                )
                     return { ok: true, value: undefined };
+                const installationId = target.installationId;
+                if (!installationId)
+                    throw new SupervisorRefusal("Happy's computer didn't say who it is.", "failed");
+                // Setting up again after the person removed it, or after the
+                // server revoked it, asks for a new computer.
+                const reconnect =
+                    worker.trouble?.revoked === true ||
+                    held?.state === "revoked" ||
+                    held?.state === "error";
+                const { nodeId, endpoint, token } = await connectTokenGet(
+                    connectionId,
+                    installationId,
+                    reconnect,
+                );
                 await linkRemove(worker, target);
-                const { token, joinUrl } = await tokenMint(connectionId, discoverInference);
+                worker.trouble = undefined;
                 const answer = await request(
                     target,
                     "link.add",
-                    { link: connectionId, joinUrl, joinToken: token },
+                    { link: connectionId, endpoint, nodeId, token, name: deps.computerName },
                     LINK_ADD_TIMEOUT_MS,
                 );
                 worker.link = wireLinkOf(answer.link) ?? worker.link;
+                if (discoverInference) await consentSend(connectionId, nodeId);
                 return { ok: true, value: undefined };
             } catch (error) {
+                // A second try asks the server for a new computer.
+                if (error instanceof SupervisorRefusal && error.kind === "computer_removed")
+                    worker.trouble = { revoked: true, message: error.message };
                 return failure(error);
             } finally {
                 worker.joining = false;
@@ -736,6 +881,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             const stateDir = stateDirOf(connectionId);
             if (!stateDir) return;
             const worker = workers.get(connectionId);
+            // No token is handed over from here on.
+            if (worker) worker.removed = true;
             if (worker?.link) await computerForget(connectionId, worker.link.nodeId);
             if (worker) await workerDrop(worker);
             else await rm(stateDir, { recursive: true, force: true }).catch(() => undefined);

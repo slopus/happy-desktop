@@ -84,7 +84,7 @@ export interface DesktopSupervisorLink {
     readonly process: DesktopSupervisorProcess;
     /**
      * - `starting`: its process has not said its link yet.
-     * - `joining`: the shell is minting a join token and joining.
+     * - `joining`: the shell is getting this computer from the server and connecting it.
      * - `connecting`: joined, dialing or waiting to dial again.
      * - `revoked`: the server removed this computer.
      * - `error`: the link can never work as it is; set it up again.
@@ -109,7 +109,7 @@ export interface DesktopSupervisor {
     /**
      * Sets this computer up as one of the person's own on a signed-in Happy
      * Cloud server: the shell installs and starts the runner if needed,
-     * mints the join token with its own sign-in, and joins.
+     * gets a connect token with its own sign-in, and connects.
      * `discoverInference` is the person's consent, given to the server with
      * the token, to look for AI sign-ins here once it joined.
      */

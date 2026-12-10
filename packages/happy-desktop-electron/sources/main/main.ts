@@ -23,7 +23,7 @@ import {
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DesktopRuntime } from "./desktopRuntime";
@@ -533,6 +533,7 @@ const supervisorHost = supervisorHostCreate({
     uid: process.getuid?.(),
     sessions: serverSessions,
     servers: () => happyCloud.direct.servers(),
+    computerName: hostname(),
 });
 supervisorHost.subscribe(() => {
     const window = windowLifecycle.get();

@@ -66,7 +66,7 @@ function sameSnapshot(
 
 /**
  * This computer for one Happy Cloud server, through the shell's runner. The
- * shell holds the sign-in, mints the join token and joins; this window sees
+ * shell holds the sign-in and the connect tokens, and connects; this window sees
  * only states and the computer's ID.
  */
 export function desktopThisComputerHostCreate(
