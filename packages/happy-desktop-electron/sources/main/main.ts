@@ -128,6 +128,7 @@ import {
     artifactWebviewAdmitted,
 } from "./artifactBrowser";
 import { browserGuestInviteTake } from "./browserGuestInvites";
+import { guestKeyRoute } from "./guestKeys";
 import { htmlPreviewGuestAttach, htmlPreviewUrl } from "./htmlPreviewGuest";
 import { happyAgentRendererOrigin } from "./happyAgentRendererProxy";
 import {
@@ -1125,17 +1126,25 @@ function browserGuestAttach(window: BrowserWindow): void {
         webPreferences.allowRunningInsecureContent = false;
     });
     window.webContents.on("did-attach-webview", (_event, guest) => {
-        guest.on("before-input-event", (_inputEvent, input) => {
-            const type =
-                input.type === "keyDown"
-                    ? ("keydown" as const)
-                    : input.type === "keyUp"
-                      ? ("keyup" as const)
-                      : undefined;
-            // Ordinary guest typing stays wholly inside the guest. Command
-            // input also reaches the host so window shortcuts and held-Command
-            // discovery keep working after the page itself takes focus.
-            if (!type || (!input.meta && input.key !== "Meta") || window.isDestroyed()) return;
+        const browsing = [...browserProxies.values()].some(
+            (profile) => profile.session === guest.session,
+        );
+        guest.on("before-input-event", (inputEvent, input) => {
+            const route = guestKeyRoute(input, process.platform, browsing ? "guest" : "window");
+            // A focused browser tab keeps the core chords, and its Back and
+            // Forward walk the tab rather than the window.
+            guest.setIgnoreMenuShortcuts(route === "guest");
+            if (route === "guest" && (input.key === "[" || input.key === "]")) {
+                inputEvent.preventDefault();
+                const history = guest.navigationHistory;
+                if (input.type !== "keyDown") return;
+                if (input.key === "[" && history.canGoBack()) history.goBack();
+                if (input.key === "]" && history.canGoForward()) history.goForward();
+                return;
+            }
+            if (route === "page" || route === "guest" || window.isDestroyed()) return;
+            // Also keeps the menu from answering a chord the window now runs.
+            if (route === "window") inputEvent.preventDefault();
             window.webContents.send(desktopIpc.guestKey, {
                 altKey: input.alt,
                 code: input.code,
@@ -1146,7 +1155,7 @@ function browserGuestAttach(window: BrowserWindow): void {
                 metaKey: input.meta,
                 repeat: input.isAutoRepeat,
                 shiftKey: input.shift,
-                type,
+                type: input.type === "keyDown" ? "keydown" : "keyup",
             } satisfies DesktopGuestKeyEvent);
         });
         if (guest.session === artifactSessionGet()) {

@@ -107,6 +107,8 @@ import {
 import {
     avatarPlaceholderStillUrl,
     CodeHighlightWorkers,
+    commandShortcut,
+    commandShortcutMatches,
     LocalOnboardingScreen,
     localOnboardingStage,
     type OnboardingStage,
@@ -324,6 +326,13 @@ const desktopHtmlPreviewRender: HtmlPreviewRenderer = (props) => (
         popups={false}
     />
 );
+
+/** The History menu's chords, also run for a guest, whose key presses the menu never sees. */
+const HISTORY_BACK_SHORTCUT = commandShortcut("[");
+const HISTORY_FORWARD_SHORTCUT = commandShortcut("]");
+
+/** Walks the window's history; set once the window's router exists. */
+let desktopNavigationStep = (_step: "back" | "forward"): void => undefined;
 
 const desktopArtifactPageRender: HtmlPreviewRenderer = (props) => (
     <DesktopHtmlPreviewView {...props} canvas="none" partition={happyArtifactPartition} popups />
@@ -2021,21 +2030,25 @@ if (mediaPreviewBridge) {
 } else if (bridge) {
     const desktopBridge = bridge;
     const guestKeyUnsubscribe = desktopBridge.guestKeySubscribe((input: DesktopGuestKeyEvent) => {
-        window.dispatchEvent(
-            new KeyboardEvent(input.type, {
-                altKey: input.altKey,
-                bubbles: true,
-                cancelable: true,
-                code: input.code,
-                ctrlKey: input.ctrlKey,
-                isComposing: input.isComposing,
-                key: input.key,
-                location: input.location,
-                metaKey: input.metaKey,
-                repeat: input.repeat,
-                shiftKey: input.shiftKey,
-            }),
-        );
+        const event = new KeyboardEvent(input.type, {
+            altKey: input.altKey,
+            bubbles: true,
+            cancelable: true,
+            code: input.code,
+            ctrlKey: input.ctrlKey,
+            isComposing: input.isComposing,
+            key: input.key,
+            location: input.location,
+            metaKey: input.metaKey,
+            repeat: input.repeat,
+            shiftKey: input.shiftKey,
+        });
+        // Back and Forward are the menu's in the window itself, and main keeps
+        // a guest's from reaching the menu, so they are walked here.
+        if (commandShortcutMatches(event, HISTORY_BACK_SHORTCUT)) desktopNavigationStep("back");
+        else if (commandShortcutMatches(event, HISTORY_FORWARD_SHORTCUT))
+            desktopNavigationStep("forward");
+        else window.dispatchEvent(event);
     });
     window.addEventListener("unload", guestKeyUnsubscribe, { once: true });
     /** Window-owned stores shared by every independently retained connection UI. */
@@ -2076,12 +2089,13 @@ if (mediaPreviewBridge) {
         });
         const happyAgentRouter = happyAgentRouterCreate(happyAgentHistory);
         // The shell's Back and Forward arrive as a direction and are walked here.
+        desktopNavigationStep = (step) => {
+            const history = activeRouter().history;
+            if (step === "back") history.back();
+            else history.forward();
+        };
         appDisposers.push(
-            desktopBridge.navigationStepSubscribe((step) => {
-                const history = activeRouter().history;
-                if (step.direction === "back") history.back();
-                else history.forward();
-            }),
+            desktopBridge.navigationStepSubscribe((step) => desktopNavigationStep(step.direction)),
         );
         // Chromium acts on macOS side buttons after mouseup, before auxclick is
         // guaranteed to arrive. Claim them in capture so only our stack moves.
@@ -2089,9 +2103,7 @@ if (mediaPreviewBridge) {
             if (event.button !== 3 && event.button !== 4) return;
             event.preventDefault();
             event.stopImmediatePropagation();
-            const history = activeRouter().history;
-            if (event.button === 3) history.back();
-            else history.forward();
+            desktopNavigationStep(event.button === 3 ? "back" : "forward");
         };
         window.addEventListener("mouseup", sideButtonWalk, { capture: true });
         appDisposers.push(() =>
