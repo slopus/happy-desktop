@@ -61,8 +61,15 @@ export type HappyAgentInferenceDiscoveryStatus =
 
 export interface HappyAgentInferenceDiscoverySnapshot {
     readonly status: HappyAgentInferenceDiscoveryStatus;
-    /** Whether the reader allowed this server to search this computer. */
+    /**
+     * Whether the reader lets this server search this computer: their choice
+     * for setup before it joined, the server's word once read.
+     */
     readonly consent: boolean;
+    /** A consent change was sent and the server has not answered yet. */
+    readonly consentUpdating: boolean;
+    /** Why the last consent change failed. */
+    readonly consentError?: string;
     readonly items: readonly HappyAgentInferenceDiscoveryItem[];
     /** Sign-ins the reader asked to use, until the server answers. */
     readonly adopting: ReadonlySet<string>;
@@ -73,14 +80,19 @@ export interface HappyAgentInferenceDiscoverySnapshot {
 }
 
 /**
- * The server's search of one computer of the reader's for AI sign-ins, and
- * what it kept. Read while a surface shows it, again on each
+ * The server's search of one computer of the reader's for AI sign-ins, what
+ * it kept, and the reader's consent to it, which only the server holds. Read while a surface shows it, again on each
  * `computers.inference_discovery.updated` hint, and every few seconds while
  * the search goes on, for a server that sends no hint. A store per connection.
  */
 export interface HappyAgentInferenceDiscoveryStore {
     get(): HappyAgentInferenceDiscoverySnapshot;
     subscribe(listener: () => void): () => void;
+    /**
+     * Allows or stops the search. Before this computer joined it is the
+     * choice setup sends with the join token; after, the server is told.
+     */
+    consentUpdate(value: boolean): void;
     /** Searches this computer again now; the request is the reader's consent. */
     discoveryStart(): void;
     /** Takes over a sign-in the search listed as available. */
@@ -159,7 +171,6 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
 
 /** Why a look failed, by the server's `error.code`; any other code shows its message. */
 const RUN_FAILURES: ReadonlyMap<string, string> = new Map([
-    ["declined", "This computer has the search for AI sign-ins turned off."],
     ["outdated", "Happy's runner here is too old to look. It updates by itself; try again later."],
     ["forbidden", "Your role on this server can't add AI connections."],
     ["timed_out", "This computer took too long to answer."],
@@ -226,7 +237,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
 }): HappyAgentInferenceDiscoveryOwner {
     let snapshot: HappyAgentInferenceDiscoverySnapshot = {
         status: "unknown",
-        consent: false,
+        consent: true,
+        consentUpdating: false,
         items: [],
         adopting: NONE,
         starting: false,
@@ -370,6 +382,49 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 }
             };
         },
+        consentUpdate(value) {
+            if (disposed || snapshot.consentUpdating || value === snapshot.consent) return;
+            const { consentError: _previous, ...rest } = snapshot;
+            const id = computerId;
+            if (id === undefined) {
+                replace({ ...rest, consent: value });
+                return;
+            }
+            replace({ ...rest, consent: value, consentUpdating: true });
+            ++generation;
+            reading?.abort();
+            const sent = value
+                ? deps.request("POST", path(id), {})
+                : deps.request("DELETE", path(id), undefined);
+            sent.then(
+                (answer) => {
+                    if (disposed || id !== computerId) return;
+                    snapshot = { ...snapshot, consentUpdating: false };
+                    if (recordOf(answer)?.status === undefined) read();
+                    else answerApply(answer);
+                    pollSchedule();
+                },
+                (error: unknown) => {
+                    if (disposed || id !== computerId) return;
+                    // One already going is the search the reader allowed.
+                    if (
+                        value &&
+                        error instanceof HappyCloudRequestRefusal &&
+                        error.status === 409
+                    ) {
+                        set({ consentUpdating: false });
+                        read();
+                        return;
+                    }
+                    set({
+                        consent: !value,
+                        consentUpdating: false,
+                        consentError: happyAgentUserError(error).message,
+                    });
+                    pollSchedule();
+                },
+            );
+        },
         discoveryStart() {
             if (disposed || computerId === undefined || snapshot.starting) return;
             const { error: _previous, ...rest } = snapshot;
@@ -399,9 +454,11 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             ++generation;
             clearTimeout(poll);
             poll = undefined;
+            // The consent setup sent stands until the server's is read.
             replace({
                 status: "unknown",
-                consent: false,
+                consent: snapshot.consent,
+                consentUpdating: false,
                 items: [],
                 adopting: NONE,
                 starting: false,

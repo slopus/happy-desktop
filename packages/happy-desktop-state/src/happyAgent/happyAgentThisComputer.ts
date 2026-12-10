@@ -29,8 +29,6 @@ export type HappyAgentThisComputerState =
 /** What the shell says of this computer for one server. */
 export interface HappyAgentThisComputerHostSnapshot {
     readonly state: HappyAgentThisComputerState;
-    /** The reader's consent to this server looking for AI sign-ins here, once linked. */
-    readonly credentialDiscovery: boolean | undefined;
 }
 
 /**
@@ -40,22 +38,18 @@ export interface HappyAgentThisComputerHostSnapshot {
 export interface HappyAgentThisComputerHost {
     get(): HappyAgentThisComputerHostSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Sets this computer up for the server; rejects with a displayable `UserError`. */
-    connect(options: { readonly credentialDiscovery: boolean }): Promise<void>;
-    /** Changes the consent on the runner and the server; rejects with a displayable `UserError`. */
-    credentialDiscoveryUpdate(value: boolean): Promise<void>;
+    /**
+     * Sets this computer up for the server, with the reader's consent to it
+     * looking for AI sign-ins here; rejects with a displayable `UserError`.
+     */
+    connect(options: { readonly discoverInference: boolean }): Promise<void>;
 }
 
 export interface HappyAgentThisComputerSnapshot {
     readonly state: HappyAgentThisComputerState;
-    /**
-     * Whether the server may look for AI sign-ins on this computer: the
-     * reader's choice before setup, the runner's after it.
-     */
-    readonly credentialDiscovery: boolean;
-    /** Setup or a consent change was asked for and has not finished. */
+    /** Setup was asked for and has not finished. */
     readonly pending: boolean;
-    /** Why the last setup or consent change failed. */
+    /** Why the last setup failed. */
     readonly error?: string;
 }
 
@@ -65,13 +59,15 @@ export interface HappyAgentThisComputerSnapshot {
  * AI. Onboarding and Settings share it, one per connection.
  */
 export interface HappyAgentThisComputerStore {
-    /** The server's search of this computer for AI sign-ins. */
+    /** The server's search of this computer for AI sign-ins, and the reader's consent to it. */
     readonly discovery: HappyAgentInferenceDiscoveryStore;
     get(): HappyAgentThisComputerSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Sets this computer up, or again after the server removed it. */
+    /**
+     * Sets this computer up, or again after the server removed it, with the
+     * consent the discovery store holds.
+     */
     thisComputerConnect(): void;
-    credentialDiscoveryUpdate(value: boolean): void;
 }
 
 export interface HappyAgentThisComputerOwner extends HappyAgentThisComputerStore {
@@ -94,10 +90,6 @@ export function happyAgentThisComputerCreate(deps: {
     const listeners = new Set<() => void>();
     let disposed = false;
     let hostUnsubscribe: (() => void) | undefined;
-    /** The reader's choice before the runner holds one. */
-    let chosen = true;
-    /** A consent change on its way, shown until the runner says. */
-    let consentPending: boolean | undefined;
     let connecting = false;
     let error: string | undefined;
 
@@ -105,8 +97,7 @@ export function happyAgentThisComputerCreate(deps: {
         const host = deps.host.get();
         return {
             state: host.state,
-            credentialDiscovery: consentPending ?? host.credentialDiscovery ?? chosen,
-            pending: connecting || consentPending !== undefined,
+            pending: connecting,
             ...(error === undefined ? {} : { error }),
         };
     };
@@ -117,7 +108,6 @@ export function happyAgentThisComputerCreate(deps: {
         discovery.computerUpdate(computerIdOf(next.state));
         if (
             next.state === snapshot.state &&
-            next.credentialDiscovery === snapshot.credentialDiscovery &&
             next.pending === snapshot.pending &&
             next.error === snapshot.error
         )
@@ -152,37 +142,13 @@ export function happyAgentThisComputerCreate(deps: {
             connecting = true;
             error = undefined;
             publish();
-            deps.host.connect({ credentialDiscovery: snapshot.credentialDiscovery }).then(
+            deps.host.connect({ discoverInference: discovery.get().consent }).then(
                 () => {
                     connecting = false;
                     if (!disposed) publish();
                 },
                 (failure: unknown) => {
                     connecting = false;
-                    error = happyAgentUserError(failure).message;
-                    if (!disposed) publish();
-                },
-            );
-        },
-        credentialDiscoveryUpdate(value) {
-            if (disposed || value === snapshot.credentialDiscovery) return;
-            if (deps.host.get().credentialDiscovery === undefined) {
-                chosen = value;
-                publish();
-                return;
-            }
-            consentPending = value;
-            error = undefined;
-            publish();
-            deps.host.credentialDiscoveryUpdate(value).then(
-                () => {
-                    consentPending = undefined;
-                    if (disposed) return;
-                    publish();
-                    discovery.discoveryChanged();
-                },
-                (failure: unknown) => {
-                    consentPending = undefined;
                     error = happyAgentUserError(failure).message;
                     if (!disposed) publish();
                 },

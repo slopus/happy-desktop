@@ -5,10 +5,7 @@ import {
 } from "happy-desktop-state";
 import type { DesktopSupervisor, DesktopSupervisorSnapshot } from "../shared/desktopContract";
 
-const NONE: HappyAgentThisComputerHostSnapshot = {
-    state: { kind: "none" },
-    credentialDiscovery: undefined,
-};
+const NONE: HappyAgentThisComputerHostSnapshot = { state: { kind: "none" } };
 
 /** This server's part of the runner's word: its link, read with the process it runs in. */
 function snapshotOf(
@@ -18,7 +15,6 @@ function snapshotOf(
     const link = supervisor.links.find((entry) => entry.connectionId === connectionId);
     if (!link) return NONE;
     const { process } = supervisor;
-    const credentialDiscovery = link.state === "joining" ? undefined : link.credentialDiscovery;
     if (link.state === "joining") {
         if (process.kind === "installing")
             return {
@@ -29,21 +25,19 @@ function snapshotOf(
                             ? null
                             : Math.min(1, process.receivedBytes / process.totalBytes),
                 },
-                credentialDiscovery,
             };
         if (process.kind === "stopped" || process.kind === "starting")
-            return { state: { kind: "starting" }, credentialDiscovery };
-        return { state: { kind: "joining" }, credentialDiscovery };
+            return { state: { kind: "starting" } };
+        return { state: { kind: "joining" } };
     }
     // A runner that stopped is started again by the shell; until then its links are down.
     if (process.kind === "failed" || process.kind === "unsupported")
-        return { state: { kind: "failed", error: process.message }, credentialDiscovery };
+        return { state: { kind: "failed", error: process.message } };
     const computerId = link.computerId ?? "";
-    if (process.kind !== "running")
-        return { state: { kind: "connecting", computerId }, credentialDiscovery };
+    if (process.kind !== "running") return { state: { kind: "connecting", computerId } };
     switch (link.state) {
         case "connected":
-            return { state: { kind: "connected", computerId }, credentialDiscovery };
+            return { state: { kind: "connected", computerId } };
         case "connecting":
             return {
                 state: {
@@ -51,17 +45,15 @@ function snapshotOf(
                     computerId,
                     ...(link.message ? { detail: link.message } : {}),
                 },
-                credentialDiscovery,
             };
         case "revoked":
-            return { state: { kind: "revoked", computerId }, credentialDiscovery };
+            return { state: { kind: "revoked", computerId } };
         case "error":
             return {
                 state: {
                     kind: "failed",
                     error: link.message ?? "This computer's link to the server broke.",
                 },
-                credentialDiscovery,
             };
     }
 }
@@ -70,10 +62,7 @@ function sameSnapshot(
     left: HappyAgentThisComputerHostSnapshot,
     right: HappyAgentThisComputerHostSnapshot,
 ): boolean {
-    return (
-        left.credentialDiscovery === right.credentialDiscovery &&
-        JSON.stringify(left.state) === JSON.stringify(right.state)
-    );
+    return JSON.stringify(left.state) === JSON.stringify(right.state);
 }
 
 /**
@@ -115,9 +104,6 @@ export function desktopThisComputerHostCreate(
         },
         async connect(options) {
             answer(await supervisor.linkAdd(connectionId, options));
-        },
-        async credentialDiscoveryUpdate(value) {
-            answer(await supervisor.linkUpdate(connectionId, { credentialDiscovery: value }));
         },
     };
 }

@@ -1772,17 +1772,17 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ) : null}
                     {thisComputerStore && thisComputer && discoveryStore && discovery ? (
                         <HappyAgentThisComputerSettings
-                            credentialDiscovery={thisComputer.credentialDiscovery}
+                            credentialDiscovery={discovery.consent}
                             {...((props) => (props ? { discovery: props } : {}))(
                                 appInferenceDiscoveryProps(thisComputer, discovery, discoveryStore),
                             )}
-                            {...(thisComputer.error ? { error: thisComputer.error } : {})}
+                            {...((error) => (error ? { error } : {}))(
+                                thisComputer.error ?? discovery.consentError,
+                            )}
                             onConnect={thisComputerStore.thisComputerConnect}
-                            onCredentialDiscoveryChange={
-                                thisComputerStore.credentialDiscoveryUpdate
-                            }
+                            onCredentialDiscoveryChange={discoveryStore.consentUpdate}
                             onSearch={discoveryStore.discoveryStart}
-                            pending={thisComputer.pending}
+                            pending={thisComputer.pending || discovery.consentUpdating}
                             searching={discovery.starting}
                             state={appThisComputerSettingsState(thisComputer)}
                         />

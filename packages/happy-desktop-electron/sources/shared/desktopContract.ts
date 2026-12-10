@@ -89,8 +89,6 @@ export interface DesktopSupervisorLink {
     readonly state: "joining" | "connecting" | "connected" | "revoked" | "error";
     /** The computer's ID on the server; `null` while joining. */
     readonly computerId: string | null;
-    /** Whether the person lets the server look for AI sign-ins on this computer. */
-    readonly credentialDiscovery: boolean;
     /** Why the last dial failed, or why the link cannot work. */
     readonly message?: string;
 }
@@ -109,15 +107,12 @@ export interface DesktopSupervisor {
      * Sets this computer up as one of the person's own on a signed-in Happy
      * Cloud server: the shell installs and starts the runner if needed,
      * mints the join token with its own sign-in, and joins.
+     * `discoverInference` is the person's consent, given to the server with
+     * the token, to look for AI sign-ins here once it joined.
      */
     linkAdd(
         connectionId: string,
-        options: { readonly credentialDiscovery: boolean },
-    ): Promise<DesktopServerSignInResult<void>>;
-    /** Changes the person's consent to the server looking for AI sign-ins here. */
-    linkUpdate(
-        connectionId: string,
-        options: { readonly credentialDiscovery: boolean },
+        options: { readonly discoverInference: boolean },
     ): Promise<DesktopServerSignInResult<void>>;
 }
 
@@ -1440,7 +1435,6 @@ export const desktopIpc = {
     happyCloudInviteAccept: "happy:happy-cloud:invite-accept",
     happyCloudSupervisorGet: "happy:happy-cloud:supervisor-get",
     happyCloudSupervisorLinkAdd: "happy:happy-cloud:supervisor-link-add",
-    happyCloudSupervisorLinkUpdate: "happy:happy-cloud:supervisor-link-update",
     /** Main → renderer: the runner or one of its links changed. */
     happyCloudSupervisorChanged: "happy:happy-cloud:supervisor-changed",
     serverSessionsChanged: "happy:server-sessions:changed",

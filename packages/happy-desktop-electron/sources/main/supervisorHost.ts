@@ -73,17 +73,13 @@ export interface SupervisorHost {
     /**
      * Makes this computer one of the person's own on a signed-in server:
      * installs and starts the supervisor if needed, mints a join token and
-     * joins. A revoked or broken link is replaced. `credentialDiscovery` is
-     * the person's consent to the server looking for AI sign-ins here.
+     * joins. A revoked or broken link is replaced. `discoverInference` is
+     * the person's consent, minted into the token, to the server looking for
+     * AI sign-ins here; the server holds it from then on.
      */
     linkAdd(
         connectionId: string,
-        credentialDiscovery: boolean,
-    ): Promise<DesktopServerSignInResult<void>>;
-    /** Changes the consent, on the server and on the link. */
-    linkUpdate(
-        connectionId: string,
-        credentialDiscovery: boolean,
+        discoverInference: boolean,
     ): Promise<DesktopServerSignInResult<void>>;
     /**
      * Before signing out of a server: has it forget this computer with the
@@ -98,7 +94,6 @@ export interface SupervisorHost {
 interface WireLink {
     readonly link: string;
     readonly nodeId: string;
-    readonly credentialDiscovery: boolean;
     readonly state: "connecting" | "connected" | "revoked" | "error";
     readonly lastError?: string;
     readonly message?: string;
@@ -138,7 +133,6 @@ function wireLinkOf(value: unknown): WireLink | undefined {
         !link ||
         typeof link.link !== "string" ||
         typeof link.nodeId !== "string" ||
-        typeof link.credentialDiscovery !== "boolean" ||
         (link.state !== "connecting" &&
             link.state !== "connected" &&
             link.state !== "revoked" &&
@@ -148,7 +142,6 @@ function wireLinkOf(value: unknown): WireLink | undefined {
     return {
         link: link.link,
         nodeId: link.nodeId,
-        credentialDiscovery: link.credentialDiscovery,
         state: link.state,
         ...(typeof link.lastError === "string" ? { lastError: link.lastError } : {}),
         ...(typeof link.message === "string" ? { message: link.message } : {}),
@@ -171,8 +164,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
     let processState: DesktopSupervisorProcess = { kind: "stopped" };
     /** The supervisor's links, by link ID, as it last said. */
     let wire = new Map<string, WireLink>();
-    /** Links this app is adding right now, and what the person consented to. */
-    const joining = new Map<string, boolean>();
+    /** Links this app is adding right now. */
+    const joining = new Set<string>();
     let snapshot: DesktopSupervisorSnapshot = { process: processState, links: [] };
     let running: Running | undefined;
     let starting: Promise<Running> | undefined;
@@ -185,8 +178,8 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
 
     const publish = (): void => {
         const links: DesktopSupervisorLink[] = [];
-        for (const [connectionId, credentialDiscovery] of joining)
-            links.push({ connectionId, state: "joining", computerId: null, credentialDiscovery });
+        for (const connectionId of joining)
+            links.push({ connectionId, state: "joining", computerId: null });
         for (const link of wire.values()) {
             if (joining.has(link.link)) continue;
             const message = link.state === "error" ? link.message : link.lastError;
@@ -194,7 +187,6 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                 connectionId: link.link,
                 state: link.state,
                 computerId: link.nodeId,
-                credentialDiscovery: link.credentialDiscovery,
                 ...(message ? { message } : {}),
             });
         }
@@ -476,7 +468,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
 
     const tokenMint = async (
         connectionId: string,
-        credentialDiscovery: boolean,
+        discoverInference: boolean,
     ): Promise<{ readonly token: string; readonly joinUrl: string }> => {
         let credential = deps.sessions.credential(connectionId);
         for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -494,7 +486,7 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                     body: JSON.stringify({
                         access: "private",
                         personal: true,
-                        discoverInference: credentialDiscovery,
+                        discoverInference,
                     }),
                     credentials: "omit",
                     redirect: "error",
@@ -556,44 +548,6 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             );
     };
 
-    const consentSend = async (
-        connectionId: string,
-        computerId: string,
-        credentialDiscovery: boolean,
-    ): Promise<void> => {
-        const credential = deps.sessions.credential(connectionId);
-        if (!credential)
-            throw new SupervisorRefusal("Sign in to this server first.", "sign_in_required");
-        const origin = new URL(credential.serverUrl).origin;
-        let response: Response;
-        try {
-            response = await deps.fetch(
-                new URL(
-                    `/v0/computers/${encodeURIComponent(computerId)}/inference-discovery`,
-                    origin,
-                ).href,
-                {
-                    method: credentialDiscovery ? "POST" : "DELETE",
-                    headers: {
-                        accept: "application/json",
-                        authorization: `Bearer ${credential.accessToken}`,
-                        "content-type": "application/json",
-                    },
-                    ...(credentialDiscovery ? { body: "{}" } : {}),
-                    credentials: "omit",
-                    redirect: "error",
-                    signal: AbortSignal.timeout(TOKEN_TIMEOUT_MS),
-                },
-            );
-        } catch {
-            throw new SupervisorRefusal("This server isn't reachable right now.", "unreachable");
-        }
-        await response.body?.cancel().catch(() => undefined);
-        // A run already going is the consent already given.
-        if (!response.ok && response.status !== 409)
-            throw new SupervisorRefusal("This server didn't take the change.", "refused");
-    };
-
     return {
         get: () => snapshot,
         subscribe(listener) {
@@ -612,30 +566,24 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
                         await linkRemove(target, link.link).catch(() => undefined);
             });
         },
-        async linkAdd(connectionId, credentialDiscovery) {
+        async linkAdd(connectionId, discoverInference) {
             if (joining.has(connectionId))
                 return { ok: false, code: "busy", message: "Happy is already setting this up." };
-            joining.set(connectionId, credentialDiscovery);
+            joining.add(connectionId);
             publish();
             try {
                 const target = await ensure();
                 // A link that still holds its credential keeps it: the server
                 // lets a person hold only a few unused personal join tokens.
                 const held = wire.get(connectionId);
-                if (held && (held.state === "connected" || held.state === "connecting")) {
-                    await request(target, "link.update", {
-                        link: connectionId,
-                        credentialDiscovery,
-                    });
-                    await consentSend(connectionId, held.nodeId, credentialDiscovery);
+                if (held && (held.state === "connected" || held.state === "connecting"))
                     return { ok: true, value: undefined };
-                }
                 if (held) await linkRemove(target, connectionId);
-                const { token, joinUrl } = await tokenMint(connectionId, credentialDiscovery);
+                const { token, joinUrl } = await tokenMint(connectionId, discoverInference);
                 const answer = await request(
                     target,
                     "link.add",
-                    { link: connectionId, joinUrl, joinToken: token, credentialDiscovery },
+                    { link: connectionId, joinUrl, joinToken: token },
                     LINK_ADD_TIMEOUT_MS,
                 );
                 const link = wireLinkOf(answer.link);
@@ -646,20 +594,6 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             } finally {
                 joining.delete(connectionId);
                 publish();
-            }
-        },
-        async linkUpdate(connectionId, credentialDiscovery) {
-            const link = wire.get(connectionId);
-            if (!link || !running)
-                return { ok: false, code: "not_found", message: "Set this computer up first." };
-            try {
-                // The node stops answering first when consent ends, and answers
-                // before the server is told to look when it starts.
-                await request(running, "link.update", { link: connectionId, credentialDiscovery });
-                await consentSend(connectionId, link.nodeId, credentialDiscovery);
-                return { ok: true, value: undefined };
-            } catch (error) {
-                return failure(error);
             }
         },
         async linkForget(connectionId) {

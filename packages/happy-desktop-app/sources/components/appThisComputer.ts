@@ -71,7 +71,7 @@ export function appInferenceDiscoveryProps(
     if (!joined || discovery.status === "unavailable") return undefined;
     const rows = discovery.items.map((item) => discoveryRow(item, discovery.adopting));
     const onUse = (id: string) => store.itemAdopt(id);
-    if (!computer.credentialDiscovery) return { status: "off", rows, onUse };
+    if (!discovery.consent) return { status: "off", rows, onUse };
     const checking = discovery.items.some((item) => item.result.kind === "checking");
     switch (discovery.status) {
         case "unknown":

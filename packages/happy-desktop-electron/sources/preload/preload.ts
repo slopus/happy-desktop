@@ -132,21 +132,12 @@ const bridge: HappyDesktopBridge = {
                       },
                       linkAdd: (
                           connectionId: string,
-                          options: { readonly credentialDiscovery: boolean },
+                          options: { readonly discoverInference: boolean },
                       ) =>
                           ipcRenderer.invoke(
                               desktopIpc.happyCloudSupervisorLinkAdd,
                               connectionId,
-                              options.credentialDiscovery,
-                          ),
-                      linkUpdate: (
-                          connectionId: string,
-                          options: { readonly credentialDiscovery: boolean },
-                      ) =>
-                          ipcRenderer.invoke(
-                              desktopIpc.happyCloudSupervisorLinkUpdate,
-                              connectionId,
-                              options.credentialDiscovery,
+                              options.discoverInference,
                           ),
                   },
               },

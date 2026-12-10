@@ -2332,29 +2332,15 @@ void app
             });
             ipcMain.handle(
                 desktopIpc.happyCloudSupervisorLinkAdd,
-                (event, connectionId: unknown, credentialDiscovery: unknown) => {
+                (event, connectionId: unknown, discoverInference: unknown) => {
                     desktopDaemonSenderRequire(event.sender);
                     if (event.senderFrame !== event.sender.mainFrame)
                         throw new Error("Only Happy can set up this computer.");
-                    if (typeof credentialDiscovery !== "boolean")
+                    if (typeof discoverInference !== "boolean")
                         throw new Error("Happy asked to set up this computer without a choice.");
                     return supervisorHost.linkAdd(
                         supervisorConnection(connectionId),
-                        credentialDiscovery,
-                    );
-                },
-            );
-            ipcMain.handle(
-                desktopIpc.happyCloudSupervisorLinkUpdate,
-                (event, connectionId: unknown, credentialDiscovery: unknown) => {
-                    desktopDaemonSenderRequire(event.sender);
-                    if (event.senderFrame !== event.sender.mainFrame)
-                        throw new Error("Only Happy can change this computer.");
-                    if (typeof credentialDiscovery !== "boolean")
-                        throw new Error("Happy asked to change this computer without a choice.");
-                    return supervisorHost.linkUpdate(
-                        supervisorConnection(connectionId),
-                        credentialDiscovery,
+                        discoverInference,
                     );
                 },
             );

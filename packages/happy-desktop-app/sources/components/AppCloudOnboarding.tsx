@@ -588,9 +588,9 @@ export function AppCloudOnboarding(props: {
                               setup: "app" as const,
                               ...thisComputerStep(gate, thisComputer, os),
                               consent: {
-                                  checked: thisComputer.credentialDiscovery,
-                                  disabled: thisComputer.pending,
-                                  onChange: thisComputerStore.credentialDiscoveryUpdate,
+                                  checked: discovery.consent,
+                                  disabled: thisComputer.pending || discovery.consentUpdating,
+                                  onChange: discoveryStore.consentUpdate,
                               },
                               ...((discoveryProps) =>
                                   discoveryProps ? { discovery: discoveryProps } : {})(
