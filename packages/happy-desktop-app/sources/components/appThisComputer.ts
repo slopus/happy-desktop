@@ -33,7 +33,10 @@ function discoveryRow(
             return {
                 id: item.id,
                 label: item.label,
-                detail: [item.account, `${signInApp(item)} here will need to sign in again`]
+                detail: [
+                    item.account,
+                    item.result.reason || `${signInApp(item)} here will need to sign in again`,
+                ]
                     .filter(Boolean)
                     .join(" · "),
                 state: { kind: "available", busy: adopting.has(item.id) },

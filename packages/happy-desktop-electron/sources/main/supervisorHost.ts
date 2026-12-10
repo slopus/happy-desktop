@@ -619,7 +619,18 @@ export function supervisorHostCreate(deps: SupervisorHostDeps): SupervisorHost {
             publish();
             try {
                 const target = await ensure();
-                if (wire.has(connectionId)) await linkRemove(target, connectionId);
+                // A link that still holds its credential keeps it: the server
+                // lets a person hold only a few unused personal join tokens.
+                const held = wire.get(connectionId);
+                if (held && (held.state === "connected" || held.state === "connecting")) {
+                    await request(target, "link.update", {
+                        link: connectionId,
+                        credentialDiscovery,
+                    });
+                    await consentSend(connectionId, held.nodeId, credentialDiscovery);
+                    return { ok: true, value: undefined };
+                }
+                if (held) await linkRemove(target, connectionId);
                 const { token, joinUrl } = await tokenMint(connectionId, credentialDiscovery);
                 const answer = await request(
                     target,

@@ -157,6 +157,16 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
     };
 }
 
+/** Why a look failed, by the server's `error.code`; any other code shows its message. */
+const RUN_FAILURES: ReadonlyMap<string, string> = new Map([
+    ["declined", "This computer has the search for AI sign-ins turned off."],
+    ["outdated", "Happy's runner here is too old to look. It updates by itself; try again later."],
+    ["forbidden", "Your role on this server can't add AI connections."],
+    ["timed_out", "This computer took too long to answer."],
+    ["unavailable", "This computer couldn't be reached."],
+    ["interrupted", "The search was interrupted."],
+]);
+
 /** `GET /v0/computers/{id}/inference-discovery`, as this store keeps it. */
 function discoveryRead(answer: unknown): {
     readonly status: Exclude<HappyAgentInferenceDiscoveryStatus, "unknown" | "unavailable">;
@@ -166,7 +176,8 @@ function discoveryRead(answer: unknown): {
 } {
     const body = recordOf(answer);
     const status = STATUSES.find((entry) => entry === body?.status) ?? "none";
-    const error = textOf(recordOf(body?.error)?.message);
+    const failure = recordOf(body?.error);
+    const error = RUN_FAILURES.get(textOf(failure?.code)) ?? textOf(failure?.message);
     return {
         status,
         consent: body?.consent === true,
