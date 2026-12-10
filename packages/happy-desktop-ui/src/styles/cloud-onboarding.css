@@ -516,3 +516,11 @@
     line-height: 20px;
     text-align: center;
 }
+
+/* The picture over "Use this Mac for your agents?": the art slot's full 150px. */
+.happy-cloud-onboarding__computer-art {
+    display: block;
+    width: 150px;
+    height: 150px;
+    user-select: none;
+}

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import useThisComputerPicture from "./assets/onboarding/use-this-computer.webp?inline";
 import {
     CloudOnboardingComputerBody,
     cloudOnboardingComputerCopy,
@@ -322,6 +323,19 @@ function page(
                     setup: view.setup ?? "command",
                     hostOs: view.hostOs,
                 }),
+                // Asking to use this computer: this computer joined to the cloud, over the title.
+                ...(view.setup === "app"
+                    ? {
+                          art: (
+                              <img
+                                  alt=""
+                                  className="happy-cloud-onboarding__computer-art"
+                                  draggable={false}
+                                  src={useThisComputerPicture}
+                              />
+                          ),
+                      }
+                    : {}),
                 body: <CloudOnboardingComputerBody {...body} serverName={server} />,
             };
         }
