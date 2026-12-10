@@ -39,6 +39,11 @@
     gap: 6px;
 }
 
+/* The two systems' switch sits on the command's left edge. */
+.happy-computer-step__system {
+    align-self: flex-start;
+}
+
 /* The command's field runs the column's full width, so every state is one box. */
 .happy-computer-step__command > .happy-setup-command {
     width: 100%;
@@ -306,6 +311,10 @@
 
 /* The page is measured on the setup page, which is the window. */
 @container (max-height: 759px) {
+    .happy-computer-step[data-setup="command"] {
+        gap: 8px;
+    }
+
     .happy-computer-step__list {
         height: calc(var(--cs-row) + 2 * var(--cs-fade));
     }

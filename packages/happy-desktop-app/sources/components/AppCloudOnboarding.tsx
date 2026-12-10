@@ -195,7 +195,7 @@ function computerCommand(
 ): CloudOnboardingComputerCommand {
     switch (command.step) {
         case "ready":
-            return { kind: "ready", text: command.unix };
+            return { kind: "ready", unix: command.unix, windows: command.windows };
         case "failed":
             return { kind: "failed", error: command.error };
         case "none":

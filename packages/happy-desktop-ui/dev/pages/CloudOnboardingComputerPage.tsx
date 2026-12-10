@@ -44,8 +44,8 @@ const MINIMUM: Window = { width: 760, height: 670 };
 const noop = () => undefined;
 
 const SERVER = "Acme";
-const COMMAND =
-    "curl -fsSL https://get.happy.engineering/install.sh | HAPPY_JOIN_URL='https://acme.happy.engineering/v0/supervisors/join' HAPPY_JOIN_TOKEN='hj_5fK2mQ8dR1xT7vZ3' sh";
+const JOIN_URL = "https://acme.happy.engineering/v0/supervisors/join";
+const JOIN_TOKEN = "hj_5fK2mQ8dR1xT7vZ3";
 
 const connections: readonly ConnectionShellItem[] = [
     { id: "local", label: "This Mac", local: true, status: "connected" },
@@ -221,7 +221,12 @@ interface State {
     };
 }
 
-const READY: CloudOnboardingComputerCommand = { kind: "ready", text: COMMAND };
+/** Both commands, as the server issues them for one join URL and token. */
+const READY: CloudOnboardingComputerCommand = {
+    kind: "ready",
+    unix: `curl -fsSL https://get.happy.engineering/install.sh | HAPPY_JOIN_URL='${JOIN_URL}' HAPPY_JOIN_TOKEN='${JOIN_TOKEN}' sh`,
+    windows: `$env:HAPPY_JOIN_URL='${JOIN_URL}'; $env:HAPPY_JOIN_TOKEN='${JOIN_TOKEN}'; irm https://get.happy.engineering/install.ps1 | iex`,
+};
 
 function Step(props: {
     readonly mode: ThemeMode;
@@ -353,6 +358,13 @@ const shots: readonly Shot[] = [
         id: "a04-computer-app-advanced",
         label: "Owner · Advanced: connect another machine with the command, and back to this Mac",
         state: { ...OWNER, app: { remote: true } },
+        light: true,
+    },
+    {
+        id: "a04b-computer-app-advanced-windows",
+        label: "Owner · Advanced on Windows: the PowerShell command first",
+        state: { ...OWNER, hostOs: "windows", app: { remote: true } },
+        chrome: "windows",
         light: true,
     },
     {

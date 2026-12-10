@@ -17,6 +17,8 @@ export type HappyAgentOnboardingComputerCommand =
           readonly step: "ready";
           /** `curl … | sh`, the same on macOS and Linux. */
           readonly unix: string;
+          /** `irm … | iex`, for an administrator PowerShell; the same join URL and token. */
+          readonly windows: string;
           /** In milliseconds. */
           readonly expiresAt: number;
       }
@@ -68,11 +70,14 @@ function commandRead(answer: unknown): CommandReady | undefined {
         !("unix" in commands) ||
         typeof commands.unix !== "string" ||
         commands.unix === "" ||
+        !("windows" in commands) ||
+        typeof commands.windows !== "string" ||
+        commands.windows === "" ||
         typeof expiresAt !== "number" ||
         !Number.isFinite(expiresAt)
     )
         return undefined;
-    return { step: "ready", unix: commands.unix, expiresAt };
+    return { step: "ready", unix: commands.unix, windows: commands.windows, expiresAt };
 }
 
 export function happyAgentOnboardingComputerCreate(deps: {

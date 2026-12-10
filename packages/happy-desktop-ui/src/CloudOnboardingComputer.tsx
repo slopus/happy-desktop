@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { SegmentedControl } from "./SegmentedControl";
 import { SetupCommand } from "./SetupCommand";
 import { Spinner } from "./Spinner";
 import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
@@ -46,10 +48,13 @@ export interface CloudOnboardingComputerRow {
     readonly note?: string;
 }
 
-/** The one-time setup command, as the server issued it. macOS and Linux run the same one. */
+/**
+ * The one-time setup commands, as the server issued them for one join URL
+ * and token: macOS and Linux run the same one, Windows its own.
+ */
 export type CloudOnboardingComputerCommand =
     | { readonly kind: "minting" }
-    | { readonly kind: "ready"; readonly text: string }
+    | { readonly kind: "ready"; readonly unix: string; readonly windows: string }
     | { readonly kind: "failed"; readonly error: string };
 
 /**
@@ -178,11 +183,33 @@ function ComputerRow(props: { readonly row: CloudOnboardingComputerRow }) {
     );
 }
 
+/** Which machine the command is for. */
+type CommandSystem = "unix" | "windows";
+
+const SYSTEMS = [
+    { value: "unix", label: "macOS / Linux" },
+    { value: "windows", label: "Windows" },
+] as const;
+
+/** What to know about each command, one quiet line under it. */
+const SYSTEM_NOTES: Readonly<Record<CommandSystem, string>> = {
+    unix: "Works once, for an hour.",
+    windows: "Run in PowerShell as administrator. Works once, for an hour.",
+};
+
 /** The command in its field, or what stands in its place while it is made or if it was refused. */
-function Command(props: { readonly command: CloudOnboardingComputerCommand | undefined }) {
+function Command(props: {
+    readonly command: CloudOnboardingComputerCommand | undefined;
+    readonly system: CommandSystem;
+}) {
     const { command } = props;
     if (command?.kind === "ready")
-        return <SetupCommand command={command.text} label="install command" />;
+        return (
+            <SetupCommand
+                command={props.system === "windows" ? command.windows : command.unix}
+                label={props.system === "windows" ? "Windows install command" : "install command"}
+            />
+        );
     return (
         <div
             className="happy-computer-step__command-pending"
@@ -203,8 +230,20 @@ function Command(props: { readonly command: CloudOnboardingComputerCommand | und
  * computers as they join. Every part has its room from the start.
  */
 export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyProps) {
+    if (props.setup === "app") return <ThisComputerAsk {...props} />;
+    return <ConnectMachine {...props} />;
+}
+
+/**
+ * The command setup itself. Which command shows is the reader's own choice,
+ * starting from this system's, except on a Mac, whose machine to connect is
+ * usually a Linux box: the same command either way.
+ */
+function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
+    const [system, systemSet] = useState<CommandSystem>(
+        props.hostOs === "windows" ? "windows" : "unix",
+    );
     const setup = props.setup ?? "command";
-    if (setup === "app") return <ThisComputerAsk {...props} />;
     return (
         <div
             className="happy-computer-step"
@@ -217,8 +256,16 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                 Cloud, with no inbound ports. Your agents can then run commands there.
             </p>
             <div className="happy-computer-step__command">
-                <Command command={props.command} />
-                <span className="happy-computer-step__command-note">Works once, for an hour.</span>
+                <SegmentedControl
+                    aria-label="The machine's system"
+                    className="happy-computer-step__system"
+                    onChange={(value) => systemSet(value as CommandSystem)}
+                    segments={[...SYSTEMS]}
+                    size="compact"
+                    value={system}
+                />
+                <Command command={props.command} system={system} />
+                <span className="happy-computer-step__command-note">{SYSTEM_NOTES[system]}</span>
             </div>
             <ul className="happy-computer-step__choices">
                 <li className="happy-computer-step__choice" data-off="">
@@ -231,6 +278,13 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                     <Tag label="Coming soon" />
                 </li>
             </ul>
+            {props.onLocal ? (
+                <span className="happy-computer-step__aside">
+                    <Button onClick={props.onLocal} size="small" variant="ghost">
+                        Use {HERE[props.hostOs]} instead
+                    </Button>
+                </span>
+            ) : null}
             <div className="happy-computer-step__list" data-scrollbar-always="">
                 {props.computers.length > 0 ? (
                     <ul className="happy-computer-step__rows">
@@ -240,13 +294,6 @@ export function CloudOnboardingComputerBody(props: CloudOnboardingComputerBodyPr
                     </ul>
                 ) : null}
             </div>
-            {props.onLocal ? (
-                <span className="happy-computer-step__aside">
-                    <Button onClick={props.onLocal} size="small" variant="ghost">
-                        Use {HERE[props.hostOs]} instead
-                    </Button>
-                </span>
-            ) : null}
         </div>
     );
 }
