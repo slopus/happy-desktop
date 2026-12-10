@@ -5599,7 +5599,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         happyCloud,
         conversationIdOf: (agent) => agentOwned(agent).workspaceId,
         conversationAt(groupId) {
-            const agent = (botOf(groupId) ?? taskOf(groupId))?.agent;
+            // A subtask shares its owner's ID as a group but has a folder of its own, so its
+            // files are named by its agent's ID.
+            const agent =
+                (botOf(groupId) ?? taskOf(groupId))?.agent ??
+                (happyCloud ? agentIndexCurrent().found.get(groupId)?.agent : undefined);
             if (agent === undefined) return undefined;
             const compute = agent.compute === undefined ? undefined : computeProject(agent.compute);
             return {

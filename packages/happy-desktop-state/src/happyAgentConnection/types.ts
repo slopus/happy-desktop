@@ -1323,8 +1323,9 @@ export interface HappyAgentConnection {
     /** Whether this is a Happy Cloud server, which has no projects or workspaces. */
     readonly happyCloud: boolean;
     /**
-     * The conversation of a Happy Cloud bot or task, by its ID: its root agent, and the computer
-     * that agent's files are on, or null while it has no compute. Undefined for any other ID.
+     * The conversation of a Happy Cloud bot or task, by its ID, or one agent of their trees, by
+     * the agent's ID: that agent (a bot's or task's root agent), and the computer its files are
+     * on, or null while it has no compute. Undefined for any other ID.
      */
     conversationAt(
         groupId: string,

@@ -9003,6 +9003,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskSubtasks = happyAgentBotSubtasks(layoutTask ? [layoutTask] : []);
     const taskSubtaskOf = (agentId: HappyAgentSessionId | undefined) =>
         taskSubtasks.find((subtask) => subtask.conversation.id === agentId);
+    /**
+     * The folder an agent of the task's tree reads its files from. A subtask
+     * shares its task's group but works in a folder of its own, named by its
+     * agent's ID, as is the open subtask's own; only the task's agent has the
+     * task's.
+     */
+    const taskAgentFolder = (agentId: string): HappyAgentGroupId =>
+        layoutOwner?.kind === "task" && agentId === taskOwnAgentId
+            ? layoutOwner.task.workspaceId
+            : (agentId as HappyAgentGroupId);
     // A cloud task shows its files as shared tabs, so it keeps no file tabs
     // of this viewer's own in main.
     const groupFileTabs =
@@ -9419,8 +9429,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (layoutTask === undefined) return undefined;
         const target = link.target;
         if (target.type === "workspace") return target.workspaceId;
-        if (target.agentId === taskOwnAgentId) return layoutTask.workspaceId;
-        return taskSubtaskOf(target.agentId)?.workspaceId;
+        if (target.agentId !== taskOwnAgentId && taskSubtaskOf(target.agentId) === undefined)
+            return undefined;
+        return taskAgentFolder(target.agentId);
     };
     /**
      * Follows a file link into the task's own tree, its agent's or a
@@ -9523,6 +9534,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                   agentIds: new Set(taskAgentIds),
                   workspaceIds: new Set(taskTree?.workspaceIds ?? []),
                   cloudCheckouts: taskCheckouts.checkouts,
+                  agentFolder: (agentId) =>
+                      layoutOwner === undefined && agentId === props.chatId
+                          ? openGroup.id
+                          : taskAgentFolder(agentId),
+                  ownAgentId: props.chatId,
                   ownChanges: panelChanges,
                   ownFromGit: floatyFromGit,
                   cwd: conversationCwd,
@@ -9546,12 +9562,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 const relative = workspacePathRelative(target?.path ?? path, conversationCwd);
                 if (taskFileShow(openGroup.id, relative, "diff")) return;
             } else if (target === undefined || target.kind === "open") {
+                const groupId = target?.groupId ?? openGroup.id;
                 const shown = target?.path ?? path;
-                if (taskFileShow(openGroup.id, shown, fileTabKind(shown))) return;
+                if (taskFileShow(groupId, shown, fileTabKind(shown))) return;
                 // A path no shared tab can hold is read beside the chat, since
                 // a cloud task keeps no file tabs of this viewer's own in main.
                 if (happyAgentOnline())
-                    props.workspace.fileReferenceOpen(openGroup.id, shown, fileTabKind(shown));
+                    props.workspace.fileReferenceOpen(groupId, shown, fileTabKind(shown));
                 return;
             }
         }
@@ -9582,6 +9599,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             return;
         }
         if (!openGroup || !happyAgentOnline()) return;
+        // A file of another agent's folder is read beside the chat, from there.
+        if (target?.kind === "open" && target.groupId !== openGroup.id) {
+            props.workspace.fileReferenceOpen(
+                target.groupId,
+                target.path,
+                fileTabKind(target.path),
+            );
+            return;
+        }
         const kind = fileTabKind(path);
         // A double click pins the preview; the address is unchanged when the
         // first click already selected this file.
@@ -10541,7 +10567,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 workspace.fileScope === "changed" ? changesCheckouts?.targets.get(path) : undefined;
             if (target !== undefined && target.kind !== "open") return;
             if (openGroup && happyAgentOnline())
-                props.workspace.filePreprocess(openGroup.id, path, fileTabKind(path));
+                props.workspace.filePreprocess(
+                    target?.groupId ?? openGroup.id,
+                    target?.path ?? path,
+                    fileTabKind(target?.path ?? path),
+                );
         },
         onLayoutChange: (layout) => {
             if (openGroup) props.workspace.fileLayoutUpdate(openGroup.id, layout);
@@ -10769,9 +10799,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             }
             case "file": {
                 const groupId =
-                    tab.agentId === taskOwnAgentId
-                        ? layoutTask?.workspaceId
-                        : taskSubtaskOf(tab.agentId)?.workspaceId;
+                    tab.agentId === taskOwnAgentId || taskSubtaskOf(tab.agentId) !== undefined
+                        ? taskAgentFolder(tab.agentId)
+                        : undefined;
                 if (groupId === undefined) return framed(taskTabMissing(tab));
                 // Where Git keeps no change for a file of the task's own
                 // folder, its changes are what the conversation's edits did.
@@ -13341,7 +13371,8 @@ function workFloatyCreatedPlaces(
  * workspace of this Happy Agent, which the reader is taken to.
  */
 type ChangesFileTarget =
-    | { readonly kind: "open"; readonly path: string }
+    /** A file of a checkout, read from the folder `groupId` names. */
+    | { readonly kind: "open"; readonly groupId: HappyAgentGroupId; readonly path: string }
     | { readonly kind: "edits"; readonly path: string }
     | { readonly kind: "workspace"; readonly groupId: HappyAgentGroupId; readonly path: string };
 
@@ -13414,6 +13445,10 @@ function changesCheckoutsOf(input: {
     readonly agentIds: ReadonlySet<string>;
     readonly workspaceIds: ReadonlySet<string>;
     readonly cloudCheckouts: readonly HappyAgentCheckout[];
+    /** The folder each cloud checkout's agent reads its files from. */
+    readonly agentFolder: (agentId: string) => HappyAgentGroupId;
+    /** The open chat's agent, whose checkouts are in the open group's own folder. */
+    readonly ownAgentId: string | undefined;
     /** The open group's own listing, Git's or the conversation's edits. */
     readonly ownChanges: readonly HappyAgentPanelChange[];
     readonly ownFromGit: boolean;
@@ -13454,13 +13489,18 @@ function changesCheckoutsOf(input: {
     }
     for (const checkout of input.cloudCheckouts) {
         if (checkout.status === "failed") continue;
-        // A checkout is a folder of the task's workspace, so its files open
-        // there by the path that folder gives them.
+        // A checkout is a folder of its agent's workspace, so its files open
+        // there by the path that folder gives them. Another agent's are rows
+        // of their own: two agents can check a repository out into folders of
+        // the same name.
         const folder = checkout.folder.replace(/\/+$/u, "");
+        const groupId = input.agentFolder(checkout.agentId);
+        const rowPrefix =
+            checkout.agentId === input.ownAgentId ? "" : `\u0000checkout\u0000${checkout.id}/`;
         const changes = (checkout.changes?.files ?? []).map((change) => {
             const path = folder === "" ? change.path : `${folder}/${change.path}`;
-            targets.set(path, { kind: "open", path });
-            return { ...change, path, displayPath: change.path };
+            targets.set(`${rowPrefix}${path}`, { kind: "open", groupId, path });
+            return { ...change, path: `${rowPrefix}${path}`, displayPath: change.path };
         });
         others.push({
             path: input.cwd === undefined ? folder : `${input.cwd.replace(/\/+$/u, "")}/${folder}`,
@@ -13503,10 +13543,12 @@ function changesCheckoutsOf(input: {
         );
         const folder = input.openGroup.path.replace(/\/+$/u, "");
         for (const change of own)
-            targets.set(change.path, {
-                kind: input.ownFromGit ? "open" : "edits",
-                path: change.path,
-            });
+            targets.set(
+                change.path,
+                input.ownFromGit
+                    ? { kind: "open", groupId: input.openGroup.id, path: change.path }
+                    : { kind: "edits", path: change.path },
+            );
         sections.push({
             id: `\u0000checkout\u0000${input.openGroup.id}`,
             name: project

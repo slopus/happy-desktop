@@ -4099,10 +4099,11 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * A file a Happy Cloud checkout changed, by its path in the bot's or task's
-     * workspace that holds the checkout. The checkouts are read from the
-     * agents running there, while something shows them; a file in none of
-     * them is not a change.
+     * A file a Happy Cloud checkout changed, by its path in the folder that
+     * holds the checkout: a bot's or task's, named by its own ID, or a
+     * subtask's, named by its agent's, since every agent has a folder of its
+     * own. The checkouts are read from that agent while something shows them;
+     * a file in none of them is not a change.
      */
     const checkoutChangeFind = (
         groupId: HappyAgentGroupId,
@@ -4112,7 +4113,7 @@ export function happyAgentWorkspaceStoreCreate(
         const roots = [...snapshot.bots, ...snapshot.tasks, ...snapshot.taskDirectory];
         const agentIds = [
             ...roots.filter((root) => root.workspaceId === groupId),
-            ...happyAgentBotSubtasks(roots).filter((task) => task.workspaceId === groupId),
+            ...happyAgentBotSubtasks(roots).filter((task) => task.conversation.id === groupId),
         ].map((entry) => entry.conversation.id);
         for (const agentId of new Set(agentIds)) {
             for (const checkout of client.checkouts(agentId)?.get().checkouts ?? []) {
@@ -10298,11 +10299,12 @@ export function happyAgentWorkspaceStoreCreate(
             if (owner === undefined) return false;
             const owned = happyAgentLayoutOwnerEntry(owner);
             const own = owned.conversation.id as HappyAgentSessionId;
+            // A subtask's folder is named by its agent's ID; see `checkoutChangeFind`.
             const agentId =
-                owned.workspaceId === groupId
+                owned.workspaceId === groupId || (own as string) === groupId
                     ? own
                     : (happyAgentBotSubtasks([owned]).find(
-                          (subtask) => subtask.workspaceId === groupId,
+                          (subtask) => subtask.conversation.id === groupId,
                       )?.conversation.id as HappyAgentSessionId | undefined);
             if (agentId === undefined) return false;
             const layout = happyAgentTaskLayoutTabOpen(owned.layout ?? null, own, {
