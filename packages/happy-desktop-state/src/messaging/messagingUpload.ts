@@ -4,6 +4,7 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
+import { videoCompress, videoCompressWanted } from "../media/videoCompress.js";
 import { UserError } from "../types.js";
 import { messagingFileRead, messagingRecordOf } from "./messagingRead.js";
 import type { HappyMessagingFile, HappyMessagingFileDigest } from "./messagingTypes.js";
@@ -13,6 +14,8 @@ const MIB = 1024 * 1024;
 const CHUNK = 8 * MIB;
 const POSTER_LIMIT = 5 * MIB;
 const IMAGE_EDGE = 1280;
+const FILE_LIMIT = 500 * MIB;
+const PHOTO_LIMIT = 50 * MIB;
 
 export interface MessagingUploadJob {
     readonly input: File;
@@ -27,8 +30,10 @@ function withinLimit(file: File): void {
         file.type.startsWith("image/") ||
         /\.(heic|heif|jpe?g|png|gif|webp|avif|bmp|tiff?)$/iu.test(file.name);
     if (file.size === 0) throw new UserError("This file is empty.");
-    if (file.size > (photo ? 50 : 1024) * MIB)
-        throw new UserError(photo ? "Photos can be at most 50 MB." : "Files can be at most 1 GB.");
+    if (file.size > (photo ? PHOTO_LIMIT : FILE_LIMIT))
+        throw new UserError(
+            photo ? "Photos can be at most 50 MB." : "Files can be at most 500 MB.",
+        );
 }
 
 function canvasJpeg(
@@ -130,9 +135,18 @@ async function posterOf(file: File, signal: AbortSignal): Promise<Blob | undefin
 async function prepare(
     input: File,
     signal: AbortSignal,
+    compressing: (progress: number) => void,
 ): Promise<NonNullable<MessagingUploadJob["prepared"]>> {
-    withinLimit(input);
-    const file = await jpegIfHeic(input, signal);
+    // A large video is re-encoded smaller first, and only what that settles on
+    // is held to the limit: a recording too large to send as it is may fit.
+    let file: File;
+    if (videoCompressWanted(input)) {
+        compressing(0);
+        file = await videoCompress(input, { maxBytes: FILE_LIMIT, signal, progress: compressing });
+    } else {
+        withinLimit(input);
+        file = await jpegIfHeic(input, signal);
+    }
     withinLimit(file);
     const hash = sha256.create();
     for (let offset = 0; offset < file.size; offset += CHUNK) {
@@ -212,10 +226,12 @@ export async function messagingUploadRun(options: {
     channelPath: string;
     job: MessagingUploadJob;
     signal: AbortSignal;
+    /** How much of a large video has been re-encoded, 0 to 1, before any of it is sent. */
+    compressing: (progress: number) => void;
     progress: (sent: number, total: number) => void;
 }): Promise<HappyMessagingFile> {
     const { request, channelPath, job, signal, progress } = options;
-    job.prepared ??= await prepare(job.input, signal);
+    job.prepared ??= await prepare(job.input, signal, options.compressing);
     const { file, digest } = job.prepared;
     const uploadPath = `${channelPath}/uploads/${encodeURIComponent(digest)}?${new URLSearchParams({ name: file.name })}`;
     const total = file.size;

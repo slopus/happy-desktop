@@ -141,6 +141,8 @@ export type HappyMessagingDraftAttachment = {
     readonly size: number;
 } & (
     | { readonly status: "preparing" }
+    /** A large video being re-encoded smaller before it is sent; `progress` is 0 to 1. */
+    | { readonly status: "compressing"; readonly progress: number }
     | { readonly status: "uploading"; readonly sent: number; readonly total: number }
     | { readonly status: "ready"; readonly file: HappyMessagingFile }
     | { readonly status: "failed"; readonly message: string }

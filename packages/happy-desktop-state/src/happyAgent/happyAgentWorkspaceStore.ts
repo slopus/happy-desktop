@@ -1,5 +1,10 @@
 import { HAPPY_CLOUD_ATTACHMENT_MAX_BYTES } from "./happyAgentAttachmentPlacement.js";
 import {
+    happyAgentAttachmentCompressionsCreate,
+    happyAgentAttachmentCompressionsNone,
+    type HappyAgentAttachmentCompressionsStore,
+} from "./happyAgentAttachmentCompression.js";
+import {
     HAPPY_AGENT_TASK_LAYOUT_FILE_SIZE,
     happyAgentTaskLayoutFilePathValid,
     happyAgentLayoutOwnerEntry,
@@ -1653,6 +1658,12 @@ export interface HappyAgentWorkspaceStore {
      */
     readonly changeTiers: HappyAgentChangeTiersStore;
     /**
+     * How far each large draft video has got with being made smaller, for the
+     * composer's tiles. Its own store because it moves once a percent for
+     * minutes while the draft around it stands still.
+     */
+    readonly attachmentCompressions: HappyAgentAttachmentCompressionsStore;
+    /**
      * The document a presented-file preview shows, read for the host's viewer.
      * Materialized on first access; the preview leases which document it holds.
      */
@@ -2637,6 +2648,37 @@ export function happyAgentWorkspaceStoreCreate(
     const attachmentFileMaxBytes = client.attachmentUpload
         ? HAPPY_CLOUD_ATTACHMENT_MAX_BYTES
         : HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES;
+    /**
+     * Large videos are re-encoded smaller only on a route that uploads them.
+     * A local chat names the file where it lies, so its size costs nothing.
+     */
+    const compressions = client.attachmentUpload
+        ? happyAgentAttachmentCompressionsCreate(HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
+        : undefined;
+    /** Lets go of an attachment that will not be sent from here: its preview, and any work on it. */
+    const attachmentRelease = (attachment: ComposerAttachment): void => {
+        happyAgentComposerAttachmentPreviewRelease(attachment);
+        compressions?.release(attachment);
+    };
+    /**
+     * Refuses a draft whose files cannot go, before anything is made for it: a
+     * file over its route's limit, or a large video already found too large to
+     * make fit.
+     */
+    const attachmentsValidate = (attachments: readonly ComposerAttachment[]): void => {
+        happyAgentComposerAttachmentsValidate(attachments, attachmentFileMaxBytes);
+        const settled = compressions?.store.get();
+        for (const attachment of attachments) {
+            const compression = settled?.get(attachment.id);
+            if (compression?.status === "failed")
+                throw new UserError(compression.message, "attachment_too_large");
+        }
+    };
+    /** An attachment back in a draft, with a preview of its own and its work shown again. */
+    const attachmentRenew = (attachment: ComposerAttachment): ComposerAttachment => {
+        compressions?.renew(attachment);
+        return happyAgentComposerAttachmentPreviewRenew(attachment);
+    };
     const activityRecord = (activity: HappyAgentActivity): void =>
         output({ type: "activityRecorded", activity });
     /** The reader acted on a failure row of the open conversation. */
@@ -5676,8 +5718,7 @@ export function happyAgentWorkspaceStoreCreate(
                     target?.getState().attachments.map((attachment) => attachment.id) ?? [],
                 );
                 for (const attachment of submittedAttachments)
-                    if (!retained.has(attachment.id))
-                        happyAgentComposerAttachmentPreviewRelease(attachment);
+                    if (!retained.has(attachment.id)) attachmentRelease(attachment);
                 settled?.();
             },
             (error: unknown) => {
@@ -5774,7 +5815,7 @@ export function happyAgentWorkspaceStoreCreate(
         text: string,
         attachments: readonly ComposerAttachment[],
     ): Promise<{ readonly text: string; readonly files: readonly HappyCloudFileBlock[] }> => {
-        happyAgentComposerAttachmentsValidate(attachments, attachmentFileMaxBytes);
+        attachmentsValidate(attachments);
         const upload = client.attachmentUpload;
         if (upload) {
             // A Happy Cloud conversation keeps its files itself: each goes to
@@ -5788,7 +5829,17 @@ export function happyAgentWorkspaceStoreCreate(
                         "Files can be attached only in a Happy Cloud chat that already exists.",
                         "attachment_unsupported",
                     );
-                files.push(await upload(sessionId, attachment));
+                // A large video goes as the smaller copy made of it since it
+                // was attached, so the send waits for that copy first.
+                const file = await attachment.compression?.result;
+                files.push(
+                    await upload(
+                        sessionId,
+                        file === undefined
+                            ? attachment
+                            : { name: file.name, mediaType: file.type, size: file.size, file },
+                    ),
+                );
             }
             return { text: happyAgentCommentsTextAppend(text, attachments), files };
         }
@@ -5870,9 +5921,8 @@ export function happyAgentWorkspaceStoreCreate(
             // can answer about, and kept with the draft: the send that needs
             // it may be minutes later and in another surface.
             const sourcePath = client.attachmentSourcePath(file);
-            target
-                .getState()
-                .attachmentAdd(happyAgentComposerAttachmentCreate(id, file, sourcePath));
+            const attachment = happyAgentComposerAttachmentCreate(id, file, sourcePath);
+            target.getState().attachmentAdd(compressions?.attach(attachment) ?? attachment);
         }
     };
 
@@ -5902,7 +5952,7 @@ export function happyAgentWorkspaceStoreCreate(
             .getState()
             .attachments.find((candidate) => candidate.id === attachmentId);
         target.getState().attachmentRemove(attachmentId);
-        if (attachment) happyAgentComposerAttachmentPreviewRelease(attachment);
+        if (attachment) attachmentRelease(attachment);
     };
 
     /**
@@ -6239,9 +6289,7 @@ export function happyAgentWorkspaceStoreCreate(
                                             returnedComposer.getState().composerInput({
                                                 type: "submissionReturned",
                                                 text: event.text,
-                                                attachments: event.attachments.map(
-                                                    happyAgentComposerAttachmentPreviewRenew,
-                                                ),
+                                                attachments: event.attachments.map(attachmentRenew),
                                             });
                                             if (returnedComposer.getState().text !== event.text)
                                                 return;
@@ -6710,7 +6758,7 @@ export function happyAgentWorkspaceStoreCreate(
         const refusal = groupConversationRefusalFind(groupId);
         if (refusal) return Promise.reject(new Error(refusal));
         try {
-            happyAgentComposerAttachmentsValidate(attachments, attachmentFileMaxBytes);
+            attachmentsValidate(attachments);
         } catch (error) {
             return Promise.reject(error);
         }
@@ -6887,7 +6935,7 @@ export function happyAgentWorkspaceStoreCreate(
     const botCreateRelease = (dropped: boolean): void => {
         if (dropped)
             for (const attachment of botCreateComposer?.getState().attachments ?? [])
-                happyAgentComposerAttachmentPreviewRelease(attachment);
+                attachmentRelease(attachment);
         botCreateComposer = undefined;
         unsubscribeBotCreateSessionDraft?.();
         unsubscribeBotCreateSessionDraft = undefined;
@@ -7024,7 +7072,7 @@ export function happyAgentWorkspaceStoreCreate(
     const createDraftHeldRelease = (held: CreateDraftHeld): void => {
         held.unsubscribeSessionDraft?.();
         for (const attachment of held.composer.getState().attachments)
-            happyAgentComposerAttachmentPreviewRelease(attachment);
+            attachmentRelease(attachment);
     };
 
     /** Whether nothing has been written into the open draft yet. */
@@ -7171,8 +7219,7 @@ export function happyAgentWorkspaceStoreCreate(
         // Judged before anything is made, as a group's first message is: a
         // file too large to carry, found out once the bot exists, would leave
         // a bot behind that nobody asked for.
-        if (message !== undefined)
-            happyAgentComposerAttachmentsValidate(message.attachments, attachmentFileMaxBytes);
+        if (message !== undefined) attachmentsValidate(message.attachments);
         if (kind === "task") {
             if (message === undefined) throw new Error("Write a first message to create a task.");
             return taskCreateRun(pending, message);
@@ -8605,6 +8652,7 @@ export function happyAgentWorkspaceStoreCreate(
         previews: () => client.previews(),
         panel,
         changeTiers,
+        attachmentCompressions: compressions?.store ?? happyAgentAttachmentCompressionsNone,
         toolMediaDocument: () => client.toolMediaDocument(),
         agentTitles: () => client.agentTitles(),
         deviceBridges: (groupId) => client.deviceBridges(groupId),
@@ -10894,10 +10942,11 @@ export function happyAgentWorkspaceStoreCreate(
                 for (const attachment of attachments) {
                     if (released.has(attachment.id)) continue;
                     released.add(attachment.id);
-                    happyAgentComposerAttachmentPreviewRelease(attachment);
+                    attachmentRelease(attachment);
                 }
             groupAttachments.clear();
             conversationAttachments.clear();
+            compressions?.dispose();
             conversationDraftTexts.clear();
             voiceComposers.clear();
             // Disposing the panel stops every terminal it opened: this connection is

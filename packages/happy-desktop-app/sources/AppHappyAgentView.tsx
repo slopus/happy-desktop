@@ -245,6 +245,7 @@ import type {
     HappyAgentWindowStore,
     HappyAgentWorkspaceSnapshot,
     HappyAgentWorkspaceStore,
+    HappyAgentAttachmentCompressionsStore,
     HappyAgentWorkingWait,
     HappyAgentWorktreeId,
     HappyAgentLinkOpenPlacement,
@@ -12652,14 +12653,30 @@ function HappyAgentFilePreview(props: {
  * back and the caret jumps to the end.
  */
 function HappyAgentComposerDock(
-    props: Omit<ConversationDockProps, "composer"> & { composer: ComposerSource },
+    props: Omit<ConversationDockProps, "composer" | "attachmentCompressions"> & {
+        composer: ComposerSource;
+        /** How far large draft videos have got with being made smaller; its own subscription. */
+        attachmentCompressions: HappyAgentAttachmentCompressionsStore;
+    },
 ) {
+    const { attachmentCompressions: compressionsStore, ...dockProps } = props;
     const composer = useSyncExternalStore(
         props.composer.subscribe,
         props.composer.get,
         props.composer.get,
     );
-    return <ConversationDock {...props} composer={composer} />;
+    const attachmentCompressions = useSyncExternalStore(
+        compressionsStore.subscribe,
+        compressionsStore.get,
+        compressionsStore.get,
+    );
+    return (
+        <ConversationDock
+            {...dockProps}
+            attachmentCompressions={attachmentCompressions}
+            composer={composer}
+        />
+    );
 }
 
 /**
@@ -12767,6 +12784,7 @@ function HappyAgentGroupComposer(props: {
             agentAuthor={agentAuthor}
             dock={
                 <HappyAgentComposerDock
+                    attachmentCompressions={workspace.attachmentCompressions}
                     composer={props.composer}
                     disabled={modelsNotConfigured}
                     disabledNote={MODELS_NOT_CONFIGURED_NOTE}
@@ -13942,6 +13960,7 @@ function HappyAgentConversationSurface(props: {
             agentAuthor={agentAuthor}
             dock={
                 <HappyAgentComposerDock
+                    attachmentCompressions={props.workspace.attachmentCompressions}
                     composer={conversation.composer}
                     disabled={composerDisabled}
                     {...(!props.readOnly && modelsNotConfigured
@@ -14732,6 +14751,7 @@ function HappyAgentCreateBotSurface(props: {
             agentAuthor={agentAuthor}
             dock={
                 <HappyAgentComposerDock
+                    attachmentCompressions={props.workspace.attachmentCompressions}
                     composer={botCreate.composer}
                     // The composer stays live while the host makes the bot: what is
                     // typed meanwhile follows the reader into the conversation, and a
@@ -14866,6 +14886,7 @@ function HappyAgentCreateTaskSurface(props: {
             agentAuthor={agentAuthor}
             dock={
                 <HappyAgentComposerDock
+                    attachmentCompressions={props.workspace.attachmentCompressions}
                     composer={taskCreate.composer}
                     composerFocusOnType
                     composerFocusKey={taskCreate.composer.get().scopeId}
