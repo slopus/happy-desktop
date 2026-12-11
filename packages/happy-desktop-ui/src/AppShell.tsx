@@ -153,7 +153,7 @@ function clamp(value: number, min: number, max: number): number {
  * the handle sits on. All resize state is local UI state; the caller receives
  * only clamped width values through `onResize`.
  */
-function ResizeHandle(props: {
+export function ResizeHandle(props: {
     edge: "left" | "right";
     label: string;
     max: number;
