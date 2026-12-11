@@ -139,13 +139,7 @@ export async function supervisorReleaseInstall(input: {
         const signature = (
             await smallRead(input.fetch, new URL("SHA256SUMS.minisig", base))
         ).toString("utf8");
-        let signed: boolean;
-        try {
-            signed = minisignVerify(sums, signature, SUPERVISOR_RELEASE_KEY);
-        } catch {
-            signed = false;
-        }
-        if (!signed)
+        if (!minisignVerify(sums, signature, SUPERVISOR_RELEASE_KEY))
             throw new SupervisorReleaseError(
                 "The runner release isn't signed by Happy.",
                 "integrity",

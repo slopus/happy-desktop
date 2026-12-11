@@ -1,4 +1,5 @@
-import { createHash, createPublicKey, verify } from "node:crypto";
+import { createPublicKey, verify } from "node:crypto";
+import { blake2b } from "@noble/hashes/blake2.js";
 
 /** The prefix that makes a raw Ed25519 public key a DER `SubjectPublicKeyInfo`. */
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
@@ -30,8 +31,7 @@ export function minisignVerify(message: Uint8Array, signature: string, publicKey
     if (algorithm !== "ED" && algorithm !== "Ed") return false;
     if (!signed.subarray(2, 10).equals(keyId)) return false;
     const body = signed.subarray(10);
-    const signedMessage =
-        algorithm === "ED" ? createHash("blake2b512").update(message).digest() : message;
+    const signedMessage = algorithm === "ED" ? blake2b(message) : message;
     if (!verify(null, signedMessage, verifier, body)) return false;
 
     const global = Buffer.from(lines[3]?.trim() ?? "", "base64");
