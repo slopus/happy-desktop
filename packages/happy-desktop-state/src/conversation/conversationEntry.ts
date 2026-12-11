@@ -6,6 +6,8 @@ import type {
 } from "../artifacts/artifactTypes.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
+import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
+import type { HappyAgentGenUiSecretRequestTerms } from "../happyAgent/happyAgentGenUiActions.js";
 
 /** Structured value carried verbatim from an agent tool call into its render. */
 export type ConversationJson =
@@ -21,6 +23,27 @@ export type ConversationGenUiDocument = Extract<
     NonNullable<Extract<MessageBlock, { type: "tool_call" }>["presentation"]>,
     { type: "gen_ui" }
 >["document"];
+
+/** One picture an inline Gen UI card shows, at the address its bytes are served from. */
+export interface ConversationGenUiImage {
+    /** How the card's render `image` elements name it: `media/<n>`. */
+    readonly file: string;
+    /** The bytes, `GET /v0/agents/:agentId/tool-calls/:callId/media/:n`, on the connection's origin. */
+    readonly url: string;
+    readonly width: number;
+    readonly height: number;
+    readonly thumbhash: string;
+}
+
+/**
+ * The inline card a tool call showed and the server recorded with its result,
+ * today `request_secret`'s: its secret and plugin elements are saved through
+ * the call, under the terms the call asked for.
+ */
+export interface ConversationGenUiCard {
+    readonly toolCall: HappyAgentGenUiToolCall;
+    readonly terms: HappyAgentGenUiSecretRequestTerms | null;
+}
 
 /**
  * One reaction bucket on a conversation message: the aggregate counts a reader
@@ -439,10 +462,15 @@ export type ConversationActivityPresentation =
           readonly items: readonly ConversationMediaItem[];
           readonly layout?: ConversationMediaLayout;
       }
-    /** Direct message content, with no artifact identity or resource lookup. */
+    /**
+     * Direct message content, with no artifact identity. Its pictures are the
+     * call's own media; `card` is set when the server recorded it as an inline card.
+     */
     | {
           readonly type: "gen_ui";
           readonly document: ConversationGenUiDocument;
+          readonly images?: readonly ConversationGenUiImage[];
+          readonly card?: ConversationGenUiCard;
       }
     /**
      * The artifact a call made, changed, or took up. `shows` is `"latest"`

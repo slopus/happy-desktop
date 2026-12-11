@@ -10,14 +10,60 @@ export type HappyAgentGenUiActionOutcome =
     | { readonly type: "failure"; readonly code: string; readonly message?: string }
     | { readonly type: "unknown" };
 
+/** A tool call, by the agent that made it and its ID in that agent's conversation. */
+export interface HappyAgentGenUiToolCall {
+    readonly agentId: string;
+    readonly callId: string;
+}
+
+/**
+ * The card a Gen UI element is on: a version of a `gen_ui` artifact, or the
+ * inline card a tool call showed and the server recorded with its result.
+ */
+export type HappyAgentGenUiCard =
+    | {
+          readonly artifactId: HappyAgentArtifactId;
+          readonly version: number;
+          readonly toolCall?: never;
+      }
+    | {
+          readonly toolCall: HappyAgentGenUiToolCall;
+          readonly artifactId?: never;
+          readonly version?: never;
+      };
+
+/** Whether two references name the same card. */
+export function happyAgentGenUiCardSame(left: HappyAgentGenUiCard, right: HappyAgentGenUiCard) {
+    return left.toolCall
+        ? right.toolCall !== undefined &&
+              left.toolCall.agentId === right.toolCall.agentId &&
+              left.toolCall.callId === right.toolCall.callId
+        : left.artifactId === right.artifactId && left.version === right.version;
+}
+
+/** The route a card's element actions are submitted to. */
+export function happyAgentGenUiCardActionsPath(card: HappyAgentGenUiCard): string {
+    return card.toolCall
+        ? `v0/agents/${encodeURIComponent(card.toolCall.agentId)}/tool-calls/${encodeURIComponent(card.toolCall.callId)}/actions`
+        : `v0/artifacts/${encodeURIComponent(card.artifactId)}/versions/${String(card.version)}/actions`;
+}
+
+/** Only the card's own fields of `card`, which may carry more. */
+export function happyAgentGenUiCardOf(card: HappyAgentGenUiCard): HappyAgentGenUiCard {
+    return card.toolCall
+        ? { toolCall: { agentId: card.toolCall.agentId, callId: card.toolCall.callId } }
+        : { artifactId: card.artifactId, version: card.version };
+}
+
 /**
  * What one Gen UI element's action came to, the same object in a submission's
  * answer (`action`) and in the message the origin agent was told in
- * (`metadata.genUiAction`). It holds IDs only.
+ * (`metadata.genUiAction`). It names its card and holds IDs only.
  */
-export interface HappyAgentGenUiActionResult {
-    readonly artifactId: HappyAgentArtifactId;
-    readonly version: number;
+export type HappyAgentGenUiActionResult = HappyAgentGenUiCard & HappyAgentGenUiActionResultFields;
+
+/** An action result's fields beside its card. */
+export interface HappyAgentGenUiActionResultFields {
     /** The render key of the element. */
     readonly element: string;
     readonly kind: "plugin" | "cluster_secret" | "handbook_apply";
@@ -79,18 +125,33 @@ function outcomeRead(value: unknown): HappyAgentGenUiActionOutcome | undefined {
     return typeof outcome?.type === "string" ? { type: "unknown" } : undefined;
 }
 
+/** The card a result names: `artifactId` and `version`, or `toolCall`, never both. */
+function cardRead(result: Wire): HappyAgentGenUiCard | undefined {
+    const { artifactId, version } = result;
+    const toolCall = record(result.toolCall);
+    if (toolCall) {
+        const agentId = text(toolCall.agentId);
+        const callId = text(toolCall.callId);
+        if (!agentId || !callId || artifactId !== undefined || version !== undefined)
+            return undefined;
+        return { toolCall: { agentId, callId } };
+    }
+    if (!text(artifactId) || !Number.isInteger(version)) return undefined;
+    return { artifactId: artifactId as HappyAgentArtifactId, version: version as number };
+}
+
 /** Reads an action result off the wire; `undefined` when malformed. Never throws. */
 export function happyAgentGenUiActionResultRead(
     value: unknown,
 ): HappyAgentGenUiActionResult | undefined {
     const result = record(value);
     if (!result) return undefined;
-    const { artifactId, version, element, kind, title, userId, at, messageId } = result;
+    const { element, kind, title, userId, at, messageId } = result;
     const outcome = outcomeRead(result.outcome);
+    const card = cardRead(result);
     if (
         !outcome ||
-        !text(artifactId) ||
-        !Number.isInteger(version) ||
+        !card ||
         !text(element) ||
         (kind !== "plugin" && kind !== "cluster_secret" && kind !== "handbook_apply") ||
         typeof title !== "string" ||
@@ -101,8 +162,7 @@ export function happyAgentGenUiActionResultRead(
     )
         return undefined;
     return {
-        artifactId: artifactId as HappyAgentArtifactId,
-        version: version as number,
+        ...card,
         element: element as string,
         kind,
         title,

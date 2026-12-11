@@ -1623,7 +1623,12 @@ function presentationProject(
                 ...(presentation.layout === undefined ? {} : { layout: presentation.layout }),
             };
         case "gen_ui":
-            return { type: "gen_ui", document: presentation.document };
+            return {
+                type: "gen_ui",
+                document: presentation.document,
+                ...(presentation.images === undefined ? {} : { images: presentation.images }),
+                ...(presentation.card === undefined ? {} : { card: presentation.card }),
+            };
         case "artifact":
             return {
                 type: "artifact",

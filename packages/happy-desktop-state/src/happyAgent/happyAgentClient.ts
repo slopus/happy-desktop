@@ -1690,7 +1690,15 @@ export function happyAgentWorkspaceClientCreate(
             const request = deps.cloudRequest;
             const results = request ? workspace.genUiActionResults() : undefined;
             genUiActions ??= request
-                ? happyAgentGenUiClusterActionsCreate({ request, ...(results ? { results } : {}) })
+                ? happyAgentGenUiClusterActionsCreate({
+                      request,
+                      ...(results ? { results } : {}),
+                      inlineCardsSupported: () =>
+                          happyAgentHealthCapability(
+                              deps.connection.sync.health(),
+                              "inlineSecretActions",
+                          ),
+                  })
                 : happyAgentGenUiDaemonActionsCreate({ client: deps.client });
             return genUiActions;
         },

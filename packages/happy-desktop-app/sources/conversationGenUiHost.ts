@@ -1,26 +1,42 @@
 import {
     UserError,
+    parseHappyUrl,
+    type HappyAgentGenUiActionResult,
+    type HappyAgentGenUiSource,
     type HappyAgentSessionId,
     type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
     messageSettingsPageFromHref,
     type GenUiAction,
+    type GenUiClusterSecretHost,
     type GenUiMessageHost,
+    type GenUiPluginHost,
     type MessageSettingsLinks,
 } from "happy-desktop-ui";
 
-/** Settings links navigate within Happy; only safe HTTPS links open a browser. */
+/**
+ * Settings links navigate within Happy, and a Happy link to an artifact,
+ * agent, workspace, project, Surface, person, service or file opens it as the
+ * same link in a message does; only safe HTTPS links open a browser.
+ */
 export function genUiLinkOpen(
     address: string,
     settings: MessageSettingsLinks | undefined,
     open: (url: string) => void,
+    happyLinkOpen?: (url: string) => void,
 ): void {
     // eslint-disable-next-line no-control-regex -- Match the producer's explicit URL control-character refusal.
     if (/[\s\u0000-\u001f\u007f\\]/u.test(address)) return;
     if (address.startsWith("happy://settings/")) {
         const page = messageSettingsPageFromHref(address, undefined);
         if (page !== undefined) genUiSettingsPageOpen(page, settings);
+        return;
+    }
+    if (address.startsWith("happy://")) {
+        const link = parseHappyUrl(address);
+        // An instance link names an installation; a card names things on its own server.
+        if (link !== undefined && link.instanceId === undefined) happyLinkOpen?.(address);
         return;
     }
     if (!/^https:\/\//iu.test(address)) return;
@@ -36,23 +52,39 @@ export function genUiSettingsPageOpen(page: string, settings: MessageSettingsLin
 /** Billing settings, which a `billing` action opens; agents link it as `happy://settings/payments`. */
 export const GEN_UI_BILLING_SETTINGS_PAGE = "payments";
 
-/** A direct message has only local actions, a send to its own conversation, and plugin and Billing pages. */
+/**
+ * A direct message has only local actions, a send to its own conversation, and
+ * plugin and Billing pages. A card the server recorded with its call, where the
+ * server takes such cards' actions, also saves its secret form and reports its
+ * plugin's setup through that call.
+ */
 export function conversationGenUiHostCreate(input: {
     readonly workspace: Pick<HappyAgentWorkspaceStore, "messageSend">;
     readonly conversationId: HappyAgentSessionId;
     readonly writable: boolean;
     readonly online: () => boolean;
     readonly linkOpen: (url: string) => void;
+    readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: MessageSettingsLinks;
     readonly pluginOpen?: (pluginId: string) => void;
+    /** Given only where the server saves recorded cards' forms. */
+    readonly clusterSecrets?: GenUiClusterSecretHost;
+    readonly plugins?: GenUiPluginHost;
+    readonly results?: (
+        source: HappyAgentGenUiSource,
+    ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
         ? ["message", "open", "copy"]
         : ["open", "copy"];
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (input.pluginOpen) supported.push("plugin");
+    if (input.clusterSecrets && input.writable) supported.push("cluster_secret");
     return {
         actionsSupported: new Set(supported),
+        ...(input.clusterSecrets && input.writable ? { clusterSecrets: input.clusterSecrets } : {}),
+        ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
+        ...(input.results ? { results: input.results } : {}),
         async onAction(_key, action) {
             switch (action.type) {
                 case "message":
@@ -61,7 +93,12 @@ export function conversationGenUiHostCreate(input: {
                     await input.workspace.messageSend(input.conversationId, action.text);
                     return;
                 case "open":
-                    genUiLinkOpen(action.url, input.settingsLinks, input.linkOpen);
+                    genUiLinkOpen(
+                        action.url,
+                        input.settingsLinks,
+                        input.linkOpen,
+                        input.happyLinkOpen,
+                    );
                     return;
                 case "copy":
                     await navigator.clipboard.writeText(action.text);

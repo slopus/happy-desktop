@@ -21,7 +21,9 @@ import type {
     Task,
 } from "@slopus/happy-agent-client";
 import type {
+    ConversationGenUiCard,
     ConversationGenUiDocument,
+    ConversationGenUiImage,
     ConversationMediaLayout,
 } from "../conversation/conversationEntry.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
@@ -138,6 +140,8 @@ export type ToolPresentation =
     | {
           kind: "gen_ui";
           document: ConversationGenUiDocument;
+          images?: readonly ConversationGenUiImage[];
+          card?: ConversationGenUiCard;
       }
     | {
           kind: "page";

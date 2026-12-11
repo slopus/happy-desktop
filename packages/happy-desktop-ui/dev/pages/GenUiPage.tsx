@@ -9,8 +9,16 @@ import {
     type GenUiFixture,
 } from "../genUiFixtures";
 import { ComponentPage, Specimen } from "../kit";
+import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import { ConversationView } from "../../src/ConversationView";
-import { genUiMessageEntry } from "../genUiMessageFixture";
+import {
+    genUiLinkCardEntry,
+    genUiMessageEntry,
+    genUiPictureCardEntry,
+    genUiSecretCardEntry,
+} from "../genUiMessageFixture";
+import type { GenUiMessageHost } from "../../src/genUi/GenUiMessage";
+import type { HappyAgentGenUiActionResult } from "happy-desktop-state";
 
 export const componentNumber = "C-342";
 
@@ -53,9 +61,83 @@ function Fixtures(props: { picked: readonly GenUiFixture[]; onAction: Reported }
     ));
 }
 
+/** One inline card in a conversation of its own, as a reply shows it. */
+function InlineCard(props: {
+    name: string;
+    label: string;
+    detail: string;
+    number: string;
+    entry: Parameters<typeof ConversationView>[0]["entries"][number];
+    host: GenUiMessageHost;
+}) {
+    const [lane, setLane] = useState<HTMLElement | null>(null);
+    return (
+        <Specimen detail={props.detail} label={props.label} number={props.number} stage="surface">
+            <GenUiScreen name={props.name}>
+                {/* A window of its own, with the overlay lane a shell gives: the secret form covers it. */}
+                <div style={{ display: "flex", height: 560, transform: "translateZ(0)" }}>
+                    <WindowOverlayHostContext value={lane}>
+                        <ConversationView
+                            conversationId={`blueprint-${props.name}`}
+                            entries={[props.entry]}
+                            dock={null}
+                            genUi={props.host}
+                        />
+                    </WindowOverlayHostContext>
+                    <div ref={setLane} />
+                </div>
+            </GenUiScreen>
+        </Specimen>
+    );
+}
+
 export function GenUiPage() {
     const [picked, setPicked] = useState<readonly GenUiFixture[]>([]);
     const [reported, setReported] = useState("No action yet");
+    const [saved, setSaved] = useState<ReadonlyMap<string, HappyAgentGenUiActionResult>>(new Map());
+    const report = (key: string, action: GenUiAction) =>
+        setReported(`${key} → ${JSON.stringify(action)}`);
+    // Saves nothing: a save marks the element done, as the server's answer would.
+    const secretHost: GenUiMessageHost = {
+        actionsSupported: new Set(["message", "open", "copy", "cluster_secret"]),
+        onAction: report,
+        clusterSecrets: {
+            formOpen: async (source, element) => {
+                const save = async (title: string) => {
+                    if (!source.toolCall) return;
+                    setSaved(
+                        new Map([
+                            [
+                                element,
+                                {
+                                    toolCall: source.toolCall,
+                                    element,
+                                    kind: "cluster_secret",
+                                    title,
+                                    userId: "blueprint",
+                                    at: Date.now(),
+                                    messageId: null,
+                                    outcome: { type: "success", secret: { id: "s1" } },
+                                },
+                            ],
+                        ]),
+                    );
+                };
+                return {
+                    owners: ["team", "me"],
+                    secret: undefined,
+                    create: (input) => save(input.name),
+                    update: async () => {},
+                    ownerUpdate: async () => {},
+                };
+            },
+        },
+        results: () => saved,
+    };
+    const linkHost: GenUiMessageHost = {
+        actionsSupported: new Set(["message", "open", "copy"]),
+        onAction: report,
+    };
     return (
         <ComponentPage
             number={componentNumber}
@@ -104,6 +186,30 @@ export function GenUiPage() {
                     />
                 </div>
             </Specimen>
+            <InlineCard
+                detail="request_secret's card shown on its own call: its button opens the native secret form and saves through the call."
+                entry={genUiSecretCardEntry}
+                host={secretHost}
+                label="Inline secret card"
+                name="inline-secret-card"
+                number="00a"
+            />
+            <InlineCard
+                detail="A gen_ui card whose picture is the call's media/0, with its thumbhash as the placeholder."
+                entry={genUiPictureCardEntry}
+                host={linkHost}
+                label="Card with a picture"
+                name="inline-picture-card"
+                number="00b"
+            />
+            <InlineCard
+                detail="Markdown links and open buttons naming Happy links: an artifact, a file at a line, an agent."
+                entry={genUiLinkCardEntry}
+                host={linkHost}
+                label="Card with Happy links"
+                name="inline-link-card"
+                number="00c"
+            />
             <Suspense fallback={<p>Loading documents…</p>}>
                 <Fixtures
                     onAction={(elementKey, action) =>

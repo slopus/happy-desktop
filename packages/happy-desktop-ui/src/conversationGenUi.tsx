@@ -31,6 +31,8 @@ export function conversationGenUi(
                 render: (fit) => (
                     <GenUiMessage
                         document={presentation.document}
+                        {...(presentation.images ? { images: presentation.images } : {})}
+                        {...(presentation.card ? { card: presentation.card } : {})}
                         fit={fit}
                         {...(host ? { host } : {})}
                     />

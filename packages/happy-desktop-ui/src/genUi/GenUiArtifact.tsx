@@ -11,6 +11,7 @@ import {
     type GenUiAction,
     type GenUiActionType,
     type GenUiHandbookApproval,
+    type GenUiRenderDocument,
     type GenUiRenderNode,
 } from "./genUiRender";
 import {
@@ -112,7 +113,56 @@ export function GenUiArtifact(props: {
         source: HappyAgentGenUiSource,
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }) {
-    const document = genUiRenderParseText(props.render);
+    const { source, secrets, clusterSecrets, handbook, files, render, ...rest } = props;
+    const supported =
+        props.actionsSupported &&
+        new Set(
+            [...props.actionsSupported].filter(
+                (type) =>
+                    (source?.origin === true || !ORIGIN_BOUND.has(type)) &&
+                    (type !== "secret" || secrets !== undefined) &&
+                    (type !== "cluster_secret" || clusterSecrets !== undefined) &&
+                    (type !== "handbook_apply" || handbook !== undefined),
+            ),
+        );
+    return (
+        <GenUiCard
+            {...rest}
+            {...(source ? { source } : {})}
+            {...(secrets ? { secrets } : {})}
+            {...(clusterSecrets ? { clusterSecrets } : {})}
+            {...(handbook ? { handbook } : {})}
+            {...(supported ? { actionsSupported: supported } : {})}
+            document={genUiRenderParseText(render)}
+            fileUrl={(path) => files.get(path) ?? MISSING_FILE}
+        />
+    );
+}
+
+/**
+ * One card with the actions it was given: an artifact version's, or an inline
+ * card in a reply. It runs the secret forms and the handbook approval, marks
+ * elements with their results, and sends a plugin tap with its card.
+ * `actionsSupported` is already what this card may run.
+ */
+export function GenUiCard(props: {
+    readonly document: GenUiRenderDocument;
+    readonly fileUrl: (path: string) => string;
+    /** Draws the document in one card's frame, as a reply's inline card is. */
+    readonly framed?: boolean;
+    /** The card the document was read from; without it nothing is sent to an agent. */
+    readonly source?: HappyAgentGenUiSource;
+    readonly onAction?: GenUiActionHandler;
+    readonly actionsSupported?: GenUiRenderViewProps["actionsSupported"];
+    readonly secrets?: GenUiSecretHost;
+    readonly clusterSecrets?: GenUiClusterSecretHost;
+    readonly plugins?: GenUiPluginHost;
+    readonly handbook?: GenUiHandbookHost;
+    readonly results?: (
+        source: HappyAgentGenUiSource,
+    ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
+}) {
+    const document = props.document;
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
     const { source, secrets, clusterSecrets, plugins, handbook } = props;
@@ -127,17 +177,7 @@ export function GenUiArtifact(props: {
         previewStore.get,
     );
     const results = source && props.results?.(source);
-    const supported =
-        props.actionsSupported &&
-        new Set(
-            [...props.actionsSupported].filter(
-                (type) =>
-                    (source?.origin === true || !ORIGIN_BOUND.has(type)) &&
-                    (type !== "secret" || secrets !== undefined) &&
-                    (type !== "cluster_secret" || clusterSecrets !== undefined) &&
-                    (type !== "handbook_apply" || handbook !== undefined),
-            ),
-        );
+    const supported = props.actionsSupported;
     /* Holds the button pressed while its form is open: saved settles it for good, closed lets it go. */
     const formRun = (
         elementKey: string,
@@ -216,7 +256,8 @@ export function GenUiArtifact(props: {
             <GenUiRenderView
                 {...(supported ? { actionsSupported: supported } : {})}
                 document={document}
-                fileUrl={(path) => props.files.get(path) ?? MISSING_FILE}
+                fileUrl={props.fileUrl}
+                {...(props.framed ? { framed: true } : {})}
                 onAction={act}
                 {...(results ? { results } : {})}
                 settled={settled}

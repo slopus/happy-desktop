@@ -6213,9 +6213,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ? { store: linkPreviewsStore, imageSource: active?.session?.linkPreviewImage }
         : undefined;
     const genUiActionResults = active?.session?.genUiActionResults?.();
+    const onHappyLinkOpen = props.onHappyLinkOpen;
     const genUiMachine: GenUiMachineHost = active
         ? {
               ...(settingsLinks ? { settingsLinks } : {}),
+              ...(onHappyLinkOpen ? { happyLinkOpen: (url: string) => onHappyLinkOpen(url) } : {}),
+              ...(genUiActions?.backend === "cluster" && genUiActions.inlineCardsSupported()
+                  ? { inlineCards: true }
+                  : {}),
               ...(props.onPluginOpen && active.session?.plugins?.()
                   ? {
                         pluginOpen: (pluginId: string) => props.onPluginOpen?.(pluginId),
@@ -8068,6 +8073,10 @@ function HappyAgentTodoSurface(props: { store: HappyAgentTodoListStore; focusOnT
 interface GenUiMachineHost {
     readonly pluginOpen?: (pluginId: string) => void;
     readonly settingsLinks?: MessageSettingsLinks;
+    /** Opens a Happy link a card's `open` or link names, as the same link in a message does. */
+    readonly happyLinkOpen?: (url: string) => void;
+    /** Whether the server saves the secret forms of inline cards it recorded with their calls. */
+    readonly inlineCards?: boolean;
     /** Submits plugin taps and secret saves; absent, a tap only opens the page. */
     readonly results?: HappyAgentGenUiActionResultsStore;
     readonly secrets?: GenUiSecretHost;
@@ -13943,10 +13952,22 @@ function HappyAgentConversationSurface(props: {
                     props.restarting !== true,
                 online: props.happyAgentOnline,
                 linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
+                ...(genUiMachine.happyLinkOpen
+                    ? { happyLinkOpen: genUiMachine.happyLinkOpen }
+                    : {}),
                 ...(genUiMachine.settingsLinks
                     ? { settingsLinks: genUiMachine.settingsLinks }
                     : {}),
                 ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
+                ...("plugins" in genUiMachine && genUiMachine.plugins
+                    ? { plugins: genUiMachine.plugins }
+                    : {}),
+                ...("results" in genUiMachine && typeof genUiMachine.results === "function"
+                    ? { results: genUiMachine.results }
+                    : {}),
+                ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
+                    ? { clusterSecrets: genUiMachine.clusterSecrets }
+                    : {}),
             })}
             inlinePages={inlinePages}
             emptyContent={props.emptyContent}

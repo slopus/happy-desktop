@@ -1,6 +1,9 @@
 import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
-import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { UserError } from "../types.js";
+import {
+    happyAgentGenUiCardActionsPath,
+    type HappyAgentGenUiCard,
+} from "./happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiActionResultsStore } from "./happyAgentGenUiActionResultsStore.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import type {
@@ -18,17 +21,68 @@ import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { type HappyAgentSecret, happyAgentSecretProject } from "./happyAgentSecretsStore.js";
 
 /**
- * The artifact version a Gen UI document was read from. Its actions are sent
- * against it, and `origin` says whether an agent wrote it: `message` and the
- * secret actions go to that agent, so without one they cannot run.
+ * The card a Gen UI document was read from: an artifact version, or the inline
+ * card a tool call showed and the server recorded. Its actions are sent against
+ * it, and `origin` says whether an agent made it: `message` and the secret
+ * actions go to that agent, so without one they cannot run.
  */
-export interface HappyAgentGenUiSource {
-    readonly artifactId: HappyAgentArtifactId;
-    readonly version: number;
+export type HappyAgentGenUiSource = HappyAgentGenUiCard & {
     readonly origin: boolean;
-    /** The agent that wrote the version, whose conversation its actions are told in. */
+    /** The agent that made the card, whose conversation its actions are told in. */
     readonly originAgentId: string | null;
     readonly reviewedBaseRevision?: number | null;
+    /**
+     * An inline card's terms, as its call asked for them; `null` for a plain
+     * request. An artifact card keeps its own beside its document.
+     */
+    readonly terms?: HappyAgentGenUiSecretRequestTerms | null;
+};
+
+/**
+ * The terms a secret card's save is bound to, the shape of an artifact card's
+ * `secret-request.json` and of an inline card's recorded terms. The server
+ * reads them from the card it stored; the form only follows them.
+ */
+export interface HappyAgentGenUiSecretRequestTerms {
+    readonly ownersOnly: boolean;
+    readonly grant: boolean;
+    readonly change?: "owner";
+    readonly owner?: "team" | "me";
+    readonly scope?: "agent";
+    readonly expiresIn?: number;
+}
+
+/**
+ * The terms `request_secret` records with its inline card, from the call's
+ * arguments, as the server's tool derives them; `null` for a plain request,
+ * and `undefined` when the arguments are not a request it would have made.
+ */
+export function happyAgentGenUiSecretRequestTermsOf(
+    args: unknown,
+): HappyAgentGenUiSecretRequestTerms | null | undefined {
+    const body = recordOf(args);
+    if (!body) return undefined;
+    const flag = (value: unknown, fallback: boolean) =>
+        value === undefined || value === null ? fallback : value === true;
+    const ownersOnly = flag(body.ownersOnly, false);
+    const grant = flag(body.grant, !ownersOnly) && !ownersOnly;
+    const expiresIn = body.expiresIn;
+    if (expiresIn !== undefined && expiresIn !== null && typeof expiresIn !== "number")
+        return undefined;
+    let owner: "team" | "me" | undefined;
+    if (flag(body.changeOwner, false)) {
+        const named = recordOf(body.secret)?.owner;
+        owner = named === "team" || named === "server" ? "team" : named === "me" ? "me" : undefined;
+        if (!owner) return undefined;
+    }
+    const seconds = typeof expiresIn === "number" ? expiresIn : undefined;
+    if (seconds === undefined && !ownersOnly && grant && !owner) return null;
+    return {
+        ownersOnly,
+        grant,
+        ...(owner ? { change: "owner" as const, owner } : {}),
+        ...(seconds === undefined ? {} : { scope: "agent" as const, expiresIn: seconds }),
+    };
 }
 
 /** What saving a secret form did: the secret, and whether the origin agent may now use it. */
@@ -176,6 +230,11 @@ export interface HappyAgentGenUiDaemonActions {
 export interface HappyAgentGenUiClusterActions {
     readonly backend: "cluster";
     /**
+     * Whether the server saves the forms of inline cards it recorded, such as
+     * `request_secret`'s, through their tool call; their buttons are enabled only then.
+     */
+    inlineCardsSupported(): boolean;
+    /**
      * Opens the form a `cluster_secret` action asks for. With `secretId` it
      * changes that secret, and rejects when the reader cannot see it.
      */
@@ -209,6 +268,8 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
     readonly request: HappyCloudRequest;
     /** Where the server answers actions with results, a save is submitted through it. */
     readonly results?: HappyAgentGenUiActionResultsStore;
+    /** Whether the server's health says it takes inline cards' actions; absent, it does not. */
+    readonly inlineCardsSupported?: () => boolean;
     readonly now?: () => number;
 }): HappyAgentGenUiClusterActions {
     const clickId = cuid2Create(deps.now ?? Date.now);
@@ -233,6 +294,11 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
         }
     };
     const termsRead = async (source: HappyAgentGenUiSource): Promise<SecretRequestTerms> => {
+        // An inline card's terms came with its call.
+        if (source.toolCall)
+            return source.terms
+                ? secretRequestTermsRead(source.terms)
+                : { kind: "ordinary", grant: true };
         let request: unknown;
         try {
             request = await deps.request(
@@ -248,7 +314,13 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
     };
     return {
         backend: "cluster",
+        inlineCardsSupported: () => deps.inlineCardsSupported?.() === true,
         async clusterSecretFormOpen(source, element, secretId) {
+            if (source.toolCall && deps.inlineCardsSupported?.() !== true)
+                throw new UserError(
+                    "This server can't save inline cards yet. Ask the agent for a new card.",
+                    "unsupported",
+                );
             const [permissions, secret, terms] = await Promise.all([
                 deps.request("GET", "v0/permissions"),
                 secretId === undefined ? undefined : secretRead(secretId),
@@ -263,7 +335,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
             const owners = happyAgentClusterSecretOwnersRead(permissions);
             const id = clickId();
             const messageId = clickId();
-            const path = `v0/artifacts/${encodeURIComponent(source.artifactId)}/versions/${String(source.version)}/actions`;
+            const path = happyAgentGenUiCardActionsPath(source);
             const results = deps.results;
             const send = async (body: unknown, title: string) =>
                 savedRead(
@@ -323,6 +395,8 @@ export function happyAgentGenUiDaemonActionsCreate(deps: {
     return {
         backend: "happyAgent",
         async secretFormOpen(source, element, secretId) {
+            // A Happy Agent records no inline cards: only an artifact's form is saved here.
+            if (source.toolCall) throw new UserError(DAEMON_TOO_OLD, "unsupported");
             let secret: HappyAgentSecret | undefined;
             if (secretId !== undefined)
                 try {

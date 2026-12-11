@@ -180,6 +180,98 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
          updatedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
          version: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          workspaceId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+diff --git a/dist/protocol/genUi.d.ts b/dist/protocol/genUi.d.ts
+index a80ae7b14f931b80f0f6cb1b840ad13e9e94d379..782791aaac84e059f503b1a3d37812c99fad7a03 100644
+--- a/dist/protocol/genUi.d.ts
++++ b/dist/protocol/genUi.d.ts
+@@ -24,6 +24,20 @@ export declare const genUiRenderDocumentSchema: import("@sinclair/typebox").TObj
+     }>>;
+ }>;
+ export type GenUiRenderDocument = Static<typeof genUiRenderDocumentSchema>;
++/**
++ * One picture a card shows: render `image` elements name it by `file` (`media/<n>`), and its
++ * bytes are `GET /v0/agents/:agentId/tool-calls/:toolCallId/media/:n`.
++ */
++export declare const genUiImageSchema: import("@sinclair/typebox").TObject<{
++    file: import("@sinclair/typebox").TString;
++    digest: import("@sinclair/typebox").TString;
++    mimeType: import("@sinclair/typebox").TString;
++    size: import("@sinclair/typebox").TInteger;
++    width: import("@sinclair/typebox").TInteger;
++    height: import("@sinclair/typebox").TInteger;
++    thumbhash: import("@sinclair/typebox").TString;
++}>;
++export type GenUiImage = Static<typeof genUiImageSchema>;
+ /** An immutable generated view owned by one tool call, with no artifact or external resources. */
+ export declare const genUiPresentationSchema: import("@sinclair/typebox").TObject<{
+     type: import("@sinclair/typebox").TLiteral<"gen_ui">;
+@@ -39,6 +53,15 @@ export declare const genUiPresentationSchema: import("@sinclair/typebox").TObjec
+             slots: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>>;
+         }>>;
+     }>;
++    images: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
++        file: import("@sinclair/typebox").TString;
++        digest: import("@sinclair/typebox").TString;
++        mimeType: import("@sinclair/typebox").TString;
++        size: import("@sinclair/typebox").TInteger;
++        width: import("@sinclair/typebox").TInteger;
++        height: import("@sinclair/typebox").TInteger;
++        thumbhash: import("@sinclair/typebox").TString;
++    }>>>;
+ }>;
+ export type GenUiPresentation = Static<typeof genUiPresentationSchema>;
+ //# sourceMappingURL=genUi.d.ts.map
+\ No newline at end of file
+diff --git a/dist/protocol/genUi.js b/dist/protocol/genUi.js
+index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124f2b329e4 100644
+--- a/dist/protocol/genUi.js
++++ b/dist/protocol/genUi.js
+@@ -22,9 +22,24 @@ export const genUiRenderDocumentSchema = Type.Object({
+         maxProperties: MAX_GEN_UI_RENDER_ELEMENTS,
+     }),
+ });
++/**
++ * One picture a card shows: render `image` elements name it by `file` (`media/<n>`), and its
++ * bytes are `GET /v0/agents/:agentId/tool-calls/:toolCallId/media/:n`.
++ */
++export const genUiImageSchema = Type.Object({
++    file: Type.String({ minLength: 1, maxLength: 64 }),
++    digest: Type.String(),
++    mimeType: Type.String(),
++    size: Type.Integer({ minimum: 0 }),
++    width: Type.Integer({ minimum: 1 }),
++    height: Type.Integer({ minimum: 1 }),
++    thumbhash: Type.String(),
++});
+ /** An immutable generated view owned by one tool call, with no artifact or external resources. */
+ export const genUiPresentationSchema = Type.Object({
+     type: Type.Literal("gen_ui"),
+     document: genUiRenderDocumentSchema,
++    /** The pictures the call showed, in their `media/<n>` order. */
++    images: Type.Optional(Type.Array(genUiImageSchema, { maxItems: 10 })),
+ });
+ //# sourceMappingURL=genUi.js.map
+\ No newline at end of file
+diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..53b9f262fd06651dd12c499a9f8467e06e758e64 100644
+--- a/dist/protocol/messages.d.ts
++++ b/dist/protocol/messages.d.ts
+@@ -1225,6 +1225,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+             slots: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>>;
+         }>>;
+     }>;
++    images: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
++            file: import("@sinclair/typebox").TString;
++            digest: import("@sinclair/typebox").TString;
++            mimeType: import("@sinclair/typebox").TString;
++            size: import("@sinclair/typebox").TInteger;
++            width: import("@sinclair/typebox").TInteger;
++            height: import("@sinclair/typebox").TInteger;
++            thumbhash: import("@sinclair/typebox").TString;
++        }>>>;
+ }>, import("@sinclair/typebox").TObject<{
+     type: import("@sinclair/typebox").TLiteral<"artifact">;
+     artifactId: import("@sinclair/typebox").TString;
 diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
 index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
 --- a/dist/protocol/projects.d.ts

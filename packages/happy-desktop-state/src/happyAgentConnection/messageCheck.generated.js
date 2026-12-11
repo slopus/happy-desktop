@@ -684,7 +684,36 @@ export const messageCheck = (() => {
                                 )
                               : true)
                         : true,
-                )) ||
+                ) &&
+                (value["images"] !== undefined
+                    ? Array.isArray(value["images"]) &&
+                      value["images"].length <= 10 &&
+                      ((array) => {
+                          for (const value of array)
+                              if (
+                                  !(
+                                      typeof value === "object" &&
+                                      value !== null &&
+                                      !Array.isArray(value) &&
+                                      typeof value["file"] === "string" &&
+                                      value["file"].length <= 64 &&
+                                      value["file"].length >= 1 &&
+                                      typeof value["digest"] === "string" &&
+                                      typeof value["mimeType"] === "string" &&
+                                      Number.isInteger(value["size"]) &&
+                                      value["size"] >= 0 &&
+                                      Number.isInteger(value["width"]) &&
+                                      value["width"] >= 1 &&
+                                      Number.isInteger(value["height"]) &&
+                                      value["height"] >= 1 &&
+                                      typeof value["thumbhash"] === "string"
+                                  )
+                              ) {
+                                  return false;
+                              }
+                          return true;
+                      })(value["images"])
+                    : true)) ||
             (typeof value === "object" &&
                 value !== null &&
                 !Array.isArray(value) &&

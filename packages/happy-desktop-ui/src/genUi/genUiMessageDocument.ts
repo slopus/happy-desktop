@@ -1,13 +1,25 @@
+import { parseHappyUrl } from "happy-desktop-state";
 import {
     genUiRenderParseText,
     type GenUiRenderDocument,
     type GenUiRenderNode,
 } from "./genUiRender";
 
-/** Direct messages can open public HTTPS links, never credentials or another URL scheme. */
+/**
+ * Direct messages can open public HTTPS links, never credentials, and Happy
+ * links by the shared grammar: a settings page, or what an entity or file link
+ * names on this server. Any other scheme, and an instance link, is refused.
+ */
 export function genUiMessageLinkSafe(value: string): boolean {
     // eslint-disable-next-line no-control-regex -- Match the producer's explicit URL control-character refusal.
-    if (!/^https:\/\//iu.test(value) || /[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
+    if (/[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
+    // Settings pages, the app's own list included, open only where the host has them.
+    if (value.startsWith("happy://settings/")) return true;
+    if (/^happy:\/\//u.test(value)) {
+        const link = parseHappyUrl(value);
+        return link !== undefined && link.instanceId === undefined;
+    }
+    if (!/^https:\/\//iu.test(value)) return false;
     try {
         const url = new URL(value);
         return url.protocol === "https:" && !url.username && !url.password;
@@ -41,12 +53,8 @@ function fallback(text?: string): GenUiRenderDocument {
 }
 
 function messageDocument(document: GenUiRenderDocument): GenUiRenderDocument {
-    let invalid = document.viewers.size > 0;
+    // Pictures are the call's own media, resolved by `media/<n>`; one it did not show stays a placeholder.
     const visit = (node: GenUiRenderNode): GenUiRenderNode => {
-        if (node.type === "image") {
-            invalid = true;
-            return node;
-        }
         if (node.type === "text")
             return {
                 ...node,
@@ -75,6 +83,6 @@ function messageDocument(document: GenUiRenderDocument): GenUiRenderDocument {
         return "children" in node ? { ...node, children: node.children.map(visit) } : node;
     };
     const root = document.root ? visit(document.root) : undefined;
-    if (!root || invalid) return fallback(document.fallback);
+    if (!root) return fallback(document.fallback);
     return { ...document, root };
 }

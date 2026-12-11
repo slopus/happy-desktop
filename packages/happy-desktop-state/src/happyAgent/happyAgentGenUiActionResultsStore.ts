@@ -9,7 +9,11 @@ import type {
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     happyAgentGenUiActionResultRead,
+    happyAgentGenUiCardActionsPath,
+    happyAgentGenUiCardOf,
+    happyAgentGenUiCardSame,
     happyAgentGenUiConfirmationText,
+    type HappyAgentGenUiCard,
     type HappyAgentGenUiActionResult as Result,
     type HappyAgentGenUiConversationActions,
 } from "./happyAgentGenUiActionResult.js";
@@ -34,19 +38,20 @@ export interface HappyAgentGenUiHandbookPreview {
 }
 
 /**
- * An element's state, by element key, for one artifact version: the newest by
- * `at` of the actions the loaded messages of its origin conversation tell
- * (pending echoes included) and of `local`. An unknown outcome unmarks.
+ * An element's state, by element key, for one card (an artifact version or a
+ * tool call's inline card): the newest by `at` of the actions the loaded
+ * messages of its origin conversation tell (pending echoes included) and of
+ * `local`. An unknown outcome unmarks.
  */
 export function happyAgentGenUiElementStates(
-    source: Pick<HappyAgentGenUiSource, "artifactId" | "version" | "originAgentId">,
+    source: HappyAgentGenUiCard & Pick<HappyAgentGenUiSource, "originAgentId">,
     told: HappyAgentGenUiConversationActions,
     local: HappyAgentGenUiLocalResults,
 ): ReadonlyMap<string, Result> {
     const newest = new Map<string, Result>();
     const conversation = (source.originAgentId && told.get(source.originAgentId)) || [];
     for (const result of [...conversation, ...local.values()]) {
-        if (result.artifactId !== source.artifactId || result.version !== source.version) continue;
+        if (!happyAgentGenUiCardSame(result, source)) continue;
         const held = newest.get(result.element);
         if (!held || result.at > held.at) newest.set(result.element, result);
     }
@@ -56,7 +61,8 @@ export function happyAgentGenUiElementStates(
 }
 
 /**
- * Submits plugin and secret elements to their version's actions route. Each
+ * Submits plugin and secret elements to their card's actions route, an
+ * artifact version's or a tool call's. Each
  * shows at once as an echo in the origin agent's conversation where it is
  * read, else as a local entry. A plugin is submitted once after a tap, when
  * its page first shows an active installation of it.
@@ -137,7 +143,9 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
     let disposed = false;
 
     const keyOf = (source: HappyAgentGenUiSource, element: string) =>
-        `${source.artifactId}@${String(source.version)}#${element}`;
+        source.toolCall
+            ? `${source.toolCall.agentId}/${source.toolCall.callId}#${element}`
+            : `${source.artifactId}@${String(source.version)}#${element}`;
     const localSet = (sub: Submission, outcome?: Result["outcome"]): void => {
         const key = keyOf(sub.source, sub.element);
         if (!outcome && !store.getState().has(key)) return;
@@ -147,8 +155,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
         store.setState(next, true);
     };
     const resultOf = (sub: Submission, outcome: Result["outcome"]): Result => ({
-        artifactId: sub.source.artifactId,
-        version: sub.source.version,
+        ...happyAgentGenUiCardOf(sub.source),
         element: sub.element,
         kind: sub.kind,
         title: sub.title,
@@ -184,8 +191,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
                 sub.echo = agentId;
             localSet(sub, sub.echo ? undefined : { type: "success" });
         }
-        const { artifactId, version } = sub.source;
-        const path = `v0/artifacts/${encodeURIComponent(artifactId)}/versions/${String(version)}/actions`;
+        const path = happyAgentGenUiCardActionsPath(sub.source);
         const { id, element, messageId } = sub;
         try {
             const answer = await deps.request("POST", path, { id, element, messageId, ...body });

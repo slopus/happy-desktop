@@ -77,7 +77,7 @@ export function conversationInlinePagesCreate(input: {
  * conversation, an `open` opens an https address beside it, and a `copy` puts
  * the text on the clipboard. The model wrote these actions, so nothing runs
  * that the person could not have done with the same tap. `open` accepts safe HTTPS
- * addresses or in-app settings pages. A `plugin` opens that plugin's page, where the
+ * addresses, in-app settings pages, and Happy links, which open as in a message. A `plugin` opens that plugin's page, where the
  * person may install it; the tap installs nothing. A `billing` opens Billing
  * settings, and is disabled where this surface has no Billing page. A `tool` call is shown as
  * not supported yet, and so is a `message` where there is no conversation to
@@ -87,6 +87,7 @@ export function conversationInlinePagesCreate(input: {
 export function genUiInlineHostCreate(input: {
     readonly messageSend?: (text: string) => Promise<void>;
     readonly linkOpen: (url: string) => void;
+    readonly happyLinkOpen?: (url: string) => void;
     readonly settingsLinks?: Parameters<typeof genUiLinkOpen>[1];
     readonly pluginOpen?: (pluginId: string) => void;
     readonly plugins?: GenUiPluginHost;
@@ -116,7 +117,12 @@ export function genUiInlineHostCreate(input: {
                     await messageSend?.(action.text);
                     return;
                 case "open":
-                    genUiLinkOpen(action.url, input.settingsLinks, input.linkOpen);
+                    genUiLinkOpen(
+                        action.url,
+                        input.settingsLinks,
+                        input.linkOpen,
+                        input.happyLinkOpen,
+                    );
                     return;
                 case "copy":
                     await navigator.clipboard.writeText(action.text);

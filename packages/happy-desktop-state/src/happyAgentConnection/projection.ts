@@ -1,5 +1,7 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
+import { happyAgentGenUiSecretRequestTermsOf } from "../happyAgent/happyAgentGenUiActions.js";
+import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -2050,8 +2052,15 @@ function messageElementsProject(
                 ? { kind: "checkout", ...checkouts.checkout }
                 : block.presentation === undefined
                   ? undefined
-                  : projectToolPresentation(block.presentation, (index) =>
-                        reader.mediaUrl(reader.agentId, block.id, index),
+                  : projectToolPresentation(
+                        block.presentation,
+                        (index) => reader.mediaUrl(reader.agentId, block.id, index),
+                        {
+                            agentId: reader.agentId,
+                            callId: block.id,
+                            name: block.name,
+                            arguments: block.arguments,
+                        },
                     );
             elements.push({
                 ...base,
@@ -2192,6 +2201,30 @@ function mediaItemProject(
     };
 }
 
+/**
+ * A card's pictures at their bytes' addresses: each `media/<n>` is the `n`th
+ * item of the call's media route.
+ */
+function genUiImagesProject(
+    images: Extract<ToolPresentationWire, { type: "gen_ui" }>["images"],
+    mediaUrl: (index: number) => string,
+): ConversationGenUiImage[] {
+    return (images ?? []).flatMap((image) => {
+        const index = /^media\/(0|[1-9][0-9]{0,2})$/u.exec(image.file)?.[1];
+        return index === undefined
+            ? []
+            : [
+                  {
+                      file: image.file,
+                      url: mediaUrl(Number(index)),
+                      width: image.width,
+                      height: image.height,
+                      thumbhash: image.thumbhash,
+                  },
+              ];
+    });
+}
+
 /** Exact token consumption represented by one provider/model usage tree. */
 function usageTotal(usage: UsageBreakdown): number {
     let total = 0;
@@ -2205,9 +2238,18 @@ type ToolPresentationWire = NonNullable<
     Extract<MessageBlock, { type: "tool_call" }>["presentation"]
 >;
 
+/** The tool that inline secret cards come from, the one call whose card the server records. */
+const INLINE_CARD_TOOL = "request_secret";
+
 function projectToolPresentation(
     presentation: ToolPresentationWire,
     mediaUrl: (index: number) => string,
+    call: {
+        readonly agentId: string;
+        readonly callId: string;
+        readonly name: string;
+        readonly arguments: unknown;
+    },
 ): ToolPresentation | undefined {
     switch (presentation.type) {
         case "agent_spawn":
@@ -2270,8 +2312,24 @@ function projectToolPresentation(
                     mediaLayoutProjectSafe(presentation.layout, presentation.items.length),
                 ),
             };
-        case "gen_ui":
-            return { kind: "gen_ui", document: presentation.document };
+        case "gen_ui": {
+            const images = genUiImagesProject(presentation.images, mediaUrl);
+            // A `request_secret` card is the one the server records with its result.
+            const terms =
+                call.name === INLINE_CARD_TOOL
+                    ? happyAgentGenUiSecretRequestTermsOf(call.arguments)
+                    : undefined;
+            return {
+                kind: "gen_ui",
+                document: presentation.document,
+                ...(images.length === 0 ? {} : { images }),
+                ...(terms === undefined
+                    ? {}
+                    : {
+                          card: { toolCall: { agentId: call.agentId, callId: call.callId }, terms },
+                      }),
+            };
+        }
         case "artifact":
             return {
                 kind: "artifact",

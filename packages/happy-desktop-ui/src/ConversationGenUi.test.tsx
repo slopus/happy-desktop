@@ -127,7 +127,7 @@ it("keeps malformed direct content visible rather than grouping it into tool tra
         .toBeGreaterThan(0);
 });
 
-it("falls back on images and malformed input, and removes unsafe links and open actions", () => {
+it("keeps pictures and Happy links, falls back on malformed input, and removes unsafe links and open actions", () => {
     expect(genUiMessageDocumentParse(stats).root).toBeDefined();
     for (const value of [
         null,
@@ -155,9 +155,10 @@ it("falls back on images and malformed input, and removes unsafe links and open 
             },
         },
     };
-    expect(genUiMessageDocumentParse(picture)).toEqual({
-        fallback: "Picture unavailable",
-        viewers: new Map(),
+    // A picture is the call's own media, resolved by its host; the document keeps it.
+    expect(genUiMessageDocumentParse(picture).root).toMatchObject({
+        type: "image",
+        alt: "Private",
     });
     expect(
         genUiMessageDocumentParse({
@@ -178,6 +179,9 @@ it("falls back on images and malformed input, and removes unsafe links and open 
         "https://example.com\\path",
         "https://example.com/a b",
         "https:example.com",
+        "happy://evil/x",
+        "happy://artifacts/a b",
+        "happy-file://agents/a1/notes.md",
     ]) {
         const parsed = genUiMessageDocumentParse({
             genuiRender: 1,
@@ -198,5 +202,24 @@ it("falls back on images and malformed input, and removes unsafe links and open 
         });
         const button = parsed.root.children[1];
         expect(button?.type === "button" && button.action).toBeUndefined();
+    }
+    for (const link of [
+        "happy://artifacts/a1?version=2",
+        "happy://agents/a1",
+        "happy://workspaces/w1/services/s1",
+        "happy://agents/a1/files/src/main.rs#L3-L9",
+        "happy://settings/secrets",
+    ]) {
+        const parsed = genUiMessageDocumentParse({
+            genuiRender: 1,
+            root: "open",
+            elements: {
+                open: {
+                    type: "button",
+                    props: { label: "Open", action: { type: "open", url: link } },
+                },
+            },
+        });
+        expect(parsed.root).toMatchObject({ type: "button", action: { type: "open", url: link } });
     }
 });
