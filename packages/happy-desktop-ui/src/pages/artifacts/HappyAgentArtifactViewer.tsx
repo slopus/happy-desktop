@@ -35,7 +35,12 @@ import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
 import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
-import { useFileMenu, type FileMenuActions } from "../../FileMenu";
+import {
+    FileHeaderActions,
+    useFileActionRunner,
+    useFileMenu,
+    type FileMenuActions,
+} from "../../FileMenu";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
@@ -199,6 +204,17 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const state = viewer.artifact;
     const artifact = state.type === "ready" ? state.value : undefined;
     const shown = artifact ? (viewer.versionSelected ?? artifact.latestVersion) : 0;
+    // Which picture of a series is large: the header saves and copies that one,
+    // and a new version starts again from the first.
+    const [galleryAt, setGalleryAt] = useState<{ version: number; index: number }>();
+    const galleryIndex = galleryAt?.version === shown ? galleryAt.index : 0;
+    const fileActions =
+        artifact?.status === "active"
+            ? artifactFileActions(viewer.content, viewer.files, galleryIndex, pictureSave(props))
+            : {};
+    const fileRunner = useFileActionRunner(
+        `${artifact?.id ?? ""}:${String(shown)}:${String(galleryIndex)}`,
+    );
     // Edited live, together: its versions hold only a placeholder, so there is
     // no history to read and the editor is the content.
     const collaborative =
@@ -334,6 +350,11 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                     Full screen
                 </Button>
             ) : null}
+            <FileHeaderActions
+                actions={fileActions}
+                runner={fileRunner}
+                testIdPrefix="happy-agent-artifact"
+            />
         </>
     ) : null;
     return (
@@ -505,6 +526,10 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     {...(props.onFileImageCopy
                                         ? { onFileImageCopy: props.onFileImageCopy }
                                         : {})}
+                                    gallerySelected={galleryIndex}
+                                    onGallerySelect={(index) =>
+                                        setGalleryAt({ version: shown, index })
+                                    }
                                     {...(fullScreen ? { escapePressed: fullScreenExit } : {})}
                                     {...(app ? { closeRequested: appClose } : {})}
                                     {...(props.renderPage ? { renderPage: props.renderPage } : {})}
@@ -936,6 +961,9 @@ function ArtifactContent(props: {
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
     onFileImageCopy?: (link: HappyAgentArtifactFileLink) => Promise<void>;
     onFileLinkOpen?: FileLinkOpenHandler;
+    /** Which picture of a series is shown large, and the way to show another. */
+    gallerySelected: number;
+    onGallerySelect: (index: number) => void;
     /** Escape was pressed inside a running page; heard only while it is full screen. */
     escapePressed?: () => void;
     /** A running app asked to close; offered only for a page that declared itself one. */
@@ -1065,7 +1093,14 @@ function ArtifactContent(props: {
         case "image":
             return <ArtifactPicture image={content.image} save={pictureSave(props)} />;
         case "image_series":
-            return <ArtifactGallery images={content.images} save={pictureSave(props)} />;
+            return (
+                <ArtifactGallery
+                    images={content.images}
+                    onSelectedChange={props.onGallerySelect}
+                    save={pictureSave(props)}
+                    selected={props.gallerySelected}
+                />
+            );
         case "video":
             return (
                 <VideoViewer
@@ -1144,8 +1179,10 @@ function ArtifactContent(props: {
 function ArtifactGallery(props: {
     images: readonly HappyAgentArtifactFileLink[];
     save: ArtifactPictureSave;
+    selected: number;
+    onSelectedChange: (index: number) => void;
 }) {
-    const [selected, setSelected] = useState(0);
+    const selected = props.selected;
     const [fullScreen, setFullScreen] = useState(false);
     const fileMenu = useFileMenu();
     const root = useRef<HTMLDivElement | null>(null);
@@ -1155,7 +1192,7 @@ function ArtifactGallery(props: {
     if (!shown) return <EmptyState icon="image" size="panel" title="This series has no pictures" />;
     /** Shows another picture; the run below follows it into view. */
     const select = (next: number, focusThumb = false) => {
-        setSelected(next);
+        props.onSelectedChange(next);
         const thumb = root.current?.querySelectorAll<HTMLElement>(
             '[data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"]',
         )[next];
@@ -1252,7 +1289,7 @@ function ArtifactGallery(props: {
                             className="happy-agent-artifact-gallery__thumb"
                             data-happy-desktop-ui="happy-agent-artifact-gallery-thumb"
                             key={image.file.path}
-                            onClick={() => setSelected(index)}
+                            onClick={() => props.onSelectedChange(index)}
                             title={`${String(index + 1)} of ${String(count)} · ${artifactFileName(image.file.path)}`}
                             type="button"
                         >
@@ -1332,6 +1369,46 @@ function pictureMenu(save: ArtifactPictureSave, link: HappyAgentArtifactFileLink
     };
 }
 
+/**
+ * What the viewer's header offers for the version on screen: the picture
+ * shown, copied or saved; a Markdown version's text copied or its file saved;
+ * any other single file saved. An app, a live page, or a version of many files
+ * lists its files instead, each with its own way to save.
+ */
+function artifactFileActions(
+    content: HappyAgentArtifactContent,
+    files: readonly HappyAgentArtifactFileLink[],
+    galleryIndex: number,
+    save: ArtifactPictureSave,
+): FileMenuActions {
+    const saving = (link: HappyAgentArtifactFileLink | undefined): FileMenuActions =>
+        link ? { save: async () => save.download(link) } : {};
+    const entry = (path: string) => files.find((link) => link.file.path === path);
+    switch (content.type) {
+        case "image":
+            return pictureMenu(save, content.image);
+        case "image_series": {
+            const link = content.images[Math.min(galleryIndex, content.images.length - 1)];
+            return link ? pictureMenu(save, link) : {};
+        }
+        case "video":
+            return saving(content.video);
+        case "document":
+            return saving(content.document);
+        case "markdown": {
+            const text = content.text;
+            return {
+                textCopy: () => navigator.clipboard.writeText(text),
+                ...saving(entry(content.entryPath)),
+            };
+        }
+        case "html":
+            return saving(entry(content.entryPath));
+        default:
+            return {};
+    }
+}
+
 /** An artifact's pictures over the whole window, the way a picture in the chat opens. */
 function ArtifactPicturesFullScreen(props: {
     images: readonly HappyAgentArtifactFileLink[];
@@ -1384,11 +1461,16 @@ function ArtifactFileCard(props: {
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
 }) {
     const file = props.link.file;
+    const fileMenu = useFileMenu();
     return (
         <div
             className="happy-agent-artifact-viewer__file-card"
             data-happy-desktop-ui="happy-agent-artifact-file-card"
+            onContextMenu={fileMenu.onContextMenu({
+                save: async () => props.onFileDownload(props.link),
+            })}
         >
+            {fileMenu.menu}
             <span aria-hidden="true" className="happy-agent-artifact-viewer__file-card-glyph">
                 <ArtifactTypeGlyph size={20} type="document" />
             </span>
@@ -1412,34 +1494,47 @@ function ArtifactFileList(props: {
     files: readonly HappyAgentArtifactFileLink[];
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
 }) {
+    const fileMenu = useFileMenu();
     return (
-        <ul
-            className="happy-agent-artifact-files"
-            data-happy-desktop-ui="happy-agent-artifact-files"
-        >
-            {props.files.map((link) => (
-                <li className="happy-agent-artifact-files__item" key={link.file.path}>
-                    <span className="happy-agent-artifact-files__text">
-                        <span className="happy-agent-artifact-files__name" title={link.file.path}>
-                            {link.file.path}
-                        </span>
-                        <span className="happy-agent-artifact-files__meta">
-                            {artifactSizeText(link.file.size)}
-                        </span>
-                    </span>
-                    <Button
-                        aria-label={`Download ${artifactFileName(link.file.path)}`}
-                        iconOnly
-                        onClick={() => props.onFileDownload(link)}
-                        size="small"
-                        title="Download"
-                        variant="ghost"
+        <>
+            <ul
+                className="happy-agent-artifact-files"
+                data-happy-desktop-ui="happy-agent-artifact-files"
+            >
+                {props.files.map((link) => (
+                    <li
+                        className="happy-agent-artifact-files__item"
+                        key={link.file.path}
+                        onContextMenu={fileMenu.onContextMenu({
+                            save: async () => props.onFileDownload(link),
+                        })}
                     >
-                        <Ionicon name="download-outline" size={14} />
-                    </Button>
-                </li>
-            ))}
-        </ul>
+                        <span className="happy-agent-artifact-files__text">
+                            <span
+                                className="happy-agent-artifact-files__name"
+                                title={link.file.path}
+                            >
+                                {link.file.path}
+                            </span>
+                            <span className="happy-agent-artifact-files__meta">
+                                {artifactSizeText(link.file.size)}
+                            </span>
+                        </span>
+                        <Button
+                            aria-label={`Download ${artifactFileName(link.file.path)}`}
+                            iconOnly
+                            onClick={() => props.onFileDownload(link)}
+                            size="small"
+                            title="Download"
+                            variant="ghost"
+                        >
+                            <Ionicon name="download-outline" size={14} />
+                        </Button>
+                    </li>
+                ))}
+            </ul>
+            {fileMenu.menu}
+        </>
     );
 }
 

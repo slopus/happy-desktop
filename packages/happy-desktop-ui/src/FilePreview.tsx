@@ -1,12 +1,17 @@
 import { partitionComponentProps } from "./componentProps";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import type { MessageReferences } from "./messageReferences";
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
 import { CodeBlock } from "./CodeBlock";
 import { FileTreeFamilyIcon, fileTreeFamily, type FileTreeNode } from "./FileTree";
 import { FilePathLabel } from "./FilePathLabel";
-import { useFileMenu } from "./FileMenu";
+import {
+    FileHeaderActions,
+    useFileActionRunner,
+    useFileMenu,
+    type FileMenuActions,
+} from "./FileMenu";
 import { useFileRevealMenu } from "./FileRevealMenu";
 import { Icon, type IconName } from "./Icon";
 import { ImageViewer } from "./ImageViewer";
@@ -283,63 +288,30 @@ export function FilePreview(props: FilePreviewProps) {
     const name = local.path.slice(local.path.lastIndexOf("/") + 1);
     const family = local.type?.family ?? fileTreeFamily({ kind: "file", name });
     const source = local.content.type === "url" ? local.content.url : local.path;
-    // This is the outcome of pressing this control, like the Lightbox's copy
-    // and download controls, rather than the file's authoritative state.
-    const [download, setDownload] = useState<{
-        readonly source: string;
-        readonly status: "pending" | "started" | "failed";
-        readonly message?: string;
-    }>();
-    const pendingDownload = useRef<{ readonly source: string } | undefined>(undefined);
-    const downloadStatus = download?.source === source ? download.status : undefined;
-    const downloadLabel =
-        downloadStatus === "pending"
-            ? "Downloading…"
-            : downloadStatus === "started"
-              ? "Download started"
-              : downloadStatus === "failed"
-                ? `Download failed: ${download?.message ?? "Please try again."}`
-                : "Download";
-    const downloadStart = (): void => {
-        if (!local.onDownload || pendingDownload.current?.source === source) return;
-        const attempt = { source, status: "pending" as const };
-        pendingDownload.current = attempt;
-        setDownload(attempt);
-        const settle = (status: "started" | "failed", error?: unknown): void => {
-            if (pendingDownload.current !== attempt) return;
-            pendingDownload.current = undefined;
-            setDownload({
-                source,
-                status,
-                ...(status === "failed"
-                    ? { message: error instanceof Error ? error.message : "Please try again." }
-                    : {}),
-            });
-        };
-        try {
-            // Invoke inside the press: a text file can start its save at once.
-            Promise.resolve(local.onDownload()).then(
-                () => settle("started"),
-                (error: unknown) => settle("failed", error),
-            );
-        } catch (error) {
-            settle("failed", error);
-        }
-    };
     const dimensions =
         local.dimensions ?? (measured?.source === source ? measured.dimensions : undefined);
     const meta = [dimensions, local.size].filter(Boolean).join(" · ");
     const revealMenu = useFileRevealMenu(local.path);
-    // A right-click on the picture itself copies or saves it, the original
-    // bytes behind the preview rather than what the screen shows.
-    const fileMenu = useFileMenu();
+    // Every file offers the same actions in its header and from a right-click:
+    // a picture copies itself, a text file its text, and anything saves the
+    // original bytes rather than what the screen shows.
     const save = local.onDownload;
+    const content = local.content;
+    const fileActions: FileMenuActions = {
+        ...(kind === "image" && content.type === "url" && local.onImageCopy
+            ? { imageCopy: local.onImageCopy }
+            : {}),
+        ...(content.type === "text"
+            ? { textCopy: () => navigator.clipboard.writeText(content.text) }
+            : {}),
+        ...(save ? { save: async () => save() } : {}),
+    };
+    // The text of a text file keeps the browser's own menu, for its selection.
+    const fileMenu = useFileMenu();
+    const runner = useFileActionRunner(source);
     const bodyMenu =
-        kind === "image" && local.content.type === "url"
-            ? fileMenu.onContextMenu({
-                  ...(local.onImageCopy ? { imageCopy: local.onImageCopy } : {}),
-                  ...(save ? { save: async () => save() } : {}),
-              })
+        content.type === "url" || content.type === "unavailable"
+            ? fileMenu.onContextMenu(fileActions)
             : undefined;
     return (
         <section
@@ -353,7 +325,7 @@ export function FilePreview(props: FilePreviewProps) {
                 className="happy-file-preview__header"
                 data-happy-desktop-ui="file-preview-header"
                 data-path-hidden={local.pathHidden ? "" : undefined}
-                onContextMenu={revealMenu.onContextMenu}
+                onContextMenu={revealMenu.onContextMenu ?? fileMenu.onContextMenu(fileActions)}
             >
                 {revealMenu.menu}
                 {local.pathHidden ? null : (
@@ -391,35 +363,12 @@ export function FilePreview(props: FilePreviewProps) {
                             value={face}
                         />
                     ) : null}
+                    <FileHeaderActions
+                        actions={fileActions}
+                        runner={runner}
+                        testIdPrefix="file-preview"
+                    />
                     {local.actions}
-                    {local.onDownload ? (
-                        <Button
-                            aria-label={downloadLabel}
-                            data-testid="file-preview-download"
-                            icon={
-                                downloadStatus === "started"
-                                    ? "check"
-                                    : downloadStatus === "failed"
-                                      ? "alert"
-                                      : undefined
-                            }
-                            iconOnly
-                            loading={downloadStatus === "pending"}
-                            onClick={downloadStart}
-                            size="small"
-                            title={
-                                downloadStatus === "failed"
-                                    ? `${downloadLabel} Click to try again.`
-                                    : downloadLabel
-                            }
-                            variant="ghost"
-                        >
-                            <Ionicon name="download-outline" size={14} />
-                        </Button>
-                    ) : null}
-                    <span aria-live="polite" className="happy-visually-hidden">
-                        {downloadStatus === undefined ? "" : downloadLabel}
-                    </span>
                     {local.onClose ? (
                         <Button
                             aria-label={local.closeLabel ?? "Close preview"}

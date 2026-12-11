@@ -9,6 +9,13 @@ import {
 } from "react";
 import { Button } from "./Button";
 import { ContextMenu } from "./ContextMenu";
+import {
+    FileHeaderActions,
+    fileMenuItemAction,
+    fileMenuItems,
+    useFileActionRunner,
+    type FileMenuActions,
+} from "./FileMenu";
 import { ImageViewer, type ImageViewerProps } from "./ImageViewer";
 import { commandShortcut, commandShortcutMatches } from "./keyboardShortcut";
 import type { MenuItem } from "./Menu";
@@ -61,28 +68,10 @@ type LightboxSharedProps = {
     closeLabel?: string;
 };
 
-/** How long a finished copy or a failed action keeps its mark on the button. */
-const OUTCOME_MS = 1_600;
-
 const COPY_SHORTCUT = commandShortcut("c");
-
-type LightboxAction = "copy" | "download";
-
-type LightboxActionStatus = "pending" | "done" | "failed";
 
 /** The parts of the shared viewer that are the picture itself, for its menu. */
 const PICTURE_PARTS = new Set(["image-viewer-image", "image-viewer-thumbnail"]);
-
-/**
- * How each action last went, for the media it was pressed on: stepping to
- * another picture leaves a mark that belongs to the previous one.
- */
-type LightboxActionStates = {
-    readonly [action in LightboxAction]?: {
-        readonly mediaUrl: string;
-        readonly status: LightboxActionStatus;
-    };
-};
 
 export type LightboxProps = LightboxSharedProps &
     ({ imageUrl: string; videoUrl?: never } | { imageUrl?: never; videoUrl: string });
@@ -143,38 +132,20 @@ export function Lightbox(props: LightboxProps) {
             ? thumbhashDataUrl(local.imageThumbnail.thumbhash)
             : undefined) ?? local.imageThumbnail?.url;
     const mediaName = local.alt ?? local.caption ?? (local.videoUrl ? "Video" : "Image");
-    const mediaNoun = local.videoUrl ? "video" : "image";
     const mediaUrl = local.imageUrl ?? local.videoUrl;
-    const [actionStates, setActionStates] = useState<LightboxActionStates>({});
-    const outcomeTimers = useRef<{ [action in LightboxAction]?: ReturnType<typeof setTimeout> }>(
-        {},
-    );
-    const statusOf = (action: LightboxAction): LightboxActionStatus | undefined => {
-        const state = actionStates[action];
-        return state !== undefined && state.mediaUrl === mediaUrl ? state.status : undefined;
-    };
-    const copyStatus = statusOf("copy");
-    const downloadStatus = statusOf("download");
+    // Stepping to another picture leaves a mark that belongs to the previous one.
+    const runner = useFileActionRunner(mediaUrl ?? "");
     const canCopy = Boolean(local.onCopy && local.imageUrl !== undefined);
     const [menuAt, setMenuAt] = useState<{ readonly x: number; readonly y: number }>();
     // The picture's frame had focus before the menu took it; it gets it back so
     // Escape, the arrows, and Command-C keep working on the picture afterwards.
     const menuReturn = useRef<HTMLElement | null>(null);
-    const menuItems: MenuItem[] = [
-        ...(canCopy
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: "copy",
-                      label: "Copy image",
-                      shortcut: COPY_SHORTCUT.caps,
-                  },
-              ]
-            : []),
-        ...(local.onDownload && local.imageUrl !== undefined
-            ? [{ kind: "item" as const, id: "download", label: "Download image" }]
-            : []),
-    ];
+    // The header and the menu offer the same actions, in the same words.
+    const fileActions: FileMenuActions = {
+        ...(canCopy && local.onCopy ? { imageCopy: local.onCopy } : {}),
+        ...(local.onDownload ? { save: local.onDownload } : {}),
+    };
+    const menuItems: MenuItem[] = fileMenuItems(fileActions, COPY_SHORTCUT);
     const menuClose = (): void => {
         menuReturn.current?.focus();
         menuReturn.current = null;
@@ -187,33 +158,13 @@ export function Lightbox(props: LightboxProps) {
      */
     const contextMenu = (event: ReactMouseEvent<HTMLDivElement>): void => {
         if (menuItems.length === 0 || !(event.target instanceof HTMLElement)) return;
-        if (!PICTURE_PARTS.has(event.target.dataset.happyDesktopUi ?? "")) return;
+        const picture = PICTURE_PARTS.has(event.target.dataset.happyDesktopUi ?? "");
+        if (!picture && event.target.closest("video") === null) return;
         event.preventDefault();
-        menuReturn.current = event.target.closest<HTMLElement>(
-            '[data-happy-desktop-ui="image-viewer-frame"]',
-        );
+        menuReturn.current = picture
+            ? event.target.closest<HTMLElement>('[data-happy-desktop-ui="image-viewer-frame"]')
+            : null;
         setMenuAt({ x: event.clientX, y: event.clientY });
-    };
-    const run = (action: LightboxAction, work: (() => Promise<void>) | undefined): void => {
-        if (!work || mediaUrl === undefined || statusOf(action) === "pending") return;
-        clearTimeout(outcomeTimers.current[action]);
-        // A later press on another picture replaces this one's state, so a
-        // settling press only writes over the state it set itself.
-        const update = (status: LightboxActionStatus | undefined): void =>
-            setActionStates((current) =>
-                current[action]?.mediaUrl === mediaUrl
-                    ? { ...current, [action]: status && { mediaUrl, status } }
-                    : current,
-            );
-        setActionStates((current) => ({ ...current, [action]: { mediaUrl, status: "pending" } }));
-        const settle = (status: "done" | "failed"): void => {
-            update(status);
-            outcomeTimers.current[action] = setTimeout(() => update(undefined), OUTCOME_MS);
-        };
-        work().then(
-            () => settle("done"),
-            () => settle("failed"),
-        );
     };
     const hasHeader = () =>
         Boolean(
@@ -245,7 +196,7 @@ export function Lightbox(props: LightboxProps) {
         if (canCopy && commandShortcutMatches(event.nativeEvent, COPY_SHORTCUT)) {
             if (!(window.getSelection()?.isCollapsed ?? true)) return;
             event.preventDefault();
-            run("copy", local.onCopy);
+            runner.run("imageCopy", local.onCopy);
             return;
         }
         // Not the viewer's key, and not a shortcut of the window's: only a bare
@@ -333,53 +284,12 @@ export function Lightbox(props: LightboxProps) {
                                     <Ionicon name="chevron-forward-outline" size={14} />
                                 </Button>
                             ) : null}
-                            {canCopy ? (
-                                <Button
-                                    aria-label={
-                                        copyStatus === "done"
-                                            ? "Copied"
-                                            : copyStatus === "failed"
-                                              ? "Couldn't copy image"
-                                              : "Copy image"
-                                    }
-                                    data-testid="lightbox-copy"
-                                    icon={
-                                        copyStatus === "done"
-                                            ? "check"
-                                            : copyStatus === "failed"
-                                              ? "alert"
-                                              : "copy"
-                                    }
-                                    iconOnly
-                                    loading={copyStatus === "pending"}
-                                    onClick={() => run("copy", local.onCopy)}
-                                    shortcut={COPY_SHORTCUT}
-                                    size="small"
-                                    variant="ghost"
-                                />
-                            ) : null}
-                            {local.onDownload ? (
-                                <Button
-                                    aria-label={
-                                        downloadStatus === "failed"
-                                            ? `Couldn't download ${mediaNoun}`
-                                            : `Download ${mediaNoun}`
-                                    }
-                                    data-testid="lightbox-download"
-                                    iconOnly
-                                    loading={downloadStatus === "pending"}
-                                    onClick={() => run("download", local.onDownload)}
-                                    size="small"
-                                    title={`Download ${mediaNoun}`}
-                                    variant="ghost"
-                                >
-                                    {downloadStatus === "failed" ? (
-                                        <Ionicon name="alert-circle-outline" size={14} />
-                                    ) : (
-                                        <Ionicon name="download-outline" size={14} />
-                                    )}
-                                </Button>
-                            ) : null}
+                            <FileHeaderActions
+                                actions={fileActions}
+                                copyShortcut={COPY_SHORTCUT}
+                                runner={runner}
+                                testIdPrefix="lightbox"
+                            />
                             {local.actions}
                             {local.onClose ? (
                                 <Button
@@ -439,8 +349,8 @@ export function Lightbox(props: LightboxProps) {
                     onClose={menuClose}
                     onSelect={(id) => {
                         menuClose();
-                        if (id === "copy") run("copy", local.onCopy);
-                        else if (id === "download") run("download", local.onDownload);
+                        const kind = fileMenuItemAction(id);
+                        if (kind) runner.run(kind, fileActions[kind]);
                     }}
                     x={menuAt.x}
                     y={menuAt.y}

@@ -51,6 +51,8 @@ export interface VaultPreviewPaneProps {
     onVersionPinnedChange: (number: number, pinned: boolean) => void;
     onTrashRestore: (itemId: HappyAgentVaultItemId) => void;
     onDownload: (itemId: HappyAgentVaultItemId, version?: number) => Promise<void>;
+    /** Puts the picture at this address on the clipboard. Absent, pictures offer only saving. */
+    onImageCopy?: (url: string) => Promise<void>;
 }
 
 /** What FilePreview draws for a plain file's content; an artifact's never reaches it. */
@@ -168,6 +170,14 @@ function VaultPreviewContent(props: VaultPreviewPaneProps) {
         ...(entry === undefined
             ? {}
             : { onDownload: () => props.onDownload(preview.itemId, shown) }),
+        ...(content.type === "url" && props.onImageCopy
+            ? {
+                  onImageCopy: (
+                      (copy, url) => () =>
+                          copy(url)
+                  )(props.onImageCopy, content.url),
+              }
+            : {}),
     };
     if (content.type === "markdownArtifact") {
         const references: MarkdownDocumentReferences = {

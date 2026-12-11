@@ -1,6 +1,8 @@
-import { createContext, useState, type MouseEvent, type ReactNode } from "react";
+import { createContext, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ConversationAttachment, ConversationMediaItem } from "happy-desktop-state";
+import { Button } from "./Button";
 import { ContextMenu } from "./ContextMenu";
+import type { KeyboardShortcut } from "./keyboardShortcut";
 import type { MenuItem } from "./Menu";
 
 /**
@@ -86,9 +88,164 @@ export function conversationAttachmentMenu(
     };
 }
 
-const IMAGE_COPY = "image-copy";
-const TEXT_COPY = "text-copy";
-const SAVE = "save";
+/** One thing a file can be asked to do, wherever it is drawn. */
+export type FileActionKind = "imageCopy" | "textCopy" | "save";
+
+/**
+ * The words and glyph each action wears, the same in every header and every
+ * menu: a header button says what it does ("Download"), the menu row says how
+ * ("Save as…"), and both draw the same glyph.
+ */
+const FILE_ACTIONS = {
+    imageCopy: {
+        label: "Copy image",
+        menuLabel: "Copy image",
+        failed: "Couldn't copy image",
+        done: "Copied",
+        icon: "copy",
+    },
+    textCopy: {
+        label: "Copy text",
+        menuLabel: "Copy text",
+        failed: "Couldn't copy text",
+        done: "Copied",
+        icon: "copy",
+    },
+    save: {
+        label: "Download",
+        menuLabel: "Save as…",
+        failed: "Couldn't download",
+        done: "Download started",
+        icon: "download",
+    },
+} as const;
+
+/** Header and menu order: the copy a file offers, then saving it. */
+const FILE_ACTION_ORDER: readonly FileActionKind[] = ["imageCopy", "textCopy", "save"];
+
+/** The menu rows for a file's actions, in the order its header draws them. */
+export function fileMenuItems(
+    actions: FileMenuActions,
+    copyShortcut?: KeyboardShortcut,
+): MenuItem[] {
+    return FILE_ACTION_ORDER.filter((kind) => actions[kind] !== undefined).map((kind) => ({
+        kind: "item" as const,
+        id: kind,
+        label: FILE_ACTIONS[kind].menuLabel,
+        icon: FILE_ACTIONS[kind].icon,
+        ...(copyShortcut && kind !== "save" ? { shortcut: copyShortcut.caps } : {}),
+    }));
+}
+
+/** The action a menu row chosen from `fileMenuItems` names. */
+export function fileMenuItemAction(id: string): FileActionKind | undefined {
+    return FILE_ACTION_ORDER.find((kind) => kind === id);
+}
+
+type FileActionStatus = "pending" | "done" | "failed";
+
+/** How long a finished or failed action keeps its mark on the button. */
+const OUTCOME_MS = 1600;
+
+/**
+ * Runs a file's actions and remembers how the last one of each kind went, for
+ * the file named by `subject` only: a press on another file starts clean. A
+ * surface that also runs them from a key or its own menu shares one runner
+ * with its header, so every way in shows the same progress.
+ */
+export interface FileActionRunner {
+    readonly statusOf: (kind: FileActionKind) => FileActionStatus | undefined;
+    readonly run: (kind: FileActionKind, work: (() => Promise<void>) | undefined) => void;
+}
+
+export function useFileActionRunner(subject: string): FileActionRunner {
+    const [states, setStates] = useState<{
+        readonly [kind in FileActionKind]?: {
+            readonly subject: string;
+            readonly status: FileActionStatus;
+        };
+    }>({});
+    const timers = useRef<{ [kind in FileActionKind]?: ReturnType<typeof setTimeout> }>({});
+    const statusOf = (kind: FileActionKind) => {
+        const state = states[kind];
+        return state !== undefined && state.subject === subject ? state.status : undefined;
+    };
+    return {
+        statusOf,
+        run: (kind, work) => {
+            if (!work || statusOf(kind) === "pending") return;
+            clearTimeout(timers.current[kind]);
+            // A later press on another file replaces this one's state, so a
+            // settling press only writes over the state it set itself.
+            const update = (status: FileActionStatus | undefined): void =>
+                setStates((current) =>
+                    current[kind]?.subject === subject
+                        ? { ...current, [kind]: status && { subject, status } }
+                        : current,
+                );
+            setStates((current) => ({ ...current, [kind]: { subject, status: "pending" } }));
+            const settle = (status: "done" | "failed"): void => {
+                update(status);
+                timers.current[kind] = setTimeout(() => update(undefined), OUTCOME_MS);
+            };
+            work().then(
+                () => settle("done"),
+                () => settle("failed"),
+            );
+        },
+    };
+}
+
+export interface FileHeaderActionsProps {
+    readonly actions: FileMenuActions;
+    /** Runs the actions; supply the surface's own when a key or menu also runs them. */
+    readonly runner: FileActionRunner;
+    /** The key that copies, shown on the copy button's tooltip. */
+    readonly copyShortcut?: KeyboardShortcut;
+    /** Prefix for the buttons' test ids: `<prefix>-copy`, `<prefix>-download`. */
+    readonly testIdPrefix?: string;
+}
+
+/**
+ * The copy and download buttons every file viewer carries in its header, in
+ * one order with one look: Copy image for a picture or Copy text for a text
+ * file, then Download. Each shows its progress, a check once done, and an
+ * alert when it failed, which a second press retries.
+ */
+export function FileHeaderActions(props: FileHeaderActionsProps) {
+    const copyKind: FileActionKind | undefined = props.actions.imageCopy
+        ? "imageCopy"
+        : props.actions.textCopy
+          ? "textCopy"
+          : undefined;
+    const button = (kind: FileActionKind, testId: string, shortcut?: KeyboardShortcut) => {
+        const words = FILE_ACTIONS[kind];
+        const status = props.runner.statusOf(kind);
+        const label =
+            status === "done" ? words.done : status === "failed" ? words.failed : words.label;
+        return (
+            <Button
+                aria-label={label}
+                data-testid={props.testIdPrefix ? `${props.testIdPrefix}-${testId}` : undefined}
+                icon={status === "done" ? "check" : status === "failed" ? "alert" : words.icon}
+                iconOnly
+                key={kind}
+                loading={status === "pending"}
+                onClick={() => props.runner.run(kind, props.actions[kind])}
+                {...(shortcut ? { shortcut } : {})}
+                size="small"
+                title={status === "failed" ? `${label}. Click to try again.` : label}
+                variant="ghost"
+            />
+        );
+    };
+    return (
+        <>
+            {copyKind ? button(copyKind, "copy", props.copyShortcut) : null}
+            {props.actions.save ? button("save", "download") : null}
+        </>
+    );
+}
 
 /**
  * One context menu shared by every file a surface draws: the surface asks for
@@ -106,27 +263,9 @@ export function useFileMenu(): {
         readonly y: number;
         readonly actions: FileMenuActions;
     }>();
-    const items = (actions: FileMenuActions): MenuItem[] => [
-        ...(actions.imageCopy
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: IMAGE_COPY,
-                      label: "Copy image",
-                      icon: "image" as const,
-                  },
-              ]
-            : []),
-        ...(actions.textCopy
-            ? [{ kind: "item" as const, id: TEXT_COPY, label: "Copy text", icon: "copy" as const }]
-            : []),
-        ...(actions.save
-            ? [{ kind: "item" as const, id: SAVE, label: "Save as…", icon: "arrow-down" as const }]
-            : []),
-    ];
     return {
         onContextMenu: (actions) =>
-            actions === undefined || items(actions).length === 0
+            actions === undefined || fileMenuItems(actions).length === 0
                 ? undefined
                 : (event) => {
                       event.preventDefault();
@@ -142,21 +281,14 @@ export function useFileMenu(): {
             open === undefined ? null : (
                 <ContextMenu
                     data-testid="file-menu"
-                    items={items(open.actions)}
+                    items={fileMenuItems(open.actions)}
                     onClose={() => setOpen(undefined)}
                     onSelect={(id) => {
                         setOpen(undefined);
                         // The clipboard write starts inside the choice that
                         // asked for it, so it keeps the press's permission.
-                        const work =
-                            id === IMAGE_COPY
-                                ? open.actions.imageCopy
-                                : id === TEXT_COPY
-                                  ? open.actions.textCopy
-                                  : id === SAVE
-                                    ? open.actions.save
-                                    : undefined;
-                        void work?.().catch(() => undefined);
+                        const kind = fileMenuItemAction(id);
+                        void (kind ? open.actions[kind] : undefined)?.().catch(() => undefined);
                     }}
                     x={open.x}
                     y={open.y}

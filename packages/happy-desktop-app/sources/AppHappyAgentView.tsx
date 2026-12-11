@@ -8016,6 +8016,7 @@ function HappyAgentVaultSurface(props: {
                 if (download === undefined) throw new Error("This can no longer be saved.");
                 await fileDownload(download.fileName, { type: "url", url: download.url });
             }}
+            onImageCopy={imageCopy}
             onItemImageCopy={(itemId) => {
                 const download = store.downloadOf(itemId);
                 if (download === undefined)
