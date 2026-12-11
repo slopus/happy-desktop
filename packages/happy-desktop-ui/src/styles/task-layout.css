@@ -13,6 +13,9 @@
        inset and one 28px button, and 30px more for each further one. */
     --happy-task-layout-toggle-inset: 6px;
     --happy-task-layout-controls: 34px;
+    /* Where the divider's 2px line is centred, from main's trailing edge: a
+       snap point's tick stands there, on the line itself. */
+    --happy-task-layout-line-centre: 1px;
     /* Positioning context for the snap guides laid over both panes. */
     position: relative;
     display: flex;
@@ -68,8 +71,9 @@
 }
 
 /*
- * As AppShell's own resize lines: 2px in the selected tone under the pointer,
- * in the accent while held. One 2px box laid over the hairline and the pixel
+ * As AppShell's own resize lines: 2px in the selected tone under the pointer
+ * and while held, in the accent only while the held divider stands on a snap
+ * point. One 2px box laid over the hairline and the pixel
  * after it, never the hairline with a shadow beside it: the browser snaps a
  * box to device pixels but not a shadow, so at a fractional device scale
  * (1.5×, or a zoomed window) the two halves met between pixels and the line
@@ -89,13 +93,18 @@
     background: var(--surface-selected);
 }
 
-/* Held, the line is the accent box alone: no grey hairline under it to show
-   through wherever its edge meets a pixel only in part. */
+/* Held, the line is the 2px box alone: no hairline under it to show through
+   wherever its edge meets a pixel only in part. */
 .happy-task-layout[data-dragging] > .happy-task-layout__divider {
     background: transparent;
 }
 
 .happy-task-layout[data-dragging] > .happy-task-layout__divider::before {
+    background: var(--surface-selected);
+}
+
+/* Taken to a snap point, and only for as long as it stands there. */
+.happy-task-layout[data-dragging] > .happy-task-layout__divider[data-snapped]::before {
     background: var(--radio-active);
 }
 
@@ -136,7 +145,9 @@
 
 /*
  * The snap points, marked along the layout's top edge for as long as the
- * divider is held: each ratio over a short tick at main's share of the width.
+ * divider is held: each ratio over a short tick where the divider's line
+ * stands at main's share of the width. Only the line says which one it is on;
+ * the marks themselves never light up.
  * An overlay placed by percentage across panes it is no part of. It stands
  * over the divider, so the held line slides under a pill and never across it,
  * and over the pills of main's controls and corner toggle in the header, which
@@ -160,6 +171,8 @@
     gap: 4px;
     align-items: center;
     width: 0;
+    /* From main's trailing edge on to the centre of the divider's line. */
+    margin-left: var(--happy-task-layout-line-centre);
 }
 
 .happy-task-layout__guide-label {
@@ -182,16 +195,12 @@
     line-height: 1;
 }
 
+/* As wide as the divider's line, so the one runs on from the other. */
 .happy-task-layout__guide-tick {
     flex: none;
-    width: 1px;
+    width: 2px;
     height: 8px;
     background: var(--text-secondary);
-}
-
-.happy-task-layout__guide[data-active] > .happy-task-layout__guide-label {
-    box-shadow: 0 0 0 2px var(--radio-active);
-    color: var(--text);
 }
 
 /* The divider itself runs on from the snap point it was taken to. */

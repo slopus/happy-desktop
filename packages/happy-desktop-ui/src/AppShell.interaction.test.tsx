@@ -161,16 +161,24 @@ it("resizes the sidebar by pointer drag and clamps to its min/max bounds", async
     const line = () => view.$('[data-happy-desktop-ui="app-shell-resize-line"]');
     expect(sidebar().bounds().width).toBe(288);
     // The sidebar sits on the dark ground with no fill, and its resize line
-    // shows only under the pointer.
+    // shows only under the pointer, in the gap 3px clear of the card's edge
+    // and short of its rounded corners, while the lane stays on that edge.
     expect(sidebar().computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
     expect(view.$('[data-testid="shell"]').computedStyle("background-color")).toBe(
         "rgb(26, 26, 26)",
     );
-    expect(line().computedStyles(["background-color", "width"])).toEqual({
+    expect(line().computedStyles(["background-color", "width", "pointer-events"])).toEqual({
         "background-color": "rgba(0, 0, 0, 0)",
-        width: "1px",
+        width: "2px",
+        "pointer-events": "none",
     });
-    expect(sidebar().bounds().x + sidebar().bounds().width).toBe(line().bounds().x);
+    const sidebarEdge = sidebar().bounds().x + sidebar().bounds().width;
+    expect(line().bounds().x + line().bounds().width).toBe(sidebarEdge - 3);
+    expect(handle().bounds().x).toBe(sidebarEdge - 4);
+    expect(handle().bounds().width).toBe(8);
+    const card = view.$('[data-happy-desktop-ui="app-shell-workspace"]').bounds();
+    expect(line().bounds().y).toBe(card.y + 10);
+    expect(line().bounds().y + line().bounds().height).toBe(card.y + card.height - 10);
 
     await drag(handle(), 60);
     await view.ready();

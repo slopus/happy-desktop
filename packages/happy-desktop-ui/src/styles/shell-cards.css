@@ -64,9 +64,33 @@
     display: none;
 }
 
-/* The sidebar's resize lane stays; its line shows only under the pointer. */
+/*
+ * The sidebar's resize lane stays where it is, over the sidebar's scrollbar
+ * and the card's edge alike; only its line moves. It is drawn as the panes'
+ * divider draws its own: 2px, shown only under the pointer, standing in the
+ * gap clear of the card beside it rather than on the card's edge, and running
+ * the card's height short of its rounded corners. The lane reaches from under
+ * the band to the window's bottom, the card from the gap to the gap, so the
+ * line's ends are measured from the card's. It takes no pointer, so the part
+ * of it outside the lane never widens what grabs.
+ */
 .happy-desktop-app-shell__resize-line {
+    top: calc(var(--happy-shell-card-gap) + var(--happy-shell-card-radius));
+    bottom: calc(var(--happy-shell-card-gap) + var(--happy-shell-card-radius));
+    /* The lane is centred on the card's edge, 4px either side of it. */
+    left: calc(4px - var(--happy-shell-card-gap) / 2 - 1px);
+    width: 2px;
     background: transparent;
+    pointer-events: none;
+}
+
+.happy-desktop-app-shell__sidebar[data-travel]
+    > .happy-desktop-app-shell__resize-handle
+    > .happy-desktop-app-shell__resize-line {
+    top: calc(
+        var(--happy-shell-card-gap) + var(--happy-shell-card-radius) -
+            var(--happy-integrated-band-height) - var(--happy-window-controls-top)
+    );
 }
 
 /* The workspace holds its cards off the window's edges by the gap. */
@@ -161,13 +185,20 @@
 
 /* Between panes, the gap is the divider: the same 8px, with no line in it.
    Its resize lane and the 2px line under the pointer are unchanged, centred
-   in the gap. */
+   in the gap, and the line runs the cards' height short of their rounded
+   corners. */
 .happy-task-layout__divider {
     width: var(--happy-shell-card-gap);
     background: transparent;
 }
 
+.happy-task-layout {
+    --happy-task-layout-line-centre: calc(var(--happy-shell-card-gap) / 2);
+}
+
 .happy-task-layout__divider::before {
+    top: var(--happy-shell-card-radius);
+    bottom: var(--happy-shell-card-radius);
     left: calc((var(--happy-shell-card-gap) - 2px) / 2);
 }
 
