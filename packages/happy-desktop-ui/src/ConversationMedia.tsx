@@ -1,4 +1,12 @@
-import { Fragment, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import {
+    Fragment,
+    useContext,
+    useRef,
+    useState,
+    useSyncExternalStore,
+    type CSSProperties,
+    type MouseEvent,
+} from "react";
 import type { ConversationMediaItem, ConversationMediaLayout } from "happy-desktop-state";
 import { artifactSizeText } from "./pages/artifacts/artifactPresentation";
 import { conversationMediaPlan, mediaFlowPointSize } from "./mediaLayout";
@@ -12,6 +20,7 @@ import {
     mediaVideoFramesVersion,
 } from "./mediaVideoFrames";
 import { FileTreeFamilyIcon, fileTreeFamily } from "./FileTree";
+import { ConversationFileActionsContext, conversationMediaMenu, useFileMenu } from "./FileMenu";
 import { Icon } from "./Icon";
 import { ResultCard } from "./ResultCard";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
@@ -47,6 +56,8 @@ export type MediaImageTileProps = {
     pointSize?: { readonly width: number; readonly height: number };
     /** Opens the picture full size. Absent leaves the tile a picture, not a fake button. */
     onOpen?: () => void;
+    /** Asks for the picture's own context menu, such as Copy image. */
+    onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
     /**
      * Draws only the picture's first frame, for one that may be animated
      * where it must hold still: a small thumbnail, or a reader who asked for
@@ -152,6 +163,7 @@ export function MediaImageTile(props: MediaImageTileProps) {
         "data-state": state,
         "data-still": props.still ? "" : undefined,
         "data-testid": props["data-testid"],
+        onContextMenu: props.onContextMenu,
         style:
             props.width === undefined || props.height === undefined
                 ? props.style
@@ -249,6 +261,12 @@ export function ConversationMedia(props: ConversationMediaProps) {
     );
     const items = mediaItemsFramed(props.items, unframed ? framesAt : undefined);
     const open = props.onItemOpen;
+    // Every file the call presented can be saved, and a picture copied, from
+    // its own right-click, with the bytes the server keeps rather than a still.
+    const fileActions = useContext(ConversationFileActionsContext);
+    const fileMenu = useFileMenu();
+    const menuOf = (index: number) =>
+        fileMenu.onContextMenu(conversationMediaMenu(fileActions, items[index]!));
     const className = ["happy-conversation-media", props.className].filter(Boolean).join(" ");
     const image = (tile: {
         index: number;
@@ -271,6 +289,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                 {...(pointSize ? { pointSize } : {})}
                 {...(placeholderUrl ? { placeholderUrl } : {})}
                 {...(open ? { onOpen: () => open(index) } : {})}
+                onContextMenu={menuOf(index)}
                 style={tile.style}
                 url={item.url}
             />
@@ -291,6 +310,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                 name={tile.name ?? item.name}
                 {...(posterUrl ? { posterUrl } : {})}
                 {...(open ? { onOpen: () => open(index) } : {})}
+                onContextMenu={menuOf(index)}
                 style={tile.style}
                 url={item.url}
             />
@@ -308,6 +328,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                     </span>
                 }
                 {...(open ? { onOpen: () => open(index) } : {})}
+                onContextMenu={menuOf(index)}
                 title={item.name}
             />
         );
@@ -350,6 +371,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                     }}
                     root={layout.root}
                 />
+                {fileMenu.menu}
             </div>
         );
     const indexed = items.map((item, index) => ({ item, index }));
@@ -385,6 +407,7 @@ export function ConversationMedia(props: ConversationMediaProps) {
                     <Fragment key={index}>{card(index)}</Fragment>
                 ),
             )}
+            {fileMenu.menu}
         </div>
     );
 }

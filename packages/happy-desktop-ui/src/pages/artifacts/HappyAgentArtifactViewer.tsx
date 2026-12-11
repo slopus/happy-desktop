@@ -35,6 +35,7 @@ import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
 import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
 import { ImageViewer } from "../../ImageViewer";
+import { useFileMenu, type FileMenuActions } from "../../FileMenu";
 import { LinkCopyContext } from "../../LinkContextMenu";
 import { Lightbox } from "../../Lightbox";
 import { MarkdownDiff } from "../../MarkdownDiff";
@@ -84,6 +85,8 @@ export interface HappyAgentArtifactViewerProps {
      * page here to navigate to.
      */
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
+    /** Puts one of the version's pictures on the clipboard. Absent, pictures offer only saving. */
+    onFileImageCopy?: (link: HappyAgentArtifactFileLink) => Promise<void>;
     /**
      * Leaves the viewer for wherever it was opened from. Absent where there is
      * nowhere to go back to, such as a tab, which its own close button ends.
@@ -499,6 +502,9 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     files={viewer.files}
                                     key={viewer.version?.number ?? 0}
                                     onFileDownload={props.onFileDownload}
+                                    {...(props.onFileImageCopy
+                                        ? { onFileImageCopy: props.onFileImageCopy }
+                                        : {})}
                                     {...(fullScreen ? { escapePressed: fullScreenExit } : {})}
                                     {...(app ? { closeRequested: appClose } : {})}
                                     {...(props.renderPage ? { renderPage: props.renderPage } : {})}
@@ -928,6 +934,7 @@ function ArtifactContent(props: {
     entities?: MessageReferences;
     files: readonly HappyAgentArtifactFileLink[];
     onFileDownload: (link: HappyAgentArtifactFileLink) => void;
+    onFileImageCopy?: (link: HappyAgentArtifactFileLink) => Promise<void>;
     onFileLinkOpen?: FileLinkOpenHandler;
     /** Escape was pressed inside a running page; heard only while it is full screen. */
     escapePressed?: () => void;
@@ -1056,9 +1063,9 @@ function ArtifactContent(props: {
                 />
             );
         case "image":
-            return <ArtifactPicture image={content.image} />;
+            return <ArtifactPicture image={content.image} save={pictureSave(props)} />;
         case "image_series":
-            return <ArtifactGallery images={content.images} />;
+            return <ArtifactGallery images={content.images} save={pictureSave(props)} />;
         case "video":
             return (
                 <VideoViewer
@@ -1134,9 +1141,13 @@ function ArtifactContent(props: {
  * left to pan; both wrap at either end. A click on the large picture opens the
  * run full screen at it, and stepping there moves the run here too.
  */
-function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] }) {
+function ArtifactGallery(props: {
+    images: readonly HappyAgentArtifactFileLink[];
+    save: ArtifactPictureSave;
+}) {
     const [selected, setSelected] = useState(0);
     const [fullScreen, setFullScreen] = useState(false);
+    const fileMenu = useFileMenu();
     const root = useRef<HTMLDivElement | null>(null);
     const count = props.images.length;
     const index = Math.min(selected, count - 1);
@@ -1217,9 +1228,11 @@ function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] 
                     }}
                     content={{ type: "url", url: shown.url }}
                     name={artifactFileName(shown.file.path)}
+                    onContextMenu={fileMenu.onContextMenu(pictureMenu(props.save, shown))}
                     onPictureClick={() => setFullScreen(true)}
                     tone="immersive"
                 />
+                {fileMenu.menu}
             </div>
             <ScrollArea
                 axes="horizontal"
@@ -1258,6 +1271,7 @@ function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] 
                 <ArtifactPicturesFullScreen
                     images={props.images}
                     index={index}
+                    save={props.save}
                     onClose={() => setFullScreen(false)}
                     onIndexChange={(next) => select(next)}
                 />
@@ -1267,20 +1281,24 @@ function ArtifactGallery(props: { images: readonly HappyAgentArtifactFileLink[] 
 }
 
 /** An image artifact's one picture, which opens full screen on a click. */
-function ArtifactPicture(props: { image: HappyAgentArtifactFileLink }) {
+function ArtifactPicture(props: { image: HappyAgentArtifactFileLink; save: ArtifactPictureSave }) {
     const [fullScreen, setFullScreen] = useState(false);
+    const fileMenu = useFileMenu();
     return (
         <>
             <ImageViewer
                 content={{ type: "url", url: props.image.url }}
                 name={artifactFileName(props.image.file.path)}
+                onContextMenu={fileMenu.onContextMenu(pictureMenu(props.save, props.image))}
                 onPictureClick={() => setFullScreen(true)}
                 tone="immersive"
             />
+            {fileMenu.menu}
             {fullScreen ? (
                 <ArtifactPicturesFullScreen
                     images={[props.image]}
                     index={0}
+                    save={props.save}
                     onClose={() => setFullScreen(false)}
                     onIndexChange={() => undefined}
                 />
@@ -1289,10 +1307,36 @@ function ArtifactPicture(props: { image: HappyAgentArtifactFileLink }) {
     );
 }
 
+/** How the viewer's pictures are saved and copied, from what its host supplied. */
+interface ArtifactPictureSave {
+    readonly download: (link: HappyAgentArtifactFileLink) => void;
+    readonly imageCopy?: (link: HappyAgentArtifactFileLink) => Promise<void>;
+}
+
+function pictureSave(props: {
+    onFileDownload: (link: HappyAgentArtifactFileLink) => void;
+    onFileImageCopy?: (link: HappyAgentArtifactFileLink) => Promise<void>;
+}): ArtifactPictureSave {
+    return {
+        download: props.onFileDownload,
+        ...(props.onFileImageCopy ? { imageCopy: props.onFileImageCopy } : {}),
+    };
+}
+
+/** A right-click on one of the viewer's pictures: copy it, or save the original. */
+function pictureMenu(save: ArtifactPictureSave, link: HappyAgentArtifactFileLink): FileMenuActions {
+    const copy = save.imageCopy;
+    return {
+        ...(copy ? { imageCopy: () => copy(link) } : {}),
+        save: async () => save.download(link),
+    };
+}
+
 /** An artifact's pictures over the whole window, the way a picture in the chat opens. */
 function ArtifactPicturesFullScreen(props: {
     images: readonly HappyAgentArtifactFileLink[];
     index: number;
+    save: ArtifactPictureSave;
     onIndexChange: (index: number) => void;
     onClose: () => void;
 }) {
@@ -1313,6 +1357,15 @@ function ArtifactPicturesFullScreen(props: {
                 caption={name}
                 imageUrl={shown.url}
                 onClose={props.onClose}
+                {...(props.save.imageCopy
+                    ? {
+                          onCopy: (
+                              (copy) => () =>
+                                  copy(shown)
+                          )(props.save.imageCopy),
+                      }
+                    : {})}
+                onDownload={async () => props.save.download(shown)}
                 {...(count > 1
                     ? {
                           onNext: () => step(1),

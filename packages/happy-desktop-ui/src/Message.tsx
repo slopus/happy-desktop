@@ -17,6 +17,7 @@ import {
     type CSSProperties,
     type HTMLAttributes,
     type Key,
+    type MouseEvent as ReactMouseEvent,
     type ReactNode,
 } from "react";
 import { flushSync } from "react-dom";
@@ -106,6 +107,8 @@ export function MessageMediaItem(props: {
     image: MessageImage;
     style: CSSProperties;
     onOpen?: (id: string) => void;
+    /** Asks for this picture's own context menu, such as Copy image. */
+    onContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
     /** The message's time, as a pill over this picture's lower end. */
     time?: string;
 }) {
@@ -147,6 +150,7 @@ export function MessageMediaItem(props: {
         "data-fixed": "",
         "data-media-id": props.image.id,
         "data-happy-desktop-ui": "message-media-item",
+        onContextMenu: props.onContextMenu,
         style:
             props.image.url && props.image.placeholderUrl
                 ? { ...props.style, backgroundImage: `url(${props.image.placeholderUrl})` }
@@ -306,6 +310,11 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     images?: MessageImage[];
     /** Opens an image (by id) — wire to a web-modal lightbox, never a new tab. */
     onImageOpen?: (id: string) => void;
+    /**
+     * The context menu handler for one image (by id), or `undefined` where the
+     * image has no menu of its own and the message's menu applies.
+     */
+    imageContextMenu?: (id: string) => ((event: ReactMouseEvent<HTMLElement>) => void) | undefined;
     /**
      * Draws a layout the reply placed among its text, by the key its
      * placeholder block names. Absent, placeholders draw nothing.
@@ -500,6 +509,7 @@ export function Message(props: MessageProps) {
         "imageMark",
         "images",
         "onImageOpen",
+        "imageContextMenu",
         "layoutRender",
         "onFileOpen",
         "onFileLinkOpen",
@@ -999,6 +1009,7 @@ export function Message(props: MessageProps) {
                             <MessageMediaItem
                                 image={shownImages[position]!}
                                 key={shownImages[position]!.id}
+                                onContextMenu={local.imageContextMenu?.(shownImages[position]!.id)}
                                 onOpen={local.onImageOpen}
                                 style={style}
                                 /* Among people a message of only pictures has

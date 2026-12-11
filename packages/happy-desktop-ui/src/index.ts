@@ -488,6 +488,12 @@ export {
     type FileReveal,
     type LinkContextMenuProps,
 } from "./LinkContextMenu";
+export {
+    ConversationFileActionsContext,
+    useFileMenu,
+    type ConversationFileActions,
+    type FileMenuActions,
+} from "./FileMenu";
 export { ContextMeter, type ContextMeterProps } from "./ContextMeter";
 export {
     fileTreeBuild,

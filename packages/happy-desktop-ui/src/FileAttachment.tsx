@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties } from "react";
+import { type CSSProperties, type MouseEvent } from "react";
 import { Icon, type IconName } from "./Icon";
 export type FileAttachmentKind = "file" | "photo" | "video" | "gif" | "audio" | "archive";
 export type FileAttachmentVariant = "compact" | "chat";
@@ -22,6 +22,8 @@ export type FileAttachmentProps = {
     variant?: FileAttachmentVariant;
     /** Click handler — renders a real button (download/open); never a new tab. */
     onOpen?: () => void;
+    /** Asks for the file's own context menu, such as Save as…. */
+    onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
     "aria-label"?: string;
 };
 const kindIcons: Record<FileAttachmentKind, IconName> = {
@@ -50,6 +52,7 @@ export function FileAttachment(props: FileAttachmentProps) {
         "kind",
         "variant",
         "onOpen",
+        "onContextMenu",
         "aria-label",
     ]);
     const kind = () => local.kind ?? "file";
@@ -157,6 +160,7 @@ export function FileAttachment(props: FileAttachmentProps) {
                 data-variant={variant()}
                 data-testid={local["data-testid"]}
                 onClick={() => onOpen()}
+                onContextMenu={local.onContextMenu}
                 style={local.style}
                 type="button"
             >
@@ -171,6 +175,7 @@ export function FileAttachment(props: FileAttachmentProps) {
             data-happy-desktop-ui="file-attachment"
             data-variant={variant()}
             data-testid={local["data-testid"]}
+            onContextMenu={local.onContextMenu}
             style={local.style}
         >
             {inner()}

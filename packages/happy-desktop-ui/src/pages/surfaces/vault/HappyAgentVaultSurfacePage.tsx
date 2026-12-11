@@ -13,6 +13,7 @@ import { Banner } from "../../../Banner";
 import { Button } from "../../../Button";
 import { ContextMenu } from "../../../ContextMenu";
 import { EmptyState } from "../../../EmptyState";
+import { fileMenuTextual } from "../../../FileMenu";
 import type { HtmlPreviewRenderer } from "../../../htmlPreview";
 import { Icon } from "../../../Icon";
 import type { LocalTimeZone } from "../../../localTime";
@@ -56,6 +57,10 @@ export interface HappyAgentVaultSurfacePageProps {
     thumbnailOf?: (entry: HappyAgentVaultItem) => string | undefined;
     /** Saves an entry, a folder or an artifact as a zip; `version` defaults to the newest. */
     onItemDownload: (itemId: HappyAgentVaultItemId, version?: number) => Promise<void>;
+    /** Puts a picture's newest version on the clipboard. Absent, no picture offers it. */
+    onItemImageCopy?: (itemId: HappyAgentVaultItemId) => Promise<void>;
+    /** Puts a text file's newest version on the clipboard as text. */
+    onItemTextCopy?: (itemId: HappyAgentVaultItemId) => Promise<void>;
     onFolderOpen: (folderId: HappyAgentVaultItemId | null) => void;
     onTrashShow: () => void;
     onItemSelect: (itemId: HappyAgentVaultItemId | undefined) => void;
@@ -213,6 +218,30 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                   { kind: "item", id: "rename", label: "Rename…", icon: "edit" },
                   { kind: "item", id: "move", label: "Move to…", icon: "arrow-right" },
                   { kind: "item", id: "download", label: "Download", icon: "arrow-down" },
+                  ...(entry.kind === "file" &&
+                  props.onItemImageCopy &&
+                  entry.mediaType.startsWith("image/")
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "image-copy",
+                                label: "Copy image",
+                                icon: "image" as const,
+                            },
+                        ]
+                      : []),
+                  ...(entry.kind === "file" &&
+                  props.onItemTextCopy &&
+                  fileMenuTextual(entry.mediaType)
+                      ? [
+                            {
+                                kind: "item" as const,
+                                id: "text-copy",
+                                label: "Copy text",
+                                icon: "copy" as const,
+                            },
+                        ]
+                      : []),
                   ...(entry.kind === "folder" && vault.folderRoles
                       ? [
                             {
@@ -265,6 +294,12 @@ export function HappyAgentVaultSurfacePage(props: HappyAgentVaultSurfacePageProp
                 return;
             case "download":
                 download(entry.id);
+                return;
+            case "image-copy":
+                void props.onItemImageCopy?.(entry.id).catch(() => undefined);
+                return;
+            case "text-copy":
+                void props.onItemTextCopy?.(entry.id).catch(() => undefined);
                 return;
             case "role":
                 if (entry.kind === "folder")

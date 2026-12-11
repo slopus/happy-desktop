@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import { CodeBlock } from "./CodeBlock";
 import { FileTreeFamilyIcon, fileTreeFamily, type FileTreeNode } from "./FileTree";
 import { FilePathLabel } from "./FilePathLabel";
+import { useFileMenu } from "./FileMenu";
 import { useFileRevealMenu } from "./FileRevealMenu";
 import { Icon, type IconName } from "./Icon";
 import { ImageViewer } from "./ImageViewer";
@@ -86,6 +87,11 @@ export type FilePreviewProps = {
      * browser has been asked to save, not that its save has finished.
      */
     onDownload?: () => void | Promise<void>;
+    /**
+     * Puts this picture on the clipboard. Given for an image, a right-click on
+     * the picture offers it beside Save as….
+     */
+    onImageCopy?: () => Promise<void>;
     /**
      * Opens a file a rendered Markdown document links to. Absent leaves those
      * links inert, which is the honest answer on a surface with no workspace
@@ -255,6 +261,7 @@ export function FilePreview(props: FilePreviewProps) {
         "dimensions",
         "actions",
         "onDownload",
+        "onImageCopy",
         "onFileOpen",
         "onFileLinkOpen",
         "entities",
@@ -323,6 +330,17 @@ export function FilePreview(props: FilePreviewProps) {
         local.dimensions ?? (measured?.source === source ? measured.dimensions : undefined);
     const meta = [dimensions, local.size].filter(Boolean).join(" · ");
     const revealMenu = useFileRevealMenu(local.path);
+    // A right-click on the picture itself copies or saves it, the original
+    // bytes behind the preview rather than what the screen shows.
+    const fileMenu = useFileMenu();
+    const save = local.onDownload;
+    const bodyMenu =
+        kind === "image" && local.content.type === "url"
+            ? fileMenu.onContextMenu({
+                  ...(local.onImageCopy ? { imageCopy: local.onImageCopy } : {}),
+                  ...(save ? { save: async () => save() } : {}),
+              })
+            : undefined;
     return (
         <section
             className={["happy-file-preview", local.className].filter(Boolean).join(" ")}
@@ -414,7 +432,12 @@ export function FilePreview(props: FilePreviewProps) {
                     ) : null}
                 </span>
             </header>
-            <div className="happy-file-preview__body" data-happy-desktop-ui="file-preview-body">
+            <div
+                className="happy-file-preview__body"
+                data-happy-desktop-ui="file-preview-body"
+                onContextMenu={bodyMenu}
+            >
+                {fileMenu.menu}
                 <FilePreviewBody
                     content={local.content}
                     cacheKey={local.cacheKey}

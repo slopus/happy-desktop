@@ -359,6 +359,8 @@ import {
     type PaneHeaderChrome,
     type ConversationDockProps,
     type ConversationSwitchTarget,
+    type ConversationFileActions,
+    ConversationFileActionsContext,
     ConversationView,
     DeferredPane,
     EmptyState,
@@ -534,6 +536,7 @@ import {
 import { changedFileRenderedDiffOffered } from "./changedFileRenderedDiff";
 import { fileDownload } from "./fileDownload";
 import { imageCopy } from "./imageCopy";
+import { textCopy } from "./textCopy";
 import { reactFrameInputUpdate, reactFrameSubscribe } from "./reactFrameSubscribe";
 import { useDisposableLease } from "./useDisposableLease";
 import {
@@ -7518,6 +7521,7 @@ function HappyAgentArtifactViewerSurface(props: {
                     () => undefined,
                 );
             }}
+            onFileImageCopy={(link) => imageCopy(link.url)}
             memoryAccess={{
                 onAllow: store.memoryAccessAllow,
                 onDecline: store.memoryAccessDecline,
@@ -8012,6 +8016,18 @@ function HappyAgentVaultSurface(props: {
                 if (download === undefined) throw new Error("This can no longer be saved.");
                 await fileDownload(download.fileName, { type: "url", url: download.url });
             }}
+            onItemImageCopy={(itemId) => {
+                const download = store.downloadOf(itemId);
+                if (download === undefined)
+                    return Promise.reject(new Error("This can no longer be copied."));
+                return imageCopy(download.url);
+            }}
+            onItemTextCopy={(itemId) => {
+                const download = store.downloadOf(itemId);
+                if (download === undefined)
+                    return Promise.reject(new Error("This can no longer be copied."));
+                return textCopy(download.url);
+            }}
             onItemMove={store.itemMove}
             onItemOpen={store.itemOpen}
             onItemRename={store.itemRename}
@@ -8264,6 +8280,7 @@ function HappyAgentArtifactPanelViewerSurface(props: {
                     () => undefined,
                 );
             }}
+            onFileImageCopy={(link) => imageCopy(link.url)}
             memoryAccess={{
                 onAllow: store.memoryAccessAllow,
                 onDecline: store.memoryAccessDecline,
@@ -8547,6 +8564,7 @@ function HappyAgentArtifactTabSurface(props: {
                     () => undefined,
                 );
             }}
+            onFileImageCopy={(link) => imageCopy(link.url)}
             memoryAccess={{
                 onAllow: store.memoryAccessAllow,
                 onDecline: store.memoryAccessDecline,
@@ -12693,6 +12711,7 @@ function HappyAgentFilePreview(props: {
             // A file with no viewer is still a file, and saving it is often the
             // only thing left to do with it.
             onDownload={() => fileDownload(props.path, { type: "url", url: value.url })}
+            onImageCopy={() => imageCopy(value.url)}
             path={props.path}
             size={fileSizeFormat(value.size)}
         />
@@ -13645,6 +13664,28 @@ function conversationAttachmentOpen(
 }
 
 /**
+ * What a right-click on a file in the transcript reaches: the whole file a
+ * tool call presented, or a message's attachment from the address the server
+ * gave it, else through the reader's sign-in, as opening it would.
+ */
+function conversationFileActions(workspace: HappyAgentWorkspaceStore): ConversationFileActions {
+    return {
+        imageCopy,
+        textCopy,
+        mediaSave: (item) => fileDownload(item.name, { type: "url", url: item.url }),
+        attachmentSave: async (attachment) => {
+            if (attachment.openUrl) {
+                await fileDownload(attachment.name, { type: "url", url: attachment.openUrl });
+                return;
+            }
+            const blob = workspace.attachmentDownload(attachment.source, attachment.name);
+            if (blob === undefined) throw new Error("This file can't be saved right now.");
+            await fileDownload(attachment.name, { type: "blob", blob: await blob });
+        },
+    };
+}
+
+/**
  * Opens one file a tool call presented. A picture or a recording opens full
  * size over the conversation, stepping through every one it shows; a document
  * or any other file opens in the preview beside it.
@@ -13966,280 +14007,293 @@ function HappyAgentConversationSurface(props: {
         pageOpen: (url) => workspace.panel.browserAdd(url),
     });
     return (
-        <ConversationView
-            {...linkPreviews}
-            references={references}
-            genUi={conversationGenUiHostCreate({
-                workspace,
-                conversationId: conversation.conversationId,
-                writable:
-                    !props.readOnly &&
-                    props.writeRefusal === undefined &&
-                    props.restarting !== true,
-                online: props.happyAgentOnline,
-                linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
-                ...(genUiMachine.happyLinkOpen
-                    ? { happyLinkOpen: genUiMachine.happyLinkOpen }
-                    : {}),
-                ...(genUiMachine.settingsLinks
-                    ? { settingsLinks: genUiMachine.settingsLinks }
-                    : {}),
-                ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
-                ...("plugins" in genUiMachine && genUiMachine.plugins
-                    ? { plugins: genUiMachine.plugins }
-                    : {}),
-                ...("results" in genUiMachine && typeof genUiMachine.results === "function"
-                    ? { results: genUiMachine.results }
-                    : {}),
-                ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
-                    ? { clusterSecrets: genUiMachine.clusterSecrets }
-                    : {}),
-            })}
-            inlinePages={inlinePages}
-            emptyContent={props.emptyContent}
-            agentAuthor={agentAuthor}
-            dock={
-                <HappyAgentComposerDock
-                    attachmentCompressions={props.workspace.attachmentCompressions}
-                    composer={conversation.composer}
-                    disabled={composerDisabled}
-                    {...(!props.readOnly && modelsNotConfigured
-                        ? { disabledNote: MODELS_NOT_CONFIGURED_NOTE }
-                        : {})}
-                    submitDisabled={sendRefusal !== undefined || props.restarting === true}
-                    // Connection state is said in one plain line above the input,
-                    // and only while the input is open. A locked chat says why on
-                    // that line too, never in the placeholder: an empty input is
-                    // not where a reason is read.
-                    notice={[
-                        ...(props.composerNotice ?? []),
-                        ...(props.readOnly && props.readOnlyReason !== undefined
-                            ? [props.readOnlyReason]
-                            : []),
-                        ...(!composerDisabled
-                            ? props.restarting === true
-                                ? AGENT_RESTARTING_NOTICE
-                                : props.unavailable !== undefined
-                                  ? AGENT_OFFLINE_NOTICE
-                                  : []
-                            : []),
-                    ]}
-                    composerFocusOnType={!composerDisabled && props.focusOnType}
-                    // The open conversation is what this composer writes into, so moving
-                    // to another one — or landing in the one a new workspace was made
-                    // with — puts the caret in the draft. A locked chat has no draft to
-                    // put it in, and only the composer claiming stray typing takes it,
-                    // so the dock over an expanded panel cannot steal it.
-                    {...(!composerDisabled && props.focusOnType
-                        ? { composerFocusKey: conversation.conversationId }
-                        : {})}
-                    composerPlaceholder={
-                        props.readOnly
-                            ? composerPlaceholder(props.groupName)
-                            : // The tab already names the chat.
-                              composerPlaceholder(undefined)
-                    }
-                    composerControls={
-                        <>{modelControl ? <ComposerModelControl {...modelControl} /> : null}</>
-                    }
-                    composerFooterControl={sessionFooterBar(
-                        workspace,
-                        conversation.menus,
-                        !configurable,
-                        props.happyAgentOnline,
-                        conversation.contextGauge,
-                    )}
-                    onAbort={
-                        props.canAbort
-                            ? () => {
-                                  if (props.happyAgentOnline()) swallow(workspace.runAbort());
-                              }
-                            : undefined
-                    }
-                    onSubagentsAbort={
-                        props.canAbort
-                            ? () => {
-                                  if (props.happyAgentOnline()) swallow(workspace.subagentsAbort());
-                              }
-                            : undefined
-                    }
-                    onCommandInvoke={
-                        !modelsNotConfigured && props.unavailable === undefined
-                            ? (commandId) => {
-                                  if (props.happyAgentOnline())
-                                      workspace.composerCommandInvoke(commandId);
-                              }
-                            : undefined
-                    }
-                    onComposerAttachmentRemove={(attachmentId) =>
-                        workspace.composerAttachmentRemove(attachmentId)
-                    }
-                    onComposerAttachmentsSelect={(files, origin) =>
-                        workspace.composerAttachmentsAdd(files, origin)
-                    }
-                    onComposerFocusChange={(focused) =>
-                        workspace.composerFocusUpdate(conversation.composer.get().scopeId, focused)
-                    }
-                    onComposerSend={() => {
-                        if (!modelsNotConfigured && props.happyAgentOnline()) {
-                            modelUseRecord(
-                                props.modelUses,
-                                conversation.menus,
-                                conversation.composer,
-                            );
-                            workspace.composerTextSubmit();
+        <ConversationFileActionsContext value={conversationFileActions(workspace)}>
+            <ConversationView
+                {...linkPreviews}
+                references={references}
+                genUi={conversationGenUiHostCreate({
+                    workspace,
+                    conversationId: conversation.conversationId,
+                    writable:
+                        !props.readOnly &&
+                        props.writeRefusal === undefined &&
+                        props.restarting !== true,
+                    online: props.happyAgentOnline,
+                    linkOpen: (url) => props.onLinkOpen(url, props.linkOpenDefault),
+                    ...(genUiMachine.happyLinkOpen
+                        ? { happyLinkOpen: genUiMachine.happyLinkOpen }
+                        : {}),
+                    ...(genUiMachine.settingsLinks
+                        ? { settingsLinks: genUiMachine.settingsLinks }
+                        : {}),
+                    ...(genUiMachine.pluginOpen ? { pluginOpen: genUiMachine.pluginOpen } : {}),
+                    ...("plugins" in genUiMachine && genUiMachine.plugins
+                        ? { plugins: genUiMachine.plugins }
+                        : {}),
+                    ...("results" in genUiMachine && typeof genUiMachine.results === "function"
+                        ? { results: genUiMachine.results }
+                        : {}),
+                    ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
+                        ? { clusterSecrets: genUiMachine.clusterSecrets }
+                        : {}),
+                })}
+                inlinePages={inlinePages}
+                emptyContent={props.emptyContent}
+                agentAuthor={agentAuthor}
+                dock={
+                    <HappyAgentComposerDock
+                        attachmentCompressions={props.workspace.attachmentCompressions}
+                        composer={conversation.composer}
+                        disabled={composerDisabled}
+                        {...(!props.readOnly && modelsNotConfigured
+                            ? { disabledNote: MODELS_NOT_CONFIGURED_NOTE }
+                            : {})}
+                        submitDisabled={sendRefusal !== undefined || props.restarting === true}
+                        // Connection state is said in one plain line above the input,
+                        // and only while the input is open. A locked chat says why on
+                        // that line too, never in the placeholder: an empty input is
+                        // not where a reason is read.
+                        notice={[
+                            ...(props.composerNotice ?? []),
+                            ...(props.readOnly && props.readOnlyReason !== undefined
+                                ? [props.readOnlyReason]
+                                : []),
+                            ...(!composerDisabled
+                                ? props.restarting === true
+                                    ? AGENT_RESTARTING_NOTICE
+                                    : props.unavailable !== undefined
+                                      ? AGENT_OFFLINE_NOTICE
+                                      : []
+                                : []),
+                        ]}
+                        composerFocusOnType={!composerDisabled && props.focusOnType}
+                        // The open conversation is what this composer writes into, so moving
+                        // to another one — or landing in the one a new workspace was made
+                        // with — puts the caret in the draft. A locked chat has no draft to
+                        // put it in, and only the composer claiming stray typing takes it,
+                        // so the dock over an expanded panel cannot steal it.
+                        {...(!composerDisabled && props.focusOnType
+                            ? { composerFocusKey: conversation.conversationId }
+                            : {})}
+                        composerPlaceholder={
+                            props.readOnly
+                                ? composerPlaceholder(props.groupName)
+                                : // The tab already names the chat.
+                                  composerPlaceholder(undefined)
                         }
-                    }}
-                    onComposerValueChange={(value) =>
-                        workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
-                    }
-                    running={conversation.running}
-                    subagentsRunning={conversation.subagentsRunning}
-                />
-            }
-            conversationId={conversation.conversationId}
-            entries={conversation.entries}
-            steeringSendId={conversation.steeringSendId}
-            errorAssistance={conversation.errorAssistance}
-            errorAssistanceUnavailable={props.unavailable}
-            onErrorAssistanceRequest={(entryId) => {
-                if (props.happyAgentOnline()) workspace.errorAssistanceRequest(entryId);
-            }}
-            {...((report) =>
-                report === undefined
-                    ? {}
-                    : {
-                          onInvalidMessageReport: (messageId: string, errors: readonly string[]) =>
-                              report(conversation.conversationId, messageId, errors),
-                      })(props.onInvalidMessageReport)}
-            /* A chat that takes no message cannot be continued from its failure
-               either, so a read-only one offers only a new chat. */
-            failureActions={{
-                ...(props.readOnly
-                    ? {}
-                    : {
-                          onRetry: (entryId: string) => {
-                              if (props.happyAgentOnline())
-                                  swallow(workspace.failureRetry(entryId));
-                          },
-                          onSwitch: (entryId: string, target: ConversationSwitchTarget) => {
-                              if (props.happyAgentOnline())
-                                  swallow(
-                                      workspace.failureSwitch(entryId, {
-                                          providerId: target.providerId,
-                                          modelId: target.modelId,
-                                      }),
-                                  );
-                          },
-                      }),
-                ...(props.onNewChat === undefined
-                    ? {}
-                    : {
-                          onNewChat: (entryId: string) => {
-                              workspace.failureNewChat(entryId);
-                              props.onNewChat!();
-                          },
-                      }),
-            }}
-            /* A daemon before protocol 32 accepts only the targets it stored
-               with the failure, which are no longer read, so it offers Retry. */
-            {...(modelControl && conversation.failureSwitchSupported
-                ? { failureSwitch: modelControl }
-                : {})}
-            {...(conversation.retrying === undefined ? {} : { retrying: conversation.retrying })}
-            loading={!conversation.ready}
-            {...(props.notice === undefined ? {} : { notice: props.notice })}
-            scrollPosition={conversation.scrollPosition}
-            onScrollPositionChange={(position) => {
-                workspace.conversationScrollUpdate(
-                    conversation.conversationId as HappyAgentSessionId,
-                    position,
-                );
-            }}
-            // Reaching the oldest loaded entry is the whole request for the page
-            // before it. The transcript reports it whether the reader scrolled
-            // there or a short history put them there on arrival — a long run
-            // fills a whole page on its own, and the transcript it opens with
-            // can be shorter than the pane it sits in.
-            onStartReached={() => {
-                if (props.happyAgentOnline() && !conversation.transcriptComplete)
-                    workspace.historyLoadMore();
-            }}
-            onFileOpen={(path, selection) => {
-                if (props.happyAgentOnline()) props.onFileOpen(path, selection);
-            }}
-            onFileLinkOpen={props.onFileLinkOpen}
-            onLinkOpen={props.onLinkOpen}
-            linkOpenDefault={props.linkOpenDefault}
-            onImageOpen={(messageId, attachmentId) => {
-                if (!props.happyAgentOnline()) return;
-                workspace.imageOpen(messageId, attachmentId);
-            }}
-            onAttachmentOpen={(attachment) => {
-                conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
-            }}
-            onToolSelect={(entryId) => workspace.panel.previewOpen(entryId)}
-            onToolMediaOpen={(entryId, tool, index) => {
-                const item =
-                    tool.presentation?.type === "media"
-                        ? tool.presentation.items[index]
-                        : undefined;
-                if (item === undefined) return;
-                conversationToolMediaOpen(workspace, entryId, item, index);
-            }}
-            onDelegationSelect={(sessionId) =>
-                props.onChatSelect(props.groupId, sessionId as HappyAgentSessionId)
-            }
-            {...(props.writeRefusal === undefined && props.unavailable === undefined
-                ? {
-                      onRequestAnswer: (requestId: string, answers: HappyAgentUserInputAnswerMap) =>
-                          props.happyAgentOnline()
-                              ? swallow(workspace.answerInput({ requestId, answers }))
-                              : undefined,
-                  }
-                : {})}
-            expandedTurnIds={conversation.expandedTurnIds}
-            expandedMessageIds={conversation.expandedMessageIds}
-            onMessageExpandedChange={(messageId, expanded) =>
-                workspace.messageExpandedSet(messageId, expanded)
-            }
-            onTraceToggle={(turnId) => workspace.turnTraceToggle(turnId)}
-            onTracesSeen={(viewer, turnIds) => workspace.turnTracesSeen(viewer, turnIds)}
-            onEntriesSeen={(viewer, entryIds) => {
-                workspace.conversationEntriesSeen(viewer, entryIds);
-                previewBindings.entriesSeen(viewer, entryIds);
-            }}
-            overlay={
-                openImage ? (
-                    <ConversationMediaLightbox
-                        media={openImage}
-                        onClose={() => workspace.imageClose()}
-                        onCopy={imageCopy}
-                        onDownload={() =>
-                            fileDownload(openImage.name, { type: "url", url: openImage.url })
+                        composerControls={
+                            <>{modelControl ? <ComposerModelControl {...modelControl} /> : null}</>
                         }
-                        onNext={() => workspace.imageNext()}
-                        onPrevious={() => workspace.imagePrevious()}
+                        composerFooterControl={sessionFooterBar(
+                            workspace,
+                            conversation.menus,
+                            !configurable,
+                            props.happyAgentOnline,
+                            conversation.contextGauge,
+                        )}
+                        onAbort={
+                            props.canAbort
+                                ? () => {
+                                      if (props.happyAgentOnline()) swallow(workspace.runAbort());
+                                  }
+                                : undefined
+                        }
+                        onSubagentsAbort={
+                            props.canAbort
+                                ? () => {
+                                      if (props.happyAgentOnline())
+                                          swallow(workspace.subagentsAbort());
+                                  }
+                                : undefined
+                        }
+                        onCommandInvoke={
+                            !modelsNotConfigured && props.unavailable === undefined
+                                ? (commandId) => {
+                                      if (props.happyAgentOnline())
+                                          workspace.composerCommandInvoke(commandId);
+                                  }
+                                : undefined
+                        }
+                        onComposerAttachmentRemove={(attachmentId) =>
+                            workspace.composerAttachmentRemove(attachmentId)
+                        }
+                        onComposerAttachmentsSelect={(files, origin) =>
+                            workspace.composerAttachmentsAdd(files, origin)
+                        }
+                        onComposerFocusChange={(focused) =>
+                            workspace.composerFocusUpdate(
+                                conversation.composer.get().scopeId,
+                                focused,
+                            )
+                        }
+                        onComposerSend={() => {
+                            if (!modelsNotConfigured && props.happyAgentOnline()) {
+                                modelUseRecord(
+                                    props.modelUses,
+                                    conversation.menus,
+                                    conversation.composer,
+                                );
+                                workspace.composerTextSubmit();
+                            }
+                        }}
+                        onComposerValueChange={(value) =>
+                            workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
+                        }
+                        running={conversation.running}
+                        subagentsRunning={conversation.subagentsRunning}
                     />
-                ) : undefined
-            }
-            requestSubmissions={conversation.requestSubmissions}
-            requestSelections={conversation.requestSelections}
-            onRequestSelectionChange={(requestId, answers) =>
-                workspace.requestSelectionUpdate(requestId, answers)
-            }
-            activityTreatment="focused"
-            motion="calm-typed"
-            running={conversation.running}
-            delegatedAgents={conversation.subagents.filter(happyAgentSubagentActive).length}
-            delegatedElapsedMs={happyAgentDelegatedElapsedMs(conversation, props.now)}
-            elapsedMs={happyAgentTurnElapsedMs(conversation, props.now)}
-            now={props.now}
-            workingPhase={conversation.workingPhase}
-            workingLabel={conversation.workingLabel}
-            workingWait={happyAgentWaitStatus(conversation, props.now)}
-            viewerId={props.viewerId}
-        />
+                }
+                conversationId={conversation.conversationId}
+                entries={conversation.entries}
+                steeringSendId={conversation.steeringSendId}
+                errorAssistance={conversation.errorAssistance}
+                errorAssistanceUnavailable={props.unavailable}
+                onErrorAssistanceRequest={(entryId) => {
+                    if (props.happyAgentOnline()) workspace.errorAssistanceRequest(entryId);
+                }}
+                {...((report) =>
+                    report === undefined
+                        ? {}
+                        : {
+                              onInvalidMessageReport: (
+                                  messageId: string,
+                                  errors: readonly string[],
+                              ) => report(conversation.conversationId, messageId, errors),
+                          })(props.onInvalidMessageReport)}
+                /* A chat that takes no message cannot be continued from its failure
+               either, so a read-only one offers only a new chat. */
+                failureActions={{
+                    ...(props.readOnly
+                        ? {}
+                        : {
+                              onRetry: (entryId: string) => {
+                                  if (props.happyAgentOnline())
+                                      swallow(workspace.failureRetry(entryId));
+                              },
+                              onSwitch: (entryId: string, target: ConversationSwitchTarget) => {
+                                  if (props.happyAgentOnline())
+                                      swallow(
+                                          workspace.failureSwitch(entryId, {
+                                              providerId: target.providerId,
+                                              modelId: target.modelId,
+                                          }),
+                                      );
+                              },
+                          }),
+                    ...(props.onNewChat === undefined
+                        ? {}
+                        : {
+                              onNewChat: (entryId: string) => {
+                                  workspace.failureNewChat(entryId);
+                                  props.onNewChat!();
+                              },
+                          }),
+                }}
+                /* A daemon before protocol 32 accepts only the targets it stored
+               with the failure, which are no longer read, so it offers Retry. */
+                {...(modelControl && conversation.failureSwitchSupported
+                    ? { failureSwitch: modelControl }
+                    : {})}
+                {...(conversation.retrying === undefined
+                    ? {}
+                    : { retrying: conversation.retrying })}
+                loading={!conversation.ready}
+                {...(props.notice === undefined ? {} : { notice: props.notice })}
+                scrollPosition={conversation.scrollPosition}
+                onScrollPositionChange={(position) => {
+                    workspace.conversationScrollUpdate(
+                        conversation.conversationId as HappyAgentSessionId,
+                        position,
+                    );
+                }}
+                // Reaching the oldest loaded entry is the whole request for the page
+                // before it. The transcript reports it whether the reader scrolled
+                // there or a short history put them there on arrival — a long run
+                // fills a whole page on its own, and the transcript it opens with
+                // can be shorter than the pane it sits in.
+                onStartReached={() => {
+                    if (props.happyAgentOnline() && !conversation.transcriptComplete)
+                        workspace.historyLoadMore();
+                }}
+                onFileOpen={(path, selection) => {
+                    if (props.happyAgentOnline()) props.onFileOpen(path, selection);
+                }}
+                onFileLinkOpen={props.onFileLinkOpen}
+                onLinkOpen={props.onLinkOpen}
+                linkOpenDefault={props.linkOpenDefault}
+                onImageOpen={(messageId, attachmentId) => {
+                    if (!props.happyAgentOnline()) return;
+                    workspace.imageOpen(messageId, attachmentId);
+                }}
+                onAttachmentOpen={(attachment) => {
+                    conversationAttachmentOpen(workspace, props.happyAgentOnline(), attachment);
+                }}
+                onToolSelect={(entryId) => workspace.panel.previewOpen(entryId)}
+                onToolMediaOpen={(entryId, tool, index) => {
+                    const item =
+                        tool.presentation?.type === "media"
+                            ? tool.presentation.items[index]
+                            : undefined;
+                    if (item === undefined) return;
+                    conversationToolMediaOpen(workspace, entryId, item, index);
+                }}
+                onDelegationSelect={(sessionId) =>
+                    props.onChatSelect(props.groupId, sessionId as HappyAgentSessionId)
+                }
+                {...(props.writeRefusal === undefined && props.unavailable === undefined
+                    ? {
+                          onRequestAnswer: (
+                              requestId: string,
+                              answers: HappyAgentUserInputAnswerMap,
+                          ) =>
+                              props.happyAgentOnline()
+                                  ? swallow(workspace.answerInput({ requestId, answers }))
+                                  : undefined,
+                      }
+                    : {})}
+                expandedTurnIds={conversation.expandedTurnIds}
+                expandedMessageIds={conversation.expandedMessageIds}
+                onMessageExpandedChange={(messageId, expanded) =>
+                    workspace.messageExpandedSet(messageId, expanded)
+                }
+                onTraceToggle={(turnId) => workspace.turnTraceToggle(turnId)}
+                onTracesSeen={(viewer, turnIds) => workspace.turnTracesSeen(viewer, turnIds)}
+                onEntriesSeen={(viewer, entryIds) => {
+                    workspace.conversationEntriesSeen(viewer, entryIds);
+                    previewBindings.entriesSeen(viewer, entryIds);
+                }}
+                overlay={
+                    openImage ? (
+                        <ConversationMediaLightbox
+                            media={openImage}
+                            onClose={() => workspace.imageClose()}
+                            onCopy={imageCopy}
+                            onDownload={() =>
+                                fileDownload(openImage.name, { type: "url", url: openImage.url })
+                            }
+                            onNext={() => workspace.imageNext()}
+                            onPrevious={() => workspace.imagePrevious()}
+                        />
+                    ) : undefined
+                }
+                requestSubmissions={conversation.requestSubmissions}
+                requestSelections={conversation.requestSelections}
+                onRequestSelectionChange={(requestId, answers) =>
+                    workspace.requestSelectionUpdate(requestId, answers)
+                }
+                activityTreatment="focused"
+                motion="calm-typed"
+                running={conversation.running}
+                delegatedAgents={conversation.subagents.filter(happyAgentSubagentActive).length}
+                delegatedElapsedMs={happyAgentDelegatedElapsedMs(conversation, props.now)}
+                elapsedMs={happyAgentTurnElapsedMs(conversation, props.now)}
+                now={props.now}
+                workingPhase={conversation.workingPhase}
+                workingLabel={conversation.workingLabel}
+                workingWait={happyAgentWaitStatus(conversation, props.now)}
+                viewerId={props.viewerId}
+            />
+        </ConversationFileActionsContext>
     );
 }
 

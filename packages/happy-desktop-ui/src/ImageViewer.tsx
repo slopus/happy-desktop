@@ -36,6 +36,8 @@ export type ImageViewerProps = {
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
+    /** Asks for the picture's own context menu, such as Copy image. */
+    onContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
     content: ImageViewerContent;
     /** Show this already loaded source immediately when its URL matches the content. */
     loadedImage?: ImageViewerLoadedImage;

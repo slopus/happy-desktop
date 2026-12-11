@@ -82,6 +82,13 @@ import {
 } from "./ConversationRequestView";
 import { type HappyAgentUserInputAnswerMap } from "./HappyAgentUserInputPrompt";
 import { FileAttachment, type FileAttachmentKind } from "./FileAttachment";
+import {
+    ConversationFileActionsContext,
+    conversationAttachmentMenu,
+    useFileMenu,
+    type ConversationFileActions,
+    type FileMenuActions,
+} from "./FileMenu";
 import { SYSTEM_NOTIFICATION_LABEL } from "./systemNotification";
 
 /** A failure card's live state and actions, supplied by the conversation that owns it. */
@@ -315,6 +322,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
     const [menu, setMenu] = useState<{ x: number; y: number }>();
+    // A file the message carries answers a right-click with its own menu
+    // (Copy image, Save as…) rather than the message's.
+    const fileActions = useContext(ConversationFileActionsContext);
+    const fileMenu = useFileMenu();
     if (entry.kind === "unreadDivider")
         return props.separators === "pill" ? (
             <UnreadDivider label="Unread messages" pill />
@@ -914,6 +925,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         ? (imageId: string) => props.onImageOpen?.(message.id, imageId)
                         : undefined
                 }
+                imageContextMenu={(imageId: string) =>
+                    fileMenu.onContextMenu(imageMenu(fileActions, message.attachments, imageId))
+                }
                 {...(props.onFileOpen ? { onFileOpen: props.onFileOpen } : {})}
                 {...(props.onFileLinkOpen ? { onFileLinkOpen: props.onFileLinkOpen } : {})}
                 {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
@@ -952,7 +966,13 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             >
                 {linked.map((attachment) =>
                     attachment.inlinePlayback && attachment.openUrl ? (
-                        <ConversationInlineVideo key={attachment.id} attachment={attachment} />
+                        <ConversationInlineVideo
+                            key={attachment.id}
+                            attachment={attachment}
+                            onContextMenu={fileMenu.onContextMenu(
+                                conversationAttachmentMenu(fileActions, attachment),
+                            )}
+                        />
                     ) : (
                         <FileAttachment
                             aria-label={`Open ${attachment.name}`}
@@ -974,12 +994,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                                     ? thumbhashDataUrl(attachment.thumbhash)
                                     : undefined
                             }
+                            onContextMenu={fileMenu.onContextMenu(
+                                conversationAttachmentMenu(fileActions, attachment),
+                            )}
                             thumbnailUrl={attachment.thumbnailUrl}
                             variant="chat"
                         />
                     ),
                 )}
             </Message>
+            {fileMenu.menu}
             {menu && actions?.length ? (
                 <ContextMenu
                     x={menu.x}
@@ -1040,6 +1064,23 @@ function imagesOf(attachments: readonly ConversationAttachment[]): readonly Mess
         }
     }
     return images;
+}
+
+/**
+ * The menu one picture in the message's photo flow opens: a linked picture is
+ * the file it names, and a picture pasted into the message can still be copied.
+ */
+function imageMenu(
+    actions: ConversationFileActions | undefined,
+    attachments: readonly ConversationAttachment[],
+    imageId: string,
+): FileMenuActions | undefined {
+    if (actions === undefined) return undefined;
+    const attachment = attachments.find((candidate) => candidate.id === imageId);
+    if (attachment?.kind === "linked") return conversationAttachmentMenu(actions, attachment);
+    if (attachment?.kind !== "inlineImage") return undefined;
+    const url = `data:${attachment.mediaType};base64,${attachment.data}`;
+    return { imageCopy: () => actions.imageCopy(url) };
 }
 
 function linkedAttachmentFileKind(

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import type { ConversationAttachment } from "happy-desktop-state";
 import { Icon } from "./Icon";
 import { mediaPictureArrived, mediaPictureHeld } from "./mediaPicture";
@@ -14,7 +14,14 @@ export function conversationVideoAspect(attachment: Linked): number {
         : 16 / 9;
 }
 
-export function ConversationInlineVideo({ attachment }: { attachment: Linked }) {
+export function ConversationInlineVideo({
+    attachment,
+    onContextMenu,
+}: {
+    attachment: Linked;
+    /** Asks for the recording's own context menu, such as Save as…. */
+    onContextMenu?: (event: MouseEvent<HTMLElement>) => void;
+}) {
     const [playing, setPlaying] = useState(false);
     const poster = attachment.thumbnailUrl;
     const hash = attachment.thumbhash && thumbhashDataUrl(attachment.thumbhash);
@@ -23,6 +30,7 @@ export function ConversationInlineVideo({ attachment }: { attachment: Linked }) 
         <div
             className="happy-conversation-video"
             data-happy-desktop-ui="conversation-video"
+            onContextMenu={onContextMenu}
             style={{
                 aspectRatio: conversationVideoAspect(attachment),
                 width: CONVERSATION_VIDEO_WIDTH,

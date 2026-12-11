@@ -18,6 +18,7 @@ import {
 } from "../../ConversationMediaLightbox";
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
+import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
 import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
 import type { MessageReferences } from "../../messageReferences";
@@ -280,6 +281,26 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             title="No messages yet"
         />
     );
+    // A file in the channel is saved the way its card saves it; a picture is
+    // copied from the address the transcript reads it at.
+    const fileOf = (attachment: { readonly source: string; readonly name: string }) =>
+        [...messages, ...sending]
+            .flatMap((entry) => entry.attachments)
+            .find((entry) => entry.digest === attachment.source && entry.name === attachment.name);
+    const imageCopy = props.onImageCopy;
+    const fileActions: ConversationFileActions | undefined =
+        imageCopy === undefined
+            ? undefined
+            : {
+                  imageCopy,
+                  mediaSave: () => Promise.reject(new Error("A channel presents no tool media.")),
+                  attachmentSave: (attachment) => {
+                      const file = fileOf(attachment);
+                      return file
+                          ? props.onAttachmentDownload(file)
+                          : Promise.reject(new Error("This file is no longer in the channel."));
+                  },
+              };
     return (
         <div
             className={["happy-messaging-channel", props.className].filter(Boolean).join(" ")}
@@ -292,137 +313,138 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             }}
             style={props.style}
         >
-            <ConversationView
-                conversationId={`messaging:${channelId}`}
-                entries={entries}
-                emptyContent={emptyContent}
-                loading={snapshot.status === "loading" && entries.length === 0}
-                people={direct ? "direct" : "group"}
-                viewerId={viewerId}
-                references={references}
-                scrollPosition={props.initialScrollPosition}
-                onScrollPositionChange={props.onScrollPositionChange}
-                onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
-                onBottomVisibleChange={props.onBottomVisibleChange}
-                onMessageAction={(id, action) => {
-                    const message = messages.find((entry) => entry.id === id);
-                    if (!message) return;
-                    if (action === "markUnread") props.onMessageUnreadMark(message.id);
-                    else if (action === "edit") props.onMessageEditStart(message.id);
-                    else setDeleting(message.id);
-                }}
-                onImageOpen={(_messageId, attachmentId) => {
-                    if (photos.some((photo) => photo.id === attachmentId)) openPhoto(attachmentId);
-                }}
-                {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
-                {...(props.linkPreviewImageSource
-                    ? {
-                          linkPreviewImageSource: props.linkPreviewImageSource,
-                          onLinkPreviewImageOpen: openLink,
-                      }
-                    : {})}
-                {...(props.onLinkPreviewRequest
-                    ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
-                    : {})}
-                {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
-                {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
-                overlay={
-                    openedLink?.image && openedLinkUrl ? (
-                        <ConversationMediaLightbox
-                            media={{
-                                kind: "image",
-                                alt: openedLink.title ?? "",
-                                name: linkPreviewImageName(openedLink),
-                                url: openedLinkUrl,
-                                thumbnail: {
-                                    thumbhash: openedLink.image.thumbhash,
-                                    width: openedLink.image.width,
-                                    height: openedLink.image.height,
-                                },
-                                index: 0,
-                                total: 1,
-                            }}
-                            onClose={() => openLink(undefined)}
-                            onCopy={props.onImageCopy}
-                            onDownload={() =>
-                                linkPreviewImageDownload(
-                                    openedLinkUrl,
-                                    linkPreviewImageName(openedLink),
-                                )
-                            }
-                            onNext={() => undefined}
-                            onPrevious={() => undefined}
-                        />
-                    ) : openMedia && openFile ? (
-                        <ConversationMediaLightbox
-                            media={openMedia}
-                            onClose={() => openPhoto(undefined)}
-                            onCopy={props.onImageCopy}
-                            onDownload={() => props.onAttachmentDownload(openFile)}
-                            onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
-                            onPrevious={() => openPhoto(photos[openIndex - 1]?.id ?? opened)}
-                        />
-                    ) : undefined
-                }
-                onAttachmentOpen={(attachment) => {
-                    const file = [...messages, ...sending]
-                        .flatMap((entry) => entry.attachments)
-                        .find(
-                            (entry) =>
-                                entry.digest === attachment.source &&
-                                entry.name === attachment.name,
-                        );
-                    if (file) void props.onAttachmentDownload(file).catch(() => undefined);
-                }}
-                dock={
-                    joinable ? (
-                        <div
-                            className="happy-messaging-channel__join"
-                            data-happy-desktop-ui="messaging-channel-join"
-                        >
-                            <span className="happy-messaging-channel__join-text">
-                                {`You're reading #${channel.name ?? ""}. Join it to write here.`}
-                            </span>
-                            <Button onClick={props.onJoin}>Join channel</Button>
-                        </div>
-                    ) : (
-                        <ConversationDock
-                            composer={composer}
-                            composerAboveControl={aboveComposer}
-                            composerFocusKey={
-                                editing === undefined
-                                    ? snapshot.channelId
-                                    : `edit:${editing.messageId}`
-                            }
-                            composerFocusOnType={props.focusOnType}
-                            composerPlaceholder={
-                                channel === undefined
-                                    ? "Message"
-                                    : dm
-                                      ? `Message ${title}`
-                                      : `Message #${channel.name ?? ""}`
-                            }
-                            data-testid="happy-messaging-dock"
-                            composerHasAttachments={draftAttachments.length > 0}
-                            {...(editing === undefined
-                                ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
-                                : {})}
-                            onComposerMentionSelect={(mention) => props.onMentionSelect(mention.id)}
-                            onComposerSend={
-                                editing === undefined
-                                    ? props.onDraftSubmit
-                                    : props.onMessageEditCommit
-                            }
-                            onComposerValueChange={
-                                editing === undefined
-                                    ? props.onDraftChange
-                                    : props.onMessageEditTextChange
-                            }
-                            submitDisabled={props.unavailable !== undefined || pendingAttachments}
-                        />
-                    )
-                }
-            />
+            <ConversationFileActionsContext value={fileActions}>
+                <ConversationView
+                    conversationId={`messaging:${channelId}`}
+                    entries={entries}
+                    emptyContent={emptyContent}
+                    loading={snapshot.status === "loading" && entries.length === 0}
+                    people={direct ? "direct" : "group"}
+                    viewerId={viewerId}
+                    references={references}
+                    scrollPosition={props.initialScrollPosition}
+                    onScrollPositionChange={props.onScrollPositionChange}
+                    onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
+                    onBottomVisibleChange={props.onBottomVisibleChange}
+                    onMessageAction={(id, action) => {
+                        const message = messages.find((entry) => entry.id === id);
+                        if (!message) return;
+                        if (action === "markUnread") props.onMessageUnreadMark(message.id);
+                        else if (action === "edit") props.onMessageEditStart(message.id);
+                        else setDeleting(message.id);
+                    }}
+                    onImageOpen={(_messageId, attachmentId) => {
+                        if (photos.some((photo) => photo.id === attachmentId))
+                            openPhoto(attachmentId);
+                    }}
+                    {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
+                    {...(props.linkPreviewImageSource
+                        ? {
+                              linkPreviewImageSource: props.linkPreviewImageSource,
+                              onLinkPreviewImageOpen: openLink,
+                          }
+                        : {})}
+                    {...(props.onLinkPreviewRequest
+                        ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
+                        : {})}
+                    {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
+                    {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
+                    overlay={
+                        openedLink?.image && openedLinkUrl ? (
+                            <ConversationMediaLightbox
+                                media={{
+                                    kind: "image",
+                                    alt: openedLink.title ?? "",
+                                    name: linkPreviewImageName(openedLink),
+                                    url: openedLinkUrl,
+                                    thumbnail: {
+                                        thumbhash: openedLink.image.thumbhash,
+                                        width: openedLink.image.width,
+                                        height: openedLink.image.height,
+                                    },
+                                    index: 0,
+                                    total: 1,
+                                }}
+                                onClose={() => openLink(undefined)}
+                                onCopy={props.onImageCopy}
+                                onDownload={() =>
+                                    linkPreviewImageDownload(
+                                        openedLinkUrl,
+                                        linkPreviewImageName(openedLink),
+                                    )
+                                }
+                                onNext={() => undefined}
+                                onPrevious={() => undefined}
+                            />
+                        ) : openMedia && openFile ? (
+                            <ConversationMediaLightbox
+                                media={openMedia}
+                                onClose={() => openPhoto(undefined)}
+                                onCopy={props.onImageCopy}
+                                onDownload={() => props.onAttachmentDownload(openFile)}
+                                onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
+                                onPrevious={() => openPhoto(photos[openIndex - 1]?.id ?? opened)}
+                            />
+                        ) : undefined
+                    }
+                    onAttachmentOpen={(attachment) => {
+                        const file = fileOf(attachment);
+                        if (file) void props.onAttachmentDownload(file).catch(() => undefined);
+                    }}
+                    dock={
+                        joinable ? (
+                            <div
+                                className="happy-messaging-channel__join"
+                                data-happy-desktop-ui="messaging-channel-join"
+                            >
+                                <span className="happy-messaging-channel__join-text">
+                                    {`You're reading #${channel.name ?? ""}. Join it to write here.`}
+                                </span>
+                                <Button onClick={props.onJoin}>Join channel</Button>
+                            </div>
+                        ) : (
+                            <ConversationDock
+                                composer={composer}
+                                composerAboveControl={aboveComposer}
+                                composerFocusKey={
+                                    editing === undefined
+                                        ? snapshot.channelId
+                                        : `edit:${editing.messageId}`
+                                }
+                                composerFocusOnType={props.focusOnType}
+                                composerPlaceholder={
+                                    channel === undefined
+                                        ? "Message"
+                                        : dm
+                                          ? `Message ${title}`
+                                          : `Message #${channel.name ?? ""}`
+                                }
+                                data-testid="happy-messaging-dock"
+                                composerHasAttachments={draftAttachments.length > 0}
+                                {...(editing === undefined
+                                    ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
+                                    : {})}
+                                onComposerMentionSelect={(mention) =>
+                                    props.onMentionSelect(mention.id)
+                                }
+                                onComposerSend={
+                                    editing === undefined
+                                        ? props.onDraftSubmit
+                                        : props.onMessageEditCommit
+                                }
+                                onComposerValueChange={
+                                    editing === undefined
+                                        ? props.onDraftChange
+                                        : props.onMessageEditTextChange
+                                }
+                                submitDisabled={
+                                    props.unavailable !== undefined || pendingAttachments
+                                }
+                            />
+                        )
+                    }
+                />
+            </ConversationFileActionsContext>
             {deleting === undefined ? null : (
                 <ModalOverlay onDismiss={() => setDeleting(undefined)}>
                     <Modal

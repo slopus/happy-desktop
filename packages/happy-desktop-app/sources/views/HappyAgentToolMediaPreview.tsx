@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { ConversationMediaItem, HappyAgentToolMediaDocumentStore } from "happy-desktop-state";
 import { FilePreview, filePreviewKind, type FilePreviewContent } from "happy-desktop-ui";
 import { fileDownload } from "../fileDownload";
+import { imageCopy } from "../imageCopy";
 import { useDisposableLease } from "../useDisposableLease";
 
 /** One file a previewed tool call presented, with the call it is read through. */
@@ -95,6 +96,7 @@ export function HappyAgentToolMediaPreview(props: {
             kind={kind}
             onClose={props.onClose}
             onDownload={() => fileDownload(item.name, { type: "url", url: item.url })}
+            onImageCopy={() => imageCopy(item.url)}
             path={item.name}
             size={fileSizeFormat(item.size)}
         />
