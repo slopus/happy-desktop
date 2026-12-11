@@ -1437,7 +1437,9 @@ export function happyAgentWorkspaceClientCreate(
                       }
                     : {}),
                 artifactOpened: (artifactId) => {
-                    if (!disposed) feedOf().subjectSeen({ type: "artifact", id: artifactId });
+                    if (disposed) return;
+                    feedOf().subjectSeen({ type: "artifact", id: artifactId });
+                    memory.recentTabRemember({ type: "artifact", artifactId });
                 },
                 // Memory, and an app's consent to change it, is Happy Cloud's.
                 ...(deps.cloudRequest

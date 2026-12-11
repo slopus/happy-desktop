@@ -2770,11 +2770,27 @@ export function happyAgentWorkspaceStoreCreate(
         draftUpdatedAt = Math.max(Date.now(), draftUpdatedAt + 1);
         return draftUpdatedAt;
     };
+    /**
+     * True while this store records a visit itself. Its own actions publish
+     * when they are done, so a visit recorded halfway through one must not
+     * recompute the snapshot from state the action has not finished writing.
+     */
+    let recentTabsWriting = false;
+    const recentTabRemember = (tab: HappyAgentRecentTabMemory): void => {
+        recentTabsWriting = true;
+        try {
+            client.memory.recentTabRemember(tab);
+        } finally {
+            recentTabsWriting = false;
+        }
+    };
     const panel: HappyAgentPanelStore = happyAgentPanelStoreCreate({
         terminalOpen: (sessionId) => client.terminalOpen(sessionId),
         chatOpen: (agentId) => happyAgentPanelChatOpen(() => client.chat(agentId)),
         memoryRead: (groupId) => client.memory.groupRead(groupId)?.panel,
         memoryWrite: (groupId, memory) => client.memory.groupPanelWrite(groupId, memory),
+        artifactOpened: (artifactId) =>
+            client.memory.recentTabRemember({ type: "artifact", artifactId }),
         // A file or its changes opened beside the conversation of a checkout
         // nobody has sized takes half the room, kept from then on; a size
         // already set is the reader's and stays, and a file moved across by
@@ -3868,6 +3884,16 @@ export function happyAgentWorkspaceStoreCreate(
      * closed there leaves it. The panel notifies on its own changes only, so
      * this cannot loop back into it.
      */
+    /**
+     * The recent destinations are read into the snapshot, and some are written
+     * from outside this store — an artifact opened in its own viewer — so a
+     * change to them is a change to the snapshot.
+     */
+    const unsubscribeRecentTabs = client.memory.recentTabsSubscribe(() => {
+        if (disposed || !active || recentTabsWriting) return;
+        recompute();
+    });
+
     const unsubscribePanel = panel.subscribe(() => {
         if (disposed) return;
         // A tool tab the main content was showing can end from the panel's own
@@ -4964,8 +4990,7 @@ export function happyAgentWorkspaceStoreCreate(
             const { reveal: _cleared, ...rest } = tab;
             return rest;
         };
-        if (!restoring)
-            client.memory.recentTabRemember({ type: "file", groupId, path, fileKind: kind });
+        if (!restoring) recentTabRemember({ type: "file", groupId, path, fileKind: kind });
         const id = fileTabIdOf(groupId, path);
         const existing = fileTabs.find((tab) => tab.id === id);
         // Only the main content selects what it is showing. A file opening in
@@ -8944,7 +8969,7 @@ export function happyAgentWorkspaceStoreCreate(
             }
             releaseGroup();
             if (groupId !== undefined) {
-                client.memory.recentTabRemember({
+                recentTabRemember({
                     type: "session",
                     groupId,
                     sessionId: conversationId,
@@ -9923,7 +9948,7 @@ export function happyAgentWorkspaceStoreCreate(
                         : tab,
                 );
                 if (placement === "main") {
-                    client.memory.recentTabRemember({
+                    recentTabRemember({
                         type: "file",
                         groupId: file.groupId,
                         path: file.path,
@@ -9993,7 +10018,7 @@ export function happyAgentWorkspaceStoreCreate(
             else displayedMainViewId = tool?.id;
             activeMainViewGroupId = tool ? addressedGroupId : undefined;
             if (file) {
-                client.memory.recentTabRemember({
+                recentTabRemember({
                     type: "file",
                     groupId: file.groupId,
                     path: file.path,
@@ -11121,6 +11146,7 @@ export function happyAgentWorkspaceStoreCreate(
             // Disposing the panel stops every terminal it opened: this connection is
             // going away, and a shell nobody can reach again is an orphan.
             unsubscribePanel();
+            unsubscribeRecentTabs();
             panel[Symbol.dispose]();
             // Every page closes with the connection: the window's guests are
             // told so through the live list before its listeners go.

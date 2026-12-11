@@ -34,6 +34,11 @@ export type HappyAgentRecentTabMemory =
           readonly path: string;
           /** The newest presentation used for this path; revisiting replaces the older one. */
           readonly fileKind: HappyAgentFileTabKind;
+      }
+    /** An artifact the reader opened, in a viewer or as its live page; it belongs to no group. */
+    | {
+          readonly type: "artifact";
+          readonly artifactId: HappyAgentArtifactId;
       };
 
 /** One browser tab remembered for a group's panel, by where it was left. */
@@ -158,7 +163,7 @@ export interface HappyAgentTaskLayoutMemory {
  */
 export interface HappyAgentWorkspaceMemoryDocument {
     readonly groups: { readonly [groupId: string]: HappyAgentGroupTabMemory | undefined };
-    /** Restorable session and file destinations, most recently visited first. */
+    /** Restorable session, file and artifact destinations, most recently visited first. */
     readonly recentTabs?: readonly HappyAgentRecentTabMemory[];
     /** The Surfaces whose shared chat the reader left open beside them, oldest first. */
     readonly surfaceChatsShown?: readonly string[];
@@ -216,10 +221,12 @@ export interface HappyAgentWorkspaceMemoryStore {
      * record of one.
      */
     groupDraftWrite(groupId: HappyAgentGroupId, draft: string): void;
-    /** Restorable session and file destinations most recently visited, newest first. */
+    /** Restorable session, file and artifact destinations most recently visited, newest first. */
     recentTabsRead(): readonly HappyAgentRecentTabMemory[];
     /** Moves one destination to the front, replacing an older visit to the same tab. */
     recentTabRemember(tab: HappyAgentRecentTabMemory): void;
+    /** Tells `listener` whenever the recent destinations change; returns its unsubscribe. */
+    recentTabsSubscribe(listener: () => void): () => void;
     /** The Surfaces whose shared chat the reader left open beside them. */
     surfaceChatsShownRead(): readonly string[];
     surfaceChatsShownWrite(surfaceIds: readonly string[]): void;
@@ -236,6 +243,8 @@ const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document"
 /** Per-group budgets keep one busy workspace from erasing every other workspace's history. */
 const RECENT_SESSION_LIMIT_PER_GROUP = 200;
 const RECENT_FILE_LIMIT_PER_GROUP = 80;
+/** Artifacts have no group, so they share one budget. */
+const RECENT_ARTIFACT_LIMIT = 200;
 /** Surfaces remembered with their chat open, or widened; the oldest is forgotten first. */
 const SURFACE_CHATS_SHOWN_LIMIT = 500;
 const SURFACES_EXPANDED_LIMIT = 500;
@@ -255,7 +264,9 @@ function recentTabsBound(
 ): readonly HappyAgentRecentTabMemory[] {
     const sessions = new Map<HappyAgentGroupId, number>();
     const files = new Map<HappyAgentGroupId, number>();
+    let artifacts = 0;
     return tabs.filter((tab) => {
+        if (tab.type === "artifact") return ++artifacts <= RECENT_ARTIFACT_LIMIT;
         if (tab.type === "session") {
             const count = (sessions.get(tab.groupId) ?? 0) + 1;
             sessions.set(tab.groupId, count);
@@ -286,6 +297,11 @@ function recentTabParse(value: unknown): HappyAgentRecentTabMemory | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const record = value as Record<string, unknown>;
     const { groupId, type } = record;
+    if (type === "artifact") {
+        if (typeof record.artifactId !== "string" || record.artifactId.length === 0)
+            return undefined;
+        return { type, artifactId: record.artifactId as HappyAgentArtifactId };
+    }
     if (typeof groupId !== "string" || groupId.length === 0) return undefined;
     if (type === "session") {
         if (typeof record.sessionId !== "string" || record.sessionId.length === 0) return undefined;
@@ -311,14 +327,19 @@ function recentTabParse(value: unknown): HappyAgentRecentTabMemory | undefined {
 }
 
 function recentTabKey(tab: HappyAgentRecentTabMemory): string {
-    return tab.type === "session"
-        ? `session\u0000${tab.groupId}\u0000${tab.sessionId}`
-        : `file\u0000${tab.groupId}\u0000${tab.path}`;
+    switch (tab.type) {
+        case "session":
+            return `session\u0000${tab.groupId}\u0000${tab.sessionId}`;
+        case "file":
+            return `file\u0000${tab.groupId}\u0000${tab.path}`;
+        case "artifact":
+            return `artifact\u0000${tab.artifactId}`;
+    }
 }
 
 function recentTabSame(left: HappyAgentRecentTabMemory, right: HappyAgentRecentTabMemory): boolean {
     if (recentTabKey(left) !== recentTabKey(right)) return false;
-    if (left.type === "session") return right.type === "session";
+    if (left.type !== "file") return true;
     if (right.type !== "file") return false;
     return left.fileKind === right.fileKind;
 }
@@ -494,6 +515,11 @@ export function happyAgentWorkspaceMemoryStoreCreate(
 ): HappyAgentWorkspaceMemoryStore {
     const groups = new Map<string, HappyAgentGroupTabMemory>();
     let recentTabs: readonly HappyAgentRecentTabMemory[] = [];
+    const recentTabsListeners = new Set<() => void>();
+    const recentTabsPublish = (next: readonly HappyAgentRecentTabMemory[]): void => {
+        recentTabs = next;
+        for (const listener of recentTabsListeners) listener();
+    };
     let surfaceChatsShown: readonly string[] = [];
     let surfacesExpanded: readonly string[] = [];
     /** By window, least recently changed first, as `taskLayouts` is kept. */
@@ -606,9 +632,11 @@ export function happyAgentWorkspaceMemoryStoreCreate(
         },
         groupForget(groupId) {
             const groupRemoved = groups.delete(groupId);
-            const remainingTabs = recentTabs.filter((tab) => tab.groupId !== groupId);
+            const remainingTabs = recentTabs.filter(
+                (tab) => tab.type === "artifact" || tab.groupId !== groupId,
+            );
             if (!groupRemoved && remainingTabs.length === recentTabs.length) return;
-            recentTabs = remainingTabs;
+            if (remainingTabs.length !== recentTabs.length) recentTabsPublish(remainingTabs);
             flush();
         },
         groupDraftWrite(groupId, draft) {
@@ -629,11 +657,19 @@ export function happyAgentWorkspaceMemoryStoreCreate(
         recentTabRemember(tab) {
             const key = recentTabKey(tab);
             if (recentTabs[0] && recentTabSame(recentTabs[0], tab)) return;
-            recentTabs = recentTabsBound([
-                tab,
-                ...recentTabs.filter((entry) => recentTabKey(entry) !== key),
-            ]);
+            recentTabsPublish(
+                recentTabsBound([
+                    tab,
+                    ...recentTabs.filter((entry) => recentTabKey(entry) !== key),
+                ]),
+            );
             flush();
+        },
+        recentTabsSubscribe(listener) {
+            recentTabsListeners.add(listener);
+            return () => {
+                recentTabsListeners.delete(listener);
+            };
         },
         surfaceChatsShownRead: () => surfaceChatsShown,
         surfaceChatsShownWrite(surfaceIds) {

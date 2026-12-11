@@ -1,3 +1,4 @@
+import { artifactTitlesStoreNoop } from "../../sources/messageReferences";
 import { act, fireEvent, render } from "@testing-library/react";
 import { beforeAll, expect, it, vi } from "vitest";
 import type {
@@ -165,6 +166,7 @@ function view(catalog: HappyAgentSurfaceCatalogSnapshot = CATALOG) {
         catalog: () => happyAgentArtifactCatalogStoreNoop,
         panel: () => happyAgentArtifactCatalogStoreNoop,
         search: () => search,
+        titles: () => artifactTitlesStoreNoop,
     } as unknown as HappyAgentArtifacts;
     const snapshot: AppHappyAgentDirectorySnapshot = {
         happyAgents: [

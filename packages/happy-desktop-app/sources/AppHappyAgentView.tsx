@@ -5578,6 +5578,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messaging,
         onMessagingChannelOpen: messagingChannelOpen,
         ...(active?.session?.artifacts ? { artifacts: active.session.artifacts.search() } : {}),
+        ...(active?.session?.artifacts
+            ? { artifactTitles: active.session.artifacts.titles() }
+            : {}),
         ...(active?.session?.search ? { search: active.session.search } : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
         taskCreateAvailable: taskCreateTarget !== undefined,
@@ -6625,6 +6628,8 @@ interface HappyAgentPaletteSubject {
      * the palette is open, so a closed palette costs the connection nothing.
      */
     artifacts?: HappyAgentArtifactCatalogStore;
+    /** The live titles of artifacts by id, which name the artifacts the reader visited. */
+    artifactTitles?: HappyAgentArtifactTitlesStore;
     /**
      * The machine's own search, asked as the query is typed and fused
      * with what the palette finds itself. Absent, the palette's answer stands alone.
@@ -6680,7 +6685,7 @@ interface HappyAgentPaletteFacts {
     readonly panel?: { readonly open: boolean };
     /** Every task the machine lists, joined or not, archived or not. */
     readonly taskDirectory?: readonly HappyAgentTask[];
-    /** The sessions this window opened, most recently first. */
+    /** The chats, files and artifacts this window opened, most recently first. */
     readonly visits: readonly HappyAgentRecentTabMemory[];
 }
 
@@ -6835,6 +6840,9 @@ function paletteContext(
  * live snapshots on every render, so a session that finishes or a setting
  * changed from its own row moves under the reader without being asked to.
  */
+/** How many of the visited artifacts the palette reads titles for: as many as its Recent shows. */
+const PALETTE_RECENT_ARTIFACTS_READ = 50;
+
 /** How long a chat stays highlighted in the palette before it is loaded ahead of Enter. */
 const PALETTE_INTENT_DWELL_MS = 60;
 
@@ -6874,8 +6882,23 @@ function HappyAgentCommandPalette(
     // Subscribing is all it costs; the palette closing cancels a search still running.
     const searchStore = props.search ?? happyAgentSearchStoreNone;
     const search = useSyncExternalStore(searchStore.subscribe, searchStore.get, searchStore.get);
+    // The artifacts among the visits are named by their live titles, asked for
+    // while the palette is open; asking only records what is wanted.
+    const titlesStore = props.artifactTitles ?? artifactTitlesStoreNoop;
+    const artifactTitles = useSyncExternalStore(
+        titlesStore.subscribe,
+        titlesStore.get,
+        titlesStore.get,
+    );
+    // No more than the list can show, so a long trail is not read all at once.
+    const unreadArtifacts = props.facts.visits
+        .flatMap((visit) => (visit.type === "artifact" ? [visit.artifactId] : []))
+        .slice(0, PALETTE_RECENT_ARTIFACTS_READ)
+        .filter((artifactId) => !artifactTitles.has(artifactId));
+    if (unreadArtifacts.length > 0) titlesStore.request(unreadArtifacts);
     const results = commandPaletteResults({
         ...paletteContext(props, props.facts),
+        artifactTitles,
         ...(props.messaging ? { messaging: props.messaging } : {}),
         // An answer to another query is no answer to this one.
         ...(search.status === "ready" && search.query === palette.query.trim()

@@ -137,63 +137,95 @@ const input = (overrides: Partial<CommandPaletteInput> = {}): CommandPaletteInpu
 
 const ids = (result: ReturnType<typeof commandPaletteResults>) => result.rows.map((row) => row.id);
 
-it("opens on the sidebar's work, last opened first, then other work; never a subtask or archived work", () => {
+const artifactVisit = (artifactId: string): HappyAgentRecentTabMemory => ({
+    type: "artifact",
+    artifactId: artifactId as HappyAgentArtifactId,
+});
+
+it("opens on the chats, tasks and artifacts visited last, newest first, each once", () => {
     const result = commandPaletteResults(
         input({
             chatId: "ses_cmdk",
-            // The reader went to Happy, then to the project, then back to the task.
             visits: [
                 visit("ws_cmdk", "ses_cmdk"),
                 visit("prj_infra", "ses_index"),
+                artifactVisit("art_deck"),
                 visit("ws_happy", "ses_happy"),
+                // A subtask's chat is a visit to its task.
+                visit("ws_release", "ses_notes"),
+                visit("ws_release", "ses_release"),
+                artifactVisit("art_reading"),
+                artifactVisit("art_gone"),
             ],
+            artifactTitles: new Map([
+                [
+                    "art_deck" as HappyAgentArtifactId,
+                    {
+                        type: "ready",
+                        title: "Search launch deck",
+                        artifactType: "html",
+                        status: "active",
+                        latestVersion: 1,
+                        cover: null,
+                        summary: null,
+                        background: null,
+                        live: null,
+                    },
+                ],
+                ["art_gone" as HappyAgentArtifactId, { type: "missing" }],
+            ]),
         }),
     );
     expect(result.sections.map((section) => section.id)).toEqual(["recent"]);
     expect(ids(result)).toEqual([
-        // The sidebar's rows: the task on screen is left out, the visited ones
-        // lead in the order they were visited, the rest follow by last change.
-        "workspace:prj_infra",
+        // The task on screen is left out.
+        "chat:ses_index",
+        "artifact:art_deck",
         "bot:bot_happy",
         "task:release",
-        // Other work: the project chat the reader opened.
-        "chat:ses_index",
+        // Still being read: it keeps its place under a plain name.
+        "artifact:art_reading",
     ]);
-    expect(ids(result)).not.toContain("chat:ses_notes");
-    // The archived task changed more recently than anything here, but it is over.
+    expect(result.rows.find((row) => row.id === "artifact:art_deck")).toMatchObject({
+        title: "Search launch deck",
+        meta: "Web page",
+        command: { kind: "artifactOpen", happyAgentId: "local", artifactId: "art_deck" },
+    });
+    // Nothing unvisited is suggested: not the sidebar's other rows, not a project.
+    expect(ids(result)).not.toContain("workspace:prj_infra");
     expect(ids(result)).not.toContain("task:search_old");
 });
 
-it("offers archived work in the empty palette only when nothing live is left", () => {
-    const result = commandPaletteResults(
-        input({ bots: [], projects: [], tasks: [], taskDirectory: [OLD_TASK] }),
-    );
-    expect(result.sections.map((section) => section.id)).toEqual(["recent"]);
-    expect(ids(result)).toEqual(["task:search_old"]);
+it("offers the window's actions while nothing has been visited", () => {
+    const result = commandPaletteResults(input());
+    expect(result.sections.map((section) => section.id)).toEqual(["actions"]);
 });
 
-it("puts the sidebar first: a hidden bot or a project left out of the sidebar sinks", () => {
+it("offers visited work that is over or hidden, as what it is", () => {
     const result = commandPaletteResults(
         input({
-            sidebarListing: {
-                botsHidden: new Set(["bot_happy"]),
-                projectsHidden: true,
-            },
-            visits: [visit("ws_happy", "ses_happy"), visit("prj_infra", "ses_index")],
+            sidebarListing: { botsHidden: new Set(["bot_happy"]), projectsHidden: true },
+            visits: [visit("ws_search_old", "ses_search_old"), visit("ws_happy", "ses_happy")],
         }),
     );
-    expect(ids(result).slice(0, 2)).toEqual(["task:cmdk", "task:release"]);
+    expect(ids(result)).toEqual(["task:search_old", "bot:bot_happy"]);
     expect(result.rows.find((row) => row.id === "bot:bot_happy")).toMatchObject({
         meta: "Hidden bot",
     });
 });
 
 it("wears the sidebar's marks: pictures in rounded tiles, else the placeholder its id picks", () => {
-    const rows = commandPaletteResults(input()).rows;
+    const rows = commandPaletteResults(
+        input({ visits: [visit("ws_happy", "ses_happy"), visit("ws_cmdk", "ses_cmdk")] }),
+    ).rows;
     expect(rows.find((row) => row.id === "bot:bot_happy")).toMatchObject({
         glyph: { kind: "avatar", initials: "H", imageUrl: PHOTO },
     });
-    expect(rows.find((row) => row.id === "workspace:prj_infra")).toMatchObject({
+    expect(
+        commandPaletteResults(input({ query: "infra" })).rows.find(
+            (row) => row.id === "workspace:prj_infra",
+        ),
+    ).toMatchObject({
         glyph: { kind: "avatar", initials: "S", imageUrl: PHOTO },
     });
     expect(rows.find((row) => row.id === "task:cmdk")).toMatchObject({
@@ -289,7 +321,9 @@ it("numbers the first nine rows that open something for ⌘1…⌘9, never an ac
                 : undefined,
         );
 
-    const empty = commandPaletteResults(input());
+    const empty = commandPaletteResults(
+        input({ visits: [visit("ws_happy", "ses_happy"), visit("ws_cmdk", "ses_cmdk")] }),
+    );
     expect(empty.numbered).toEqual(empty.rows.map((_, index) => index));
     expect(numberOf(empty)).toEqual(
         empty.rows.map((_, index) => commandShortcut(String(index + 1)).caps),
@@ -430,9 +464,15 @@ it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
     },
 );
 
-it("offers no Surfaces or artifacts on an empty palette", () => {
-    const result = commandPaletteResults(input({ surfaces: SOURCES, artifacts: ARTIFACTS }));
-    expect(result.sections.map((section) => section.id)).toEqual(["recent"]);
+it("offers no Surfaces or artifacts the reader has not visited on an empty palette", () => {
+    const result = commandPaletteResults(
+        input({
+            surfaces: SOURCES,
+            artifacts: ARTIFACTS,
+            visits: [visit("ws_happy", "ses_happy")],
+        }),
+    );
+    expect(ids(result)).toEqual(["bot:bot_happy"]);
 });
 
 const VAULT = surface("srf_vault", "Team vault", { kind: "vault" }, 50);

@@ -523,6 +523,8 @@ export interface HappyAgentPanelDeps {
      * the split for them in the same call.
      */
     readonly detailOpened?: () => void;
+    /** An artifact's live page was brought to the front, after the panel shows it. */
+    readonly artifactOpened?: (artifactId: HappyAgentArtifactId) => void;
 }
 
 interface Tab {
@@ -1598,6 +1600,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
                     url,
                 }),
             );
+            deps.artifactOpened?.(artifactId);
             return true;
         },
         browserNetworkBind(tabId, network) {

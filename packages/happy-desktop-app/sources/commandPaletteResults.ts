@@ -1,5 +1,6 @@
 import type {
     HappyAgentArtifact,
+    HappyAgentArtifactTitlesSnapshot,
     HappyAgentArtifactType,
     HappyAgentBot,
     HappyAgentBotSubtask,
@@ -294,11 +295,16 @@ export interface CommandPaletteContext {
         readonly projectsHidden: boolean;
     };
     /**
-     * The sessions this window has opened, most recently first, as the
-     * workspace remembers them across launches. It is the one record of the
+     * The chats, files and artifacts this window has opened, most recently
+     * first, as the workspace remembers them across launches. It is the one record of the
      * reader's own switching: a visit is what puts a row near the top.
      */
     readonly visits: readonly HappyAgentRecentTabMemory[];
+    /**
+     * What the artifacts among the visits are called, as the machine's live
+     * titles answer by id. An artifact not read yet is absent.
+     */
+    readonly artifactTitles?: HappyAgentArtifactTitlesSnapshot;
     /** The addressed project or worktree, when the address names one. */
     readonly groupId?: string;
     /**
@@ -365,8 +371,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
 
 /** How many rows a typed query's section shows before it stops. */
 const SECTION_LIMIT = 6;
-/** How many recent chats the empty palette suggests. */
-const RECENT_LIMIT = 8;
+/** How many places the reader visited last the empty palette lists. */
+const RECENT_LIMIT = 50;
 const THEME_SEGMENTS: readonly { readonly value: ThemeMode; readonly label: string }[] = [
     { value: "system", label: "System" },
     { value: "light", label: "Light" },
@@ -1461,24 +1467,20 @@ function actionOffers(
 }
 
 /**
- * What the empty palette offers: the update if one is waiting, then the work
- * the reader is most likely to open next — the sidebar's own rows first, the
- * one opened most recently on top, then other work they could return to. What
- * the window is already showing is left out: the row Enter would run should go
- * somewhere. Archived tasks and closed sessions are offered only when there is
- * no live work at all.
+ * What the empty palette offers: the update if one is waiting, then the places
+ * the reader visited last — chats, tasks and artifacts, newest first, as this
+ * machine remembers opening them. Nothing is suggested that was not visited:
+ * the list is the reader's own trail, not a guess at what matters. Projects,
+ * worktrees and files are left to a typed query, and so is what the window is
+ * already showing, because the row Enter would run should go somewhere.
  *
- * A machine with nothing to open yet would leave the palette blank, so it
- * offers the window's actions instead.
+ * A machine with no trail yet would leave the palette blank, so it offers the
+ * window's actions instead.
  */
 export function commandPaletteSuggestionSections(
     context: CommandPaletteContext,
 ): CommandPaletteSection[] {
-    const offers = workOffers(context).filter((offer) => !workHere(offer, context));
-    const live = offers.filter((offer) => offer.tier < 2);
-    const recent = workRanked(live.length > 0 ? live : offers, context, () => 0, RECENT_LIMIT).map(
-        (entry) => entry.row,
-    );
+    const recent = recentRows(context);
     const update = updateRow(context);
     return [
         ...(update ? [{ id: "update" as const, rows: [update] }] : []),
@@ -1490,6 +1492,56 @@ export function commandPaletteSuggestionSections(
                   rows: actionOffers(context).map((offer) => offer.row),
               },
     ];
+}
+
+/**
+ * The places the reader visited last, each once, in the order they were
+ * visited. A chat's visit is its conversation's row: a subtask's chat counts as
+ * its task, as it does everywhere the palette lists work. A visit to something
+ * this machine no longer lists, or to an artifact that is gone, is skipped. An
+ * artifact whose title is still being read keeps its place under a plain name,
+ * so its title arriving never moves a row.
+ */
+function recentRows(context: CommandPaletteContext): CommandPaletteCommandRow[] {
+    const bySession = new Map<string, WorkOffer>();
+    for (const offer of workOffers(context)) {
+        if (!offer.key.startsWith("agent:")) continue;
+        for (const session of offer.sessions)
+            if (!bySession.has(session)) bySession.set(session, offer);
+    }
+    const rows: CommandPaletteCommandRow[] = [];
+    const placed = new Set<string>();
+    for (const visit of context.visits) {
+        if (rows.length === RECENT_LIMIT) break;
+        if (visit.type === "session") {
+            const offer = bySession.get(visit.sessionId);
+            if (offer === undefined || placed.has(offer.key) || workHere(offer, context)) continue;
+            placed.add(offer.key);
+            rows.push(offer.row);
+            continue;
+        }
+        if (visit.type !== "artifact") continue;
+        const key = `artifact:${visit.artifactId}`;
+        if (placed.has(key)) continue;
+        const title = context.artifactTitles?.get(visit.artifactId);
+        if (title?.type === "missing" || (title?.type === "ready" && title.status === "deleted"))
+            continue;
+        placed.add(key);
+        const type = title?.type === "ready" ? title.artifactType : "unknown";
+        rows.push({
+            kind: "command",
+            id: key,
+            title: title?.type === "ready" ? title.title : "Artifact",
+            meta: title?.type === "ready" ? happyAgentArtifactTypeLabel(type) : "Artifact",
+            glyph: { kind: "icon", name: artifactGlyph(type) },
+            command: {
+                kind: "artifactOpen",
+                happyAgentId: context.happyAgentId,
+                artifactId: visit.artifactId,
+            },
+        });
+    }
+    return rows;
 }
 
 /** How many rows the palette's own answer shows. */
