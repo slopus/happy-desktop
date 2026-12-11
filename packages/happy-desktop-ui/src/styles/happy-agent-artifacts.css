@@ -386,7 +386,8 @@
     font-synthesis: none;
 }
 
-/* A pane's header is placed from the viewer, which starts where it does. */
+/* A pane's header is placed from the viewer, which starts where it does;
+   under a strip it is the viewer's first row instead. */
 .happy-agent-artifact-viewer[data-pane] {
     position: relative;
 }

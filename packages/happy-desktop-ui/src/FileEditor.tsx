@@ -83,8 +83,8 @@ export type FileEditorProps = {
     /**
      * The pane header the file stands under. Given, the editor's header is
      * that one row: a lone tab's `[glyph][name] … [⋯][the editor's own
-     * buttons][×]`, or under a strip the editor's own buttons floating one
-     * row below it, as a document's do. `onClose` is then the pane's.
+     * buttons][×]`, or under a strip the same row, less close, as a bar of
+     * its own under the strip, as a document's is. `onClose` is then the pane's.
      */
     pane?: PaneHeaderChrome;
 };

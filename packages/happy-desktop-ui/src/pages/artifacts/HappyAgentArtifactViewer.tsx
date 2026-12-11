@@ -42,7 +42,7 @@ import { markdownDiffCompute } from "../../markdownDiffModel";
 import { MarkdownDocument, type MarkdownDocumentReferences } from "../../MarkdownDocument";
 import type { MenuItem } from "../../Menu";
 import { MenuButton } from "../../MenuButton";
-import { PaneHeader, type PaneHeaderChrome } from "../../PaneControls";
+import { PaneHeader, type PaneHeaderChrome, type PaneHeaderRename } from "../../PaneControls";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { ScrollArea } from "../../Scrollbar";
@@ -383,6 +383,21 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     mark: artifactMark,
                                     title: artifact.title || "Untitled",
                                     before: artifactTools,
+                                    ...(collaborative && props.rename
+                                        ? {
+                                              rename: {
+                                                  editing: viewer.rename.phase !== "closed",
+                                                  saving: viewer.rename.phase === "pending",
+                                                  ...(viewer.rename.phase === "failed"
+                                                      ? { error: viewer.rename.error.message }
+                                                      : {}),
+                                                  label: `Rename ${happyAgentArtifactTypeLabel(artifact.type).toLowerCase()}`,
+                                                  onOpen: props.rename.onOpen,
+                                                  onCancel: props.rename.onCancel,
+                                                  onSubmit: props.rename.onSubmit,
+                                              },
+                                          }
+                                        : {}),
                                 }}
                             />
                         ) : (
@@ -521,7 +536,8 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                             />
                         ) : null}
                     </div>
-                    {viewer.rename.phase === "closed" || !props.rename ? null : (
+                    {/* A pane's header renames the artifact where its name stands. */}
+                    {viewer.rename.phase === "closed" || !props.rename || props.pane ? null : (
                         <ArtifactRenameDialog
                             rename={viewer.rename}
                             title={artifact.title}
@@ -619,6 +635,8 @@ function ArtifactLinkAndMore(props: {
         readonly title: string;
         /** The artifact's other controls, before the link. */
         readonly before: ReactNode;
+        /** Renames it where its name stands, rather than in a dialog. */
+        readonly rename?: PaneHeaderRename;
     };
 }) {
     const link = useArtifactLinkCopy(props.artifactId);
@@ -653,7 +671,8 @@ function ArtifactLinkAndMore(props: {
                   {
                       kind: "item" as const,
                       id: MORE_RENAME,
-                      label: "Rename…",
+                      // In a pane the name turns into a field; elsewhere a dialog asks.
+                      label: props.pane?.rename ? "Rename" : "Rename…",
                       icon: "edit" as const,
                       ...(rename.busy ? { disabled: true } : {}),
                   },
@@ -726,6 +745,7 @@ function ArtifactLinkAndMore(props: {
                 menu={items}
                 menuSelected={history?.shown === true}
                 onMenuSelect={select}
+                {...(props.pane.rename ? { rename: props.pane.rename } : {})}
                 title={props.pane.title}
                 tools={
                     <>

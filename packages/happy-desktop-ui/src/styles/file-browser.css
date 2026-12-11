@@ -36,15 +36,10 @@
 }
 
 /* In a pane that brings its own chrome, the listing's controls are the pane's
-   header, which is placed from the listing. */
+   header: alone in the pane, placed from the listing; under a strip, the
+   listing's bar. */
 .happy-file-browser[data-pane] {
     position: relative;
-}
-
-/* The row a header floating under a strip stands in. */
-.happy-file-browser__pane-row {
-    flex: none;
-    height: var(--happy-tabbed-pane-bar-height, 40px);
 }
 
 .happy-file-browser__scopes {

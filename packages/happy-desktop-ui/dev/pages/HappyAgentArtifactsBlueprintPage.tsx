@@ -261,7 +261,7 @@ const meetingNotes = artifact("meeting-notes", "rich_document", "Weekly sync not
     createdBy: { kind: "user", userId: "user-1" },
     updatedBy: { kind: "user", userId: "user-1" },
 });
-const groceries = artifact("groceries", "todo", "Launch checklist", {
+export const groceries = artifact("groceries", "todo", "Launch checklist", {
     entry: placeholder,
     size: 812,
     source: { kind: "bot", botId: "bot-1", agentId: "agent-2" },
@@ -285,7 +285,7 @@ const checklistTodo = (id: string, text: string, index: number): HappyAgentSurfa
     completedAt: null,
     deletedAt: null,
 });
-const checklist: HappyAgentTodoListSnapshot = {
+export const checklist: HappyAgentTodoListSnapshot = {
     surfaceId: groceries.id as string as HappyAgentSurfaceId,
     status: "ready",
     active: [
@@ -382,7 +382,7 @@ function version(
     };
 }
 
-function viewerOf(
+export function viewerOf(
     of: HappyAgentArtifact,
     versions: readonly HappyAgentArtifactVersion[],
     content: HappyAgentArtifactContent,

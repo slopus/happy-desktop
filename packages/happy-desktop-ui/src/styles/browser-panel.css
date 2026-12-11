@@ -12,18 +12,10 @@
 }
 
 /*
- * The browser's bar: the row under its tab, on the metrics a listing's bar
- * keeps under the same strip — a pane header's row, 12px in, 28px ghost
- * buttons. A hairline under it keeps a page's own top edge from reading as
- * part of the bar.
+ * The browser's bar: a pane header under a strip (pane-controls.css has its
+ * row and hairline). The context beside the address is sized by it.
  */
 .happy-browser-panel__bar {
-    --happy-tabbed-pane-bar-height: 40px;
-    position: relative;
-    flex: none;
-    height: 40px;
-    border-bottom: 1px solid var(--divider);
-    background: var(--surface);
     container-type: inline-size;
 }
 

@@ -168,121 +168,114 @@ export function FileBrowser(props: FileBrowserProps) {
             style={local.style}
         >
             {local.pane ? (
-                <>
-                    <PaneHeader
-                        chrome={local.pane}
-                        className="happy-file-browser__pane-header"
-                        label={local.scope === "all" ? "All files" : "Changed files"}
-                        lead={
-                            <>
-                                <SegmentedControl
-                                    aria-label="Files shown"
-                                    className="happy-file-browser__scopes"
-                                    onChange={(scope) =>
-                                        local.onScopeChange?.(scope as FileBrowserScope)
-                                    }
-                                    segments={SCOPES.map((scope) => ({
-                                        ...scope,
-                                        ...(local.scopeUnavailable?.[scope.value] === undefined
-                                            ? {}
-                                            : {
-                                                  disabled: true,
-                                                  title: local.scopeUnavailable[scope.value],
-                                              }),
-                                    }))}
-                                    size="compact"
-                                    value={local.scope}
-                                />
-                                {local.scope === "changed" ? (
-                                    <span
-                                        className="happy-file-browser__summary happy-pane-header__note"
-                                        data-happy-desktop-ui="file-browser-summary"
-                                    >
-                                        <span className="happy-file-browser__count">
-                                            {local.count === undefined
-                                                ? undefined
-                                                : `${compactCount(local.count)} ${local.count === 1 ? "file" : "files"}`}
-                                        </span>
-                                        {added || deleted ? (
-                                            <span className="happy-file-browser__lines">
-                                                {added ? (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="happy-file-browser__added"
-                                                    >{`+${compactCount(local.addedLines ?? 0)}`}</span>
-                                                ) : null}
-                                                {deleted ? (
-                                                    <span
-                                                        aria-hidden="true"
-                                                        className="happy-file-browser__deleted"
-                                                    >{`−${compactCount(local.deletedLines ?? 0)}`}</span>
-                                                ) : null}
-                                                {/* Out of flow, so the pair keeps the row's spacing. */}
-                                                <span className="happy-visually-hidden">
-                                                    {changeCountLabel(
-                                                        local.addedLines ?? 0,
-                                                        local.deletedLines ?? 0,
-                                                    )}
-                                                </span>
-                                            </span>
-                                        ) : null}
+                <PaneHeader
+                    chrome={local.pane}
+                    className="happy-file-browser__pane-header"
+                    label={local.scope === "all" ? "All files" : "Changed files"}
+                    lead={
+                        <>
+                            <SegmentedControl
+                                aria-label="Files shown"
+                                className="happy-file-browser__scopes"
+                                onChange={(scope) =>
+                                    local.onScopeChange?.(scope as FileBrowserScope)
+                                }
+                                segments={SCOPES.map((scope) => ({
+                                    ...scope,
+                                    ...(local.scopeUnavailable?.[scope.value] === undefined
+                                        ? {}
+                                        : {
+                                              disabled: true,
+                                              title: local.scopeUnavailable[scope.value],
+                                          }),
+                                }))}
+                                size="compact"
+                                value={local.scope}
+                            />
+                            {local.scope === "changed" ? (
+                                <span
+                                    className="happy-file-browser__summary happy-pane-header__note"
+                                    data-happy-desktop-ui="file-browser-summary"
+                                >
+                                    <span className="happy-file-browser__count">
+                                        {local.count === undefined
+                                            ? undefined
+                                            : `${compactCount(local.count)} ${local.count === 1 ? "file" : "files"}`}
                                     </span>
-                                ) : null}
-                            </>
-                        }
-                        tools={
-                            local.scope === "changed" ? (
-                                <>
-                                    <div className="happy-file-browser__layouts" role="group">
-                                        <button
-                                            aria-label="List files"
-                                            aria-pressed={local.layout === "flat"}
-                                            className="happy-file-browser__layout"
-                                            data-active={local.layout === "flat" ? "" : undefined}
-                                            data-happy-desktop-ui="file-browser-layout"
-                                            onClick={() => local.onLayoutChange?.("flat")}
-                                            type="button"
-                                        >
-                                            <Icon name="files" size={14} />
-                                        </button>
-                                        <button
-                                            aria-label="Nest files into directories"
-                                            aria-pressed={local.layout === "tree"}
-                                            className="happy-file-browser__layout"
-                                            data-active={local.layout === "tree" ? "" : undefined}
-                                            data-happy-desktop-ui="file-browser-layout"
-                                            onClick={() => local.onLayoutChange?.("tree")}
-                                            type="button"
-                                        >
-                                            <Icon name="branch" size={14} />
-                                        </button>
-                                    </div>
-                                    {/* Reading the change as a whole, rather than a file at
+                                    {added || deleted ? (
+                                        <span className="happy-file-browser__lines">
+                                            {added ? (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="happy-file-browser__added"
+                                                >{`+${compactCount(local.addedLines ?? 0)}`}</span>
+                                            ) : null}
+                                            {deleted ? (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="happy-file-browser__deleted"
+                                                >{`−${compactCount(local.deletedLines ?? 0)}`}</span>
+                                            ) : null}
+                                            {/* Out of flow, so the pair keeps the row's spacing. */}
+                                            <span className="happy-visually-hidden">
+                                                {changeCountLabel(
+                                                    local.addedLines ?? 0,
+                                                    local.deletedLines ?? 0,
+                                                )}
+                                            </span>
+                                        </span>
+                                    ) : null}
+                                </span>
+                            ) : null}
+                        </>
+                    }
+                    tools={
+                        local.scope === "changed" ? (
+                            <>
+                                <div className="happy-file-browser__layouts" role="group">
+                                    <button
+                                        aria-label="List files"
+                                        aria-pressed={local.layout === "flat"}
+                                        className="happy-file-browser__layout"
+                                        data-active={local.layout === "flat" ? "" : undefined}
+                                        data-happy-desktop-ui="file-browser-layout"
+                                        onClick={() => local.onLayoutChange?.("flat")}
+                                        type="button"
+                                    >
+                                        <Icon name="files" size={14} />
+                                    </button>
+                                    <button
+                                        aria-label="Nest files into directories"
+                                        aria-pressed={local.layout === "tree"}
+                                        className="happy-file-browser__layout"
+                                        data-active={local.layout === "tree" ? "" : undefined}
+                                        data-happy-desktop-ui="file-browser-layout"
+                                        onClick={() => local.onLayoutChange?.("tree")}
+                                        type="button"
+                                    >
+                                        <Icon name="branch" size={14} />
+                                    </button>
+                                </div>
+                                {/* Reading the change as a whole, rather than a file at
                             a time. It sits with the listing it is about; where
                             nothing has changed there is nothing to read, so the
                             control is not offered. */}
-                                    {local.onReviewOpen && (local.count ?? 0) > 0 ? (
-                                        <button
-                                            aria-label="Read every change in one scroll"
-                                            className="happy-file-browser__review"
-                                            data-happy-desktop-ui="file-browser-review"
-                                            data-testid="file-browser-review"
-                                            onClick={() => local.onReviewOpen?.()}
-                                            type="button"
-                                        >
-                                            <Icon name="file-diff" size={14} />
-                                        </button>
-                                    ) : null}
-                                </>
-                            ) : undefined
-                        }
-                    />
-                    {/* Under a strip the header floats over the listing's
-                        first row, which is kept clear for it. */}
-                    {local.pane.layout === "strip" ? (
-                        <div aria-hidden="true" className="happy-file-browser__pane-row" />
-                    ) : null}
-                </>
+                                {local.onReviewOpen && (local.count ?? 0) > 0 ? (
+                                    <button
+                                        aria-label="Read every change in one scroll"
+                                        className="happy-file-browser__review"
+                                        data-happy-desktop-ui="file-browser-review"
+                                        data-testid="file-browser-review"
+                                        onClick={() => local.onReviewOpen?.()}
+                                        type="button"
+                                    >
+                                        <Icon name="file-diff" size={14} />
+                                    </button>
+                                ) : null}
+                            </>
+                        ) : undefined
+                    }
+                />
             ) : (
                 <div
                     className="happy-file-browser__controls"

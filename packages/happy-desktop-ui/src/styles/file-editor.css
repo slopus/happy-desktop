@@ -29,7 +29,8 @@
 }
 
 /* Under a pane's header the editor draws none of its own: the pane's header
-   is placed from the editor, in the band above it or floating over its top. */
+   is placed from the editor in the band above it, or under a strip is the
+   editor's first row. */
 .happy-file-editor[data-pane] {
     position: relative;
 }

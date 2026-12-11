@@ -269,9 +269,9 @@ interface BrowserFrameHistory {
 }
 
 /**
- * The browser's bar stands as a pane header under a strip does: one row of
- * its own, its controls on the row a listing's bar keeps under the strip. It
- * carries no pane rows or close; the tab in the strip above has those.
+ * The browser's bar is a pane header under a strip: the same bar, with the
+ * same hairline under it, every view's header under a strip is. It carries no
+ * pane rows or close; the tab in the strip above has those.
  */
 const BROWSER_BAR_CHROME: PaneHeaderChrome = { layout: "strip" };
 
@@ -517,17 +517,16 @@ export function BrowserPanel(props: BrowserPanelProps) {
             data-happy-desktop-ui="browser-panel"
             hidden={!props.active}
         >
-            {/* The browser's own bar: the row under the tab, on the metrics a
-                listing's bar has under the same strip. */}
+            {/* The browser's own bar: the row under the tab, the bar every
+                view's header under a strip is. */}
             {starting ? null : (
-                <div className="happy-browser-panel__bar" data-happy-desktop-ui="browser-toolbar">
-                    <PaneHeader
-                        chrome={BROWSER_BAR_CHROME}
-                        label="Browser"
-                        lead={navigation}
-                        tools={tools}
-                    />
-                </div>
+                <PaneHeader
+                    chrome={BROWSER_BAR_CHROME}
+                    className="happy-browser-panel__bar"
+                    label="Browser"
+                    lead={navigation}
+                    tools={tools}
+                />
             )}
             {props.unavailable ? (
                 <div

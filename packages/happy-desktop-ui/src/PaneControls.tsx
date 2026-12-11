@@ -1,5 +1,5 @@
 import { partitionComponentProps } from "./componentProps";
-import { type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
 import type { IconName } from "./Icon";
 import type { KeyboardShortcut } from "./keyboardShortcut";
@@ -108,8 +108,8 @@ export function PaneControls(props: PaneControlsProps) {
  *
  * `lone` is a pane with one tab and no strip: the header is the pane's one row
  * of chrome, in the band at the pane's top edge. `strip` is a pane whose strip
- * stands in that band: the header's controls float one row below it, and the
- * tab itself has the close.
+ * stands in that band: the header is a bar of its own under it, with a
+ * hairline between it and the view, and the tab itself has the close.
  */
 export interface PaneHeaderChrome {
     readonly layout: "lone" | "strip";
@@ -129,10 +129,12 @@ export type PaneHeaderProps = {
     chrome: PaneHeaderChrome;
     /** What the controls belong to: "Launch plan". */
     label: string;
-    /** What stands for the view before its name, such as its author's avatar. Lone only. */
+    /** What stands for the view before its name, such as its author's avatar. */
     mark?: ReactNode;
-    /** The view's name, given all the free width the row has. Lone only: a strip names it. */
+    /** The view's name, given all the free width the row has. */
     title?: string;
+    /** Makes the name renamable where it stands. Absent, it is only read. */
+    rename?: PaneHeaderRename;
     /** Anything else that leads the row, such as a view's own switch, under a strip too. */
     lead?: ReactNode;
     /** The view's own buttons, between `⋯` and close. */
@@ -152,21 +154,39 @@ export type PaneHeaderProps = {
 };
 
 /**
+ * Renaming the view from its header: the name is pressed, becomes a field
+ * holding it, and Enter or leaving the field saves what it holds.
+ */
+export interface PaneHeaderRename {
+    /** Whether the name is a field now. */
+    readonly editing: boolean;
+    /** A name is being saved: the field keeps it and takes no typing. */
+    readonly saving?: boolean;
+    /** Why the name last given was refused, said beside the field. */
+    readonly error?: string;
+    /** What pressing the name does, said by its tooltip: "Rename todo list". */
+    readonly label: string;
+    readonly onOpen: () => void;
+    readonly onCancel: () => void;
+    readonly onSubmit: (name: string) => void;
+}
+
+/**
  * C-378 PaneHeader — the one row of chrome over a view in a pane: what it is
  * at the leading end, and `[⋯][the view's own buttons][×]` at the trailing.
  *
- * It takes no room of its own. Lone, it stands in the band the pane holds
+ * Lone, it takes no room of its own: it stands in the band the pane holds
  * clear above the view (`--happy-main-inset-top`), so the view starts directly
- * under it; under a strip it floats one row lower, over the view's top edge,
- * and only its controls are drawn. The same node moves between the two, so a
- * second tab arriving moves only the controls, down one row, and nothing of
- * the view under them.
+ * under it, and its name is centred across the row. Under a strip it is the
+ * view's own bar, one row under the strip with a hairline under it, the way a
+ * browser tab's bar is: the view starts below that hairline, and nothing of it
+ * runs under the controls. A view with nothing of its own to put there has no
+ * bar at all.
  *
- * Lone, its name is centred across the row. The controls end half a button
- * clear of whatever stands at the pane's trailing end
- * (`--happy-pane-header-end-lane`), or of the edge itself.
- * Only the controls take the pointer: the rest of the row is the pane's band,
- * which can carry the tab.
+ * The controls end half a button clear of whatever stands at the pane's
+ * trailing end (`--happy-pane-header-end-lane`), or of the edge itself.
+ * Lone, only the controls take the pointer: the rest of the row is the pane's
+ * band, which can carry the tab.
  */
 export function PaneHeader(props: PaneHeaderProps) {
     const [local, rest] = partitionComponentProps(props, [
@@ -177,6 +197,7 @@ export function PaneHeader(props: PaneHeaderProps) {
         "lead",
         "mark",
         "menu",
+        "rename",
         "menuSelected",
         "onMenuSelect",
         "style",
@@ -193,15 +214,15 @@ export function PaneHeader(props: PaneHeaderProps) {
     const viewRow = (itemId: string) =>
         viewRows.some((row) => row.kind === "item" && row.id === itemId);
     const close = chrome.layout === "lone" ? chrome.onClose : undefined;
-    // A strip already names the view, in its tab.
-    const named = chrome.layout === "lone";
-    // Under a strip only what is the view's own floats; the tab has the
-    // pane's rows and close, so a view with nothing of its own floats nothing.
+    // Under a strip the bar is drawn only for what is the view's own; the tab
+    // has the pane's rows and close, so a view with nothing of its own has no
+    // bar, and its name is the tab's.
     const shown =
         chrome.layout === "lone" ||
         local.lead !== undefined ||
         local.tools !== undefined ||
         viewRows.length > 0;
+    const rename = local.title === undefined ? undefined : local.rename;
     const closeLabel = chrome.closeLabel ?? "Close tab";
     const header = shown ? (
         <div
@@ -215,12 +236,30 @@ export function PaneHeader(props: PaneHeaderProps) {
             role="toolbar"
             style={local.children === undefined ? local.style : undefined}
         >
-            {named || local.lead !== undefined ? (
+            {chrome.layout === "lone" ||
+            local.mark !== undefined ||
+            local.title !== undefined ||
+            local.lead !== undefined ? (
                 <div className="happy-pane-header__lead" data-happy-desktop-ui="pane-header-lead">
-                    {named && local.mark !== undefined ? (
+                    {local.mark !== undefined ? (
                         <span className="happy-pane-header__mark">{local.mark}</span>
                     ) : null}
-                    {named && local.title !== undefined ? (
+                    {local.title === undefined ? null : rename?.editing ? (
+                        <PaneHeaderNameField rename={rename} title={local.title} />
+                    ) : rename ? (
+                        <Tooltip label={rename.label} placement="bottom">
+                            <button
+                                aria-label={`${local.title}, ${rename.label}`}
+                                className="happy-pane-header__name"
+                                data-editable=""
+                                data-happy-desktop-ui="pane-header-name"
+                                onClick={rename.onOpen}
+                                type="button"
+                            >
+                                {local.title}
+                            </button>
+                        </Tooltip>
+                    ) : (
                         <span
                             className="happy-pane-header__name"
                             data-happy-desktop-ui="pane-header-name"
@@ -228,7 +267,7 @@ export function PaneHeader(props: PaneHeaderProps) {
                         >
                             {local.title}
                         </span>
-                    ) : null}
+                    )}
                     {local.lead}
                 </div>
             ) : null}
@@ -278,5 +317,70 @@ export function PaneHeader(props: PaneHeaderProps) {
             {header}
             {local.children}
         </div>
+    );
+}
+
+/**
+ * The name as a field while it is renamed. It opens holding the name, all of
+ * it selected; Enter or leaving it saves, Escape puts the name back. An empty
+ * field saves nothing.
+ */
+function PaneHeaderNameField(props: { title: string; rename: PaneHeaderRename }) {
+    const rename = props.rename;
+    // Escape has already put the name back: the blur that follows is not a save.
+    const escaped = useRef(false);
+    // One ref for the field's life, so a store notification never selects the
+    // name again under the caret.
+    const [fieldAttach] = useState(() => (node: HTMLInputElement | null) => {
+        if (!node) return;
+        escaped.current = false;
+        node.focus({ preventScroll: true });
+        node.select();
+    });
+    const finish = (value: string) => {
+        if (escaped.current) return;
+        if (value.trim() === "") rename.onCancel();
+        else rename.onSubmit(value.trim());
+    };
+    return (
+        <>
+            <input
+                aria-busy={rename.saving ? true : undefined}
+                aria-invalid={rename.error === undefined ? undefined : true}
+                aria-label={rename.label}
+                className="happy-pane-header__name happy-pane-header__name-field"
+                // Escape is the field's own: it puts the name back, and
+                // closes nothing around it.
+                data-escape-own=""
+                data-happy-desktop-ui="pane-header-name-field"
+                defaultValue={props.title}
+                onBlur={(event) => finish(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter") {
+                        event.preventDefault();
+                        finish(event.currentTarget.value);
+                    } else if (event.key === "Escape") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        escaped.current = true;
+                        rename.onCancel();
+                    }
+                }}
+                readOnly={rename.saving}
+                ref={fieldAttach}
+                spellCheck={false}
+            />
+            {rename.error === undefined ? null : (
+                <span
+                    className="happy-pane-header__note happy-pane-header__error"
+                    data-happy-desktop-ui="pane-header-name-error"
+                    role="alert"
+                    title={rename.error}
+                >
+                    {rename.error}
+                </span>
+            )}
+        </>
     );
 }

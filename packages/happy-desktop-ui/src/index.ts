@@ -656,7 +656,12 @@ export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
 export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
 export { HeaderPill, type HeaderPillAppearance, type HeaderPillProps } from "./HeaderPill";
-export { PaneHeader, type PaneHeaderChrome, type PaneHeaderProps } from "./PaneControls";
+export {
+    PaneHeader,
+    type PaneHeaderChrome,
+    type PaneHeaderProps,
+    type PaneHeaderRename,
+} from "./PaneControls";
 export {
     DeferredPane,
     type DeferredPaneCurrent,
