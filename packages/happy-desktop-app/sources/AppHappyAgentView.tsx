@@ -2867,13 +2867,13 @@ function composerPlaceholder(groupName: string | undefined): string {
 }
 
 /**
- * The composer prompt for a chat the reader may only read. It names the agent
+ * The line above the input of a chat the reader may only read. It names the agent
  * holding the conversation, because that is the fact the reader needs: this work
  * belongs to something already running and is not waiting on a message. A chat
  * whose title has not been written yet says the same thing without a name rather
  * than falling back to jargon about what kind of chat it is.
  */
-function conversationLockedPlaceholder(title: string | undefined): string {
+function conversationLockedNotice(title: string | undefined): string {
     return title === undefined || title === "" ? "Running…" : `${title} is running this chat…`;
 }
 
@@ -9120,7 +9120,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         detachedConversationId !== undefined || openGroupChatRefusal !== undefined;
     const conversationReadOnlyReason =
         detachedConversationId !== undefined
-            ? conversationLockedPlaceholder(detachedConversation?.title)
+            ? conversationLockedNotice(detachedConversation?.title)
             : openGroupChatRefusal;
     // Stopping is not writing. An unusable checkout still has whatever was
     // already running in it, and leaving the reader unable to end that would be
@@ -10327,8 +10327,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         props.chatId !== undefined &&
         !(openGroup.conversations.length === 0 && workspace.groupComposer);
     const mainConversationBody =
-        openGroup === undefined ? undefined : openGroup.conversations.length === 0 &&
-          workspace.groupComposer ? (
+        openGroup === undefined ? undefined : access.readRefusal !== undefined ? (
+            // A place the reader has lost outright is not loaded at all: its
+            // reason is the whole body, with no transcript or input under it.
+            <EmptyState
+                description={access.readRefusal}
+                icon="shield"
+                size="panel"
+                title="Conversation unavailable"
+            />
+        ) : openGroup.conversations.length === 0 && workspace.groupComposer ? (
             // Files or tools are open here, but no session exists yet. The body
             // under the strip is the same composer that starts the first one.
             <HappyAgentGroupComposer
@@ -13982,9 +13990,14 @@ function HappyAgentConversationSurface(props: {
                         : {})}
                     submitDisabled={sendRefusal !== undefined || props.restarting === true}
                     // Connection state is said in one plain line above the input,
-                    // and only while the input is open: a locked chat already says why.
+                    // and only while the input is open. A locked chat says why on
+                    // that line too, never in the placeholder: an empty input is
+                    // not where a reason is read.
                     notice={[
                         ...(props.composerNotice ?? []),
+                        ...(props.readOnly && props.readOnlyReason !== undefined
+                            ? [props.readOnlyReason]
+                            : []),
                         ...(!composerDisabled
                             ? props.restarting === true
                                 ? AGENT_RESTARTING_NOTICE
@@ -14002,12 +14015,9 @@ function HappyAgentConversationSurface(props: {
                     {...(!composerDisabled && props.focusOnType
                         ? { composerFocusKey: conversation.conversationId }
                         : {})}
-                    // A locked chat says why in the words of whatever locked it: the
-                    // agent that owns it, named, or the checkout that will not take a
-                    // message. Both are more use than the category of chat this is.
                     composerPlaceholder={
                         props.readOnly
-                            ? (props.readOnlyReason ?? composerPlaceholder(props.groupName))
+                            ? composerPlaceholder(props.groupName)
                             : // The tab already names the chat.
                               composerPlaceholder(undefined)
                     }

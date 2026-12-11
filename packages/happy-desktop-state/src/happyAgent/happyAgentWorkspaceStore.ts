@@ -3673,6 +3673,7 @@ export function happyAgentWorkspaceStoreCreate(
         const groupAccess = happyAgentGroupAccessOf(
             openGroupWorkRefusal(),
             openGroupConversationRefusal(),
+            openGroupReadRefusal(),
         );
         const terminalRefusal = client.happyCloud
             ? HAPPY_CLOUD_NO_TERMINALS
@@ -3698,6 +3699,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.address === nextAddress &&
                 snapshot.groupAccess.writeRefusal === groupAccess.writeRefusal &&
                 snapshot.groupAccess.conversationRefusal === groupAccess.conversationRefusal &&
+                snapshot.groupAccess.readRefusal === groupAccess.readRefusal &&
                 snapshot.list === listSnapshot &&
                 snapshot.conversationDelegated === conversationDelegated &&
                 snapshot.layoutOwner === layoutOwner &&
@@ -6391,6 +6393,13 @@ export function happyAgentWorkspaceStoreCreate(
     const acquireConversation = (conversationId: HappyAgentSessionId): void => {
         if (disposed || !active || openId !== conversationId || acquiringId === conversationId)
             return;
+        // A conversation the reader may not read is not asked for at all.
+        if (openGroupReadRefusal() !== undefined) {
+            acquiringId = undefined;
+            conversation = { type: "unloaded" };
+            recompute();
+            return;
+        }
         const createFailure = list.get().sessionCreateFailures.get(conversationId);
         if (createFailure) {
             acquiringId = undefined;
@@ -6644,6 +6653,33 @@ export function happyAgentWorkspaceStoreCreate(
             (addressedGroupId ?? openGroupId) as HappyAgentGroupId | undefined,
             openId,
         );
+
+    /**
+     * Why the open conversation may not be read at all. Such a conversation is
+     * never acquired: the reason stands in for it instead of a transcript.
+     */
+    const openGroupReadRefusal = (): string | undefined => {
+        const groupId = (addressedGroupId ?? openGroupId) as HappyAgentGroupId | undefined;
+        return groupId === undefined ? undefined : list.groupReadRefusal(groupId);
+    };
+
+    /**
+     * Releases the open conversation the moment it may no longer be read, and
+     * acquires it again once it may: a policy can take a bot away, or give it
+     * back, while its conversation is open.
+     */
+    const openConversationReadApply = (): void => {
+        if (!openId) return;
+        if (openGroupReadRefusal() !== undefined) {
+            if (conversation.type === "unloaded" && acquiringId === undefined) return;
+            acquisitionGeneration += 1;
+            acquiringId = undefined;
+            releaseConversation();
+            conversation = { type: "unloaded" };
+            return;
+        }
+        if (conversation.type === "unloaded") acquireConversation(openId);
+    };
 
     /**
      * Runs `work` only if the checkout it would act in can take it, and rejects
@@ -8182,6 +8218,7 @@ export function happyAgentWorkspaceStoreCreate(
             fileTabsReconcile();
             pendingProjectClonesApply();
             sessionCreateFailureApply();
+            openConversationReadApply();
             workspaceFilesCheckoutReconcile();
             catalogAuthoritativeApply();
             subtasksRemovedApply();

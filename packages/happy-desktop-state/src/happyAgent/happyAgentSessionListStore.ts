@@ -645,6 +645,13 @@ export interface HappyAgentSessionListStore {
     ): string | undefined;
 
     /**
+     * Why a group's conversations may not be read at all, or `undefined` when
+     * they may. Only a bot the server's policies took from the reader is
+     * refused: its conversation is not loaded, and the reason stands in for it.
+     */
+    groupReadRefusal(groupId: HappyAgentGroupId): string | undefined;
+
+    /**
      * Whether this session belongs to another session rather than to a list.
      *
      * The host says so outright, by naming the session that spawned it: a
@@ -2996,6 +3003,11 @@ export function happyAgentSessionListStoreCreate(
                 ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
                 : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
         },
+        groupReadRefusal(groupId) {
+            return botDisabled(internal.getState().catalog, groupId)
+                ? HAPPY_AGENT_BOT_DISABLED_REFUSAL
+                : undefined;
+        },
         groupCheckoutUnavailable(groupId) {
             const { catalog, catalogListed } = internal.getState();
             const worktree = catalog.worktrees.find((entry) => entry.id === groupId);
@@ -3029,8 +3041,8 @@ export function happyAgentSessionListStoreCreate(
             // is making, so there is no interval where it can take a chat but
             // not a change: the same sentence answers both questions.
             if (project !== undefined) return happyAgentProjectWriteRefusal(project);
-            // A bot the server's policies took from the reader keeps its
-            // conversation to read, and takes nothing new.
+            // A bot the server's policies took from the reader takes nothing
+            // new; its conversation is not read either (`groupReadRefusal`).
             if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
             // A bot's workspace exists from the moment the bot does — the daemon
             // makes the two together — so there is no phase in which it is being

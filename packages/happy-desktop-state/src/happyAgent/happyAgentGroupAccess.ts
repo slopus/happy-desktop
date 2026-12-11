@@ -37,6 +37,15 @@ export interface HappyAgentGroupAccess {
     readonly canConverse: boolean;
     /** Why conversing is refused. Absent exactly when `canConverse`. */
     readonly conversationRefusal?: string;
+    /**
+     * Whether its conversations may be read at all. Narrower than the other
+     * two: only a place the reader has lost outright, such as a bot the
+     * server's policies took away, refuses it. Nothing there is loaded, and
+     * the reason stands in for the conversation itself.
+     */
+    readonly canRead: boolean;
+    /** Why reading is refused. Absent exactly when `canRead`. */
+    readonly readRefusal?: string;
 }
 
 /** Everything is allowed; the shared value for the ordinary case. */
@@ -44,6 +53,7 @@ export const HAPPY_AGENT_GROUP_ACCESS_OPEN: HappyAgentGroupAccess = {
     canWrite: true,
     canAbort: true,
     canConverse: true,
+    canRead: true,
 };
 
 /**
@@ -65,12 +75,12 @@ export const HAPPY_AGENT_TASK_ARCHIVED_REFUSAL =
 export const HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL =
     "This agent is archived. Its conversation stays here to read.";
 /**
- * Why a conversation with a bot the server's agent policies took from the
- * reader takes nothing new; it stays to read, and opens again when a policy
+ * Why a bot the server's agent policies took from the reader is closed: its
+ * conversation is neither read nor written, and opens again when a policy
  * gives the bot back.
  */
 export const HAPPY_AGENT_BOT_DISABLED_REFUSAL =
-    "The server’s policies no longer let you use this bot. Its conversation stays here to read.";
+    "The server’s policies no longer let you use this bot.";
 /** Why a Surface chat's workspace refuses anything but that chat's own conversation. */
 export const HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL =
     "A shared chat’s folder holds only that chat’s conversation.";
@@ -151,7 +161,8 @@ export function happyAgentGroupAccessRefused(refusal: string): HappyAgentGroupAc
 }
 
 /**
- * The access these two refusals describe. Stopping is allowed either way.
+ * The access these refusals describe. Stopping is allowed either way; reading
+ * is refused only when a read refusal is given.
  *
  * Both answers are always given, and neither is derived from the other. The one
  * situation this whole distinction exists for — a workspace whose checkout Happy Agent
@@ -164,8 +175,13 @@ export function happyAgentGroupAccessRefused(refusal: string): HappyAgentGroupAc
 export function happyAgentGroupAccessOf(
     writeRefusal: string | undefined,
     conversationRefusal: string | undefined,
+    readRefusal?: string,
 ): HappyAgentGroupAccess {
-    if (writeRefusal === undefined && conversationRefusal === undefined)
+    if (
+        writeRefusal === undefined &&
+        conversationRefusal === undefined &&
+        readRefusal === undefined
+    )
         return HAPPY_AGENT_GROUP_ACCESS_OPEN;
     return {
         canWrite: writeRefusal === undefined,
@@ -173,5 +189,7 @@ export function happyAgentGroupAccessOf(
         ...(writeRefusal === undefined ? {} : { writeRefusal }),
         canConverse: conversationRefusal === undefined,
         ...(conversationRefusal === undefined ? {} : { conversationRefusal }),
+        canRead: readRefusal === undefined,
+        ...(readRefusal === undefined ? {} : { readRefusal }),
     };
 }
