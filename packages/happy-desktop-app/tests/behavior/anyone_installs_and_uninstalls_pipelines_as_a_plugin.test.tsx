@@ -127,7 +127,9 @@ it("lets a member who manages nothing install Pipelines, but not an integration"
     );
     // Installed once, it is not offered again.
     await waitFor(() =>
-        expect(view.queryAllByRole("listitem").some((row) => row.textContent?.includes("Pipelines"))).toBe(false),
+        expect(
+            view.queryAllByRole("listitem").some((row) => row.textContent?.includes("Pipelines")),
+        ).toBe(false),
     );
 });
 

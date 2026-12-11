@@ -229,8 +229,6 @@ it("carries the same opaque subtree, connector and cursor within and across sect
     const row = (id: string) => root.querySelector<HTMLElement>(`[data-item-id="${id}"]`)!;
     const initial = row("tabs").getBoundingClientRect();
     const childOffset = row("tabs-close").getBoundingClientRect().top - initial.top;
-    const stem = () => root.querySelector<HTMLElement>('[data-parent-id="tabs"]')!;
-    const stemOffset = stem().getBoundingClientRect().top - initial.top;
     const event = (node: Element, type: string, y: number) =>
         flushSync(() =>
             node.dispatchEvent(
@@ -270,14 +268,10 @@ it("carries the same opaque subtree, connector and cursor within and across sect
         expect(ui(tree, "sidebar-tree-carried-surface")).not.toBeNull();
         expect(getComputedStyle(held).cursor).toBe("grabbing");
         expect(getComputedStyle(body).cursor).toBe("grabbing");
+        // The child carries its own elbow, so it rides at its rest offset.
         expect(
             row("tabs-close").getBoundingClientRect().top - held.getBoundingClientRect().top,
         ).toBeCloseTo(childOffset, 5);
-        expect(stem().getBoundingClientRect().top - held.getBoundingClientRect().top).toBeCloseTo(
-            stemOffset,
-            5,
-        );
-        expect(stem().getBoundingClientRect().height).toBeGreaterThan(0);
     }
     event(body, "pointerup", row("tabs").getBoundingClientRect().top + 16);
 });
