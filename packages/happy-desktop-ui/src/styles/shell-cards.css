@@ -84,6 +84,15 @@
     pointer-events: none;
 }
 
+/* The line stands over the sidebar's scrollbar, so while the lane is under
+   the pointer, or held, the thumb steps aside rather than show the line
+   across its middle. Only its paint: the bar keeps its box and its hits, and
+   the part of it the lane does not cover still scrolls. */
+.happy-desktop-app-shell__sidebar:has(> .happy-desktop-app-shell__resize-handle:hover)
+    ::-webkit-scrollbar-thumb {
+    background-color: transparent;
+}
+
 .happy-desktop-app-shell__sidebar[data-travel]
     > .happy-desktop-app-shell__resize-handle
     > .happy-desktop-app-shell__resize-line {

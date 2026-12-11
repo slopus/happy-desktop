@@ -109,8 +109,9 @@
 }
 
 /*
- * What the divider would settle on, said on the divider itself at mid-height.
- * It is an overlay centred on a 1px line, which no flex placement reaches.
+ * What the divider would settle on, said on the divider itself at mid-height,
+ * the same on a snap point as off one: the line alone says it snapped. It is
+ * an overlay centred on a 1px line, which no flex placement reaches.
  */
 .happy-task-layout__readout {
     position: absolute;
@@ -135,12 +136,6 @@
     line-height: 1;
     white-space: nowrap;
     pointer-events: none;
-}
-
-.happy-task-layout__divider[data-snapped] > .happy-task-layout__readout {
-    box-shadow:
-        0 0 0 2px var(--radio-active),
-        0 4px 16px var(--shadow-subtle);
 }
 
 /*
