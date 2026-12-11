@@ -5,6 +5,9 @@ import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
 import { DotEnvDrop } from "../../DotEnvDrop";
 import type { DotEnvVariable } from "../../dotEnv";
+import { MarkdownDiff } from "../../MarkdownDiff";
+import { markdownDiffCompute } from "../../markdownDiffModel";
+import { renderMessageMarkdown } from "../../MessageMarkdown";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { SecretValueField } from "../../SecretValueField";
@@ -28,7 +31,6 @@ import {
     happyAgentClusterSecretDraftCreate,
     happyAgentClusterSecretMaterial,
     happyAgentClusterSecretNameError,
-    happyAgentClusterSecretValueDraftOf,
     happyAgentClusterSecretValueErrors,
     type HappyAgentClusterGitMethod,
     type HappyAgentClusterGitOperation,
@@ -47,6 +49,19 @@ import {
     type HappyAgentClusterSecretRow,
 } from "./HappyAgentClusterSecretSettings";
 import { HappyAgentPolicySection } from "./HappyAgentPolicyNotices";
+import {
+    happyAgentClusterSecretChanges,
+    happyAgentClusterSecretMetadataDraftOf,
+    happyAgentClusterSecretNeedsValue,
+    happyAgentClusterSecretPublicOf,
+    happyAgentClusterSecretPublicSame,
+    happyAgentClusterSecretPublicWith,
+    happyAgentClusterSecretUsesWith,
+    happyAgentClusterSecretValueDraftFor,
+    type HappyAgentClusterSecretFieldChange,
+    type HappyAgentClusterSecretMetadataDraft,
+    type HappyAgentClusterSecretProposal,
+} from "./happyAgentClusterSecretChange";
 
 const OWNER_TEXT: Record<HappyAgentClusterSecretOwner, string> = { team: "Team", me: "Personal" };
 const OWNER_HINT: Record<HappyAgentClusterSecretOwner, string> = {
@@ -82,6 +97,8 @@ export interface HappyAgentClusterSecretCreateDialogProps {
      * the cluster stores it for that agent alone.
      */
     readonly temporary?: { readonly expiresIn: number };
+    /** Markdown an agent wrote for the top of the form: how to get the value. */
+    readonly instructions?: string;
     onClose(): void;
     /** Creates the secret; rejects with the reason to show. */
     onSubmit(input: HappyAgentClusterSecretCreateInput): Promise<void>;
@@ -178,6 +195,7 @@ export function HappyAgentClusterSecretCreateDialog(
                     className="happy-agent-cluster-secret-form"
                     data-happy-desktop-ui="happy-agent-cluster-secret-create"
                 >
+                    <SecretInstructions instructions={props.instructions} />
                     {props.unavailable ? (
                         <Banner tone="neutral" title="Happy Cloud unavailable">
                             {props.unavailable}
@@ -606,6 +624,15 @@ function ShapeFields(props: ShapeFieldsProps) {
                         />
                     )}
                     {valueFields}
+                    {shape.method === "ssh_key" ? (
+                        <KnownHostsField
+                            disabled={disabled}
+                            onChange={(knownHosts) =>
+                                props.onChange({ ...draft, shape: { ...shape, knownHosts } })
+                            }
+                            value={shape.knownHosts}
+                        />
+                    ) : null}
                     <TextField
                         autoComplete="off"
                         disabled={disabled}
@@ -679,6 +706,164 @@ const GIT_OPERATION_TEXT: Record<HappyAgentClusterGitOperation, string> = {
     read: "Read",
     write: "Write",
 };
+
+/** Pinned host keys, one `known_hosts` line each. */
+function KnownHostsField(props: {
+    readonly disabled: boolean;
+    readonly value: string;
+    onChange(value: string): void;
+}) {
+    return (
+        <TextField
+            autoComplete="off"
+            disabled={props.disabled}
+            fullWidth
+            hint="One known_hosts line each. Empty uses the built-in keys of GitHub, GitLab and Bitbucket; any other server needs one."
+            label="Known hosts"
+            multiline
+            onValueChange={props.onChange}
+            placeholder="git.acme.dev ssh-ed25519 AAAA…"
+            rows={3}
+            value={props.value}
+        />
+    );
+}
+
+/** Markdown an agent wrote at the top of a secret form; links only, never pictures or HTML. */
+function SecretInstructions(props: { readonly instructions: string | undefined }) {
+    if (props.instructions === undefined) return null;
+    return (
+        <div
+            className="happy-agent-cluster-secret-form__instructions happy-message__body--markdown"
+            data-happy-desktop-ui="happy-agent-cluster-secret-instructions"
+        >
+            {renderMessageMarkdown(props.instructions)}
+        </div>
+    );
+}
+
+/** What saving changes, each field before and after, drawn as the Handbook draws a draft. */
+function SecretChanges(props: {
+    readonly changes: readonly HappyAgentClusterSecretFieldChange[];
+    /** The field that moves the value somewhere new, so the value is typed again. */
+    readonly needsValue: string | undefined;
+}) {
+    if (props.changes.length === 0) return null;
+    return (
+        <fieldset
+            className="happy-agent-cluster-secret-form__group"
+            data-happy-desktop-ui="happy-agent-cluster-secret-changes"
+        >
+            <legend>Changes</legend>
+            <p>
+                {props.needsValue === undefined
+                    ? "The saved value stays as it is."
+                    : `${props.needsValue} decides where the value goes, so enter the value again below.`}
+            </p>
+            <Box className="happy-agent-cluster-secret-changes">
+                {props.changes.map((change) => (
+                    <Box className="happy-agent-cluster-secret-changes__row" key={change.label}>
+                        <span className="happy-agent-cluster-secret-form__label">
+                            {change.label}
+                        </span>
+                        <MarkdownDiff
+                            diff={markdownDiffCompute(change.before, change.after)}
+                            flow="inline"
+                        />
+                    </Box>
+                ))}
+            </Box>
+        </fieldset>
+    );
+}
+
+/** The metadata a manager may change while the value stays. */
+function MetadataFields(props: {
+    readonly draft: HappyAgentClusterSecretMetadataDraft;
+    /** A routed endpoint is reached only through the egress proxy, never MCP. */
+    readonly routed: boolean;
+    readonly disabled: boolean;
+    onChange(next: HappyAgentClusterSecretMetadataDraft): void;
+    onSubmit(): void;
+    /** Whether the git credential authenticates with an SSH key, which pins host keys. */
+    readonly ssh: boolean;
+}) {
+    const { draft, disabled } = props;
+    switch (draft.type) {
+        case "endpoint":
+            return props.routed ? null : (
+                <UsesField
+                    disabled={disabled}
+                    fixed="egress"
+                    mcp={draft.mcp}
+                    onMcpChange={(mcp) => props.onChange({ ...draft, mcp })}
+                />
+            );
+        case "environment":
+            return (
+                <UsesField
+                    disabled={disabled}
+                    fixed="environment"
+                    mcp={draft.mcp}
+                    onMcpChange={(mcp) => props.onChange({ ...draft, mcp })}
+                />
+            );
+        case "ssh_key":
+            return (
+                <KnownHostsField
+                    disabled={disabled}
+                    onChange={(knownHosts) => props.onChange({ ...draft, knownHosts })}
+                    value={draft.knownHosts}
+                />
+            );
+        case "git_credential":
+            return (
+                <>
+                    <TextField
+                        autoComplete="off"
+                        disabled={disabled}
+                        fullWidth
+                        hint="Separate with commas. Empty means every repository on the server."
+                        label="Repositories"
+                        onSubmit={props.onSubmit}
+                        onValueChange={(repos) => props.onChange({ ...draft, repos })}
+                        placeholder="acme/infra/*"
+                        value={draft.repos}
+                    />
+                    <fieldset className="happy-agent-cluster-secret-form__group">
+                        <legend>Operations</legend>
+                        <Box className="happy-agent-cluster-secret-form__checks">
+                            {GIT_OPERATIONS.map((operation) => (
+                                <Checkbox
+                                    checked={draft.operations.includes(operation)}
+                                    disabled={disabled}
+                                    key={operation}
+                                    label={GIT_OPERATION_TEXT[operation]}
+                                    onChange={(checked) =>
+                                        props.onChange({
+                                            ...draft,
+                                            operations: GIT_OPERATIONS.filter((candidate) =>
+                                                candidate === operation
+                                                    ? checked
+                                                    : draft.operations.includes(candidate),
+                                            ),
+                                        })
+                                    }
+                                />
+                            ))}
+                        </Box>
+                    </fieldset>
+                    {props.ssh ? (
+                        <KnownHostsField
+                            disabled={disabled}
+                            onChange={(knownHosts) => props.onChange({ ...draft, knownHosts })}
+                            value={draft.knownHosts}
+                        />
+                    ) : null}
+                </>
+            );
+    }
+}
 
 function UsesField(props: {
     readonly disabled: boolean;
@@ -1032,6 +1217,13 @@ export interface HappyAgentClusterSecretEditDialogProps {
     /** Opens on a suggested name or description instead of the secret's own, such as an agent's. */
     readonly initialName?: string;
     readonly initialDescription?: string;
+    /**
+     * What an agent proposed to change, laid over the stored secret: the form
+     * opens on it and shows each change before and after.
+     */
+    readonly proposal?: HappyAgentClusterSecretProposal;
+    /** Markdown an agent wrote for the top of the form: how to get the value. */
+    readonly instructions?: string;
     readonly unavailable?: string;
     /** Now on the reader's clock, for an expiring secret's countdown. */
     readonly now?: number;
@@ -1065,10 +1257,24 @@ export const HAPPY_AGENT_CLUSTER_SECRET_MOVE_TEXT: Record<HappyAgentClusterSecre
 export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecretEditDialogProps) {
     const secret = props.secret;
     const manage = secret.access.manage;
-    const [name, setName] = useState(props.initialName ?? secret.name);
-    const [description, setDescription] = useState(props.initialDescription ?? secret.description);
+    const proposal = props.proposal;
+    const [name, setName] = useState(proposal?.name ?? props.initialName ?? secret.name);
+    const [description, setDescription] = useState(
+        proposal?.description ?? props.initialDescription ?? secret.description,
+    );
+    /* The metadata the form opened on: the agent's proposal, or the secret as stored. */
+    const [opened] = useState(() => ({
+        public: proposal?.public ?? happyAgentClusterSecretPublicOf(secret),
+        uses: proposal?.uses ?? secret.uses,
+    }));
+    const [metadata, setMetadata] = useState(() =>
+        happyAgentClusterSecretMetadataDraftOf(opened.public, opened.uses),
+    );
     const [value, setValue] = useState<HappyAgentClusterSecretValueDraft | undefined>(() =>
-        props.initialReplacing ? happyAgentClusterSecretValueDraftOf(secret) : undefined,
+        props.initialReplacing ||
+        happyAgentClusterSecretNeedsValue(happyAgentClusterSecretPublicOf(secret), opened.public)
+            ? happyAgentClusterSecretValueDraftFor(opened.public)
+            : undefined,
     );
     const [nextId, setNextId] = useState(1_000);
     const [attempted, setAttempted] = useState(false);
@@ -1086,11 +1292,25 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         setBase(secret);
     }
     const changedMeanwhile = !rebase && base.version !== secret.version;
+    const stored = happyAgentClusterSecretPublicOf(base);
+    const nextPublic = happyAgentClusterSecretPublicWith(opened.public, metadata);
+    const nextUses = happyAgentClusterSecretUsesWith(opened.uses, metadata);
+    const publicChanged = !happyAgentClusterSecretPublicSame(stored, nextPublic);
+    const usesChanged = [...base.uses].sort().join() !== [...nextUses].sort().join();
+    const needsValue = happyAgentClusterSecretNeedsValue(stored, nextPublic);
+    const changes = happyAgentClusterSecretChanges(
+        { name: base.name, description: base.description, public: stored, uses: base.uses },
+        { name: name.trim(), description: description.trim(), public: nextPublic, uses: nextUses },
+    );
     const errors = new Map<string, string>(value ? happyAgentClusterSecretValueErrors(value) : []);
     const nameError = happyAgentClusterSecretNameError(name);
     const descriptionError = happyAgentClusterSecretDescriptionError(description);
     if (nameError) errors.set("name", nameError);
     if (descriptionError) errors.set("description", descriptionError);
+    if (needsValue !== undefined && value === undefined)
+        errors.set("value", `Changing ${needsValue.toLowerCase()} needs the value entered again.`);
+    if (metadata.type === "git_credential" && metadata.operations.length === 0)
+        errors.set("operations", "Choose at least one operation.");
     const close = () => {
         if (!saving) props.onClose();
     };
@@ -1101,6 +1321,8 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         const input: HappyAgentClusterSecretUpdateInput = {
             ...(name.trim() === base.name ? {} : { name: name.trim() }),
             ...(description.trim() === base.description ? {} : { description: description.trim() }),
+            ...(publicChanged ? { public: nextPublic.public } : {}),
+            ...(usesChanged ? { uses: nextUses } : {}),
             ...(value ? { material: happyAgentClusterSecretMaterial(value) } : {}),
         };
         if (Object.keys(input).length === 0) {
@@ -1157,6 +1379,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                     className="happy-agent-cluster-secret-form"
                     data-happy-desktop-ui="happy-agent-cluster-secret-edit"
                 >
+                    <SecretInstructions instructions={props.instructions} />
                     {props.unavailable ? (
                         <Banner tone="neutral" title="Happy Cloud unavailable">
                             {props.unavailable}
@@ -1219,6 +1442,28 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 placeholder="Optional"
                                 value={description}
                             />
+                            <MetadataFields
+                                disabled={disabled}
+                                draft={metadata}
+                                onChange={(next) => {
+                                    setMetadata(next);
+                                    setError(undefined);
+                                }}
+                                onSubmit={save}
+                                routed={
+                                    secret.type === "endpoint" && secret.public.via !== undefined
+                                }
+                                ssh={
+                                    nextPublic.type === "git_credential" &&
+                                    nextPublic.public.method.kind === "ssh_key"
+                                }
+                            />
+                            {attempted && errors.get("operations") ? (
+                                <span className="happy-agent-cluster-secret-form__error">
+                                    {errors.get("operations")}
+                                </span>
+                            ) : null}
+                            <SecretChanges changes={changes} needsValue={needsValue} />
                             {/* An endpoint that adds no credential has no value to replace. */}
                             {secret.type === "endpoint" &&
                             secret.public.algorithm.kind === "none" ? null : (
@@ -1233,7 +1478,9 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                 disabled={disabled}
                                                 onClick={() =>
                                                     setValue(
-                                                        happyAgentClusterSecretValueDraftOf(secret),
+                                                        happyAgentClusterSecretValueDraftFor(
+                                                            nextPublic,
+                                                        ),
                                                     )
                                                 }
                                                 size="small"
@@ -1241,6 +1488,11 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                             >
                                                 Replace value
                                             </Button>
+                                            {attempted && errors.get("value") ? (
+                                                <span className="happy-agent-cluster-secret-form__error">
+                                                    {errors.get("value")}
+                                                </span>
+                                            ) : null}
                                         </Box>
                                     ) : (
                                         <>

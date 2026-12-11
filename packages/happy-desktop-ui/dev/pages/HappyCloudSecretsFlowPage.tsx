@@ -304,6 +304,7 @@ const gitDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "te
         username: "oauth2",
         repos: "acme/infra/*",
         operations: ["read"],
+        knownHosts: "",
     },
     value: { kind: "token", token: "glpat-abcdefghijklmnop" },
 });

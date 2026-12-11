@@ -63,6 +63,7 @@ export function GenUiMessage(props: {
     const source: HappyAgentGenUiSource | undefined = card && {
         toolCall: card.toolCall,
         terms: card.terms,
+        ...(card.instructions === undefined ? {} : { instructions: card.instructions }),
         origin: true,
         originAgentId: card.toolCall.agentId,
     };

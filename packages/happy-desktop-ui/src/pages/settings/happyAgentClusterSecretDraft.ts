@@ -57,6 +57,7 @@ export type HappyAgentClusterSecretDetails =
               readonly hosts: readonly string[];
               readonly ports?: readonly number[];
               readonly fingerprint: string;
+              readonly knownHosts?: readonly string[];
           };
       }
     | {
@@ -65,11 +66,16 @@ export type HappyAgentClusterSecretDetails =
               readonly server: string;
               readonly port?: number;
               readonly method:
-                  | { readonly kind: "ssh_key"; readonly fingerprint: string }
+                  | {
+                        readonly kind: "ssh_key";
+                        readonly fingerprint: string;
+                        readonly knownHosts?: readonly string[];
+                    }
                   | { readonly kind: "password"; readonly username: string }
                   | { readonly kind: "token"; readonly username?: string };
               readonly repos?: readonly string[];
               readonly operations: readonly HappyAgentClusterGitOperation[];
+              readonly expiresAt?: number;
           };
       }
     | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } };
@@ -102,7 +108,7 @@ export type HappyAgentClusterSecretCreateInput = {
       }
     | {
           readonly type: "git_credential";
-          readonly public: GitPublicInput & { method: { kind: "ssh_key" } };
+          readonly public: GitPublicInput & { method: { kind: "ssh_key"; knownHosts?: string[] } };
           readonly uses: "git"[];
           readonly material: { privateKey: string; passphrase?: string };
       }
@@ -138,10 +144,43 @@ export type HappyAgentClusterSecretMaterial =
     | { password: string }
     | { token: string };
 
-/** What an edit changes; an absent field stays as it is. */
+/**
+ * A secret's new public metadata, of its own type. What the cluster derives
+ * from the value (an SSH key's public key and fingerprint) may be left out or
+ * sent as stored; it is kept either way.
+ */
+export type HappyAgentClusterSecretPublicChange =
+    | Extract<HappyAgentClusterSecretDetails, { type: "endpoint" }>["public"]
+    | {
+          readonly hosts: readonly string[];
+          readonly ports?: readonly number[];
+          readonly knownHosts?: readonly string[];
+      }
+    | HappyAgentClusterGitPublicChange
+    | { readonly variables: readonly string[] };
+
+export interface HappyAgentClusterGitPublicChange {
+    readonly server: string;
+    readonly port?: number;
+    readonly method:
+        | { readonly kind: "ssh_key"; readonly knownHosts?: readonly string[] }
+        | { readonly kind: "password"; readonly username: string }
+        | { readonly kind: "token"; readonly username?: string };
+    readonly repos?: readonly string[];
+    readonly operations: readonly HappyAgentClusterGitOperation[];
+    readonly expiresAt?: number;
+}
+
+/**
+ * What an edit changes; an absent field stays as it is. A new `public`
+ * without `material` keeps the stored value: the cluster takes it only while
+ * it changes metadata, never where the value goes.
+ */
 export interface HappyAgentClusterSecretUpdateInput {
     readonly name?: string;
     readonly description?: string;
+    readonly public?: HappyAgentClusterSecretPublicChange;
+    readonly uses?: readonly HappyAgentClusterSecretUse[];
     readonly material?: HappyAgentClusterSecretMaterial;
 }
 
@@ -192,6 +231,8 @@ export type HappyAgentClusterSecretShapeDraft =
           readonly username: string;
           readonly repos: string;
           readonly operations: readonly HappyAgentClusterGitOperation[];
+          /** Pinned host keys for an SSH key, one `known_hosts` line each. */
+          readonly knownHosts: string;
       }
     | { readonly type: "environment"; readonly mcp: boolean };
 
@@ -298,6 +339,7 @@ export function happyAgentClusterSecretDraftCreate(
                     username: "",
                     repos: "",
                     operations: ["read"],
+                    knownHosts: "",
                 },
                 value: { kind: "token", token: "" },
             };
@@ -578,11 +620,18 @@ export function happyAgentClusterSecretCreateInput(
                 operations: [...shape.operations],
             };
             const username = shape.username.trim();
+            const knownHosts = linesOf(shape.knownHosts);
             if (shape.method === "ssh_key")
                 return {
                     ...common,
                     type: "git_credential",
-                    public: { ...git, method: { kind: "ssh_key" } },
+                    public: {
+                        ...git,
+                        method:
+                            knownHosts.length === 0
+                                ? { kind: "ssh_key" }
+                                : { kind: "ssh_key", knownHosts },
+                    },
                     uses: ["git"],
                     material: keyMaterial(value),
                 };
@@ -629,6 +678,14 @@ function keyMaterial(value: HappyAgentClusterSecretValueDraft): {
         privateKey: value.privateKey,
         ...(value.passphrase === "" ? {} : { passphrase: value.passphrase }),
     };
+}
+
+/** One item per non-empty line, as `known_hosts` lines are typed. */
+function linesOf(text: string): string[] {
+    return text
+        .split(/\r?\n/u)
+        .map((line) => line.trim())
+        .filter((line) => line.length > 0);
 }
 
 /** Splits a typed list on commas and whitespace. */
@@ -755,6 +812,8 @@ export function happyAgentClusterSecretDraftFromPrefill(
                     username: method && method.kind !== "ssh_key" ? (method.username ?? "") : "",
                     repos: (prefill.public?.repos ?? []).join(", "),
                     operations: prefill.public?.operations ?? ["read"],
+                    knownHosts:
+                        method?.kind === "ssh_key" ? (method.knownHosts ?? []).join("\n") : "",
                 },
                 value: gitValueDraft(kind),
             };

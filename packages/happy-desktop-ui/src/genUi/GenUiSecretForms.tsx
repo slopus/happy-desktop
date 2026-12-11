@@ -14,6 +14,7 @@ import {
     type HappyAgentClusterSecretOwner,
     type HappyAgentClusterSecretUpdateInput,
 } from "../pages/settings/happyAgentClusterSecretDraft";
+import { happyAgentClusterSecretProposalOf } from "../pages/settings/happyAgentClusterSecretChange";
 import type { HappyAgentClusterSecretRow } from "../pages/settings/HappyAgentClusterSecretSettings";
 import {
     HappyAgentSecretCreateDialog,
@@ -48,6 +49,8 @@ export interface GenUiClusterSecretForm {
     readonly secret: HappyAgentClusterSecretRow | undefined;
     /** Set when the agent asked only to move `secret` to this owner; nothing else changes. */
     readonly ownerChange?: { readonly owner: HappyAgentClusterSecretOwner };
+    /** Markdown the agent wrote for the top of the form: how to get the value. */
+    readonly instructions?: string;
     create(input: HappyAgentClusterSecretCreateInput): Promise<void>;
     update(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
     ownerUpdate(version: string, owner: HappyAgentClusterSecretOwner): Promise<void>;
@@ -176,14 +179,11 @@ function ClusterSecretForm(props: {
     if (secret)
         return (
             <HappyAgentClusterSecretEditDialog
-                {...(prefill.description === undefined
-                    ? {}
-                    : { initialDescription: prefill.description })}
-                initialName={prefill.name}
-                /* An agent asks to change a secret most often because its value
-                   went stale, so the form opens on a new value; keeping the
-                   current one is a click away. */
-                initialReplacing
+                {...(form.instructions === undefined ? {} : { instructions: form.instructions })}
+                /* The agent proposes changes over the stored secret: the form shows
+                   each before and after, and keeps the value unless the person
+                   replaces it or a change moves it somewhere new. */
+                proposal={happyAgentClusterSecretProposalOf(secret, prefill)}
                 onClose={() => finish(false)}
                 onSave={async (version, input) => {
                     await form.update(version, input);
@@ -205,6 +205,7 @@ function ClusterSecretForm(props: {
             owners={form.owners}
             {...(form.temporary ? { temporary: form.temporary } : {})}
             {...(form.ownersOnly ? { ownersOnly: true } : {})}
+            {...(form.instructions === undefined ? {} : { instructions: form.instructions })}
         />
     );
 }
