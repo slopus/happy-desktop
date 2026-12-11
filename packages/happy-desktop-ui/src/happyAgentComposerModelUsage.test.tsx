@@ -586,7 +586,9 @@ it("warns of at most one window, week first, on the pill and the header alike", 
             );
             expect(gauges, name).toHaveLength(1);
             expect(gauges[0]?.getAttribute("data-tone"), name).toBe(shown.tone);
-            expect(gauges[0]?.textContent, name).toBe(`${String(shown.left)}%`);
+            expect(gauges[0]?.textContent, name).toBe(
+                `${String(shown.left)}% ${shown.window === "week" ? "wk" : "session"}`,
+            );
             expect(headers[0]?.textContent, name).toContain(label);
             expect(headerLabel, name).toBe(`Claude account: default account, ${label}`);
         });
