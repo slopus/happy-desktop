@@ -1,3 +1,4 @@
+import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiConversationActions,
@@ -256,6 +257,8 @@ export interface SystemNoticeElement extends BaseChatElement {
         /** A member left the task, or joined or rejoined it; the text names them. */
         | { readonly kind: "member_left"; readonly userId: string }
         | { readonly kind: "member_joined"; readonly userId: string }
+        /** The chat moved to another Happy Cloud account, or could not move to the one asked for. */
+        | { readonly kind: "cloud_account"; readonly notice: HappyAgentCloudAccountNotice }
         | {
               kind: "compute_preparation";
               state:

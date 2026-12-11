@@ -202,6 +202,9 @@ export interface HappyAgentSession {
     readonly taskCheckouts: (
         agentIds: readonly string[],
     ) => import("happy-desktop-state").HappyAgentCheckoutsStore | undefined;
+    readonly cloudChatAccount: (
+        agentId: string,
+    ) => import("happy-desktop-state").HappyAgentCloudChatAccountStore | undefined;
     readonly taskRepositories: () =>
         | import("happy-desktop-state").HappyAgentTaskRepositoriesStore
         | undefined;
@@ -933,6 +936,7 @@ export function happyAgentConnectionOpen(input: {
                     userProfile: (userId) => client.userProfile(userId),
                     checkouts: (agentId) => client.checkouts(agentId),
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
+                    cloudChatAccount: (agentId) => client.cloudChatAccount(agentId),
                     taskRepositories: () => client.taskRepositories(),
                     voiceSettings: client.voiceSettings(),
                     taskSettings: () => client.taskSettings(),

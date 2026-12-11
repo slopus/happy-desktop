@@ -2,6 +2,7 @@ import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type {
+    HappyAgentCloudChatAccount,
     HappyAgentCloudConnection,
     HappyAgentCloudCredential,
     HappyAgentCloudProvidersSnapshot,
@@ -20,7 +21,7 @@ import {
     type ComposerModelService,
     type ComposerModelUsageWatch,
 } from "./ComposerModelControl";
-import { happyAgentCloudSwitchNoticeText } from "./happyAgentCloudSwitchNotice";
+import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
 import { happyAgentComposerModelCloudProject } from "./happyAgentComposerModelControl";
 import { createRenderer } from "./testing";
 
@@ -232,8 +233,12 @@ const queryAll = (root: ParentNode, part: string) =>
         ),
     );
 
-/** The picker on Codex's pool, low on the page so its menus open upward into view. */
-function renderPicker(onSelect: (selection: ComposerModelSelection) => void) {
+/**
+ * The picker on Codex's pool, low on the page so its menus open upward into
+ * view. Without `onMemberSelect`, as on a cluster without account pinning, the
+ * accounts are not choices.
+ */
+function renderPicker(onMemberSelect?: (pool: string, member: string | undefined) => void) {
     const held = {
         ...happyAgentComposerModelCloudProject(usage(USAGE), providers([CONNECTION]), NOW),
         now: NOW,
@@ -253,10 +258,18 @@ function renderPicker(onSelect: (selection: ComposerModelSelection) => void) {
                 style={{ display: "flex", justifyContent: "flex-end", width: 900, paddingTop: 560 }}
             >
                 <ComposerModelControl
-                    onSelect={(next) => {
-                        selectionSet(next);
-                        onSelect(next);
-                    }}
+                    {...(onMemberSelect
+                        ? {
+                              onMemberSelect: (pool: string, member: string | undefined) => {
+                                  selectionSet((current) => {
+                                      const { member: _previous, ...rest } = current;
+                                      return member === undefined ? rest : { ...rest, member };
+                                  });
+                                  onMemberSelect(pool, member);
+                              },
+                          }
+                        : {})}
+                    onSelect={selectionSet}
                     selection={selection}
                     services={SERVICES}
                     usageWatch={usageWatch}
@@ -342,13 +355,13 @@ it("starts on any account by default, every account a choice saying what its wee
 });
 
 it("starts on a picked account, naming it on the pill, and picks any account again", async () => {
-    const onSelect = vi.fn();
-    const { view, accountsOpen } = renderPicker(onSelect);
+    const onMemberSelect = vi.fn();
+    const { view, accountsOpen } = renderPicker(onMemberSelect);
     await view.ready();
     let panel = await accountsOpen();
 
     await userEvent.click(queryAll(panel, "member")[1]!);
-    expect(onSelect).toHaveBeenLastCalledWith({ ...ANY, member: "jon" });
+    expect(onMemberSelect).toHaveBeenLastCalledWith("codex", "jon");
     const trigger = query(view.container, "trigger")!;
     await vi.waitFor(() => {
         expect(query(trigger, "pinned")?.textContent).toBe("jon@northwind.dev");
@@ -374,10 +387,22 @@ it("starts on a picked account, naming it on the pill, and picks any account aga
     );
 
     await userEvent.click(query(panel, "routed")!);
-    expect(onSelect).toHaveBeenLastCalledWith(ANY);
+    expect(onMemberSelect).toHaveBeenLastCalledWith("codex", undefined);
     await vi.waitFor(() => {
         expect(query(trigger, "pinned")).toBeNull();
     });
+});
+
+it("lists the accounts for their usage alone where none can be picked", async () => {
+    const { view, accountsOpen } = renderPicker();
+    await view.ready();
+    const panel = await accountsOpen();
+    const members = queryAll(panel, "member");
+    expect(members.map((member) => member.getAttribute("role"))).toEqual(
+        Array.from({ length: 6 }, () => "menuitem"),
+    );
+    expect(members.every((member) => member.getAttribute("aria-disabled") === "true")).toBe(true);
+    expect(query(members[0]!, "usage-gauge")?.textContent).toBe("80% wk");
 });
 
 it("follows the chat to the account the cloud moved it to", async () => {
@@ -406,33 +431,72 @@ it("follows the chat to the account the cloud moved it to", async () => {
     expect(query(view.container, "account-label")?.textContent).toContain("ci@northwind.dev");
 });
 
-it("names a team account in a switch-over, and never another member's private one", () => {
-    const team = { kind: "named", label: "Kirill Primary" } as const;
-    const steve = { kind: "named", label: "Steve" } as const;
+function chatAccount(credentialId: string, label: string | null): HappyAgentCloudChatAccount {
+    return {
+        vendor: "codex",
+        credentialId,
+        label,
+        private: label === null,
+        ownerUserId: label === null ? "user-2" : null,
+    };
+}
+
+it("names a team account in a switch-over, and never a private one", () => {
+    const kirill = chatAccount("kirill", "Kirill Primary");
+    const steve = chatAccount("steve", "Steve");
+    const hidden = chatAccount("hidden", null);
+    const switched = {
+        kind: "account_switched",
+        window: null,
+        until: null,
+        at: NOW,
+    } as const;
     expect(
-        happyAgentCloudSwitchNoticeText({
-            from: team,
+        happyAgentCloudAccountNoticeText({
+            ...switched,
+            from: kirill,
             to: steve,
-            reason: { kind: "limit", window: "week", resetsAt: NOW + 2 * DAY },
-            at: NOW,
+            reason: "usage_limit",
+            window: "weekly",
+            until: NOW + 2 * DAY,
         }),
     ).toBe(
         `Switched to Steve · Kirill Primary hit its weekly limit (resets ${expectedDayTime(NOW + 2 * DAY)})`,
     );
     expect(
-        happyAgentCloudSwitchNoticeText({
-            from: team,
-            to: { kind: "private" },
-            reason: { kind: "limit", window: "session" },
-            at: NOW,
+        happyAgentCloudAccountNoticeText({
+            ...switched,
+            from: kirill,
+            to: hidden,
+            reason: "usage_limit",
         }),
-    ).toBe("Switched to a private account · Kirill Primary hit its session limit");
+    ).toBe("Switched to a private account · Kirill Primary hit its usage limit");
     expect(
-        happyAgentCloudSwitchNoticeText({
-            from: { kind: "private" },
+        happyAgentCloudAccountNoticeText({
+            ...switched,
+            from: hidden,
             to: steve,
-            reason: { kind: "signedOut" },
-            at: NOW,
+            reason: "signed_out",
         }),
     ).toBe("Switched to Steve · A private account is signed out");
+    // A switch the reader asked for gives no reason.
+    expect(
+        happyAgentCloudAccountNoticeText({
+            ...switched,
+            from: kirill,
+            to: steve,
+            reason: "requested",
+        }),
+    ).toBe("Switched to Steve");
+    expect(
+        happyAgentCloudAccountNoticeText({
+            kind: "account_unavailable",
+            account: steve,
+            current: kirill,
+            reason: "disabled",
+            window: null,
+            until: null,
+            at: NOW,
+        }),
+    ).toBe("Stayed on Kirill Primary · Steve is turned off");
 });

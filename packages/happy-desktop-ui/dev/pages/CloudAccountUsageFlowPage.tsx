@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import type {
+    HappyAgentCloudChatAccount,
     HappyAgentCloudConnection,
     HappyAgentCloudCredential,
     HappyAgentCloudProvidersSnapshot,
@@ -15,7 +16,7 @@ import {
     SystemNotice,
     happyAgentCloudPoolDetail,
     happyAgentComposerModelCloudProject,
-    happyAgentCloudSwitchNoticeText,
+    happyAgentCloudAccountNoticeText,
     type ComposerModelUsage,
     type ComposerModelUsageWatch,
     type ComposerModelSelection,
@@ -608,6 +609,15 @@ const CLOUD_PICKER_SERVICES: readonly ComposerModelService[] = [
     },
 ];
 
+/** `selection` on `member`, or on any account. */
+function memberSelect(
+    selection: ComposerModelSelection,
+    member: string | undefined,
+): ComposerModelSelection {
+    const { member: _previous, ...rest } = selection;
+    return member === undefined ? rest : { ...rest, member };
+}
+
 /** Claude Code's Opus 5.5, on any account or pinned to `pinned`. */
 function cloudSelectionOf(pinned?: string): ComposerModelSelection {
     return {
@@ -639,6 +649,9 @@ function CloudPicker(props: {
             }}
         >
             <ComposerModelControl
+                onMemberSelect={(_pool, member) =>
+                    selectionSet((current) => memberSelect(current, member))
+                }
                 onSelect={selectionSet}
                 preview={{
                     panel: "model",
@@ -673,24 +686,54 @@ const PICKER_USAGE_SPENT: ComposerModelUsage = {
     ),
 };
 
-/** The switch-overs the transcript shows: to a team account, and to another member's private one. */
-const SWITCH_TO_TEAM = happyAgentCloudSwitchNoticeText({
-    from: { kind: "named", label: "Kirill Primary" },
-    to: { kind: "named", label: "Steve" },
-    reason: { kind: "limit", window: "week", resetsAt: PICKER_NOW + 26 * PICKER_HOUR },
+/** A Claude Code account as a chat names it; a private one's label never reaches the chat. */
+function chatAccount(credentialId: string, label: string | null): HappyAgentCloudChatAccount {
+    return {
+        vendor: "claude-code",
+        credentialId,
+        label,
+        private: label === null,
+        ownerUserId: label === null ? "user-anna" : null,
+    };
+}
+
+/**
+ * The switch-overs the transcript shows: to a team account, to another
+ * member's private one, and a requested account that could not serve.
+ */
+const SWITCH_TO_TEAM = happyAgentCloudAccountNoticeText({
+    kind: "account_switched",
+    from: chatAccount("claude-kirill", "Kirill Primary"),
+    to: chatAccount("claude-steve", "Steve"),
+    reason: "usage_limit",
+    window: "weekly",
+    until: PICKER_NOW + 26 * PICKER_HOUR,
     at: PICKER_NOW,
 });
-const SWITCH_TO_PRIVATE = happyAgentCloudSwitchNoticeText({
-    from: { kind: "named", label: "Research" },
-    to: { kind: "private" },
-    reason: { kind: "signedOut" },
+const SWITCH_TO_PRIVATE = happyAgentCloudAccountNoticeText({
+    kind: "account_switched",
+    from: chatAccount("claude-steve", "Steve"),
+    to: chatAccount("claude-anna-private", null),
+    reason: "rate_limited",
+    window: null,
+    until: PICKER_NOW + PICKER_HOUR / 4,
+    at: PICKER_NOW,
+});
+const SWITCH_REFUSED = happyAgentCloudAccountNoticeText({
+    kind: "account_unavailable",
+    account: chatAccount("claude-ops", "Ops setup token"),
+    current: chatAccount("claude-steve", "Steve"),
+    reason: "signed_out",
+    window: null,
+    until: null,
     at: PICKER_NOW,
 });
 
 /**
  * A chat pinned to Kirill Primary, moved by the cloud when its week ran out:
  * the transcript says so in one muted line, and the pill follows to Steve.
- * Below, the line when the account taken is another member's private one.
+ * Below, the lines when the account taken is another member's private one,
+ * and when an account asked for cannot serve.
  */
 function CloudSwitchOver() {
     const [selection, selectionSet] = useState(() => cloudSelectionOf("claude-steve"));
@@ -724,6 +767,7 @@ function CloudSwitchOver() {
                 time="3:14"
             />
             <SystemNotice align="start" icon="repeat" text={SWITCH_TO_PRIVATE} />
+            <SystemNotice align="start" icon="repeat" text={SWITCH_REFUSED} />
             <div
                 style={{
                     display: "flex",

@@ -90,6 +90,7 @@ import {
     type FileMenuActions,
 } from "./FileMenu";
 import { SYSTEM_NOTIFICATION_LABEL } from "./systemNotification";
+import { happyAgentCloudAccountNoticeText } from "./happyAgentCloudAccountNotice";
 
 /** A failure card's live state and actions, supplied by the conversation that owns it. */
 export type ConversationEntryFailureProps = ConversationFailureActions & {
@@ -258,6 +259,8 @@ const NOTICE_ICON = { info: "dot", warning: "shield" } as const;
 const CONFIGURATION_NOTICE_ICON = "settings" as const;
 /** A membership notice records someone leaving the task or joining it again. */
 const MEMBERSHIP_NOTICE_ICON = "users" as const;
+/** A Happy Cloud account notice records the chat moving between accounts, or staying put. */
+const CLOUD_ACCOUNT_NOTICE_ICON = "repeat" as const;
 
 /**
  * Whether a turn has settled into something worth revealing. A running turn
@@ -597,15 +600,20 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             ? CONFIGURATION_NOTICE_ICON
                             : entry.variant === "membership"
                               ? MEMBERSHIP_NOTICE_ICON
-                              : NOTICE_ICON[entry.level]
+                              : entry.variant === "cloudAccount"
+                                ? CLOUD_ACCOUNT_NOTICE_ICON
+                                : NOTICE_ICON[entry.level]
                     }
                     style={props.activityAuthor ? undefined : props.style}
                     text={
-                        entry.variant === "configuration" ||
-                        entry.variant === "ownerRequest" ||
-                        entry.variant === "membership"
-                            ? entry.text
-                            : SYSTEM_NOTIFICATION_LABEL
+                        entry.cloudAccount
+                            ? happyAgentCloudAccountNoticeText(entry.cloudAccount)
+                            : entry.variant === "configuration" ||
+                                entry.variant === "ownerRequest" ||
+                                entry.variant === "membership" ||
+                                entry.variant === "cloudAccount"
+                              ? entry.text
+                              : SYSTEM_NOTIFICATION_LABEL
                     }
                     {...(entry.variant === "ownerRequest" ? { variant: entry.variant } : {})}
                 />

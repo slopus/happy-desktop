@@ -152,6 +152,14 @@ function accountsManageOf(
  * Staff for help. A pool lists the accounts it routes through under it, hidden
  * ones included.
  */
+/** A cloud chat's account, as the model picker shows and moves it. */
+export interface HappyAgentComposerModelCloudAccount {
+    /** The credential the chat is on, or asked to move to; absent until it has one. */
+    readonly member?: string | undefined;
+    /** Moves the chat to `member` of the connection `pool`, or withdraws the move when absent. */
+    readonly onSelect: (pool: string, member: string | undefined) => void;
+}
+
 export function happyAgentComposerModelControlProps(
     menus: HappyAgentMenusSnapshot,
     handlers: {
@@ -168,6 +176,12 @@ export function happyAgentComposerModelControlProps(
          * Without it, Manage accounts asks the Chief of Staff instead.
          */
         readonly onAccountsManage?: () => void;
+        /**
+         * The Happy Cloud account the chat is on, and moving it to another of
+         * its provider's accounts. Absent, a provider's accounts are listed for
+         * their usage alone.
+         */
+        readonly cloudAccount?: HappyAgentComposerModelCloudAccount | undefined;
         /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
         readonly chiefOfStaffName?: string;
         /** What this client has sent with, for the menu's quick picks. */
@@ -276,7 +290,11 @@ export function happyAgentComposerModelControlProps(
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,
+            ...(handlers.cloudAccount?.member === undefined
+                ? {}
+                : { member: handlers.cloudAccount.member }),
         },
+        ...(handlers.cloudAccount ? { onMemberSelect: handlers.cloudAccount.onSelect } : {}),
         usageWatch: handlers.usageWatch,
         onSelect: (selection) => {
             const effort = [...menus.modelOptions, ...(current === undefined ? [] : [current])]

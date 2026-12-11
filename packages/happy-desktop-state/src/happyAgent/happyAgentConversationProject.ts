@@ -793,39 +793,49 @@ function happyAgentConnectGroupProject(
                 // keeps Happy Agent's complete sentence as an ordinary service line.
                 const structured = element.structured;
                 entries.push(
-                    structured?.kind === "compute_preparation"
+                    structured?.kind === "cloud_account"
                         ? {
                               kind: "notice",
-                              variant: "compute",
+                              variant: "cloudAccount",
                               id: element.id,
                               sequence,
-                              state: structured.state,
-                              phase: structured.phase,
-                              provider: structured.provider,
-                              instanceId: structured.computeInstanceId,
-                              message: structured.message,
-                              ...(structured.percent === undefined
-                                  ? {}
-                                  : { percent: structured.percent }),
-                              ...(structured.elapsedMs === undefined
-                                  ? {}
-                                  : { elapsedMs: structured.elapsedMs }),
+                              level: "info",
+                              cloudAccount: structured.notice,
                               text: element.text,
                           }
-                        : {
-                              kind: "notice",
-                              id: element.id,
-                              variant:
-                                  structured?.kind === "owner_request"
-                                      ? "ownerRequest"
-                                      : structured?.kind === "member_left" ||
-                                          structured?.kind === "member_joined"
-                                        ? "membership"
-                                        : "notice",
-                              level: "info",
-                              text: element.text,
-                              sequence,
-                          },
+                        : structured?.kind === "compute_preparation"
+                          ? {
+                                kind: "notice",
+                                variant: "compute",
+                                id: element.id,
+                                sequence,
+                                state: structured.state,
+                                phase: structured.phase,
+                                provider: structured.provider,
+                                instanceId: structured.computeInstanceId,
+                                message: structured.message,
+                                ...(structured.percent === undefined
+                                    ? {}
+                                    : { percent: structured.percent }),
+                                ...(structured.elapsedMs === undefined
+                                    ? {}
+                                    : { elapsedMs: structured.elapsedMs }),
+                                text: element.text,
+                            }
+                          : {
+                                kind: "notice",
+                                id: element.id,
+                                variant:
+                                    structured?.kind === "owner_request"
+                                        ? "ownerRequest"
+                                        : structured?.kind === "member_left" ||
+                                            structured?.kind === "member_joined"
+                                          ? "membership"
+                                          : "notice",
+                                level: "info",
+                                text: element.text,
+                                sequence,
+                            },
                 );
                 break;
             }
