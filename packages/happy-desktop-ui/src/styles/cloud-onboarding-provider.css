@@ -146,6 +146,46 @@
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
 }
 
+/* As a list in a dialog's card: one divider between rows, the card's own ink,
+   and the hover fill on the row a press would open. */
+.happy-cloud-provider-rows[data-layout="list"] {
+    gap: 0;
+    max-width: none;
+    color: var(--text);
+}
+
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row {
+    height: 56px;
+    margin-inline: -8px;
+    padding: 0 8px;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    box-shadow: none;
+}
+
+.happy-cloud-provider-rows[data-layout="list"]
+    .happy-cloud-provider-row
+    + .happy-cloud-provider-row::before {
+    position: absolute;
+    inset: -0.5px 8px auto;
+    height: 1px;
+    background: var(--divider);
+    content: "";
+}
+
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__line,
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__chevron {
+    color: var(--text-secondary);
+}
+
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__line[data-tone="ok"] {
+    color: var(--text);
+}
+
 /* ---- The dialog -------------------------------------------------------------- */
 
 .happy-cloud-provider-dialog .happy-modal__body,

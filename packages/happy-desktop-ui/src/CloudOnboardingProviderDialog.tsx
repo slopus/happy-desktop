@@ -194,7 +194,7 @@ function Step(props: {
  * dialog, so the switch never comes and goes while it is open. Only the person
  * changes it; picking a way never does.
  */
-function SaveLine(props: {
+export function CloudOnboardingProviderSaveLine(props: {
     readonly team: string;
     readonly saveTo: "team" | "private" | "computer";
     readonly teamOnly: boolean;
@@ -275,9 +275,89 @@ const AWS_EMPTY: AwsDraft = { accessKeyId: "", secretAccessKey: "", region: "" }
  * sent.
  */
 export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDialogProps) {
+    const form = useCloudOnboardingProviderForm(props)!;
+    const done = props.phase === "done";
+    return (
+        <ModalOverlay onDismiss={form.close}>
+            <Modal
+                anchorHeight={form.tallest}
+                busy={form.locked}
+                className="happy-cloud-provider-dialog"
+                {...(form.footer ? { footer: form.footer } : {})}
+                frame="anchored"
+                leading={
+                    <span className="happy-cloud-provider-dialog__chip">
+                        <CloudOnboardingProviderMark
+                            provider={props.provider}
+                            size={props.provider === "bedrock" ? 18 : 16}
+                        />
+                    </span>
+                }
+                onClose={form.close}
+                size="medium"
+                subheader={
+                    <CloudOnboardingProviderSaveLine
+                        disabled={props.phase === "busy"}
+                        onChange={props.onSaveToChange}
+                        saveTo={props.saveTo}
+                        switchable={props.saveToSwitchable && !done}
+                        team={props.team}
+                        teamOnly={props.provider === "bedrock"}
+                    />
+                }
+                title={VENDORS[props.provider].name}
+            >
+                {form.body}
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/** One provider's form, for a dialog of its own or a step of a longer flow. */
+export interface CloudOnboardingProviderForm {
+    /** The way switch, then the way's own view. */
+    readonly body: ReactNode;
+    /** Its one button, or Done and Add another once added. */
+    readonly footer: ReactNode | undefined;
+    /** A request carrying what the person typed is out: nothing may leave until it is answered. */
+    readonly locked: boolean;
+    /** The provider's tallest view, for an anchored frame. */
+    readonly tallest: number;
+    /** Lets go of what the person typed. */
+    forget(): void;
+    /** Closes, unless it is locked. */
+    close(): void;
+}
+
+/**
+ * The form a provider's dialog shows, holding what the person types until it
+ * is sent. Nothing while there is no provider, so a flow whose first step
+ * picks one keeps one card throughout.
+ */
+export function useCloudOnboardingProviderForm(
+    props: CloudOnboardingProviderDialogProps | undefined,
+): CloudOnboardingProviderForm | undefined {
     const [text, setText] = useState("");
     const [region, setRegion] = useState("");
     const [aws, setAws] = useState<AwsDraft | undefined>(AWS_EMPTY);
+    if (props === undefined) return undefined;
+    return providerForm(props, { text, setText, region, setRegion, aws, setAws });
+}
+
+interface Draft {
+    readonly text: string;
+    setText(text: string): void;
+    readonly region: string;
+    setRegion(region: string): void;
+    readonly aws: AwsDraft | undefined;
+    setAws(aws: AwsDraft | undefined): void;
+}
+
+function providerForm(
+    props: CloudOnboardingProviderDialogProps,
+    draft: Draft,
+): CloudOnboardingProviderForm {
+    const { text, setText, region, setRegion, aws, setAws } = draft;
     const vendor = VENDORS[props.provider];
     const done = props.phase === "done";
     const busy = props.phase === "busy";
@@ -677,66 +757,9 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
         );
         primary = { label: "Add key", onClick: keySubmit };
     }
-    return (
-        <ModalOverlay onDismiss={close}>
-            <Modal
-                anchorHeight={vendor.tallest}
-                busy={locked}
-                className="happy-cloud-provider-dialog"
-                {...(done
-                    ? {
-                          footer: (
-                              <>
-                                  {props.onAddAnother ? (
-                                      <Button
-                                          onClick={() => {
-                                              forget();
-                                              props.onAddAnother?.();
-                                          }}
-                                          variant="secondary"
-                                          width={128}
-                                      >
-                                          Add another
-                                      </Button>
-                                  ) : null}
-                                  <Button onClick={props.onClose} width={128}>
-                                      Done
-                                  </Button>
-                              </>
-                          ),
-                      }
-                    : primary
-                      ? {
-                            footer: (
-                                <Button loading={locked} onClick={primary.onClick} width={128}>
-                                    {primary.label}
-                                </Button>
-                            ),
-                        }
-                      : {})}
-                frame="anchored"
-                leading={
-                    <span className="happy-cloud-provider-dialog__chip">
-                        <CloudOnboardingProviderMark
-                            provider={props.provider}
-                            size={props.provider === "bedrock" ? 18 : 16}
-                        />
-                    </span>
-                }
-                onClose={close}
-                size="medium"
-                subheader={
-                    <SaveLine
-                        disabled={busy}
-                        onChange={props.onSaveToChange}
-                        saveTo={props.saveTo}
-                        switchable={props.saveToSwitchable && !done}
-                        team={props.team}
-                        teamOnly={props.provider === "bedrock"}
-                    />
-                }
-                title={vendor.name}
-            >
+    return {
+        body: (
+            <>
                 {props.ways.length > 1 && !done ? (
                     <Field label="Connect with" note={wayNote(props.provider, way)}>
                         <SegmentedControl
@@ -754,7 +777,34 @@ export function CloudOnboardingProviderDialog(props: CloudOnboardingProviderDial
                     </Field>
                 ) : null}
                 {body}
-            </Modal>
-        </ModalOverlay>
-    );
+            </>
+        ),
+        footer: done ? (
+            <>
+                {props.onAddAnother ? (
+                    <Button
+                        onClick={() => {
+                            forget();
+                            props.onAddAnother?.();
+                        }}
+                        variant="secondary"
+                        width={128}
+                    >
+                        Add another
+                    </Button>
+                ) : null}
+                <Button onClick={props.onClose} width={128}>
+                    Done
+                </Button>
+            </>
+        ) : primary ? (
+            <Button loading={locked} onClick={primary.onClick} width={128}>
+                {primary.label}
+            </Button>
+        ) : undefined,
+        locked,
+        tallest: vendor.tallest,
+        forget,
+        close,
+    };
 }

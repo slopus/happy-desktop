@@ -1,12 +1,16 @@
 import { expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import "../../styles.css";
 import { createRenderer } from "../../testing";
 import {
     HappyAgentCloudAccounts,
+    happyAgentCloudColumns,
     happyAgentCloudPoolDetail,
+    happyAgentCloudPoolSummary,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountsProps,
     type HappyAgentCloudPool,
+    type HappyAgentCloudSection,
 } from "./HappyAgentCloudAccounts";
 
 const MINUTE = 60_000;
@@ -25,6 +29,7 @@ function account(
         id,
         label: `${id}@northwind.dev`,
         plan: "Pro",
+        auth: "signIn",
         state: "ready",
         enabled: true,
         metered: utilization !== null,
@@ -56,10 +61,10 @@ const ACCOUNTS: readonly HappyAgentCloudAccount[] = [
     account("research", 30),
     account("ci", 100, { state: "cooling", coolingUntil: NOW + 80 * MINUTE }),
     account("design", 50),
-    account("key", null, { plan: "API key" }),
+    account("key", null, { auth: "apiKey", plan: undefined }),
     account("sam", 82),
-    account("anna", 95),
-    account("backup", null, { plan: "API key", enabled: false, state: "disabled" }),
+    account("anna", 95, { state: "invalid" }),
+    account("backup", null, { auth: "apiKey", plan: undefined, enabled: false }),
 ];
 
 const POOL: HappyAgentCloudPool = {
@@ -71,15 +76,28 @@ const POOL: HappyAgentCloudPool = {
     ],
 };
 
+function section(overrides: Partial<HappyAgentCloudSection> = {}): HappyAgentCloudSection {
+    return {
+        id: "codex",
+        vendor: "codex",
+        name: "Codex",
+        tile: { mark: "openai", tone: "green" },
+        pool: POOL,
+        accounts: ACCOUNTS,
+        columns: ["weekly", "fiveHour"],
+        ...overrides,
+    };
+}
+
 function block(overrides: Partial<HappyAgentCloudAccountsProps> = {}) {
     return (
         <HappyAgentCloudAccounts
-            accounts={ACCOUNTS}
-            meta="Team · 9 accounts, 7 pooled"
-            name="Codex"
+            id="team"
+            meta="Team pool · 9 accounts · 1 signed out · 1 paused"
+            name="Default"
             now={NOW}
-            pool={POOL}
-            tile={{ mark: "openai", tone: "green" }}
+            sections={[section()]}
+            tile={{ ionicon: "layers-outline", tone: "indigo" }}
             zone={ZONE}
             {...overrides}
         />
@@ -95,115 +113,252 @@ const rowOf = (root: ParentNode, id: string) =>
         row.textContent?.includes(`${id}@northwind.dev`),
     )!;
 
-it("says the pool's accounts and windows on one line", () => {
+/** A row's quota cells as read: what is left, then when it resets. */
+const cells = (row: HTMLElement) =>
+    ui(row, "happy-agent-cloud-window").map((cell) => [cell.textContent, cell.dataset.tone]);
+
+it("says the pool's accounts and windows, and what each has left, in table order", () => {
     expect(happyAgentCloudPoolDetail(POOL)).toBe("7 accounts · 5 hours 10% · Week 65%");
+    expect(happyAgentCloudPoolSummary(POOL)).toEqual({
+        left: 35,
+        detail: "7 accounts · Weekly 35% left · Session 90% left",
+    });
+    expect(
+        happyAgentCloudColumns(["monthly", "fiveHour", "fableWeekly", "weekly", "fiveHour"]),
+    ).toEqual(["weekly", "fiveHour", "fableWeekly", "monthly"]);
 });
 
-it("folds the accounts to five and adds from one row", async () => {
+it("lists every account, dials what the group has left, and adds from one row", async () => {
     const view = createRenderer();
     const added: string[] = [];
-    view.render(() => block({ onAccountAdd: () => added.push("add") }), {
+    view.render(() => block({ left: 35, onAccountAdd: () => added.push("add") }), {
         width: 1000,
         height: 900,
         padding: 16,
     });
     await view.ready();
 
-    expect(ui(view.container, "happy-agent-cloud-account")).toHaveLength(5);
-    const more = ui(view.container, "happy-agent-cloud-accounts-more")[0]!;
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(more.textContent).toBe("Show all 9 accounts");
-
-    more.click();
-    await view.ready();
     expect(ui(view.container, "happy-agent-cloud-account")).toHaveLength(9);
-    expect(more.textContent).toBe("Show fewer");
+    expect(ui(view.container, "happy-agent-cloud-accounts-more")).toHaveLength(0);
+    const dial = ui(view.container, "pool-dial")[0]!;
+    expect([dial.getAttribute("aria-label"), dial.dataset.tone]).toEqual(["35% left", "ample"]);
 
     ui(view.container, "happy-agent-cloud-accounts-add")[0]!.click();
     expect(added).toEqual(["add"]);
 }, 120_000);
 
-it("dials the pool's total in its tone with each window beside it, and leaves a lone account without one", async () => {
+it("says why an empty group has nothing, beside the button that adds one", async () => {
+    const view = createRenderer();
+    const added: string[] = [];
+    view.render(
+        () =>
+            block({
+                sections: [],
+                empty: "You don't have any personal-only accounts set up",
+                onAccountAdd: () => added.push("add"),
+            }),
+        { width: 1000, height: 300, padding: 16 },
+    );
+    await view.ready();
+
+    const empty = ui(view.container, "happy-agent-cloud-accounts-empty")[0]!;
+    expect(empty.firstElementChild!.textContent).toBe(
+        "You don't have any personal-only accounts set up",
+    );
+    expect(ui(view.container, "pool-dial")).toHaveLength(0);
+    expect(ui(view.container, "happy-agent-cloud-accounts-add")).toHaveLength(0);
+    empty.querySelector<HTMLButtonElement>('button[aria-label="Add account"]')!.click();
+    expect(added).toEqual(["add"]);
+}, 120_000);
+
+it("reads each window as what is left, with its reset, and says why a row has none", async () => {
+    const view = createRenderer();
+    view.render(() => block(), { width: 1000, height: 1000, padding: 16 });
+    await view.ready();
+
+    const head = ui(view.container, "happy-agent-cloud-table-head")[0]!;
+    expect([...head.children].map((cell) => cell.textContent)).toEqual([
+        "Account",
+        "Weekly",
+        "Session",
+    ]);
+
+    // The pool's mean, as left, with no reset of its own.
+    const average = ui(view.container, "happy-agent-cloud-pool")[0]!;
+    expect(average.textContent).toContain("AverageMean of 7 accounts");
+    expect(cells(average)).toEqual([
+        ["35%", "ample"],
+        ["90%", "ample"],
+    ]);
+    expect(ui(average, "happy-agent-cloud-window-reset")).toHaveLength(0);
+
+    expect(cells(rowOf(view.container, "maya"))).toEqual([
+        ["60%resets Sun 2:40 PM", "ample"],
+        ["90%resets 4:40 PM", "ample"],
+    ]);
+    expect(cells(rowOf(view.container, "sam"))[0]).toEqual(["18%resets Sun 2:40 PM", "warning"]);
+    expect(cells(rowOf(view.container, "ci"))[0]).toEqual(["0%resets Sun 2:40 PM", "critical"]);
+
+    // Under each name: its plan, how it signs in, and what it is doing.
+    const sub = (id: string) =>
+        ui(rowOf(view.container, id), "happy-agent-cloud-account-sub")[0]!.textContent;
+    expect(sub("maya")).toBe("Pro · Sign-in");
+    expect(sub("ci")).toBe("Pro · Sign-in · Resting until 4:00 PM");
+    expect(sub("key")).toBe("API key");
+
+    const status = (id: string) => {
+        const cell = ui(rowOf(view.container, id), "happy-agent-cloud-account-status")[0]!;
+        return [cell.textContent, cell.dataset.tone];
+    };
+    expect(status("key")).toEqual(["No quota · billed per use", "muted"]);
+    expect(status("anna")).toEqual(["Signed out", "critical"]);
+    expect(status("backup")).toEqual(["Paused", "off"]);
+    expect(rowOf(view.container, "backup").hasAttribute("data-paused")).toBe(true);
+}, 120_000);
+
+it("leaves a lone account without an average, and strips its vendor from a name", async () => {
     const view = createRenderer();
     view.render(
-        () => (
-            <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                <div data-testid="pool">{block()}</div>
-                <div data-testid="high">{block({ pool: { ...POOL, utilization: 91 } })}</div>
-                <div data-testid="alone">
-                    {block({ accounts: [ACCOUNTS[0]!], pool: { ...POOL, accounts: 1 } })}
-                </div>
-            </div>
-        ),
+        () =>
+            block({
+                sections: [
+                    section({
+                        accounts: [{ ...ACCOUNTS[0]!, label: "Codex Maya" }],
+                        pool: { ...POOL, accounts: 1 },
+                    }),
+                ],
+            }),
+        { width: 1000, height: 400, padding: 16 },
+    );
+    await view.ready();
+
+    expect(ui(view.container, "happy-agent-cloud-pool")).toHaveLength(0);
+    const row = ui(view.container, "happy-agent-cloud-account")[0]!;
+    expect(row.getAttribute("aria-label")).toBe("Maya, Weekly 60% left, Session 90% left, Sign-in");
+}, 120_000);
+
+it("lines Weekly and Session up from vendor to vendor, and first lines up across each row", async () => {
+    const view = createRenderer();
+    view.render(
+        () =>
+            block({
+                sections: [
+                    section(),
+                    section({
+                        id: "claude",
+                        name: "Claude Code",
+                        columns: ["weekly", "fiveHour", "fableWeekly"],
+                    }),
+                ],
+            }),
         { width: 1000, height: 1600, padding: 16 },
     );
     await view.ready();
 
-    const pool = view.$('[data-testid="pool"]').element;
-    expect(ui(pool, "pool-dial-value")[0]!.textContent).toBe("65%");
-    expect(ui(pool, "pool-dial")[0]!.dataset.tone).toBe("ample");
-    const windows = ui(ui(pool, "happy-agent-cloud-pool")[0]!, "happy-agent-cloud-window");
-    expect(windows.map((row) => row.textContent)).toEqual(["5 hours10%", "Week65%"]);
-    // The pool's windows say no reset: each account's own does.
-    expect(ui(pool, "happy-agent-cloud-window-reset")).toHaveLength(0);
+    const [two, three] = ui(view.container, "happy-agent-cloud-table-head").map((head) =>
+        [...head.children].map((cell) => cell.getBoundingClientRect().left),
+    );
+    expect(two![1]).toBeCloseTo(three![1]!, 0);
+    expect(two![2]).toBeCloseTo(three![2]!, 0);
 
-    const high = view.$('[data-testid="high"]').element;
-    expect(ui(high, "pool-dial")[0]!.dataset.tone).toBe("critical");
-
-    const alone = view.$('[data-testid="alone"]').element;
-    expect(ui(alone, "pool-dial")).toHaveLength(0);
-    expect(ui(alone, "happy-agent-cloud-account")).toHaveLength(1);
+    // A row with a second line under its value and a row without one start alike.
+    const tops = (id: string) => {
+        const row = rowOf(view.container, id);
+        return [
+            row.querySelector(".happy-agent-cloud-account__name")!.getBoundingClientRect().top -
+                row.getBoundingClientRect().top,
+            row.children[1]!.getBoundingClientRect().top - row.getBoundingClientRect().top,
+        ];
+    };
+    expect(tops("maya")).toEqual(tops("key"));
 }, 120_000);
 
-it("ends each row with what it has used, and opens an account's windows with their resets", async () => {
+it("shows a row's edit button on hover, then its drag handle at the edge where it may be ordered", async () => {
     const view = createRenderer();
-    const changes: [string, boolean][] = [];
+    const enabled: [string, boolean][] = [];
+    const selected: [string, string][] = [];
+    view.render(
+        () => (
+            <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+                <div data-testid="ordered">
+                    {block({
+                        sections: [
+                            section({
+                                accountMenu: () => [
+                                    { kind: "item", id: "rename", label: "Rename" },
+                                ],
+                                onAccountEnabledChange: (id, value) => enabled.push([id, value]),
+                                onAccountMenuSelect: (id, item) => selected.push([id, item]),
+                                onAccountsOrder: () => undefined,
+                            }),
+                        ],
+                    })}
+                </div>
+                <div data-testid="fixed">{block()}</div>
+            </div>
+        ),
+        { width: 1000, height: 1800, padding: 16 },
+    );
+    await view.ready();
+
+    const ordered = view.$('[data-testid="ordered"]').element;
+    const maya = rowOf(ordered, "maya");
+    const actions = maya.querySelector<HTMLElement>(".happy-agent-cloud-account__actions")!;
+    actions.style.setProperty("transition", "none");
+    expect(getComputedStyle(actions).opacity).toBe("0");
+    await userEvent.hover(maya);
+    expect(getComputedStyle(actions).opacity).toBe("1");
+
+    const edit = actions.querySelector<HTMLButtonElement>(
+        'button[aria-label="Edit maya@northwind.dev"]',
+    )!;
+    const handle = ui(actions, "happy-agent-cloud-account-drag")[0]!;
+    // The pencil first; the handle at the row's very right edge, four rows of two dots.
+    expect(handle.getBoundingClientRect().left).toBeGreaterThan(edit.getBoundingClientRect().right);
+    expect(maya.getBoundingClientRect().right - handle.getBoundingClientRect().right).toBe(6);
+    expect(handle.children).toHaveLength(2);
+    // Where the order is not kept, no handle.
+    expect(
+        ui(view.$('[data-testid="fixed"]').element, "happy-agent-cloud-account-drag"),
+    ).toHaveLength(0);
+
+    const items = async () => {
+        edit.click();
+        await view.ready();
+        return ui(view.container, "menu-item");
+    };
+    const first = await items();
+    expect(first.map((item) => ui(item, "menu-item-label")[0]!.textContent)).toEqual([
+        "Pause",
+        "Rename",
+    ]);
+    first[0]!.click();
+    await view.ready();
+    expect(enabled).toEqual([["maya", false]]);
+
+    (await items())[1]!.click();
+    await view.ready();
+    expect(selected).toEqual([["maya", "rename"]]);
+}, 120_000);
+
+it("moves the other rows out of the way while one is dragged, and keeps the order it is let go in", async () => {
+    const view = createRenderer();
+    const orders: (readonly string[])[] = [];
     view.render(
         () =>
             block({
-                defaultExpanded: true,
-                onAccountEnabledChange: (id, enabled) => changes.push([id, enabled]),
-                accountMenu: () => [{ kind: "item", id: "rename", label: "Rename" }],
+                sections: [
+                    section({
+                        accounts: ACCOUNTS.slice(0, 4),
+                        onAccountsOrder: (ids) => orders.push(ids),
+                    }),
+                ],
             }),
-        { width: 1000, height: 1200, padding: 16 },
+        { width: 1000, height: 600, padding: 16 },
     );
     await view.ready();
 
-    const end = (id: string) => ui(rowOf(view.container, id), "happy-agent-cloud-account-end")[0]!;
-    expect([end("jon").textContent, end("jon").dataset.tone]).toEqual(["55%", "ample"]);
-    expect([end("sam").textContent, end("sam").dataset.tone]).toEqual(["82%", "warning"]);
-    expect([end("ci").textContent, end("ci").dataset.tone]).toEqual(["100%", "critical"]);
-    expect([end("key").textContent, end("key").dataset.tone]).toEqual(["API key", "off"]);
-    expect([end("backup").textContent, end("backup").dataset.tone]).toEqual(["Off", "off"]);
-
-    // Every row's end sits in the same column.
-    const rights = ui(view.container, "happy-agent-cloud-account-end").map(
-        (cell) => cell.getBoundingClientRect().right,
-    );
-    for (const right of rights) expect(right).toBeCloseTo(rights[0]!, 0);
-
-    const ci = rowOf(view.container, "ci");
-    const button = ci.querySelector("button")!;
-    button.click();
+    await userEvent.dragAndDrop(rowOf(view.container, "maya"), rowOf(view.container, "research"));
     await view.ready();
-    expect(button.getAttribute("aria-expanded")).toBe("true");
-    const detail = ui(ci, "happy-agent-cloud-account-detail")[0]!;
-    expect(ui(detail, "happy-agent-cloud-window").map((row) => row.textContent)).toEqual([
-        "5 hours10%resets 4:40 PM",
-        "Week100%resets Sun 2:40 PM",
-    ]);
-    expect(ui(detail, "happy-agent-cloud-account-plan")[0]!.textContent).toBe(
-        "Pro · Resting until 4:00 PM",
-    );
-
-    detail.querySelector<HTMLButtonElement>('[role="switch"]')!.click();
-    expect(changes).toEqual([["ci", false]]);
-
-    // Opening another account folds this one.
-    rowOf(view.container, "maya").querySelector("button")!.click();
-    await view.ready();
-    expect(ui(ci, "happy-agent-cloud-account-detail")).toHaveLength(0);
-    expect(
-        ui(rowOf(view.container, "maya"), "happy-agent-cloud-account-plan")[0]!.textContent,
-    ).toBe("Pro");
+    expect(orders).toEqual([["jon", "research", "maya", "ci"]]);
 }, 120_000);

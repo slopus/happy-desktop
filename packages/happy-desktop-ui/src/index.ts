@@ -1540,30 +1540,36 @@ export {
 } from "./pages/settings/HappyAgentThisComputerSettings";
 export {
     HappyAgentAiProviders,
+    type HappyAgentAiProviderGroup,
     type HappyAgentAiProviderPool,
-    type HappyAgentAiProviderRow,
     type HappyAgentAiProvidersProps,
-    type HappyAgentAiProvidersScope,
 } from "./pages/settings/HappyAgentAiProviders";
 export {
     HappyAgentCloudAccounts,
-    HappyAgentCloudPoolTotal,
-    HappyAgentCloudWindowBars,
+    happyAgentCloudColumns,
     happyAgentCloudPoolDetail,
+    happyAgentCloudPoolSummary,
     type HappyAgentCloudAccount,
+    type HappyAgentCloudAccountAuth,
     type HappyAgentCloudAccountsProps,
+    type HappyAgentCloudCarry,
+    type HappyAgentCloudDrop,
+    type HappyAgentCloudSection,
     type HappyAgentCloudAccountWindow,
     type HappyAgentCloudPool,
     type HappyAgentCloudPoolWindow,
     type HappyAgentCloudWindowId,
 } from "./pages/settings/HappyAgentCloudAccounts";
 export {
-    HappyAgentAiProviderSheet,
+    HappyAgentAiProviderDialogs,
+    type HappyAgentAiProviderAction,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderCredentialState,
-    type HappyAgentAiProviderSheetAction,
-    type HappyAgentAiProviderSheetProps,
-} from "./pages/settings/HappyAgentAiProviderSheet";
+    type HappyAgentAiProviderDialogsProps,
+} from "./pages/settings/HappyAgentAiProviderDialogs";
+export {
+    HappyAgentCloudGroupCreateDialog,
+    type HappyAgentCloudGroupCreateDialogProps,
+} from "./pages/settings/HappyAgentCloudGroupCreateDialog";
 export {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentProviderAddDialog,
@@ -1576,6 +1582,10 @@ export {
     type HappyAgentProviderTokenDialogProps,
     type HappyAgentProviderKeyVendor,
 } from "./pages/settings/HappyAgentProviderAddDialog";
+export {
+    HappyAgentAccountAddDialog,
+    type HappyAgentAccountAddDialogProps,
+} from "./pages/settings/HappyAgentAccountAddDialog";
 export {
     HappyAgentProviderAuthSelect,
     HappyAgentProviderConnectionDialog,

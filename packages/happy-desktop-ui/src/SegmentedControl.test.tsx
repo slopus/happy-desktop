@@ -13,15 +13,20 @@ const RANGE = [
 ];
 
 /*
- * Contract geometry per size. The transparent group and each direct child
- * share the same 28/36/44px height; selection paints that child without adding
- * an inset track or changing its border box.
+ * Contract geometry per size. The filled track is 28/36/44px tall with its
+ * padding inside: 2px at small, 3px above, so each choice is 24/30/38px.
+ * Selection raises that choice without changing its border box.
  */
 const sizeSpec = {
-    small: { height: 28, fontSize: 12, lineHeight: 16 },
-    medium: { height: 36, fontSize: 13, lineHeight: 18 },
-    large: { height: 44, fontSize: 14, lineHeight: 20 },
+    small: { height: 28, inset: 2, radius: 8, fontSize: 12, lineHeight: 16 },
+    medium: { height: 36, inset: 3, radius: 9, fontSize: 13, lineHeight: 18 },
+    large: { height: 44, inset: 3, radius: 9, fontSize: 14, lineHeight: 20 },
 } as const;
+
+/** The track and the raised choice, in the light theme. */
+const TRACK = "rgb(234, 234, 234)";
+const RAISED = "rgb(255, 255, 255)";
+const RAISED_EDGE = "rgba(0, 0, 0, 0.1)";
 
 const sizes = ["small", "medium", "large"] as const;
 
@@ -48,8 +53,8 @@ async function settleSegmentColors(view: Renderer, activeSelector: string) {
 it("holds SegmentedControl dimensions, layout, colors, and one-layer selection", async () => {
     const view = createRenderer();
 
-    // Each size as a fullWidth 3-segment control in a 280px well: two 2px gaps
-    // leave 276px, so the three equal columns are exactly 92px.
+    // Each size as a fullWidth 3-segment control in a 280px well: past the
+    // track's inset and two 2px gaps, three equal columns of 90px (small: 90.67).
     for (const size of sizes) {
         view.render(
             () => (
@@ -101,31 +106,37 @@ it("holds SegmentedControl dimensions, layout, colors, and one-layer selection",
                 "display",
                 "font-family",
                 "height",
+                "padding-top",
             ]),
             id,
         ).toEqual({
-            "background-color": "rgba(0, 0, 0, 0)",
-            "border-radius": "0px",
+            "background-color": TRACK,
+            "border-radius": `${spec.radius}px`,
             "border-top-width": "0px",
             "box-sizing": "border-box",
             "column-gap": "2px",
             display: "grid",
             "font-family": fontFamily(),
             height: `${spec.height}px`,
+            "padding-top": `${spec.inset}px`,
         });
 
-        // Equal segment widths (3 × 92) and the integer contract heights.
+        // Equal segment widths inside the track, each as tall as the track's inside.
         const values = ["day", "week", "month"];
         const segBounds = values.map((value) =>
             view.$(`[data-testid="${id}"] [data-value="${value}"]`).bounds(),
         );
+        const segWidth = (280 - 2 * spec.inset - 4) / 3;
         for (const [index, sb] of segBounds.entries()) {
-            expect(sb.width, `${id} seg ${values[index]} width`).toBe(92);
-            expect(sb.height, `${id} seg ${values[index]} height`).toBe(spec.height);
+            expect(sb.width, `${id} seg ${values[index]} width`).toBeCloseTo(segWidth, 1);
+            expect(sb.height, `${id} seg ${values[index]} height`).toBe(
+                spec.height - 2 * spec.inset,
+            );
+            expect(sb.y - bounds.y, `${id} seg ${values[index]} inset`).toBe(spec.inset);
         }
 
-        // The group remains unpainted. Selection is one layer: the active
-        // segment itself carries the same quiet fill as a selected file row.
+        // Selection is one raised layer on the track: the surface, with a raised
+        // surface's hairline; the others leave the track showing.
         const active = view.$(`[data-testid="${id}"] [data-value="week"]`);
         expect(
             active.computedStyles([
@@ -137,9 +148,9 @@ it("holds SegmentedControl dimensions, layout, colors, and one-layer selection",
             ]),
             `${id} active segment`,
         ).toEqual({
-            "background-color": "rgb(234, 234, 234)",
+            "background-color": RAISED,
             "border-radius": "6px",
-            "border-top-color": "rgb(234, 234, 234)",
+            "border-top-color": RAISED_EDGE,
             "border-top-width": "1px",
             "box-sizing": "border-box",
         });
@@ -204,7 +215,7 @@ it("holds SegmentedControl dimensions, layout, colors, and one-layer selection",
     expect(
         view.$('[data-testid="sc-content"] [data-value="on"]').computedStyle("background-color"),
         "content active fill",
-    ).toBe("rgb(234, 234, 234)");
+    ).toBe(RAISED);
     expect(
         view.container.querySelector(
             '[data-testid="sc-content"] [data-happy-desktop-ui="segmented-control-pill"]',
@@ -223,7 +234,7 @@ it("holds SegmentedControl icon segments, selection sweep, fullWidth, and disabl
         { value: "list", label: "List", icon: "clock" as const },
         { value: "grid", label: "Home", icon: "home" as const },
     ];
-    // Medium icon control, fullWidth in a 280px well (columns = 92).
+    // Medium icon control, fullWidth in a 280px well (columns = 90).
     view.render(
         () => (
             <div style={{ width: "280px" }}>
@@ -260,8 +271,8 @@ it("holds SegmentedControl icon segments, selection sweep, fullWidth, and disabl
         { value: "c", label: "Away" },
         { value: "d", label: "Busy" },
     ];
-    // Four-segment sweep, fullWidth in a 282px well: three 2px gaps leave
-    // 276px, so each segment is exactly 69px.
+    // Four-segment sweep, fullWidth in a 282px well: the track's 3px inset
+    // and three 2px gaps leave 270px, so each segment is exactly 67.5px.
     for (let index = 0; index < SWEEP.length; index += 1) {
         view.render(
             () => (
@@ -325,18 +336,18 @@ it("holds SegmentedControl icon segments, selection sweep, fullWidth, and disabl
         ).toBeGreaterThan(0);
     }
 
-    // Selection sweep: only the selected segment carries the quiet fill,
-    // selected border, and active foreground token.
+    // Selection sweep: only the selected segment is raised, with its hairline
+    // and the active foreground token.
     for (let index = 0; index < SWEEP.length; index += 1) {
         const id = `sweep-${index}`;
         const selected = view.$(`[data-testid="${id}"] [data-value="${SWEEP[index]!.value}"]`);
-        expect(selected.bounds().width, `${id} seg width`).toBe(69);
+        expect(selected.bounds().width, `${id} seg width`).toBe(67.5);
         expect(
             selected.computedStyles(["background-color", "border-top-color"]),
             `${id} active paint`,
         ).toEqual({
-            "background-color": "rgb(234, 234, 234)",
-            "border-top-color": "rgb(234, 234, 234)",
+            "background-color": RAISED,
+            "border-top-color": RAISED_EDGE,
         });
         const selectedLabel = view.$(
             `[data-testid="${id}"] [data-value="${SWEEP[index]!.value}"] [data-happy-desktop-ui="segmented-control-label"]`,

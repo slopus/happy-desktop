@@ -105,6 +105,23 @@ export interface HappyAgentCloudCapabilities {
     readonly claudeSignIn: boolean;
     /** Whether an API key may name its own endpoint, and may then have no key at all. */
     readonly credentialEndpoints: boolean;
+    /**
+     * Whether each connection keeps its credentials in an order people set,
+     * listing them in it. The order is the list's alone: routing ignores it.
+     */
+    readonly credentialOrder: boolean;
+    /**
+     * Whether a credential may be moved from one connection to another, named
+     * groups may be deleted, and a manager may read members' own connections.
+     */
+    readonly credentialMove: boolean;
+}
+
+/** One member's own connections, as a manager reads them: their default set and named groups. */
+export interface HappyAgentCloudMember {
+    readonly userId: string;
+    /** `private:<userId>` for their default set, then their named `p…` groups. */
+    readonly connections: readonly HappyAgentCloudConnection[];
 }
 
 export type HappyAgentCloudKeyVendor = "openai" | "anthropic" | "grok" | "bedrock";
@@ -156,10 +173,15 @@ export interface HappyAgentCloudSignIn {
 /** Happy Cloud's provider routes, over the connection's own transport. */
 export interface HappyAgentCloudProvidersApi {
     connectionsRead(): Promise<readonly HappyAgentCloudConnection[]>;
-    /** The connections, and what the server can add to them where it says. */
-    providersRead(): Promise<{
+    /**
+     * The connections, and what the server can add to them where it says;
+     * with `members`, a manager also reads every other member's own.
+     */
+    providersRead(options?: { readonly members?: boolean }): Promise<{
         readonly connections: readonly HappyAgentCloudConnection[];
         readonly capabilities?: HappyAgentCloudCapabilities;
+        /** Present only where `members` was asked for and the server answered it. */
+        readonly members?: readonly HappyAgentCloudMember[];
     }>;
     /**
      * Checks and stores a credential; `duplicate` when it was already there,
@@ -175,10 +197,32 @@ export interface HappyAgentCloudProvidersApi {
         enabled: boolean,
     ): Promise<void>;
     credentialRemove(connectionId: string, credentialId: string): Promise<void>;
+    /**
+     * Keeps a connection's credentials in this order, where the server says
+     * `credentialOrder`. Idempotent; IDs left out keep their places after these.
+     */
+    credentialOrderSave(connectionId: string, credentialIds: readonly string[]): Promise<void>;
+    /**
+     * Moves a credential into another connection, at `position` there or at
+     * its end, where the server says `credentialMove`. `toConnectionId` is a
+     * named `p…` group, a vendor's own team connection, `private`, or
+     * `private:<userId>`.
+     */
+    credentialMove(
+        connectionId: string,
+        credentialId: string,
+        toConnectionId: string,
+        position?: number,
+    ): Promise<void>;
     /** Renames one of the team's connections; needs `providers.manage`. */
     connectionRename(connectionId: string, name: string): Promise<void>;
     /** Creates a named connection for the team or the reader; answers its ID. */
     connectionCreate(name: string, scope: HappyAgentCloudScope): Promise<{ readonly id: string }>;
+    /**
+     * Deletes a named connection, where the server says `credentialMove`; its
+     * credentials move to their vendors' team connections, or the owner's own.
+     */
+    connectionDelete(connectionId: string): Promise<void>;
     credentialLabelUpdate(connectionId: string, credentialId: string, label: string): Promise<void>;
     /** Changes where and how an API key connects, or replaces its key in place. */
     credentialConnectionUpdate(
@@ -337,6 +381,15 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
     };
 }
 
+function connectionsRead(value: unknown): readonly HappyAgentCloudConnection[] {
+    return Array.isArray(value)
+        ? value.flatMap((entry: unknown) => {
+              const read = connectionRead(entry);
+              return read ? [read] : [];
+          })
+        : [];
+}
+
 function signInRead(value: unknown): HappyAgentCloudSignIn | null {
     const operation = recordOf(recordOf(recordOf(value)?.providerCli)?.operation);
     if (
@@ -393,25 +446,44 @@ export function happyAgentCloudProvidersApiCreate(
     const cli = (id: HappyAgentCloudSignInCli): string => `v0/provider-clis/${id}`;
     const api: HappyAgentCloudProvidersApi = {
         connectionsRead: async () => (await api.providersRead()).connections,
-        providersRead: async () => {
-            const answer = recordOf(await request("GET", "v0/cloud/providers"));
-            const connections = Array.isArray(answer?.providers)
-                ? answer.providers.flatMap((value: unknown) => {
-                      const read = connectionRead(value);
-                      return read ? [read] : [];
-                  })
-                : [];
+        providersRead: async (options) => {
+            const answer = recordOf(
+                await request(
+                    "GET",
+                    options?.members ? "v0/cloud/providers?members=1" : "v0/cloud/providers",
+                ),
+            );
+            const connections = connectionsRead(answer?.providers);
             const capabilities = recordOf(answer?.capabilities);
-            return capabilities
-                ? {
-                      connections,
-                      capabilities: {
-                          claudeSetupToken: capabilities.claudeSetupToken === true,
-                          claudeSignIn: capabilities.claudeSignIn === true,
-                          credentialEndpoints: capabilities.credentialEndpoints === true,
-                      },
-                  }
-                : { connections };
+            const members =
+                options?.members && Array.isArray(answer?.members)
+                    ? answer.members.flatMap((value: unknown) => {
+                          const member = recordOf(value);
+                          return member && typeof member.userId === "string"
+                              ? [
+                                    {
+                                        userId: member.userId,
+                                        connections: connectionsRead(member.providers),
+                                    },
+                                ]
+                              : [];
+                      })
+                    : undefined;
+            return {
+                connections,
+                ...(capabilities
+                    ? {
+                          capabilities: {
+                              claudeSetupToken: capabilities.claudeSetupToken === true,
+                              claudeSignIn: capabilities.claudeSignIn === true,
+                              credentialEndpoints: capabilities.credentialEndpoints === true,
+                              credentialOrder: capabilities.credentialOrder === true,
+                              credentialMove: capabilities.credentialMove === true,
+                          },
+                      }
+                    : {}),
+                ...(members ? { members } : {}),
+            };
         },
         credentialAdd: async (connectionId, input) => {
             const answer = recordOf(
@@ -445,6 +517,21 @@ export function happyAgentCloudProvidersApiCreate(
                 "DELETE",
                 `${credentials(connectionId)}/${encodeURIComponent(credentialId)}`,
             );
+        },
+        credentialOrderSave: async (connectionId, credentialIds) => {
+            await request("PUT", `${credentials(connectionId)}/order`, {
+                credentialIds: [...credentialIds],
+            });
+        },
+        credentialMove: async (connectionId, credentialId, toConnectionId, position) => {
+            await request(
+                "POST",
+                `${credentials(connectionId)}/${encodeURIComponent(credentialId)}/move`,
+                { toProviderId: toConnectionId, ...(position === undefined ? {} : { position }) },
+            );
+        },
+        connectionDelete: async (connectionId) => {
+            await request("DELETE", `v0/cloud/providers/${encodeURIComponent(connectionId)}`);
         },
         connectionRename: async (connectionId, name) => {
             await request("PATCH", `v0/cloud/providers/${encodeURIComponent(connectionId)}`, {

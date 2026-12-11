@@ -1,6 +1,7 @@
 import type { IconTileProps } from "../../src/IconTile";
 import type {
     HappyAgentCloudAccount,
+    HappyAgentCloudAccountAuth,
     HappyAgentCloudAccountWindow,
     HappyAgentCloudPool,
     HappyAgentCloudPoolWindow,
@@ -37,7 +38,10 @@ export interface AccountSpec {
     readonly label: string;
     /** Only for an account whose vendor differs from its provider's. */
     readonly tile?: IconTileProps;
+    /** The vendor's plan, where it says one. */
     readonly plan?: string;
+    /** A sign-in where absent. */
+    readonly auth?: HappyAgentCloudAccountAuth;
     readonly disabled?: boolean;
     readonly invalid?: boolean;
     /** Absent for an API key: it reports no windows. */
@@ -74,6 +78,7 @@ function accountOf(spec: AccountSpec, now: number): HappyAgentCloudAccount {
         label: spec.label,
         ...(spec.tile ? { tile: spec.tile } : {}),
         ...(spec.plan ? { plan: spec.plan } : {}),
+        auth: spec.auth ?? "signIn",
         state: spec.invalid ? "invalid" : spec.disabled ? "disabled" : spent ? "cooling" : "ready",
         enabled: !spec.disabled,
         ...(spent && binding?.resetsAt ? { coolingUntil: binding.resetsAt } : {}),
@@ -158,7 +163,7 @@ export const codexScenario: readonly AccountSpec[] = [
         plan: "Pro",
         windows: windows(4, null, 52, 160),
     },
-    { id: "codex-key", label: "OpenAI API key", plan: "API key" },
+    { id: "codex-key", label: "OpenAI API key", auth: "apiKey" },
     { id: "codex-sam", label: "sam@northwind.dev", plan: "Pro", windows: windows(18, 2.4, 70, 52) },
     {
         id: "codex-anna",
@@ -166,47 +171,7 @@ export const codexScenario: readonly AccountSpec[] = [
         plan: "Pro",
         windows: windows(12, 4.6, 33, 166),
     },
-    { id: "codex-backup", label: "Backup API key", plan: "API key", disabled: true },
-];
-
-/** Claude Code for the team: six Max accounts, most past three quarters of their week. */
-export const claudeScenario: readonly AccountSpec[] = [
-    {
-        id: "claude-ops",
-        label: "Ops setup token",
-        plan: "Setup token",
-        windows: [...windows(41, 2.2, 84, 42), { id: "fableWeekly", used: 66, resetsIn: 42 }],
-    },
-    {
-        id: "claude-maya",
-        label: "maya@northwind.dev",
-        plan: "Max",
-        windows: [...windows(57, 1.1, 79, 48), { id: "fableWeekly", used: 52, resetsIn: 48 }],
-    },
-    {
-        id: "claude-jon",
-        label: "jon@northwind.dev",
-        plan: "Max",
-        windows: windows(30, 3.8, 71, 66),
-    },
-    {
-        id: "claude-research",
-        label: "research@northwind.dev",
-        plan: "Max",
-        windows: windows(64, 0.9, 88, 72),
-    },
-    {
-        id: "claude-sam",
-        label: "sam@northwind.dev",
-        plan: "Max",
-        windows: windows(25, 4.4, 74, 53),
-    },
-    {
-        id: "claude-anna",
-        label: "anna@northwind.dev",
-        plan: "Max",
-        windows: windows(48, 2.7, 80, 78),
-    },
+    { id: "codex-backup", label: "Backup API key", auth: "apiKey", disabled: true },
 ];
 
 /** Research, a provider someone named: three Codex accounts spent or nearly so. */
@@ -244,11 +209,71 @@ export const evalsScenario: readonly AccountSpec[] = [
         id: "evals-grok",
         label: "Grok API key",
         tile: { mark: "grok", tone: "gray" },
-        plan: "API key",
+        auth: "apiKey",
     },
 ];
 
 /** One OpenAI key: nothing to pool, so no total. */
 export const openaiScenario: readonly AccountSpec[] = [
-    { id: "openai-key", label: "OpenAI API key", plan: "API key" },
+    { id: "openai-key", label: "OpenAI API key", auth: "apiKey" },
 ];
+
+/** Weekly, Fable week and session windows, as a Claude setup token reads them. */
+function claudeWindows(
+    weekly: number,
+    fable: number,
+    session: number,
+    sessionResetsIn: number | null,
+): readonly WindowSpec[] {
+    return [
+        { id: "fiveHour", used: session, resetsIn: sessionResetsIn },
+        { id: "weekly", used: weekly, resetsIn: 61 },
+        { id: "fableWeekly", used: fable, resetsIn: 61 },
+    ];
+}
+
+/**
+ * Claude Code as Kirill's team holds it: seven setup tokens, named with the
+ * provider's own name first. Three read, one not read yet, one signed out,
+ * one paused, and one just reset.
+ */
+export const claudeTokensScenario: readonly AccountSpec[] = [
+    {
+        id: "kirill-primary",
+        label: "Claude Code Kirill Primary",
+        auth: "setupToken",
+        windows: claudeWindows(38, 21, 12, 3.4),
+    },
+    {
+        id: "kirill-tools",
+        label: "Claude Code Kirill (tools_team)",
+        auth: "setupToken",
+        windows: claudeWindows(81, 64, 47, 1.2),
+    },
+    {
+        id: "steve",
+        label: "Claude Code Steve",
+        auth: "setupToken",
+        windows: claudeWindows(93, 88, 100, 0.4),
+    },
+    { id: "ci", label: "Claude Code CI", auth: "setupToken" },
+    { id: "ops", label: "Claude Code Ops", auth: "setupToken", invalid: true },
+    {
+        id: "backup",
+        label: "Claude Code Backup",
+        auth: "setupToken",
+        disabled: true,
+        windows: claudeWindows(12, 4, 0, 2),
+    },
+    {
+        id: "fresh",
+        label: "Claude Code Evals",
+        auth: "setupToken",
+        windows: claudeWindows(0, 0, 0, null),
+    },
+];
+
+/** The same seven tokens before the cluster reads any of them. */
+export const claudeTokensUnreadScenario: readonly AccountSpec[] = claudeTokensScenario.map(
+    ({ windows: _windows, ...spec }) => spec,
+);

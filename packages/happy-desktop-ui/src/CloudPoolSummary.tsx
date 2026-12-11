@@ -5,9 +5,13 @@ import { PoolDial } from "./PoolDial";
 export type CloudPoolSummaryProps = {
     readonly name: string;
     readonly tile: IconTileProps;
-    /** The pool's used share, 0–100: the plain mean of its accounts'. */
-    readonly utilization: number;
-    /** Already worded: "3 accounts · 5 hours 30% · Week 41%". */
+    /**
+     * What the pool has left in its tightest window, 0–100: the lowest of its
+     * windows' means, as its table's Average row reads them. Absent while
+     * none of its accounts has a reading.
+     */
+    readonly left?: number;
+    /** Already worded: "7 accounts · Weekly 53% left · Session 72% left", or "7 accounts". */
     readonly detail: string;
     readonly className?: string;
     readonly style?: CSSProperties;
@@ -15,18 +19,24 @@ export type CloudPoolSummaryProps = {
 
 /**
  * CloudPoolSummary — one Happy Cloud pool at a glance: its 40px dial of what
- * it has used, then the provider's name, that share in words and its windows.
+ * it has left, then the provider's name, that share in words and its windows.
  * It stands alone, so wherever usage is summed up can carry it.
  */
 export function CloudPoolSummary(props: CloudPoolSummaryProps) {
-    const used = `${String(Math.round(props.utilization))}% used`;
+    const left =
+        props.left === undefined ? "No usage yet" : `${String(Math.round(props.left))}% left`;
     return (
         <section
             className={["happy-cloud-pool-summary", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="cloud-pool-summary"
             style={props.style}
         >
-            <PoolDial label={`${props.name}: ${used}`} size="summary" value={props.utilization} />
+            <PoolDial
+                label={`${props.name}: ${left}`}
+                measure="left"
+                size="summary"
+                {...(props.left === undefined ? {} : { value: props.left })}
+            />
             <span className="happy-cloud-pool-summary__text">
                 <span className="happy-cloud-pool-summary__name">
                     <IconTile {...props.tile} size="small" />
@@ -36,7 +46,7 @@ export function CloudPoolSummary(props: CloudPoolSummaryProps) {
                     className="happy-cloud-pool-summary__sentence"
                     data-happy-desktop-ui="cloud-pool-summary-sentence"
                 >
-                    {used}
+                    {left}
                 </span>
                 <span className="happy-cloud-pool-summary__detail">{props.detail}</span>
             </span>

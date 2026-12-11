@@ -3,10 +3,15 @@ import {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentAiProviders,
     HappyAgentSettingsShell,
+    happyAgentCloudColumns,
+    type HappyAgentAiProviderAction,
+    type HappyAgentAiProviderGroup,
+    type HappyAgentCloudSection,
     type HappyAgentAiProviderCredentialRow,
-    type HappyAgentAiProviderRow,
-    type HappyAgentAiProviderSheetAction,
-    type HappyAgentAiProvidersScope,
+    type HappyAgentCloudAccount,
+    type HappyAgentCloudWindowId,
+    type IconTileProps,
+    type MenuItem,
     type HappyAgentProviderAddDestination,
     type HappyAgentProviderAddDialogProps,
     type HappyAgentProviderAddFlow,
@@ -36,12 +41,26 @@ const categories: readonly HappyAgentSettingsCategory[] = [
     { group: "Agents", icon: "lock", id: "secrets", label: "Secrets", tone: "green" },
 ];
 
-/** A provider of the fixture: its row, whose it is, and its tokens. */
+/** Sunday 29 November 2026, 9:40 AM in Los Angeles. */
+const NOW = Date.UTC(2026, 10, 29, 17, 40);
+const ZONE = { locale: "en-US", timeZone: "America/Los_Angeles" } as const;
+
+/** A token of the fixture: what its dialogs name, and how it stands. */
+type CredentialFixture = HappyAgentAiProviderCredentialRow & {
+    readonly plan: string;
+    readonly enabled: boolean;
+    readonly state: HappyAgentCloudAccount["state"];
+    readonly coolingUntil?: number;
+    /** It signs in, so it can sign in again. */
+    readonly reauth?: boolean;
+};
+
+/** A provider of the fixture: its name and mark, whose it is, and its tokens. */
 interface AiProviderFixture {
-    readonly row: HappyAgentAiProviderRow;
-    readonly scope: HappyAgentAiProvidersScope;
+    readonly row: { readonly id: string; readonly name: string; readonly tile: IconTileProps };
+    readonly scope: "team" | "private";
     readonly named: boolean;
-    readonly credentials: readonly HappyAgentAiProviderCredentialRow[];
+    readonly credentials: readonly CredentialFixture[];
 }
 
 const aiProviderFixtures: readonly AiProviderFixture[] = [
@@ -50,8 +69,6 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             id: "anthropic",
             name: "Anthropic",
             tile: { mark: "claude", tone: "orange" },
-            meta: "2 tokens",
-            tone: "ok",
         },
         scope: "team",
         named: false,
@@ -59,6 +76,7 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c1",
                 label: "Anthropic API key",
+                plan: "API key",
                 meta: "Anthropic · API key",
                 enabled: true,
                 state: "ready",
@@ -68,10 +86,11 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c2",
                 label: "Backup key",
+                plan: "API key",
                 meta: "Anthropic · API key",
                 enabled: true,
                 state: "cooling",
-                coolingUntil: "3:40 PM",
+                coolingUntil: Date.UTC(2026, 10, 29, 23, 40),
                 replaceWith: "key",
                 connection: {
                     vendor: ANTHROPIC,
@@ -87,8 +106,6 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             id: "codex",
             name: "ChatGPT",
             tile: { mark: "openai", tone: "green" },
-            meta: "1 token",
-            tone: "ok",
         },
         scope: "team",
         named: false,
@@ -96,6 +113,7 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c3",
                 label: "Team Pro",
+                plan: "Pro",
                 meta: "ChatGPT · Subscription",
                 enabled: true,
                 state: "ready",
@@ -105,42 +123,9 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
     },
     {
         row: {
-            id: "claude-imported",
-            name: "Claude",
-            tile: { mark: "claude", tone: "orange" },
-            meta: "2 tokens · Needs attention",
-            tone: "danger",
-        },
-        scope: "team",
-        named: false,
-        credentials: [
-            {
-                id: "c6",
-                label: "olga@acme.dev",
-                meta: "Claude · Imported token · Max",
-                enabled: true,
-                state: "ready",
-                reauth: true,
-                imported: { expired: false },
-            },
-            {
-                id: "c7",
-                label: "sam@acme.dev",
-                meta: "Claude · Imported token · Pro",
-                enabled: true,
-                state: "invalid",
-                reauth: true,
-                imported: { expired: true },
-            },
-        ],
-    },
-    {
-        row: {
             id: "p-research",
             name: "Research",
             tile: { mark: "openai", tone: "green" },
-            meta: "1 token · Needs attention",
-            tone: "danger",
         },
         scope: "team",
         named: true,
@@ -148,6 +133,7 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c4",
                 label: "Research key",
+                plan: "API key",
                 meta: "OpenAI · API key",
                 enabled: true,
                 state: "invalid",
@@ -165,8 +151,6 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             id: "private",
             name: "My account",
             tile: { ionicon: "person-outline", tone: "blue" },
-            meta: "2 tokens",
-            tone: "ok",
         },
         scope: "private",
         named: false,
@@ -174,6 +158,7 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c5",
                 label: "Claude Max",
+                plan: "Setup token",
                 meta: "Claude · Setup token",
                 enabled: true,
                 state: "ready",
@@ -182,6 +167,7 @@ const aiProviderFixtures: readonly AiProviderFixture[] = [
             {
                 id: "c6",
                 label: "Grok API key",
+                plan: "API key",
                 meta: "Grok · API key",
                 enabled: false,
                 state: "disabled",
@@ -251,11 +237,79 @@ type AiProvidersAdd = AiProvidersForm &
         readonly destination?: HappyAgentProviderAddDestination;
     };
 
-/** The provider sheet a specimen opens on: its open action, or its add form. */
+/** What a specimen has open over a provider: one action, or its add form. */
 interface AiProvidersDetail {
     readonly id: string;
-    readonly action?: HappyAgentAiProviderSheetAction;
+    readonly action?: HappyAgentAiProviderAction;
     readonly add?: AiProvidersForm & { readonly credentialId?: string };
+}
+
+/** What a specimen opens in place: one provider's account. */
+interface AiProvidersOpen {
+    readonly id: string;
+    readonly accountId: string;
+}
+
+/** A token's actions, in the menu of its open detail: only those it has. */
+function accountMenuOf(credential: CredentialFixture): readonly MenuItem[] {
+    return [
+        { kind: "item", id: "rename", label: "Rename", icon: "edit" },
+        ...(credential.replaceWith
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "replace",
+                      label: credential.replaceWith === "key" ? "Replace key" : "Replace token",
+                      icon: "lock" as const,
+                  },
+              ]
+            : []),
+        ...(credential.connection
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "connection",
+                      label: "Connection",
+                      icon: "globe" as const,
+                  },
+              ]
+            : []),
+        ...(credential.reauth
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "reauth",
+                      label: "Sign in again",
+                      icon: "repeat" as const,
+                  },
+              ]
+            : []),
+        { kind: "separator" },
+        { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
+    ];
+}
+
+/** A token read in place with no usage behind it: its name, its plan and how it stands. */
+function accountOf(credential: CredentialFixture): HappyAgentCloudAccount {
+    return {
+        id: credential.id,
+        label: credential.label,
+        ...(credential.plan === "API key" || credential.plan === "Setup token"
+            ? {}
+            : { plan: credential.plan }),
+        auth:
+            credential.plan === "API key"
+                ? "apiKey"
+                : credential.plan === "Setup token"
+                  ? "setupToken"
+                  : "signIn",
+        state: credential.state,
+        enabled: credential.enabled,
+        ...(credential.coolingUntil === undefined ? {} : { coolingUntil: credential.coolingUntil }),
+        metered: false,
+        utilization: null,
+        windows: [],
+    };
 }
 
 /** The token form's props over a specimen's local state. */
@@ -297,14 +351,13 @@ function formProps(
 
 const FIRST_FLOW: HappyAgentProviderAddFlow = { kind: "chatgpt" };
 
-/** AI providers wired to local state, so the list, sheet and dialog answer. */
+/** AI providers wired to local state, so the list, menus and dialogs answer. */
 function AiProvidersSpecimen(props: {
-    readonly scope?: HappyAgentAiProvidersScope;
     readonly empty?: boolean;
     readonly add?: AiProvidersAdd;
     readonly detail?: AiProvidersDetail;
+    readonly open?: AiProvidersOpen;
 }) {
-    const [scope, scopeSet] = useState<HappyAgentAiProvidersScope>(props.scope ?? "team");
     const [add, addSet] = useState(props.add);
     const [to, toSet] = useState<"private" | "team">("team");
     const [detail, detailSet] = useState(props.detail);
@@ -329,8 +382,77 @@ function AiProvidersSpecimen(props: {
     };
     const open = detail ? fixtures.find((fixture) => fixture.row.id === detail.id) : undefined;
     const sheetAdd = detail?.add;
-    const actionSet = (action: HappyAgentAiProviderSheetAction | undefined) =>
+    const actionSet = (action: HappyAgentAiProviderAction | undefined) =>
         detail && detailSet({ id: detail.id, ...(action ? { action } : {}) });
+    // Each provider as a group of its own, with one table.
+    const blockOf = (fixture: AiProviderFixture): HappyAgentAiProviderGroup => {
+        const id = fixture.row.id;
+        const tokens = fixture.credentials.length;
+        return {
+            id,
+            name: fixture.row.name,
+            tile: fixture.row.tile,
+            meta: `${fixture.scope === "team" ? "Team" : "Personal"} · ${String(tokens)} ${tokens === 1 ? "token" : "tokens"}`,
+            now: NOW,
+            zone: ZONE,
+            ...(fixture.named
+                ? {
+                      menu: [{ kind: "item", id: "rename", label: "Rename group", icon: "edit" }],
+                      onMenuSelect: () => detailSet({ id, action: { kind: "name" } }),
+                  }
+                : {}),
+            onAccountAdd: () =>
+                detailSet({ id, add: { flow: flowsOf(fixture)[0]!, phase: "idle" } }),
+            sections: [sectionOf(fixture)],
+        };
+    };
+    const sectionOf = (fixture: AiProviderFixture): HappyAgentCloudSection => {
+        const id = fixture.row.id;
+        return {
+            id,
+            vendor: id,
+            name: fixture.row.name,
+            tile: fixture.row.tile,
+            pool: null,
+            // A Claude setup token's windows, a ChatGPT plan's; an API key has none.
+            columns: happyAgentCloudColumns(
+                fixture.credentials.flatMap((credential): HappyAgentCloudWindowId[] =>
+                    credential.plan === "Setup token"
+                        ? ["weekly", "fableWeekly", "fiveHour"]
+                        : credential.plan === "Pro"
+                          ? ["weekly", "fiveHour"]
+                          : [],
+                ),
+            ),
+            accounts: fixture.credentials.map(accountOf),
+            accountMenu: (accountId) => {
+                const credential = fixture.credentials.find((each) => each.id === accountId);
+                return credential ? accountMenuOf(credential) : [];
+            },
+            onAccountMenuSelect: (credentialId, item) => {
+                if (item === "rename") detailSet({ id, action: { kind: "label", credentialId } });
+                if (item === "replace") detailSet({ id, action: { kind: "secret", credentialId } });
+                if (item === "connection")
+                    detailSet({ id, action: { kind: "connection", credentialId } });
+                if (item === "remove") detailSet({ id, action: { kind: "remove", credentialId } });
+                if (item === "reauth")
+                    detailSet({
+                        id,
+                        add: {
+                            flow: { kind: "chatgpt" },
+                            phase: "waiting",
+                            credentialId,
+                            signIn: {
+                                url: "https://auth.openai.com/codex/device",
+                                userCode: "ABCD-1234",
+                                acceptsCode: false,
+                            },
+                        },
+                    });
+            },
+            onAccountEnabledChange: noop,
+        };
+    };
     return (
         <div
             style={{
@@ -350,10 +472,9 @@ function AiProvidersSpecimen(props: {
                 title="Inference"
             >
                 <HappyAgentAiProviders
-                    scope={scope}
-                    providers={fixtures
-                        .filter((fixture) => fixture.scope === scope)
-                        .map((fixture) => fixture.row)}
+                    groups={[...fixtures]
+                        .sort((a, b) => (a.scope === "team" ? 0 : 1) - (b.scope === "team" ? 0 : 1))
+                        .map(blockOf)}
                     {...(add
                         ? {
                               add: {
@@ -386,10 +507,9 @@ function AiProvidersSpecimen(props: {
                         : {})}
                     {...(detail && open
                         ? {
-                              detail: {
+                              dialogs: {
                                   name: open.row.name,
-                                  tile: open.row.tile,
-                                  meta: `${open.scope === "team" ? "Team" : "Personal"} · ${open.row.meta}`,
+                                  credentials: open.credentials,
                                   ...(detail.action ? { action: detail.action } : {}),
                                   ...(sheetAdd
                                       ? {
@@ -403,55 +523,19 @@ function AiProvidersSpecimen(props: {
                                                         add: { ...sheetAdd, ...form },
                                                     }),
                                                 ),
-                                                onClose: () => detailSet({ id: detail.id }),
+                                                onClose: () => detailSet(undefined),
                                             },
                                         }
                                       : {}),
-                                  credentials: open.credentials,
-                                  editable: true,
-                                  onClose: () => detailSet(undefined),
-                                  onCredentialEnabledChange: noop,
-                                  onCredentialRenameOpen: (credentialId) =>
-                                      actionSet({ kind: "label", credentialId }),
-                                  onCredentialReplaceOpen: (credentialId) =>
-                                      actionSet({ kind: "secret", credentialId }),
-                                  onCredentialRemoveOpen: (credentialId) =>
-                                      actionSet({ kind: "remove", credentialId }),
-                                  onCredentialReauth: (credentialId) =>
-                                      detailSet({
-                                          id: detail.id,
-                                          add: {
-                                              flow: { kind: "chatgpt" },
-                                              phase: "waiting",
-                                              credentialId,
-                                              signIn: {
-                                                  url: "https://auth.openai.com/codex/device",
-                                                  userCode: "ABCD-1234",
-                                                  acceptsCode: false,
-                                              },
-                                          },
-                                      }),
                                   onActionCancel: () => actionSet(undefined),
                                   onCredentialLabelSave: () => actionSet(undefined),
                                   onCredentialSecretSave: () => actionSet(undefined),
-                                  onCredentialConnectionOpen: (credentialId) =>
-                                      actionSet({ kind: "connection", credentialId }),
                                   onCredentialConnectionSave: () => actionSet(undefined),
                                   onCredentialRemove: () => actionSet(undefined),
-                                  onAdd: () =>
-                                      detailSet({
-                                          id: detail.id,
-                                          add: { flow: flowsOf(open)[0]!, phase: "idle" },
-                                      }),
-                                  ...(open.named
-                                      ? { onRename: () => actionSet({ kind: "name" }) }
-                                      : {}),
                                   onNameSave: () => actionSet(undefined),
                               },
                           }
                         : {})}
-                    onScopeChange={scopeSet}
-                    onProviderOpen={(id) => detailSet({ id })}
                     onAdd={() => addSet({ flow: FIRST_FLOW, phase: "idle" })}
                 />
             </HappyAgentSettingsShell>
@@ -486,15 +570,15 @@ function Screens(props: {
 
 /**
  * Settings › Inference on Happy Cloud, in the order a person meets it: the
- * team's providers, their own, nothing added yet, one provider opened with
- * each of a token's actions, then the add page.
+ * team's providers read in place, their own, nothing added yet, one token
+ * opened with each of its actions, then the add page.
  */
 export function CloudProvidersFlowPage() {
     return (
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud's AI providers: a short list of what the team or the reader added; a provider opens in one fixed card whose tokens carry their actions, each action opens a dialog of its own over it, and adding is one page in a card of the same size."
+            summary="Happy Cloud's AI providers: what the team or the reader added, each provider read in place with its tokens; a token opens under its row with one menu of actions, each action opens a dialog of its own over the page, and adding is one page in a dialog."
             title="Cloud AI providers"
             width={WINDOWS[0].width + 96}
         >
@@ -506,13 +590,6 @@ export function CloudProvidersFlowPage() {
                 {() => <AiProvidersSpecimen />}
             </Screens>
             <Screens
-                detail="The reader's own providers"
-                label="Personal providers"
-                step="02-personal"
-            >
-                {() => <AiProvidersSpecimen scope="private" />}
-            </Screens>
-            <Screens
                 detail="Nothing added yet: no catalog of switched-off defaults, only a way to add one"
                 label="No providers"
                 step="03-empty"
@@ -520,21 +597,14 @@ export function CloudProvidersFlowPage() {
                 {() => <AiProvidersSpecimen empty />}
             </Screens>
             <Screens
-                detail="One provider opened: its tokens, each with its actions in plain sight and its switch"
-                label="Provider"
+                detail="One token opened in place: its switch and one menu with its actions"
+                label="A token opened"
                 step="04-provider"
             >
-                {() => <AiProvidersSpecimen detail={{ id: "anthropic" }} />}
+                {() => <AiProvidersSpecimen open={{ id: "anthropic", accountId: "c2" }} />}
             </Screens>
             <Screens
-                detail="Subscriptions imported from a computer during onboarding: each an imported token, warned that it may stop working, with Sign in directly; one already stopped"
-                label="Imported tokens"
-                step="04b-imported"
-            >
-                {() => <AiProvidersSpecimen detail={{ id: "claude-imported" }} />}
-            </Screens>
-            <Screens
-                detail="Rename opens a dialog of its own over the provider"
+                detail="Rename opens a dialog of its own over the page"
                 label="Rename a token"
                 step="05-rename-token"
             >
@@ -545,7 +615,7 @@ export function CloudProvidersFlowPage() {
                 )}
             </Screens>
             <Screens
-                detail="Replace key: a dialog over the provider with the new key and its button"
+                detail="Replace key: a dialog over the page with the new key and its button"
                 label="Replace a key"
                 step="06-replace-key"
             >
@@ -567,7 +637,7 @@ export function CloudProvidersFlowPage() {
                 )}
             </Screens>
             <Screens
-                detail="Sign in again runs a ChatGPT sign-in for that token, in a dialog over the provider"
+                detail="Sign in again runs a ChatGPT sign-in for that token, in a dialog over the page"
                 label="Sign in again"
                 step="08-reauth"
             >
@@ -590,7 +660,7 @@ export function CloudProvidersFlowPage() {
                 )}
             </Screens>
             <Screens
-                detail="Add token opens the form in a dialog over the provider: it goes to this provider, so only the way, the key and its name"
+                detail="Add account opens the form in a dialog: it goes to this provider, so only the way, the key and its name"
                 label="Add a token here"
                 step="09-add-token"
             >

@@ -133,10 +133,14 @@ import {
     HAPPY_AGENT_PROVIDER_ENDPOINT_VENDORS,
     HappyAgentAiProviders,
     type HappyAgentAiProviderCredentialRow,
+    type HappyAgentAiProviderGroup,
+    type HappyAgentCloudSection,
     type HappyAgentAiProviderPool,
-    type HappyAgentAiProviderRow,
-    type HappyAgentAiProviderSheetProps,
-    type HappyAgentProviderAddDialogProps,
+    type HappyAgentAiProviderDialogsProps,
+    type HappyAgentCloudAccount,
+    type HappyAgentCloudAccountAuth,
+    type HappyAgentCloudWindowId,
+    type MenuItem,
     type HappyAgentProviderAddFormProps,
     type IconTileProps,
     HappyAgentBrowserSettings,
@@ -155,7 +159,8 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
-    happyAgentCloudPoolDetail,
+    happyAgentCloudColumns,
+    happyAgentCloudPoolSummary,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -179,6 +184,10 @@ import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
 import { APP_VENDOR_TILES } from "../components/appVendorTile";
+import {
+    appCloudProviderDialogProps,
+    appCloudProviderRows,
+} from "../components/appCloudProviderConnect";
 import {
     appInferenceDiscoveryChosen,
     appInferenceDiscoveryProps,
@@ -1046,6 +1055,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
     );
+    const cloudProviderDialogs = cloudProvidersStore
+        ? providerDialogsProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
+        : undefined;
     // How much of each provider's accounts is used, read while Providers is on screen.
     const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
     const cloudUsage = useSyncExternalStore(
@@ -1720,8 +1732,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
                             pools={cloudUsagePools(cloudProviders, cloudUsage)}
-                            scope={cloudProviders.listScope}
-                            providers={cloudProviderRows(cloudProviders, cloudUsage)}
+                            groups={cloudGroups(
+                                cloudProviders,
+                                cloudProvidersStore,
+                                cloudUsage,
+                                currentTime,
+                                memberNames(members),
+                            )}
                             loading={cloudProviders.loading}
                             {...(cloudProviders.error
                                 ? { error: cloudProviders.error.message }
@@ -1729,45 +1746,80 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                             {...(cloudProviders.saveError
                                 ? { saveError: cloudProviders.saveError.message }
                                 : {})}
-                            {...(cloudProviders.add && !cloudProviders.add.anchor
-                                ? {
-                                      add: {
-                                          ...providerAddProps(
-                                              cloudProviders,
-                                              cloudProvidersStore,
-                                              props.externalLinkOpen,
-                                          ),
-                                          ...(providers.customProvidersManageable
-                                              ? {
-                                                    onCustomProviderCreate: () => {
-                                                        if (!happyAgentOnline()) return;
-                                                        cloudProvidersStore.addClose();
-                                                        providersStore.customProviderCreateOpen();
-                                                    },
-                                                }
-                                              : {}),
-                                      },
-                                  }
-                                : {})}
-                            {...((detail) => (detail ? { detail } : {}))(
-                                providerDetailProps(
+                            {...((dialog) => (dialog ? { provider: dialog } : {}))(
+                                appCloudProviderDialogProps(
                                     cloudProviders,
                                     cloudProvidersStore,
-                                    cloudUsage,
-                                    currentTime,
+                                    "this server",
                                     props.externalLinkOpen,
                                 ),
                             )}
-                            onScopeChange={(scope) => cloudProvidersStore.listScopeUpdate(scope)}
-                            onProviderOpen={(connectionId) =>
-                                cloudProvidersStore.detailOpen(connectionId)
-                            }
+                            {...(cloudProviderDialogs ? { dialogs: cloudProviderDialogs } : {})}
+                            {...(cloudProviders.credentialMove
+                                ? {
+                                      onAccountMove: (
+                                          accountId: string,
+                                          _from: string,
+                                          toGroupId: string,
+                                          beforeId: string | null,
+                                      ) =>
+                                          cloudAccountMove(
+                                              cloudProviders,
+                                              cloudProvidersStore,
+                                              accountId,
+                                              toGroupId,
+                                              beforeId,
+                                          ),
+                                  }
+                                : {})}
+                            {...(cloudProviders.credentialMove &&
+                            (cloudProviders.teamAllowed || cloudProviders.privateAllowed)
+                                ? {
+                                      onGroupCreate: () =>
+                                          cloudProvidersStore.groupCreateOpen(
+                                              cloudProviders.teamAllowed ? "team" : "private",
+                                          ),
+                                  }
+                                : {})}
+                            {...(cloudProviders.groupCreate
+                                ? {
+                                      groupCreate: {
+                                          to: cloudProviders.groupCreate.to,
+                                          scopeChoice:
+                                              cloudProviders.teamAllowed &&
+                                              cloudProviders.privateAllowed,
+                                          busy: cloudProviders.groupCreate.phase === "busy",
+                                          ...(cloudProviders.groupCreate.error
+                                              ? { error: cloudProviders.groupCreate.error }
+                                              : {}),
+                                          onScopeChange: (to: "team" | "private") =>
+                                              cloudProvidersStore.groupCreateOpen(to),
+                                          onCreate: (name: string) =>
+                                              cloudProvidersStore.groupCreateSave(name),
+                                          onClose: () => cloudProvidersStore.groupCreateClose(),
+                                      },
+                                  }
+                                : {})}
                             {...(cloudProviders.privateAllowed || cloudProviders.teamAllowed
                                 ? {
-                                      onAdd: () =>
-                                          cloudProvidersStore.addOpen({
-                                              to: cloudProviders.listScope,
-                                          }),
+                                      // "Add account" lists what onboarding connects AI
+                                      // with; each group's own "Add account" keeps it there,
+                                      // the team's where the reader may.
+                                      connect: {
+                                          rows: (to?: "team" | "private") =>
+                                              appCloudProviderRows(
+                                                  cloudProviders,
+                                                  cloudProvidersStore,
+                                                  providers,
+                                                  providers.customProvidersManageable
+                                                      ? () => {
+                                                            if (happyAgentOnline())
+                                                                providersStore.customProviderCreateOpen();
+                                                        }
+                                                      : undefined,
+                                                  to,
+                                              ),
+                                      },
                                   }
                                 : {})}
                         />
@@ -2934,9 +2986,27 @@ const CLOUD_KIND_NAMES = {
     oauth_token: "Setup token",
 } as const;
 
+/** How each kind of credential signs in, as the accounts table names it. */
+const CLOUD_KIND_AUTH = {
+    api_key: "apiKey",
+    aws_keys: "awsKeys",
+    oauth: "signIn",
+    oauth_token: "setupToken",
+} as const satisfies Record<HappyAgentCloudCredential["kind"], HappyAgentCloudAccountAuth>;
+
 function cloudVendorName(vendor: string): string {
     return CLOUD_VENDOR_NAMES[vendor] ?? vendor;
 }
+
+/**
+ * The quota windows each vendor keeps, whether or not one is read yet: a
+ * Claude subscription has a week, a Fable week and a session; ChatGPT a week
+ * and a session; an API key none.
+ */
+const CLOUD_VENDOR_WINDOWS: Readonly<Record<string, readonly HappyAgentCloudWindowId[]>> = {
+    "claude-code": ["weekly", "fableWeekly", "fiveHour"],
+    codex: ["weekly", "fiveHour"],
+};
 
 /**
  * A connection's tile: its one vendor's, from the team connection's own ID
@@ -2961,8 +3031,8 @@ function cloudConnectionTile(connection: HappyAgentCloudConnection): IconTilePro
         : { ionicon: "layers-outline", tone: "indigo" };
 }
 
-function tokensText(count: number): string {
-    return count === 1 ? "1 token" : `${String(count)} tokens`;
+function accountsText(count: number): string {
+    return count === 1 ? "1 account" : `${String(count)} accounts`;
 }
 
 /** A vendor's plan as the account's line names it: `pro` reads "Pro". */
@@ -2970,69 +3040,443 @@ function cloudPlanName(plan: string): string {
     return plan.length === 0 ? plan : `${plan[0]!.toUpperCase()}${plan.slice(1)}`;
 }
 
+/** One token's actions, in the menu of its open detail: only those it has here. */
+function cloudAccountMenu(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    credential: HappyAgentCloudCredential,
+): readonly MenuItem[] {
+    // An imported sign-in is replaced by signing in directly, a setup token where there is no Claude sign-in.
+    const reauth =
+        credential.kind === "oauth" &&
+        ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
+            (credential.vendor === "claude-code" &&
+                (snapshot.signIns.has("claude") ||
+                    (credential.imported !== undefined && snapshot.setupToken))));
+    return [
+        { kind: "item", id: "rename", label: "Rename", icon: "edit" },
+        ...(happyAgentCloudCredentialReplaceable(credential)
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "replace",
+                      label: credential.kind === "api_key" ? "Replace key" : "Replace token",
+                      icon: "lock" as const,
+                  },
+              ]
+            : []),
+        ...(cloudCredentialConnection(snapshot, credential).connection
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "connection",
+                      label: "Connection",
+                      icon: "globe" as const,
+                  },
+              ]
+            : []),
+        ...(reauth
+            ? [
+                  {
+                      kind: "item" as const,
+                      id: "reauth",
+                      label: credential.imported ? "Sign in directly" : "Sign in again",
+                      icon: "repeat" as const,
+                  },
+              ]
+            : []),
+        { kind: "separator" },
+        { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
+    ];
+}
+
 /**
- * Each Happy Cloud provider's pool as Inference's head sums it up, in the
- * providers list's order and whoever's it is. A provider with fewer than two
- * metered accounts has no pool to speak of, as in its sheet.
+ * One token as a row: its name and state from the providers list, and what
+ * it has left from the usage the server read, where it read any. The two
+ * agree on IDs: usage accounts are the connection's credentials.
+ */
+function cloudAccount(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    connectionTile: IconTileProps,
+    credential: HappyAgentCloudCredential,
+    usage: HappyAgentCloudUsageReading["usage"],
+): HappyAgentCloudAccount {
+    const read = usage?.accounts.find((account) => account.id === credential.id);
+    const tile = APP_VENDOR_TILES[credential.vendor];
+    const ownTile =
+        tile &&
+        (tile.mark ?? tile.ionicon ?? tile.icon) !==
+            (connectionTile.mark ?? connectionTile.ionicon ?? connectionTile.icon)
+            ? tile
+            : undefined;
+    return {
+        id: credential.id,
+        label: credential.label,
+        ...(ownTile ? { tile: ownTile } : {}),
+        ...(read?.plan ? { plan: cloudPlanName(read.plan) } : {}),
+        auth: credential.imported ? "imported" : CLOUD_KIND_AUTH[credential.kind],
+        ...(credential.imported
+            ? {
+                  note:
+                      credential.imported.warning ??
+                      (credential.imported.computerName
+                          ? `Copied from ${credential.imported.computerName}. It may stop working; signing in directly is better.`
+                          : "Copied from a computer. It may stop working; signing in directly is better."),
+              }
+            : {}),
+        state: credential.state,
+        enabled: credential.enabled,
+        ...(snapshot.credentialsSaving.has(credential.id) ? { saving: true } : {}),
+        ...(credential.coolingUntil === null ? {} : { coolingUntil: credential.coolingUntil }),
+        metered: read?.metered ?? false,
+        utilization: read?.utilization ?? null,
+        windows: read?.windows ?? [],
+    };
+}
+
+/**
+ * Each Happy Cloud provider with accounts as Inference's head sums it up, the
+ * team's first: what its tightest window has left, as its table's Average row
+ * reads it, or that none of its accounts has a reading yet.
  */
 function cloudUsagePools(
     snapshot: HappyAgentCloudProvidersSnapshot,
     usage: HappyAgentCloudUsageSnapshot,
 ): readonly HappyAgentAiProviderPool[] {
-    return snapshot.connections.flatMap((connection) => {
+    return cloudConnectionsOrdered(snapshot).flatMap((connection) => {
+        if (connection.credentialCount === 0) return [];
         const pool = usage.readings.get(connection.id)?.usage?.pool;
-        if (!pool || pool.accounts < 2) return [];
         return [
             {
                 id: connection.id,
                 name: connection.name,
                 tile: cloudConnectionTile(connection),
-                utilization: pool.utilization,
-                detail: happyAgentCloudPoolDetail(pool),
+                ...(pool
+                    ? happyAgentCloudPoolSummary(pool)
+                    : { detail: accountsText(connection.credentialCount) }),
             },
         ];
     });
 }
 
+/** The connections as Inference lists them: the team's first, then the reader's own. */
+function cloudConnectionsOrdered(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+): readonly HappyAgentCloudConnection[] {
+    return [...snapshot.connections].sort(
+        (a, b) => (a.scope === "team" ? 0 : 1) - (b.scope === "team" ? 0 : 1),
+    );
+}
+
 /**
- * One provider row: how many tokens, how much of its pool is used where the
- * server read any, and whether one needs attention or none serves.
+ * Inference's groups of accounts: the team's pool (every vendor's own team
+ * connection), each named group, the reader's own accounts, then, for a
+ * manager on a server that keeps groups, every other member's own. Each holds
+ * one table per vendor. Every action on a token opens its connection's detail
+ * in the store first, so its dialogs know which connection they act on.
  */
-function cloudProviderRow(
-    connection: HappyAgentCloudConnection,
-    usage: HappyAgentCloudUsageReading["usage"] | undefined,
-): HappyAgentAiProviderRow {
-    const credentials = connection.credentials ?? [];
-    const invalid = credentials.some((credential) => credential.state === "invalid");
-    const pool = usage?.pool;
-    const tokens = pool
-        ? `${tokensText(connection.credentialCount)} · ${String(Math.round(pool.utilization))}% used`
-        : tokensText(connection.credentialCount);
+function cloudGroups(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+    usage: HappyAgentCloudUsageSnapshot,
+    currentTime: number,
+    names: ReadonlyMap<string, string>,
+): readonly HappyAgentAiProviderGroup[] {
+    const now = (connection: HappyAgentCloudConnection): number =>
+        currentTime > 0 ? currentTime : (usage.readings.get(connection.id)?.usage?.sampledAt ?? 0);
+    const sampled = snapshot.connections.map(now).find((at) => at > 0) ?? currentTime;
+    const pool = snapshot.connections.filter(
+        (connection) => connection.scope === "team" && !happyAgentCloudConnectionNamed(connection),
+    );
+    const named = snapshot.connections.filter(happyAgentCloudConnectionNamed);
+    const own = snapshot.connections.find((connection) => connection.id === "private");
+    const groups: HappyAgentAiProviderGroup[] = [];
+    if (pool.length > 0 || snapshot.teamAllowed) {
+        const sections = pool.flatMap((connection) =>
+            cloudSections(snapshot, store, usage, connection, connection.name),
+        );
+        groups.push({
+            id: CLOUD_TEAM_GROUP,
+            name: "Default",
+            tile: { ionicon: "layers-outline", tone: "indigo" },
+            meta: cloudGroupMeta("Team pool", pool),
+            now: sampled,
+            ...cloudGroupLeft(sections),
+            sections,
+            empty: "No team accounts yet",
+            ...(snapshot.teamAllowed ? { addTo: "team" as const } : {}),
+            ...cloudGroupDrop(snapshot, "team"),
+        });
+    }
+    for (const connection of named) {
+        const sections = cloudSections(snapshot, store, usage, connection);
+        const editable = cloudConnectionEditable(snapshot, connection);
+        const open = () => store.detailOpen(connection.id);
+        const menu: readonly MenuItem[] = [
+            { kind: "item", id: "rename", label: "Rename group", icon: "edit" },
+            ...(snapshot.credentialMove
+                ? [
+                      { kind: "separator" as const },
+                      {
+                          kind: "item" as const,
+                          id: "delete",
+                          label: "Delete group",
+                          icon: "trash" as const,
+                          danger: true,
+                      },
+                  ]
+                : []),
+        ];
+        groups.push({
+            id: connection.id,
+            name: connection.name,
+            tile: cloudConnectionTile(connection),
+            meta: cloudGroupMeta(connection.scope === "team" ? "Team group" : "Private group", [
+                connection,
+            ]),
+            now: now(connection),
+            ...cloudGroupLeft(sections),
+            sections,
+            empty: "No accounts in this group yet",
+            persistent: true,
+            ...cloudGroupDrop(snapshot, connection.scope === "team" ? "team" : "own"),
+            ...(editable
+                ? {
+                      menu,
+                      onMenuSelect: (id: string) => {
+                          open();
+                          if (id === "delete") store.connectionDeleteOpen();
+                          else store.connectionRenameOpen();
+                      },
+                      onAccountAdd: () => {
+                          open();
+                          store.credentialAddOpen();
+                      },
+                  }
+                : {}),
+        });
+    }
+    if (own || snapshot.privateAllowed) {
+        const sections = own ? cloudSections(snapshot, store, usage, own) : [];
+        groups.push({
+            id: "private",
+            name: "Personal",
+            tile: { ionicon: "person-outline", tone: "blue" },
+            meta: cloudGroupMeta("Only your agents use these", own ? [own] : []),
+            now: own ? now(own) : sampled,
+            ...cloudGroupLeft(sections),
+            sections,
+            empty: "You don't have any personal-only accounts set up",
+            ...(snapshot.privateAllowed ? { addTo: "private" as const } : {}),
+            ...cloudGroupDrop(snapshot, "own"),
+        });
+    }
+    // Every other member's own, as a manager reads them: read here, changed only by their owner.
+    for (const member of snapshot.members) {
+        const name = names.get(member.userId) ?? "A member";
+        for (const connection of member.connections) {
+            const sections = cloudSections(snapshot, store, usage, connection, undefined, false);
+            const own = connection.id === `private:${member.userId}`;
+            groups.push({
+                id: connection.id,
+                name: own ? name : `${name} · ${connection.name}`,
+                tile: { ionicon: "person-outline", tone: "gray" },
+                meta: cloudGroupMeta(`Only ${name}'s agents use these`, [connection]),
+                now: now(connection),
+                ...cloudGroupLeft(sections),
+                sections,
+                empty: `${name} has no accounts here yet`,
+                persistent: true,
+                ...cloudGroupDrop(snapshot, "member", name),
+            });
+        }
+    }
+    return groups;
+}
+
+/** The team's pool among the groups: every vendor's own team connection. */
+const CLOUD_TEAM_GROUP = "team";
+
+/**
+ * Whether an account carried from another group may land in one, by whose
+ * it is: the team's, the reader's own, or another member's. Only on a server
+ * that moves accounts between groups; the server answers for the rest.
+ */
+function cloudGroupDrop(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    target: "team" | "own" | "member",
+    member?: string,
+): Pick<HappyAgentAiProviderGroup, "drop"> {
+    if (!snapshot.credentialMove) return {};
     return {
-        id: connection.id,
-        name: connection.name,
-        tile: cloudConnectionTile(connection),
-        meta: invalid
-            ? `${tokens} · Needs attention`
-            : connection.credentialCount === 0
-              ? "No tokens yet"
-              : connection.enabled
-                ? tokens
-                : `${tokens} · Not serving`,
-        tone: invalid ? "danger" : connection.enabled ? "ok" : "off",
+        drop: (accountId) => {
+            const source = snapshot.connections.find((connection) =>
+                connection.credentials?.some((credential) => credential.id === accountId),
+            );
+            if (!source) return { allowed: false, reason: "This account can't be moved" };
+            if (source.scope === "private" && target === "member")
+                return {
+                    allowed: false,
+                    reason: `Your accounts can't be moved into ${member ?? "another member"}'s`,
+                };
+            if (source.scope === "team" && target === "own" && !snapshot.privateAllowed)
+                return { allowed: false, reason: "You can't keep accounts of your own here" };
+            return { allowed: true };
+        },
     };
 }
 
-/** The providers of the scope the list shows: only what the team or reader added. */
-function cloudProviderRows(
+/**
+ * Moves an account dropped on another group into it: a vendor's team
+ * connection for the team's pool, otherwise the group's own connection.
+ */
+function cloudAccountMove(
     snapshot: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+    accountId: string,
+    toGroupId: string,
+    beforeId: string | null,
+): void {
+    const source = snapshot.connections.find((connection) =>
+        connection.credentials?.some((credential) => credential.id === accountId),
+    );
+    const credential = source?.credentials?.find((entry) => entry.id === accountId);
+    if (!source || !credential) return;
+    store.credentialMove(
+        source.id,
+        credential.id,
+        toGroupId === CLOUD_TEAM_GROUP ? credential.vendor : toGroupId,
+        beforeId,
+    );
+}
+
+/** Whose a group is and what it holds: "Team pool · 7 accounts · 1 signed out". */
+function cloudGroupMeta(whose: string, connections: readonly HappyAgentCloudConnection[]): string {
+    const count = connections.reduce((sum, connection) => sum + connection.credentialCount, 0);
+    const credentials = connections.flatMap((connection) => connection.credentials ?? []);
+    const signedOut = credentials.filter((credential) => credential.state === "invalid").length;
+    const paused = credentials.filter(
+        (credential) =>
+            credential.state !== "invalid" &&
+            (!credential.enabled || credential.state === "disabled"),
+    ).length;
+    return [
+        whose,
+        ...(count === 0 ? [] : [accountsText(count)]),
+        ...(signedOut > 0 ? [`${String(signedOut)} signed out`] : []),
+        ...(paused > 0 ? [`${String(paused)} paused`] : []),
+    ].join(" · ");
+}
+
+/** What a group's tightest window has left: the least any of its vendors' averages has. */
+function cloudGroupLeft(sections: readonly HappyAgentCloudSection[]): { left?: number } {
+    const lefts = sections.flatMap((section) =>
+        section.pool ? [happyAgentCloudPoolSummary(section.pool).left] : [],
+    );
+    return lefts.length > 0 ? { left: Math.min(...lefts) } : {};
+}
+
+function cloudConnectionEditable(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    connection: HappyAgentCloudConnection,
+): boolean {
+    const allowed = connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
+    return allowed && connection.credentials !== undefined;
+}
+
+/**
+ * One connection's accounts, a table per vendor, in their saved order. The
+ * connection's average stands over a vendor's table only where it holds that
+ * vendor alone; where the server keeps an order, they can be dragged into one,
+ * and where it moves accounts, carried into another group.
+ */
+function cloudSections(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
-): readonly HappyAgentAiProviderRow[] {
-    return snapshot.connections
-        .filter((connection) => connection.scope === snapshot.listScope)
-        .map((connection) =>
-            cloudProviderRow(connection, usage.readings.get(connection.id)?.usage),
-        );
+    connection: HappyAgentCloudConnection,
+    /** The one table's name, where the connection is a vendor's own. */
+    name?: string,
+    /** False for another member's, which only its owner changes. */
+    changeable = true,
+): readonly HappyAgentCloudSection[] {
+    const reading = usage.readings.get(connection.id);
+    const tile = cloudConnectionTile(connection);
+    const credentials = connection.credentials;
+    if (credentials === undefined)
+        return connection.credentialCount === 0
+            ? []
+            : [
+                  {
+                      id: connection.id,
+                      vendor: connection.id,
+                      name: name ?? connection.name,
+                      tile,
+                      pool: null,
+                      accounts: [],
+                      columns: [],
+                      accountsHidden:
+                          "Only those who manage the server's providers see its tokens.",
+                  },
+              ];
+    const vendors = [...new Set(credentials.map((credential) => credential.vendor))];
+    const editable = changeable && cloudConnectionEditable(snapshot, connection);
+    const open = () => store.detailOpen(connection.id);
+    return vendors.map((vendor) => {
+        const own = credentials.filter((credential) => credential.vendor === vendor);
+        const ids = new Set(own.map((credential) => credential.id));
+        const vendorTile = APP_VENDOR_TILES[vendor] ?? tile;
+        return {
+            id: `${connection.id}:${vendor}`,
+            vendor,
+            name: name ?? cloudVendorName(vendor),
+            tile: vendorTile,
+            pool: vendors.length === 1 ? (reading?.usage?.pool ?? null) : null,
+            // Its vendor's windows, and any other one its readings report.
+            columns: happyAgentCloudColumns([
+                ...(CLOUD_VENDOR_WINDOWS[vendor] ?? []),
+                ...(reading?.usage?.accounts
+                    .filter((account) => ids.has(account.id))
+                    .flatMap((account) => account.windows.map((window) => window.id)) ?? []),
+            ]),
+            accounts: own.map((credential) =>
+                cloudAccount(snapshot, vendorTile, credential, reading?.usage),
+            ),
+            ...(editable && snapshot.credentialMove ? { movable: true } : {}),
+            ...(editable
+                ? {
+                      accountMenu: (accountId: string) => {
+                          const credential = own.find((entry) => entry.id === accountId);
+                          return credential ? cloudAccountMenu(snapshot, credential) : [];
+                      },
+                      onAccountMenuSelect: (credentialId: string, item: string) => {
+                          open();
+                          if (item === "rename") store.credentialRenameOpen(credentialId);
+                          else if (item === "replace") store.credentialReplaceOpen(credentialId);
+                          else if (item === "connection")
+                              store.credentialConnectionOpen(credentialId);
+                          else if (item === "reauth") store.credentialReauthStart(credentialId);
+                          else if (item === "remove") store.credentialRemoveOpen(credentialId);
+                      },
+                      onAccountEnabledChange: (credentialId: string, enabled: boolean) =>
+                          store.credentialEnabledUpdate(connection.id, credentialId, enabled),
+                  }
+                : {}),
+            ...(editable && snapshot.credentialOrder
+                ? {
+                      // This vendor's in their new order, each other vendor's where it stood.
+                      onAccountsOrder: (order: readonly string[]) => {
+                          const next = [...order];
+                          store.credentialOrderUpdate(
+                              connection.id,
+                              credentials.map((credential) =>
+                                  ids.has(credential.id) ? next.shift()! : credential.id,
+                              ),
+                          );
+                      },
+                  }
+                : {}),
+        };
+    });
 }
 
 /**
@@ -3056,95 +3500,33 @@ function cloudCredentialConnection(
     };
 }
 
-/** The sheet of the provider that is open, while it is listed. */
-function providerDetailProps(
+/** The dialog open over the providers: one action on a provider or its token, or its add form. */
+function providerDialogsProps(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
-    cloudUsage: HappyAgentCloudUsageSnapshot,
-    currentTime: number,
     externalLinkOpen: ((url: string) => void) | undefined,
-): HappyAgentAiProviderSheetProps | undefined {
+): HappyAgentAiProviderDialogsProps | undefined {
     const detail = snapshot.detail;
     const connection = detail
         ? snapshot.connections.find((candidate) => candidate.id === detail.connectionId)
         : undefined;
     if (!detail || !connection) return undefined;
-    const allowed = connection.scope === "team" ? snapshot.teamAllowed : snapshot.privateAllowed;
-    const editable = allowed && connection.credentials !== undefined;
     const add = snapshot.add?.anchor?.connectionId === connection.id ? snapshot.add : undefined;
-    const usage = cloudUsage.readings.get(connection.id)?.usage;
-    const now = currentTime > 0 ? currentTime : (usage?.sampledAt ?? 0);
+    if (!detail.action && !add) return undefined;
     return {
         name: connection.name,
-        tile: cloudConnectionTile(connection),
-        meta: `${connection.scope === "team" ? "Team" : "Personal"} · ${tokensText(connection.credentialCount)}`,
-        ...(usage?.pool && usage.pool.accounts >= 2 ? { pool: usage.pool } : {}),
-        ...(now > 0 ? { now } : {}),
-        ...(connection.credentials
-            ? {
-                  credentials: connection.credentials.map((credential) => {
-                      const read = usage?.accounts.find((account) => account.id === credential.id);
-                      const kind =
-                          credential.reason === "signin_missing"
-                              ? "Signed out"
-                              : credential.imported
-                                ? "Imported token"
-                                : CLOUD_KIND_NAMES[credential.kind];
-                      return {
-                          id: credential.id,
-                          label: credential.label,
-                          meta: [
-                              cloudVendorName(credential.vendor),
-                              kind,
-                              ...(read?.plan ? [cloudPlanName(read.plan)] : []),
-                          ].join(" · "),
-                          enabled: credential.enabled,
-                          state: credential.state,
-                          ...(credential.coolingUntil === null
-                              ? {}
-                              : {
-                                    coolingUntil: new Date(
-                                        credential.coolingUntil,
-                                    ).toLocaleTimeString([], {
-                                        hour: "numeric",
-                                        minute: "2-digit",
-                                    }),
-                                }),
-                          ...(snapshot.credentialsSaving.has(credential.id)
-                              ? { saving: true }
-                              : {}),
-                          ...(happyAgentCloudCredentialReplaceable(credential)
-                              ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
-                              : {}),
-                          ...cloudCredentialConnection(snapshot, credential),
-                          ...(credential.kind === "oauth" &&
-                          ((credential.vendor === "codex" && snapshot.signIns.has("codex")) ||
-                              (credential.vendor === "claude-code" &&
-                                  (snapshot.signIns.has("claude") ||
-                                      (credential.imported && snapshot.setupToken))))
-                              ? { reauth: true }
-                              : {}),
-                          ...(credential.imported
-                              ? {
-                                    imported: {
-                                        // The vendor refused it: only signing in directly helps.
-                                        expired:
-                                            credential.state === "invalid" &&
-                                            credential.reason === "signin_missing",
-                                        ...(credential.imported.warning
-                                            ? { warning: credential.imported.warning }
-                                            : {}),
-                                    },
-                                }
-                              : {}),
-                          ...(read && read.windows.length > 0 ? { windows: read.windows } : {}),
-                      } satisfies HappyAgentAiProviderCredentialRow;
-                  }),
-              }
-            : {
-                  credentialsHidden: "Only those who manage the server's providers see its tokens.",
-              }),
-        editable,
+        credentials: (connection.credentials ?? []).map((credential) => ({
+            id: credential.id,
+            label: credential.label,
+            meta:
+                credential.reason === "signin_missing"
+                    ? `${cloudVendorName(credential.vendor)} · Signed out`
+                    : `${cloudVendorName(credential.vendor)} · ${CLOUD_KIND_NAMES[credential.kind]}`,
+            ...(happyAgentCloudCredentialReplaceable(credential)
+                ? { replaceWith: credential.kind === "api_key" ? "key" : "token" }
+                : {}),
+            ...cloudCredentialConnection(snapshot, credential),
+        })),
         ...(detail.action ? { action: detail.action } : {}),
         ...(detail.phase === "busy" ? { busy: true } : {}),
         ...(detail.error ? { error: detail.error } : {}),
@@ -3155,28 +3537,21 @@ function providerDetailProps(
                           ? {}
                           : { credentialId: add.anchor.credentialId }),
                       form: providerAddFormProps(snapshot, store, externalLinkOpen),
-                      onClose: () => store.addClose(),
+                      onClose: () => {
+                          store.addClose();
+                          store.detailClose();
+                      },
                   },
               }
             : {}),
-        onClose: () => store.detailClose(),
-        onCredentialEnabledChange: (credentialId, enabled) =>
-            store.credentialEnabledUpdate(connection.id, credentialId, enabled),
-        onCredentialRenameOpen: (credentialId) => store.credentialRenameOpen(credentialId),
-        onCredentialReplaceOpen: (credentialId) => store.credentialReplaceOpen(credentialId),
-        onCredentialRemoveOpen: (credentialId) => store.credentialRemoveOpen(credentialId),
-        onCredentialReauth: (credentialId) => store.credentialReauthStart(credentialId),
-        onActionCancel: () => store.detailActionCancel(),
+        onActionCancel: () => store.detailClose(),
         onCredentialLabelSave: (label) => store.credentialLabelSave(label),
         onCredentialSecretSave: (secret) => store.credentialSecretSave(secret),
-        onCredentialConnectionOpen: (credentialId) => store.credentialConnectionOpen(credentialId),
         onCredentialConnectionSave: (change) => store.credentialConnectionSave(change),
         onCredentialRemove: (credentialId) => store.credentialRemove(connection.id, credentialId),
-        ...(editable ? { onAdd: () => store.credentialAddOpen() } : {}),
-        ...(editable && happyAgentCloudConnectionNamed(connection)
-            ? { onRename: () => store.connectionRenameOpen() }
-            : {}),
         onNameSave: (name) => store.connectionNameSave(name),
+        deleteMovesTo: connection.scope === "team" ? "Default" : "Personal",
+        onDelete: () => store.connectionDelete(),
     };
 }
 
@@ -3210,38 +3585,6 @@ function providerAddFormProps(
         onSignInStart: () => store.signInStart(),
         onSignInCodeSubmit: (code) => store.signInCodeSubmit(code),
         ...(externalLinkOpen ? { onExternalOpen: externalLinkOpen } : {}),
-    };
-}
-
-/** The add dialog's props from the AI providers store. */
-function providerAddProps(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-    store: HappyAgentCloudProvidersStore,
-    externalLinkOpen: ((url: string) => void) | undefined,
-): HappyAgentProviderAddDialogProps {
-    const add = snapshot.add!;
-    return {
-        ...providerAddFormProps(snapshot, store, externalLinkOpen),
-        to: add.to,
-        scopeChoice:
-            snapshot.privateAllowed &&
-            snapshot.teamAllowed &&
-            !happyAgentCloudProviderAddTeamOnly(add.flow),
-        destinations: happyAgentCloudProviderAddOptions(snapshot.connections, add.flow, add.to).map(
-            (option) => ({ id: option.connectionId, name: option.name }),
-        ),
-        destination:
-            add.destination.kind === "new"
-                ? add.destination
-                : { kind: "existing", id: add.destination.connectionId },
-        newAllowed: happyAgentCloudProviderAddNewAllowed(add.flow),
-        teamOnly: happyAgentCloudProviderAddTeamOnly(add.flow),
-        ...(add.done === undefined ? {} : { done: add.done }),
-        onClose: () => store.addClose(),
-        onScopeChange: (to) => store.addScopeUpdate(to),
-        onDestinationSelect: (id) => store.addDestinationSelect(id),
-        onDestinationNewSelect: () => store.addDestinationNewSelect(),
-        onDestinationNameChange: (name) => store.addDestinationNameUpdate(name),
     };
 }
 

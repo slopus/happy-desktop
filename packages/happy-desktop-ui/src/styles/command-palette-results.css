@@ -130,22 +130,6 @@
     outline-offset: -2px;
 }
 
-/* A segmented control paints its chosen segment in the same role a selected row
-   uses (see segmented-control.css), so on the highlighted row — the one row
-   whose value Enter is about to cycle — the current choice sinks into the
-   highlight and reads as unchosen. Lift the chosen segment one surface step
-   instead: the fill still means "chosen", it is the raised surface a control
-   sits on in either appearance, and it stays a theme role. In the dark
-   appearance that lift is only a dozen values, so the segment also wears the
-   edge a raised surface wears against what is behind it — the same pairing the
-   palette card itself uses, and translucent, so it darkens the light row and
-   lightens the dark one from whatever it lands on. The 1px is already reserved
-   and kept transparent by segmented-control.css, so wearing it moves nothing. */
-.happy-command-palette-results__row[data-active] .happy-segmented-control__segment[data-active] {
-    border-color: var(--modal-border);
-    background: var(--surface);
-}
-
 .happy-command-palette-results__leading {
     display: flex;
     flex: none;

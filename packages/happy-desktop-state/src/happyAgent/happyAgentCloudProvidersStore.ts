@@ -8,6 +8,7 @@ import type {
     HappyAgentCloudCredentialAuth,
     HappyAgentCloudHeader,
     HappyAgentCloudKeyVendor,
+    HappyAgentCloudMember,
     HappyAgentCloudProvidersApi,
     HappyAgentCloudScope,
     HappyAgentCloudSignIn,
@@ -92,10 +93,21 @@ export interface HappyAgentCloudProviderAdd {
  */
 export type HappyAgentCloudProviderDetailAction =
     | { readonly kind: "name" }
+    /** Deleting a named provider; its credentials move to their defaults. */
+    | { readonly kind: "delete" }
     | { readonly kind: "label"; readonly credentialId: string }
     | { readonly kind: "secret"; readonly credentialId: string }
     | { readonly kind: "connection"; readonly credentialId: string }
     | { readonly kind: "remove"; readonly credentialId: string };
+
+/** Creating a named provider of credentials, while its dialog is open. */
+export interface HappyAgentCloudGroupCreate {
+    /** Whose it is: the team's, or the reader's own. */
+    readonly to: HappyAgentCloudScope;
+    readonly phase: "idle" | "busy";
+    /** Why the last attempt was refused. */
+    readonly error?: { readonly title: string; readonly message: string };
+}
 
 /** One provider's sheet, while it is open. */
 export interface HappyAgentCloudProviderDetail {
@@ -111,8 +123,6 @@ export interface HappyAgentCloudProvidersSnapshot {
     /** True until the first answer, so "nothing added" is never claimed early. */
     readonly loading: boolean;
     readonly connections: readonly HappyAgentCloudConnection[];
-    /** Whose providers the list shows; the team's until the reader picks their own. */
-    readonly listScope: HappyAgentCloudScope;
     /** Whether the reader may add to their own account. */
     readonly privateAllowed: boolean;
     /** Whether the reader may add for the whole team. */
@@ -126,10 +136,23 @@ export interface HappyAgentCloudProvidersSnapshot {
      * it signs requests there and headers of its own.
      */
     readonly endpoints: boolean;
+    /** Whether the reader may drag a connection's credentials into an order it keeps. */
+    readonly credentialOrder: boolean;
+    /**
+     * Whether a credential may be moved into another connection and a named
+     * one deleted, where the server says `credentialMove`.
+     */
+    readonly credentialMove: boolean;
+    /**
+     * Every other member's own connections, for a reader who manages the
+     * team's on a server that says `credentialMove`; empty otherwise.
+     */
+    readonly members: readonly HappyAgentCloudMember[];
     /** Credentials whose change the server hasn't answered. */
     readonly credentialsSaving: ReadonlySet<string>;
     readonly add?: HappyAgentCloudProviderAdd;
     readonly detail?: HappyAgentCloudProviderDetail;
+    readonly groupCreate?: HappyAgentCloudGroupCreate;
     /** Why the list could not be read. */
     readonly error?: UserError;
     /** Why the last change to a credential was refused. */
@@ -145,7 +168,6 @@ export interface HappyAgentCloudProvidersSnapshot {
 export interface HappyAgentCloudProvidersStore {
     get(): HappyAgentCloudProvidersSnapshot;
     subscribe(listener: () => void): () => void;
-    listScopeUpdate(scope: HappyAgentCloudScope): void;
     /**
      * Opens the add dialog of its own, on one flow when a link names it, with
      * what it adds kept in `connectionId` where that connection can take it.
@@ -203,12 +225,38 @@ export interface HappyAgentCloudProvidersStore {
     credentialEnabledUpdate(connectionId: string, credentialId: string, enabled: boolean): void;
     /** Removes a credential; one the sheet asked about closes its question once it is gone. */
     credentialRemove(connectionId: string, credentialId: string): void;
+    /**
+     * Lists a connection's credentials in this order at once and keeps it on
+     * the server, where it says `credentialOrder`; a refusal puts the saved
+     * order back and says why.
+     */
+    credentialOrderUpdate(connectionId: string, credentialIds: readonly string[]): void;
+    /**
+     * Moves a credential into another connection at once, before
+     * `beforeCredentialId` there or at its end, and keeps it there on the
+     * server, where it says `credentialMove`; a refusal puts it back and says why.
+     */
+    credentialMove(
+        connectionId: string,
+        credentialId: string,
+        toConnectionId: string,
+        beforeCredentialId: string | null,
+    ): void;
+    /** Opens naming a new provider for the team or the reader. */
+    groupCreateOpen(to: HappyAgentCloudScope): void;
+    groupCreateClose(): void;
+    /** Creates the named provider the open dialog is for. */
+    groupCreateSave(name: string): void;
     /** Opens one provider's sheet. */
     detailOpen(connectionId: string): void;
     /** Closes the sheet, and whatever it was adding or signing in. */
     detailClose(): void;
     /** Opens renaming a named provider the reader may change. */
     connectionRenameOpen(): void;
+    /** Asks whether to delete the open named provider, where the server says `credentialMove`. */
+    connectionDeleteOpen(): void;
+    /** Deletes the open named provider; its credentials move to their defaults. */
+    connectionDelete(): void;
     credentialRenameOpen(credentialId: string): void;
     /** Opens typing a new key or setup token to replace one. */
     credentialReplaceOpen(credentialId: string): void;
@@ -247,6 +295,7 @@ export interface HappyAgentCloudProvidersStoreDeps {
 const SIGN_IN_POLL_INTERVAL_MS = 3_000;
 const NO_SIGN_INS: ReadonlySet<HappyAgentCloudSignInCli> = new Set();
 const NO_SAVING: ReadonlySet<string> = new Set();
+const NO_MEMBERS: readonly HappyAgentCloudMember[] = [];
 
 const KEY_VENDOR_NAMES: Readonly<Record<HappyAgentCloudKeyVendor, string>> = {
     openai: "OpenAI",
@@ -387,18 +436,36 @@ function signInCliOf(flow: HappyAgentCloudProviderAddFlow): HappyAgentCloudSignI
     return undefined;
 }
 
+/** A new read of connections, keeping the earlier object of each that did not change. */
+function connectionsPreserve(
+    before: readonly HappyAgentCloudConnection[],
+    read: readonly HappyAgentCloudConnection[],
+): readonly HappyAgentCloudConnection[] {
+    return referencesPreserve(
+        before,
+        read.map((connection) => {
+            const earlier = before.find((candidate) => candidate.id === connection.id);
+            return earlier && JSON.stringify(earlier) === JSON.stringify(connection)
+                ? earlier
+                : connection;
+        }),
+    );
+}
+
 export function happyAgentCloudProvidersStoreCreate(
     deps: HappyAgentCloudProvidersStoreDeps,
 ): HappyAgentCloudProvidersStore {
     const store = createStore<HappyAgentCloudProvidersSnapshot>()(() => ({
         loading: true,
         connections: [],
-        listScope: "team",
         privateAllowed: true,
         teamAllowed: false,
         signIns: NO_SIGN_INS,
         setupToken: false,
         endpoints: false,
+        credentialOrder: false,
+        credentialMove: false,
+        members: NO_MEMBERS,
         credentialsSaving: NO_SAVING,
     }));
     /** The sign-ins `/v0/provider-clis` lists, before the server's capabilities narrow them. */
@@ -449,11 +516,19 @@ export function happyAgentCloudProvidersStoreCreate(
         return { ...rest, phase: "idle" };
     };
 
+    /** Whether to read members' own connections: a manager, on a server that keeps groups. */
+    const membersWanted = (): boolean =>
+        capabilities?.credentialMove === true && store.getState().teamAllowed;
+    /** Whether the newest read asked for members, so a manager learned late reads again. */
+    let membersAsked = false;
+
     const listRead = (): void => {
         if (disposed) return;
         const ticket = ++generation;
-        void deps.api.providersRead().then(
-            ({ connections, capabilities: said }) => {
+        const members = membersWanted();
+        membersAsked = members;
+        void deps.api.providersRead(members ? { members: true } : undefined).then(
+            ({ connections, capabilities: said, members: read }) => {
                 if (disposed || ticket !== generation) return;
                 capabilities = said;
                 offersPublish();
@@ -463,22 +538,26 @@ export function happyAgentCloudProvidersStoreCreate(
                     {
                         ...rest,
                         loading: false,
-                        connections: referencesPreserve(
-                            current.connections,
-                            connections.map((connection) => {
-                                const before = current.connections.find(
-                                    (candidate) => candidate.id === connection.id,
-                                );
-                                return before &&
-                                    JSON.stringify(before) === JSON.stringify(connection)
-                                    ? before
-                                    : connection;
-                            }),
-                        ),
+                        connections: connectionsPreserve(current.connections, connections),
+                        members: read
+                            ? referencesPreserve(
+                                  current.members,
+                                  read.map((member) => {
+                                      const before = current.members.find(
+                                          (candidate) => candidate.userId === member.userId,
+                                      );
+                                      return before &&
+                                          JSON.stringify(before) === JSON.stringify(member)
+                                          ? before
+                                          : member;
+                                  }),
+                              )
+                            : NO_MEMBERS,
                     },
                     true,
                 );
                 detailReconcile();
+                if (membersWanted() && !membersAsked) listRead();
             },
             (error: unknown) => {
                 if (disposed || ticket !== generation) return;
@@ -500,6 +579,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     },
                     false,
                 );
+                if (membersWanted() && !membersAsked && !store.getState().loading) listRead();
                 const add = store.getState().add;
                 if (add) addRetarget(add, flowOffered(add.flow), add.to);
             },
@@ -526,13 +606,21 @@ export function happyAgentCloudProvidersStoreCreate(
                 : listedSignIns;
         const setupToken = capabilities?.claudeSetupToken === true;
         const endpoints = capabilities?.credentialEndpoints === true;
+        const credentialOrder = capabilities?.credentialOrder === true;
+        const credentialMove = capabilities?.credentialMove === true;
         const current = store.getState();
         const same =
             current.setupToken === setupToken &&
             current.endpoints === endpoints &&
+            current.credentialOrder === credentialOrder &&
+            current.credentialMove === credentialMove &&
             current.signIns.size === signIns.size &&
             [...signIns].every((cli) => current.signIns.has(cli));
-        if (!same) store.setState({ signIns, setupToken, endpoints }, false);
+        if (!same)
+            store.setState(
+                { signIns, setupToken, endpoints, credentialOrder, credentialMove },
+                false,
+            );
         const add = store.getState().add;
         if (add) {
             const flow = flowOffered(add.flow);
@@ -881,7 +969,14 @@ export function happyAgentCloudProvidersStoreCreate(
     const detailReconcile = (): void => {
         const detail = store.getState().detail;
         const action = detail?.action;
-        if (!detail || detail.phase === "busy" || !action || action.kind === "name") return;
+        if (
+            !detail ||
+            detail.phase === "busy" ||
+            !action ||
+            action.kind === "name" ||
+            action.kind === "delete"
+        )
+            return;
         const listed = detailConnection()?.credentials?.some(
             (credential) => credential.id === action.credentialId,
         );
@@ -896,10 +991,16 @@ export function happyAgentCloudProvidersStoreCreate(
         if (!manageable(connection)) return;
         if (
             action.kind !== "name" &&
+            action.kind !== "delete" &&
             !connection.credentials?.some((credential) => credential.id === action.credentialId)
         )
             return;
-        if (action.kind === "name" && !happyAgentCloudConnectionNamed(connection)) return;
+        if (
+            (action.kind === "name" || action.kind === "delete") &&
+            !happyAgentCloudConnectionNamed(connection)
+        )
+            return;
+        if (action.kind === "delete" && !store.getState().credentialMove) return;
         const add = store.getState().add;
         if (add?.anchor && add.phase !== "busy") actions.addClose();
         detailSet({ connectionId: detail.connectionId, action, phase: "idle" });
@@ -977,10 +1078,6 @@ export function happyAgentCloudProvidersStoreCreate(
                     follow = undefined;
                 }
             };
-        },
-        listScopeUpdate(scope) {
-            if (disposed || store.getState().listScope === scope) return;
-            store.setState({ listScope: scope }, false);
         },
         addOpen(options) {
             if (disposed) return;
@@ -1265,6 +1362,138 @@ export function happyAgentCloudProvidersStoreCreate(
             }
             change(credentialId, () => deps.api.credentialRemove(connectionId, credentialId));
         },
+        credentialOrderUpdate(connectionId, credentialIds) {
+            const current = store.getState();
+            const connection = current.connections.find((entry) => entry.id === connectionId);
+            if (disposed || !current.credentialOrder || !connection?.credentials) return;
+            const listed = connection.credentials;
+            const ordered = [
+                ...credentialIds.flatMap((id) => listed.filter((entry) => entry.id === id)),
+                ...listed.filter((entry) => !credentialIds.includes(entry.id)),
+            ];
+            // A read already out lists the old order: only one sent after this lands.
+            generation += 1;
+            const { saveError: _cleared, ...rest } = current;
+            store.setState(
+                {
+                    ...rest,
+                    connections: current.connections.map((entry) =>
+                        entry === connection ? { ...connection, credentials: ordered } : entry,
+                    ),
+                },
+                true,
+            );
+            void deps.api.credentialOrderSave(connectionId, credentialIds).then(
+                () => listRead(),
+                (error: unknown) => {
+                    if (disposed) return;
+                    store.setState({ saveError: happyAgentUserError(error) }, false);
+                    listRead();
+                },
+            );
+        },
+        credentialMove(connectionId, credentialId, toConnectionId, beforeCredentialId) {
+            const current = store.getState();
+            if (disposed || !current.credentialMove || connectionId === toConnectionId) return;
+            const everywhere = [
+                ...current.connections,
+                ...current.members.flatMap((member) => member.connections),
+            ];
+            const source = everywhere.find((entry) => entry.id === connectionId);
+            const moved = source?.credentials?.find((entry) => entry.id === credentialId);
+            if (!source || !moved) return;
+            const target = everywhere.find((entry) => entry.id === toConnectionId);
+            const landing = target?.credentials?.filter((entry) => entry.id !== credentialId);
+            const at =
+                beforeCredentialId === null || !landing
+                    ? -1
+                    : landing.findIndex((entry) => entry.id === beforeCredentialId);
+            const position = at < 0 ? undefined : at;
+            /** The connection with the credential taken out, or put in where it lands. */
+            const moveIn = (connection: HappyAgentCloudConnection): HappyAgentCloudConnection => {
+                if (connection === source)
+                    return {
+                        ...connection,
+                        credentialCount: Math.max(0, connection.credentialCount - 1),
+                        credentials: source.credentials!.filter((entry) => entry !== moved),
+                    };
+                if (connection === target && landing) {
+                    const credentials = [...landing];
+                    credentials.splice(position ?? credentials.length, 0, moved);
+                    return {
+                        ...connection,
+                        credentialCount: connection.credentialCount + 1,
+                        credentials,
+                    };
+                }
+                return connection;
+            };
+            // A read already out lists it where it was: only one sent after this lands.
+            generation += 1;
+            const { saveError: _cleared, ...rest } = current;
+            store.setState(
+                {
+                    ...rest,
+                    connections: current.connections.map(moveIn),
+                    members: current.members.map((member) =>
+                        member.connections.some((entry) => entry === source || entry === target)
+                            ? { ...member, connections: member.connections.map(moveIn) }
+                            : member,
+                    ),
+                },
+                true,
+            );
+            void deps.api.credentialMove(connectionId, credentialId, toConnectionId, position).then(
+                () => listRead(),
+                (error: unknown) => {
+                    if (disposed) return;
+                    store.setState({ saveError: happyAgentUserError(error) }, false);
+                    listRead();
+                },
+            );
+        },
+        groupCreateOpen(to) {
+            const { privateAllowed, teamAllowed, groupCreate } = store.getState();
+            if (disposed || groupCreate?.phase === "busy") return;
+            if (!(to === "team" ? teamAllowed : privateAllowed)) return;
+            store.setState({ groupCreate: { to, phase: "idle" } }, false);
+        },
+        groupCreateClose() {
+            const current = store.getState();
+            if (disposed || !current.groupCreate || current.groupCreate.phase === "busy") return;
+            const { groupCreate: _closed, ...rest } = current;
+            store.setState(rest, true);
+        },
+        groupCreateSave(name) {
+            const open = store.getState().groupCreate;
+            const trimmed = name.trim();
+            if (disposed || !open || open.phase === "busy" || trimmed === "") return;
+            store.setState({ groupCreate: { to: open.to, phase: "busy" } }, false);
+            void deps.api.connectionCreate(trimmed, open.to).then(
+                () => {
+                    if (disposed) return;
+                    const { groupCreate: _done, ...rest } = store.getState();
+                    store.setState(rest, true);
+                    listRead();
+                },
+                (error: unknown) => {
+                    if (disposed) return;
+                    store.setState(
+                        {
+                            groupCreate: {
+                                to: open.to,
+                                phase: "idle",
+                                error: {
+                                    title: "Not created",
+                                    message: happyAgentUserError(error).message,
+                                },
+                            },
+                        },
+                        false,
+                    );
+                },
+            );
+        },
         detailOpen(connectionId) {
             const { connections, detail, add } = store.getState();
             const listed = connections.some((connection) => connection.id === connectionId);
@@ -1280,6 +1509,36 @@ export function happyAgentCloudProvidersStoreCreate(
         },
         connectionRenameOpen() {
             detailActionOpen({ kind: "name" });
+        },
+        connectionDeleteOpen() {
+            detailActionOpen({ kind: "delete" });
+        },
+        connectionDelete() {
+            const detail = store.getState().detail;
+            const connection = detailConnection();
+            if (disposed || detail?.action?.kind !== "delete" || detail.phase === "busy") return;
+            if (!connection) return;
+            const { error: _cleared, ...rest } = detail;
+            detailSet({ ...rest, phase: "busy" });
+            void deps.api.connectionDelete(connection.id).then(
+                () => {
+                    if (disposed) return;
+                    if (store.getState().detail?.connectionId === connection.id)
+                        detailSet(undefined);
+                    listRead();
+                },
+                (error: unknown) => {
+                    if (disposed || store.getState().detail?.connectionId !== connection.id) return;
+                    detailSet({
+                        ...rest,
+                        phase: "idle",
+                        error: {
+                            title: "Not deleted",
+                            message: happyAgentUserError(error).message,
+                        },
+                    });
+                },
+            );
         },
         credentialRenameOpen(credentialId) {
             detailActionOpen({ kind: "label", credentialId });
@@ -1437,12 +1696,14 @@ export function happyAgentCloudProvidersStoreCreate(
 const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     loading: false,
     connections: [],
-    listScope: "team",
     privateAllowed: false,
     teamAllowed: false,
     signIns: NO_SIGN_INS,
     setupToken: false,
     endpoints: false,
+    credentialOrder: false,
+    credentialMove: false,
+    members: NO_MEMBERS,
     credentialsSaving: NO_SAVING,
 };
 
@@ -1450,7 +1711,6 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
 export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
-    listScopeUpdate: () => undefined,
     addOpen: () => undefined,
     credentialAddOpen: () => undefined,
     credentialReauthStart: () => undefined,
@@ -1470,9 +1730,16 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     signInCodeSubmit: () => undefined,
     credentialEnabledUpdate: () => undefined,
     credentialRemove: () => undefined,
+    credentialOrderUpdate: () => undefined,
+    credentialMove: () => undefined,
+    groupCreateOpen: () => undefined,
+    groupCreateClose: () => undefined,
+    groupCreateSave: () => undefined,
     detailOpen: () => undefined,
     detailClose: () => undefined,
     connectionRenameOpen: () => undefined,
+    connectionDeleteOpen: () => undefined,
+    connectionDelete: () => undefined,
     credentialRenameOpen: () => undefined,
     credentialReplaceOpen: () => undefined,
     credentialRemoveOpen: () => undefined,

@@ -1,9 +1,11 @@
 /*
  * C-022 SegmentedControl — inline exclusive choice group.
  *
- * Equal 1fr columns keep every segment as wide as the widest label. There is
- * deliberately no outer track: inactive choices sit directly on the owning
- * surface and the active choice alone uses the same fill as a selected row.
+ * Equal 1fr columns keep every segment as wide as the widest label. The
+ * choices sit in one filled track, so the control reads as one thing with an
+ * edge wherever it lands; the chosen one is raised out of it, a surface with
+ * a raised surface's hairline. The track's padding is inside the size's
+ * height, so a control is as tall at every size as it was without one.
  */
 
 .happy-segmented-control {
@@ -13,6 +15,9 @@
     grid-auto-rows: 1fr;
     align-items: stretch;
     gap: 2px;
+    padding: 3px;
+    border-radius: calc(var(--happy-radius-sm) + 3px);
+    background: var(--surface-selected);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
 }
@@ -29,6 +34,12 @@
 
 .happy-segmented-control[data-size="small"] {
     height: 28px;
+}
+
+.happy-segmented-control[data-size="compact"],
+.happy-segmented-control[data-size="small"] {
+    padding: 2px;
+    border-radius: calc(var(--happy-radius-sm) + 2px);
 }
 
 .happy-segmented-control[data-size="medium"] {
@@ -88,8 +99,9 @@
 }
 
 .happy-segmented-control__segment[data-active] {
-    border-color: var(--surface-selected);
-    background: var(--surface-selected);
+    border-color: var(--modal-border);
+    background: var(--surface);
+    box-shadow: 0 1px 2px var(--shadow-color);
     color: var(--text);
 }
 

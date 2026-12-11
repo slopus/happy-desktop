@@ -9,8 +9,14 @@ import { USAGE_CRITICAL_PERCENT, USAGE_WARNING_PERCENT, usageWindowTone } from "
 export type PoolDialSize = "card" | "summary" | "inline";
 
 export type PoolDialProps = {
-    /** The pool's used share, 0–100. Absent: nothing read yet. */
+    /** The pool's share, 0–100, as `measure` says. Absent: nothing read yet. */
     value?: number;
+    /**
+     * What `value` counts: what is used (the default), or what is left, where
+     * 100% is every account fresh. Left fills from full and turns amber at 25%
+     * left and red at 10%, the same points as used.
+     */
+    measure?: "used" | "left";
     /** Said under the number at the card size, such as "Used". */
     caption?: string;
     /** The accessible label; the caption and number stand in when absent. */
@@ -25,6 +31,7 @@ const SWEEP = 270;
 const START = -135;
 /** Where the tone changes, marked as notches in the track. */
 const NOTCHES = [USAGE_WARNING_PERCENT, USAGE_CRITICAL_PERCENT] as const;
+const NOTCHES_LEFT = NOTCHES.map((at) => 100 - at);
 const NOTCH_WIDTH = 2;
 
 const GEOMETRY: Record<PoolDialSize, { box: number; stroke: number; notches: boolean }> = {
@@ -38,9 +45,10 @@ function clampPercent(value: number): number {
 }
 
 /**
- * PoolDial — how much of a pool of accounts is used. One value fills the open
- * gauge clockwise, half of it reaching the top; two notches in the track mark
- * 75% and 90%, where the whole fill turns amber and then red.
+ * PoolDial — how much of a pool of accounts is used, or left. One value fills
+ * the open gauge clockwise, half of it reaching the top; two notches in the
+ * track mark where the whole fill turns amber and then red: 75% and 90% used,
+ * 25% and 10% left.
  *
  * The gauge stays open at every size, so it never reads as the closed ring
  * that counts down what an account has left.
@@ -49,6 +57,9 @@ export function PoolDial(props: PoolDialProps) {
     const size = props.size ?? "card";
     const { box, stroke, notches } = GEOMETRY[size];
     const value = props.value === undefined ? undefined : clampPercent(props.value);
+    const left = props.measure === "left";
+    // The tone is always told from what is used.
+    const used = value === undefined ? undefined : left ? 100 - value : value;
     const center = box / 2;
     const radius = center - stroke / 2;
     const circumference = 2 * Math.PI * radius;
@@ -76,7 +87,7 @@ export function PoolDial(props: PoolDialProps) {
             className={["happy-pool-dial", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="pool-dial"
             data-size={size}
-            data-tone={value === undefined ? "ample" : usageWindowTone(value)}
+            data-tone={used === undefined ? "ample" : usageWindowTone(used)}
             role="img"
             style={{ ...props.style, width: box, height: box }}
         >
@@ -96,7 +107,7 @@ export function PoolDial(props: PoolDialProps) {
                     />
                 ) : null}
                 {notches
-                    ? NOTCHES.map((at) => (
+                    ? (left ? NOTCHES_LEFT : NOTCHES).map((at) => (
                           // A cut in the surface's own colour, across track and fill alike.
                           <line
                               className="happy-pool-dial__notch"

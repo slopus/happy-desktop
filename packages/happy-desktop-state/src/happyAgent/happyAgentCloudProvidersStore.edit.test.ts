@@ -72,6 +72,9 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
             return { duplicate: false, credentialId: "c-new" };
         },
         credentialEnabledUpdate: async () => undefined,
+        credentialOrderSave: async () => undefined,
+        credentialMove: async () => undefined,
+        connectionDelete: async () => undefined,
         credentialRemove: async (connectionId, credentialId) => {
             calls.push(`remove ${connectionId} ${credentialId}`);
         },
@@ -465,6 +468,8 @@ it("points a key at its own endpoint with its auth and headers, and back", async
                 claudeSetupToken: false,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                credentialOrder: false,
+                credentialMove: false,
             },
         })),
     });
@@ -552,6 +557,8 @@ it("asks a token that took no key for one before it signs again", async () => {
                 claudeSetupToken: false,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                credentialOrder: false,
+                credentialMove: false,
             },
         })),
     });

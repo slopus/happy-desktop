@@ -58,6 +58,9 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
             return { duplicate: false, credentialId: "c-new" };
         }),
         credentialEnabledUpdate: async () => undefined,
+        credentialOrderSave: async () => undefined,
+        credentialMove: async () => undefined,
+        connectionDelete: async () => undefined,
         credentialRemove: async () => undefined,
         connectionRename: async () => undefined,
         connectionCreate: vi.fn(async (name: string, scope) => {
@@ -95,14 +98,6 @@ async function storeRead(api: HappyAgentCloudProvidersApi) {
     });
     return store;
 }
-
-it("lists the team's providers until the reader picks their own", async () => {
-    const store = await storeRead(apiCreate().api);
-    expect(store.get().listScope).toBe("team");
-    store.listScopeUpdate("private");
-    expect(store.get().listScope).toBe("private");
-    store[Symbol.dispose]();
-});
 
 it("offers a flow's own default first, then the named providers of the same scope", () => {
     const key = { kind: "apiKey", vendor: "anthropic" } as const;
@@ -289,6 +284,8 @@ it("sends a key to its own endpoint with its auth and headers", async () => {
                 claudeSetupToken: true,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                credentialOrder: false,
+                credentialMove: false,
             },
         })),
     });
@@ -323,6 +320,8 @@ it("sends no key to an endpoint that takes none", async () => {
                 claudeSetupToken: true,
                 claudeSignIn: false,
                 credentialEndpoints: true,
+                credentialOrder: false,
+                credentialMove: false,
             },
         })),
     });

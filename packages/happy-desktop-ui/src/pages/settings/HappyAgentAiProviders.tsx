@@ -1,49 +1,62 @@
+import { useRef, useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CloudPoolSummary, type CloudPoolSummaryProps } from "../../CloudPoolSummary";
+import type { CloudOnboardingProviderDialogProps } from "../../CloudOnboardingProviderDialog";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
-import { IconTile, type IconTileProps } from "../../IconTile";
-import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import {
-    HappyAgentAiProviderSheet,
-    type HappyAgentAiProviderSheetProps,
-} from "./HappyAgentAiProviderSheet";
+    HappyAgentAiProviderDialogs,
+    type HappyAgentAiProviderDialogsProps,
+} from "./HappyAgentAiProviderDialogs";
+import {
+    HappyAgentAccountAddDialog,
+    type HappyAgentAccountAddDialogProps,
+} from "./HappyAgentAccountAddDialog";
+import {
+    HappyAgentCloudAccounts,
+    type HappyAgentCloudAccountsProps,
+    type HappyAgentCloudCarry,
+} from "./HappyAgentCloudAccounts";
+import {
+    HappyAgentCloudGroupCreateDialog,
+    type HappyAgentCloudGroupCreateDialogProps,
+} from "./HappyAgentCloudGroupCreateDialog";
 import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
 } from "./HappyAgentProviderAddDialog";
-import { HappyAgentSettingsGroup, HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
+import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
-/** Whose providers the list shows: the team's, or the reader's own. */
-export type HappyAgentAiProvidersScope = "team" | "private";
+/**
+ * One group of accounts, read inline: the team's pool, a named group or the
+ * reader's own. `addTo` says where "Add account" in it keeps a new one, through
+ * the page's own add card; without it the group's own `onAccountAdd` adds.
+ */
+export type HappyAgentAiProviderGroup = Omit<
+    HappyAgentCloudAccountsProps,
+    "carry" | "onCarry" | "onCarryDrop"
+> & {
+    readonly addTo?: "team" | "private";
+    /**
+     * Drawn even while it holds no account, as a named group is; without it,
+     * a page where every group is empty is one invitation to add an account.
+     */
+    readonly persistent?: boolean;
+};
 
 /** One Happy Cloud provider's pool as the page's head sums it up. */
 export type HappyAgentAiProviderPool = CloudPoolSummaryProps & { readonly id: string };
 
-/** One provider someone added: what conversations can run on. */
-export interface HappyAgentAiProviderRow {
-    readonly id: string;
-    readonly name: string;
-    /** Its vendor's mark, or a house glyph for a provider of several vendors. */
-    readonly tile: IconTileProps;
-    /** How many tokens it holds, how much is used and whether it serves, already worded: "2 tokens · 41% used". */
-    readonly meta: string;
-    /** The dot by `meta`: serving, a token needing attention, or nothing serving. */
-    readonly tone: "ok" | "warning" | "danger" | "off";
-}
-
 export interface HappyAgentAiProvidersProps {
-    readonly scope: HappyAgentAiProvidersScope;
     /**
      * Every Happy Cloud pool, whoever's, on a server that keeps them: how
      * worried to be at a glance, at the head of the page.
      */
     readonly pools?: readonly HappyAgentAiProviderPool[];
-    /** The providers of `scope`, only those someone added. */
-    readonly providers: readonly HappyAgentAiProviderRow[];
+    /** Every group of accounts: the team's pool, named groups, then the reader's own. */
+    readonly groups: readonly HappyAgentAiProviderGroup[];
     /** True until the first answer. */
     readonly loading?: boolean;
     /** Why the list could not be read. */
@@ -52,38 +65,125 @@ export interface HappyAgentAiProvidersProps {
     readonly saveError?: string;
     /** The add dialog, while it is open. */
     readonly add?: HappyAgentProviderAddDialogProps;
-    /** One provider's sheet, while it is open. */
-    readonly detail?: HappyAgentAiProviderSheetProps;
-    onScopeChange: (scope: HappyAgentAiProvidersScope) => void;
-    onProviderOpen: (providerId: string) => void;
+    /**
+     * "Add account" as onboarding connects AI, in place of `onAdd`: the
+     * provider rows, then the chosen provider's form, `provider`, in one card.
+     */
+    readonly connect?: Omit<
+        HappyAgentAccountAddDialogProps,
+        "rows" | "provider" | "onRowsShow" | "onClose"
+    > & {
+        /** The provider rows, each opening its form to keep a new account where asked. */
+        readonly rows: (to?: "team" | "private") => HappyAgentAccountAddDialogProps["rows"];
+    };
+    /** The chosen provider's form, as onboarding's, while it is open. */
+    readonly provider?: CloudOnboardingProviderDialogProps;
+    /** Fixtures pin the add card open; in the app it starts shut. */
+    readonly defaultConnectOpen?: boolean;
+    /** The one action open over a provider, while it is open. */
+    readonly dialogs?: HappyAgentAiProviderDialogsProps;
+    /** Naming a new group, while it is open. */
+    readonly groupCreate?: HappyAgentCloudGroupCreateDialogProps;
     /** Opens the add dialog; absent where the reader may add nothing. */
     onAdd?: () => void;
+    /** Opens naming a new group; absent where the reader may create none. */
+    onGroupCreate?: () => void;
+    /**
+     * Moves an account carried from one group into another, before
+     * `beforeId` in its vendor's table there or at its end; absent where no
+     * account may be moved between groups.
+     */
+    onAccountMove?: (
+        accountId: string,
+        fromGroupId: string,
+        toGroupId: string,
+        beforeId: string | null,
+    ) => void;
 }
-
-const EMPTY_TITLES: Record<HappyAgentAiProvidersScope, string> = {
-    team: "No server providers yet",
-    private: "No personal providers yet",
-};
-
-const EMPTY_DESCRIPTIONS: Record<HappyAgentAiProvidersScope, string> = {
-    team: "Add an API key or a subscription for everyone on the server to run on.",
-    private: "Add your own API key or subscription to run on your own account.",
-};
 
 /**
  * Settings › Inference on Happy Cloud: at its head every pool at a glance,
- * two to a line; then a short list of the providers the team or the reader
- * added, one row each with its vendor's mark and how many tokens it holds,
- * the team's first. A row opens the provider's own sheet; nothing is edited
- * in the list.
+ * two to a line; then the providers the team or the reader added, the team's
+ * first, each read in place — its pool and its accounts — rather than behind
+ * a row. What changes a provider or a token opens in a dialog of its own over
+ * the page.
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
+    const [connectOpen, setConnectOpen] = useState(props.defaultConnectOpen ?? false);
+    // Where the open add card keeps a new account; the server's choice when unsaid.
+    const [connectTo, setConnectTo] = useState<"team" | "private" | undefined>(undefined);
+    const connectAt = (to: "team" | "private" | undefined) => {
+        setConnectTo(to);
+        setConnectOpen(true);
+    };
+    const add = props.connect ? () => connectAt(undefined) : props.onAdd;
+    // The account carried between groups, held here so every group can draw where it lands.
+    const [carry, setCarry] = useState<HappyAgentCloudCarry | undefined>(undefined);
+    const groupsRoot = useRef<HTMLDivElement | null>(null);
+    /** The group under the pointer, other than the one carried from, and where in it the account lands. */
+    const overAt = (
+        accountId: string,
+        vendor: string,
+        fromGroupId: string,
+        point: { readonly x: number; readonly y: number },
+    ): HappyAgentCloudCarry["over"] => {
+        const nodes = groupsRoot.current?.querySelectorAll<HTMLElement>(
+            "[data-happy-agent-cloud-group]",
+        );
+        const node = [...(nodes ?? [])].find((candidate) => {
+            const bounds = candidate.getBoundingClientRect();
+            return (
+                point.x >= bounds.left &&
+                point.x <= bounds.right &&
+                point.y >= bounds.top &&
+                point.y <= bounds.bottom
+            );
+        });
+        const groupId = node?.dataset["happyAgentCloudGroup"];
+        const group = props.groups.find((entry) => entry.id === groupId);
+        if (!node || !group?.drop || group.id === fromGroupId) return undefined;
+        // The first row of the vendor's table there whose middle is below the pointer.
+        const rows = [
+            ...node.querySelectorAll<HTMLElement>(
+                `[data-happy-agent-cloud-vendor="${CSS.escape(vendor)}"] [data-reordering-list-row]:not([data-exiting])`,
+            ),
+        ]
+            .map((row) => ({ row, bounds: row.getBoundingClientRect() }))
+            .sort((a, b) => a.bounds.top - b.bounds.top);
+        const before = rows.find(({ bounds }) => point.y < bounds.top + bounds.height / 2);
+        return {
+            groupId: group.id,
+            beforeId: before?.row.dataset["reorderingListKey"] ?? null,
+            drop: group.drop(accountId, vendor),
+        };
+    };
+    const carryAt =
+        (fromGroupId: string) =>
+        (
+            accountId: string,
+            vendor: string,
+            point: { readonly x: number; readonly y: number } | undefined,
+        ): void => {
+            const over = point ? overAt(accountId, vendor, fromGroupId, point) : undefined;
+            setCarry({ accountId, vendor, fromGroupId, ...(over ? { over } : {}) });
+        };
+    const carryDrop = (accountId: string): void => {
+        const over = carry?.accountId === accountId ? carry.over : undefined;
+        setCarry(undefined);
+        if (carry && over?.drop.allowed)
+            props.onAccountMove?.(accountId, carry.fromGroupId, over.groupId, over.beforeId);
+    };
+    const move = props.onAccountMove;
     const pools = props.pools ?? [];
+    // No account in any group yet: one invitation, rather than a card per empty group.
+    const none = props.groups.every(
+        (group) => group.sections.length === 0 && group.persistent !== true,
+    );
     return (
         <>
             {pools.length > 0 ? (
                 <HappyAgentSettingsSection
-                    description="How much of each pool is used: the mean of its accounts, each counted the same."
+                    description="What each provider has left in its tightest window: the mean of its accounts, as its Average row says."
                     rows="cards"
                     title="Usage"
                 >
@@ -98,38 +198,33 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                 </HappyAgentSettingsSection>
             ) : null}
             <HappyAgentSettingsSection
-                description="What your conversations run on. Open a provider to see its tokens."
+                description="Who each account serves: the team's pool, named groups, and your own."
                 rows="cards"
-                title="Providers"
+                title="Accounts"
             >
                 <Box
                     className="happy-agent-ai-providers"
                     data-happy-desktop-ui="happy-agent-ai-providers"
                 >
-                    <Box className="happy-agent-ai-providers__actions">
-                        <SegmentedControl
-                            aria-label="Whose providers"
-                            onChange={(scope) =>
-                                props.onScopeChange(scope === "private" ? "private" : "team")
-                            }
-                            segments={[
-                                { value: "team", label: "Team" },
-                                { value: "private", label: "Personal" },
-                            ]}
-                            size="small"
-                            value={props.scope}
-                        />
-                        {props.onAdd ? (
-                            <Button
-                                icon="plus"
-                                onClick={props.onAdd}
-                                size="small"
-                                variant="secondary"
-                            >
-                                Add provider
-                            </Button>
-                        ) : null}
-                    </Box>
+                    {(add && !none) || props.onGroupCreate ? (
+                        <Box className="happy-agent-ai-providers__actions">
+                            {add && !none ? (
+                                <Button icon="plus" onClick={add} size="small" variant="secondary">
+                                    Add account
+                                </Button>
+                            ) : null}
+                            {props.onGroupCreate ? (
+                                <Button
+                                    icon="plus"
+                                    onClick={props.onGroupCreate}
+                                    size="small"
+                                    variant="ghost"
+                                >
+                                    New group
+                                </Button>
+                            ) : null}
+                        </Box>
+                    ) : null}
                     {props.saveError ? (
                         <Banner tone="danger" title="Not changed">
                             {props.saveError}
@@ -144,64 +239,54 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                             <Spinner size={16} />
                             <span>Reading the providers…</span>
                         </Box>
-                    ) : props.providers.length === 0 ? (
+                    ) : none ? (
                         <EmptyState
-                            description={EMPTY_DESCRIPTIONS[props.scope]}
+                            description="Add a plan you already pay for, or an API key, for agents to run on."
                             icon="spark"
                             size="inline"
-                            title={EMPTY_TITLES[props.scope]}
-                            {...(props.onAdd
+                            title="No accounts yet"
+                            {...(add
                                 ? {
                                       action: {
-                                          label: "Add provider",
+                                          label: "Add account",
                                           icon: "plus",
-                                          onClick: props.onAdd,
+                                          onClick: add,
                                       },
                                   }
                                 : {})}
                         />
                     ) : (
-                        <HappyAgentSettingsGroup>
-                            {props.providers.map((row) => (
-                                <Box
-                                    className="happy-agent-provider-list__item"
-                                    data-happy-desktop-ui="happy-agent-ai-provider"
-                                    key={row.id}
-                                >
-                                    <button
-                                        aria-label={`${row.name}, ${row.meta}`}
-                                        className="happy-agent-provider-list__row"
-                                        onClick={() => props.onProviderOpen(row.id)}
-                                        type="button"
-                                    >
-                                        <IconTile {...row.tile} />
-                                        <span className="happy-agent-provider-list__text">
-                                            <span className="happy-agent-provider-list__name">
-                                                {row.name}
-                                            </span>
-                                            <span
-                                                className="happy-agent-provider-list__line"
-                                                data-tone={row.tone}
-                                            >
-                                                <span
-                                                    aria-hidden="true"
-                                                    className="happy-agent-provider-list__dot"
-                                                    data-tone={row.tone}
-                                                />
-                                                <span className="happy-agent-provider-list__line-text">
-                                                    {row.meta}
-                                                </span>
-                                            </span>
-                                        </span>
-                                        <Icon name="chevron-right" size={14} />
-                                    </button>
-                                </Box>
+                        <div className="happy-agent-ai-providers__groups" ref={groupsRoot}>
+                            {props.groups.map(({ addTo, persistent: _persistent, ...group }) => (
+                                <HappyAgentCloudAccounts
+                                    key={group.id}
+                                    {...group}
+                                    {...(addTo && props.connect
+                                        ? { onAccountAdd: () => connectAt(addTo) }
+                                        : {})}
+                                    {...(carry ? { carry } : {})}
+                                    {...(move
+                                        ? { onCarry: carryAt(group.id), onCarryDrop: carryDrop }
+                                        : {})}
+                                />
                             ))}
-                        </HappyAgentSettingsGroup>
+                        </div>
                     )}
                 </Box>
                 {props.add ? <HappyAgentProviderAddDialog {...props.add} /> : null}
-                {props.detail ? <HappyAgentAiProviderSheet {...props.detail} /> : null}
+                {props.connect && (connectOpen || props.provider) ? (
+                    <HappyAgentAccountAddDialog
+                        {...props.connect}
+                        rows={props.connect.rows(connectTo)}
+                        onClose={() => setConnectOpen(false)}
+                        onRowsShow={() => setConnectOpen(true)}
+                        {...(props.provider ? { provider: props.provider } : {})}
+                    />
+                ) : null}
+                {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
+                {props.groupCreate ? (
+                    <HappyAgentCloudGroupCreateDialog {...props.groupCreate} />
+                ) : null}
             </HappyAgentSettingsSection>
         </>
     );
