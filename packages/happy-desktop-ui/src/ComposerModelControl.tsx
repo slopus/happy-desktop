@@ -10,11 +10,9 @@ import {
 } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { PoolDial } from "./PoolDial";
 import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
-import { usageWindowTone } from "./usageTone";
 import { Octicon } from "./vectorIcons/VectorIcon";
 
 export type ComposerModelEffort = {
@@ -79,6 +77,8 @@ export type ComposerModelAccountUsage = {
     retryAt?: number;
     /** The account's sign-in is missing or was refused, so nothing can be sent to it. */
     signedOut?: boolean;
+    /** The account is switched off, so nothing is sent to it until it is switched back on. */
+    paused?: boolean;
 };
 /** Every account's usage, and the moment its ages are told from. */
 export type ComposerModelUsage = {
@@ -86,6 +86,12 @@ export type ComposerModelUsage = {
     accounts: ReadonlyMap<string, ComposerModelAccountUsage>;
     /** Happy Cloud pools, keyed by the account that is the pool; a service on one shows its dial. */
     pools?: ReadonlyMap<string, ComposerModelServicePool>;
+    /**
+     * The accounts each Happy Cloud provider routes through, keyed by the
+     * account that is the provider. The catalog does not list them; each one's
+     * usage is in `accounts` under its own id.
+     */
+    members?: ReadonlyMap<string, readonly ComposerModelPoolMember[]>;
     /** Now, in milliseconds. It moves on while the control is mounted, so ages keep counting. */
     now: number;
 };
@@ -133,6 +139,12 @@ export type ComposerModelSelection = {
     account: string;
     model: string;
     effort?: string;
+    /**
+     * On a Happy Cloud provider, the one of its accounts the chat is on: the
+     * one picked, or the one the cloud moved it to when that one refused it,
+     * so the check and the pill follow it. Absent, the provider picks.
+     */
+    member?: string;
 };
 /**
  * Why the selected account is shown beside the pill although it is not one of
@@ -549,8 +561,8 @@ function UsageGauge(props: {
 }
 
 /**
- * An account's usage at the end of its row: what is left of its week, or of
- * the window it has when its service reports no week. An account without a
+ * An account's usage at the end of its row: what is left of its week, as
+ * "62% wk", or of its session when its service reports no week. An account without a
  * reading (an API key, one never read) shows nothing, so its name keeps the
  * whole row. A signed-out account says so instead, since whatever it had
  * left cannot be used. The model picker's account list and the failure card's
@@ -567,6 +579,15 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
                 Signed out
             </span>
         );
+    if (usage?.paused)
+        return (
+            <span
+                className="happy-composer-model-control__paused"
+                data-happy-desktop-ui="composer-model-control-paused"
+            >
+                Paused
+            </span>
+        );
     const window = usage?.week ?? usage?.session;
     if (usage === undefined || window === undefined) return null;
     // A spent account whose reset has passed is not counted on until a reading says so.
@@ -581,7 +602,8 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
                       ? `${window.label}: started over, not read since`
                       : `${window.label}: ${String(usageLeft(window))}% left`
             }
-            unit="%"
+            // Said for what it is, since an account is picked by it: the week, or the session.
+            unit={usage.week ? "% wk" : "% session"}
             unknown={unconfirmed}
             window={window}
         />
@@ -642,6 +664,11 @@ export function ComposerModelAccountUsageDetails(props: {
     /** Both windows read alike, as in Settings, where neither leads. */
     windowsUniform?: boolean;
     /**
+     * Whose numbers these are, said above them, where no row in the list is
+     * highlighted to tell: on Happy Cloud, the pool or one of its accounts.
+     */
+    title?: string;
+    /**
      * Every account the list above can show here. The details stand as tall as
      * the tallest of them, so pointing from one account to the next never
      * changes the height of the list they sit under.
@@ -655,7 +682,7 @@ export function ComposerModelAccountUsageDetails(props: {
               ...[usage, ...props.reserve].map((candidate) =>
                   usageDetailsHeight(candidate, props.now, windowsUniform),
               ),
-          )
+          ) + (props.title === undefined ? 0 : USAGE_LINE + USAGE_DETAILS_GAP)
         : undefined;
     return (
         <div
@@ -665,6 +692,14 @@ export function ComposerModelAccountUsageDetails(props: {
             data-happy-desktop-ui="composer-model-control-usage-details"
             style={reserved === undefined ? undefined : { minHeight: reserved }}
         >
+            {props.title === undefined ? null : (
+                <span
+                    className="happy-composer-model-control__usage-title"
+                    data-happy-desktop-ui="composer-model-control-usage-title"
+                >
+                    {props.title}
+                </span>
+            )}
             {usage?.week ? (
                 <UsageLine primary={props.windowsUniform !== true} window={usage.week} />
             ) : null}
@@ -734,29 +769,6 @@ function UsageLine(props: { window: ComposerModelUsageWindow; primary?: boolean 
     );
 }
 
-/** A pool's used share beside its provider's name: always the dial, the number once it is high. */
-function HeaderPool(props: { pool: ComposerModelServicePool }) {
-    const pool = props.pool;
-    const tone = usageWindowTone(pool.value);
-    return (
-        <span
-            className="happy-composer-model-control__header-usage happy-composer-model-control__header-pool"
-            data-happy-desktop-ui="composer-model-control-header-pool"
-        >
-            <Tooltip label={pool.detail} placement="bottom">
-                <span className="happy-composer-model-control__pool" data-tone={tone}>
-                    {tone === "ample" ? null : (
-                        <span className="happy-composer-model-control__usage-value">
-                            {`${String(Math.round(pool.value))}%`}
-                        </span>
-                    )}
-                    <PoolDial label={pool.detail} size="inline" value={pool.value} />
-                </span>
-            </Tooltip>
-        </span>
-    );
-}
-
 /**
  * A service header's glance at its account: the one window running low, as
  * the pill would warn of it, naming the window, what is left and its reset on
@@ -775,7 +787,7 @@ function HeaderUsage(props: { usage: ComposerModelAccountUsage | undefined }) {
             <Tooltip label={warning.label} placement="bottom">
                 <UsageGauge
                     blocked={warning.window.blocking === true}
-                    unit="%"
+                    unit={warning.kind === "week" ? "% wk" : "% session"}
                     window={warning.window}
                 />
             </Tooltip>
@@ -834,13 +846,14 @@ function usageFreshnessLines(usage: ComposerModelAccountUsage, now: number) {
         retry === undefined &&
         behind.length === 0 &&
         usage.limit === undefined &&
-        usage.signedOut !== true
+        usage.signedOut !== true &&
+        usage.paused !== true
     )
         return undefined;
-    /* A signed-out account says so on the line a spent one names its reset. */
+    /* A signed-out or paused account says so on the line a spent one names its reset. */
     return {
         behind,
-        limit: usage.limit !== undefined || usage.signedOut === true,
+        limit: usage.limit !== undefined || usage.signedOut === true || usage.paused === true,
         updated,
         retry,
     };
@@ -877,6 +890,14 @@ function UsageFreshness(props: { usage: ComposerModelAccountUsage; now: number }
                     data-happy-desktop-ui="composer-model-control-usage-signed-out"
                 >
                     Signed out
+                </span>
+            ) : usage.paused ? (
+                <span
+                    className="happy-composer-model-control__usage-limit"
+                    data-happy-desktop-ui="composer-model-control-usage-paused"
+                    data-state="paused"
+                >
+                    Paused
                 </span>
             ) : usage.limit ? (
                 <span
@@ -1217,8 +1238,16 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         : (selectedModel?.label ?? selection?.model ?? "");
     const effortCurrent = selectedRow ? effortIndex(selectedRow) : -1;
     const effortLabel = selectedRow?.model.efforts[effortCurrent]?.label;
+    /** The Happy Cloud account the chat is pinned to, said after the model; automatic says nothing. */
+    const pillPinned =
+        selection?.member === undefined
+            ? undefined
+            : liveUsage?.members
+                  ?.get(selection.account)
+                  ?.find((member) => member.id === selection.member)?.label;
     const warning = selection
-        ? usageWarning(liveUsage?.accounts.get(selection.account))
+        ? // A pinned account warns for itself, not for its pool's average.
+          usageWarning(liveUsage?.accounts.get(selection.member ?? selection.account))
         : undefined;
 
     const close = () => {
@@ -1342,6 +1371,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     };
 
     const usageOf = (account: ComposerModelAccount) => liveUsage?.accounts.get(account.id);
+    /** A pool's accounts: the catalog's, or on Happy Cloud the usage feed's. */
+    const membersOf = (account: ComposerModelAccount): readonly ComposerModelPoolMember[] =>
+        account.members ?? liveUsage?.members?.get(account.id) ?? [];
     const recheck = usageWatch?.recheck ? () => usageWatch.recheck!() : undefined;
     /** Whether any account, on any service, is being read now. */
     const reading = [...(liveUsage?.accounts.values() ?? [])].some(
@@ -1353,6 +1385,44 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     /** The pool behind a service's current account: the service's own, or as the usage feed reads it. */
     const poolOf = (service: ComposerModelService) =>
         service.pool ?? liveUsage?.pools?.get(accountOf(service));
+    /*
+     * A Happy Cloud provider that is its service's only account: the provider
+     * itself is no choice, but which of its accounts a chat starts on is —
+     * "Any account" by default, or one of them.
+     */
+    const routedOf = (service: ComposerModelService) =>
+        service.accounts.length === 1 &&
+        service.accounts[0]!.members === undefined &&
+        liveUsage?.members?.has(service.accounts[0]!.id) === true;
+    /** The account the selection is pinned to on this service, when it is. */
+    const pinnedOf = (service: ComposerModelService) =>
+        selection?.service === service.id && selection.member !== undefined
+            ? liveUsage?.members
+                  ?.get(selection.account)
+                  ?.find((member) => member.id === selection.member)
+            : undefined;
+    /** Starts the chat on one of a Happy Cloud provider's accounts, or on any of them. */
+    const memberApply = (
+        service: ComposerModelService,
+        pool: ComposerModelAccount,
+        member: string | undefined,
+    ) => {
+        const model = composerModelAccountModel(pool, selection?.model);
+        if (model === undefined) return;
+        const same = selection?.service === service.id && selection.model === model.id;
+        props.onSelect?.({
+            service: service.id,
+            account: pool.id,
+            model: model.id,
+            ...(same && selection?.effort !== undefined
+                ? { effort: selection.effort }
+                : model.effort !== undefined
+                  ? { effort: model.effort }
+                  : {}),
+            ...(member === undefined ? {} : { member }),
+        });
+        setAccounts(null);
+    };
     /** The header names the account after its service; its full usage belongs to the account panel. */
     const accountSummary = (service: ComposerModelService) => {
         const account = service.accounts.find((candidate) => candidate.id === accountOf(service));
@@ -1414,81 +1484,163 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         );
     };
 
+    /**
+     * One of a Happy Cloud provider's accounts, on the same branch, as a
+     * choice: the chat starts on it. One signed out or paused cannot be
+     * started on and says why in place of its gauge.
+     */
+    const renderChoiceMember = (
+        service: ComposerModelService,
+        pool: ComposerModelAccount,
+        member: ComposerModelPoolMember,
+        checked: boolean,
+    ) => {
+        const usage = liveUsage?.accounts.get(member.id);
+        const key = memberKey(pool.id, member.id);
+        const unusable = usage?.signedOut === true || usage?.paused === true;
+        return (
+            <button
+                aria-checked={checked}
+                className="happy-composer-model-control__option happy-composer-model-control__member"
+                data-happy-desktop-ui="composer-model-control-member"
+                data-choice=""
+                data-menu-item="account"
+                data-shown={key === accountHover ? "" : undefined}
+                disabled={unusable}
+                key={member.id}
+                onClick={() => memberApply(service, pool, member.id)}
+                onFocus={() => setAccountHover(key)}
+                onPointerEnter={() => setAccountHover(key)}
+                role="menuitemradio"
+                type="button"
+            >
+                <span aria-hidden="true" className="happy-composer-model-control__member-branch" />
+                <span className="happy-composer-model-control__option-main">
+                    <span className="happy-composer-model-control__name">{member.label}</span>
+                    {checked ? <Check /> : null}
+                </span>
+                <ComposerModelAccountGauge usage={usage} />
+            </button>
+        );
+    };
+
     const renderAccounts = (service: ComposerModelService) => {
-        const shownMember = service.accounts
-            .flatMap((pool) =>
-                (pool.members ?? []).map((member) => ({
-                    key: memberKey(pool.id, member.id),
-                    member,
-                })),
-            )
-            .find((entry) => entry.key === accountHover)?.member;
+        const shownMember =
+            service.accounts
+                .flatMap((pool) =>
+                    membersOf(pool).map((member) => ({
+                        key: memberKey(pool.id, member.id),
+                        member,
+                    })),
+                )
+                .find((entry) => entry.key === accountHover)?.member ??
+            (accountHover === null ? pinnedOf(service) : undefined);
         const shown =
             shownMember ??
             service.accounts.find((account) => account.id === accountHover) ??
             service.accounts.find((account) => account.id === accountOf(service));
         const shownUsage = shown ? liveUsage?.accounts.get(shown.id) : undefined;
+        const routedOnly = routedOf(service);
+        const pinned = pinnedOf(service);
         return (
             <div
                 aria-label={`${service.label} account`}
                 className="happy-composer-model-control__popup happy-composer-model-control__accounts"
                 data-happy-desktop-ui="composer-model-control-accounts"
                 data-popup=""
+                data-routed={routedOnly ? "" : undefined}
                 key={service.id}
                 ref={placeAccounts}
                 role="menu"
             >
                 <div className="happy-composer-model-control__account-list">
                     {recheck ? <AccountsRecheck onRecheck={recheck} reading={reading} /> : null}
+                    {routedOnly ? (
+                        <span
+                            className="happy-composer-model-control__routed-note"
+                            data-happy-desktop-ui="composer-model-control-routed-note"
+                        >
+                            Falls back to another account if refused
+                        </span>
+                    ) : null}
                     {service.accounts.map((account) => {
                         const current = account.id === accountOf(service);
                         return (
                             <Fragment key={account.id}>
-                                <button
-                                    aria-checked={current}
-                                    className="happy-composer-model-control__option happy-composer-model-control__account"
-                                    data-happy-desktop-ui="composer-model-control-account"
-                                    data-menu-item="account"
-                                    data-shown={
-                                        shownMember === undefined && account.id === shown?.id
-                                            ? ""
-                                            : undefined
-                                    }
-                                    onClick={(event) => {
-                                        accountApply(service, account);
-                                        // An account is not the last choice: the picker stays
-                                        // open on that account's models, focus on its header.
-                                        event.currentTarget
-                                            .closest("[data-popup]")
-                                            ?.parentElement?.querySelector<HTMLElement>(
-                                                "[data-popup-anchor]",
-                                            )
-                                            ?.focus();
-                                        setAccounts(null);
-                                    }}
-                                    onFocus={() => setAccountHover(account.id)}
-                                    onPointerEnter={() => setAccountHover(account.id)}
-                                    role="menuitemradio"
-                                    type="button"
-                                >
-                                    <span className="happy-composer-model-control__option-main">
-                                        <span className="happy-composer-model-control__name">
-                                            {accountName(account)}
+                                {routedOnly ? (
+                                    <button
+                                        aria-checked={current && pinned === undefined}
+                                        className="happy-composer-model-control__option happy-composer-model-control__routed"
+                                        data-happy-desktop-ui="composer-model-control-routed"
+                                        data-menu-item="account"
+                                        data-shown={accountHover === account.id ? "" : undefined}
+                                        onClick={() => memberApply(service, account, undefined)}
+                                        onFocus={() => setAccountHover(account.id)}
+                                        onPointerEnter={() => setAccountHover(account.id)}
+                                        role="menuitemradio"
+                                        type="button"
+                                    >
+                                        <span className="happy-composer-model-control__option-main">
+                                            <span className="happy-composer-model-control__name">
+                                                Any account
+                                            </span>
+                                            {current && pinned === undefined ? <Check /> : null}
                                         </span>
-                                        {current ? <Check /> : null}
-                                    </span>
-                                    <ComposerModelAccountGauge usage={usageOf(account)} />
-                                </button>
-                                {account.members === undefined ||
-                                account.members.length === 0 ? null : (
+                                        <ComposerModelAccountGauge usage={usageOf(account)} />
+                                    </button>
+                                ) : (
+                                    <button
+                                        aria-checked={current}
+                                        className="happy-composer-model-control__option happy-composer-model-control__account"
+                                        data-happy-desktop-ui="composer-model-control-account"
+                                        data-menu-item="account"
+                                        data-shown={
+                                            shownMember === undefined && account.id === shown?.id
+                                                ? ""
+                                                : undefined
+                                        }
+                                        onClick={(event) => {
+                                            accountApply(service, account);
+                                            // An account is not the last choice: the picker stays
+                                            // open on that account's models, focus on its header.
+                                            event.currentTarget
+                                                .closest("[data-popup]")
+                                                ?.parentElement?.querySelector<HTMLElement>(
+                                                    "[data-popup-anchor]",
+                                                )
+                                                ?.focus();
+                                            setAccounts(null);
+                                        }}
+                                        onFocus={() => setAccountHover(account.id)}
+                                        onPointerEnter={() => setAccountHover(account.id)}
+                                        role="menuitemradio"
+                                        type="button"
+                                    >
+                                        <span className="happy-composer-model-control__option-main">
+                                            <span className="happy-composer-model-control__name">
+                                                {accountName(account)}
+                                            </span>
+                                            {current ? <Check /> : null}
+                                        </span>
+                                        <ComposerModelAccountGauge usage={usageOf(account)} />
+                                    </button>
+                                )}
+                                {membersOf(account).length === 0 ? null : (
                                     <div
                                         aria-label={`${accountName(account)} accounts`}
                                         className="happy-composer-model-control__members"
                                         data-happy-desktop-ui="composer-model-control-members"
                                         role="group"
                                     >
-                                        {account.members.map((member) =>
-                                            renderMember(account, member),
+                                        {membersOf(account).map((member) =>
+                                            routedOnly
+                                                ? renderChoiceMember(
+                                                      service,
+                                                      account,
+                                                      member,
+                                                      current && pinned?.id === member.id,
+                                                  )
+                                                : renderMember(account, member),
                                         )}
                                     </div>
                                 )}
@@ -1502,9 +1654,17 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 {shown ? (
                     <ComposerModelAccountUsageDetails
                         now={liveUsage?.now}
+                        {...(routedOnly
+                            ? {
+                                  title:
+                                      shownMember === undefined
+                                          ? "Any account · all accounts, on average"
+                                          : shownMember.label,
+                              }
+                            : {})}
                         reserve={service.accounts.flatMap((account) => [
                             liveUsage?.accounts.get(account.id),
-                            ...(account.members ?? []).map((member) =>
+                            ...membersOf(account).map((member) =>
                                 liveUsage?.accounts.get(member.id),
                             ),
                         ])}
@@ -1582,7 +1742,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 aria-haspopup={hasModels ? "dialog" : undefined}
                 aria-label={
                     hasModels
-                        ? `Model: ${modelLabel}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
+                        ? `Model: ${modelLabel}${pillPinned ? ` on ${pillPinned}` : ""}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
                         : modelLabel
                 }
                 className="happy-composer-model-control__trigger"
@@ -1608,6 +1768,14 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 ) : null}
                 <span className="happy-composer-model-control__summary">
                     <span>{modelLabel}</span>
+                    {pillPinned ? (
+                        <span
+                            className="happy-composer-model-control__pinned"
+                            data-happy-desktop-ui="composer-model-control-pinned"
+                        >
+                            {pillPinned}
+                        </span>
+                    ) : null}
                     {hasModels && effortLabel ? (
                         <span className="happy-composer-model-control__effort">{effortLabel}</span>
                     ) : null}
@@ -1745,21 +1913,23 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                             <span className="happy-composer-model-control__service-name">
                                                                 {service.label}
                                                             </span>
-                                                            {/* A pool picks its own account per request; its dial says how full it is. */}
-                                                            {pool ? null : (
+                                                            {/* A Cloud provider names the account a chat starts on; a local pool, none. */}
+                                                            {routedOf(service) ? (
+                                                                <span className="happy-composer-model-control__account-name">
+                                                                    {pinnedOf(service)?.label ??
+                                                                        "Any account"}
+                                                                </span>
+                                                            ) : pool ? null : (
                                                                 <span className="happy-composer-model-control__account-name">
                                                                     {accountSummary(service)}
                                                                 </span>
                                                             )}
-                                                            {pool ? (
-                                                                <HeaderPool pool={pool} />
-                                                            ) : (
-                                                                <HeaderUsage
-                                                                    usage={liveUsage?.accounts.get(
-                                                                        accountOf(service),
-                                                                    )}
-                                                                />
-                                                            )}
+                                                            {/* A pool's own row carries its average; the header warns only once a window runs low. */}
+                                                            <HeaderUsage
+                                                                usage={liveUsage?.accounts.get(
+                                                                    accountOf(service),
+                                                                )}
+                                                            />
                                                             {props.accountsReadOnly ? null : (
                                                                 <span className="happy-composer-model-control__account-chevron">
                                                                     <Icon

@@ -222,7 +222,7 @@ it("nests a pool's accounts under it with their state, and never picks one from 
     expect(members[0]!.querySelector(".happy-composer-model-control__usage-gauge")).toBeNull();
     expect(signedOut(choices[1]!)?.textContent).toBe("Signed out");
     expect(choices[1]!.querySelector(".happy-composer-model-control__usage-gauge")).toBeNull();
-    expect(members[1]!.textContent).toBe("Second54%");
+    expect(members[1]!.textContent).toBe("Second54% wk");
 
     // Pointing at the pool's Current CLI shows its usage, highlighting that row alone.
     await userEvent.hover(members[0]!);

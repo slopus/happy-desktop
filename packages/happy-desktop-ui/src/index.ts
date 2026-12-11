@@ -205,10 +205,18 @@ export {
 } from "./ComposerModelControl";
 export {
     happyAgentComposerModelControlProps,
-    happyAgentComposerModelPoolsProject,
+    happyAgentComposerModelCloudProject,
+    type HappyAgentComposerModelCloudFeed,
+    type HappyAgentComposerModelCloudUsage,
     happyAgentComposerModelUsageProject,
     happyAgentComposerModelUsageWatch,
 } from "./happyAgentComposerModelControl";
+export {
+    happyAgentCloudSwitchNoticeText,
+    type HappyAgentCloudSwitch,
+    type HappyAgentCloudSwitchAccount,
+    type HappyAgentCloudSwitchReason,
+} from "./happyAgentCloudSwitchNotice";
 export type {
     ConversationSwitchSource,
     ConversationSwitchTarget,

@@ -3,8 +3,12 @@ import {
     happyAgentCloudOperatorProvider,
     happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
+    type HappyAgentCloudCredential,
+    type HappyAgentCloudProvidersSnapshot,
+    type HappyAgentCloudUsageAccount,
     type HappyAgentCloudUsageSnapshot,
     type HappyAgentCloudUsageStore,
+    type HappyAgentCloudUsageWindowId,
     type HappyAgentMenusSnapshot,
     type HappyAgentModelOption,
     type HappyAgentModelSelection,
@@ -22,6 +26,7 @@ import type {
     ComposerModelAccountUsage,
     ComposerModelChoice,
     ComposerModelControlProps,
+    ComposerModelPoolMember,
     ComposerModelService,
     ComposerModelServicePool,
     ComposerModelUsage,
@@ -103,6 +108,11 @@ export function happyAgentComposerModelControlProps(
         readonly sessionId?: HappyAgentSessionId;
         /** Adds a request to the Chief of Staff's draft and opens it. Nothing is sent. */
         readonly onChiefOfStaffAsk?: (request: HappyAgentChiefOfStaffRequest) => Promise<void>;
+        /**
+         * Opens where accounts are managed, in place of asking the Chief of
+         * Staff: Settings › Inference on Happy Cloud.
+         */
+        readonly onAccountsManage?: (() => void) | undefined;
         /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
         readonly chiefOfStaffName?: string;
     },
@@ -155,7 +165,15 @@ export function happyAgentComposerModelControlProps(
         ...(handlers.chiefOfStaffName === undefined
             ? {}
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
-        ...(ask === undefined ? {} : { onAccountsManage: () => ask({ kind: "accountsManage" }) }),
+        ...(handlers.onAccountsManage
+            ? {
+                  onAccountsManage: async () => {
+                      handlers.onAccountsManage?.();
+                  },
+              }
+            : ask === undefined
+              ? {}
+              : { onAccountsManage: () => ask({ kind: "accountsManage" }) }),
         selection: {
             service: current?.providerType ?? menus.currentProviderId,
             account: menus.currentProviderId,
@@ -295,24 +313,155 @@ export function happyAgentComposerModelUsageProject(
     return usage;
 }
 
+/** What the picker knows of Happy Cloud's providers: their pools, and every account in them. */
+export interface HappyAgentComposerModelCloudUsage {
+    /** Each pooled account by credential ID, and each provider's pool average by its own ID. */
+    readonly accounts: ReadonlyMap<string, ComposerModelAccountUsage>;
+    /** Each provider's pool for the dial in its header, by the provider's ID. */
+    readonly pools: ReadonlyMap<string, ComposerModelServicePool>;
+    /** Each provider's accounts in its own order, by the provider's ID. */
+    readonly members: ReadonlyMap<string, readonly ComposerModelPoolMember[]>;
+}
+
+/** The two windows the picker shows, under the names it gives them everywhere. */
+const CLOUD_PICKER_WINDOWS: readonly {
+    readonly id: HappyAgentCloudUsageWindowId;
+    readonly kind: "week" | "session";
+    readonly label: string;
+}[] = [
+    { id: "weekly", kind: "week", label: "Week" },
+    { id: "fiveHour", kind: "session", label: "Session" },
+];
+
+/** Whether an account is counted in its pool: on, signed in, and read. */
+function cloudCounted(
+    credential: HappyAgentCloudCredential,
+    read: HappyAgentCloudUsageAccount | undefined,
+): read is HappyAgentCloudUsageAccount {
+    return read !== undefined && read.active && read.metered && credential.state !== "invalid";
+}
+
+/** One credential as the picker lists it under its provider. */
+function cloudAccountUsage(
+    credential: HappyAgentCloudCredential,
+    read: HappyAgentCloudUsageAccount | undefined,
+    now: number,
+): ComposerModelAccountUsage | undefined {
+    const windows: Partial<Record<"week" | "session", ComposerModelUsageWindow>> = {};
+    for (const shown of CLOUD_PICKER_WINDOWS) {
+        const window = read?.windows.find((candidate) => candidate.id === shown.id);
+        if (window === undefined) continue;
+        const lapsed = window.resetsAt !== null && window.resetsAt <= now;
+        windows[shown.kind] = {
+            label: shown.label,
+            usedPercent: window.utilization,
+            ...(window.resetsAt === null
+                ? {}
+                : {
+                      resets: `${lapsed ? "reset" : "resets"} ${localDayTime(window.resetsAt, now)}`,
+                  }),
+            ...(lapsed ? { lapsed: true } : {}),
+        };
+    }
+    const signedOut = credential.state === "invalid";
+    const paused = !signedOut && (!credential.enabled || credential.state === "disabled");
+    const cooling =
+        !signedOut &&
+        !paused &&
+        credential.state === "cooling" &&
+        credential.coolingUntil !== null &&
+        credential.coolingUntil > now
+            ? credential.coolingUntil
+            : undefined;
+    const usage: ComposerModelAccountUsage = {
+        ...windows,
+        ...(read?.sampledAt == null ? {} : { updatedAt: read.sampledAt }),
+        ...(signedOut ? { signedOut: true } : {}),
+        ...(paused ? { paused: true } : {}),
+        ...(cooling === undefined
+            ? {}
+            : { limit: { state: "blocked", resets: localDayTime(cooling, now) } }),
+    };
+    // An API key, or an account never read, has nothing to say: its row keeps its name alone.
+    return Object.keys(usage).length === 0 ? undefined : usage;
+}
+
 /**
- * Each Happy Cloud provider's pool as the picker's header shows it, keyed by
- * the provider's ID, which is the picker's account. A provider with fewer than
- * two metered accounts has no pool to speak of, as in Settings.
+ * Happy Cloud's providers as the picker shows them: every account each one
+ * routes through, with its own windows, or that it is signed out or paused;
+ * and the pool as a whole, the plain mean of its counted accounts, both on the
+ * provider's own row and on the dial in its header. The pool's windows say
+ * when the next of its accounts starts over. Every account counts the same.
  */
-export function happyAgentComposerModelPoolsProject(
-    snapshot: HappyAgentCloudUsageSnapshot,
-): ReadonlyMap<string, ComposerModelServicePool> {
+export function happyAgentComposerModelCloudProject(
+    usage: HappyAgentCloudUsageSnapshot,
+    providers: HappyAgentCloudProvidersSnapshot,
+    now: number,
+): HappyAgentComposerModelCloudUsage {
+    const accounts = new Map<string, ComposerModelAccountUsage>();
     const pools = new Map<string, ComposerModelServicePool>();
-    for (const [connectionId, reading] of snapshot.readings) {
-        const pool = reading.usage?.pool;
-        if (!pool || pool.accounts < 2) continue;
-        pools.set(connectionId, {
+    const members = new Map<string, readonly ComposerModelPoolMember[]>();
+    for (const connection of providers.connections) {
+        const credentials = connection.credentials ?? [];
+        if (credentials.length === 0) continue;
+        members.set(
+            connection.id,
+            credentials.map((credential) => ({ id: credential.id, label: credential.label })),
+        );
+        const reading = usage.readings.get(connection.id)?.usage;
+        const reads = new Map(reading?.accounts.map((account) => [account.id, account]));
+        for (const credential of credentials) {
+            const shown = cloudAccountUsage(credential, reads.get(credential.id), now);
+            if (shown) accounts.set(credential.id, shown);
+        }
+        const pool = reading?.pool;
+        if (!pool) continue;
+        pools.set(connection.id, {
             value: pool.utilization,
             detail: `Pool: ${String(Math.round(pool.utilization))}% used · ${happyAgentCloudPoolDetail(pool)}`,
         });
+        const counted = credentials.flatMap((credential) => {
+            const read = reads.get(credential.id);
+            return cloudCounted(credential, read) ? [read] : [];
+        });
+        const windows: Partial<Record<"week" | "session", ComposerModelUsageWindow>> = {};
+        for (const shown of CLOUD_PICKER_WINDOWS) {
+            const window = pool.windows.find((candidate) => candidate.id === shown.id);
+            if (window === undefined) continue;
+            const next = Math.min(
+                ...counted.flatMap((account) =>
+                    account.windows.flatMap((candidate) =>
+                        candidate.id === shown.id &&
+                        candidate.resetsAt !== null &&
+                        candidate.resetsAt > now
+                            ? [candidate.resetsAt]
+                            : [],
+                    ),
+                ),
+            );
+            windows[shown.kind] = {
+                label: shown.label,
+                usedPercent: window.utilization,
+                ...(Number.isFinite(next)
+                    ? { resets: `next reset ${localDayTime(next, now)}` }
+                    : {}),
+            };
+        }
+        accounts.set(connection.id, {
+            ...windows,
+            ...(reading.sampledAt === null ? {} : { updatedAt: reading.sampledAt }),
+        });
     }
-    return pools;
+    return { accounts, pools, members };
+}
+
+/** Happy Cloud's usage and the providers whose credentials it is read for. */
+export interface HappyAgentComposerModelCloudFeed {
+    readonly usage: HappyAgentCloudUsageStore;
+    readonly providers: {
+        get(): HappyAgentCloudProvidersSnapshot;
+        subscribe(listener: () => void): () => void;
+    };
 }
 
 /**
@@ -333,18 +482,20 @@ const USAGE_AGE_TICK_MS = 15_000;
  * picker shows no token counts, so it does not follow them, and the store
  * keeps following across the remount of every conversation opened in turn
  * rather than reading again. On Happy Cloud it follows each provider's pool
- * too, for the dial beside its name.
+ * and the accounts in it too: the dial beside its name, and every account
+ * listed under it.
  */
 export function happyAgentComposerModelUsageWatch(
     store: HappyAgentProviderUsageStore,
-    cloud?: HappyAgentCloudUsageStore,
+    cloud?: HappyAgentComposerModelCloudFeed,
 ): ComposerModelUsageWatch {
     /* One entry per subscription, so a listener subscribed twice is released twice. */
     const listeners = new Set<{ readonly listener: (usage: ComposerModelUsage) => void }>();
     let held:
         | {
               readonly snapshot: HappyAgentProviderUsageSnapshot;
-              readonly cloud: HappyAgentCloudUsageSnapshot | undefined;
+              readonly pools: HappyAgentCloudUsageSnapshot | undefined;
+              readonly providers: HappyAgentCloudProvidersSnapshot | undefined;
               readonly usage: ComposerModelUsage;
           }
         | undefined;
@@ -352,18 +503,27 @@ export function happyAgentComposerModelUsageWatch(
     const project = (
         snapshot: HappyAgentProviderUsageSnapshot,
         pools: HappyAgentCloudUsageSnapshot | undefined,
+        providers: HappyAgentCloudProvidersSnapshot | undefined,
     ): ComposerModelUsage => {
         const now = Date.now();
+        const accounts = happyAgentComposerModelUsageProject(snapshot, now);
+        const projected =
+            pools === undefined || providers === undefined
+                ? undefined
+                : happyAgentComposerModelCloudProject(pools, providers, now);
         held = {
             snapshot,
-            cloud: pools,
-            usage: {
-                accounts: happyAgentComposerModelUsageProject(snapshot, now),
-                ...(pools === undefined
-                    ? {}
-                    : { pools: happyAgentComposerModelPoolsProject(pools) }),
-                now,
-            },
+            pools,
+            providers,
+            usage: projected
+                ? {
+                      // The provider's own reading names the accounts the picker lists on Happy Cloud.
+                      accounts: new Map([...accounts, ...projected.accounts]),
+                      pools: projected.pools,
+                      members: projected.members,
+                      now,
+                  }
+                : { accounts, now },
         };
         return held.usage;
     };
@@ -371,12 +531,14 @@ export function happyAgentComposerModelUsageWatch(
     // nothing was subscribed is not shown as still ahead.
     const get = (): ComposerModelUsage => {
         const snapshot = store.get();
-        const pools = cloud?.get();
+        const pools = cloud?.usage.get();
+        const providers = cloud?.providers.get();
         return held?.snapshot === snapshot &&
-            held.cloud === pools &&
+            held.pools === pools &&
+            held.providers === providers &&
             Date.now() - held.usage.now < USAGE_AGE_TICK_MS
             ? held.usage
-            : project(snapshot, pools);
+            : project(snapshot, pools, providers);
     };
     const notify = (usage: ComposerModelUsage) => {
         for (const entry of listeners) entry.listener(usage);
@@ -391,27 +553,33 @@ export function happyAgentComposerModelUsageWatch(
                 // projected: a reader may project a new reading before the
                 // store gets round to announcing it here.
                 let told = store.get();
-                let toldPools = cloud?.get();
+                let toldPools = cloud?.usage.get();
+                let toldProviders = cloud?.providers.get();
                 const changed = () => {
                     const snapshot = store.get();
-                    const pools = cloud?.get();
-                    if (snapshot === told && pools === toldPools) return;
+                    const pools = cloud?.usage.get();
+                    const providers = cloud?.providers.get();
+                    if (snapshot === told && pools === toldPools && providers === toldProviders)
+                        return;
                     told = snapshot;
                     toldPools = pools;
+                    toldProviders = providers;
                     notify(get());
                 };
                 const unsubscribe = store.subscribe(changed);
                 // Holding the pools' store is what has it read them.
-                const unsubscribePools = cloud?.subscribe(changed);
+                const unsubscribePools = cloud?.usage.subscribe(changed);
+                const unsubscribeProviders = cloud?.providers.subscribe(changed);
                 // A reset passing is a change of its own, so the clock projects the reading again.
                 const timer = setInterval(
-                    () => notify(project(store.get(), cloud?.get())),
+                    () => notify(project(store.get(), cloud?.usage.get(), cloud?.providers.get())),
                     USAGE_AGE_TICK_MS,
                 );
                 release = () => {
                     clearInterval(timer);
                     unsubscribe();
                     unsubscribePools?.();
+                    unsubscribeProviders?.();
                 };
             }
             listener(get());

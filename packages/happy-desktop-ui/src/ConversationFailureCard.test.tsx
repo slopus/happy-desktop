@@ -520,9 +520,9 @@ it("opens the picker's accounts from the chevron, asks for fresh usage, picks wi
                 ?.textContent ?? "",
         ].join("|");
     expect(rows.map(words)).toEqual([
-        "claude_work · Opus 5.5|62%",
-        "claude_extra · Opus 5.5|39%",
-        "codex · GPT-6.1 Sol|82%",
+        "claude_work · Opus 5.5|62% wk",
+        "claude_extra · Opus 5.5|39% wk",
+        "codex · GPT-6.1 Sol|82% wk",
         "grok · Grok 4.7|",
     ]);
     expect(rows.map((row) => row.hasAttribute("data-selected"))).toEqual([
@@ -956,10 +956,10 @@ it("switches from the conversation's live picker source, follows its usage, and 
             .find((row) => row.textContent?.startsWith(providerId))
             ?.querySelector('[data-happy-desktop-ui="composer-model-control-usage-gauge"]')
             ?.textContent;
-    expect(gauge("codex")).toBe("82%");
+    expect(gauge("codex")).toBe("82% wk");
     // A refreshed reading lands in the open list.
     live.set({ accounts: new Map([...USAGE.accounts, ["codex", week(70)]]), now: NOW });
-    await expect.poll(() => gauge("codex")).toBe("30%");
+    await expect.poll(() => gauge("codex")).toBe("30% wk");
     document
         .querySelector<HTMLButtonElement>('[data-happy-desktop-ui="conversation-switch-row"]')!
         .click();

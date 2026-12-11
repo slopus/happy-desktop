@@ -79,6 +79,14 @@
     color: var(--text-secondary);
 }
 
+/* The Happy Cloud account the chat is pinned to, after the model's name. */
+.happy-composer-model-control__pinned {
+    max-width: 140px;
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+}
+
 /* The usage warning: one ring before the model name, present only while the
  * selected account runs low, so a quiet pill reserves no room for it. The
  * ring's 12px box sits on the pill's centre line with the name's 18px line. */
@@ -395,6 +403,15 @@
     white-space: nowrap;
 }
 
+/* A switched-off account says so in place of its gauge, quietly: it was meant to be off. */
+.happy-composer-model-control__paused {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
 .happy-composer-model-control__name,
 .happy-composer-model-control__service-name,
 .happy-composer-model-control__account-name {
@@ -589,8 +606,42 @@
     transform: translateY(0.5px);
 }
 
+/* A pool's header names no account, and one with room shows no ring: nothing
+ * else takes the room, so the chevron keeps to the trailing edge itself. */
+.happy-composer-model-control__service-name + .happy-composer-model-control__account-chevron {
+    margin-left: auto;
+}
+
 .happy-composer-model-control__option {
     cursor: pointer;
+}
+
+/* A Happy Cloud account that cannot be started on: its gauge says why. */
+.happy-composer-model-control__member[data-choice]:disabled {
+    cursor: default;
+}
+
+.happy-composer-model-control__member[data-choice]:disabled .happy-composer-model-control__name {
+    color: var(--text-secondary);
+}
+
+/* Whose numbers the usage shows, where no row is highlighted to say. */
+.happy-composer-model-control__usage-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The one line saying none of the accounts below is picked here. */
+.happy-composer-model-control__routed-note {
+    padding: 4px 10px 2px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
 }
 
 .happy-composer-model-control__footer-action {
@@ -844,6 +895,10 @@
     color: var(--box-warning-text);
 }
 
+.happy-composer-model-control__usage-limit[data-state="paused"] {
+    color: var(--text-secondary);
+}
+
 /* A number that is no longer current reads quietly, beside its empty ring. */
 .happy-composer-model-control__usage-gauge[data-unknown] {
     color: var(--text-secondary);
@@ -854,21 +909,4 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-/* A pool's dial in its provider's header, with its number once it is high. */
-.happy-composer-model-control__pool {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.happy-composer-model-control__pool[data-tone="warning"]
-    .happy-composer-model-control__usage-value {
-    color: var(--box-warning-text);
-}
-
-.happy-composer-model-control__pool[data-tone="critical"]
-    .happy-composer-model-control__usage-value {
-    color: var(--warning-critical);
 }

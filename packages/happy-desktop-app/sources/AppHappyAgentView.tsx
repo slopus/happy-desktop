@@ -139,6 +139,7 @@ import type {
     HappyAgentClusterSecretsStore,
     HappyAgentAvailabilitySnapshot,
     HappyAgentProviderUsageStore,
+    HappyAgentCloudProvidersStore,
     HappyAgentCloudUsageStore,
     HappyAgentProvidersStore,
     HappyAgentSessionLocation,
@@ -4973,6 +4974,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
                         cloudUsage={active.session.cloudUsage?.()}
+                        cloudProviders={active.session.cloudProviders?.()}
+                        onCloudAccountsManage={cloudAccountsManageOf(
+                            active.session,
+                            props.onSettingsSectionOpen,
+                        )}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -4991,6 +4997,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         happyAgentOnline={activeHappyAgentOnline}
                         providerUsage={active.session.providerUsage}
                         cloudUsage={active.session.cloudUsage?.()}
+                        cloudProviders={active.session.cloudProviders?.()}
+                        onCloudAccountsManage={cloudAccountsManageOf(
+                            active.session,
+                            props.onSettingsSectionOpen,
+                        )}
                         workspace={active.session.workspace}
                         {...(activeAvailability?.refusal === undefined
                             ? {}
@@ -5189,6 +5200,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 ? { providerUsage: session.providerUsage }
                                 : {})}
                             cloudUsage={session.cloudUsage?.()}
+                            cloudProviders={session.cloudProviders?.()}
+                            onCloudAccountsManage={cloudAccountsManageOf(
+                                session,
+                                props.onSettingsSectionOpen,
+                            )}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
                                 ? {}
@@ -5315,6 +5331,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     happyAgentOnline={activeHappyAgentOnline}
                     providerUsage={active.session.providerUsage}
                     cloudUsage={active.session.cloudUsage?.()}
+                    cloudProviders={active.session.cloudProviders?.()}
+                    onCloudAccountsManage={cloudAccountsManageOf(
+                        active.session,
+                        props.onSettingsSectionOpen,
+                    )}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
                     {...(voiceFocus?.target.connectionId === active.id &&
@@ -6849,8 +6870,12 @@ function HappyAgentSurfaceChat(props: {
     artifacts?: HappyAgentArtifacts;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
-    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    /** Each Happy Cloud provider's pool and accounts, for the model picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
+    /** Happy Cloud's providers, whose credentials name the picker's pool accounts. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     viewerId: string;
     happyAgentOnline: () => boolean;
     /** Why this Happy Agent cannot currently accept network actions. */
@@ -6875,7 +6900,11 @@ function HappyAgentSurfaceChat(props: {
         props.workspace.get,
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(
+        props.providerUsage,
+        props.cloudUsage,
+        props.cloudProviders,
+    );
     // The address applies the conversation before this renders; one still
     // naming another is the moment between, and reads as still loading.
     const conversation =
@@ -6895,6 +6924,7 @@ function HappyAgentSurfaceChat(props: {
             {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
             {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
             modelUsageWatch={modelUsageWatch}
+            onCloudAccountsManage={props.onCloudAccountsManage}
             conversation={conversation}
             emptyContent={
                 <EmptyState
@@ -7577,8 +7607,12 @@ interface HappyAgentWorkspaceSurfaceProps {
     onArtifactOpen?: (artifactId: string) => void;
     /** Account usage for the model picker's account submenu; read only while that submenu is open. */
     providerUsage?: HappyAgentProviderUsageStore;
-    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    /** Each Happy Cloud provider's pool and accounts, for the model picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
+    /** Happy Cloud's providers, whose credentials name the picker's pool accounts. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     /** The conversation a voice call points at in this Happy Agent, marked on its tab. */
     voiceFocusSessionId?: string;
     browserConnectionId: string | null;
@@ -7658,22 +7692,51 @@ interface HappyAgentWorkspaceSurfaceProps {
  * pure projection.
  */
 /**
+ * Where the model picker's "Manage accounts" goes on Happy Cloud: Settings ›
+ * Inference, where the server's providers and their accounts are managed,
+ * rather than the Chief of Staff, who cannot change them. Anywhere else it
+ * keeps asking the Chief of Staff.
+ */
+function cloudAccountsManageOf(
+    session:
+        | { readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined }
+        | undefined,
+    settingsSectionOpen: ((section: string) => void) | undefined,
+): (() => void) | undefined {
+    if (!settingsSectionOpen || session?.cloudProviders?.() === undefined) return undefined;
+    return () => settingsSectionOpen("providers");
+}
+
+/**
  * The model picker's account-usage feed for one session. The picker treats a
  * new watch as a new lease on the daemon's usage reads, so it keeps one identity
  * for as long as the store does.
  */
 function useComposerModelUsageWatch(
     store: HappyAgentProviderUsageStore | undefined,
-    cloud: HappyAgentCloudUsageStore | undefined,
+    cloudUsage: HappyAgentCloudUsageStore | undefined,
+    cloudProviders: HappyAgentCloudProvidersStore | undefined,
 ): ComposerModelUsageWatch | undefined {
     return useMemo(
-        () => (store ? happyAgentComposerModelUsageWatch(store, cloud) : undefined),
-        [store, cloud],
+        () =>
+            store
+                ? happyAgentComposerModelUsageWatch(
+                      store,
+                      cloudUsage && cloudProviders
+                          ? { usage: cloudUsage, providers: cloudProviders }
+                          : undefined,
+                  )
+                : undefined,
+        [store, cloudUsage, cloudProviders],
     );
 }
 
 function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(
+        props.providerUsage,
+        props.cloudUsage,
+        props.cloudProviders,
+    );
     const checkoutsStore =
         props.chatId === undefined ? undefined : props.checkoutsOf?.(props.chatId);
     const checkouts = useSyncExternalStore(
@@ -8672,6 +8735,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 composer={workspace.groupComposer}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                onCloudAccountsManage={props.onCloudAccountsManage}
                 {...(workspace.groupSessionDraft
                     ? { draftMenus: workspace.groupSessionDraft.menus }
                     : {})}
@@ -8693,6 +8757,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : { onInvalidMessageReport: props.onInvalidMessageReport })}
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
+                onCloudAccountsManage={props.onCloudAccountsManage}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 inlineEngines={{
                     ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
@@ -10221,6 +10286,8 @@ function HappyAgentGroupComposer(props: {
     composer: ComposerSource;
     composerNotice?: readonly string[];
     modelUsageWatch?: ComposerModelUsageWatch;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     /**
      * How that first conversation will be configured, and the options behind
      * those choices. Absent until the model catalog has been read, which is
@@ -10283,6 +10350,7 @@ function HappyAgentGroupComposer(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(draftMenus, {
                                     usageWatch: props.modelUsageWatch,
+                                    onAccountsManage: props.onCloudAccountsManage,
                                     ...(props.chiefOfStaffName === undefined
                                         ? {}
                                         : { chiefOfStaffName: props.chiefOfStaffName }),
@@ -10392,6 +10460,8 @@ function HappyAgentConversationBody(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -10460,6 +10530,7 @@ function HappyAgentConversationBody(props: {
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 modelUsageWatch={props.modelUsageWatch}
+                onCloudAccountsManage={props.onCloudAccountsManage}
                 conversation={conversation.value}
                 emptyContent={props.emptyContent}
                 focusOnType={props.focusOnType}
@@ -11085,6 +11156,8 @@ function HappyAgentConversationSurface(props: {
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
     modelUsageWatch?: ComposerModelUsageWatch;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     conversation: HappyAgentConversationSnapshot;
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -11214,6 +11287,7 @@ function HappyAgentConversationSurface(props: {
     const modelControl = conversation.menus
         ? happyAgentComposerModelControlProps(conversation.menus, {
               usageWatch: props.modelUsageWatch,
+              onAccountsManage: props.onCloudAccountsManage,
               sessionId: conversation.conversationId as HappyAgentSessionId,
               ...(props.chiefOfStaffName === undefined
                   ? {}
@@ -12153,8 +12227,12 @@ function CreationTabbedPane(props: { children: ReactNode; label: string }) {
 function HappyAgentCreateBotSurface(props: {
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
-    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    /** Each Happy Cloud provider's pool and accounts, for the model picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
+    /** Happy Cloud's providers, whose credentials name the picker's pool accounts. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
@@ -12164,7 +12242,11 @@ function HappyAgentCreateBotSurface(props: {
         props.workspace.get,
     );
     const botCreate = snapshot.botCreate;
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(
+        props.providerUsage,
+        props.cloudUsage,
+        props.cloudProviders,
+    );
     if (!botCreate) return null;
     const store = props.workspace;
     const menus = botCreate.menus;
@@ -12188,6 +12270,7 @@ function HappyAgentCreateBotSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    onAccountsManage: props.onCloudAccountsManage,
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
@@ -12279,8 +12362,12 @@ function HappyAgentCreateTaskSurface(props: {
     purpose: HappyAgentTaskCreatePurpose;
     happyAgentOnline: () => boolean;
     providerUsage?: HappyAgentProviderUsageStore;
-    /** Each Happy Cloud provider's pool, for the dial beside its name in the picker. */
+    /** Each Happy Cloud provider's pool and accounts, for the model picker. */
     cloudUsage?: HappyAgentCloudUsageStore | undefined;
+    /** Happy Cloud's providers, whose credentials name the picker's pool accounts. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
+    /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
+    onCloudAccountsManage?: (() => void) | undefined;
     unavailable?: string;
     workspace: HappyAgentWorkspaceStore;
 }) {
@@ -12290,7 +12377,11 @@ function HappyAgentCreateTaskSurface(props: {
         props.workspace.get,
     );
     const taskCreate = snapshot.taskCreate;
-    const modelUsageWatch = useComposerModelUsageWatch(props.providerUsage, props.cloudUsage);
+    const modelUsageWatch = useComposerModelUsageWatch(
+        props.providerUsage,
+        props.cloudUsage,
+        props.cloudProviders,
+    );
     if (!taskCreate || taskCreate.purpose !== props.purpose) return null;
     const store = props.workspace;
     const menus = taskCreate.menus;
@@ -12307,6 +12398,7 @@ function HappyAgentCreateTaskSurface(props: {
                             <ComposerModelControl
                                 {...happyAgentComposerModelControlProps(menus, {
                                     usageWatch: modelUsageWatch,
+                                    onAccountsManage: props.onCloudAccountsManage,
                                     ...chiefOfStaffNameProps(snapshot.list.bots),
                                     onChiefOfStaffAsk: (request) =>
                                         store.chiefOfStaffDraftAppend(request),
