@@ -565,6 +565,7 @@ const fileTierRows: readonly HappyAgentFileTierRow[] = [
 const discoveryRows: readonly InferenceDiscoveryRow[] = [
     {
         id: "openai-env",
+        tile: { mark: "openai", tone: "green", size: "small" },
         label: "OpenAI API key",
         detail: "From your terminal setup · ends in 4f2a",
         source: "$OPENAI_API_KEY",
@@ -573,6 +574,7 @@ const discoveryRows: readonly InferenceDiscoveryRow[] = [
     },
     {
         id: "claude-sub",
+        tile: { mark: "claude", tone: "orange", size: "small" },
         label: "Claude subscription (ada@example.com, Max)",
         detail: "Imported token · From Claude Code",
         note: "A token copied from this computer: it may stop working, and Claude Code here signs out. Signing in directly is better.",
@@ -581,24 +583,28 @@ const discoveryRows: readonly InferenceDiscoveryRow[] = [
     },
     {
         id: "anthropic-env",
+        tile: { mark: "claude", tone: "orange", size: "small" },
         label: "Anthropic API key",
         detail: "From your terminal setup · ends in 9c1e",
         state: { kind: "duplicate" },
     },
     {
         id: "codex-key",
-        label: "OpenAI API key",
-        detail: "From Codex · ends in 77b0",
+        tile: { ionicon: "key-outline", tone: "gray", size: "small" },
+        label: "Mistral API key",
+        detail: "From your terminal setup · ends in 77b0",
         state: { kind: "checking" },
     },
     {
         id: "grok-key",
+        tile: { mark: "grok", tone: "gray", size: "small" },
         label: "Grok API key",
         detail: "From Grok · ends in e3d5",
         state: { kind: "failed", message: "xAI refused this key: it has been revoked." },
     },
     {
         id: "aws-session",
+        tile: { ionicon: "cloud-outline", tone: "orange", size: "small" },
         label: "Amazon Bedrock",
         detail: "From your AWS settings",
         state: {
@@ -1487,7 +1493,6 @@ export function HappyAgentSettingsBlueprintPage() {
                     />
                     <HappyAgentProviderSettings
                         currentTime={PROVIDERS_NOW}
-                        detail="openai"
                         onKeyAdd={() => Promise.resolve()}
                         onKeyEnabledChange={noop}
                         onKeyRemove={noop}

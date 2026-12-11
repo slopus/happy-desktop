@@ -508,6 +508,7 @@ function Journey(props: {
 /** What the server found on this Mac, as the adapter makes it from the search. */
 const FOUND_OPENAI: InferenceDiscoveryRow = {
     id: "openai",
+    tile: { mark: "openai", tone: "green", size: "small" },
     label: "OpenAI API key",
     detail: "From your terminal setup · ends in 4f2a",
     source: "~/.zshrc",
@@ -516,6 +517,7 @@ const FOUND_OPENAI: InferenceDiscoveryRow = {
 };
 const FOUND_ANTHROPIC: InferenceDiscoveryRow = {
     id: "anthropic",
+    tile: { mark: "claude", tone: "orange", size: "small" },
     label: "Anthropic API key",
     detail: "From Happy Agent · ends in 9c1e",
     source: "~/Happy/Config/happy.toml [claude]",
@@ -524,6 +526,7 @@ const FOUND_ANTHROPIC: InferenceDiscoveryRow = {
 };
 const FOUND_CLAUDE: InferenceDiscoveryRow = {
     id: "claude",
+    tile: { mark: "claude", tone: "orange", size: "small" },
     label: "Claude subscription (olga@acme.dev, Max)",
     detail: "Imported token · From Claude Code",
     source: "macOS Keychain · Claude Code-credentials",
@@ -533,6 +536,7 @@ const FOUND_CLAUDE: InferenceDiscoveryRow = {
 };
 const FOUND_CHATGPT: InferenceDiscoveryRow = {
     id: "chatgpt",
+    tile: { mark: "openai", tone: "green", size: "small" },
     label: "ChatGPT subscription (olga@acme.dev, Plus)",
     detail: "Imported token · From Codex",
     source: "~/.codex/auth.json",
@@ -542,6 +546,7 @@ const FOUND_CHATGPT: InferenceDiscoveryRow = {
 };
 const FOUND_AWS: InferenceDiscoveryRow = {
     id: "aws",
+    tile: { ionicon: "cloud-outline", tone: "orange", size: "small" },
     label: "Amazon Bedrock",
     detail: "From your AWS settings",
     source: "~/.aws/credentials [default]",

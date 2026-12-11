@@ -2,7 +2,7 @@
  * What Happy Cloud found on this computer to use for AI, as a checklist
  * (InferenceDiscoveryList.tsx). One ink, the surrounding text colour, so it
  * reads on the onboarding sky and in Settings alike: quiet parts mix it to
- * 72%. Rows are 44px, 72px with a two-line warning, 4px apart. The checkbox, the
+ * 72%. Rows are 44px, 58px with a warning line, 4px apart. The checkbox, the
  * Team / Just me picker and the row's end each keep one fixed box, so the
  * words never move as a spinner becomes a check or a choice is made.
  */
@@ -53,9 +53,13 @@
     font-size: 12px;
 }
 
-/* A noted row holds its warning on up to two lines. */
+/* A noted row holds its warning on one more line. */
 .happy-inference-discovery__row[data-noted="true"] {
-    height: 72px;
+    height: 58px;
+}
+
+.happy-inference-discovery__tile {
+    flex: none;
 }
 
 .happy-inference-discovery__check {
@@ -90,10 +94,9 @@
 }
 
 .happy-inference-discovery__note {
-    display: -webkit-box;
     overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     color: var(--warning);
     font-size: 11px;
     line-height: 14px;

@@ -13,6 +13,8 @@ import type {
     InferenceDiscoveryRowState,
 } from "happy-desktop-ui";
 
+import { appVendorTile } from "./appVendorTile";
+
 /** Why the reader can't import for whom, when the server says so. */
 const TEAM_REFUSAL = "Your role can't add AI connections for the team.";
 const PERSONAL_REFUSAL = "Your role can't add AI connections of your own.";
@@ -55,13 +57,20 @@ function discoveryRow(
     return {
         id: item.id,
         label: name.title,
+        tile: {
+            ...appVendorTile(
+                item.kind === "aws_keys" ? "bedrock" : item.provider,
+                item.kind === "oauth" || item.kind === "oauth_token",
+            ),
+            size: "small",
+        },
         detail: [token ? "Imported token" : null, name.from || null].filter(Boolean).join(" · "),
         ...(item.source === "" ? {} : { source: item.source }),
         ...(token
             ? {
                   note: item.signsOut
-                      ? `A token copied from ${here}: it may stop working, and ${signInApp(item)} here signs out. Signing in directly is better.`
-                      : `A token copied from ${here}: it may stop working. Signing in directly is better.`,
+                      ? `May stop working, and signs ${signInApp(item)} out on ${here}.`
+                      : "May stop working. Signing in directly lasts.",
               }
             : {}),
         state: rowState(item),

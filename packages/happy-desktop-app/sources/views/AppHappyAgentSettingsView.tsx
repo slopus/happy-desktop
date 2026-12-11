@@ -178,6 +178,7 @@ import { AppHandbookSettings } from "./AppHandbookSettings";
 import { AppSystemMonitorSettings } from "./AppSystemMonitorSettings";
 import { HappyAgentPluginsSurface } from "./HappyAgentPluginsSurface";
 import { openExternalLink } from "../externalLink";
+import { APP_VENDOR_TILES } from "../components/appVendorTile";
 import {
     appInferenceDiscoveryChosen,
     appInferenceDiscoveryProps,
@@ -2937,33 +2938,22 @@ function cloudVendorName(vendor: string): string {
     return CLOUD_VENDOR_NAMES[vendor] ?? vendor;
 }
 
-/** The tile each Happy Cloud vendor wears: its own mark, or a glyph where it has none. */
-const CLOUD_VENDOR_TILES: Readonly<Record<string, IconTileProps>> = {
-    openai: { mark: "openai", tone: "green" },
-    codex: { mark: "openai", tone: "green" },
-    anthropic: { mark: "claude", tone: "orange" },
-    "claude-code": { mark: "claude", tone: "orange" },
-    grok: { mark: "grok", tone: "gray" },
-    antigravity: { mark: "gemini", tone: "blue" },
-    bedrock: { ionicon: "cloud-outline", tone: "orange" },
-};
-
 /**
  * A connection's tile: its one vendor's, from the team connection's own ID
  * or the credentials it holds; a person for the reader's mixed account, and
  * a stack for a named provider of several vendors or none yet.
  */
 function cloudConnectionTile(connection: HappyAgentCloudConnection): IconTileProps {
-    const own = CLOUD_VENDOR_TILES[connection.id];
+    const own = APP_VENDOR_TILES[connection.id];
     if (own) return own;
     const vendors = new Set(
         (connection.credentials?.map((credential) => credential.vendor) ?? connection.vendors).map(
-            (vendor) => CLOUD_VENDOR_TILES[vendor]?.mark ?? vendor,
+            (vendor) => APP_VENDOR_TILES[vendor]?.mark ?? vendor,
         ),
     );
     const only = vendors.size === 1 ? [...vendors][0] : undefined;
     const tile = only
-        ? Object.values(CLOUD_VENDOR_TILES).find((entry) => (entry.mark ?? "") === only)
+        ? Object.values(APP_VENDOR_TILES).find((entry) => (entry.mark ?? "") === only)
         : undefined;
     if (tile) return tile;
     return connection.id === "private"

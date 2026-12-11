@@ -1,5 +1,6 @@
 import { Checkbox } from "./Checkbox";
 import { Icon } from "./Icon";
+import { IconTile, type IconTileProps } from "./IconTile";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
 
@@ -56,7 +57,9 @@ export interface InferenceDiscoveryPick {
 
 export interface InferenceDiscoveryRow {
     readonly id: string;
-    /** What it is, such as "Claude subscription" or `OPENAI_API_KEY`. */
+    /** Its vendor's mark, or a plain one for a vendor the app has none for. */
+    readonly tile: IconTileProps;
+    /** What it is, such as "Claude subscription (olga@acme.dev, Max)". */
     readonly label: string;
     /** Where it was found, in plain words, such as "From Claude Code". */
     readonly detail: string;
@@ -155,6 +158,7 @@ function Row(props: {
                     />
                 ) : null}
             </span>
+            <IconTile {...row.tile} className="happy-inference-discovery__tile" />
             <span className="happy-inference-discovery__text">
                 <span className="happy-inference-discovery__label">{row.label}</span>
                 <span className="happy-inference-discovery__detail">{detail}</span>
