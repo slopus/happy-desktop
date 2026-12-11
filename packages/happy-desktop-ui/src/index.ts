@@ -1659,9 +1659,16 @@ export {
     type HappyAgentUsageProviderRow,
 } from "./pages/settings/HappyAgentUsageSettings";
 export {
+    HappyAgentTeamActivitySettings,
+    type HappyAgentTeamActivityDay,
+    type HappyAgentTeamActivityMember,
+    type HappyAgentTeamActivitySettingsProps,
+} from "./pages/settings/HappyAgentTeamActivitySettings";
+export {
     UsageActivityGrid,
     type UsageActivityDay,
     type UsageActivityGridProps,
+    type UsageActivityUnit,
 } from "./UsageActivityGrid";
 export { providerAccountName } from "./pages/settings/providerAccountName";
 export { ConnectionShell, type ConnectionShellItem } from "./ConnectionShell";

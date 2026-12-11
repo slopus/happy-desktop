@@ -1,7 +1,8 @@
 /*
- * C-342 UsageActivityGrid: one 10px cell a day on a 12px pitch. The year grid
- * keeps week columns and weekday rows; the strip is one row. Cells are placed
- * absolutely inside a box sized to the grid, so hovering never reflows it.
+ * C-342 UsageActivityGrid. The year fills the width it is given: each week is
+ * a column of the box and each day a square slot in it, the cell 80% of the
+ * slot in its middle, so the whole year shows at any width with nothing to
+ * scroll. The strip is one row of 10px cells on a 12px pitch and scrolls.
  *
  * Shades are the link color mixed over nothing at 25/45/70/100%, so the same
  * five levels read in light and dark alike; level 0 is the selected surface.
@@ -9,131 +10,117 @@
 
 .happy-usage-activity {
     display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-usage-activity[data-variant="year"] {
+    width: 100%;
+}
+
+.happy-usage-activity[data-variant="strip"] {
+    flex-direction: row;
     max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
 }
 
-.happy-usage-activity__body {
+/* Room above the year for its months and to its left for its weekdays,
+   which hang outside the box of cells. */
+.happy-usage-activity__frame {
     display: flex;
-    flex: none;
-    gap: 6px;
+    padding: 20px 0 0 28px;
 }
 
-.happy-usage-activity__weekdays {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 2px;
-    /* Under the month row: its 16px line and 4px gap. */
-    padding-top: 20px;
-}
-
-.happy-usage-activity__weekdays span {
-    height: 10px;
-    color: var(--text-secondary);
-    font-size: 9px;
-    line-height: 10px;
-}
-
-.happy-usage-activity__plot {
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.happy-usage-activity__months {
+.happy-usage-activity__cells {
     position: relative;
-    height: 16px;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
-.happy-usage-activity__months span {
+.happy-usage-activity[data-variant="strip"] .happy-usage-activity__cells {
+    flex: none;
+}
+
+.happy-usage-activity__month {
+    /* Absolute: a month label stands over the week column it starts in, a share
+       of the box's width that no flex track follows. */
     position: absolute;
-    top: 0;
+    bottom: calc(100% + 4px);
     color: var(--text-secondary);
     font-size: 11px;
     line-height: 16px;
     white-space: nowrap;
 }
 
-.happy-usage-activity__cells {
-    position: relative;
-    flex: none;
+.happy-usage-activity__weekday {
+    /* Absolute: a weekday label sits beside its row, a seventh of the box's
+       height, which follows the width it is given. */
+    position: absolute;
+    right: calc(100% + 6px);
+    display: flex;
+    align-items: center;
+    color: var(--text-secondary);
+    font-size: 9px;
+    line-height: 10px;
+    white-space: nowrap;
 }
 
 .happy-usage-activity__cell {
     position: absolute;
+}
+
+.happy-usage-activity[data-variant="strip"] .happy-usage-activity__cell {
     width: 10px;
     height: 10px;
+}
+
+.happy-usage-activity__cell,
+.happy-usage-activity__legend-cell {
     border-radius: 2px;
     background-color: var(--surface-selected);
 }
 
-.happy-usage-activity__cell[data-level="1"] {
+.happy-usage-activity__cell[data-level="1"],
+.happy-usage-activity__legend-cell[data-level="1"] {
     background-color: color-mix(in srgb, var(--text-link) 25%, transparent);
 }
 
-.happy-usage-activity__cell[data-level="2"] {
+.happy-usage-activity__cell[data-level="2"],
+.happy-usage-activity__legend-cell[data-level="2"] {
     background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
 }
 
-.happy-usage-activity__cell[data-level="3"] {
+.happy-usage-activity__cell[data-level="3"],
+.happy-usage-activity__legend-cell[data-level="3"] {
     background-color: color-mix(in srgb, var(--text-link) 70%, transparent);
 }
 
-.happy-usage-activity__cell[data-level="4"] {
+.happy-usage-activity__cell[data-level="4"],
+.happy-usage-activity__legend-cell[data-level="4"] {
     background-color: var(--text-link);
 }
 
-.happy-usage-activity__cell:hover {
-    outline: 1px solid var(--text-secondary);
-    outline-offset: 0;
-}
-
-/* Fixed to the viewport so a grid that scrolls sideways never clips it; it
-   sits above the hovered cell, centered, or kept inside the window near an edge. */
-.happy-usage-activity__bubble {
-    position: fixed;
-    z-index: var(--happy-z-overlay);
+/* The five shades, least to most, closing the year at its right edge. */
+.happy-usage-activity__legend {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    width: max-content;
-    max-width: 280px;
-    padding: 6px 8px;
-    border: 1px solid var(--modal-border);
-    border-radius: var(--happy-radius-sm);
-    background: var(--surface);
-    box-shadow: 0 2px 8px var(--shadow-color);
-    color: var(--text);
-    font-size: 12px;
-    line-height: 16px;
-    font-variant-numeric: tabular-nums;
-    pointer-events: none;
-    transform: translate(-50%, calc(-100% - 6px));
-}
-
-.happy-usage-activity__bubble[data-side="start"] {
-    transform: translate(-8px, calc(-100% - 6px));
-}
-
-.happy-usage-activity__bubble[data-side="end"] {
-    transform: translate(calc(-100% + 8px), calc(-100% - 6px));
-}
-
-.happy-usage-activity__bubble strong {
-    font-weight: 600;
-}
-
-.happy-usage-activity__bubble-model {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
     color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
 }
 
-.happy-usage-activity__bubble-model span:first-child {
-    font-family: var(--happy-font-mono);
-    font-size: 11px;
+.happy-usage-activity__legend-cells {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.happy-usage-activity__legend-cell {
+    flex: none;
+    width: 10px;
+    height: 10px;
 }
