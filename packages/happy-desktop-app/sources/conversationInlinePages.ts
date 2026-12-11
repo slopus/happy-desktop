@@ -191,6 +191,7 @@ function genUiClusterSecretHostCreate(
                 // The form shows no countdown, so the secret's expiry needs no clock correction.
                 secret: form.secret ? clusterSecretRow(form.secret, 0) : undefined,
                 ...(form.ownerChange ? { ownerChange: form.ownerChange } : {}),
+                ...(form.instructions === undefined ? {} : { instructions: form.instructions }),
                 create: async (input) => {
                     await form.create(input);
                 },
