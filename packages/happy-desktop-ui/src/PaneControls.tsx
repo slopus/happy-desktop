@@ -178,10 +178,11 @@ export interface PaneHeaderRename {
  * Lone, it takes no room of its own: it stands in the band the pane holds
  * clear above the view (`--happy-main-inset-top`), so the view starts directly
  * under it, and its name is centred across the row. Under a strip it is the
- * view's own bar, one row under the strip with a hairline under it, the way a
- * browser tab's bar is: the view starts below that hairline, and nothing of it
- * runs under the controls. A view with nothing of its own to put there has no
- * bar at all.
+ * view's own bar, one row under the strip: the view starts below it, and
+ * nothing of it runs under the controls. No rule separates the two while the
+ * view is at its top; once the view is scrolled, a hairline runs under the
+ * bar, as under the sidebar's header. A view with nothing of its own to put
+ * there has no bar at all.
  *
  * The controls end half a button clear of whatever stands at the pane's
  * trailing end (`--happy-pane-header-end-lane`), or of the edge itself.
@@ -223,6 +224,8 @@ export function PaneHeader(props: PaneHeaderProps) {
         local.tools !== undefined ||
         viewRows.length > 0;
     const rename = local.title === undefined ? undefined : local.rename;
+    // One ref for the header's life, so a render never re-attaches it.
+    const [scrollWatch] = useState(() => paneHeaderScrollWatch);
     const closeLabel = chrome.closeLabel ?? "Close tab";
     const header = shown ? (
         <div
@@ -233,6 +236,7 @@ export function PaneHeader(props: PaneHeaderProps) {
                 .join(" ")}
             data-happy-desktop-ui="pane-header"
             data-layout={chrome.layout}
+            ref={scrollWatch}
             role="toolbar"
             style={local.children === undefined ? local.style : undefined}
         >
@@ -383,4 +387,29 @@ function PaneHeaderNameField(props: { title: string; rename: PaneHeaderRename })
             )}
         </>
     );
+}
+
+/**
+ * Marks a header `data-scrolled` while the view beside it is scrolled away
+ * from its top, which is when the bar draws its hairline. Scrolling does not
+ * bubble, so it is heard on the way down, from the element the header and its
+ * view share. Every scrollport that moves vertically counts, the view's own
+ * and any nested in it, so a code block scrolled sideways, or a nested list
+ * back at its top, never takes the line away from a document read down the
+ * page. The mark is set on the node directly: a scroll re-renders nothing.
+ */
+function paneHeaderScrollWatch(node: HTMLElement | null) {
+    const frame = node?.parentElement;
+    if (!node || !frame) return;
+    const away = new Set<Element>();
+    const onScroll = (event: Event) => {
+        const target = event.target;
+        if (!(target instanceof Element) || target.scrollHeight <= target.clientHeight) return;
+        if (target.scrollTop > 0) away.add(target);
+        else away.delete(target);
+        for (const element of away) if (!element.isConnected) away.delete(element);
+        node.toggleAttribute("data-scrolled", away.size > 0);
+    };
+    frame.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () => frame.removeEventListener("scroll", onScroll, { capture: true });
 }

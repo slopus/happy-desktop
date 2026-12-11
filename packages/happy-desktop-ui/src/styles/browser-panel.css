@@ -13,10 +13,16 @@
 
 /*
  * The browser's bar: a pane header under a strip (pane-controls.css has its
- * row and hairline). The context beside the address is sized by it.
+ * row). The context beside the address is sized by it. The page is another
+ * document, whose scrolling the bar never hears and whose top edge is its
+ * own, so the bar keeps its hairline whatever the page does.
  */
 .happy-browser-panel__bar {
     container-type: inline-size;
+}
+
+.happy-browser-panel > .happy-pane-header.happy-browser-panel__bar {
+    border-bottom-color: var(--divider);
 }
 
 /* Back, forward and reload, then the address taking all the width the

@@ -40,12 +40,18 @@
 }
 
 /*
- * Under a strip the header is a bar of its own: the row under the tab, 40px
- * and a hairline, its view starting below the hairline. Every view's bar
- * under a strip is this one — an artifact's, the Files listing's, a file's,
- * a browser tab's — so moving between tabs moves nothing of the bar: 12px in,
- * 28px ghost buttons 2px apart, the name at 13px. Nothing floats over the
- * view, and nothing of the view runs under the bar.
+ * Under a strip the header is a bar of its own: the row under the tab, its
+ * view starting below it. Every view's bar under a strip is this one — an
+ * artifact's, the Files listing's, a file's, a browser tab's — so moving
+ * between tabs moves nothing of the bar: 12px in, 28px ghost buttons 2px
+ * apart, the name at 13px. Nothing floats over the view, and nothing of the
+ * view runs under the bar.
+ *
+ * No line under it while the view is at its top: the bar and the view read
+ * as one surface. Once the view is scrolled (`data-scrolled`, set by
+ * PaneHeader), a hairline runs under the bar, as under the sidebar's header,
+ * and what scrolls is cut by it. The hairline's pixel is the bar's own at
+ * rest too, so it comes and goes without moving anything.
  */
 .happy-pane-header[data-layout="strip"] {
     position: relative;
@@ -54,8 +60,12 @@
     left: auto;
     flex: none;
     height: 41px;
-    border-bottom: 1px solid var(--divider);
+    border-bottom: 1px solid transparent;
     background: var(--surface);
+}
+
+.happy-pane-header[data-layout="strip"][data-scrolled] {
+    border-bottom-color: var(--divider);
 }
 
 .happy-pane-header__lead {
