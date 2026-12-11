@@ -1,5 +1,6 @@
 import {
     happyAgentAttentionConnection,
+    type HappyAgentArchivedAgentsSnapshot,
     type HappyAgentAttentionSnapshot,
     type ProjectsVisibilitySnapshot,
 } from "happy-desktop-state";
@@ -100,10 +101,12 @@ function completionChimeRender(context: AudioContext): AudioBuffer {
  *
  * `focused` means the reader is looking at that connection right now: it is
  * the one selected in the rail and the window has focus. A muted or hidden
- * bot never chimes, whatever its connection says.
+ * bot never chimes, whatever its connection says, and nor does a conversation
+ * the reader put away.
  */
 export function completionChimeWanted(input: {
     readonly attention: HappyAgentAttentionSnapshot;
+    readonly archivedAgents: HappyAgentArchivedAgentsSnapshot;
     readonly projectsVisibility: ProjectsVisibilitySnapshot;
     /** Whether subtasks wear their unread dots, and so speak for the window too. */
     readonly subtaskUnreadShown: boolean;
@@ -124,6 +127,7 @@ export function completionChimeWanted(input: {
         input.directory,
         input.projectsVisibility,
         input.attention,
+        input.archivedAgents,
         input.subtaskUnreadShown,
         input.happyAgentId,
         input.sessionId,
