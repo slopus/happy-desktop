@@ -219,6 +219,10 @@ import {
 } from "./happyAgentCheckoutsStore.js";
 import { happyAgentTaskCheckoutsStoreCreate } from "./happyAgentTaskCheckoutsStore.js";
 import {
+    happyAgentCloudChatAccountStoreCreate,
+    type HappyAgentCloudChatAccountStore,
+} from "./happyAgentCloudChatAccount.js";
+import {
     happyAgentTaskRepositoriesStoreCreate,
     type HappyAgentTaskRepositoriesStore,
 } from "./happyAgentTaskRepositoriesStore.js";
@@ -436,6 +440,12 @@ export interface HappyAgentWorkspaceClient {
      * Happy Cloud.
      */
     checkouts(agentId: string): HappyAgentCheckoutsStore | undefined;
+    /**
+     * The account one cloud chat runs on, and the one it was asked to move to.
+     * Materialized per agent on first access and kept; undefined anywhere but
+     * Happy Cloud.
+     */
+    cloudChatAccount(agentId: string): HappyAgentCloudChatAccountStore | undefined;
     /**
      * Every checkout one task works in, its subtasks' included: the task's
      * agent first, then each subtask's. The same store for as long as the same
@@ -979,6 +989,7 @@ export function happyAgentWorkspaceClientCreate(
     let membersStore: HappyAgentMembersStore | undefined;
     const userProfileStores = new Map<string, HappyAgentUserProfileStore>();
     const checkoutStores = new Map<string, HappyAgentCheckoutsStore>();
+    const cloudChatAccountStores = new Map<string, HappyAgentCloudChatAccountStore>();
     /** The last tree asked for, by its task's agent. */
     const taskCheckoutStores = new Map<
         string,
@@ -1701,6 +1712,21 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
+        cloudChatAccount(agentId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            let store = cloudChatAccountStores.get(agentId);
+            if (!store) {
+                store = happyAgentCloudChatAccountStoreCreate({
+                    agentId,
+                    request,
+                    sync: deps.connection.sync,
+                });
+                cloudChatAccountStores.set(agentId, store);
+            }
+            return store;
+        },
         taskCheckouts(agentIds) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const root = agentIds[0];
@@ -1993,6 +2019,8 @@ export function happyAgentWorkspaceClientCreate(
             userProfileStores.clear();
             for (const store of checkoutStores.values()) store[Symbol.dispose]();
             checkoutStores.clear();
+            for (const store of cloudChatAccountStores.values()) store[Symbol.dispose]();
+            cloudChatAccountStores.clear();
             for (const { store } of taskCheckoutStores.values()) store[Symbol.dispose]();
             taskCheckoutStores.clear();
             taskRepositoriesStore?.[Symbol.dispose]();

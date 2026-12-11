@@ -1,6 +1,7 @@
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
+import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
 import { mediaLayoutProject, mediaScaleProject } from "./mediaLayoutProject.js";
 import type {
@@ -1923,6 +1924,8 @@ function messageElementsProject(
               message.error === undefined &&
               (message.notice?.kind === "greeting_starter" ||
                   (message.notice === undefined && greetingMarker));
+    const accountNotice =
+        message.role === "service" ? happyAgentCloudAccountNoticeRead(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
@@ -1938,6 +1941,19 @@ function messageElementsProject(
                     text: block.text,
                     complete: greetingStarter || runStatus !== "running",
                     ...(greetingStarter ? { greetingStarter: true } : {}),
+                });
+            } else if (
+                message.role === "service" &&
+                message.failure === undefined &&
+                message.error === undefined &&
+                accountNotice !== undefined
+            ) {
+                elements.push({
+                    ...base,
+                    id,
+                    kind: "system_notice",
+                    text: block.text,
+                    structured: { kind: "cloud_account", notice: accountNotice },
                 });
             } else if (
                 message.role === "service" &&

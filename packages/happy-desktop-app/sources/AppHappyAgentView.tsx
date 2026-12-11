@@ -139,6 +139,8 @@ import type {
     HappyAgentClusterSecretsStore,
     HappyAgentAvailabilitySnapshot,
     HappyAgentProviderUsageStore,
+    HappyAgentCloudChatAccountSnapshot,
+    HappyAgentCloudChatAccountStore,
     HappyAgentCloudProvidersStore,
     HappyAgentCloudUsageStore,
     HappyAgentProvidersStore,
@@ -374,6 +376,7 @@ import {
     type TabTransferTarget,
     WindowDragRegion,
     happyAgentComposerModelControlProps,
+    type HappyAgentComposerModelCloudAccount,
     happyAgentComposerModelUsageWatch,
     sidebarReorderMove,
     type GenUiClusterSecretHost,
@@ -837,6 +840,10 @@ export interface AppHappyAgentSession {
     readonly checkouts?: (
         agentId: string,
     ) => import("happy-desktop-state").HappyAgentCheckoutsStore | undefined;
+    /** The Happy Cloud account one chat runs on; absent or undefined anywhere but Happy Cloud. */
+    readonly cloudChatAccount?: (
+        agentId: string,
+    ) => import("happy-desktop-state").HappyAgentCloudChatAccountStore | undefined;
     /** Every checkout of a task's agents, its subtasks' included; undefined anywhere but Happy Cloud. */
     readonly taskCheckouts?: (
         agentIds: readonly string[],
@@ -5205,6 +5212,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 session,
                                 props.onSettingsSectionOpen,
                             )}
+                            cloudChatAccountOf={session.cloudChatAccount}
                             surfaceName={surfaceName}
                             {...(activeAvailability?.refusal === undefined
                                 ? {}
@@ -5336,6 +5344,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         active.session,
                         props.onSettingsSectionOpen,
                     )}
+                    cloudChatAccountOf={active.session.cloudChatAccount}
                     titleShimmerEnabled={titleShimmerEnabled}
                     viewerId={viewerId}
                     {...(voiceFocus?.target.connectionId === active.id &&
@@ -6876,6 +6885,10 @@ function HappyAgentSurfaceChat(props: {
     cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
     onCloudAccountsManage?: (() => void) | undefined;
+    /** The Happy Cloud account a chat runs on, which its model picker shows and moves. */
+    cloudChatAccountOf?:
+        | ((agentId: string) => HappyAgentCloudChatAccountStore | undefined)
+        | undefined;
     viewerId: string;
     happyAgentOnline: () => boolean;
     /** Why this Happy Agent cannot currently accept network actions. */
@@ -6925,6 +6938,8 @@ function HappyAgentSurfaceChat(props: {
             {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
             modelUsageWatch={modelUsageWatch}
             onCloudAccountsManage={props.onCloudAccountsManage}
+            cloudChatAccountOf={props.cloudChatAccountOf}
+            cloudProviders={props.cloudProviders}
             conversation={conversation}
             emptyContent={
                 <EmptyState
@@ -7613,6 +7628,10 @@ interface HappyAgentWorkspaceSurfaceProps {
     cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
     onCloudAccountsManage?: (() => void) | undefined;
+    /** The Happy Cloud account a chat runs on, which its model picker shows and moves. */
+    cloudChatAccountOf?:
+        | ((agentId: string) => HappyAgentCloudChatAccountStore | undefined)
+        | undefined;
     /** The conversation a voice call points at in this Happy Agent, marked on its tab. */
     voiceFocusSessionId?: string;
     browserConnectionId: string | null;
@@ -8758,6 +8777,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 composerNotice={workspaceComposerNotice}
                 modelUsageWatch={modelUsageWatch}
                 onCloudAccountsManage={props.onCloudAccountsManage}
+                cloudChatAccountOf={props.cloudChatAccountOf}
+                cloudProviders={props.cloudProviders}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 inlineEngines={{
                     ...(props.artifactPage ? { artifactPage: props.artifactPage } : {}),
@@ -10462,6 +10483,12 @@ function HappyAgentConversationBody(props: {
     modelUsageWatch?: ComposerModelUsageWatch;
     /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
     onCloudAccountsManage?: (() => void) | undefined;
+    /** The Happy Cloud account a chat runs on, which its model picker shows and moves. */
+    cloudChatAccountOf?:
+        | ((agentId: string) => HappyAgentCloudChatAccountStore | undefined)
+        | undefined;
+    /** Happy Cloud's providers, whose credentials the picker moves a chat between. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -10531,6 +10558,8 @@ function HappyAgentConversationBody(props: {
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
                 modelUsageWatch={props.modelUsageWatch}
                 onCloudAccountsManage={props.onCloudAccountsManage}
+                cloudChatAccountOf={props.cloudChatAccountOf}
+                cloudProviders={props.cloudProviders}
                 conversation={conversation.value}
                 emptyContent={props.emptyContent}
                 focusOnType={props.focusOnType}
@@ -11121,6 +11150,57 @@ function happyAgentDelegatedElapsedMs(
     return startedAt === undefined ? undefined : Math.max(0, now - startedAt);
 }
 
+const CLOUD_CHAT_ACCOUNT_NONE: HappyAgentCloudChatAccountSnapshot = {
+    status: "unsupported",
+    current: null,
+    requested: null,
+};
+const cloudChatAccountNoop = () => CLOUD_CHAT_ACCOUNT_NONE;
+const cloudChatAccountSubscribeNoop = () => () => undefined;
+
+/**
+ * The Happy Cloud account the model picker shows a chat on, and moving it: the
+ * account asked for until the chat's next exchange takes it, else the one the
+ * chat runs on. Undefined where nothing can be picked, as on a cluster without
+ * account pinning, so the picker lists the accounts for their usage alone.
+ */
+function composerCloudAccountOf(
+    snapshot: HappyAgentCloudChatAccountSnapshot,
+    store: HappyAgentCloudChatAccountStore | undefined,
+    providers: HappyAgentCloudProvidersStore | undefined,
+    connectionId: string,
+    writable: () => boolean,
+): HappyAgentComposerModelCloudAccount | undefined {
+    if (store === undefined || providers === undefined || snapshot.status !== "ready")
+        return undefined;
+    const member =
+        snapshot.requested?.connectionId === connectionId
+            ? snapshot.requested.credentialId
+            : snapshot.current?.connectionId === connectionId
+              ? snapshot.current.account?.credentialId
+              : undefined;
+    return {
+        member,
+        onSelect: (pool, credentialId) => {
+            if (!writable()) return;
+            if (credentialId === undefined) {
+                store.accountRequestWithdraw();
+                return;
+            }
+            const credential = providers
+                .get()
+                .connections.find((connection) => connection.id === pool)
+                ?.credentials?.find((candidate) => candidate.id === credentialId);
+            if (credential)
+                store.accountRequest({
+                    connectionId: pool,
+                    vendor: credential.vendor,
+                    credentialId,
+                });
+        },
+    };
+}
+
 function HappyAgentConversationSurface(props: {
     /** Opens a bug report about a message that failed to display, prefilled with what names it. */
     onInvalidMessageReport?: (
@@ -11158,6 +11238,12 @@ function HappyAgentConversationSurface(props: {
     modelUsageWatch?: ComposerModelUsageWatch;
     /** Opens where Happy Cloud's accounts are managed, for the picker's "Manage accounts". */
     onCloudAccountsManage?: (() => void) | undefined;
+    /** The Happy Cloud account a chat runs on, which its model picker shows and moves. */
+    cloudChatAccountOf?:
+        | ((agentId: string) => HappyAgentCloudChatAccountStore | undefined)
+        | undefined;
+    /** Happy Cloud's providers, whose credentials the picker moves a chat between. */
+    cloudProviders?: HappyAgentCloudProvidersStore | undefined;
     conversation: HappyAgentConversationSnapshot;
     emptyContent?: ReactNode;
     focusOnType: boolean;
@@ -11206,6 +11292,13 @@ function HappyAgentConversationSurface(props: {
     workspace: HappyAgentWorkspaceStore;
 }) {
     const { conversation, workspace } = props;
+    // The Happy Cloud account the chat runs on, which its model pill shows and moves.
+    const cloudChatAccountStore = props.cloudChatAccountOf?.(conversation.conversationId);
+    const cloudChatAccount = useSyncExternalStore(
+        cloudChatAccountStore?.subscribe ?? cloudChatAccountSubscribeNoop,
+        cloudChatAccountStore?.get ?? cloudChatAccountNoop,
+        cloudChatAccountStore?.get ?? cloudChatAccountNoop,
+    );
     const genUiMachine = useGenUiMachine();
     const previewBindings = useConversationPreviews({
         workspace,
@@ -11288,6 +11381,13 @@ function HappyAgentConversationSurface(props: {
         ? happyAgentComposerModelControlProps(conversation.menus, {
               usageWatch: props.modelUsageWatch,
               onAccountsManage: props.onCloudAccountsManage,
+              cloudAccount: composerCloudAccountOf(
+                  cloudChatAccount,
+                  cloudChatAccountStore,
+                  props.cloudProviders,
+                  conversation.menus.currentProviderId,
+                  () => props.happyAgentOnline() && configurable && !conversation.modelLocked,
+              ),
               sessionId: conversation.conversationId as HappyAgentSessionId,
               ...(props.chiefOfStaffName === undefined
                   ? {}

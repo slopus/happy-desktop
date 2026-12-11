@@ -4,6 +4,7 @@ import type {
     HappyAgentArtifactId,
     HappyAgentArtifactType,
 } from "../artifacts/artifactTypes.js";
+import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 
@@ -717,8 +718,14 @@ interface ConversationNoticeEntryBase {
 /** The ordinary service line and the section boundary that closes a turn. */
 export interface ConversationServiceNoticeEntry extends ConversationNoticeEntryBase {
     /** `divider` closes a section (a completed turn); `notice` is a service line. */
-    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest";
+    readonly variant: "notice" | "divider" | "configuration" | "ownerRequest" | "cloudAccount";
     readonly level: "info" | "warning" | "error";
+    /**
+     * On `cloudAccount`, how the chat moved to another Happy Cloud account, or
+     * stayed when the one asked for could not serve. `text` is the cluster's
+     * own sentence; the row writes its line from this, in the reader's time.
+     */
+    readonly cloudAccount?: HappyAgentCloudAccountNotice;
     /** Automatic recovery attempt represented by this notice. */
     readonly retry?: {
         readonly attempt?: number;

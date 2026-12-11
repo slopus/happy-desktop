@@ -142,7 +142,8 @@ export type ComposerModelSelection = {
     /**
      * On a Happy Cloud provider, the one of its accounts the chat is on: the
      * one picked, or the one the cloud moved it to when that one refused it,
-     * so the check and the pill follow it. Absent, the provider picks.
+     * so the check and the pill follow it. Absent, the provider picks. A
+     * pick is reported through `onMemberSelect`, never `onSelect`.
      */
     member?: string;
 };
@@ -264,6 +265,12 @@ export type ComposerModelControlProps = {
      * closes the menu; stepping with horizontal scroll or arrow keys keeps it open.
      */
     onSelect?(selection: ComposerModelSelection): void;
+    /**
+     * Moves the chat to one account of the Happy Cloud provider `pool`, or
+     * leaves the choice to the provider when `member` is absent. Without it a
+     * provider's accounts are listed for their usage alone, not as choices.
+     */
+    onMemberSelect?(pool: string, member: string | undefined): void;
     /** Must keep one identity while its source is unchanged: a new one restarts the watch. */
     usageWatch?: ComposerModelUsageWatch;
     preview?: ComposerModelControlPreview;
@@ -1407,20 +1414,18 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         pool: ComposerModelAccount,
         member: string | undefined,
     ) => {
-        const model = composerModelAccountModel(pool, selection?.model);
-        if (model === undefined) return;
-        const same = selection?.service === service.id && selection.model === model.id;
-        props.onSelect?.({
-            service: service.id,
-            account: pool.id,
-            model: model.id,
-            ...(same && selection?.effort !== undefined
-                ? { effort: selection.effort }
-                : model.effort !== undefined
-                  ? { effort: model.effort }
-                  : {}),
-            ...(member === undefined ? {} : { member }),
-        });
+        // Another provider's account moves the chat to that provider first.
+        if (selection?.service !== service.id || selection.account !== pool.id) {
+            const model = composerModelAccountModel(pool, selection?.model);
+            if (model === undefined) return;
+            props.onSelect?.({
+                service: service.id,
+                account: pool.id,
+                model: model.id,
+                ...(model.effort === undefined ? {} : { effort: model.effort }),
+            });
+        }
+        props.onMemberSelect?.(pool.id, member);
         setAccounts(null);
     };
     /** The header names the account after its service; its full usage belongs to the account panel. */
@@ -1541,6 +1546,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             service.accounts.find((account) => account.id === accountOf(service));
         const shownUsage = shown ? liveUsage?.accounts.get(shown.id) : undefined;
         const routedOnly = routedOf(service);
+        const pickable = routedOnly && props.onMemberSelect !== undefined;
         const pinned = pinnedOf(service);
         return (
             <div
@@ -1633,7 +1639,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                         role="group"
                                     >
                                         {membersOf(account).map((member) =>
-                                            routedOnly
+                                            pickable
                                                 ? renderChoiceMember(
                                                       service,
                                                       account,

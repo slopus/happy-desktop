@@ -1,3 +1,4 @@
+import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiConversationActions,
@@ -230,6 +231,8 @@ export interface SystemNoticeElement extends BaseChatElement {
     text: string;
     structured?:
         | { readonly kind: "owner_request" }
+        /** The chat moved to another Happy Cloud account, or could not move to the one asked for. */
+        | { readonly kind: "cloud_account"; readonly notice: HappyAgentCloudAccountNotice }
         | {
               kind: "compute_preparation";
               state:

@@ -273,6 +273,7 @@ export * from "./happyAgent/happyAgentRepositoriesStore.js";
 export * from "./happyAgent/happyAgentOnboardingSettingsStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
 export * from "./happyAgent/happyAgentCheckoutsStore.js";
+export * from "./happyAgent/happyAgentCloudChatAccount.js";
 export * from "./happyAgent/happyAgentTaskCheckoutsStore.js";
 export * from "./happyAgent/happyAgentTaskRepositoriesStore.js";
 export * from "./happyAgent/happyAgentPluginsStore.js";
