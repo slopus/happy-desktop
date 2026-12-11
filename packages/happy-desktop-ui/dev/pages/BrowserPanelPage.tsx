@@ -6,12 +6,11 @@ import {
     type BrowserFailure,
 } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
-import { EmptyState } from "../../src/EmptyState";
 import { TabbedPane } from "../../src/TabbedPane";
 import type { TabItem } from "../../src/Tabs";
-import { TaskLayout } from "../../src/TaskLayout";
-import { ComponentPage, Specimen } from "../kit";
+import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { BrowserGuestFrame, BrowserGuestSlot } from "../../src/BrowserGuestFrame";
+import { TASK_WINDOW, TaskWindow, taskTabs as taskWindowTabs } from "./taskWindowFixture";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-161";
@@ -89,6 +88,7 @@ export function BrowserPanelPage() {
             number={componentNumber}
             summary="Desktop browser chrome hosting an isolated Chromium page renderer."
             title="Browser panel"
+            width={TASK_WINDOW.width + 64}
         >
             <Specimen
                 detail="active tab · secure address · host-supplied browser content · settings gear"
@@ -154,13 +154,17 @@ export function BrowserPanelPage() {
                     />
                 </div>
             </Specimen>
-            <Specimen
-                detail="a task's side pane · the page is a tab of the strip · its bar is the row under it · browsed from the task's computer"
+            <FullScreenSpecimen
+                detail="A task in the window as the app draws it: the page is a tab of the side card's strip, and its bar is the row under it, with a hairline, since the bar cannot hear the page scroll. Browsed from the task's computer. The task's chat keeps its pills."
                 label="In a task"
                 number="01a"
-                stage="app"
+                screen="01a-in-a-task-1280x792"
+                window={TASK_WINDOW}
             >
-                <SidePane tabs={taskTabs}>
+                <TaskWindow
+                    front="page"
+                    tabs={taskWindowTabs({ id: "page", label: "localhost:5173", icon: "globe" })}
+                >
                     <BrowserPanel
                         active
                         context={{
@@ -173,47 +177,35 @@ export function BrowserPanelPage() {
                         onSettingsOpen={() => undefined}
                         renderContent={BrowserPreview}
                     />
-                </SidePane>
-            </Specimen>
-            <Specimen
-                detail="a task, whose header controls stand in pills over its views · the page's bar is a row of its own, so open in your browser and settings stand bare, as back, forward and reload do"
-                label="In a task, under its band"
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same task browsing in the reader's own profile, in a narrower side card: the address gives way first, and open in your browser and settings stand bare at the bar's end, as back, forward and reload do."
+                label="In a task, browsed locally"
                 number="01c"
-                stage="app"
+                screen="01c-in-a-task-local-1280x792"
+                window={TASK_WINDOW}
             >
-                <div style={{ display: "flex", height: "520px", width: "1000px" }}>
-                    <TaskLayout
-                        controlsAppearance="capsule"
-                        defaultSize={{ kind: "fixed", side: 600 }}
-                        main={
-                            <EmptyState
-                                description="The task's own chat."
-                                icon="chat"
-                                size="panel"
-                                title="Task"
-                            />
-                        }
-                        onSideCollapsedChange={() => undefined}
-                        side={
-                            <SidePane tabs={taskTabs} width={600}>
-                                <BrowserPanel
-                                    active
-                                    context={{
-                                        kind: "local",
-                                        label: "Local",
-                                        description:
-                                            "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
-                                    }}
-                                    initialUrl="https://github.com/slopus/happy"
-                                    onExternalOpen={() => undefined}
-                                    onSettingsOpen={() => undefined}
-                                    renderContent={BrowserPreview}
-                                />
-                            </SidePane>
-                        }
+                <TaskWindow
+                    front="page"
+                    side={440}
+                    tabs={taskWindowTabs({ id: "page", label: "github.com", icon: "globe" })}
+                >
+                    <BrowserPanel
+                        active
+                        context={{
+                            kind: "local",
+                            label: "Local",
+                            description:
+                                "Browsed on this device, in your own profile. Pages share sign-ins with each other, and can't reach what runs on your agents' computers.",
+                        }}
+                        initialUrl="https://github.com/slopus/happy"
+                        onExternalOpen={() => undefined}
+                        onSettingsOpen={() => undefined}
+                        renderContent={BrowserPreview}
                     />
-                </div>
-            </Specimen>
+                </TaskWindow>
+            </FullScreenSpecimen>
             <Specimen
                 detail="a chat's side pane · the same tab and bar · browsed in the reader's own profile"
                 label="In a chat"
@@ -279,13 +271,17 @@ export function BrowserPanelPage() {
                     />
                 </SidePane>
             </Specimen>
-            <Specimen
-                detail="a long computer name · at most 40% of the bar"
+            <FullScreenSpecimen
+                detail="A long computer name takes at most 40% of the bar."
                 label="Long computer name"
                 number="01d"
-                stage="app"
+                screen="01d-long-computer-name-1280x792"
+                window={TASK_WINDOW}
             >
-                <SidePane tabs={taskTabs}>
+                <TaskWindow
+                    front="page"
+                    tabs={taskWindowTabs({ id: "page", label: "github.com", icon: "globe" })}
+                >
                     <BrowserPanel
                         active
                         context={{
@@ -298,15 +294,20 @@ export function BrowserPanelPage() {
                         onSettingsOpen={() => undefined}
                         renderContent={BrowserPreview}
                     />
-                </SidePane>
-            </Specimen>
-            <Specimen
-                detail="360 px pane · a long computer name gives way only once the address is down to 96 px"
+                </TaskWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A 360 px side card · a long computer name gives way only once the address is down to 96 px."
                 label="Narrow"
                 number="01e"
-                stage="app"
+                screen="01e-narrow-1280x792"
+                window={TASK_WINDOW}
             >
-                <SidePane tabs={taskTabs} width={360}>
+                <TaskWindow
+                    front="page"
+                    side={360}
+                    tabs={taskWindowTabs({ id: "page", label: "github.com", icon: "globe" })}
+                >
                     <BrowserPanel
                         active
                         context={{
@@ -319,8 +320,8 @@ export function BrowserPanelPage() {
                         onSettingsOpen={() => undefined}
                         renderContent={BrowserPreview}
                     />
-                </SidePane>
-            </Specimen>
+                </TaskWindow>
+            </FullScreenSpecimen>
             <Specimen
                 detail="network failure · named host · retry from the error page or the toolbar"
                 label="Site unreachable"
@@ -434,12 +435,6 @@ function SidePane(props: { tabs: TabItem[]; width?: number; children: ReactNode 
         </div>
     );
 }
-
-const taskTabs: TabItem[] = [
-    { id: "activity", label: "Activity", closable: false },
-    { id: "files", label: "Files", closable: false },
-    { id: "page", label: "localhost:5173", closable: true },
-];
 
 const chatTabs: TabItem[] = [
     { id: "activity", label: "Activity", icon: "pulse", closable: false },

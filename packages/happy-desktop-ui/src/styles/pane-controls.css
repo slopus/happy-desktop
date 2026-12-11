@@ -61,7 +61,8 @@
     flex: none;
     height: 41px;
     border-bottom: 1px solid transparent;
-    background: var(--surface);
+    /* The card's own fill, whatever shade the card it stands in is. */
+    background: transparent;
 }
 
 .happy-pane-header[data-layout="strip"][data-scrolled] {

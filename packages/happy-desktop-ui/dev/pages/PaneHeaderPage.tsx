@@ -1,17 +1,13 @@
 import { useState, type ReactNode } from "react";
 import { UserError, type HappyAgentArtifactRename } from "happy-desktop-state";
 import { BrowserPanel, type BrowserContentProps } from "../../src/BrowserPanel";
-import { Button } from "../../src/Button";
 import { EmptyState } from "../../src/EmptyState";
 import { FileBrowser, type FileBrowserScope } from "../../src/FileBrowser";
 import { fileTreeBuild, type FileTreeBuildEntry } from "../../src/fileTreeBuild";
 import type { PaneHeaderChrome } from "../../src/PaneControls";
 import { HappyAgentArtifactViewer } from "../../src/pages/artifacts/HappyAgentArtifactViewer";
 import { HappyAgentTodoSurfacePage } from "../../src/pages/surfaces/HappyAgentTodoSurfacePage";
-import { TabbedPane } from "../../src/TabbedPane";
-import type { TabItem } from "../../src/Tabs";
-import { TaskLayout } from "../../src/TaskLayout";
-import { ComponentPage, Specimen } from "../kit";
+import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
     checklist,
     groceries,
@@ -20,6 +16,7 @@ import {
     viewerHandlers,
     viewerOf,
 } from "./HappyAgentArtifactsBlueprintPage";
+import { TASK_WINDOW, TaskWindow, taskTabs } from "./taskWindowFixture";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "C-378";
@@ -52,62 +49,42 @@ const changed: FileTreeBuildEntry[] = [
     { path: "docs/notes/pane-header.md", gitStatus: "added", addedLines: 18, deletedLines: 0 },
 ];
 
-const tabsFor = (front: string, label: string): TabItem[] => [
-    { id: "activity", label: "Activity", closable: false },
-    { id: "files", label: "Files", closable: false },
-    ...(front === "files" ? [] : [{ id: front, label, closable: true }]),
+/** A change long enough to scroll in the side card. */
+const changedLong: FileTreeBuildEntry[] = [
+    ...changed,
+    ...Array.from({ length: 28 }, (_, index) => ({
+        path: `packages/happy-desktop-ui/src/pages/artifacts/view-${String(index + 1)}.tsx`,
+        gitStatus: "modified" as const,
+        addedLines: 3 + index,
+        deletedLines: index % 4,
+    })),
 ];
 
-/** A task whose header controls stand in pills, with one tab of its side pane in front. */
-function Task(props: { tabs: TabItem[]; front: string; children: ReactNode }) {
+/**
+ * Holds what it wraps scrolled down its first scrollport, as a reader who has
+ * read on would find it: the bar over it shows its hairline.
+ */
+function ScrolledDown(props: { children: ReactNode }) {
     return (
-        <div style={{ display: "flex", height: "520px", width: "1040px" }}>
-            <TaskLayout
-                controlsAppearance="capsule"
-                defaultSize={{ kind: "fixed", side: 620 }}
-                main={
-                    <EmptyState
-                        description="The task's own chat keeps its pills."
-                        icon="chat"
-                        size="panel"
-                        title="Task"
-                    />
-                }
-                onSideCollapsedChange={noop}
-                side={
-                    <div
-                        style={{
-                            display: "flex",
-                            flex: "1 1 0%",
-                            flexDirection: "column",
-                            minHeight: 0,
-                        }}
-                    >
-                        <TabbedPane
-                            actions={
-                                <Button
-                                    aria-label="New tab"
-                                    icon="plus"
-                                    iconOnly
-                                    onClick={noop}
-                                    size="small"
-                                    variant="ghost"
-                                />
-                            }
-                            activeId={props.front}
-                            closeLabel="Close tab"
-                            closePresentation="overlay"
-                            onClose={noop}
-                            onSelect={noop}
-                            size="medium"
-                            tabSizing="content"
-                            tabs={props.tabs}
-                        >
-                            {props.children}
-                        </TabbedPane>
-                    </div>
-                }
-            />
+        <div
+            ref={(node) => {
+                if (!node) return;
+                let frame = 0;
+                const scroll = () => {
+                    const port = [...node.querySelectorAll<HTMLElement>("*")].find(
+                        (element) =>
+                            element.scrollHeight > element.clientHeight + 40 &&
+                            /auto|scroll/u.test(getComputedStyle(element).overflowY),
+                    );
+                    if (port) port.scrollTop = 240;
+                    else frame = requestAnimationFrame(scroll);
+                };
+                frame = requestAnimationFrame(scroll);
+                return () => cancelAnimationFrame(frame);
+            }}
+            style={{ display: "contents" }}
+        >
+            {props.children}
         </div>
     );
 }
@@ -127,7 +104,10 @@ function RenamableChecklist(props: { failed?: boolean }) {
             : { phase: "closed" },
     );
     return (
-        <Task front="checklist" tabs={tabsFor("checklist", title)}>
+        <TaskWindow
+            front="checklist"
+            tabs={taskTabs({ id: "checklist", label: title, icon: "package" })}
+        >
             <HappyAgentArtifactViewer
                 {...tabViewerHandlers}
                 editor={
@@ -164,20 +144,38 @@ function RenamableChecklist(props: { failed?: boolean }) {
                     { rename },
                 )}
             />
-        </Task>
+        </TaskWindow>
     );
 }
 
-function ChangedFiles() {
+function MarkdownTab() {
+    return (
+        <TaskWindow
+            front="launch"
+            tabs={taskTabs({ id: "launch", label: "Launch post draft", icon: "package" })}
+        >
+            <HappyAgentArtifactViewer
+                {...tabViewerHandlers}
+                labels={labels}
+                pane={stripChrome}
+                tab
+                viewer={launchViewer}
+            />
+        </TaskWindow>
+    );
+}
+
+function ChangedFiles(props: { entries?: FileTreeBuildEntry[] }) {
+    const entries = props.entries ?? changed;
     const [scope, scopeSet] = useState<FileBrowserScope>("changed");
     return (
-        <Task front="files" tabs={tabsFor("files", "")}>
+        <TaskWindow front="files" tabs={taskTabs()}>
             <FileBrowser
                 addedLines={122}
-                count={scope === "changed" ? changed.length : 0}
+                count={scope === "changed" ? entries.length : 0}
                 deletedLines={100}
                 layout="tree"
-                nodes={fileTreeBuild(changed, {
+                nodes={fileTreeBuild(entries, {
                     opened: new Set(),
                     closed: new Set(),
                     defaultDepth: Number.POSITIVE_INFINITY,
@@ -187,68 +185,87 @@ function ChangedFiles() {
                 pane={{ layout: "strip" }}
                 scope={scope}
             />
-        </Task>
+        </TaskWindow>
     );
 }
 
 function BrowserPreview(_props: BrowserContentProps) {
-    return <div style={{ flex: "1 1 0%", background: "var(--surface-raised, #f4f4f4)" }} />;
+    return (
+        <EmptyState
+            description="A real Chromium guest occupies this region in the desktop app."
+            icon="globe"
+            size="panel"
+            title="localhost:5173"
+        />
+    );
 }
 
 export function PaneHeaderPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="The header row of a tab in a pane: under a strip, a bar of its own with a hairline under it, naming the view and holding its buttons, as a browser tab's bar does."
+            summary="The header row of a tab in a task's side pane: a bar of its own under the strip, naming the view and holding its buttons, with a hairline under it only once the view is scrolled."
             title="Pane header"
+            width={TASK_WINDOW.width + 64}
         >
-            <Specimen
-                detail="a task's side pane · a todo list's header names it, and pressing the name renames it in place · ⋯, link and close stand at the trailing end"
+            <FullScreenSpecimen
+                detail="A todo list in a task's side card: its header names it, and pressing the name renames it in place; ⋯ and the link end the bar. No rule under the bar while the list is at its top. The task's chat keeps its pills."
                 label="Artifact tab"
                 number="01"
-                stage="app"
+                screen="01-artifact-tab-1280x792"
+                window={TASK_WINDOW}
             >
                 <RenamableChecklist />
-            </Specimen>
-            <Specimen
-                detail="pressed, the name is a field in its own place: Enter or leaving it saves, Escape puts the name back · a refused name keeps the field open and says why beside it"
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Pressed, the name is a field in its own place: Enter or leaving it saves, Escape puts the name back. A refused name keeps the field open and says why beside it."
                 label="Artifact tab · renaming"
                 number="02"
-                stage="app"
+                screen="02-artifact-rename-1280x792"
+                window={TASK_WINDOW}
             >
                 <RenamableChecklist failed />
-            </Specimen>
-            <Specimen
-                detail="a Markdown artifact: its name, then the Diff / Latest switch, the link and ⋯"
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A Markdown artifact at its top: its name, then the Diff / Latest switch, ⋯ and the link, and no rule under the bar."
                 label="Markdown artifact tab"
                 number="03"
-                stage="app"
+                screen="03-markdown-tab-1280x792"
+                window={TASK_WINDOW}
             >
-                <Task front="launch" tabs={tabsFor("launch", "Launch post draft")}>
-                    <HappyAgentArtifactViewer
-                        {...tabViewerHandlers}
-                        labels={labels}
-                        pane={stripChrome}
-                        tab
-                        viewer={launchViewer}
-                    />
-                </Task>
-            </Specimen>
-            <Specimen
-                detail="the listing's scope switch and its counts lead the bar; its layout and review buttons end it"
+                <MarkdownTab />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The Files tab: the listing's scope switch and its counts lead the bar; its layout and review buttons end it."
                 label="Files tab"
                 number="04"
-                stage="app"
+                screen="04-files-tab-1280x792"
+                window={TASK_WINDOW}
             >
                 <ChangedFiles />
-            </Specimen>
-            <Specimen
-                detail="the bar every header under a strip matches"
-                label="Browser tab"
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A longer change read on: once the listing is scrolled, a hairline runs under the bar, as under the sidebar's header, and the rows are cut by it. Back at the top it goes."
+                label="Files tab · scrolled"
                 number="05"
-                stage="app"
+                screen="05-files-tab-scrolled-1280x792"
+                window={TASK_WINDOW}
             >
-                <Task front="page" tabs={tabsFor("page", "localhost:5173")}>
+                <ScrolledDown>
+                    <ChangedFiles entries={changedLong} />
+                </ScrolledDown>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A browser tab, whose bar every header under the strip matches. The page is another document whose scrolling the bar cannot hear, so this bar keeps its hairline."
+                label="Browser tab"
+                number="06"
+                screen="06-browser-tab-1280x792"
+                window={TASK_WINDOW}
+            >
+                <TaskWindow
+                    front="page"
+                    tabs={taskTabs({ id: "page", label: "localhost:5173", icon: "globe" })}
+                >
                     <BrowserPanel
                         active
                         initialUrl="http://localhost:5173/"
@@ -256,8 +273,8 @@ export function PaneHeaderPage() {
                         onSettingsOpen={noop}
                         renderContent={BrowserPreview}
                     />
-                </Task>
-            </Specimen>
+                </TaskWindow>
+            </FullScreenSpecimen>
         </ComponentPage>
     );
 }
