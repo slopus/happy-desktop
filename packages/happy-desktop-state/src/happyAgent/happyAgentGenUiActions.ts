@@ -36,6 +36,11 @@ export type HappyAgentGenUiSource = HappyAgentGenUiCard & {
      * request. An artifact card keeps its own beside its document.
      */
     readonly terms?: HappyAgentGenUiSecretRequestTerms | null;
+    /**
+     * An inline secret card's Markdown instructions, which its call wrote for
+     * the top of the form: how to get the value and what to do with it.
+     */
+    readonly instructions?: string;
 };
 
 /**
@@ -85,6 +90,20 @@ export function happyAgentGenUiSecretRequestTermsOf(
     };
 }
 
+/** The longest instructions a secret form shows, as `request_secret` takes them. */
+const SECRET_REQUEST_INSTRUCTIONS_MAX = 4_000;
+
+/**
+ * The Markdown instructions `request_secret` wrote for the top of its form,
+ * from the call's arguments; `undefined` when it wrote none.
+ */
+export function happyAgentGenUiSecretRequestInstructionsOf(args: unknown): string | undefined {
+    const instructions = recordOf(args)?.instructions;
+    if (typeof instructions !== "string") return undefined;
+    const trimmed = instructions.trim();
+    return trimmed === "" ? undefined : trimmed.slice(0, SECRET_REQUEST_INSTRUCTIONS_MAX);
+}
+
 /** What saving a secret form did: the secret, and whether the origin agent may now use it. */
 export interface HappyAgentGenUiSecretSaved {
     readonly secretId: string;
@@ -113,6 +132,8 @@ export interface HappyAgentGenUiClusterSecretForm {
      * form changes nothing else, and its values stay as they are.
      */
     readonly ownerChange: { readonly owner: HappyAgentClusterSecretOwner } | undefined;
+    /** Markdown the agent wrote for the top of the form: how to get the value. */
+    readonly instructions: string | undefined;
     create(input: HappyAgentClusterSecretCreateInput): Promise<HappyAgentGenUiSecretSaved>;
     /** Changes `secret` at `version`; an omitted field keeps its value. */
     update(
@@ -364,6 +385,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
                 temporary,
                 secret,
                 ownerChange: terms.kind === "ownerChange" ? { owner: terms.owner } : undefined,
+                instructions: source.instructions,
                 create: (input) =>
                     send(
                         temporary

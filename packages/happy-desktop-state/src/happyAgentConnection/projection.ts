@@ -1,6 +1,9 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
-import { happyAgentGenUiSecretRequestTermsOf } from "../happyAgent/happyAgentGenUiActions.js";
+import {
+    happyAgentGenUiSecretRequestInstructionsOf,
+    happyAgentGenUiSecretRequestTermsOf,
+} from "../happyAgent/happyAgentGenUiActions.js";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
@@ -2319,6 +2322,10 @@ function projectToolPresentation(
                 call.name === INLINE_CARD_TOOL
                     ? happyAgentGenUiSecretRequestTermsOf(call.arguments)
                     : undefined;
+            const instructions =
+                terms === undefined
+                    ? undefined
+                    : happyAgentGenUiSecretRequestInstructionsOf(call.arguments);
             return {
                 kind: "gen_ui",
                 document: presentation.document,
@@ -2326,7 +2333,11 @@ function projectToolPresentation(
                 ...(terms === undefined
                     ? {}
                     : {
-                          card: { toolCall: { agentId: call.agentId, callId: call.callId }, terms },
+                          card: {
+                              toolCall: { agentId: call.agentId, callId: call.callId },
+                              terms,
+                              ...(instructions === undefined ? {} : { instructions }),
+                          },
                       }),
             };
         }

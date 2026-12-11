@@ -220,10 +220,58 @@ export type HappyAgentClusterSecretCreateInput = DistributiveOmit<
     readonly expiresIn?: number;
 };
 
-/** What an edit changes; an omitted field stays as it is. Material replaces the whole value. */
+/**
+ * A secret's new public metadata, of its own type. What the cluster derives
+ * from the value (an SSH key's public key and fingerprint, an environment's
+ * variable names) may be left out or sent as stored; it is kept either way.
+ */
+export type HappyAgentClusterSecretPublicChange =
+    | {
+          readonly targets: readonly {
+              readonly host: string;
+              readonly ports?: readonly number[];
+              readonly pathPrefixes?: readonly string[];
+              readonly methods?: readonly string[];
+          }[];
+          readonly algorithm:
+              | {
+                    readonly kind: "headers";
+                    readonly headers: readonly {
+                        readonly name: string;
+                        readonly prefix?: string;
+                    }[];
+                }
+              | { readonly kind: "none" };
+          readonly via?: HappyAgentClusterEndpointVia;
+      }
+    | {
+          readonly hosts: readonly string[];
+          readonly ports?: readonly number[];
+          readonly knownHosts?: readonly string[];
+      }
+    | {
+          readonly server: string;
+          readonly port?: number;
+          readonly method:
+              | { readonly kind: "ssh_key"; readonly knownHosts?: readonly string[] }
+              | { readonly kind: "password"; readonly username: string }
+              | { readonly kind: "token"; readonly username?: string };
+          readonly repos?: readonly string[];
+          readonly operations: readonly ("read" | "write")[];
+          readonly expiresAt?: number;
+      }
+    | { readonly variables: readonly string[] };
+
+/**
+ * What an edit changes; an omitted field stays as it is. Material replaces the
+ * whole value. A new `public` without material keeps the stored value, which
+ * the cluster allows only while it changes metadata, never where the value goes.
+ */
 export interface HappyAgentClusterSecretUpdateInput {
     readonly name?: string;
     readonly description?: string;
+    readonly public?: HappyAgentClusterSecretPublicChange;
+    readonly uses?: readonly ClusterSecretUse[];
     readonly material?: ClusterSecretMaterial;
 }
 
@@ -551,6 +599,44 @@ export function happyAgentClusterSecretsStoreCreate(
         return new UserError(CONFLICT_MESSAGE, "conflict", error);
     };
 
+    /**
+     * A change that names `public` or `uses`, which `@slopus/happy-agent-client`
+     * does not carry yet, sent as the cluster's own `PATCH`, as an owner move is.
+     */
+    const metadataUpdate = async (
+        secretId: string,
+        version: string,
+        input: HappyAgentClusterSecretUpdateInput,
+        signal: AbortSignal,
+    ) => {
+        try {
+            const answer = await deps.request(
+                "PATCH",
+                `v0/cluster/secrets/${encodeURIComponent(secretId)}`,
+                { ...input, mutationId: globalThis.crypto.randomUUID() },
+                { "if-match": version },
+                signal,
+            );
+            const secret = happyAgentClusterSecretRead(
+                (answer as { readonly secret?: unknown } | undefined)?.secret,
+            );
+            if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
+        } catch (error) {
+            if (error instanceof HappyCloudRequestRefusal && error.status === 409) {
+                const current = happyAgentClusterSecretRead(
+                    (error.body as { readonly secret?: unknown } | undefined)?.secret,
+                );
+                if (current) secretAdopt(happyAgentClusterSecretProject(current));
+                throw new UserError(CONFLICT_MESSAGE, "conflict", error);
+            }
+            if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                secretForget(secretId);
+                throw new UserError("This secret no longer exists.", "not_found", error);
+            }
+            throw happyAgentUserError(error);
+        }
+    };
+
     return {
         get: () => store.getState(),
         subscribe(listener) {
@@ -584,6 +670,10 @@ export function happyAgentClusterSecretsStoreCreate(
             }),
         secretUpdate: (secretId, version, input) =>
             mutate(async (signal) => {
+                if (input.public !== undefined || input.uses !== undefined) {
+                    await metadataUpdate(secretId, version, input, signal);
+                    return;
+                }
                 const request = updateRequest(input);
                 if (request === undefined) return;
                 try {

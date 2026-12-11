@@ -43,6 +43,8 @@ export interface ConversationGenUiImage {
 export interface ConversationGenUiCard {
     readonly toolCall: HappyAgentGenUiToolCall;
     readonly terms: HappyAgentGenUiSecretRequestTerms | null;
+    /** Markdown the call wrote for the top of its secret form, when it wrote any. */
+    readonly instructions?: string;
 }
 
 /**
