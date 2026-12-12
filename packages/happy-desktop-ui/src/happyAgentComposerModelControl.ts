@@ -126,6 +126,16 @@ function accountNoticeOf(
     };
 }
 
+/** Manage accounts opens settings where it can, else asks the Chief of Staff. */
+function accountsManageOf(
+    settingsOpen: (() => void) | undefined,
+    ask: ((request: HappyAgentChiefOfStaffRequest) => Promise<void>) | undefined,
+): Pick<ComposerModelControlProps, "onAccountsManage"> {
+    if (settingsOpen) return { onAccountsManage: async () => settingsOpen() };
+    if (ask) return { onAccountsManage: () => ask({ kind: "accountsManage" }) };
+    return {};
+}
+
 /**
  * Maps a session menu snapshot into props for the shared composer model pill.
  *
@@ -148,6 +158,11 @@ export function happyAgentComposerModelControlProps(
         readonly sessionId?: HappyAgentSessionId;
         /** Adds a request to the Chief of Staff's draft and opens it. Nothing is sent. */
         readonly onChiefOfStaffAsk?: (request: HappyAgentChiefOfStaffRequest) => Promise<void>;
+        /**
+         * Opens the Inference settings, where accounts are added and changed.
+         * Without it, Manage accounts asks the Chief of Staff instead.
+         */
+        readonly onAccountsManage?: () => void;
         /** The Chief of Staff bot's live name, while this Happy Agent lists one. */
         readonly chiefOfStaffName?: string;
         /** What this client has sent with, for the menu's quick picks. */
@@ -250,7 +265,7 @@ export function happyAgentComposerModelControlProps(
         ...(handlers.chiefOfStaffName === undefined
             ? {}
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
-        ...(ask === undefined ? {} : { onAccountsManage: () => ask({ kind: "accountsManage" }) }),
+        ...accountsManageOf(handlers.onAccountsManage, ask),
         selection: {
             service: current ? serviceOf(current) : menus.currentProviderId,
             account: menus.currentProviderId,

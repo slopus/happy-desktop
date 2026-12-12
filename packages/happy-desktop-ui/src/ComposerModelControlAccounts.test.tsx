@@ -291,6 +291,16 @@ it("maps hidden, switched-off, and missing accounts into the pill's notices", ()
     });
     void disabled.onAccountsManage!();
     expect(ask).toHaveBeenLastCalledWith({ kind: "accountsManage" });
+    // Where settings can be opened, Manage accounts opens them instead.
+    const accountsManage = vi.fn();
+    const managed = happyAgentComposerModelControlProps(menusOn("disabled", "claude_extra"), {
+        ...handlers,
+        onChiefOfStaffAsk: ask,
+        onAccountsManage: accountsManage,
+    });
+    void managed.onAccountsManage!();
+    expect(accountsManage).toHaveBeenCalledTimes(1);
+    expect(ask).toHaveBeenCalledTimes(2);
 
     const missing = happyAgentComposerModelControlProps(menusOn("missing", "gone"), {
         ...handlers,
