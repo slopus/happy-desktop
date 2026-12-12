@@ -1375,6 +1375,33 @@
     background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
 }
 
+/* A reply keeps a 64px lane right of its text, so there the button stands in
+   it, 8px clear of the column, with nothing to mask. Its transparent bridge
+   over the gap keeps the quote hovered on the way to it. */
+.happy-message[data-agent]
+    .happy-message__body--markdown
+    .happy-message__quote
+    > .happy-message__quote-copy {
+    right: -28px;
+    background: transparent;
+}
+
+.happy-message[data-agent]
+    .happy-message__body--markdown
+    .happy-message__quote
+    > .happy-message__quote-copy:hover {
+    background: var(--surface-pressed);
+}
+
+.happy-message[data-agent]
+    .happy-message__body--markdown
+    .happy-message__quote
+    > .happy-message__quote-copy::before {
+    position: absolute;
+    inset: 0 100% 0 -8px;
+    content: "";
+}
+
 .happy-message__body--markdown .happy-message__quote:hover > .happy-message__quote-copy,
 .happy-message__body--markdown .happy-message__quote:focus-within > .happy-message__quote-copy {
     opacity: 1;
