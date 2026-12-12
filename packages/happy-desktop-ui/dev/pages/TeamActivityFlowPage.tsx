@@ -150,11 +150,11 @@ export function TeamActivityFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Usage as the team's pulse, week by week: four numbers for the week, a bar a week, and a row a person with a cell a week. Picking a row shows that person. No models, no costs."
+            summary="Settings › Usage as a calendar of the team's days: last month and this one, weeks from Monday, each day a square with its date and a shade for the messages sent. Four numbers on top, and the people who filter it. No models, no costs."
             title="Team activity"
             width={WINDOWS[0].width + 96}
         >
-            <Screen detail="the whole team, week by week" number="01" screen="01-team">
+            <Screen detail="the whole team, last month and this one" number="01" screen="01-team">
                 <HappyAgentTeamActivitySettings members={members} today={TODAY} />
             </Screen>
             <Screen detail="one person picked" number="02" screen="02-person">

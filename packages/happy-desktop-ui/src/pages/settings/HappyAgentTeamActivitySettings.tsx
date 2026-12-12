@@ -19,9 +19,9 @@ export interface HappyAgentTeamActivityMember {
 }
 
 export interface HappyAgentTeamActivitySettingsProps {
-    /** Everyone on the server, in the order their rows read. */
+    /** Everyone on the server, in the order their filters read. */
     readonly members: readonly HappyAgentTeamActivityMember[];
-    /** The local day it is, `YYYY-MM-DD`; its week is the last one shown. */
+    /** The local day it is, `YYYY-MM-DD`; its month is the last one shown. */
     readonly today: string;
     /** True before the first reading arrives, so "no activity" is not claimed early. */
     readonly loading?: boolean;
@@ -29,29 +29,34 @@ export interface HappyAgentTeamActivitySettingsProps {
     readonly defaultMemberId?: string;
 }
 
-/** Half a year of weeks, the last one this week so far. */
-const WEEKS = 26;
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
 
 const NUMBER = new Intl.NumberFormat("en-US");
 const DAY_TEXT = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
     month: "short",
     day: "numeric",
     timeZone: "UTC",
 });
-const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" });
+const SHORT_DAY_TEXT = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+});
+const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" });
 
 /**
- * Settings › Usage: the team's pulse, week by week.
+ * Settings › Usage: what the team did with agents, day by day, laid out as a
+ * calendar of last month and this one.
  *
- * Four numbers for the week, then one bar a week for whoever is shown, then
- * one row a person with a cell a week, its shade what they sent that week
- * against everyone's weeks. The bars and the cells share columns, so a week
- * reads straight down. Picking a row shows that person in the numbers and the
- * bars; "Everyone" shows the team.
+ * Four numbers for today and this week, the people who filter it, then the
+ * two months: weeks as rows from Monday, each day a square with its date and
+ * a shade for the messages sent that day. Today is ringed; the days still to
+ * come this month are only outlined.
  *
- * Nothing moves when someone is picked; only the numbers, the bars' heights
- * and the picked row's fill change. Who is picked is this page's own state and
- * is forgotten when it closes. It renders exactly what it is handed.
+ * Nothing moves when someone is picked; only the numbers, the shades and the
+ * picked filter change. Who is picked is this page's own state and is
+ * forgotten when it closes. It renders exactly what it is handed.
  */
 export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySettingsProps) {
     const [selectedId, setSelectedId] = useState(props.defaultMemberId);
@@ -63,47 +68,43 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                 description={
                     props.loading
                         ? "Reading what the team has been doing."
-                        : "Each week the team talks to agents fills in here."
+                        : "Each day someone on the team talks to an agent fills in here."
                 }
                 icon={props.loading ? "clock" : "pulse"}
                 title={props.loading ? "Loading activity…" : "No activity yet"}
             />
         );
-    const weeks = weekStarts(props.today);
-    const rows = members.map((member) => ({ member, weeks: weekly(member.daily, weeks) }));
-    const team = weeks.map((_, index) =>
-        rows.reduce((sum, row) => sum + (row.weeks[index] ?? 0), 0),
-    );
-    const selected = rows.find((row) => row.member.id === selectedId);
-    const shown = selected?.weeks ?? team;
-    // This week is still going, so the average is of the weeks already over.
-    const over = shown.slice(0, -1);
+    const today = props.today;
+    const selected = members.find((member) => member.id === selectedId);
+    const counts = countsOf(selected ? [selected] : members);
+    const count = (date: string) => counts.get(date) ?? 0;
+    const thisMonth = `${today.slice(0, 8)}01`;
+    const lastMonth = `${dateAdd(thisMonth, -1).slice(0, 8)}01`;
+    const monday = dateAdd(today, -weekdayOf(today));
+    const sinceMonday = daysBetween(monday, today);
+    const monthSoFar = daysBetween(thisMonth, today);
+    const level = levelsOf(daysBetween(lastMonth, today).map(count));
     const stats = [
-        { label: "This week", value: NUMBER.format(shown.at(-1) ?? 0) },
-        { label: "Last week", value: NUMBER.format(shown.at(-2) ?? 0) },
+        { label: "Today", value: NUMBER.format(count(today)) },
         {
-            label: "Weekly average",
-            value: NUMBER.format(Math.round(over.reduce((sum, n) => sum + n, 0) / over.length)),
+            label: "This week",
+            value: NUMBER.format(sinceMonday.reduce((sum, date) => sum + count(date), 0)),
+        },
+        {
+            label: "Active days",
+            value: `${NUMBER.format(monthSoFar.filter((date) => count(date) > 0).length)} of ${NUMBER.format(monthSoFar.length)}`,
         },
         selected
-            ? { label: "Last active", value: lastActiveText(selected.member, props.today) }
+            ? { label: "Last active", value: lastActiveText(selected, today) }
             : {
                   label: "Active this week",
-                  value: `${NUMBER.format(rows.filter((row) => (row.weeks.at(-1) ?? 0) > 0).length)} of ${NUMBER.format(rows.length)}`,
+                  value: `${NUMBER.format(
+                      members.filter((member) =>
+                          member.daily.some((day) => day.date >= monday && day.count > 0),
+                      ).length,
+                  )} of ${NUMBER.format(members.length)}`,
               },
     ];
-    // The tallest bar is the busiest week shown; the scale beside the bars says it.
-    const peak = Math.max(1, ...shown);
-    const memberLevel = levelsOf(rows.flatMap((row) => row.weeks));
-    const teamLevel = levelsOf(team);
-    // A month is named over its first week, unless it starts in the last two
-    // columns, where its name would run off the end.
-    const months = weeks.map((start, index) =>
-        index < weeks.length - 2 &&
-        (index === 0 || start.slice(5, 7) !== weeks[index - 1]!.slice(5, 7))
-            ? MONTH_TEXT.format(dayOf(start))
-            : "",
-    );
     return (
         <div className="happy-team-activity" data-happy-desktop-ui="happy-agent-team-activity">
             <dl className="happy-team-activity__stats">
@@ -118,145 +119,154 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     </div>
                 ))}
             </dl>
-            <div className="happy-team-activity__weeks">
-                <div className="happy-team-activity__line">
-                    <span aria-hidden="true" className="happy-team-activity__scale">
-                        <span>{NUMBER.format(peak)}</span>
-                        <span>0</span>
-                    </span>
-                    <div
-                        aria-label={
-                            selected
-                                ? `Messages ${selected.member.name} sent each week`
-                                : "Messages the team sent each week"
-                        }
-                        className="happy-team-activity__bars"
-                        role="img"
-                    >
-                        {shown.map((count, index) => (
-                            <span className="happy-team-activity__bar-slot" key={weeks[index]}>
-                                <span
-                                    className="happy-team-activity__bar"
-                                    data-current={index === weeks.length - 1 ? "" : undefined}
-                                    style={{
-                                        height:
-                                            count > 0
-                                                ? `max(2px, ${String((count * 100) / peak)}%)`
-                                                : "0px",
-                                    }}
-                                    title={weekTitle(weeks[index]!, count)}
-                                />
-                            </span>
-                        ))}
-                    </div>
-                </div>
-                <div aria-hidden="true" className="happy-team-activity__line">
-                    <span className="happy-team-activity__label" />
-                    <span className="happy-team-activity__cells">
-                        {months.map((month, index) => (
-                            <span className="happy-team-activity__month" key={weeks[index]}>
-                                {month}
-                            </span>
-                        ))}
-                    </span>
-                </div>
-                <div
-                    aria-label="Show activity for"
-                    className="happy-team-activity__rows"
-                    role="group"
+            <div
+                aria-label="Show activity for"
+                className="happy-team-activity__people"
+                role="group"
+            >
+                <PersonFilter
+                    label="Everyone"
+                    onSelect={() => setSelectedId(undefined)}
+                    selected={selected === undefined}
                 >
-                    <WeekRow
-                        avatar={<Avatar icon="users" initials="" size="xs" />}
-                        counts={team}
-                        level={teamLevel}
-                        name="Everyone"
-                        onSelect={() => setSelectedId(undefined)}
-                        selected={selected === undefined}
-                        weeks={weeks}
-                    />
-                    {rows.map((row) => (
-                        <WeekRow
-                            avatar={
-                                <Avatar
-                                    initials={row.member.name.slice(0, 1).toUpperCase()}
-                                    placeholderSeed={row.member.id}
-                                    size="xs"
-                                    {...(row.member.imageUrl
-                                        ? { imageUrl: row.member.imageUrl }
-                                        : {})}
-                                />
-                            }
-                            counts={row.weeks}
-                            key={row.member.id}
-                            level={memberLevel}
-                            name={row.member.name}
-                            onSelect={() => setSelectedId(row.member.id)}
-                            selected={row.member.id === selected?.member.id}
-                            weeks={weeks}
+                    <Avatar icon="users" initials="" size="xs" />
+                </PersonFilter>
+                {members.map((member) => (
+                    <PersonFilter
+                        key={member.id}
+                        label={member.name}
+                        onSelect={() => setSelectedId(member.id)}
+                        selected={member.id === selected?.id}
+                    >
+                        <Avatar
+                            initials={member.name.slice(0, 1).toUpperCase()}
+                            placeholderSeed={member.id}
+                            size="xs"
+                            {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
                         />
-                    ))}
-                </div>
+                    </PersonFilter>
+                ))}
+            </div>
+            <div className="happy-team-activity__months">
+                {[lastMonth, thisMonth].map((first) => (
+                    <Month count={count} first={first} key={first} level={level} today={today} />
+                ))}
             </div>
         </div>
     );
 }
 
-/** One person's half year, a cell a week; the whole row picks them. */
-function WeekRow(props: {
-    readonly avatar: ReactNode;
-    readonly name: string;
-    readonly weeks: readonly string[];
-    readonly counts: readonly number[];
+/** One month as a calendar: a row a week from Monday, a square a day. */
+function Month(props: {
+    readonly first: string;
+    readonly today: string;
+    readonly count: (date: string) => number;
     readonly level: (count: number) => number;
+}) {
+    const first = props.first;
+    const month = first.slice(0, 7);
+    // The 28th plus four days is always in the next month.
+    const next = `${dateAdd(`${month}-28`, 4).slice(0, 8)}01`;
+    const days = daysBetween(first, dateAdd(next, -1));
+    const total = days.reduce(
+        (sum, date) => sum + (date <= props.today ? props.count(date) : 0),
+        0,
+    );
+    // The weeks the month touches, each Monday to Sunday; a day of another
+    // month keeps its place in the row and is left blank.
+    const weeks: string[][] = [];
+    for (let monday = dateAdd(first, -weekdayOf(first)); monday < next; monday = dateAdd(monday, 7))
+        weeks.push(Array.from({ length: 7 }, (_, index) => dateAdd(monday, index)));
+    const name = MONTH_TEXT.format(dayOf(first));
+    return (
+        <section
+            aria-label={name}
+            className="happy-team-activity__month"
+            data-happy-desktop-ui="happy-agent-team-activity-month"
+        >
+            <header className="happy-team-activity__month-header">
+                <h3 className="happy-team-activity__month-title">{name}</h3>
+                <span className="happy-team-activity__month-total">
+                    {`${NUMBER.format(total)} ${total === 1 ? "message" : "messages"}`}
+                </span>
+            </header>
+            <div aria-hidden="true" className="happy-team-activity__week">
+                {WEEKDAYS.map((weekday) => (
+                    <span className="happy-team-activity__weekday" key={weekday}>
+                        {weekday}
+                    </span>
+                ))}
+            </div>
+            {weeks.map((week) => (
+                <div className="happy-team-activity__week" key={week[0]}>
+                    {week.map((date) => {
+                        if (date.slice(0, 7) !== month)
+                            return (
+                                <span
+                                    className="happy-team-activity__day"
+                                    data-outside=""
+                                    key={date}
+                                />
+                            );
+                        const future = date > props.today;
+                        const count = future ? 0 : props.count(date);
+                        return (
+                            <span
+                                className="happy-team-activity__day"
+                                data-future={future ? "" : undefined}
+                                data-level={future ? undefined : props.level(count)}
+                                data-today={date === props.today ? "" : undefined}
+                                key={date}
+                                title={
+                                    future
+                                        ? DAY_TEXT.format(dayOf(date))
+                                        : `${DAY_TEXT.format(dayOf(date))}: ${NUMBER.format(count)} ${count === 1 ? "message" : "messages"}`
+                                }
+                            >
+                                <span className="happy-team-activity__date">
+                                    {Number(date.slice(8))}
+                                </span>
+                            </span>
+                        );
+                    })}
+                </div>
+            ))}
+        </section>
+    );
+}
+
+function PersonFilter(props: {
+    readonly label: string;
     readonly selected: boolean;
     readonly onSelect: () => void;
+    readonly children: ReactNode;
 }) {
     return (
         <button
             aria-pressed={props.selected}
-            className="happy-team-activity__line happy-team-activity__row"
-            data-happy-desktop-ui="happy-agent-team-activity-row"
+            className="happy-team-activity__person"
+            data-happy-desktop-ui="happy-agent-team-activity-person"
             onClick={props.onSelect}
             type="button"
         >
-            <span className="happy-team-activity__label">
-                {props.avatar}
-                <span className="happy-team-activity__name">{props.name}</span>
-            </span>
-            <span className="happy-team-activity__cells">
-                {props.counts.map((count, index) => (
-                    <span
-                        className="happy-team-activity__cell"
-                        data-level={props.level(count)}
-                        key={props.weeks[index]}
-                        title={weekTitle(props.weeks[index]!, count)}
-                    />
-                ))}
-            </span>
+            {props.children}
+            <span className="happy-team-activity__person-name">{props.label}</span>
         </button>
     );
 }
 
-/** The Monday of each week shown, oldest first, the last one this week's. */
-function weekStarts(today: string): string[] {
-    const monday = dateAdd(today, -((dayOf(today).getUTCDay() + 6) % 7));
-    return Array.from({ length: WEEKS }, (_, index) => dateAdd(monday, -7 * (WEEKS - 1 - index)));
-}
-
-/** Each week's sum of the days in it; a day before the first week is left out. */
-function weekly(days: readonly HappyAgentTeamActivityDay[], weeks: readonly string[]): number[] {
-    const counts = weeks.map(() => 0);
-    const first = dayOf(weeks[0]!).getTime();
-    for (const day of days) {
-        const index = Math.floor((dayOf(day.date).getTime() - first) / (7 * 86_400_000));
-        if (index >= 0 && index < counts.length) counts[index] = (counts[index] ?? 0) + day.count;
-    }
+/** Each day's messages, summed over the people shown. */
+function countsOf(members: readonly HappyAgentTeamActivityMember[]): ReadonlyMap<string, number> {
+    const counts = new Map<string, number>();
+    for (const member of members)
+        for (const day of member.daily)
+            counts.set(day.date, (counts.get(day.date) ?? 0) + day.count);
     return counts;
 }
 
 /**
- * Five shades: none, then the quartiles of the weeks that had anything, so one
- * enormous week does not wash every other one out to the palest.
+ * Five shades: none, then the quartiles of the days that had anything, so one
+ * enormous day does not wash every other one out to the palest.
  */
 function levelsOf(counts: readonly number[]): (count: number) => number {
     const used = counts.filter((count) => count > 0).sort((left, right) => left - right);
@@ -272,16 +282,24 @@ function levelsOf(counts: readonly number[]): (count: number) => number {
     };
 }
 
-function weekTitle(start: string, count: number): string {
-    return `Week of ${DAY_TEXT.format(dayOf(start))}: ${NUMBER.format(count)} ${count === 1 ? "message" : "messages"}`;
-}
-
 function lastActiveText(member: HappyAgentTeamActivityMember, today: string): string {
     const last = member.daily.filter((day) => day.count > 0).at(-1)?.date;
     if (last === undefined) return "Not yet";
     if (last === today) return "Today";
     if (last === dateAdd(today, -1)) return "Yesterday";
-    return DAY_TEXT.format(dayOf(last));
+    return SHORT_DAY_TEXT.format(dayOf(last));
+}
+
+/** Every day from `from` to `to`, both included. */
+function daysBetween(from: string, to: string): string[] {
+    const days: string[] = [];
+    for (let date = from; date <= to; date = dateAdd(date, 1)) days.push(date);
+    return days;
+}
+
+/** Monday is 0. */
+function weekdayOf(date: string): number {
+    return (dayOf(date).getUTCDay() + 6) % 7;
 }
 
 /** A `YYYY-MM-DD` as the UTC midnight that names it, so no time zone moves it a day. */
