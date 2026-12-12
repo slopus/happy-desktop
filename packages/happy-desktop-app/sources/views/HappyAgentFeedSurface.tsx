@@ -126,6 +126,7 @@ function feedActorOf(actor: FeedActor, world: FeedWorld): HappyAgentFeedActor | 
         const name = read.value.name;
         return {
             key: `user:${actor.userId}`,
+            userId: actor.userId,
             name,
             face: personFace(read.value, name, actor.userId),
         };

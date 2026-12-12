@@ -2,6 +2,7 @@ import type { HappyAgentArtifactType } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
 import { Icon } from "../../Icon";
+import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import {
     localClockTime,
     localDaysFrom,
@@ -34,6 +35,8 @@ export interface HappyAgentFeedActor {
     readonly key: string;
     readonly name: string;
     readonly face: HappyAgentFeedFace;
+    /** Their user ID when they are a person, which opens their profile; absent for an agent. */
+    readonly userId?: string;
 }
 
 /**
@@ -152,26 +155,41 @@ export function FeedSubjectAvatar(props: {
  * more; their names are the faces' label.
  */
 export function FeedActorFaces(props: { actors: readonly HappyAgentFeedActor[]; count: number }) {
+    const open = usePersonOpen();
     const shown = props.actors.slice(0, 3);
     const rest = Math.max(props.count, props.actors.length) - shown.length;
     if (shown.length === 0) return null;
     const names = feedActorsText(props.actors, props.count);
+    // A person's face opens them, where people open; the faces are then
+    // controls, not one picture.
+    const opens = open !== undefined && shown.some((actor) => actor.userId);
     return (
         <span
             aria-label={names}
             className="happy-agent-feed-faces"
             data-happy-desktop-ui="happy-agent-feed-faces"
-            role="img"
+            role={opens ? "group" : "img"}
             title={names}
         >
-            {shown.map((actor) => (
-                <Avatar
-                    {...actor.face}
-                    className="happy-agent-feed-faces__face"
-                    key={actor.key}
-                    size="xs"
-                />
-            ))}
+            {shown.map((actor) =>
+                opens && actor.userId ? (
+                    <PersonOpenButton
+                        className="happy-agent-feed-faces__face"
+                        key={actor.key}
+                        name={actor.name}
+                        userId={actor.userId}
+                    >
+                        <Avatar {...actor.face} size="xs" />
+                    </PersonOpenButton>
+                ) : (
+                    <Avatar
+                        {...actor.face}
+                        className="happy-agent-feed-faces__face"
+                        key={actor.key}
+                        size="xs"
+                    />
+                ),
+            )}
             {rest > 0 ? (
                 <span className="happy-agent-feed-faces__more">+{String(rest)}</span>
             ) : null}

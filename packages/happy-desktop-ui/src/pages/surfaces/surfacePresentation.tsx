@@ -1,6 +1,7 @@
 import type { HappyAgentSurfaceType } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { Icon, type IconName } from "../../Icon";
+import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import { thumbhashDataUrl } from "../../thumbhashDataUrl";
 
 /** A picture the daemon serves, and the ThumbHash that stands in until it loads. */
@@ -13,6 +14,8 @@ export interface HappyAgentSurfacePicture {
 export interface HappyAgentSurfacePersonView {
     readonly name: string;
     readonly photo?: HappyAgentSurfacePicture;
+    /** Their user ID, which opens their profile; absent for the standalone person. */
+    readonly userId?: string;
 }
 
 /** One person who joined a Surface. */
@@ -146,23 +149,39 @@ export function SurfaceMemberStack(props: {
     const limit = props.limit ?? 3;
     const shown = props.members.slice(0, limit);
     const rest = props.members.length - shown.length;
+    const opens = usePersonOpen() !== undefined && shown.some((member) => member.userId);
     if (shown.length === 0) return null;
     return (
         <span
             aria-label={surfaceMembersText(props.members)}
             className="happy-surface-members"
             data-happy-desktop-ui="surface-members"
-            role="img"
+            role={opens ? "group" : "img"}
         >
-            {shown.map((member) => (
-                <Avatar
-                    className="happy-surface-members__face"
-                    imageUrl={member.photo?.url}
-                    initials={initialsOf(member.name)}
-                    key={member.key}
-                    size="xs"
-                />
-            ))}
+            {shown.map((member) =>
+                opens && member.userId ? (
+                    <PersonOpenButton
+                        className="happy-surface-members__face"
+                        key={member.key}
+                        name={member.name}
+                        userId={member.userId}
+                    >
+                        <Avatar
+                            imageUrl={member.photo?.url}
+                            initials={initialsOf(member.name)}
+                            size="xs"
+                        />
+                    </PersonOpenButton>
+                ) : (
+                    <Avatar
+                        className="happy-surface-members__face"
+                        imageUrl={member.photo?.url}
+                        initials={initialsOf(member.name)}
+                        key={member.key}
+                        size="xs"
+                    />
+                ),
+            )}
             {rest > 0 ? <span className="happy-surface-members__more">+{String(rest)}</span> : null}
         </span>
     );

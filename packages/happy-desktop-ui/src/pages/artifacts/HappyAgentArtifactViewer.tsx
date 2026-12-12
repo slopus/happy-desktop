@@ -25,6 +25,7 @@ import {
     type HappyAgentArtifactViewerSnapshot,
 } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
+import { PersonOpenButton } from "../../PersonOpen";
 import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
@@ -301,11 +302,20 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
               }
             : undefined;
     const artifactMark = artifact ? (
-        <Avatar
-            {...props.labels.face(artifact.createdBy)}
-            size="xs"
-            title={props.labels.author(artifact.createdBy)}
-        />
+        <PersonOpenButton
+            name={props.labels.author(artifact.createdBy)}
+            userId={
+                artifact.createdBy.kind === "user"
+                    ? (artifact.createdBy.userId ?? undefined)
+                    : undefined
+            }
+        >
+            <Avatar
+                {...props.labels.face(artifact.createdBy)}
+                size="xs"
+                title={props.labels.author(artifact.createdBy)}
+            />
+        </PersonOpenButton>
     ) : null;
     const artifactTools = artifact ? (
         <>

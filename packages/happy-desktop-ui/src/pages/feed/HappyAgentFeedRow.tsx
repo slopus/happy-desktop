@@ -136,11 +136,20 @@ export function HappyAgentFeedRow(props: HappyAgentFeedRowProps) {
         "data-last": props.last ? "" : undefined,
         "data-unread": entry.unread ? "" : undefined,
     } as const;
+    // A row opens through one control laid over all of it, as a post does,
+    // so the faces of the people in it can be controls of their own.
     if (!isPost(entry))
         return (
-            <button {...shared} onClick={() => props.onOpen(entry.id)} type="button">
+            <div {...shared}>
                 <HappyAgentFeedRowHead {...props} />
-            </button>
+                <button
+                    aria-label={`Open ${entry.title || "Untitled"}`}
+                    className="happy-agent-feed-row__open"
+                    data-happy-desktop-ui="happy-agent-feed-row-open"
+                    onClick={() => props.onOpen(entry.id)}
+                    type="button"
+                />
+            </div>
         );
     const cover = entry.cover;
     // The post opens through one control laid over all of it, so "Show more"

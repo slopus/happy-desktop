@@ -100,6 +100,26 @@ export function HappyAgentUserProfileBlueprintPage() {
                 <HappyAgentUserProfilePage loading onTaskOpen={() => undefined} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
+                detail="Opened from someone's face in a side pane: their name, photo and job title from the team roster stand at once, and Message works, while the rest is read."
+                label="Loading, with what the roster knows"
+                number="03b"
+                screen="03b-loading-identity-420x760"
+                window={{ width: 420, height: 760 }}
+            >
+                <HappyAgentUserProfilePage
+                    identity={{
+                        name: "Maya Okafor",
+                        imageUrl: profile.photo!.imageUrl,
+                        jobTitle: "Product designer",
+                        placeholderSeed: "user-maya",
+                    }}
+                    loading
+                    onMessage={() => undefined}
+                    onTaskOpen={() => undefined}
+                    placement="panel"
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
                 detail="The server refused, such as for someone on another team."
                 label="Unavailable"
                 number="04"

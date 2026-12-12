@@ -1,4 +1,5 @@
 import { Avatar } from "../../Avatar";
+import { PersonOpenButton, usePersonOpen } from "../../PersonOpen";
 import { initialsOf } from "../surfaces/surfacePresentation";
 
 /**
@@ -15,6 +16,8 @@ export interface HappyAgentHandbookPerson {
     readonly placeholderSeed?: string;
     /** Draws the face in black and white, as a task wears its owner's once they left it. */
     readonly grayscale?: boolean;
+    /** A person's user ID, which opens their profile; absent for an agent. */
+    readonly userId?: string;
 }
 
 /** Two versions of an item's text to compare, as their Markdown, once both are read. */
@@ -35,32 +38,50 @@ export function HandbookFaces(props: {
     readonly people: readonly HappyAgentHandbookPerson[];
     readonly "data-testid"?: string;
 }) {
+    const open = usePersonOpen();
     if (props.people.length === 0) return null;
     const shown = props.people.slice(0, FACES);
     const rest = props.people.length - shown.length;
+    const opens = open !== undefined && shown.some((person) => person.userId);
     return (
         <span
             aria-label={handbookNames(props.people)}
             className="happy-handbook-faces"
             data-happy-desktop-ui="handbook-faces"
             data-testid={props["data-testid"]}
-            role="img"
+            role={opens ? "group" : "img"}
         >
-            {shown.map((person) => (
-                <Avatar
-                    aria-hidden
-                    className="happy-handbook-faces__face"
-                    grayscale={person.grayscale}
-                    initials={initialsOf(person.name)}
-                    key={person.id}
-                    size="xs"
-                    type={person.kind === "agent" ? "agent" : "human"}
-                    {...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl })}
-                    {...(person.placeholderSeed === undefined
-                        ? {}
-                        : { placeholderSeed: person.placeholderSeed })}
-                />
-            ))}
+            {shown.map((person) => {
+                const face = (
+                    <Avatar
+                        aria-hidden
+                        className={
+                            opens && person.userId ? undefined : "happy-handbook-faces__face"
+                        }
+                        grayscale={person.grayscale}
+                        initials={initialsOf(person.name)}
+                        key={person.id}
+                        size="xs"
+                        type={person.kind === "agent" ? "agent" : "human"}
+                        {...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl })}
+                        {...(person.placeholderSeed === undefined
+                            ? {}
+                            : { placeholderSeed: person.placeholderSeed })}
+                    />
+                );
+                return opens && person.userId ? (
+                    <PersonOpenButton
+                        className="happy-handbook-faces__face"
+                        key={person.id}
+                        name={person.name}
+                        userId={person.userId}
+                    >
+                        {face}
+                    </PersonOpenButton>
+                ) : (
+                    face
+                );
+            })}
             {rest > 0 ? (
                 <span aria-hidden className="happy-handbook-faces__more">
                     +{String(rest)}

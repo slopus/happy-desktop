@@ -1,3 +1,4 @@
+import { PersonOpenButton } from "../../PersonOpen";
 import type { ReactNode } from "react";
 import { Badge } from "../../Badge";
 import { Button } from "../../Button";
@@ -78,7 +79,14 @@ export function HappyAgentSurfaceHeader(props: HappyAgentSurfaceHeaderProps) {
                         <>
                             <span aria-hidden="true" className="happy-agent-surface-header__dot" />
                             <span className="happy-agent-surface-header__creator">
-                                {credit} {creator.name}
+                                {credit}{" "}
+                                <PersonOpenButton
+                                    name={creator.name}
+                                    userId={creator.userId}
+                                    variant="text"
+                                >
+                                    {creator.name}
+                                </PersonOpenButton>
                             </span>
                         </>
                     ) : null}

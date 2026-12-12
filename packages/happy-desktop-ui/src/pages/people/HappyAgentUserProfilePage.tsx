@@ -18,6 +18,19 @@ export interface HappyAgentUserProfileTaskRow {
     readonly meta: string;
 }
 
+/**
+ * Who the profile is about as the team roster already knows them, drawn at
+ * once while the profile itself is read.
+ */
+export interface HappyAgentUserProfileIdentity {
+    readonly name: string;
+    readonly imageUrl?: string;
+    /** What they do, when they said. */
+    readonly jobTitle?: string;
+    /** Their user ID, which picks the placeholder a person without a photo wears. */
+    readonly placeholderSeed: string;
+}
+
 /** The person a profile shows, with everything already worded but the counts. */
 export interface HappyAgentUserProfileView {
     readonly name: string;
@@ -48,6 +61,8 @@ export interface HappyAgentUserProfilePageProps {
     /** True before the first answer, so nothing is claimed early. */
     readonly loading: boolean;
     readonly profile?: HappyAgentUserProfileView;
+    /** Their name and face from the team roster, shown until `profile` arrives. */
+    readonly identity?: HappyAgentUserProfileIdentity;
     /** Why the profile could not be read; what was read stays beneath it. */
     readonly error?: string;
     readonly onTaskOpen: (taskId: string) => void;
@@ -88,7 +103,7 @@ const FACE_SIDE = 88;
  */
 export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps) {
     const profile = props.profile;
-    const placeholder = profile?.photo ? thumbhashDataUrl(profile.photo.thumbhash) : undefined;
+    const identity = props.identity;
     return (
         <div
             className={["happy-agent-user-profile", props.className].filter(Boolean).join(" ")}
@@ -112,6 +127,15 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                             {props.error}
                         </Banner>
                     ) : null}
+                    {profile === undefined && identity ? (
+                        <HappyAgentUserProfileIdentityBlock
+                            name={identity.name}
+                            {...(identity.imageUrl ? { imageUrl: identity.imageUrl } : {})}
+                            {...(props.onMessage ? { onMessage: props.onMessage } : {})}
+                            placeholderSeed={identity.placeholderSeed}
+                            {...(identity.jobTitle ? { role: identity.jobTitle } : {})}
+                        />
+                    ) : null}
                     {profile === undefined ? (
                         props.loading ? (
                             <div className="happy-agent-user-profile__pending">
@@ -121,53 +145,22 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                         ) : null
                     ) : (
                         <>
-                            <div
-                                className="happy-agent-user-profile__identity"
-                                data-happy-desktop-ui="happy-agent-user-profile-identity"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    className="happy-agent-user-profile__face"
-                                    data-happy-desktop-ui="happy-agent-user-profile-face"
-                                    {...(placeholder
-                                        ? { style: { backgroundImage: `url("${placeholder}")` } }
-                                        : {})}
-                                >
-                                    {profile.photo ? (
-                                        <img
-                                            alt=""
-                                            className="happy-agent-user-profile__photo"
-                                            draggable={false}
-                                            src={profile.photo.imageUrl}
-                                        />
-                                    ) : (
-                                        <AvatarPlaceholder
-                                            className="happy-agent-user-profile__photo"
-                                            seed={profile.placeholderSeed}
-                                            side={FACE_SIDE}
-                                        />
-                                    )}
-                                </span>
-                                <h2 className="happy-agent-user-profile__name">{profile.name}</h2>
-                                {profile.jobTitle || profile.serverRole ? (
-                                    <span className="happy-agent-user-profile__role">
-                                        {[profile.jobTitle, profile.serverRole]
-                                            .filter((part) => part)
-                                            .join(" · ")}
-                                    </span>
-                                ) : null}
-                                {props.onMessage ? (
-                                    <Button
-                                        className="happy-agent-user-profile__message"
-                                        icon="chat"
-                                        onClick={props.onMessage}
-                                        size="small"
-                                        variant="primary"
-                                    >
-                                        Message
-                                    </Button>
-                                ) : null}
-                            </div>
+                            <HappyAgentUserProfileIdentityBlock
+                                name={profile.name}
+                                {...(profile.photo
+                                    ? {
+                                          imageUrl: profile.photo.imageUrl,
+                                          thumbhash: profile.photo.thumbhash,
+                                      }
+                                    : {})}
+                                {...(props.onMessage ? { onMessage: props.onMessage } : {})}
+                                placeholderSeed={profile.placeholderSeed}
+                                {...((role) => (role ? { role } : {}))(
+                                    [profile.jobTitle, profile.serverRole]
+                                        .filter((part) => part)
+                                        .join(" · "),
+                                )}
+                            />
                             <section className="happy-agent-user-profile__section">
                                 <h3 className="happy-agent-user-profile__section-title">Usage</h3>
                                 <div className="happy-agent-user-profile__tiles">
@@ -234,6 +227,65 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                     )}
                 </div>
             </ScrollArea>
+        </div>
+    );
+}
+
+/**
+ * The face, name and role centred at the top, and Message under them when it
+ * is offered: the face is the photo over its ThumbHash, or the placeholder
+ * their ID picks.
+ */
+function HappyAgentUserProfileIdentityBlock(props: {
+    readonly name: string;
+    readonly imageUrl?: string;
+    readonly thumbhash?: string;
+    readonly placeholderSeed: string;
+    readonly role?: string;
+    readonly onMessage?: () => void;
+}) {
+    const placeholder = props.thumbhash ? thumbhashDataUrl(props.thumbhash) : undefined;
+    return (
+        <div
+            className="happy-agent-user-profile__identity"
+            data-happy-desktop-ui="happy-agent-user-profile-identity"
+        >
+            <span
+                aria-hidden="true"
+                className="happy-agent-user-profile__face"
+                data-happy-desktop-ui="happy-agent-user-profile-face"
+                {...(placeholder ? { style: { backgroundImage: `url("${placeholder}")` } } : {})}
+            >
+                {props.imageUrl ? (
+                    <img
+                        alt=""
+                        className="happy-agent-user-profile__photo"
+                        draggable={false}
+                        src={props.imageUrl}
+                    />
+                ) : (
+                    <AvatarPlaceholder
+                        className="happy-agent-user-profile__photo"
+                        seed={props.placeholderSeed}
+                        side={FACE_SIDE}
+                    />
+                )}
+            </span>
+            <h2 className="happy-agent-user-profile__name">{props.name}</h2>
+            {props.role ? (
+                <span className="happy-agent-user-profile__role">{props.role}</span>
+            ) : null}
+            {props.onMessage ? (
+                <Button
+                    className="happy-agent-user-profile__message"
+                    icon="chat"
+                    onClick={props.onMessage}
+                    size="small"
+                    variant="primary"
+                >
+                    Message
+                </Button>
+            ) : null}
         </div>
     );
 }

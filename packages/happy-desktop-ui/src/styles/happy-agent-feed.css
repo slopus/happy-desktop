@@ -427,6 +427,12 @@
     box-shadow: 0 0 0 1.5px var(--happy-agent-feed-card-hover);
 }
 
+/* A person's face opens them, above the control that opens the row. */
+.happy-agent-feed-faces .happy-person-open {
+    position: relative;
+    z-index: 1;
+}
+
 .happy-agent-feed-faces__face + .happy-agent-feed-faces__face {
     margin-left: -5px;
 }

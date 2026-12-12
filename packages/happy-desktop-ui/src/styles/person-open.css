@@ -1,0 +1,41 @@
+/*
+ * PersonOpenButton: a face or a name that opens the person's profile. It is
+ * the box of what it wraps, at zero inset, so nothing moves when it becomes
+ * one; it adds the pointer, a slight dim on a face or an underline on a name
+ * under the pointer, and the focus ring every control has.
+ */
+.happy-person-open {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-align: inherit;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.happy-person-open[data-variant="face"]:hover {
+    opacity: 0.86;
+}
+
+.happy-person-open[data-variant="text"] {
+    border-radius: var(--happy-radius-sm);
+}
+
+.happy-person-open[data-variant="text"]:hover {
+    text-decoration: underline;
+}
+
+.happy-person-open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}

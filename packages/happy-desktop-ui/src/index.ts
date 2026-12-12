@@ -1008,6 +1008,7 @@ export {
     HappyAgentUserProfilePage,
     type HappyAgentUserProfilePageProps,
     type HappyAgentUserProfileTaskRow,
+    type HappyAgentUserProfileIdentity,
     type HappyAgentUserProfileView,
 } from "./pages/people/HappyAgentUserProfilePage";
 export {
@@ -1696,6 +1697,12 @@ export { ChangeStats, type ChangeStatsProps } from "./ChangeStats";
 export { FileChangeDiff, type FileChangeDiffProps } from "./FileChangeDiff";
 export { ConversationSummaryRow, type ConversationSummaryRowProps } from "./ConversationSummaryRow";
 export { InvalidMessageLine, type InvalidMessageLineProps } from "./InvalidMessageLine";
+export {
+    PersonOpenButton,
+    PersonOpenContext,
+    usePersonOpen,
+    type PersonOpenButtonProps,
+} from "./PersonOpen";
 export {
     ServiceMessageLine,
     type ServiceMessageLineProps,

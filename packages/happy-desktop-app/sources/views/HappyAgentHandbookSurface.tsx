@@ -94,11 +94,17 @@ function personOf(
 ): HappyAgentHandbookPerson {
     if (userId === team?.viewerId) {
         const self = team.members.find((member) => member.id === userId);
-        return { id: userId, name: "You", ...(self?.imageUrl ? { imageUrl: self.imageUrl } : {}) };
+        return {
+            id: userId,
+            userId,
+            name: "You",
+            ...(self?.imageUrl ? { imageUrl: self.imageUrl } : {}),
+        };
     }
     const member = team?.members.find((entry) => entry.id === userId);
     return {
         id: userId,
+        userId,
         name: member?.name ?? "A person",
         ...(member?.imageUrl ? { imageUrl: member.imageUrl } : {}),
     };

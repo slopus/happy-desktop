@@ -28,6 +28,7 @@ function authorOf(
         author: {
             name: person.name ?? "Someone",
             ...(person.photo ? { photo: person.photo } : {}),
+            ...(todo.authorUserId === null ? {} : { userId: todo.authorUserId }),
         },
     };
 }

@@ -38,6 +38,7 @@ import {
     type MenuItem,
     type SidebarSection,
     type TabItem,
+    PersonOpenContext,
 } from "happy-desktop-ui";
 
 export const messagingRowId = (id: string) => `messaging:${id}`;
@@ -459,17 +460,20 @@ export function HappyMessagingView(props: {
     );
     if (props.side === undefined) return props.frame(page);
     // The page keeps its place in the tree whether or not the pane is shown,
-    // so showing it remounts nothing: its scroll, caret, and draft stay.
+    // so showing it remounts nothing: its scroll, caret, and draft stay. A
+    // person shown in either, as in an artifact the pane holds, opens there.
     return (
-        <TaskLayout
-            defaultSize={MESSAGING_SIDE_SIZE}
-            main={props.frame(page)}
-            mainReadableWidth={420}
-            onSideCollapsedChange={(collapsed) => {
-                if (collapsed === side.open) sideStore.openToggle();
-            }}
-            side={props.side.pane(happyMessagingChannelItems(snapshot.messages))}
-            sideCollapsed={!side.open}
-        />
+        <PersonOpenContext value={personOpen}>
+            <TaskLayout
+                defaultSize={MESSAGING_SIDE_SIZE}
+                main={props.frame(page)}
+                mainReadableWidth={420}
+                onSideCollapsedChange={(collapsed) => {
+                    if (collapsed === side.open) sideStore.openToggle();
+                }}
+                side={props.side.pane(happyMessagingChannelItems(snapshot.messages))}
+                sideCollapsed={!side.open}
+            />
+        </PersonOpenContext>
     );
 }

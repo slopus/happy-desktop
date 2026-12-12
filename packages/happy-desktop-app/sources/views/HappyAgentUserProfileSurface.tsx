@@ -8,8 +8,30 @@ import type {
 import {
     HappyAgentUserProfilePage,
     localAgoTime,
+    type HappyAgentUserProfileIdentity,
     type HappyAgentUserProfileView,
 } from "happy-desktop-ui";
+
+/**
+ * Who a profile is about as the team roster already has them, to show at
+ * once while the profile is read; nothing for someone the roster lacks.
+ */
+export function userProfileIdentityOf(
+    userId: string,
+    known:
+        | { readonly name: string; readonly imageUrl?: string; readonly role?: string }
+        | undefined,
+): { identity?: HappyAgentUserProfileIdentity } {
+    if (known === undefined) return {};
+    return {
+        identity: {
+            name: known.name,
+            placeholderSeed: userId,
+            ...(known.imageUrl === undefined ? {} : { imageUrl: known.imageUrl }),
+            ...(known.role === undefined ? {} : { jobTitle: known.role }),
+        },
+    };
+}
 
 /** "Working · 12m", "Archived · Tue", or the time alone. */
 function taskMeta(task: HappyAgentUserProfileTask, now: number): string {
@@ -45,6 +67,8 @@ export function HappyAgentUserProfileSurface(props: {
     readonly store: HappyAgentUserProfileStore;
     readonly clock: HappyAgentClockStore;
     readonly onTaskOpen: (task: HappyAgentUserProfileTask) => void;
+    /** Their name and face from the team roster, shown until the profile arrives. */
+    readonly identity?: HappyAgentUserProfileIdentity;
     /** As a tab of a side pane rather than a page of its own. */
     readonly placement?: "page" | "panel";
     /** Opens or starts a direct message with them; absent, the profile offers none. */
@@ -59,6 +83,7 @@ export function HappyAgentUserProfileSurface(props: {
             {...(profile ? { profile: profileView(profile, now) } : {})}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             {...(props.placement ? { placement: props.placement } : {})}
+            {...(props.identity ? { identity: props.identity } : {})}
             {...(props.onMessage ? { onMessage: props.onMessage } : {})}
             onTaskOpen={(taskId) => {
                 const task = profile?.recentTasks.find((entry) => entry.id === taskId);

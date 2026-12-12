@@ -399,6 +399,13 @@
     color: var(--text-secondary);
 }
 
+/* A person in the list as the button that opens them: the row's own face,
+   gap and text, filling it. */
+.happy-viewer-stack__row > .happy-viewer-stack__person {
+    flex: 1 1 auto;
+    gap: 8px;
+}
+
 .happy-viewer-stack__row[data-tier="seen"] .happy-viewer-stack__name {
     color: var(--text-secondary);
     font-weight: 400;

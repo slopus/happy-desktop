@@ -1,6 +1,7 @@
 import { Avatar } from "../../Avatar";
 import { Button } from "../../Button";
 import { Checkbox } from "../../Checkbox";
+import { PersonOpenButton } from "../../PersonOpen";
 import { REORDERING_LIST_STATIC } from "../../ReorderingList";
 import { Tooltip } from "../../Tooltip";
 import { initialsOf, type HappyAgentSurfacePersonView } from "./surfacePresentation";
@@ -116,12 +117,18 @@ export function HappyAgentTodoRow(props: HappyAgentTodoRowProps) {
                     label={`Added by ${props.author.name}`}
                     placement="top"
                 >
-                    <Avatar
-                        aria-label={`Added by ${props.author.name}`}
-                        imageUrl={props.author.photo?.url}
-                        initials={initialsOf(props.author.name)}
-                        size="xs"
-                    />
+                    <PersonOpenButton
+                        {...REORDERING_LIST_STATIC}
+                        name={props.author.name}
+                        userId={props.author.userId}
+                    >
+                        <Avatar
+                            aria-label={`Added by ${props.author.name}`}
+                            imageUrl={props.author.photo?.url}
+                            initials={initialsOf(props.author.name)}
+                            size="xs"
+                        />
+                    </PersonOpenButton>
                 </Tooltip>
             ) : null}
             <Button

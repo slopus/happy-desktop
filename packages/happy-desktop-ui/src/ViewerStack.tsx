@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
+import { PersonOpenButton } from "./PersonOpen";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
 import {
     localAgoTime,
@@ -174,19 +175,28 @@ export function ViewerStack(props: ViewerStackProps) {
                                 key={person.id}
                                 role="listitem"
                             >
-                                <Avatar
-                                    imageUrl={person.imageUrl}
-                                    initials={initialsOf(person.name)}
-                                    online={person.tier === "here"}
-                                    {...(person.imageUrl ? {} : { placeholderSeed: person.id })}
-                                    size="xs"
-                                />
-                                <span className="happy-viewer-stack__text">
-                                    <span className="happy-viewer-stack__name">{person.name}</span>
-                                    <span className="happy-viewer-stack__when">
-                                        {` · ${whenText(person, props.now, props.zone)}`}
+                                <PersonOpenButton
+                                    className="happy-viewer-stack__person"
+                                    name={person.name}
+                                    userId={person.id}
+                                    variant="text"
+                                >
+                                    <Avatar
+                                        imageUrl={person.imageUrl}
+                                        initials={initialsOf(person.name)}
+                                        online={person.tier === "here"}
+                                        {...(person.imageUrl ? {} : { placeholderSeed: person.id })}
+                                        size="xs"
+                                    />
+                                    <span className="happy-viewer-stack__text">
+                                        <span className="happy-viewer-stack__name">
+                                            {person.name}
+                                        </span>
+                                        <span className="happy-viewer-stack__when">
+                                            {` · ${whenText(person, props.now, props.zone)}`}
+                                        </span>
                                     </span>
-                                </span>
+                                </PersonOpenButton>
                             </div>
                         ))}
                     </div>
