@@ -888,6 +888,11 @@ export interface HappyAgentWorkspaceSnapshot {
     /** The conversation a tab close has asked to archive, if any. It goes when the address changes. */
     readonly conversationArchiveConfirm?: HappyAgentConversationArchiveConfirmSnapshot;
     /**
+     * The task the reader asked to make private, until they confirm or put the
+     * question away: making it private takes every other member off it.
+     */
+    readonly taskPrivateConfirm?: HappyAgentTaskPrivateConfirmSnapshot;
+    /**
      * Where the project whose settings are open runs its sessions. Present only
      * while a project's settings are open — a worktree has no compute of its own
      * — and it goes when they close.
@@ -954,6 +959,11 @@ export interface HappyAgentWorkspaceSnapshot {
      * task, opened at once, rather than the surface `taskCreate` is.
      */
     readonly taskDraftsSupported?: true;
+    /**
+     * Present while the server keeps private tasks: a task's owner may then
+     * make it private or share it, and start a new thread private.
+     */
+    readonly privateTasksSupported?: true;
     /** Present while the list of every task is open for the reader to join one. */
     readonly taskBrowseOpen?: true;
     /** A pin group being made for a task, or one being renamed and marked, while its dialog is open. */
@@ -1061,6 +1071,12 @@ export interface HappyAgentTaskCreateSnapshot {
     readonly submitting: boolean;
     /** A refused creation, said on the surface rather than thrown away. */
     readonly error?: string;
+}
+
+/** A task the reader asked to make private, named as it was when they asked. */
+export interface HappyAgentTaskPrivateConfirmSnapshot {
+    readonly taskId: HappyAgentTaskId;
+    readonly name: string;
 }
 
 /** What a task being made is for; each purpose keeps its own draft. */
@@ -2356,6 +2372,24 @@ export interface HappyAgentWorkspaceStore {
      * draft tasks.
      */
     taskDraftOpen(text?: string): void;
+    /**
+     * Starts a new thread the way `taskDraftOpen` does, but private: only the
+     * reader sees it, and it stays theirs alone once their first message
+     * publishes it. Does nothing on a server without private draft tasks.
+     */
+    taskDraftPrivateOpen(): void;
+    /**
+     * Shares a private task the reader owns with the team, or makes one
+     * private at once; `taskPrivateConfirmOpen` asks first. A refusal states
+     * why in the list's `taskFailures`.
+     */
+    taskPrivateSet(taskId: HappyAgentTaskId, isPrivate: boolean): void;
+    /** Asks whether to make a task the reader owns private; it changes nothing yet. */
+    taskPrivateConfirmOpen(taskId: HappyAgentTaskId): void;
+    /** Puts the question away without changing the task. */
+    taskPrivateConfirmClose(): void;
+    /** Makes the task asked about private and puts the question away. */
+    taskPrivateConfirmSubmit(): void;
     /** Opens the name dialog for a task. Any member may rename it. */
     taskRenameOpen(taskId: HappyAgentTaskId): void;
     /**
@@ -2850,6 +2884,7 @@ export function happyAgentWorkspaceStoreCreate(
     /** Which submission owns the empty-group confirmation. */
     let groupArchiveSubmission = 0;
     let conversationArchiveConfirm: HappyAgentConversationArchiveConfirmSnapshot | undefined;
+    let taskPrivateConfirm: HappyAgentTaskPrivateConfirmSnapshot | undefined;
     /** Which submission the pending archive belongs to, so a superseded one's answer is dropped. */
     let projectArchiveSubmission = 0;
     let projectSettings: HappyAgentProjectSettingsSnapshot | undefined;
@@ -3351,6 +3386,7 @@ export function happyAgentWorkspaceStoreCreate(
         projectAdd,
         ...(projectClone ? { projectClone } : {}),
         ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
+        ...(client.privateTasksSupported() ? { privateTasksSupported: true as const } : {}),
     }));
 
     const notify = (): void => {
@@ -3691,6 +3727,7 @@ export function happyAgentWorkspaceStoreCreate(
         // The connection records health before it publishes anything that
         // follows from it, so every rebuild after a reconnect reads it fresh.
         const taskDraftsSupported = client.taskDraftsSupported() === true;
+        const privateTasksSupported = client.privateTasksSupported() === true;
         // Returning the previous snapshot keeps its identity and announces
         // nothing; a changed one replaces it wholesale and the store's own
         // subscription is what notifies.
@@ -3720,6 +3757,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.projectArchive === projectArchive &&
                 snapshot.groupArchive === groupArchive &&
                 snapshot.conversationArchiveConfirm === conversationArchiveConfirm &&
+                snapshot.taskPrivateConfirm === taskPrivateConfirm &&
                 snapshot.projectSettings === projectSettings &&
                 snapshot.fileViewMode === fileViewMode &&
                 snapshot.fileViewWrap === fileViewWrap &&
@@ -3737,6 +3775,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.botCreate === botCreate &&
                 snapshot.taskCreate === taskCreate &&
                 (snapshot.taskDraftsSupported === true) === taskDraftsSupported &&
+                (snapshot.privateTasksSupported === true) === privateTasksSupported &&
                 (snapshot.taskBrowseOpen === true) === taskBrowseOpen &&
                 snapshot.taskPinGroupEditor === taskPinGroupEditor &&
                 snapshot.projectAdd === projectAdd &&
@@ -3773,6 +3812,9 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(botCreate ? { botCreate } : {}),
                           ...(taskCreate ? { taskCreate } : {}),
                           ...(taskDraftsSupported ? { taskDraftsSupported: true as const } : {}),
+                          ...(privateTasksSupported
+                              ? { privateTasksSupported: true as const }
+                              : {}),
                           ...(taskBrowseOpen ? { taskBrowseOpen: true as const } : {}),
                           ...(taskPinGroupEditor ? { taskPinGroupEditor } : {}),
                           ...(activeMainViewId ? { activeMainViewId } : {}),
@@ -3785,6 +3827,7 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(projectArchive ? { projectArchive } : {}),
                           ...(groupArchive ? { groupArchive } : {}),
                           ...(conversationArchiveConfirm ? { conversationArchiveConfirm } : {}),
+                          ...(taskPrivateConfirm ? { taskPrivateConfirm } : {}),
                           ...(projectSettings ? { projectSettings } : {}),
                       },
             true,
@@ -7046,8 +7089,9 @@ export function happyAgentWorkspaceStoreCreate(
      * to it is what publishes it. A refusal takes the row back out, which
      * reports `groupRemoved` and so closes the conversation opened on it.
      */
-    const taskDraftOpen = (text: string | undefined): void => {
+    const taskDraftOpen = (text: string | undefined, isPrivate = false): void => {
         if (disposed || !client.taskDraftsSupported()) return;
+        if (isPrivate && !client.privateTasksSupported()) return;
         const existing = taskDraftEmptyFind();
         let location: HappyAgentSessionLocation;
         if (existing !== undefined) {
@@ -7055,11 +7099,16 @@ export function happyAgentWorkspaceStoreCreate(
                 groupId: existing.workspaceId,
                 sessionId: existing.conversation.id as HappyAgentSessionId,
             };
+            // The empty draft is reused as the thread asked for: private, or
+            // shared with the team once its first message publishes it.
+            if (client.privateTasksSupported() && (existing.private === true) !== isPrivate)
+                list.taskPrivateSet(existing.id, isPrivate);
         } else {
             const models = client.models.get();
             const selection = models.type === "ready" ? models.defaultSelection : undefined;
             const creating = list.taskCreate({
                 draft: true,
+                ...(isPrivate ? { private: true as const } : {}),
                 ...(selection === undefined ? {} : { selection }),
             });
             location = creating.location;
@@ -8348,6 +8397,9 @@ export function happyAgentWorkspaceStoreCreate(
                     ...(botCreate ? { botCreate } : {}),
                     ...(taskCreate ? { taskCreate } : {}),
                     ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
+                    ...(client.privateTasksSupported()
+                        ? { privateTasksSupported: true as const }
+                        : {}),
                     ...(activeMainViewId ? { activeMainViewId } : {}),
                     ...(displayedMainViewId ? { displayedMainViewId } : {}),
                 },
@@ -10267,6 +10319,27 @@ export function happyAgentWorkspaceStoreCreate(
             createDraftOpen("bugReport");
         },
         taskDraftOpen: (text) => taskDraftOpen(text),
+        taskDraftPrivateOpen: () => taskDraftOpen(undefined, true),
+        taskPrivateSet: (taskId, isPrivate) => list.taskPrivateSet(taskId, isPrivate),
+        taskPrivateConfirmOpen(taskId) {
+            if (disposed) return;
+            const task = list.get().tasks.find((entry) => entry.id === taskId);
+            if (task === undefined || task.readerOwns !== true || task.private === true) return;
+            taskPrivateConfirm = { taskId, name: task.name };
+            recompute();
+        },
+        taskPrivateConfirmClose() {
+            if (taskPrivateConfirm === undefined) return;
+            taskPrivateConfirm = undefined;
+            recompute();
+        },
+        taskPrivateConfirmSubmit() {
+            const pending = taskPrivateConfirm;
+            if (pending === undefined) return;
+            taskPrivateConfirm = undefined;
+            recompute();
+            list.taskPrivateSet(pending.taskId, true);
+        },
         taskCreateNameUpdate(name) {
             if (createKindTask(createKind)) createDraftNameUpdate(name);
         },

@@ -24,7 +24,7 @@ import { CountBadge, KeyCap, type CountBadgeProps } from "./Badge";
 import { Button } from "./Button";
 import { happyWordmarkLightUrl } from "./assets";
 import { Icon, type IconName } from "./Icon";
-import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
+import { Ionicon, VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
 import { IconTile, type IconTileTone } from "./IconTile";
 import {
     commandShortcut,
@@ -252,6 +252,12 @@ export type SidebarItem = {
      * go without the sidebar claiming they already went there.
      */
     voiceFocus?: boolean;
+    /**
+     * What the row stands for is private: only the reader sees it. A closed
+     * lock sits on the bottom-right corner of the row's mark, where a folded
+     * row's count would go; a shared row shows nothing there.
+     */
+    locked?: boolean;
 };
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
@@ -2445,6 +2451,17 @@ function SidebarRow({
                             {foldedCount()}
                             {foldControl()}
                         </>
+                    ) : null}
+                    {/* The folded count, when there is one, holds the corner instead. */}
+                    {item().locked && foldedCount() === null ? (
+                        <span
+                            aria-label="Private"
+                            className="happy-sidebar__item-lock"
+                            data-happy-desktop-ui="sidebar-item-lock"
+                            role="img"
+                        >
+                            <Ionicon name="lock-closed" size={8} />
+                        </span>
                     ) : null}
                     {unreadMarkElement()}
                 </span>

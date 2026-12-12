@@ -67,6 +67,7 @@ import { gitSnapshotStateUpdate, type GitSnapshotState } from "./gitSnapshotStat
 import { CHECKING_SERVER_COMPATIBILITY, serverCompatibility } from "./compatibility.js";
 import { MessageRefusedError, projectRegistrationError } from "./errors.js";
 import { taskPinsEnvelopeRead } from "./taskPins.js";
+import { taskHiddenRead } from "./taskHidden.js";
 import {
     happyCloudRequestCreate,
     HappyCloudRequestRefusal,
@@ -1180,6 +1181,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                               endpoint,
                               daemonConfig,
                               taskOwnerOf,
+                              currentUserId,
                               agentDrafts,
                               agentModes,
                               taskRows,
@@ -3050,6 +3052,22 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         return task.ownerUserId !== null || (taskMembershipOf(task.id)?.userId ?? null) !== null;
     };
 
+    /**
+     * Forgets a task the caller may no longer see: the task, their place in
+     * it, and its agent's loaded conversation. Its row goes from every list,
+     * and a window showing it is told the group is gone.
+     */
+    const taskHide = (taskId: string): void => {
+        const task = taskOf(taskId);
+        if (task === undefined && taskMembershipOf(taskId) === undefined) return;
+        taskCreations.delete(taskId);
+        groupsStore.setState((state) => ({
+            tasks: state.tasks.filter((entry) => entry.id !== taskId),
+            taskMemberships: state.taskMemberships.filter((entry) => entry.taskId !== taskId),
+        }));
+        publishGroups();
+    };
+
     const taskMembershipRemove = (taskId: string): void => {
         const creation = taskCreations.get(taskId);
         if (creation !== undefined) creation.membershipObserved = true;
@@ -3099,6 +3117,14 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             const bot: ClusterBot = { ...held, disabledAt: access.disabledAt };
             groupsStore.setState((state) => ({ bots: replaceResource(state.bots, bot) }));
             publishGroups();
+            return;
+        }
+        // Another member's task went private: it leaves every list this
+        // connection holds, its agent and conversation with it.
+        if (happyCloud && cloudEvent.type === "task.hidden") {
+            const hidden = taskHiddenRead(cloudEvent.payload);
+            if (hidden !== undefined && hidden.ownerUserId !== currentUserId)
+                taskHide(hidden.taskId);
             return;
         }
         // An event announces a revision; the authenticated snapshot confirms it.
@@ -7079,7 +7105,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         taskPinGroupDelete(groupId) {
             return taskPinsChange("delete_pin_group", "DELETE", taskPinGroupPath(groupId), {});
         },
-        createTask(name, mode, draft) {
+        createTask(name, mode, draft, isPrivate) {
             // As with a bot, all three identities are named here, and the task
             // id doubles as the mutation key so a request repeated after a
             // dropped answer settles on the task already made.
@@ -7123,6 +7149,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     createdAt,
                     creatorAgentId: null,
                     ...(draft === true ? { draft: true } : {}),
+                    ...(isPrivate === true ? { private: true } : {}),
                     folderName: "",
                     id: taskId,
                     name: name ?? "New Task",
@@ -7165,6 +7192,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     {
                         agentId,
                         ...(draft === true ? { draft: true } : {}),
+                        ...(isPrivate === true ? { private: true } : {}),
                         id: taskId,
                         mutationId: taskId,
                         // Left out rather than sent blank: an absent name is
@@ -7257,6 +7285,34 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             throw new Error(
                                 `“${task.name}” changed while you were renaming it. Try again.`,
                             );
+                        }
+                        throw error;
+                    }
+                },
+                taskResponseAdopt,
+                undefined,
+                undefined,
+                `task:${taskId}`,
+            );
+        },
+        setTaskPrivate(taskId, isPrivate) {
+            const mutationId = nextId();
+            return mutation(
+                "set_task_private",
+                mutationId,
+                async () => {
+                    const task = taskOf(taskId);
+                    if (task === undefined) throw new Error("The task is not loaded.");
+                    try {
+                        return await client.renameTask(
+                            taskId,
+                            { mutationId, private: isPrivate },
+                            { ifMatch: task.version, signal: deadlineSignal() },
+                        );
+                    } catch (error) {
+                        if (error instanceof HappyAgentApiError && error.status === 409) {
+                            taskRefetch(taskId);
+                            throw new Error(`“${task.name}” changed meanwhile. Try again.`);
                         }
                         throw error;
                     }

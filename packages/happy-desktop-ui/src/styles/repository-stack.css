@@ -4,9 +4,9 @@
  * Contract: laid out as exactly the row's 20 × 20 identity lane, whatever it
  * holds. A pile is the first repository's photo at 16px in the lane's centre
  * with the second's at 14px behind it to the bottom-right, so its corner shows
- * past the front's; past two, the first photo at 16px in the centre with a
- * `+N` pill on its bottom-right corner counting the rest. Both reach a few
- * pixels past the lane's bottom-right, into the row's padding, and stay clear
+ * past the front's; past two, the first photo alone at 16px in the centre, its
+ * bottom-right corner left to the row's own badge. The pile reaches a few
+ * pixels past the lane's bottom-right, into the row's padding, and stays clear
  * of its top-right corner, where the row's unread dot goes. Fanning out is a transform, so it lays
  * nothing out.
  *
@@ -65,9 +65,8 @@
         scale(calc(0.8 - var(--happy-repository-slot) * 0.1));
 }
 
-/* Past two: the first photo at 16px in the lane's centre, and a pill counting
-   the rest on its bottom-right corner. The photo keeps most of its face; the
-   pill's 8px figures fit `+99` inside the lane. */
+/* Past two: the first photo alone at 16px in the lane's centre; the list
+   counts the rest. */
 .happy-repository-stack__lead {
     position: absolute;
     top: 0;
@@ -78,42 +77,9 @@
     transition: transform var(--happy-repository-glide);
 }
 
-.happy-repository-stack__more {
-    position: absolute;
-    z-index: 1;
-    right: -4px;
-    bottom: -3px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 12px;
-    height: 11px;
-    padding: 0 2px;
-    border-radius: var(--happy-radius-pill);
-    /* The avatar's neutral chip, made opaque so the photo under it does not
-       show through. */
-    background: linear-gradient(var(--surface-ripple), var(--surface-ripple)), var(--surface);
-    box-shadow: 0 0 0 1.5px var(--surface);
-    color: var(--text);
-    font-family: var(--happy-font-ui);
-    font-size: 8px;
-    font-weight: 700;
-    letter-spacing: -0.2px;
-    line-height: 11px;
-    font-synthesis: none;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    transition: transform var(--happy-repository-glide);
-}
-
 .happy-repository-stack:hover > .happy-repository-stack__lead,
 .happy-repository-stack[data-open] > .happy-repository-stack__lead {
     transform: translate(1px, 1px) scale(0.8);
-}
-
-.happy-repository-stack:hover > .happy-repository-stack__more,
-.happy-repository-stack[data-open] > .happy-repository-stack__more {
-    transform: translate(2px, 2px);
 }
 
 /* ---- The list ---- */
@@ -189,8 +155,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .happy-repository-stack__tile,
-    .happy-repository-stack__lead,
-    .happy-repository-stack__more {
+    .happy-repository-stack__lead {
         transition: none;
     }
 }

@@ -199,7 +199,15 @@ export interface HappyAgentSessionListSnapshot {
 
 /** A refused act on one task, and the host's reason. */
 export interface HappyAgentTaskFailure {
-    readonly action: "join" | "leave" | "reorder" | "archive" | "unarchive" | "rename" | "layout";
+    readonly action:
+        | "join"
+        | "leave"
+        | "reorder"
+        | "archive"
+        | "unarchive"
+        | "rename"
+        | "layout"
+        | "privacy";
     readonly error: UserError;
 }
 
@@ -329,6 +337,8 @@ export interface HappyAgentTaskCreateInput {
      * message to its agent publishes it.
      */
     readonly draft?: true;
+    /** Makes it private: only the reader sees it, its subtasks and agents with it. */
+    readonly private?: true;
 }
 
 export type HappyAgentSessionListOutput = {
@@ -455,6 +465,12 @@ export interface HappyAgentSessionListStore {
      * the host has taken it, `false` when it refused and the old name is back.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
+    /**
+     * Makes a task the reader owns private, which takes every other member
+     * off it, or shares it with the team. The host's answer is what changes
+     * the row; a refusal states why in `taskFailures`.
+     */
+    taskPrivateSet(taskId: HappyAgentTaskId, isPrivate: boolean): void;
     /**
      * Sets the reader's layout of a task's window, `null` for the plain chat,
      * kept on this machine alone. A layout over the tab limit is refused, and
@@ -747,6 +763,7 @@ export interface HappyAgentSessionListDeps {
         | "reorderWorkspace"
         | "renameTask"
         | "renameWait"
+        | "setTaskPrivate"
         | "setBotAvatar"
         | "updateBot"
         | "setEffort"
@@ -3703,6 +3720,7 @@ export function happyAgentSessionListStoreCreate(
                 name === undefined || name.length === 0 ? undefined : name,
                 selection,
                 input.draft === true,
+                input.private === true,
             );
             const taskId = request.taskId as HappyAgentTaskId;
             const subject = name ? `“${name}”` : "The new thread";
@@ -3851,6 +3869,17 @@ export function happyAgentSessionListStoreCreate(
                 const mutationId = deps.connectActions.renameTask(taskId, name);
                 taskMutations.set(mutationId, { taskId, action: "rename" });
                 return mutationId;
+            }),
+        taskPrivateSet: (taskId, isPrivate) =>
+            void mutate(async () => {
+                const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+                if (task === undefined || task.readerOwns !== true) return;
+                if ((task.private === true) === isPrivate) return;
+                taskFailureWithdraw(taskId);
+                const mutationId = connectMutationTrack(
+                    deps.connectActions.setTaskPrivate(taskId, isPrivate),
+                );
+                taskMutations.set(mutationId, { taskId, action: "privacy" });
             }),
         taskLayoutUpdate: (taskId, layout) => {
             if (disposed) return;

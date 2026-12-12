@@ -106,6 +106,8 @@ const SECTIONS: readonly SidebarSection[] = [
                 placeholderSeed: "t3",
                 repositories: FIVE,
                 unread: true,
+                // Private: the lock takes the corner the first photo leaves free.
+                locked: true,
             },
             {
                 id: "t4",
@@ -119,6 +121,21 @@ const SECTIONS: readonly SidebarSection[] = [
                 kind: "project",
                 label: "Rewrite onboarding guide",
                 placeholderSeed: "t5",
+            },
+            {
+                id: "t6",
+                kind: "project",
+                label: "Salary review notes",
+                placeholderSeed: "t6",
+                locked: true,
+            },
+            {
+                id: "t7",
+                kind: "project",
+                label: "Private repo spike",
+                placeholderSeed: "t7",
+                repositories: ONE,
+                locked: true,
             },
         ],
     },
@@ -144,12 +161,12 @@ export function RepositoryStackPage() {
         <OverlayLane>
             <ComponentPage
                 number={componentNumber}
-                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front in the centre and the second behind it to the bottom-right; more wear the first photo with a +N pill on its bottom-right corner counting the rest. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. A row with a face of its own, such as a task wearing its owner's, keeps it in front and piles its repositories behind. The 20px lane never changes with what is in it."
+                summary="The repositories a task works in, in its sidebar row. One repository wears its photo; two pile up, first in front in the centre and the second behind it to the bottom-right; more wear the first photo alone, and the list counts them. A private task's row puts a closed lock on its face's bottom-right corner, with repositories or without, clear of the unread dot on the top-right. Resting on a pile fans it out with a list of every repository — photo, name, and where it is checked out. A repository without a photo wears the placeholder its id picks. A row with a face of its own, such as a task wearing its owner's, keeps it in front and piles its repositories behind. The 20px lane never changes with what is in it."
                 title="RepositoryStack"
                 width={1040}
             >
                 <Specimen
-                    detail="20 × 20 · the sidebar's identity lane · two: a 16px tile centred over a 14px tile 6px down and right · more: the first photo at 16px with a +N pill on its bottom-right corner"
+                    detail="20 × 20 · the sidebar's identity lane · two: a 16px tile centred over a 14px tile 6px down and right · more: the first photo alone at 16px · private: a 13px lock badge on the bottom-right corner"
                     label="Row"
                     number="01"
                     stage="chrome"

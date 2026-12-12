@@ -434,6 +434,8 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         archived: task.archived,
         canArchive: task.canArchive,
         ...(task.draft === undefined ? {} : { draft: task.draft }),
+        ...(task.private === undefined ? {} : { private: task.private }),
+        ...(task.readerOwns === undefined ? {} : { readerOwns: task.readerOwns }),
         ...(task.membership === undefined
             ? {}
             : { membership: { orderKey: task.membership.orderKey } }),

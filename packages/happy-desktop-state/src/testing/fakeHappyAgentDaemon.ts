@@ -208,6 +208,12 @@ export interface FakeHappyAgentDaemon {
      * Off by default, as an older daemon's, which ignores `draft`.
      */
     taskDraftsSupportedSet(supported: boolean): void;
+    /**
+     * Whether this daemon keeps private tasks: health reports `capabilities.privateTasks`,
+     * `createTask` honours `private`, and `PATCH` on a task takes `private` from its owner,
+     * refusing anyone else with 403. Off by default, as an older daemon's, which ignores it.
+     */
+    privateTasksSupportedSet(supported: boolean): void;
 
     /** Toggle daemon health readiness, protocol number, and product version. */
     healthSet(options: {
@@ -462,6 +468,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
     let userEnvironment = false;
     let messagePartials = false;
     let taskDrafts = false;
+    let privateTasks = false;
     let usageRefreshSupported = true;
 
     const calls: FakeDaemonCall[] = [];
@@ -624,6 +631,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         readonly agentId?: string;
         readonly name?: string;
         readonly draft?: boolean;
+        readonly private?: boolean;
     }) => {
         // Retried with the same id, the task already made is answered again.
         if (request.id !== undefined && tasks.has(request.id)) return taskResponse(request.id);
@@ -648,6 +656,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             createdAt: 1,
             creatorAgentId: null,
             draft,
+            ...(privateTasks ? { private: request.private === true } : {}),
             folderName: id,
             name,
             ownerUserId: profile.userId ?? null,
@@ -778,6 +787,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             ...(userEnvironment ? { userEnvironment: true } : {}),
             ...(messagePartials ? { messagePartials: true } : {}),
             ...(taskDrafts ? { taskDrafts: true } : {}),
+            ...(privateTasks ? { privateTasks: true } : {}),
         };
         return {
             healthy: true,
@@ -1074,6 +1084,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 readonly agentId?: string;
                 readonly name?: string;
                 readonly draft?: boolean;
+                readonly private?: boolean;
             } = {},
             ...rest: unknown[]
         ) {
@@ -1082,15 +1093,31 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         },
         async renameTask(
             taskId: string,
-            request: { readonly name: string },
+            request: { readonly name?: string; readonly private?: boolean },
             options: { readonly ifMatch: string },
         ) {
             await record("renameTask", [taskId, request, options]);
             const current = taskRequired(taskId);
             if (current.version !== options.ifMatch)
                 throw new HappyAgentApiError(409, "The task changed.", "conflict", null);
-            const agent = agentBump(current.agent.id, { title: request.name });
-            const changes = { name: request.name, agent };
+            const privacy = privateTasks ? request.private : undefined;
+            // Only the task's owner makes it private or shares it.
+            if (privacy !== undefined && current.ownerUserId !== (profile.userId ?? null))
+                throw new HappyAgentApiError(
+                    403,
+                    "Only the task's owner can change who sees it.",
+                    "forbidden",
+                    null,
+                );
+            const changes = {
+                ...(request.name === undefined
+                    ? {}
+                    : {
+                          name: request.name,
+                          agent: agentBump(current.agent.id, { title: request.name }),
+                      }),
+                ...(privacy === undefined ? {} : { private: privacy, updatedAt: 2 }),
+            };
             const next: Task = {
                 ...current,
                 ...changes,
@@ -1757,6 +1784,9 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         },
         taskDraftsSupportedSet(supported) {
             taskDrafts = supported;
+        },
+        privateTasksSupportedSet(supported) {
+            privateTasks = supported;
         },
         healthSet(options) {
             if (options.ready !== undefined) healthReady = options.ready;

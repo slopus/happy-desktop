@@ -1192,6 +1192,8 @@ export function projectTasks(
     endpoint: string,
     config: DaemonConfig,
     ownerOf: (task: Task) => TaskOwner | null,
+    /** The caller's own user, whose tasks they may make private or share. */
+    readerUserId: string | undefined,
     drafts: ReadonlyMap<string, AgentDraftSnapshot> = new Map(),
     modes: ReadonlyMap<string, MessageMode | null> = new Map(),
     /** Also invalidated by membership and owner-profile changes, not only session context. */
@@ -1232,6 +1234,10 @@ export function projectTasks(
                     task.archivedAt !== null,
                 canArchive: task.canArchive === true,
                 ...(task.draft === true ? { draft: true as const } : {}),
+                ...(task.private === true ? { private: true as const } : {}),
+                ...(readerUserId !== undefined && task.ownerUserId === readerUserId
+                    ? { readerOwns: true as const }
+                    : {}),
                 ...(membership === undefined
                     ? {}
                     : {
@@ -1805,23 +1811,34 @@ function projectMessage(
     return elements;
 }
 
-/** A task's membership notice: someone left the task, or joined or rejoined it. */
+/**
+ * A task's membership notice: someone left the task, or joined or rejoined it,
+ * or its owner made it private or shared it with the team.
+ */
 type MemberNotice = Extract<
     NonNullable<SystemNoticeElement["structured"]>,
-    { kind: "member_left" | "member_joined" }
+    { kind: "member_left" | "member_joined" | "visibility_changed" }
 >;
 
 /**
- * The member a service notice says left the task or joined it, by its typed
- * kind and the user it names. Any other notice, or one of these kinds without
- * its user, is not a membership notice and keeps its ordinary service line.
+ * The member a service notice says left the task or joined it, or made it
+ * private or shared it, by its typed kind and the user it names. Any other
+ * notice, or one of these kinds without its typed fields, is not a membership
+ * notice and keeps its ordinary service line.
  */
 function memberNoticeOf(notice: ServiceNotice | undefined): MemberNotice | undefined {
-    if (notice?.kind !== "member_left" && notice?.kind !== "member_joined") return undefined;
-    if (notice.userId === undefined) return undefined;
-    return notice.kind === "member_left"
-        ? { kind: "member_left", userId: notice.userId }
-        : { kind: "member_joined", userId: notice.userId };
+    if (notice?.userId === undefined) return undefined;
+    switch (notice.kind) {
+        case "member_left":
+        case "member_joined":
+            return { kind: notice.kind, userId: notice.userId };
+        case "visibility_changed":
+            return notice.private === undefined
+                ? undefined
+                : { kind: "visibility_changed", userId: notice.userId, private: notice.private };
+        default:
+            return undefined;
+    }
 }
 
 /** Everything a message says as one block of text, in the order it says it. */

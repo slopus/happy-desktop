@@ -194,6 +194,13 @@ export interface HappyAgentTask {
      * Archiving a draft discards it.
      */
     readonly draft?: true;
+    /**
+     * Present while the task is private: only its owner sees it, its subtasks
+     * and agents with it. Absent from a Happy Agent without private tasks.
+     */
+    readonly private?: true;
+    /** Present when the reader owns it, and so may make it private or share it. */
+    readonly readerOwns?: true;
     /** The reader's place in it; absent until they join. */
     readonly membership?: { readonly orderKey: string };
     /**

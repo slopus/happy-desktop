@@ -89,6 +89,11 @@ export type TabItem = {
      * never the active or unread treatment.
      */
     voiceFocus?: boolean;
+    /**
+     * What the tab shows is private: only the reader sees it. A closed lock
+     * follows the title; a shared tab shows nothing there.
+     */
+    locked?: boolean;
 };
 
 /**
@@ -864,6 +869,16 @@ export function Tabs(props: TabsProps) {
                                 tab.label
                             )}
                         </span>
+                        {tab.locked ? (
+                            <span
+                                aria-label="Private"
+                                className="happy-tabs__tab-lock"
+                                data-happy-desktop-ui="tab-lock"
+                                role="img"
+                            >
+                                <Icon name="lock" size={12} />
+                            </span>
+                        ) : null}
                         {tab.voiceFocus ? (
                             <span
                                 aria-label="Voice focus"

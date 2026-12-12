@@ -15,7 +15,7 @@ index af3ff0bfc5e91a44ccd95d61936dc28d2d15c3b2..552e87bc2cf8a3eb884f2549b4a907e3
      canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
      /** Where a Happy Cloud agent runs; Happy Agent never sends it. */
 diff --git a/dist/protocol/bootstrap.d.ts b/dist/protocol/bootstrap.d.ts
-index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a335683940 100644
+index 1fc1abfc4506e9563936758892ca7d993278c467..652dc71f6b5f8b5c6ec826605dc86345e3b32d0d 100644
 --- a/dist/protocol/bootstrap.d.ts
 +++ b/dist/protocol/bootstrap.d.ts
 @@ -38,6 +38,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
@@ -58,7 +58,18 @@ index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a3
          canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          compute: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              path: import("@sinclair/typebox").TString;
-@@ -804,7 +809,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+@@ -798,13 +803,18 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+         }>]>;
+         createdAt: import("@sinclair/typebox").TInteger;
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /**
++         * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++         * without private tasks.
++         */
++        private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+         name: import("@sinclair/typebox").TString;
          shortName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          ownerUserId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -67,7 +78,7 @@ index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a3
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          workspaceId: import("@sinclair/typebox").TString;
-@@ -904,6 +909,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
+@@ -904,6 +914,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
      workspaces: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
          agents: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -104,7 +115,7 @@ index eb4e4de34b5f9f7c9c3162a196c5d8fbfa783cf4..f2e170b656723db1c879861338e2745e
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/events.d.ts b/dist/protocol/events.d.ts
-index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e31d558ca 100644
+index 9c414bb081652b3637f81d312545bd65256182b4..cc65b54e134e6b0ccabae5c626d32d8bd39e823e 100644
 --- a/dist/protocol/events.d.ts
 +++ b/dist/protocol/events.d.ts
 @@ -222,6 +222,7 @@ export declare const botCreatedPayloadSchema: import("@sinclair/typebox").TObjec
@@ -139,7 +150,18 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
          canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          compute: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              path: import("@sinclair/typebox").TString;
-@@ -536,7 +540,7 @@ export declare const taskCreatedPayloadSchema: import("@sinclair/typebox").TObje
+@@ -530,13 +534,18 @@ export declare const taskCreatedPayloadSchema: import("@sinclair/typebox").TObje
+         }>]>;
+         createdAt: import("@sinclair/typebox").TInteger;
+         creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
++        /**
++         * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++         * without private tasks.
++         */
++        private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+         folderName: import("@sinclair/typebox").TString;
+         id: import("@sinclair/typebox").TString;
+         name: import("@sinclair/typebox").TString;
          shortName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          ownerUserId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -148,7 +170,7 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          workspaceId: import("@sinclair/typebox").TString;
-@@ -548,6 +552,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+@@ -548,6 +557,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
      changes: import("@sinclair/typebox").TObject<{
          agent: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -156,7 +178,7 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
-@@ -616,6 +621,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+@@ -616,6 +626,7 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
              workspaceId: import("@sinclair/typebox").TString;
          }>>>;
          archivedAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -164,11 +186,12 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
          canArchive: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              path: import("@sinclair/typebox").TString;
-@@ -632,13 +638,14 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
+@@ -632,13 +643,15 @@ export declare const taskUpdatedPayloadSchema: import("@sinclair/typebox").TObje
          }>]>>;
          createdAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
          creatorAgentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>>;
 +        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
++        private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          id: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          name: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
@@ -253,7 +276,7 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..53b9f262fd06651dd12c499a9f8467e06e758e64 100644
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5af70ae1b9b7090db4426a525502c2dac1dff47a 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
 @@ -1225,6 +1225,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
@@ -272,6 +295,43 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..53b9f262fd06651dd12c499a9f8467e0
  }>, import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"artifact">;
      artifactId: import("@sinclair/typebox").TString;
+@@ -2254,13 +2263,15 @@ export type MessageFailure = KnownMessageFailure | Static<typeof otherFailureSch
+  */
+ export declare function isKnownMessageFailure(failure: MessageFailure): failure is KnownMessageFailure;
+ /** Service notices that are not failures; unknown kinds render the message text. */
+-export declare const knownServiceNoticeKindSchema: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"context_reset">, import("@sinclair/typebox").TLiteral<"member_left">, import("@sinclair/typebox").TLiteral<"member_joined">]>;
++export declare const knownServiceNoticeKindSchema: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"context_reset">, import("@sinclair/typebox").TLiteral<"member_left">, import("@sinclair/typebox").TLiteral<"member_joined">, import("@sinclair/typebox").TLiteral<"visibility_changed">]>;
+ export type KnownServiceNoticeKind = Static<typeof knownServiceNoticeKindSchema>;
+ /** A typed service notice, protocol 30 or newer. */
+ export declare const serviceNoticeSchema: import("@sinclair/typebox").TObject<{
+     kind: import("@sinclair/typebox").TString;
+     /** The member who left or joined, on `member_left` and `member_joined` task notices. */
+     userId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
++    /** Whether the task is now private, on `visibility_changed` task notices. */
++    private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+ }>;
+ export type ServiceNotice = Static<typeof serviceNoticeSchema>;
+ /** An explicit request in a user message for Agent Base to execute one tool before inference. */
+diff --git a/dist/protocol/messages.js b/dist/protocol/messages.js
+index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..ef4549f979c0a2b0e9f92eb21d4f21cf0a2bd2c3 100644
+--- a/dist/protocol/messages.js
++++ b/dist/protocol/messages.js
+@@ -611,12 +611,15 @@ export const knownServiceNoticeKindSchema = Type.Union([
+     Type.Literal("context_reset"),
+     Type.Literal("member_left"),
+     Type.Literal("member_joined"),
++    Type.Literal("visibility_changed"),
+ ]);
+ /** A typed service notice, protocol 30 or newer. */
+ export const serviceNoticeSchema = Type.Object({
+     kind: Type.String({ minLength: 1, maxLength: 64 }),
+     /** The member who left or joined, on `member_left` and `member_joined` task notices. */
+     userId: Type.Optional(userIdSchema),
++    /** Whether the task is now private, on `visibility_changed` task notices. */
++    private: Type.Optional(Type.Boolean()),
+ });
+ /** An explicit request in a user message for Agent Base to execute one tool before inference. */
+ export const toolCallRequestBlockSchema = Type.Object({
 diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
 index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
 --- a/dist/protocol/projects.d.ts
@@ -321,7 +381,7 @@ index 5ff8a77f9192af075987f297053c67b331e1d3f6..ff45ff51cc7e65cab8884806beb5cd8c
          compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/tasks.d.ts b/dist/protocol/tasks.d.ts
-index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b92498938d3cfcec 100644
+index fa12bab356f3b70887f4c642f2b5011f1f2f3575..dbb9e8ebc33fce64debf2c4d60e8775be33ad799 100644
 --- a/dist/protocol/tasks.d.ts
 +++ b/dist/protocol/tasks.d.ts
 @@ -11,6 +11,7 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
@@ -344,16 +404,22 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
      /**
       * Whether the caller may archive and unarchive the task. Caller-relative: absent from
       * `task.created` events and from daemons older than task archival routes.
-@@ -101,6 +107,8 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+@@ -101,7 +107,14 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
      createdAt: import("@sinclair/typebox").TInteger;
      /** The agent whose `create_task` call created the task. */
      creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
 +    /** A draft: private to its owner and not started until their first message. */
 +    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
      /** Immutable local snake_case folder name. */
++    /**
++     * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++     * without private tasks.
++     */
++    private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
      folderName: import("@sinclair/typebox").TString;
      id: import("@sinclair/typebox").TString;
-@@ -117,7 +125,11 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
+     name: import("@sinclair/typebox").TString;
+@@ -117,7 +130,11 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
       * member. Absent from older daemons and daemons that do not track it.
       */
      ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -366,7 +432,7 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
      updatedAt: import("@sinclair/typebox").TInteger;
      version: import("@sinclair/typebox").TString;
      /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -207,6 +219,7 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -207,6 +224,7 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
          /** The task's one agent, embedded in full for list rendering. */
          agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -374,7 +440,7 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
-@@ -275,6 +288,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -275,6 +293,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
              workspaceId: import("@sinclair/typebox").TString;
          }>>;
          archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -386,16 +452,22 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
          /**
           * Whether the caller may archive and unarchive the task. Caller-relative: absent from
           * `task.created` events and from daemons older than task archival routes.
-@@ -297,6 +315,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -297,7 +320,14 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
          createdAt: import("@sinclair/typebox").TInteger;
          /** The agent whose `create_task` call created the task. */
          creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
 +        /** A draft: private to its owner and not started until their first message. */
 +        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          /** Immutable local snake_case folder name. */
++        /**
++         * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++         * without private tasks.
++         */
++        private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          folderName: import("@sinclair/typebox").TString;
          id: import("@sinclair/typebox").TString;
-@@ -313,7 +333,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+         name: import("@sinclair/typebox").TString;
+@@ -313,7 +343,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
           * member. Absent from older daemons and daemons that do not track it.
           */
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -408,7 +480,7 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -352,6 +376,7 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -352,6 +386,7 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
          /** The task's one agent, embedded in full for list rendering. */
          agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -416,7 +488,7 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
-@@ -420,6 +445,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -420,6 +455,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
              workspaceId: import("@sinclair/typebox").TString;
          }>>;
          archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -428,16 +500,22 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
          /**
           * Whether the caller may archive and unarchive the task. Caller-relative: absent from
           * `task.created` events and from daemons older than task archival routes.
-@@ -442,6 +472,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -442,7 +482,14 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
          createdAt: import("@sinclair/typebox").TInteger;
          /** The agent whose `create_task` call created the task. */
          creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
 +        /** A draft: private to its owner and not started until their first message. */
 +        draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          /** Immutable local snake_case folder name. */
++        /**
++         * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++         * without private tasks.
++         */
++        private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
          folderName: import("@sinclair/typebox").TString;
          id: import("@sinclair/typebox").TString;
-@@ -458,7 +490,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+         name: import("@sinclair/typebox").TString;
+@@ -458,7 +505,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
           * member. Absent from older daemons and daemons that do not track it.
           */
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -450,20 +528,33 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -470,6 +506,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
+@@ -470,6 +521,10 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
  export declare const createTaskRequestSchema: import("@sinclair/typebox").TObject<{
      /** The workspace and agent IDs name the new task's own, not existing entities. */
      agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
 +    /** Makes a private, unstarted draft; an existing empty draft of the caller's is answered instead. */
 +    draft: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
++    /** Makes it private: only its owner sees it, a draft included once published. */
++    private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
      /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
      folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
      /** The retry key: repeating it returns the existing task unchanged. */
+@@ -485,7 +540,9 @@ export declare const renameTaskRequestSchema: import("@sinclair/typebox").TObjec
+     /** Explicitly forbidden even though request objects tolerate future additive fields. */
+     folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TNever>;
+     mutationId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+-    name: import("@sinclair/typebox").TString;
++    name: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
++    /** Makes it private or shares it with the team; the owner only. */
++    private: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
+ }>;
+ export type RenameTaskRequest = Static<typeof renameTaskRequestSchema>;
+ /** `POST /v0/tasks/:taskId/join` */
 diff --git a/dist/protocol/tasks.js b/dist/protocol/tasks.js
-index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a26531abd8742 100644
+index 9566503a0b13443bd033e4baf789a7bfd7d2370b..4ab1cfbf8a23d35ce0ea31d44dc0151afd92adae 100644
 --- a/dist/protocol/tasks.js
 +++ b/dist/protocol/tasks.js
-@@ -30,6 +30,11 @@ export const taskSchema = Type.Object({
+@@ -30,6 +30,16 @@ export const taskSchema = Type.Object({
      createdAt: timestampSchema,
      /** The agent whose `create_task` call created the task. */
      creatorAgentId: Nullable(cuid2Schema),
@@ -472,10 +563,15 @@ index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a2653
 +     * the owner sends publishes it. Absent from daemons without drafts.
 +     */
 +    draft: Type.Optional(Type.Boolean()),
++    /**
++     * Private: only its owner sees it, its subtasks and agents with it. Absent from servers
++     * without private tasks.
++     */
++    private: Type.Optional(Type.Boolean()),
      /** Immutable local snake_case folder name. */
      folderName: taskFolderNameSchema,
      id: cuid2Schema,
-@@ -100,6 +105,11 @@ export const taskResponseSchema = Type.Object({
+@@ -100,6 +110,13 @@ export const taskResponseSchema = Type.Object({
  export const createTaskRequestSchema = Type.Object({
      /** The workspace and agent IDs name the new task's own, not existing entities. */
      agentId: Type.Optional(cuid2Schema),
@@ -484,9 +580,22 @@ index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a2653
 +     * with that one instead.
 +     */
 +    draft: Type.Optional(Type.Boolean()),
++    /** Makes it private: only its owner sees it, a draft included once published. */
++    private: Type.Optional(Type.Boolean()),
      /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
      folderName: Type.Optional(taskFolderNameSchema),
      /** The retry key: repeating it returns the existing task unchanged. */
+@@ -114,7 +131,9 @@ export const renameTaskRequestSchema = Type.Object({
+     /** Explicitly forbidden even though request objects tolerate future additive fields. */
+     folderName: Type.Optional(Type.Never()),
+     mutationId: Type.Optional(mutationIdSchema),
+-    name: taskNameSchema,
++    name: Type.Optional(taskNameSchema),
++    /** Makes it private or shares it with the team; the owner only. */
++    private: Type.Optional(Type.Boolean()),
+ });
+ /** `POST /v0/tasks/:taskId/join` */
+ export const joinTaskRequestSchema = Type.Object({
 diff --git a/dist/protocol/workspaces.d.ts b/dist/protocol/workspaces.d.ts
 index e53a62d91197b9ecd5aac588af1b32a7f4d2f963..4c3f7aab38bcbbc7b7b4c8e0fdb290bb3129fe03 100644
 --- a/dist/protocol/workspaces.d.ts

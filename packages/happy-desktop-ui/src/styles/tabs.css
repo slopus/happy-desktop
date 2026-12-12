@@ -179,6 +179,17 @@
     box-shadow: inset 0 0 0 2px var(--success);
 }
 
+/* A private tab's closed lock, after its title. */
+.happy-tabs__tab-lock {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
 .happy-tabs__tab-voice {
     display: flex;
     flex: none;

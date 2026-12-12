@@ -1491,14 +1491,12 @@
     mask-image: none;
 }
 
-/* Piled repository tiles, and the count on a pile, part on what the row stands on. */
-.happy-sidebar__item-leading .happy-repository-stack__tile > *,
-.happy-sidebar__item-leading .happy-repository-stack__more {
+/* Piled repository tiles part on what the row stands on. */
+.happy-sidebar__item-leading .happy-repository-stack__tile > * {
     box-shadow: 0 0 0 2px var(--groupped-background);
 }
 
-.happy-sidebar__item[data-active] .happy-sidebar__item-leading .happy-repository-stack__tile > *,
-.happy-sidebar__item[data-active] .happy-sidebar__item-leading .happy-repository-stack__more {
+.happy-sidebar__item[data-active] .happy-sidebar__item-leading .happy-repository-stack__tile > * {
     box-shadow: 0 0 0 2px var(--surface-selected);
 }
 
@@ -1767,7 +1765,8 @@
  * ratio or page zoom, so neither edge smears.
  */
 .happy-sidebar__item-leading > .happy-sidebar__item-unread,
-.happy-sidebar__item-leading > .happy-sidebar__item-folded {
+.happy-sidebar__item-leading > .happy-sidebar__item-folded,
+.happy-sidebar__item-leading > .happy-sidebar__item-lock {
     position: absolute;
     --happy-sidebar-corner-half: calc(
         (var(--happy-sidebar-corner-size) - var(--happy-device-pixel)) / 2
@@ -1783,11 +1782,37 @@
     top: calc(0px - var(--happy-sidebar-corner-half));
 }
 
-.happy-sidebar__item-leading > .happy-sidebar__item-folded {
+.happy-sidebar__item-leading > .happy-sidebar__item-folded,
+.happy-sidebar__item-leading > .happy-sidebar__item-lock {
     --happy-sidebar-corner-size: var(--happy-sidebar-corner-badge);
 }
 
-.happy-sidebar__item-leading > .happy-sidebar__item-folded {
+/* A private row's closed lock, on its mark's bottom-right corner, drawn as the
+   folded count is: the same disc, ring and place, so a pile of repositories
+   behind the mark and the unread dot on its top-right are left alone. */
+.happy-sidebar__item-lock {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: var(--happy-sidebar-corner-badge);
+    height: var(--happy-sidebar-corner-badge);
+    border: 1px solid var(--groupped-background);
+    border-width: var(--happy-sidebar-corner-ring);
+    border-radius: var(--happy-radius-pill);
+    /* The repository pill's chip it replaces: the avatar's neutral chip, made
+       opaque so the face under it does not show through. */
+    background: linear-gradient(var(--surface-ripple), var(--surface-ripple)), var(--surface);
+    color: var(--text);
+    pointer-events: none;
+}
+
+.happy-sidebar__item[data-active] .happy-sidebar__item-lock {
+    border-color: var(--surface-selected);
+}
+
+.happy-sidebar__item-leading > .happy-sidebar__item-folded,
+.happy-sidebar__item-leading > .happy-sidebar__item-lock {
     top: calc(
         round(nearest, 100%, var(--happy-device-pixel)) - var(--happy-device-pixel) -
             var(--happy-sidebar-corner-half)

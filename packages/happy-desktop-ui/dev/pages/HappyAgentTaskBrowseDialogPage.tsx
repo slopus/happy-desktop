@@ -44,6 +44,14 @@ const TASKS: readonly HappyAgentTaskBrowseEntry[] = [
         owner: { imageUrl: PHOTO, name: "Steve Korshakov" },
     },
     {
+        id: "task-review",
+        joined: true,
+        // Private: only its owner, the reader, sees it.
+        locked: true,
+        name: "Draft the compensation review",
+        owner: { imageUrl: PHOTO, name: "Steve Korshakov" },
+    },
+    {
         id: "task-billing",
         joined: false,
         name: "Fix invoice rounding",

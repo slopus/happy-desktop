@@ -241,6 +241,12 @@ export interface SystemNoticeElement extends BaseChatElement {
         /** A member left the task, or joined or rejoined it; the text names them. */
         | { readonly kind: "member_left"; readonly userId: string }
         | { readonly kind: "member_joined"; readonly userId: string }
+        /** The owner made the task private, or shared it with the team; the text names them. */
+        | {
+              readonly kind: "visibility_changed";
+              readonly userId: string;
+              readonly private: boolean;
+          }
         | {
               kind: "compute_preparation";
               state:
@@ -872,6 +878,13 @@ export interface TaskGroup {
      * else and not started, until their first message to it publishes it.
      */
     draft?: true;
+    /**
+     * Present while the task is private: only its owner sees it, its subtasks
+     * and agents with it. Absent from a host without private tasks.
+     */
+    private?: true;
+    /** Present when the caller owns the task, and so may make it private or share it. */
+    readerOwns?: true;
     /** The caller's place in the task, present only while they have joined it. */
     membership?: { orderKey: string; joinedAt: number };
     /**
@@ -958,6 +971,7 @@ export type MutationAction =
     | "reorder_subtask"
     | "join_task"
     | "rename_task"
+    | "set_task_private"
     | "leave_task"
     | "reorder_task"
     | "archive_task"
@@ -1523,9 +1537,20 @@ export interface HappyAgentConnection {
      * A `draft` is made without being started and stays the caller's alone until
      * their first message to its agent publishes it.
      */
-    createTask(name?: string, mode?: CreateTaskMode, draft?: boolean): TaskCreationRequest;
+    createTask(
+        name?: string,
+        mode?: CreateTaskMode,
+        draft?: boolean,
+        /** Makes it private: only the caller sees it, a draft once published too. */
+        isPrivate?: boolean,
+    ): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
+    /**
+     * Makes a task private, which takes every other member off it, or shares
+     * it with the team, guarded by its version. Only its owner may.
+     */
+    setTaskPrivate(taskId: string, isPrivate: boolean): MutationId;
     close(): void;
 }
 

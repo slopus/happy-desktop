@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { Avatar } from "./Avatar";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
 
@@ -27,6 +28,8 @@ export type HappyAgentTaskBrowseEntry = {
     joined: boolean;
     /** True while a join this window asked for has not been answered. */
     joining?: boolean;
+    /** Only the reader sees it: a closed lock stands before its button. */
+    locked?: boolean;
 };
 
 export type HappyAgentTaskBrowseDialogProps = {
@@ -135,6 +138,16 @@ export function HappyAgentTaskBrowseDialog(props: HappyAgentTaskBrowseDialogProp
                                             </span>
                                         ) : null}
                                     </span>
+                                    {task.locked ? (
+                                        <span
+                                            aria-label="Private"
+                                            className="happy-agent-task-browse-dialog__lock"
+                                            data-happy-desktop-ui="happy-agent-task-browse-dialog-lock"
+                                            role="img"
+                                        >
+                                            <Icon name="lock" size={14} />
+                                        </span>
+                                    ) : null}
                                     {task.joined ? (
                                         <Button
                                             aria-label={`Open ${task.name}`}

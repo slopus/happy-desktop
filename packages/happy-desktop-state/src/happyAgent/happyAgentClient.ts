@@ -404,6 +404,11 @@ export interface HappyAgentWorkspaceClient {
      */
     taskDraftsSupported(): boolean;
     /**
+     * Whether the server's health says it keeps private tasks: ones only their
+     * owner sees, which the owner can make private or share with the team.
+     */
+    privateTasksSupported(): boolean;
+    /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
      */
@@ -1666,6 +1671,8 @@ export function happyAgentWorkspaceClientCreate(
         },
         taskDraftsSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
+        privateTasksSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "privateTasks"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))

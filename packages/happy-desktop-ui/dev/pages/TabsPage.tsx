@@ -11,6 +11,7 @@ const inboxTabs: TabItem[] = [
     { id: "mentions", label: "Mentions", icon: "at", badge: 12 },
     { id: "channels", label: "Channels", icon: "hash" },
     { id: "reactions", label: "Reactions" },
+    { id: "drafts", label: "Drafts", locked: true },
 ];
 /**
  * Session-shaped tabs: no glyph of their own, but they report `busy` and

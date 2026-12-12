@@ -38,6 +38,13 @@ const SECTIONS: readonly SidebarSection[] = [
                 label: "Rewrite onboarding guide",
                 placeholderSeed: "task-docs",
             },
+            {
+                id: "task-salary",
+                kind: "project",
+                label: "Salary review notes",
+                locked: true,
+                placeholderSeed: "task-salary",
+            },
         ],
     },
     {

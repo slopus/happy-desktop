@@ -212,6 +212,13 @@ export interface HappyAgentDirectoryEntry {
     readonly taskPins?: HappyAgentSessionListSnapshot["taskPins"];
     /** Why the last pin change did not go through. */
     readonly taskPinFailure?: HappyAgentSessionListSnapshot["taskPinFailure"];
+    /**
+     * Present while the server keeps private tasks, so a task's owner may make
+     * it private or share it.
+     */
+    readonly privateTasksSupported?: true;
+    /** Present while the server also makes new threads as drafts, so one can start private. */
+    readonly privateDraftsSupported?: true;
     readonly session?: HappyAgentSession;
     readonly setup?: HappyAgentConnectionHandle["setup"];
     /** The server refused this window's sign-in; absent while it holds. */
@@ -528,6 +535,8 @@ function projectsRead(
     | "taskFailures"
     | "taskPins"
     | "taskPinFailure"
+    | "privateTasksSupported"
+    | "privateDraftsSupported"
 > {
     const workspace = session.workspace.get();
     const projects = workspace.list.projects;
@@ -544,6 +553,12 @@ function projectsRead(
         taskFailures: workspace.list.taskFailures,
         taskPins: workspace.list.taskPins,
         taskPinFailure: workspace.list.taskPinFailure,
+        // Stated even when absent, so an entry merged over an older one loses it.
+        privateTasksSupported: workspace.privateTasksSupported,
+        privateDraftsSupported:
+            workspace.privateTasksSupported === true && workspace.taskDraftsSupported === true
+                ? true
+                : undefined,
     };
 }
 
@@ -562,6 +577,8 @@ function projectsMatch(
         | "taskFailures"
         | "taskPins"
         | "taskPinFailure"
+        | "privateTasksSupported"
+        | "privateDraftsSupported"
     >,
 ): boolean {
     return (
@@ -575,7 +592,9 @@ function projectsMatch(
         entry.tasks === next.tasks &&
         entry.taskFailures === next.taskFailures &&
         entry.taskPins === next.taskPins &&
-        entry.taskPinFailure === next.taskPinFailure
+        entry.taskPinFailure === next.taskPinFailure &&
+        entry.privateTasksSupported === next.privateTasksSupported &&
+        entry.privateDraftsSupported === next.privateDraftsSupported
     );
 }
 

@@ -80,16 +80,16 @@ function face(entry: RepositoryStackEntry, className: string) {
  *
  * A task scoped to one repository wears that repository's photo. A task in two
  * wears both piled, the first in front in the lane's centre and the second
- * behind it to the bottom-right. A task in more wears the first photo with a
- * `+N` pill on its bottom-right corner counting the rest, so the row still says how many there are
- * at a glance. Resting on a pile fans it apart and hangs a list beside it
+ * behind it to the bottom-right. A task in more wears only the first photo,
+ * leaving its bottom-right corner to the row, which marks a private task
+ * there; the list says how many there are. Resting on a pile fans it apart and hangs a list beside it
  * naming every repository with its photo and where it is checked out, so they
  * can be skimmed without opening anything.
  *
  * A row with a face of its own, such as a task wearing its owner's, keeps it
  * in front as the `lead`, and its repositories pile behind it by the same
- * rules: one repository is the tile behind the face, and more are counted on
- * the pill.
+ * rules: one repository is the tile behind the face, and with more the face
+ * stands alone.
  *
  * The pile lays out as exactly the row's 20px lane whatever it holds, so the
  * names down the column stay where they are, and nothing is drawn in the lane's
@@ -179,8 +179,8 @@ export function RepositoryStack(props: RepositoryStackProps) {
                 </span>
             </WindowOverlay>
         );
-    // Two are both drawn; past two, the first is drawn with a count of the rest.
-    const more = faces.length > 2 ? faces.length - 1 : 0;
+    // Two are both drawn; past two, the first is drawn alone and the list counts them.
+    const more = faces.length > 2;
     const front = faces[0]!;
     const back = faces[1];
     const tile = (slot: 0 | 1, content: ReactNode, key: string) => (
@@ -216,17 +216,8 @@ export function RepositoryStack(props: RepositoryStackProps) {
         >
             {!several ? (
                 <span className="happy-repository-stack__single">{front.node}</span>
-            ) : more > 0 ? (
-                <>
-                    <span className="happy-repository-stack__lead">{front.node}</span>
-                    <span
-                        aria-hidden="true"
-                        className="happy-repository-stack__more"
-                        data-happy-desktop-ui="repository-stack-more"
-                    >
-                        +{String(more)}
-                    </span>
-                </>
+            ) : more ? (
+                <span className="happy-repository-stack__lead">{front.node}</span>
             ) : (
                 <>
                     {tile(0, front.node, front.key)}

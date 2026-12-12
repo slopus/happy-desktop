@@ -47,6 +47,16 @@
     min-width: 0;
 }
 
+.happy-agent-task-browse-dialog__lock {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
 .happy-agent-task-browse-dialog__name,
 .happy-agent-task-browse-dialog__owner {
     overflow: hidden;

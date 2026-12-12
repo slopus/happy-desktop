@@ -834,10 +834,18 @@ export interface AppHappyAgentEntry {
                 | "archive"
                 | "unarchive"
                 | "rename"
-                | "layout";
+                | "layout"
+                | "privacy";
             readonly error: { readonly message: string };
         }
     >;
+    /**
+     * Present while the server keeps private tasks: a task's owner is offered
+     * to make it private or share it, and private tasks wear a lock.
+     */
+    readonly privateTasksSupported?: true;
+    /** Present while a new thread can also be started private, as a draft. */
+    readonly privateDraftsSupported?: true;
     /**
      * The reader's pin groups, drawn above Recent. Absent from a server that
      * has no pins, where no row offers to pin.
@@ -1625,6 +1633,7 @@ function taskSidebarItem(
         // A draft says so in a lane of its own width, so the row keeps its
         // geometry when the first message publishes it and the mark goes.
         ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
+        ...(task.private === true ? { locked: true } : {}),
         action: {
             icon: "close" as const,
             label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
@@ -1862,6 +1871,22 @@ const ROW_MENU_BOT_SETTINGS = "bot-settings";
 const ROW_MENU_SESSION_CREATE = "session-create";
 /** Takes a task off the reader's own list; it carries on for everyone else. */
 const ROW_MENU_LEAVE = "leave";
+/** Makes a task the reader owns private, after asking: everyone else is taken off it. */
+const ROW_MENU_TASK_PRIVATE = "task-private";
+/** Shares a private task the reader owns with the team. */
+const ROW_MENU_TASK_SHARE = "task-share";
+
+/**
+ * The one privacy act a task offers its owner, on a server that keeps private
+ * tasks: making it private, or sharing a private one with the team. Nobody
+ * else is offered either.
+ */
+function taskPrivacyMenuItems(task: HappyAgentTask, privateTasksSupported: boolean): MenuItem[] {
+    if (!privateTasksSupported || task.readerOwns !== true) return [];
+    return task.private === true
+        ? [{ kind: "item", id: ROW_MENU_TASK_SHARE, label: "Share with team", icon: "users" }]
+        : [{ kind: "item", id: ROW_MENU_TASK_PRIVATE, label: "Make private", icon: "lock" }];
+}
 /** Mutes or unmutes a bot: its unread stops counting anywhere but its own row. */
 const ROW_MENU_MUTE = "mute";
 /** Takes a bot out of the sidebar; the Bots heading lists it to bring it back. */
@@ -1998,6 +2023,8 @@ export function rowMenuItems(
     botAttention: ((bot: HappyAgentBot) => HappyAgentBotAttention) | undefined,
     /** Whether this server keeps its Chief of Staff for good, as Happy Cloud does. */
     chiefOfStaffKept: boolean,
+    /** Whether this server keeps private tasks, so a task's owner may change who sees it. */
+    privateTasksSupported = false,
 ): MenuItem[] {
     // A subtask's title is the daemon's to write, so archiving is all its row
     // offers. The task stops and leaves its bot; its history and its worktree
@@ -2018,14 +2045,16 @@ export function rowMenuItems(
     const task = tasks.find((entry) => entry.workspaceId === item.id);
     // A draft is the reader's alone: there is nobody to leave it to, so it is
     // discarded rather than left, which archives it.
-    if (task?.draft === true)
+    if (task?.draft === true) {
+        const privacy = taskPrivacyMenuItems(task, privateTasksSupported);
         return [
             ...(taskRenamable
                 ? ([
                       { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
-                      { kind: "separator" },
                   ] as const)
                 : []),
+            ...privacy,
+            ...(taskRenamable || privacy.length > 0 ? ([{ kind: "separator" }] as const) : []),
             {
                 kind: "item",
                 id: ROW_MENU_ARCHIVE,
@@ -2034,6 +2063,7 @@ export function rowMenuItems(
                 danger: true,
             },
         ];
+    }
     if (task)
         return [
             ...(taskRenamable
@@ -2041,6 +2071,7 @@ export function rowMenuItems(
                       { kind: "item", id: ROW_MENU_RENAME, label: "Rename task", icon: "edit" },
                   ] as const)
                 : []),
+            ...taskPrivacyMenuItems(task, privateTasksSupported),
             { kind: "item", id: ROW_MENU_LEAVE, label: "Leave task", icon: "close" },
             ...(task.canArchive
                 ? ([
@@ -3458,6 +3489,18 @@ function happyAgentTasksSection(
                       label: "New thread",
                       reveal: "hover" as const,
                   },
+                  // Beside it, on a server that keeps private tasks, the same
+                  // new thread made private: only the reader will see it.
+                  ...(happyAgent.privateDraftsSupported === true
+                      ? {
+                            secondaryAction: {
+                                disabled: offline,
+                                icon: "lock" as const,
+                                label: "New private thread",
+                                reveal: "hover" as const,
+                            },
+                        }
+                      : {}),
               }
             : {}),
     };
@@ -3698,7 +3741,7 @@ function sidebarMutationFailure(
             const failure = happyAgent.taskFailures?.get(task.id);
             if (failure && failure.action !== "join")
                 return {
-                    message: `Could not ${failure.action === "reorder" ? "move" : failure.action === "layout" ? "change the layout of" : failure.action} “${task.name}”. ${failure.error.message}`,
+                    message: `Could not ${failure.action === "reorder" ? "move" : failure.action === "layout" ? "change the layout of" : failure.action === "privacy" ? "change who sees" : failure.action} “${task.name}”. ${failure.error.message}`,
                     dismiss: () => workspace?.taskFailureDismiss(task.id as HappyAgentTaskId),
                 };
         }
@@ -5013,6 +5056,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
                             : undefined,
                         happyAgent.happyCloud === true,
+                        happyAgent.privateTasksSupported === true,
                     ),
                 );
                 // A task is pinned from its own menu, on a server that keeps pins.
@@ -5056,7 +5100,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (!workspace) return;
                 if (section.kind === "bots") props.onBotCreateOpen?.(happyAgent.id);
                 else if (section.kind === "tasks") {
-                    if (source !== "secondary" && happyAgentTaskCreateSupported(happyAgent))
+                    // The heading's lock starts a new thread only the reader sees.
+                    if (source === "secondary" && happyAgent.privateDraftsSupported === true)
+                        workspace.taskDraftPrivateOpen();
+                    else if (source !== "secondary" && happyAgentTaskCreateSupported(happyAgent))
                         props.onTaskCreateOpen?.(happyAgent.id);
                     else workspace.taskBrowseOpen();
                 } else workspace.projectAdd();
@@ -5188,6 +5235,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     // the workspace reports that so the reader leaves with it.
                     if (actionId === ROW_MENU_LEAVE)
                         void workspace.taskLeave(task.id).catch(() => undefined);
+                    // Making it private takes everyone else off it, so it is
+                    // asked about first; sharing it takes nothing from anyone.
+                    if (actionId === ROW_MENU_TASK_PRIVATE)
+                        workspace.taskPrivateConfirmOpen(task.id as HappyAgentTaskId);
+                    if (actionId === ROW_MENU_TASK_SHARE)
+                        workspace.taskPrivateSet(task.id as HappyAgentTaskId, false);
                     if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
                         void workspace.taskArchive(task.id).catch(() => undefined);
                     return;
@@ -9127,6 +9180,32 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // work they can see, cannot write to, and cannot stop either.
     const conversationCanAbort =
         availability.online && detachedConversationId === undefined && access.canAbort;
+    // The task open here, whose own chat's tab wears its lock while it is
+    // private and offers its owner the act that changes who sees it.
+    const openTask = openGroup
+        ? workspace.list.tasks.find((task) => task.workspaceId === openGroup.id)
+        : undefined;
+    const openTaskPrivacyItems = (tabId: string): MenuItem[] =>
+        openTask !== undefined && tabId === openTask.conversation.id
+            ? taskPrivacyMenuItems(openTask, workspace.privateTasksSupported === true)
+            : [];
+    /** Acts on a privacy row of the open task's own tab; false for any other row. */
+    const openTaskPrivacySelect = (actionId: string): boolean => {
+        if (openTask === undefined) return false;
+        if (actionId === ROW_MENU_TASK_PRIVATE) {
+            props.workspace.taskPrivateConfirmOpen(openTask.id);
+            return true;
+        }
+        if (actionId === ROW_MENU_TASK_SHARE) {
+            props.workspace.taskPrivateSet(openTask.id, false);
+            return true;
+        }
+        return false;
+    };
+    const tabLocked = (tab: TabItem): TabItem =>
+        openTask?.private === true && tab.id === openTask.conversation.id
+            ? { ...tab, locked: true }
+            : tab;
     // Child agents expose one chat, even when they share a checkout. Files and
     // tools can still sit beside that pinned conversation.
     const groupTabs: TabItem[] = [
@@ -9149,7 +9228,8 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   tab.id === props.voiceFocusSessionId
                                       ? { ...tab, voiceFocus: true }
                                       : tab,
-                              ),
+                              )
+                              .map(tabLocked),
                           // The strip holds only chats and files.
                           ...groupFileTabs.map(fileTabItem),
                       ]
@@ -9344,13 +9424,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (!(tab.kind === "chat" && tab.agentId === taskOwnAgentId)) {
             if (items.length > 0) items.push({ kind: "separator" });
             items.push(TASK_TAB_MENU_CLOSE_ITEM);
-        }
+        } else items.push(...openTaskPrivacyItems(tab.agentId));
         return items;
     };
     /** Acts on a row of a shared tab's menu; see `taskTabMenuItems`. */
     const taskTabMenuSelect = (tabId: HappyAgentTaskLayoutTabId, itemId: string) => {
         const tab = taskTabFind(tabId);
         if (tab === undefined) return;
+        if (openTaskPrivacySelect(itemId)) return;
         if (itemId === TASK_TAB_MENU_CLOSE_ITEM.id) taskTabClose(tabId);
         else if (tab.kind === "file" && itemId.startsWith(TASK_TAB_MENU_VIEW))
             taskTabOpen({
@@ -10648,7 +10729,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             case "chat": {
                 if (tab.agentId === taskOwnAgentId && openGroup) {
                     const own = sessionTabs(openGroup, props.titleShimmerEnabled, true)[0];
-                    if (own) return { ...own, id, closable };
+                    if (own) return { ...tabLocked(own), id, closable };
                 }
                 const subtask = taskSubtaskOf(tab.agentId);
                 return {
@@ -11837,6 +11918,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                                 ...(tab.id === detachedConversationId
                                                     ? []
                                                     : [AGENT_TAB_SIDEBAR_REVEAL_ITEM]),
+                                                ...(openTaskPrivacyItems(tab.id).length > 0
+                                                    ? [
+                                                          { kind: "separator" } as const,
+                                                          ...openTaskPrivacyItems(tab.id),
+                                                      ]
+                                                    : []),
                                             ];
                                         const revealed: MenuItem[] =
                                             fileReveal !== undefined &&
@@ -11856,6 +11943,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         ];
                                     }}
                                     onTabMenuSelect={(tab, actionId) => {
+                                        if (openTaskPrivacySelect(actionId)) return;
                                         if (actionId === MENU_AGENT_LINK_COPY) {
                                             const link = tabAgentLink(tab.id);
                                             if (link !== undefined)
@@ -14324,6 +14412,12 @@ function HappyAgentWindowDialogs(props: {
                 props.happyAgentOnline,
                 props.unavailable,
             )}
+            {happyAgentTaskPrivateDialog(
+                workspace.taskPrivateConfirm,
+                props.workspace,
+                props.happyAgentOnline,
+                props.unavailable,
+            )}
             {happyAgentBotSettingsDialog(
                 workspace.botSettings,
                 workspace.list.bots,
@@ -14419,6 +14513,7 @@ function happyAgentTaskBrowseDialog(
                 name: task.name,
                 joined: joined.has(task.id),
                 ...(list.tasksJoining.has(task.id) ? { joining: true } : {}),
+                ...(task.private === true ? { locked: true } : {}),
                 // A standalone machine's tasks are all the reader's own, so
                 // they are listed without anybody's face or name.
                 ...(task.owner === null
@@ -14496,6 +14591,51 @@ function happyAgentGroupArchiveDialog(
                     {archive.kind === "worktree"
                         ? "This removes the workspace from the sidebar and removes its worktree folder."
                         : "This removes the project and its sessions from the sidebar, archives every workspace under it, and removes those worktree folders. The project's own checkout stays where it is."}
+                </p>
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/**
+ * Asks before making a task private: everyone else in it is taken off it and
+ * can no longer see it. Sharing it again is one menu row away and asks nothing.
+ */
+function happyAgentTaskPrivateDialog(
+    confirm: HappyAgentWorkspaceSnapshot["taskPrivateConfirm"],
+    store: HappyAgentWorkspaceStore,
+    happyAgentOnline: () => boolean,
+    unavailable?: string,
+): ReactNode {
+    if (!confirm) return null;
+    return (
+        <ModalOverlay onDismiss={() => store.taskPrivateConfirmClose()}>
+            <Modal
+                footer={
+                    <>
+                        <Button onClick={() => store.taskPrivateConfirmClose()} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button
+                            disabled={unavailable !== undefined}
+                            onClick={() => {
+                                if (happyAgentOnline()) store.taskPrivateConfirmSubmit();
+                            }}
+                            title={unavailable}
+                            variant="primary"
+                        >
+                            Make private
+                        </Button>
+                    </>
+                }
+                icon="lock"
+                onClose={() => store.taskPrivateConfirmClose()}
+                size="small"
+                title={`Make ${confirm.name} private?`}
+            >
+                <p>
+                    Only you will see this task and its subtasks. Everyone else in it is removed and
+                    can no longer find it. You can share it with the team again later.
                 </p>
             </Modal>
         </ModalOverlay>

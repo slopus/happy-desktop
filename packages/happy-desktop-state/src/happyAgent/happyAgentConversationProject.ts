@@ -786,7 +786,8 @@ function happyAgentConnectGroupProject(
                                   structured?.kind === "owner_request"
                                       ? "ownerRequest"
                                       : structured?.kind === "member_left" ||
-                                          structured?.kind === "member_joined"
+                                          structured?.kind === "member_joined" ||
+                                          structured?.kind === "visibility_changed"
                                         ? "membership"
                                         : "notice",
                               level: "info",

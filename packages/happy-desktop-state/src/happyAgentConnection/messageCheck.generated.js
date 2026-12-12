@@ -2394,6 +2394,9 @@ export const messageCheck = (() => {
                             value["notice"]["userId"].length <= 32 &&
                             value["notice"]["userId"].length >= 2 &&
                             local_15.test(value["notice"]["userId"])
+                          : true) &&
+                      (value["notice"]["private"] !== undefined
+                          ? typeof value["notice"]["private"] === "boolean"
                           : true)
                     : true))
         );
