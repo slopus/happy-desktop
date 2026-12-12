@@ -381,7 +381,12 @@ const deployKey: HappyAgentClusterSecretRow = {
 
 const sentry = secrets.find((secret) => secret.name === "Sentry") ?? deployKey;
 
-const DEPLOY_KEY_STEPS = `The key is kept: nothing to paste. Before saving, check in **GitLab › gosolo2 › Settings › Repository › Deploy keys** that the key \`deploy@gosolo\` is enabled for both projects ([docs](https://docs.gitlab.com/user/project/deploy_keys/)).`;
+const DEPLOY_KEY_STEPS = `The saved key stays; nothing to paste.
+
+1. In GitLab open **gosolo2/backend › Settings › Repository › Deploy keys** ([docs](https://docs.gitlab.com/user/project/deploy_keys/)).
+2. Under **Privately accessible deploy keys**, find \`deploy@gosolo\` and click **Enable**.
+3. Do the same in **gosolo2/infra**.
+4. Check the repositories below and click **Save**.`;
 
 const TOKEN_STEPS = `1. In GitLab open **gosolo2/infra › Settings › Repository › Deploy tokens** ([docs](https://docs.gitlab.com/user/project/deploy_tokens/)).
 2. Name it \`happy-ci\`, leave the expiry empty, and tick only **read_repository**.
@@ -601,6 +606,43 @@ export function HappyCloudSecretsFlowPage() {
                         id: deployKey.id,
                         name: deployKey.name,
                         public: { repos: ["gosolo2/backend", "gosolo2/infra"] },
+                    }}
+                    secret={deployKey}
+                />
+            </Screen>
+            <Screen
+                detail="an agent proposes several changes at once; the key is kept"
+                number="14b"
+                screen="14b-propose-several"
+            >
+                <Catalog secrets={[deployKey, ...secrets]} />
+                <Proposal
+                    instructions={DEPLOY_KEY_STEPS}
+                    prefill={{
+                        type: "git_credential",
+                        id: deployKey.id,
+                        name: deployKey.name,
+                        description: "Clones and pushes for gosolo2 backend and infra",
+                        public: {
+                            repos: ["gosolo2/backend", "gosolo2/infra"],
+                            operations: ["read", "write"],
+                        },
+                    }}
+                    secret={deployKey}
+                />
+            </Screen>
+            <Screen
+                detail="an agent proposes a new server and repositories; the key must be entered again"
+                number="15b"
+                screen="15b-propose-server-and-repos"
+            >
+                <Catalog secrets={[deployKey, ...secrets]} />
+                <Proposal
+                    prefill={{
+                        type: "git_credential",
+                        id: deployKey.id,
+                        name: deployKey.name,
+                        public: { server: "git.gosolo.dev", repos: ["gosolo2/*"] },
                     }}
                     secret={deployKey}
                 />

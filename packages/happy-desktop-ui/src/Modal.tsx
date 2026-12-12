@@ -206,10 +206,12 @@ export function Modal(props: ModalProps) {
                         {local.subheader}
                     </div>
                 ) : null}
+                {/* A modal's body shows its bar whenever it overflows, so content below the fold is never a surprise. */}
                 <ScrollArea
                     axes="both"
                     className="happy-modal__body"
                     data-happy-desktop-ui="modal-body"
+                    data-scrollbar-always=""
                     viewportClassName="happy-modal__body-viewport"
                 >
                     <div

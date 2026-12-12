@@ -424,7 +424,8 @@ size between states or surfaces.
 
 - Automatic is the default. The thumb is transparent at rest and appears while
   the pointer is over its scrollport or the scrollport has keyboard focus.
-  Always visible keeps a quiet thumb at rest.
+  Always visible keeps a quiet thumb at rest. A modal's body always shows its
+  thumb when it overflows (`data-scrollbar-always`), whatever the setting.
 - Three restrained neutral strengths: 0.32 quiet, 0.50 on the hovered or
   focused scrollport, and 0.68 while the thumb itself is hovered or dragged.
   Changes are immediate; a native bar cannot fade.

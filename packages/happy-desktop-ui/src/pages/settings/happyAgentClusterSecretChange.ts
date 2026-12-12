@@ -308,8 +308,11 @@ export interface HappyAgentClusterSecretFieldChange {
     readonly after: string;
 }
 
-/** The fields that differ between the stored secret and what saving would leave, in form order. */
-export function happyAgentClusterSecretChanges(
+/**
+ * Every field the stored secret and what saving would leave are compared on,
+ * changed or not, in form order.
+ */
+export function happyAgentClusterSecretFields(
     stored: {
         readonly name: string;
         readonly description: string;
@@ -333,9 +336,14 @@ export function happyAgentClusterSecretChanges(
             list(next.uses.map((use) => HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT[use])),
         ],
     ];
-    return rows
-        .filter(([, before, after]) => before !== after)
-        .map(([label, before, after]) => ({ label, before, after }));
+    return rows.map(([label, before, after]) => ({ label, before, after }));
+}
+
+/** The fields that differ between the stored secret and what saving would leave, in form order. */
+export function happyAgentClusterSecretChanges(
+    ...sides: Parameters<typeof happyAgentClusterSecretFields>
+): HappyAgentClusterSecretFieldChange[] {
+    return happyAgentClusterSecretFields(...sides).filter((field) => field.before !== field.after);
 }
 
 function publicRows(
