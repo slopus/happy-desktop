@@ -1128,6 +1128,7 @@ export function ConversationView(props: ConversationViewProps) {
         <section
             className={["happy-conversation", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="conversation-view"
+            data-people={props.people ?? "agent"}
             data-testid={props["data-testid"]}
             style={props.style}
         >

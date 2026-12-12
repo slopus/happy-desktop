@@ -923,7 +923,7 @@ export function Message(props: MessageProps) {
                             {renderAvatar("sm")}
                         </span>
                     ) : null
-                ) : showIncomingIdentity() ? (
+                ) : showIncomingIdentity() && !local.agent ? (
                     renderDanglingAvatar()
                 ) : null}
             </div>

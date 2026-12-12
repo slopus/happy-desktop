@@ -1122,7 +1122,7 @@ export function conversationMessagePeople(
         (run.opens ? 1 : 0) |
             (run.closes ? 2 : 0) |
             (others && run.opens ? 4 : 0) |
-            (group || (beside && theirs) ? 8 : 0) |
+            (group ? 8 : 0) |
             (beside &&
             run.opens &&
             index > 0 &&
