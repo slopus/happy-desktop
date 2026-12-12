@@ -688,6 +688,47 @@ const MarkdownPre = ({
         </div>
     );
 };
+/** Whether the block being rendered sits inside a quote. */
+const MarkdownQuoteContext = createContext(false);
+/**
+ * A quote's own Markdown with its outer `>` markers taken off, so a drafted
+ * email or message pastes as the text it is, bold and lists still readable.
+ * Nested quotes keep their markers.
+ */
+function markdownQuoteText(source: string, node: ExtraProps["node"]): string {
+    const start = node?.position?.start.offset;
+    const end = node?.position?.end.offset;
+    if (start === undefined || end === undefined) return "";
+    return source
+        .slice(start, end)
+        .split("\n")
+        .map((line) => line.replace(/^[ \t]*> ?/, ""))
+        .join("\n")
+        .trim();
+}
+/**
+ * The outermost quote carries the same copy as a code block, at its top right;
+ * the button is out of flow, so the quote keeps the height the row model gives it.
+ */
+const MarkdownBlockquote = ({
+    children,
+    node,
+    ...props
+}: ComponentPropsWithoutRef<"blockquote"> & ExtraProps) => {
+    const source = useContext(MarkdownSourceContext);
+    const nested = useContext(MarkdownQuoteContext);
+    if (nested) return <blockquote {...props}>{children}</blockquote>;
+    return (
+        <blockquote {...props} className="happy-message__quote">
+            <MarkdownQuoteContext.Provider value>{children}</MarkdownQuoteContext.Provider>
+            <CopyButton
+                className="happy-message__quote-copy"
+                label="Copy quote"
+                text={() => markdownQuoteText(source, node)}
+            />
+        </blockquote>
+    );
+};
 /** The TeX a formula element was given by `messageMathTreeShape`. */
 function markdownMathSource(node: ExtraProps["node"]): string {
     return (node?.children ?? [])
@@ -905,6 +946,7 @@ const headingOverride = (
 };
 const markdownComponents: Components = {
     a: MarkdownLink,
+    blockquote: MarkdownBlockquote,
     code: MarkdownCode,
     div: MarkdownDiv,
     img: MarkdownImage,

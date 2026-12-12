@@ -1354,6 +1354,32 @@
     margin-top: 8px;
 }
 
+/* The outermost quote holds the code block's copy, out of flow so the quote's
+   text and height stay what the row model measured. */
+.happy-message__body--markdown .happy-message__quote {
+    position: relative;
+}
+
+/* At the quote's top right, centred on its first 24px paragraph line. The fill
+   and ripple are the code block's, so the button reads the same and masks the
+   text it covers. */
+.happy-message__body--markdown .happy-message__quote > .happy-message__quote-copy {
+    position: absolute;
+    top: 2px;
+    right: 0;
+    margin: 0;
+    background: var(--surface-pressed);
+}
+
+.happy-message__body--markdown .happy-message__quote > .happy-message__quote-copy:hover {
+    background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
+}
+
+.happy-message__body--markdown .happy-message__quote:hover > .happy-message__quote-copy,
+.happy-message__body--markdown .happy-message__quote:focus-within > .happy-message__quote-copy {
+    opacity: 1;
+}
+
 .happy-message__body--markdown hr {
     height: 1px;
     border: 0;
