@@ -327,8 +327,8 @@ export function happyAgentClusterSecretFields(
     },
 ): HappyAgentClusterSecretFieldChange[] {
     const rows: [string, string, string][] = [
-        ["Name", text(stored.name), text(next.name)],
-        ["Description", text(stored.description), text(next.description)],
+        ["Name", prose(stored.name), prose(next.name)],
+        ["Description", prose(stored.description), prose(next.description)],
         ...publicRows(stored.public, next.public),
         [
             "Used by",
@@ -407,6 +407,12 @@ function publicRows(
 function text(value: string): string {
     const trimmed = value.trim();
     return trimmed === "" ? "_None_" : code(trimmed);
+}
+
+/** Words a person wrote, as plain text in Markdown, or a note when empty. */
+function prose(value: string): string {
+    const trimmed = value.trim();
+    return trimmed === "" ? "_None_" : trimmed.replace(/[\\`*_[\]<>#|~!+\-.()]/gu, "\\$&");
 }
 
 /** A list as Markdown, one item a line, so the diff marks each item. */
