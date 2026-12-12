@@ -24,7 +24,6 @@ import type {
     Project,
     Question,
     Run,
-    ServiceNotice,
     SlashCommand,
     Task,
     TaskMembership,
@@ -1809,25 +1808,6 @@ function projectMessage(
     return elements;
 }
 
-/** A task's membership notice: someone left the task, or joined or rejoined it. */
-type MemberNotice = Extract<
-    NonNullable<SystemNoticeElement["structured"]>,
-    { kind: "member_left" | "member_joined" }
->;
-
-/**
- * The member a service notice says left the task or joined it, by its typed
- * kind and the user it names. Any other notice, or one of these kinds without
- * its user, is not a membership notice and keeps its ordinary service line.
- */
-function memberNoticeOf(notice: ServiceNotice | undefined): MemberNotice | undefined {
-    if (notice?.kind !== "member_left" && notice?.kind !== "member_joined") return undefined;
-    if (notice.userId === undefined) return undefined;
-    return notice.kind === "member_left"
-        ? { kind: "member_left", userId: notice.userId }
-        : { kind: "member_joined", userId: notice.userId };
-}
-
 /** Everything a message says as one block of text, in the order it says it. */
 function messageText(message: Message): string {
     return message.content
@@ -1969,7 +1949,6 @@ function messageElementsProject(
               message.error === undefined &&
               (message.notice?.kind === "greeting_starter" ||
                   (message.notice === undefined && greetingMarker));
-    const memberNotice = message.role === "service" ? memberNoticeOf(message.notice) : undefined;
     const elements: ChatElement[] = [];
     for (let index = 0; index < message.content.length; index += 1) {
         const block = message.content[index];
@@ -2001,17 +1980,14 @@ function messageElementsProject(
                 });
             } else if (
                 message.role === "service" &&
-                memberNotice !== undefined &&
+                (message.notice?.kind === "member_left" ||
+                    message.notice?.kind === "member_joined") &&
                 message.failure === undefined &&
                 message.error === undefined
             ) {
-                elements.push({
-                    ...base,
-                    id,
-                    kind: "system_notice",
-                    text: block.text,
-                    structured: memberNotice,
-                });
+                // Membership notices are hidden from the chat for now: the
+                // transcript lacks the context to render them well.
+                continue;
             } else if (
                 message.role === "service" &&
                 (message.failure !== undefined ||
