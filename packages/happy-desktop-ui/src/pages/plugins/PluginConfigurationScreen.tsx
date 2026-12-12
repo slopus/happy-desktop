@@ -16,8 +16,6 @@ export interface PluginConfigurationScreenProps {
     ) => Promise<unknown>;
     /** Ends the configuration without an answer; rejects with the reason to show. */
     readonly onCancel: (installationId: string) => Promise<unknown>;
-    /** Drawn inside a frame of the host's, such as a dialog or a card: the screen's own card drops its frame. */
-    readonly bare?: boolean;
 }
 
 /** Only here does a `tool` action run, and only as the screen's answer. */
@@ -31,7 +29,8 @@ const NO_FILE = () => "data:,";
  * why the last answer did not work above it, and the way out under it.
  * Pressing an element whose action is `tool` answers the screen with its key;
  * the tool itself never runs. While an answer is carried out every control is
- * held and the element pressed draws working.
+ * held and the element pressed draws working. The screen is always drawn
+ * bare, never as a card inside the page section, dialog or card holding it.
  */
 export function PluginConfigurationScreen(props: PluginConfigurationScreenProps) {
     const { installation } = props;
@@ -63,7 +62,7 @@ export function PluginConfigurationScreen(props: PluginConfigurationScreenProps)
             {document.root || document.fallback !== undefined ? (
                 <GenUiRenderView
                     actionsSupported={ACTIONS}
-                    {...(props.bare ? { bare: true } : {})}
+                    bare
                     document={document}
                     fileUrl={NO_FILE}
                     onAction={async (elementKey, action) => {

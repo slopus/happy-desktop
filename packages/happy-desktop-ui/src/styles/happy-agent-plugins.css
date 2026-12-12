@@ -1473,8 +1473,3 @@
     font-size: 13px;
     line-height: 18px;
 }
-
-/* On a page the screen's card lines up with the banner over it, not with the text around it. */
-.happy-plugin-configuration > .gen-ui > .gen-ui-box[data-role="card"] {
-    margin-inline: 0;
-}

@@ -659,7 +659,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 </ThemeScope>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Signed in to GitHub, with the plugin's screen still to answer: which account to connect. The store page draws the plugin's Gen UI card under the hero; each account's button submits its key. Status reads One step left."
+                detail="Signed in to GitHub, with the plugin's screen still to answer: which account to connect. The store page draws the plugin's Gen UI screen bare, in its own section under the hero; each account's button submits its key. Status reads One step left."
                 label="Plugin page, configuration needed"
                 number="C1"
                 screen="c1-configuration-needed-1100x1700"
@@ -750,7 +750,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The Configure dialog left open while the person signed in in the browser: once back, the plugin's screen takes the place of the sign-in steps, drawn without a card of its own inside the dialog."
+                detail="The Configure dialog left open while the person signed in in the browser: once back, the plugin's screen takes the place of the sign-in steps, drawn bare, without a card of its own."
                 label="Configure dialog, configuration needed"
                 number="C7"
                 screen="c7-configure-configuration-1100x900"

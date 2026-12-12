@@ -392,7 +392,6 @@ function InstallationCard(props: {
                 <div className="happy-agent-plugin-card__part">
                     {props.manage ? (
                         <PluginConfigurationScreen
-                            bare
                             installation={installation}
                             onCancel={props.onConfigurationCancel}
                             onSubmit={props.onConfigurationSubmit}

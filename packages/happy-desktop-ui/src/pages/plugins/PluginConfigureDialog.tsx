@@ -114,7 +114,6 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                 <section className="happy-plugin-configure__step">
                     {heading("Finish connecting")}
                     <PluginConfigurationScreen
-                        bare
                         installation={installation}
                         onCancel={props.onConfigurationCancel}
                         onSubmit={props.onConfigurationSubmit}
