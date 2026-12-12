@@ -33,7 +33,7 @@
    line before or after it. `conversationRowHeight` mirrors the 6px. */
 .happy-conversation .happy-agent-input[data-variant="card"] {
     width: auto;
-    margin: 6px calc(64px - var(--happy-chat-frame-outset)) 6px
+    margin: 6px calc(var(--happy-chat-text-end) - var(--happy-chat-frame-outset)) 6px
         calc(30px - var(--happy-chat-frame-outset));
 }
 

@@ -480,6 +480,13 @@
        already hangs out by. Mirrored as `CHAT_FRAME_OUTSET` in
        `conversationRowHeight.ts`. */
     --happy-chat-frame-outset: 12px;
+    /* How far the agent's text column ends before a transcript row's trailing
+       edge. A chat's column is centred in what its scrollport leaves beside the
+       8px bar lane, so this and that lane together make the 59px the text
+       starts at on the leading side (the 29px face lane and the row's 30px):
+       the text stands balanced in the transcript. Mirrored as
+       `AGENT_TEXT_END` in `conversationRowHeight.ts`. */
+    --happy-chat-text-end: calc(59px - var(--happy-scrollbar-track));
     /* The same distance above or below a 20px line of 14px text: its glyphs
        sit 3px into the line, so padding by this lands them one outset from
        the frame, as far as the text column sits from its left edge. */

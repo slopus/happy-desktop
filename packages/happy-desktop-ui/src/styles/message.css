@@ -143,7 +143,7 @@
 /* Agent response measure begins at the composer's 16px text inset. Its right
  * edge holds an extra 8px of air so long prose does not crowd controls. */
 .happy-message[data-agent] {
-    padding-right: 64px;
+    padding-right: var(--happy-chat-text-end);
     padding-left: 30px;
 }
 
@@ -477,6 +477,14 @@
 
 .happy-message[data-own] {
     padding-right: 28px;
+}
+
+/* In an agent's conversation the reader's bubble ends where the agent's text
+   does: its words on that edge, the bubble standing out by its 11px, as every
+   frame stands out from the column (`AGENT_OWN_LANE`). */
+.happy-conversation:not([data-people="group"], [data-people="direct"])
+    .happy-message[data-own]:not([data-agent]) {
+    padding-right: calc(var(--happy-chat-text-end) - 11px);
 }
 
 .happy-message[data-own] .happy-message__content {
@@ -1523,7 +1531,7 @@
     background-image: linear-gradient(var(--surface-ripple), var(--surface-ripple));
 }
 
-/* A reply keeps a 64px lane right of its text, so there the button stands in
+/* A reply keeps a lane right of its text, so there the button stands in
    it, 8px clear of the column, with nothing to mask. Its transparent bridge
    over the gap keeps the quote hovered on the way to it. */
 .happy-message[data-agent]

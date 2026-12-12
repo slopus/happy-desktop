@@ -108,7 +108,7 @@ it.runIf(server.browser === "chromium")(
         await nextFrame();
         await nextFrame();
         const url = view.container.querySelector<HTMLElement>('a[href^="https://claude.com/"]')!;
-        expect(url.getClientRects().length, "the URL wraps at the widest column").toBe(5);
+        expect(url.getClientRects().length, "the URL wraps at the widest column").toBe(4);
 
         const failures: string[] = [];
         for (let width = 1000; width >= 320; width -= 1) {

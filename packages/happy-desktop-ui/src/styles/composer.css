@@ -37,20 +37,25 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    background: var(--input-background);
+    /* The input's own fill, a quarter of the way to a Gen UI card's face, with
+     * the card's rim and lift (below): it reads as one of the reply's cards
+     * while staying the input. Mixed here, where the theme's values resolve. */
+    background: color-mix(in srgb, var(--input-background) 75%, var(--gen-ui-card));
     /* The whole card is the input: every point that is not a control presses
      * into the draft (see focusTextareaFromSurface), so the pointer says so
      * across the padding and the action lane instead of only over the text.
      * Controls declare their own pointer/not-allowed cursor. */
     cursor: text;
-    /* No resting hairline (matches the original unified panel). The 1px border
-     * stays in the box model — layout is unchanged — but is transparent until
-     * focus/agents paint it. overflow is intentionally NOT hidden: the mention
-     * and emoji popovers are Composer children anchored above it (bottom:100%),
-     * so clipping the overflow would hide them. */
-    border: 1px solid transparent;
+    /* At rest the card's rim and lift, as a Gen UI card has them; focus and
+     * agents mode repaint the 1px border, so layout never changes. overflow is
+     * intentionally NOT hidden: the mention and emoji popovers are Composer
+     * children anchored above it (bottom:100%), so clipping the overflow would
+     * hide them. */
+    /* The card's rim at half its strength: the input is quieter than a card. */
+    border: 1px solid color-mix(in srgb, var(--gen-ui-card-rim) 50%, transparent);
     border-radius: 16px;
-    /* 8px shell below the action lane (1px transparent border + 7px pad). */
+    box-shadow: var(--gen-ui-card-shadow);
+    /* 8px shell below the action lane (1px border + 7px pad). */
     padding-bottom: 7px;
 }
 
@@ -118,6 +123,8 @@
  * its capitals stand the same 19px under the card's rule.
  */
 .happy-composer[data-attached] .happy-composer__surface {
+    border-color: transparent;
+    box-shadow: none;
     border-radius: 0 0 var(--happy-composer-attached-radius, 0px)
         var(--happy-composer-attached-radius, 0px);
     padding-bottom: 6px;
@@ -287,7 +294,7 @@
     position: absolute;
     left: var(--happy-composer-input-side);
     right: var(--happy-composer-input-side);
-    background: var(--input-background);
+    background: color-mix(in srgb, var(--input-background) 75%, var(--gen-ui-card));
     pointer-events: none;
 }
 

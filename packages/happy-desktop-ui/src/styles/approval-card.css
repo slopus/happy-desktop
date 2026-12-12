@@ -34,7 +34,7 @@
    chip, title, and buttons start where the prose does. */
 .happy-message-list .happy-desktop-approval-card {
     width: auto;
-    margin-right: calc(64px - var(--happy-chat-frame-outset));
+    margin-right: calc(var(--happy-chat-text-end) - var(--happy-chat-frame-outset));
     margin-left: calc(30px - var(--happy-chat-frame-outset));
 }
 

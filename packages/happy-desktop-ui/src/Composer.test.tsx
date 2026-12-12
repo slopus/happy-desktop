@@ -312,9 +312,10 @@ it("holds Composer geometry, colors, and typography", async () => {
             "position",
         ]),
     ).toEqual({
-        "background-color": "rgb(245, 245, 245)",
+        // The input's fill a quarter of the way to a card's white, and the card's rim at half.
+        "background-color": "color(srgb 0.970588 0.970588 0.970588)",
         "border-radius": "16px",
-        "border-top-color": "rgba(0, 0, 0, 0)",
+        "border-top-color": "color(srgb 0 0 0 / 0.0509804)",
         "border-top-width": "1px",
         "box-sizing": "border-box",
         display: "flex",
@@ -510,7 +511,8 @@ it("holds Composer geometry, colors, and typography", async () => {
     expect(surface.computedStyle("border-top-color")).toBe("rgb(234, 234, 234)");
     (document.activeElement as HTMLElement | null)?.blur();
     await settle();
-    expect(surface.computedStyle("border-top-color")).toBe("rgba(0, 0, 0, 0)");
+    // At rest it keeps the card's rim at half strength.
+    expect(surface.computedStyle("border-top-color")).toBe("color(srgb 0 0 0 / 0.0509804)");
     // Disabled: textarea and controls disabled, muted draft text still paints.
     const disabledArea = view.$(
         '[data-testid="composer-disabled"] [data-happy-desktop-ui="composer-textarea"]',

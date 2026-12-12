@@ -12,7 +12,7 @@
 /* The row keeps 6px above and below its frame, and lets the frame stand out
    from the agent's text column on both sides. */
 .happy-conversation-error-card.happy-conversation-failure-card {
-    padding: 6px calc(64px - var(--happy-chat-frame-outset)) 6px
+    padding: 6px calc(var(--happy-chat-text-end) - var(--happy-chat-frame-outset)) 6px
         calc(30px - var(--happy-chat-frame-outset));
 }
 

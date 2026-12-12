@@ -404,6 +404,23 @@
     padding-left: 0;
 }
 
+/* What a call shows — a Gen UI card, an artifact's page — is part of the
+   reply, not of the tool's line: it runs to where the reply's text ends, past
+   the lane the line keeps clear, so its frame stands out of the text column by
+   the same outset on both sides. Its height is measured where it is drawn. */
+.happy-conversation .happy-agent-activity-row .happy-agent-activity > .happy-inline-page {
+    width: auto;
+    margin-right: calc(var(--happy-chat-text-end) - 96px);
+}
+
+.happy-conversation
+    .happy-message--activity-lead
+    .happy-agent-activity-row
+    .happy-agent-activity
+    > .happy-inline-page {
+    margin-right: 0;
+}
+
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity,
 .happy-agent-activity-row[data-kind="labeled"] .happy-agent-activity {
     gap: 0;

@@ -393,11 +393,30 @@ const CONVERSATION_AGENT_PADDING_TOP = { leading: 16, grouped: 2 } as const;
 const CONTINUES_PADDING_BOTTOM = 8;
 const CLOSING_PADDING_BOTTOM = 4;
 const CONVERSATION_AGENT_PADDING_BOTTOM = { leading: 16, grouped: 2 } as const;
+/**
+ * `--happy-chat-text-end`: the agent's text column ends this far before a
+ * row's trailing edge, which with the scrollport's 8px bar lane balances the
+ * 59px it starts at on the leading side.
+ */
+const AGENT_TEXT_END = 51;
 /** Horizontal chrome: row padding, then the 76% bubble cap, then bubble padding. */
-const AGENT_INSET = 94;
+const AGENT_INSET = 30 + AGENT_TEXT_END;
 /** CSS rounds each padding edge separately at native zoom. */
 function agentInset(): number {
-    return textLayoutCssSize(30) + textLayoutCssSize(64);
+    return textLayoutCssSize(30) + textLayoutCssSize(AGENT_TEXT_END);
+}
+/**
+ * In an agent's conversation the reader's own bubble ends where the agent's
+ * text does, its words on that edge and the bubble standing out by its 11px:
+ * its row's 28px trailing inset grows by this much.
+ */
+const AGENT_OWN_LANE = AGENT_TEXT_END - 11 - 28;
+function agentOwnLane(context: Pick<ConversationRowContext, "people" | "surface">, own: boolean) {
+    return own &&
+        context.surface === "conversation" &&
+        (context.people === undefined || context.people === "agent")
+        ? AGENT_OWN_LANE
+        : 0;
 }
 const INCOMING_INSET = 50;
 const OWN_INSET = 48;
@@ -1101,7 +1120,10 @@ function conversationMessageHeightInput(
                     )
                   : 0,
         treatment: agent ? "agent" : own ? "own" : "incoming",
-        width: contentWidth(context.width) - (people?.lane ? PEOPLE_FACE_LANE : 0),
+        width:
+            contentWidth(context.width) -
+            (people?.lane ? PEOPLE_FACE_LANE : 0) -
+            (agent ? 0 : agentOwnLane(context, own)),
         ...(layouts ? { layouts } : {}),
         ...(people ? { people } : {}),
     };
@@ -2071,7 +2093,8 @@ export function conversationRowHeight(
     const contextNoted =
         !own && entry.contextNote !== undefined && (people ? people.opens : !grouped);
     /* The column the row's pictures and files are laid out in. */
-    const mediaWidth = width - (people?.lane ? PEOPLE_FACE_LANE : 0);
+    const mediaWidth =
+        width - (people?.lane ? PEOPLE_FACE_LANE : 0) - (agent ? 0 : agentOwnLane(context, own));
     const cacheKey = [
         "message",
         String(width),

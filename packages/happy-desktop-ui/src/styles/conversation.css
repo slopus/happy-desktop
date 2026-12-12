@@ -35,12 +35,12 @@
 /* A reply's table scrolls across the whole transcript, not only its column
    (`message.css`): from the reply's text out to the scrollport's leading edge,
    past the face lane and the row's 30px, and to its trailing edge, past the
-   row's 64px. */
+   row's trailing inset. */
 .happy-conversation .happy-message[data-agent] {
     --happy-table-bleed-start: calc(
         var(--happy-transcript-margin) + var(--happy-transcript-lane, 0px) + 30px
     );
-    --happy-table-bleed-end: calc(var(--happy-transcript-margin) + 64px);
+    --happy-table-bleed-end: calc(var(--happy-transcript-margin) + var(--happy-chat-text-end));
 }
 
 /* Even a zoomed question leaves two lines of the transcript in view. The
@@ -259,13 +259,13 @@
 /* In an agent's conversation the draft is written on the transcript's text
    line: the agent's words and a teammate's bubble start 29px (the face lane)
    and 30px in, and the composer's 20px inset takes the rest, so its frame
-   stands out from that line as every other frame does. Its right edge is the
-   reader's own bubble's, 28px in. The transcript's column is centred in what
+   stands out from that line as every other frame does, on the right too, past
+   where the agent's text ends. The transcript's column is centred in what
    its scrollport leaves beside the bar's lane, so the dock takes that lane
    too, on its right, and its column lands on the transcript's at any width. */
 .happy-conversation[data-people="agent"] .happy-conversation__dock > * {
     max-width: calc(var(--happy-content-measure) + var(--happy-scrollbar-track));
-    padding-right: calc(28px + var(--happy-scrollbar-track));
+    padding-right: calc(var(--happy-scrollbar-track) + var(--happy-chat-text-end) - 20px);
     padding-left: calc(29px + 30px - 20px);
 }
 
