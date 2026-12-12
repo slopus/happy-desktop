@@ -223,11 +223,23 @@ export function happyAgentPreviewsStoreCreate(input: {
         },
         async previewLaunch(previewId, target) {
             if (disposed) throw new UserError("This Happy Cloud connection is closed.");
-            if (snapshot.get(previewId)?.type === "opening")
+            const current = snapshot.get(previewId);
+            if (current?.type === "opening")
                 throw new UserError("This preview is already opening.");
+            // A visible row already polls readiness. Reuse its answer for one poll
+            // interval, but always ask the server to authorize and mint a new launch.
+            const age = Date.now() - (checkedAt.get(previewId) ?? 0);
+            const ready =
+                current?.type === "available" &&
+                current.status === "ready" &&
+                age >= 0 &&
+                age < POLL_MS &&
+                !checking.has(previewId) &&
+                [...viewers].some(([viewer, ids]) => viewer.live() && ids.includes(previewId));
             publish(previewId, { type: "opening" });
             try {
-                const status = await statusRead(previewId);
+                const status = ready ? "ready" : await statusRead(previewId);
+                if (disposed) throw new UserError("This Happy Cloud connection is closed.");
                 if (status !== "ready") {
                     publish(previewId, { type: "available", status });
                     throw new UserError(
