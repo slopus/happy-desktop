@@ -1769,51 +1769,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 ),
                             )}
                             {...(cloudProviderDialogs ? { dialogs: cloudProviderDialogs } : {})}
-                            {...(cloudProviders.credentialMove
-                                ? {
-                                      onAccountMove: (
-                                          accountId: string,
-                                          _from: string,
-                                          toGroupId: string,
-                                          beforeId: string | null,
-                                      ) =>
-                                          cloudAccountMove(
-                                              cloudProviders,
-                                              cloudProvidersStore,
-                                              accountId,
-                                              toGroupId,
-                                              beforeId,
-                                          ),
-                                  }
-                                : {})}
-                            {...(cloudProviders.credentialMove &&
-                            (cloudProviders.teamAllowed || cloudProviders.privateAllowed)
-                                ? {
-                                      onGroupCreate: () =>
-                                          cloudProvidersStore.groupCreateOpen(
-                                              cloudProviders.teamAllowed ? "team" : "private",
-                                          ),
-                                  }
-                                : {})}
-                            {...(cloudProviders.groupCreate
-                                ? {
-                                      groupCreate: {
-                                          to: cloudProviders.groupCreate.to,
-                                          scopeChoice:
-                                              cloudProviders.teamAllowed &&
-                                              cloudProviders.privateAllowed,
-                                          busy: cloudProviders.groupCreate.phase === "busy",
-                                          ...(cloudProviders.groupCreate.error
-                                              ? { error: cloudProviders.groupCreate.error }
-                                              : {}),
-                                          onScopeChange: (to: "team" | "private") =>
-                                              cloudProvidersStore.groupCreateOpen(to),
-                                          onCreate: (name: string) =>
-                                              cloudProvidersStore.groupCreateSave(name),
-                                          onClose: () => cloudProvidersStore.groupCreateClose(),
-                                      },
-                                  }
-                                : {})}
                             {...(cloudProviders.privateAllowed || cloudProviders.teamAllowed
                                 ? {
                                       // "Add account" lists what onboarding connects AI
@@ -3222,11 +3177,11 @@ function cloudConnectionsOrdered(
 }
 
 /**
- * Inference's groups of accounts: the team's pool (every vendor's own team
- * connection), each named group, the reader's own accounts, then, for a
- * manager on a server that keeps groups, every other member's own. Each holds
- * one table per vendor. Every action on a token opens its connection's detail
- * in the store first, so its dialogs know which connection they act on.
+ * Inference's two groups of accounts: the team's (every team connection,
+ * each vendor's own first) and the reader's own; then, for a manager on a
+ * server that moves accounts, every other member's own. Each holds one table
+ * per connection and vendor. Every action on a token opens its connection's
+ * detail in the store first, so its dialogs know which connection they act on.
  */
 function cloudGroups(
     snapshot: HappyAgentCloudProvidersSnapshot,
@@ -3238,169 +3193,119 @@ function cloudGroups(
     const now = (connection: HappyAgentCloudConnection): number =>
         currentTime > 0 ? currentTime : (usage.readings.get(connection.id)?.usage?.sampledAt ?? 0);
     const sampled = snapshot.connections.map(now).find((at) => at > 0) ?? currentTime;
-    const pool = snapshot.connections.filter(
-        (connection) => connection.scope === "team" && !happyAgentCloudConnectionNamed(connection),
-    );
-    const named = snapshot.connections.filter(happyAgentCloudConnectionNamed);
-    const own = snapshot.connections.find((connection) => connection.id === "private");
-    const groups: HappyAgentAiProviderGroup[] = [];
-    if (pool.length > 0 || snapshot.teamAllowed) {
-        const sections = pool.flatMap((connection) =>
-            cloudSections(snapshot, store, usage, connection, connection.name),
+    // A named connection made before groups went away is shown with its scope's, under its own name.
+    const ofScope = (scope: "team" | "private") =>
+        snapshot.connections
+            .filter((connection) => connection.scope === scope)
+            .sort(
+                (a, b) =>
+                    Number(happyAgentCloudConnectionNamed(a)) -
+                    Number(happyAgentCloudConnectionNamed(b)),
+            );
+    const sectionsOf = (connections: readonly HappyAgentCloudConnection[]) =>
+        connections.flatMap((connection) =>
+            cloudSections(
+                snapshot,
+                store,
+                usage,
+                connection,
+                happyAgentCloudConnectionNamed(connection)
+                    ? connection.name
+                    : connection.scope === "team"
+                      ? connection.name
+                      : undefined,
+            ),
         );
+    const team = ofScope("team");
+    const own = ofScope("private");
+    const groups: HappyAgentAiProviderGroup[] = [];
+    if (team.length > 0 || snapshot.teamAllowed) {
+        const sections = sectionsOf(team);
         groups.push({
-            id: CLOUD_TEAM_GROUP,
-            name: "Default",
+            id: "team",
+            name: "Team",
             tile: { ionicon: "layers-outline", tone: "indigo" },
-            meta: cloudGroupMeta("Team pool", pool),
+            meta: cloudGroupMeta("Every agent on the team uses these", team),
             now: sampled,
             ...cloudGroupLeft(sections),
             sections,
             empty: "No team accounts yet",
             ...(snapshot.teamAllowed ? { addTo: "team" as const } : {}),
-            ...cloudGroupDrop(snapshot, "team"),
         });
     }
-    for (const connection of named) {
-        const sections = cloudSections(snapshot, store, usage, connection);
-        const editable = cloudConnectionEditable(snapshot, connection);
-        const open = () => store.detailOpen(connection.id);
-        const menu: readonly MenuItem[] = [
-            { kind: "item", id: "rename", label: "Rename group", icon: "edit" },
-            ...(snapshot.credentialMove
-                ? [
-                      { kind: "separator" as const },
-                      {
-                          kind: "item" as const,
-                          id: "delete",
-                          label: "Delete group",
-                          icon: "trash" as const,
-                          danger: true,
-                      },
-                  ]
-                : []),
-        ];
-        groups.push({
-            id: connection.id,
-            name: connection.name,
-            tile: cloudConnectionTile(connection),
-            meta: cloudGroupMeta(connection.scope === "team" ? "Team group" : "Private group", [
-                connection,
-            ]),
-            now: now(connection),
-            ...cloudGroupLeft(sections),
-            sections,
-            empty: "No accounts in this group yet",
-            persistent: true,
-            ...cloudGroupDrop(snapshot, connection.scope === "team" ? "team" : "own"),
-            ...(editable
-                ? {
-                      menu,
-                      onMenuSelect: (id: string) => {
-                          open();
-                          if (id === "delete") store.connectionDeleteOpen();
-                          else store.connectionRenameOpen();
-                      },
-                      onAccountAdd: () => {
-                          open();
-                          store.credentialAddOpen();
-                      },
-                  }
-                : {}),
-        });
-    }
-    if (own || snapshot.privateAllowed) {
-        const sections = own ? cloudSections(snapshot, store, usage, own) : [];
+    if (own.length > 0 || snapshot.privateAllowed) {
+        const sections = sectionsOf(own);
         groups.push({
             id: "private",
             name: "Personal",
             tile: { ionicon: "person-outline", tone: "blue" },
-            meta: cloudGroupMeta("Only your agents use these", own ? [own] : []),
-            now: own ? now(own) : sampled,
+            meta: cloudGroupMeta("Only your agents use these", own),
+            now: own[0] ? now(own[0]) : sampled,
             ...cloudGroupLeft(sections),
             sections,
             empty: "You don't have any personal-only accounts set up",
             ...(snapshot.privateAllowed ? { addTo: "private" as const } : {}),
-            ...cloudGroupDrop(snapshot, "own"),
         });
     }
     // Every other member's own, as a manager reads them: read here, changed only by their owner.
     for (const member of snapshot.members) {
         const name = names.get(member.userId) ?? "A member";
-        for (const connection of member.connections) {
-            const sections = cloudSections(snapshot, store, usage, connection, undefined, false);
-            const own = connection.id === `private:${member.userId}`;
-            groups.push({
-                id: connection.id,
-                name: own ? name : `${name} · ${connection.name}`,
-                tile: { ionicon: "person-outline", tone: "gray" },
-                meta: cloudGroupMeta(`Only ${name}'s agents use these`, [connection]),
-                now: now(connection),
-                ...cloudGroupLeft(sections),
-                sections,
-                empty: `${name} has no accounts here yet`,
-                persistent: true,
-                ...cloudGroupDrop(snapshot, "member", name),
-            });
-        }
+        const sections = member.connections.flatMap((connection) =>
+            cloudSections(
+                snapshot,
+                store,
+                usage,
+                connection,
+                happyAgentCloudConnectionNamed(connection) ? connection.name : undefined,
+                false,
+            ),
+        );
+        groups.push({
+            id: `private:${member.userId}`,
+            name,
+            tile: { ionicon: "person-outline", tone: "gray" },
+            meta: cloudGroupMeta(`Only ${name}'s agents use these`, member.connections),
+            now: member.connections[0] ? now(member.connections[0]) : sampled,
+            ...cloudGroupLeft(sections),
+            sections,
+            empty: `${name} has no accounts here yet`,
+            persistent: true,
+        });
     }
     return groups;
 }
 
-/** The team's pool among the groups: every vendor's own team connection. */
-const CLOUD_TEAM_GROUP = "team";
-
 /**
- * Whether an account carried from another group may land in one, by whose
- * it is: the team's, the reader's own, or another member's. Only on a server
- * that moves accounts between groups; the server answers for the rest.
+ * Where a connection's accounts may be moved from their rows' right-click
+ * menu, on a server that moves them: the reader's own into the team's, by
+ * their owner; the team's into the reader's own, by a manager who may keep
+ * accounts of their own, except what runs only for the team, as Bedrock keys.
  */
-function cloudGroupDrop(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-    target: "team" | "own" | "member",
-    member?: string,
-): Pick<HappyAgentAiProviderGroup, "drop"> {
-    if (!snapshot.credentialMove) return {};
-    return {
-        drop: (accountId) => {
-            const source = snapshot.connections.find((connection) =>
-                connection.credentials?.some((credential) => credential.id === accountId),
-            );
-            if (!source) return { allowed: false, reason: "This account can't be moved" };
-            if (source.scope === "private" && target === "member")
-                return {
-                    allowed: false,
-                    reason: `Your accounts can't be moved into ${member ?? "another member"}'s`,
-                };
-            if (source.scope === "team" && target === "own" && !snapshot.privateAllowed)
-                return { allowed: false, reason: "You can't keep accounts of your own here" };
-            return { allowed: true };
-        },
-    };
-}
-
-/**
- * Moves an account dropped on another group into it: a vendor's team
- * connection for the team's pool, otherwise the group's own connection.
- */
-function cloudAccountMove(
+function cloudSectionMove(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
-    accountId: string,
-    toGroupId: string,
-    beforeId: string | null,
-): void {
-    const source = snapshot.connections.find((connection) =>
-        connection.credentials?.some((credential) => credential.id === accountId),
-    );
-    const credential = source?.credentials?.find((entry) => entry.id === accountId);
-    if (!source || !credential) return;
-    store.credentialMove(
-        source.id,
-        credential.id,
-        toGroupId === CLOUD_TEAM_GROUP ? credential.vendor : toGroupId,
-        beforeId,
-    );
+    connection: HappyAgentCloudConnection,
+    editable: boolean,
+): Pick<HappyAgentCloudSection, "moveTo" | "accountMovable" | "onAccountMove"> {
+    if (!snapshot.credentialMove || !editable) return {};
+    const credentialOf = (accountId: string) =>
+        connection.credentials?.find((credential) => credential.id === accountId);
+    if (connection.scope === "private")
+        return {
+            moveTo: "team",
+            // Into its vendor's own team connection.
+            onAccountMove: (accountId) => {
+                const credential = credentialOf(accountId);
+                if (credential)
+                    store.credentialMove(connection.id, credential.id, credential.vendor);
+            },
+        };
+    if (!snapshot.privateAllowed) return {};
+    return {
+        moveTo: "private",
+        accountMovable: (accountId) => credentialOf(accountId)?.vendor !== "bedrock",
+        onAccountMove: (accountId) => store.credentialMove(connection.id, accountId, "private"),
+    };
 }
 
 /** Whose a group is and what it holds: "Team pool · 7 accounts · 1 signed out". */
@@ -3448,7 +3353,10 @@ function cloudSections(
     store: HappyAgentCloudProvidersStore,
     usage: HappyAgentCloudUsageSnapshot,
     connection: HappyAgentCloudConnection,
-    /** The one table's name, where the connection is a vendor's own. */
+    /**
+     * The one table's name, where the connection is a vendor's own; for a
+     * named one, what its vendors' tables are prefixed with.
+     */
     name?: string,
     /** False for another member's, which only its owner changes. */
     changeable = true,
@@ -3462,7 +3370,6 @@ function cloudSections(
             : [
                   {
                       id: connection.id,
-                      vendor: connection.id,
                       name: name ?? connection.name,
                       tile,
                       pool: null,
@@ -3481,8 +3388,12 @@ function cloudSections(
         const vendorTile = APP_VENDOR_TILES[vendor] ?? tile;
         return {
             id: `${connection.id}:${vendor}`,
-            vendor,
-            name: name ?? cloudVendorName(vendor),
+            name:
+                name === undefined
+                    ? cloudVendorName(vendor)
+                    : happyAgentCloudConnectionNamed(connection)
+                      ? `${name} · ${cloudVendorName(vendor)}`
+                      : name,
             tile: vendorTile,
             pool: vendors.length === 1 ? (reading?.usage?.pool ?? null) : null,
             // Its vendor's windows, and any other one its readings report.
@@ -3495,7 +3406,7 @@ function cloudSections(
             accounts: own.map((credential) =>
                 cloudAccount(snapshot, vendorTile, credential, reading?.usage),
             ),
-            ...(editable && snapshot.credentialMove ? { movable: true } : {}),
+            ...cloudSectionMove(snapshot, store, connection, editable),
             ...(editable
                 ? {
                       accountMenu: (accountId: string) => {
@@ -3567,7 +3478,7 @@ function providerDialogsProps(
         : undefined;
     if (!detail || !connection) return undefined;
     const add = snapshot.add?.anchor?.connectionId === connection.id ? snapshot.add : undefined;
-    if (!detail.action && !add) return undefined;
+    if ((!detail.action || detail.action.kind === "name") && !add) return undefined;
     return {
         name: connection.name,
         credentials: (connection.credentials ?? []).map((credential) => ({
@@ -3582,7 +3493,8 @@ function providerDialogsProps(
                 : {}),
             ...cloudCredentialConnection(snapshot, credential),
         })),
-        ...(detail.action ? { action: detail.action } : {}),
+        // A group is no longer renamed here: only an account's own actions open.
+        ...(detail.action && detail.action.kind !== "name" ? { action: detail.action } : {}),
         ...(detail.phase === "busy" ? { busy: true } : {}),
         ...(detail.error ? { error: detail.error } : {}),
         ...(add
@@ -3609,9 +3521,6 @@ function providerDialogsProps(
         onCredentialSecretSave: (secret) => store.credentialSecretSave(secret),
         onCredentialConnectionSave: (change) => store.credentialConnectionSave(change),
         onCredentialRemove: (credentialId) => store.credentialRemove(connection.id, credentialId),
-        onNameSave: (name) => store.connectionNameSave(name),
-        deleteMovesTo: connection.scope === "team" ? "Default" : "Personal",
-        onDelete: () => store.connectionDelete(),
     };
 }
 

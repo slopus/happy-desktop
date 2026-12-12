@@ -60,7 +60,6 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         credentialEnabledUpdate: async () => undefined,
         credentialOrderSave: async () => undefined,
         credentialMove: async () => undefined,
-        connectionDelete: async () => undefined,
         credentialRemove: async () => undefined,
         connectionRename: async () => undefined,
         connectionCreate: vi.fn(async (name: string, scope) => {

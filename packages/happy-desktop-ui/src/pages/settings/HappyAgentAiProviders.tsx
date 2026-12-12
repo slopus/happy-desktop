@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -17,12 +17,7 @@ import {
 import {
     HappyAgentCloudAccounts,
     type HappyAgentCloudAccountsProps,
-    type HappyAgentCloudCarry,
 } from "./HappyAgentCloudAccounts";
-import {
-    HappyAgentCloudGroupCreateDialog,
-    type HappyAgentCloudGroupCreateDialogProps,
-} from "./HappyAgentCloudGroupCreateDialog";
 import {
     HappyAgentProviderAddDialog,
     type HappyAgentProviderAddDialogProps,
@@ -34,13 +29,10 @@ import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
  * reader's own. `addTo` says where "Add account" in it keeps a new one, through
  * the page's own add card; without it the group's own `onAccountAdd` adds.
  */
-export type HappyAgentAiProviderGroup = Omit<
-    HappyAgentCloudAccountsProps,
-    "carry" | "onCarry" | "onCarryDrop"
-> & {
+export type HappyAgentAiProviderGroup = HappyAgentCloudAccountsProps & {
     readonly addTo?: "team" | "private";
     /**
-     * Drawn even while it holds no account, as a named group is; without it,
+     * Drawn even while it holds no account, as a member's own is; without it,
      * a page where every group is empty is one invitation to add an account.
      */
     readonly persistent?: boolean;
@@ -82,23 +74,8 @@ export interface HappyAgentAiProvidersProps {
     readonly defaultConnectOpen?: boolean;
     /** The one action open over a provider, while it is open. */
     readonly dialogs?: HappyAgentAiProviderDialogsProps;
-    /** Naming a new group, while it is open. */
-    readonly groupCreate?: HappyAgentCloudGroupCreateDialogProps;
     /** Opens the add dialog; absent where the reader may add nothing. */
     onAdd?: () => void;
-    /** Opens naming a new group; absent where the reader may create none. */
-    onGroupCreate?: () => void;
-    /**
-     * Moves an account carried from one group into another, before
-     * `beforeId` in its vendor's table there or at its end; absent where no
-     * account may be moved between groups.
-     */
-    onAccountMove?: (
-        accountId: string,
-        fromGroupId: string,
-        toGroupId: string,
-        beforeId: string | null,
-    ) => void;
 }
 
 /**
@@ -117,63 +94,6 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
         setConnectOpen(true);
     };
     const add = props.connect ? () => connectAt(undefined) : props.onAdd;
-    // The account carried between groups, held here so every group can draw where it lands.
-    const [carry, setCarry] = useState<HappyAgentCloudCarry | undefined>(undefined);
-    const groupsRoot = useRef<HTMLDivElement | null>(null);
-    /** The group under the pointer, other than the one carried from, and where in it the account lands. */
-    const overAt = (
-        accountId: string,
-        vendor: string,
-        fromGroupId: string,
-        point: { readonly x: number; readonly y: number },
-    ): HappyAgentCloudCarry["over"] => {
-        const nodes = groupsRoot.current?.querySelectorAll<HTMLElement>(
-            "[data-happy-agent-cloud-group]",
-        );
-        const node = [...(nodes ?? [])].find((candidate) => {
-            const bounds = candidate.getBoundingClientRect();
-            return (
-                point.x >= bounds.left &&
-                point.x <= bounds.right &&
-                point.y >= bounds.top &&
-                point.y <= bounds.bottom
-            );
-        });
-        const groupId = node?.dataset["happyAgentCloudGroup"];
-        const group = props.groups.find((entry) => entry.id === groupId);
-        if (!node || !group?.drop || group.id === fromGroupId) return undefined;
-        // The first row of the vendor's table there whose middle is below the pointer.
-        const rows = [
-            ...node.querySelectorAll<HTMLElement>(
-                `[data-happy-agent-cloud-vendor="${CSS.escape(vendor)}"] [data-reordering-list-row]:not([data-exiting])`,
-            ),
-        ]
-            .map((row) => ({ row, bounds: row.getBoundingClientRect() }))
-            .sort((a, b) => a.bounds.top - b.bounds.top);
-        const before = rows.find(({ bounds }) => point.y < bounds.top + bounds.height / 2);
-        return {
-            groupId: group.id,
-            beforeId: before?.row.dataset["reorderingListKey"] ?? null,
-            drop: group.drop(accountId, vendor),
-        };
-    };
-    const carryAt =
-        (fromGroupId: string) =>
-        (
-            accountId: string,
-            vendor: string,
-            point: { readonly x: number; readonly y: number } | undefined,
-        ): void => {
-            const over = point ? overAt(accountId, vendor, fromGroupId, point) : undefined;
-            setCarry({ accountId, vendor, fromGroupId, ...(over ? { over } : {}) });
-        };
-    const carryDrop = (accountId: string): void => {
-        const over = carry?.accountId === accountId ? carry.over : undefined;
-        setCarry(undefined);
-        if (carry && over?.drop.allowed)
-            props.onAccountMove?.(accountId, carry.fromGroupId, over.groupId, over.beforeId);
-    };
-    const move = props.onAccountMove;
     const pools = props.pools ?? [];
     // No account in any group yet: one invitation, rather than a card per empty group.
     const none = props.groups.every(
@@ -198,7 +118,7 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                 </HappyAgentSettingsSection>
             ) : null}
             <HappyAgentSettingsSection
-                description="Who each account serves: the team's pool, named groups, and your own."
+                description="Who each account serves: the whole team, or only you."
                 rows="cards"
                 title="Accounts"
             >
@@ -206,23 +126,11 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                     className="happy-agent-ai-providers"
                     data-happy-desktop-ui="happy-agent-ai-providers"
                 >
-                    {(add && !none) || props.onGroupCreate ? (
+                    {add && !none ? (
                         <Box className="happy-agent-ai-providers__actions">
-                            {add && !none ? (
-                                <Button icon="plus" onClick={add} size="small" variant="secondary">
-                                    Add account
-                                </Button>
-                            ) : null}
-                            {props.onGroupCreate ? (
-                                <Button
-                                    icon="plus"
-                                    onClick={props.onGroupCreate}
-                                    size="small"
-                                    variant="ghost"
-                                >
-                                    New group
-                                </Button>
-                            ) : null}
+                            <Button icon="plus" onClick={add} size="small" variant="secondary">
+                                Add account
+                            </Button>
                         </Box>
                     ) : null}
                     {props.saveError ? (
@@ -256,17 +164,13 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                                 : {})}
                         />
                     ) : (
-                        <div className="happy-agent-ai-providers__groups" ref={groupsRoot}>
+                        <div className="happy-agent-ai-providers__groups">
                             {props.groups.map(({ addTo, persistent: _persistent, ...group }) => (
                                 <HappyAgentCloudAccounts
                                     key={group.id}
                                     {...group}
                                     {...(addTo && props.connect
                                         ? { onAccountAdd: () => connectAt(addTo) }
-                                        : {})}
-                                    {...(carry ? { carry } : {})}
-                                    {...(move
-                                        ? { onCarry: carryAt(group.id), onCarryDrop: carryDrop }
                                         : {})}
                                 />
                             ))}
@@ -284,9 +188,6 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                     />
                 ) : null}
                 {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}
-                {props.groupCreate ? (
-                    <HappyAgentCloudGroupCreateDialog {...props.groupCreate} />
-                ) : null}
             </HappyAgentSettingsSection>
         </>
     );

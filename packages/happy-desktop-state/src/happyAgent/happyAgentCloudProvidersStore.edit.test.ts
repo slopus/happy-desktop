@@ -74,7 +74,6 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         credentialEnabledUpdate: async () => undefined,
         credentialOrderSave: async () => undefined,
         credentialMove: async () => undefined,
-        connectionDelete: async () => undefined,
         credentialRemove: async (connectionId, credentialId) => {
             calls.push(`remove ${connectionId} ${credentialId}`);
         },

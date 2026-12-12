@@ -111,8 +111,8 @@ export interface HappyAgentCloudCapabilities {
      */
     readonly credentialOrder: boolean;
     /**
-     * Whether a credential may be moved from one connection to another, named
-     * groups may be deleted, and a manager may read members' own connections.
+     * Whether a credential may be moved between the team's and the reader's
+     * own, and a manager may read members' own connections.
      */
     readonly credentialMove: boolean;
 }
@@ -203,26 +203,19 @@ export interface HappyAgentCloudProvidersApi {
      */
     credentialOrderSave(connectionId: string, credentialIds: readonly string[]): Promise<void>;
     /**
-     * Moves a credential into another connection, at `position` there or at
-     * its end, where the server says `credentialMove`. `toConnectionId` is a
-     * named `p…` group, a vendor's own team connection, `private`, or
-     * `private:<userId>`.
+     * Moves a credential to the end of another connection, where the server
+     * says `credentialMove`. `toConnectionId` is a vendor's own team
+     * connection or `private`.
      */
     credentialMove(
         connectionId: string,
         credentialId: string,
         toConnectionId: string,
-        position?: number,
     ): Promise<void>;
     /** Renames one of the team's connections; needs `providers.manage`. */
     connectionRename(connectionId: string, name: string): Promise<void>;
     /** Creates a named connection for the team or the reader; answers its ID. */
     connectionCreate(name: string, scope: HappyAgentCloudScope): Promise<{ readonly id: string }>;
-    /**
-     * Deletes a named connection, where the server says `credentialMove`; its
-     * credentials move to their vendors' team connections, or the owner's own.
-     */
-    connectionDelete(connectionId: string): Promise<void>;
     credentialLabelUpdate(connectionId: string, credentialId: string, label: string): Promise<void>;
     /** Changes where and how an API key connects, or replaces its key in place. */
     credentialConnectionUpdate(
@@ -523,15 +516,12 @@ export function happyAgentCloudProvidersApiCreate(
                 credentialIds: [...credentialIds],
             });
         },
-        credentialMove: async (connectionId, credentialId, toConnectionId, position) => {
+        credentialMove: async (connectionId, credentialId, toConnectionId) => {
             await request(
                 "POST",
                 `${credentials(connectionId)}/${encodeURIComponent(credentialId)}/move`,
-                { toProviderId: toConnectionId, ...(position === undefined ? {} : { position }) },
+                { toProviderId: toConnectionId },
             );
-        },
-        connectionDelete: async (connectionId) => {
-            await request("DELETE", `v0/cloud/providers/${encodeURIComponent(connectionId)}`);
         },
         connectionRename: async (connectionId, name) => {
             await request("PATCH", `v0/cloud/providers/${encodeURIComponent(connectionId)}`, {

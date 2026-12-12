@@ -8,11 +8,8 @@ import {
     happyAgentCloudPoolSummary,
     type ComposerModelSelection,
     type ComposerModelService,
-    type HappyAgentAiProviderDialogsProps,
     type HappyAgentAiProviderGroup,
     type HappyAgentAiProviderPool,
-    type HappyAgentCloudDrop,
-    type HappyAgentCloudGroupCreateDialogProps,
     type HappyAgentCloudSection,
     type HappyAgentCloudWindowId,
     type CloudOnboardingProviderDialogProps,
@@ -28,8 +25,6 @@ import {
     CLAUDE,
     codexScenario,
     CODEX,
-    evalsScenario,
-    researchScenario,
     scenarioOf,
     ZONE,
     type AccountSpec,
@@ -56,36 +51,15 @@ const categories: readonly HappyAgentSettingsCategory[] = [
 ];
 
 const codex = scenarioOf(codexScenario);
-const research = scenarioOf(researchScenario);
 const claudeTokens = scenarioOf(claudeTokensScenario);
 const claudeTokensUnread = scenarioOf(claudeTokensUnreadScenario);
-const RESEARCH_TILE: IconTileProps = { icon: "spark", tone: "purple" };
-const EVALS_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
-const DEFAULT_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
+const TEAM_TILE: IconTileProps = { ionicon: "layers-outline", tone: "indigo" };
 const PERSONAL_TILE: IconTileProps = { ionicon: "person-outline", tone: "blue" };
-const GROK: IconTileProps = { mark: "grok", tone: "gray" };
 
 const CLAUDE_WINDOWS = happyAgentCloudColumns(["weekly", "fableWeekly", "fiveHour"]);
 const CODEX_WINDOWS = happyAgentCloudColumns(["weekly", "fiveHour"]);
 
-/** A spec without its own mark: in a vendor's table every account is that vendor's. */
-const plain = ({ tile: _tile, ...spec }: AccountSpec): AccountSpec => spec;
-
-const RENAME_MENU: readonly MenuItem[] = [
-    { kind: "item", id: "rename", label: "Rename group", icon: "edit" },
-    { kind: "separator" },
-    { kind: "item", id: "delete", label: "Delete group", icon: "trash", danger: true },
-];
-
 const MEMBER_TILE: IconTileProps = { ionicon: "person-outline", tone: "gray" };
-
-/** Every team and own group takes a carried account; the team's go anywhere. */
-const ALLOWED = (): HappyAgentCloudDrop => ({ allowed: true });
-/** Another member's own takes no account of the reader's. */
-const MEMBER_DROP = (accountId: string): HappyAgentCloudDrop =>
-    accountId.startsWith("steve")
-        ? { allowed: false, reason: "Your accounts can't be moved into Maya's" }
-        : { allowed: true };
 
 const ACCOUNT_MENU: readonly MenuItem[] = [
     { kind: "item", id: "rename", label: "Rename", icon: "edit" },
@@ -94,19 +68,17 @@ const ACCOUNT_MENU: readonly MenuItem[] = [
     { kind: "item", id: "remove", label: "Remove", icon: "trash", danger: true },
 ];
 
-/** One vendor's table in a group. */
+/** One vendor's table in a group, its accounts movable to the other group. */
 function sectionOf(
     id: string,
-    vendor: string,
     name: string,
     tile: IconTileProps,
     scenario: Scenario,
     columns: readonly HappyAgentCloudWindowId[],
+    moveTo: "team" | "private",
 ): HappyAgentCloudSection {
     return {
         id,
-        vendor,
-        movable: true,
         name,
         tile,
         pool: scenario.pool,
@@ -115,8 +87,10 @@ function sectionOf(
         accountMenu: () => ACCOUNT_MENU,
         onAccountMenuSelect: noop,
         onAccountEnabledChange: noop,
-        // Inference keeps a dragged order of its own; see `Inference`.
+        // Inference keeps a dragged order and each move of its own; see `Inference`.
         onAccountsOrder: noop,
+        moveTo,
+        onAccountMove: noop,
     };
 }
 
@@ -166,75 +140,29 @@ const steve = scenarioOf([
     { ...claudeTokensScenario[0]!, id: "steve-work", label: "Claude Code Steve (work)" },
 ]);
 const teamClaude = scenarioOf(claudeTokensScenario.filter((spec) => spec.id !== "steve"));
-const evalsClaude = scenarioOf(
-    evalsScenario.filter((spec) => spec.id === "evals-claude").map(plain),
-);
-const evalsGrok = scenarioOf(evalsScenario.filter((spec) => spec.id === "evals-grok").map(plain));
 
-const defaultGroup = (claude: Scenario = teamClaude): HappyAgentAiProviderGroup =>
+const TEAM_WHOSE = "Every agent on the team uses these";
+
+const teamGroup = (claude: Scenario = teamClaude): HappyAgentAiProviderGroup =>
     groupOf(
         "team",
-        "Default",
-        DEFAULT_TILE,
-        "Team pool",
+        "Team",
+        TEAM_TILE,
+        TEAM_WHOSE,
         [
-            sectionOf("claude-code", "claude-code", "Claude Code", CLAUDE, claude, CLAUDE_WINDOWS),
-            sectionOf("codex", "codex", "Codex", CODEX, codex, CODEX_WINDOWS),
+            sectionOf("claude-code", "Claude Code", CLAUDE, claude, CLAUDE_WINDOWS, "private"),
+            sectionOf("codex", "Codex", CODEX, codex, CODEX_WINDOWS, "private"),
         ],
-        { empty: "No team accounts yet", addTo: "team", drop: ALLOWED },
-    );
-const codexOnlyDefault = (): HappyAgentAiProviderGroup =>
-    groupOf(
-        "team",
-        "Default",
-        DEFAULT_TILE,
-        "Team pool",
-        [sectionOf("codex", "codex", "Codex", CODEX, codex, CODEX_WINDOWS)],
         { empty: "No team accounts yet", addTo: "team" },
     );
-const researchGroup = (empty = false): HappyAgentAiProviderGroup =>
+const codexOnlyTeam = (): HappyAgentAiProviderGroup =>
     groupOf(
-        "research",
-        "Research",
-        RESEARCH_TILE,
-        "Team group",
-        empty
-            ? []
-            : [sectionOf("research:codex", "codex", "Codex", CODEX, research, CODEX_WINDOWS)],
-        {
-            empty: "No accounts in this group yet",
-            menu: RENAME_MENU,
-            onMenuSelect: noop,
-            onAccountAdd: noop,
-            persistent: true,
-            drop: ALLOWED,
-        },
-    );
-const evalsGroup = (): HappyAgentAiProviderGroup =>
-    groupOf(
-        "evals",
-        "Evals",
-        EVALS_TILE,
-        "Team group",
-        [
-            sectionOf(
-                "evals:claude-code",
-                "claude-code",
-                "Claude Code",
-                CLAUDE,
-                evalsClaude,
-                CLAUDE_WINDOWS,
-            ),
-            sectionOf("evals:grok", "grok", "xAI", GROK, evalsGrok, []),
-        ],
-        {
-            empty: "No accounts in this group yet",
-            menu: RENAME_MENU,
-            onMenuSelect: noop,
-            onAccountAdd: noop,
-            persistent: true,
-            drop: ALLOWED,
-        },
+        "team",
+        "Team",
+        TEAM_TILE,
+        TEAM_WHOSE,
+        [sectionOf("codex", "Codex", CODEX, codex, CODEX_WINDOWS, "private")],
+        { empty: "No team accounts yet", addTo: "team" },
     );
 const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
     groupOf(
@@ -247,18 +175,14 @@ const personalGroup = (empty = false): HappyAgentAiProviderGroup =>
             : [
                   sectionOf(
                       "private:claude-code",
-                      "claude-code",
                       "Claude Code",
                       CLAUDE,
                       steve,
                       CLAUDE_WINDOWS,
+                      "team",
                   ),
               ],
-        {
-            empty: "You don't have any personal-only accounts set up",
-            addTo: "private",
-            drop: ALLOWED,
-        },
+        { empty: "You don't have any personal-only accounts set up", addTo: "private" },
     );
 
 const mayaCodex = scenarioOf(
@@ -266,49 +190,21 @@ const mayaCodex = scenarioOf(
         .filter((spec) => spec.id === "codex-maya")
         .map((spec) => ({ ...spec, id: "maya-own" })),
 );
-/** Another member's own, as a manager reads them: no menu, no handle, taking only the team's. */
+/** Another member's own, as a manager reads them: no menu, no handle, nothing to move. */
 const mayaGroup = (): HappyAgentAiProviderGroup => {
     const {
-        movable: _movable,
+        moveTo: _moveTo,
+        onAccountMove: _move,
         accountMenu: _menu,
         onAccountMenuSelect: _select,
         onAccountEnabledChange: _pause,
         onAccountsOrder: _order,
         ...section
-    } = sectionOf("private:maya:codex", "codex", "Codex", CODEX, mayaCodex, CODEX_WINDOWS);
+    } = sectionOf("private:maya:codex", "Codex", CODEX, mayaCodex, CODEX_WINDOWS, "team");
     return groupOf("private:maya", "Maya", MEMBER_TILE, "Only Maya's agents use these", [section], {
         empty: "Maya has no accounts here yet",
         persistent: true,
-        drop: MEMBER_DROP,
     });
-};
-
-/** Naming a new group, for a reader who may make one for the team or for themselves. */
-const GROUP_CREATE: HappyAgentCloudGroupCreateDialogProps = {
-    to: "team",
-    scopeChoice: true,
-    onScopeChange: noop,
-    onCreate: noop,
-    onClose: noop,
-};
-
-/** Deleting Research: its three accounts go back to the team's pool. */
-const GROUP_DELETE: HappyAgentAiProviderDialogsProps = {
-    name: "Research",
-    deleteMovesTo: "Default",
-    credentials: research.accounts.map((account) => ({
-        id: account.id,
-        label: account.label,
-        meta: "ChatGPT · Subscription",
-    })),
-    action: { kind: "delete" },
-    onActionCancel: noop,
-    onCredentialLabelSave: noop,
-    onCredentialSecretSave: noop,
-    onCredentialConnectionSave: noop,
-    onCredentialRemove: noop,
-    onNameSave: noop,
-    onDelete: noop,
 };
 
 /** Claude's form in "Add account", on a setup token, nothing typed yet. */
@@ -377,88 +273,54 @@ function Inference(props: {
     readonly pools?: readonly HappyAgentAiProviderPool[];
     /** "Add account" shown open: on its provider list, or on one provider's form. */
     readonly connect?: "rows" | CloudOnboardingProviderDialogProps;
-    readonly groupCreate?: HappyAgentCloudGroupCreateDialogProps;
-    readonly dialogs?: HappyAgentAiProviderDialogsProps;
 }) {
-    // A dragged order and each account moved between groups, kept for the
-    // page's life as the server would keep them.
+    // A dragged order and each account moved to the other group, kept for
+    // the page's life as the server would keep them.
     const [orders, ordersSet] = useState<Readonly<Record<string, readonly string[]>>>({});
-    const [moves, movesSet] = useState<
-        readonly {
-            readonly accountId: string;
-            readonly toGroupId: string;
-            readonly beforeId: string | null;
-        }[]
-    >([]);
-    const moved = moves.reduce((groups, move) => {
-        const from = groups
-            .flatMap((group) => group.sections)
-            .find((section) => section.accounts.some((account) => account.id === move.accountId));
-        const account = from?.accounts.find((entry) => entry.id === move.accountId);
-        if (!from || !account) return groups;
-        const lifted = groups.map((group) => ({
-            ...group,
-            sections: group.sections
-                .map((section) =>
-                    section === from
-                        ? {
-                              ...section,
-                              accounts: section.accounts.filter((entry) => entry !== account),
-                          }
-                        : section,
-                )
-                .filter((section) => section.accounts.length > 0),
-        }));
-        return lifted.map((group) => {
-            if (group.id !== move.toGroupId) return group;
-            const into = group.sections.find((section) => section.vendor === from.vendor);
-            if (!into)
-                return {
-                    ...group,
-                    sections: [
-                        ...group.sections,
-                        {
-                            ...from,
-                            id: `${group.id}:${from.vendor}`,
-                            pool: null,
-                            accounts: [account],
-                        },
-                    ],
-                };
-            const accounts = [...into.accounts];
-            const at = accounts.findIndex((entry) => entry.id === move.beforeId);
-            accounts.splice(at < 0 ? accounts.length : at, 0, account);
-            return {
-                ...group,
-                sections: group.sections.map((section) =>
-                    section === into ? { ...section, accounts } : section,
-                ),
-            };
-        });
-    }, props.groups);
-    const groups = moved.map((group) => ({
-        ...group,
-        sections: group.sections.map((section) => {
+    const [moved, movedSet] = useState<ReadonlySet<string>>(new Set());
+    const groups = props.groups.map((group) => {
+        // An account moved here from the other group joins its vendor's table, at its end.
+        const arrivals = props.groups
+            .filter((other) => other.id !== group.id)
+            .flatMap((other) => other.sections)
+            .flatMap((section) =>
+                section.accounts
+                    .filter((account) => moved.has(account.id))
+                    .map((account) => ({ section, account })),
+            );
+        const sections = group.sections.map((section) => {
             const order = orders[section.id];
+            const kept = section.accounts.filter((account) => !moved.has(account.id));
+            const joined = [
+                ...kept,
+                ...arrivals
+                    .filter((arrival) => arrival.section.name === section.name)
+                    .map((arrival) => arrival.account),
+            ];
             return {
                 ...section,
                 accounts: order
                     ? [
-                          ...order.flatMap((id) =>
-                              section.accounts.filter((account) => account.id === id),
-                          ),
-                          ...section.accounts.filter((account) => !order.includes(account.id)),
+                          ...order.flatMap((id) => joined.filter((account) => account.id === id)),
+                          ...joined.filter((account) => !order.includes(account.id)),
                       ]
-                    : section.accounts,
+                    : joined,
                 ...(section.onAccountsOrder
                     ? {
                           onAccountsOrder: (ids: readonly string[]) =>
                               ordersSet((current) => ({ ...current, [section.id]: ids })),
                       }
                     : {}),
+                ...(section.onAccountMove
+                    ? {
+                          onAccountMove: (id: string) =>
+                              movedSet((current) => new Set(current).add(id)),
+                      }
+                    : {}),
             };
-        }),
-    }));
+        });
+        return { ...group, sections: sections.filter((section) => section.accounts.length > 0) };
+    });
     return (
         <Shell
             category="providers"
@@ -469,13 +331,7 @@ function Inference(props: {
                 connect={{ rows: () => CONNECT }}
                 defaultConnectOpen={props.connect !== undefined}
                 groups={groups}
-                onAccountMove={(accountId, _from, toGroupId, beforeId) =>
-                    movesSet((current) => [...current, { accountId, toGroupId, beforeId }])
-                }
-                onGroupCreate={noop}
                 pools={props.pools ?? []}
-                {...(props.groupCreate ? { groupCreate: props.groupCreate } : {})}
-                {...(props.dialogs ? { dialogs: props.dialogs } : {})}
                 {...(props.connect !== undefined && props.connect !== "rows"
                     ? { provider: props.connect }
                     : {})}
@@ -492,7 +348,7 @@ function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenar
 const POOLS = [
     poolRow("codex", "Codex", CODEX, codex),
     poolRow("claude", "Claude Code", CLAUDE, teamClaude),
-    poolRow("research", "Research", RESEARCH_TILE, research),
+    poolRow("personal", "Personal", PERSONAL_TILE, steve),
 ];
 
 const HEAD_POOLS: readonly HappyAgentAiProviderPool[] = POOLS.map((row) => ({
@@ -511,7 +367,7 @@ const MODELS = {
         { id: "opus-5-5", label: "Opus 5.5", efforts: [] },
         { id: "fable-5-1", label: "Fable 5.1", efforts: [] },
     ],
-    research: [{ id: "gpt-6-astra", label: "GPT-6 Astra", efforts: [] }],
+    personal: [{ id: "opus-5-5", label: "Opus 5.5", efforts: [] }],
 } as const;
 
 /** The picker's catalog on Happy Cloud: each provider's header carries its pool's dial. */
@@ -586,9 +442,10 @@ function Screens(props: {
 
 /**
  * Happy Cloud's accounts in Settings › Inference: what each pool has left at
- * the head, then each group — the team's pool, named groups, the reader's
- * own — with a dial for its tightest window and a table per vendor, rows
- * dragged into an order; the empty groups; then the same dial in the model
+ * the head, then the two groups — the team's and the reader's own — each with
+ * a dial for its tightest window and a table per vendor, rows dragged into an
+ * order and moved to the other group from their right-click menu; a manager's
+ * view of a member's own; the empty states; then the same dial in the model
  * picker, and Add account as onboarding connects AI.
  */
 export function CloudAccountUsageFlowPage() {
@@ -596,90 +453,58 @@ export function CloudAccountUsageFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud accounts by group: the team's pool, named groups and the reader's own, each with a dial for what its tightest window has left and a table per vendor. Every account is listed with what each quota window has left and when it resets; a hovered row shows its edit button and a drag handle, and rows are dragged into an order the server keeps."
+            summary="Happy Cloud accounts in two groups, the team's and the reader's own, each with a dial for what its tightest window has left and a table per vendor. Every account is listed with what each quota window has left and when it resets; a hovered row shows its edit button and a drag handle, rows are dragged into an order the server keeps, and a right-click moves one to the other group."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
             <Screens
-                detail="Each pool at the head by what its tightest window has left; then each group with its own dial: the team's pool with Claude Code and Codex, a named group, a mixed one with an API key, and the reader's own"
+                detail="Each pool at the head by what its tightest window has left; then the team's group with Claude Code and Codex, and the reader's own, each with its dial between its mark and its name"
                 label="Groups"
                 step="01-groups"
                 windows={[
-                    { width: 1280, height: 2400 },
-                    { width: 760, height: 2600 },
+                    { width: 1280, height: 1900 },
+                    { width: 760, height: 2100 },
                 ]}
             >
-                {() => (
-                    <Inference
-                        groups={[defaultGroup(), researchGroup(), evalsGroup(), personalGroup()]}
-                        pools={HEAD_POOLS}
-                    />
-                )}
+                {() => <Inference groups={[teamGroup(), personalGroup()]} pools={HEAD_POOLS} />}
             </Screens>
             <Screens
-                detail="A row hovered, or dragged: its edit button and drag handle over its right edge, fading what they cover"
-                label="Hover and drag"
+                detail="A row hovered, dragged within its table, or right-clicked: its edit button and drag handle over its right edge, and Move to Personal"
+                label="Hover, drag and move"
                 step="02-rows"
                 windows={[
                     { width: 1280, height: 792 },
                     { width: 760, height: 792 },
                 ]}
             >
-                {() => <Inference groups={[defaultGroup(), personalGroup()]} />}
+                {() => <Inference groups={[teamGroup(), personalGroup()]} />}
             </Screens>
             <Screens
-                detail="An account carried from one group into another: it follows the hand, the line says where it lands, and the group it is over is outlined; nothing else moves until the drop. A manager also reads each member's own group"
-                label="Between groups"
-                step="03-between-groups"
+                detail="A manager also reads each member's own accounts, which only their owner changes"
+                label="Members"
+                step="03-members"
                 windows={[
-                    { width: 1280, height: 1600 },
+                    { width: 1280, height: 1500 },
                     { width: 760, height: 1700 },
                 ]}
             >
-                {() => (
-                    <Inference
-                        groups={[codexOnlyDefault(), researchGroup(), personalGroup(), mayaGroup()]}
-                    />
-                )}
+                {() => <Inference groups={[codexOnlyTeam(), personalGroup(), mayaGroup()]} />}
             </Screens>
             <Screens
-                detail="New group: its name, and for a reader who may, whether it is the team's or their own"
-                label="New group"
-                step="14-new-group"
-            >
-                {() => <Inference groupCreate={GROUP_CREATE} groups={[codexOnlyDefault()]} />}
-            </Screens>
-            <Screens
-                detail="Deleting a group asks first, and says its accounts move to Default"
-                label="Delete group"
-                step="15-delete-group"
-            >
-                {() => (
-                    <Inference
-                        dialogs={GROUP_DELETE}
-                        groups={[codexOnlyDefault(), researchGroup()]}
-                    />
-                )}
-            </Screens>
-            <Screens
-                detail="A named group and the reader's own with no account yet, each with the button that adds one there"
-                label="Empty groups"
-                step="04-empty-groups"
+                detail="The reader's own with no account yet, with the button that adds one there"
+                label="Empty Personal"
+                step="04-empty-personal"
                 windows={[
-                    { width: 1280, height: 1100 },
-                    { width: 760, height: 1200 },
+                    { width: 1280, height: 1000 },
+                    { width: 760, height: 1100 },
                 ]}
             >
-                {() => (
-                    <Inference
-                        groups={[codexOnlyDefault(), researchGroup(true), personalGroup(true)]}
-                    />
-                )}
+                {() => <Inference groups={[codexOnlyTeam(), personalGroup(true)]} />}
             </Screens>
             <Screens detail="No account anywhere yet" label="No accounts" step="05-no-accounts">
                 {() => (
                     <Inference
-                        groups={[codexOnlyDefault(), personalGroup(true)].map((group) => ({
+                        groups={[codexOnlyTeam(), personalGroup(true)].map((group) => ({
                             ...group,
                             sections: [],
                         }))}
@@ -698,7 +523,7 @@ export function CloudAccountUsageFlowPage() {
                 label="Add account"
                 step="08-add-account"
             >
-                {() => <Inference connect="rows" groups={[defaultGroup()]} />}
+                {() => <Inference connect="rows" groups={[teamGroup()]} />}
             </Screens>
             <Screens
                 detail="Before the cluster reads any Claude token: Usage still lists Claude Code, with no usage yet; no average, every row says it has no usage yet"
@@ -711,7 +536,7 @@ export function CloudAccountUsageFlowPage() {
             >
                 {() => (
                     <Inference
-                        groups={[defaultGroup(claudeTokensUnread)]}
+                        groups={[teamGroup(claudeTokensUnread)]}
                         pools={[
                             HEAD_POOLS.find((pool) => pool.id === "codex")!,
                             {
@@ -729,7 +554,7 @@ export function CloudAccountUsageFlowPage() {
                 label="Add account: a provider"
                 step="13-add-account-claude"
             >
-                {() => <Inference connect={CLAUDE_TOKEN_FORM} groups={[defaultGroup()]} />}
+                {() => <Inference connect={CLAUDE_TOKEN_FORM} groups={[teamGroup()]} />}
             </Screens>
         </ComponentPage>
     );

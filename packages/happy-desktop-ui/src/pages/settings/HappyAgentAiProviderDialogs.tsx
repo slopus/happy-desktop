@@ -35,20 +35,15 @@ export interface HappyAgentAiProviderCredentialRow {
     };
 }
 
-/** The one thing open over a group: its name or deletion, or one token's name, secret, connection or removal. */
-export type HappyAgentAiProviderAction =
-    | { readonly kind: "name" }
-    | { readonly kind: "delete" }
-    | {
-          readonly kind: "label" | "secret" | "connection" | "remove";
-          readonly credentialId: string;
-      };
+/** The one thing open over an account: its name, secret, connection or removal. */
+export interface HappyAgentAiProviderAction {
+    readonly kind: "label" | "secret" | "connection" | "remove";
+    readonly credentialId: string;
+}
 
 export interface HappyAgentAiProviderDialogsProps {
-    /** The group the dialogs act on. */
+    /** The connection the account is kept in, as the dialogs name it. */
     readonly name: string;
-    /** Where a deleted group's accounts go, already worded: "Default", "Personal". */
-    readonly deleteMovesTo?: string;
     /** Its tokens, so the open action can name the one it is about. */
     readonly credentials: readonly HappyAgentAiProviderCredentialRow[];
     readonly action?: HappyAgentAiProviderAction;
@@ -67,16 +62,11 @@ export interface HappyAgentAiProviderDialogsProps {
     /** An empty `baseUrl` sends it to the vendor's own API again. */
     onCredentialConnectionSave: (change: HappyAgentProviderConnectionChange) => void;
     onCredentialRemove: (credentialId: string) => void;
-    onNameSave: (name: string) => void;
-    /** Deletes the group; its accounts move to `deleteMovesTo`. */
-    onDelete?: () => void;
 }
 
 function actionKey(action: HappyAgentAiProviderAction | undefined): string {
     if (!action) return "";
-    return action.kind === "name" || action.kind === "delete"
-        ? action.kind
-        : `${action.kind}:${action.credentialId}`;
+    return `${action.kind}:${action.credentialId}`;
 }
 
 /** What is typed in the open action, and the action it was typed for. */
@@ -86,9 +76,8 @@ interface Held {
 }
 
 /**
- * The one action open over a group read inline in Settings: renaming or
- * deleting it, or renaming, replacing the secret of, pointing elsewhere or removing one of
- * its tokens, each in a dialog of its own; or the add form, adding a token or
+ * The one action open over an account read inline in Settings: renaming,
+ * replacing the secret of, pointing elsewhere or removing it, each in a dialog of its own; or the add form, adding a token or
  * signing one in again. Nothing is drawn while none is open.
  */
 export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsProps) {
@@ -96,68 +85,19 @@ export function HappyAgentAiProviderDialogs(props: HappyAgentAiProviderDialogsPr
     const action = props.action;
     const key = actionKey(action);
     const [held, setHeld] = useState<Held | undefined>(undefined);
-    const opened =
-        action && action.kind !== "name" && action.kind !== "delete"
-            ? props.credentials.find((entry) => entry.id === action.credentialId)
-            : undefined;
+    const opened = action
+        ? props.credentials.find((entry) => entry.id === action.credentialId)
+        : undefined;
     const value =
-        held?.key === key
-            ? held.value
-            : action?.kind === "name"
-              ? props.name
-              : action?.kind === "label"
-                ? (opened?.label ?? "")
-                : "";
+        held?.key === key ? held.value : action?.kind === "label" ? (opened?.label ?? "") : "";
     const valueUpdate = (next: string): void => setHeld({ key, value: next });
     const add = props.add;
-    const count = props.credentials.length;
     const reauthOf = add?.credentialId
         ? props.credentials.find((entry) => entry.id === add.credentialId)
         : undefined;
     return (
         <>
-            {action?.kind === "name" ? (
-                <ActionDialog
-                    busy={busy}
-                    confirm="Save"
-                    confirmDisabled={value.trim() === ""}
-                    error={props.error}
-                    icon="edit"
-                    onClose={props.onActionCancel}
-                    onConfirm={() => props.onNameSave(value)}
-                    subject={props.name}
-                    title="Rename group"
-                >
-                    <TextField
-                        autoFocus
-                        disabled={busy}
-                        fullWidth
-                        label="Group name"
-                        onSubmit={() => {
-                            if (value.trim() !== "") props.onNameSave(value);
-                        }}
-                        onValueChange={valueUpdate}
-                        value={value}
-                    />
-                </ActionDialog>
-            ) : action?.kind === "delete" && props.onDelete ? (
-                <ActionDialog
-                    busy={busy}
-                    confirm="Delete group"
-                    danger
-                    error={props.error}
-                    icon="trash"
-                    onClose={props.onActionCancel}
-                    onConfirm={props.onDelete}
-                    title={`Delete “${props.name}”?`}
-                >
-                    <span className="happy-agent-ai-provider-dialogs__text">
-                        {count === 0
-                            ? "It holds no accounts."
-                            : `Its ${count === 1 ? "account moves" : `${String(count)} accounts move`} to ${props.deleteMovesTo ?? "Default"} and keep serving from there.`}
-                    </span>
-                </ActionDialog>
-            ) : action?.kind === "label" && opened ? (
+            {action?.kind === "label" && opened ? (
                 <ActionDialog
                     busy={busy}
                     confirm="Save"
