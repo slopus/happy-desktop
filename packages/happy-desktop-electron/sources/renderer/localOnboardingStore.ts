@@ -1679,6 +1679,18 @@ export function localOnboardingView(
     // if it were the other.
     const message = onboarding.message ?? snapshot.failure?.message;
     const busy = onboarding.busy || snapshot.pending;
+    // The phone comes first once the agent answers: its one code is the next
+    // screen after this computer is set up, ahead of Subscriptions and the
+    // sandbox, which follow it whether a phone was paired or not. The code
+    // needs the agent running, so the machine's own setup and its failures
+    // still come before it.
+    const phone = snapshot.happyMobile;
+    if (
+        phone?.status === "desktop" &&
+        phone.step.kind === "link" &&
+        PHONE_FIRST_STAGES.has(onboarding.stage)
+    )
+        return { kind: "happy-mobile-desktop", step: phone.step };
     switch (onboarding.stage) {
         case "inactive":
             return undefined;
@@ -1778,6 +1790,14 @@ export function localOnboardingView(
     return undefined;
 }
 
+/** The stages, after the agent answers, that the phone's code goes in front of. */
+const PHONE_FIRST_STAGES: ReadonlySet<LocalOnboardingSnapshot["stage"]> = new Set([
+    "providersMissing",
+    "assistantsFound",
+    "examining",
+    "sandbox",
+]);
+
 /**
  * How far the sequence actually got, while a finished step is being looked at
  * again. Absent when the step on screen is the live one, because then the bar
@@ -1795,9 +1815,11 @@ export function localOnboardingReachedStage(
             return "subscriptions";
         case "sandbox":
             return "sandbox";
+        // The phone comes before Subscriptions now, so the last step is the
+        // furthest one reached.
         case "project":
         case "complete":
-            return "get-app";
+            return snapshot.onboarding.sandboxStep ? "sandbox" : "subscriptions";
         default:
             return "setup";
     }

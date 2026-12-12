@@ -139,7 +139,12 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
         // Approval replaces only the QR body, not the retained linking page or its sticker.
         transitionKey: `desktop-mobile-${step.kind}`,
     } as const;
-    const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
+    // In first-run setup the phone is optional: the way past it says what it
+    // keeps, Happy on this computer, rather than what it leaves out.
+    const skip = {
+        label: props.onboarding ? "Continue on this computer only" : "Skip mobile setup",
+        onSelect: props.onSkip,
+    };
 
     // One screen gets the app and links it: one code, straight on the
     // backdrop, with the same scenes drifting round it. Pairing replaces only

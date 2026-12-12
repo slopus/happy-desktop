@@ -757,7 +757,7 @@ function DesktopOnboardingGate(props: {
     if (!snapshot.onboarding) return null;
     const reached = localOnboardingReachedStage(snapshot);
     const current = view ? localOnboardingStage(view) : undefined;
-    const order: readonly OnboardingStage[] = ["setup", "subscriptions", "sandbox", "get-app"];
+    const order: readonly OnboardingStage[] = ["setup", "get-app", "subscriptions", "sandbox"];
     const behind = (stage: OnboardingStage) =>
         current !== undefined && order.indexOf(stage) < order.indexOf(current);
     // Back to Setup or Subscriptions from any later step, and, while Setup is
