@@ -42,7 +42,11 @@ import {
     HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
     HAPPY_AGENT_BOT_DISABLED_REFUSAL,
+    HAPPY_AGENT_TASK_ARCHIVED_OPEN_REFUSAL,
     HAPPY_AGENT_TASK_ARCHIVED_REFUSAL,
+    HAPPY_AGENT_TASK_ARCHIVING_REFUSAL,
+    HAPPY_AGENT_TASK_RESTORING_REFUSAL,
+    type HappyAgentArchiveStatus,
     HAPPY_AGENT_SURFACE_CHAT_OTHER_REFUSAL,
     HAPPY_AGENT_GROUP_UNREAD_REFUSAL,
     happyAgentProjectWriteRefusal,
@@ -486,6 +490,15 @@ export interface HappyAgentSessionListStore {
     taskArchive(taskId: HappyAgentTaskId): Promise<boolean>;
     taskUnarchive(taskId: HappyAgentTaskId): Promise<void>;
     /**
+     * Brings a task back into the reader's list, whatever has become of it:
+     * an archived one is unarchived, then joined; one still being archived is
+     * asked to stop (a host that cannot yet is asked again once the archive
+     * finishes), then unarchived and joined; an active one is joined. Does
+     * nothing for a task the reader may not unarchive and has not joined but
+     * is archived. A refusal ends it, with the reason in `taskFailures`.
+     */
+    taskRestore(taskId: HappyAgentTaskId): void;
+    /**
      * Archives one bot subtask by its conversation. The host stops the task and
      * its descendants but archives only the task, keeping its history and its
      * workspace. The row leaves its parent's tree at once, with everything
@@ -643,6 +656,17 @@ export interface HappyAgentSessionListStore {
         groupId: HappyAgentGroupId,
         sessionId?: HappyAgentSessionId,
     ): string | undefined;
+
+    /**
+     * Where the group stands in being archived: an archived task's, one still
+     * being archived, or an archived agent read by id; `undefined` for
+     * anything active. Answered from the raw catalog record, as its siblings
+     * are.
+     */
+    groupArchiveStatus(
+        groupId: HappyAgentGroupId,
+        sessionId?: HappyAgentSessionId,
+    ): HappyAgentArchiveStatus | undefined;
 
     /**
      * Why a group's conversations may not be read at all, or `undefined` when
@@ -1139,6 +1163,74 @@ export function happyAgentSessionListStoreCreate(
     };
     /** Tasks the reader asked to join, by the mutation joining them. */
     const taskJoins = new Map<HappyAgentTaskId, string>();
+    /**
+     * Tasks being brought back into the reader's list (`taskRestore`), with
+     * what has been asked of the host so far: an unarchive while it was still
+     * being archived, one once it was archived, and the join once active.
+     */
+    interface TaskRestore {
+        archivingAsked: boolean;
+        archivedAsked: boolean;
+        joinAsked: boolean;
+        readonly mutationIds: Set<string>;
+    }
+    const taskRestores = new Map<HappyAgentTaskId, TaskRestore>();
+    /**
+     * Asks the host to join the reader to an active task they are not in, once
+     * however often it is asked, and answers the mutation on its way.
+     */
+    const taskJoinSend = (taskId: HappyAgentTaskId): string | undefined => {
+        const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+        if (task === undefined || task.archived || task.membership !== undefined) return undefined;
+        const pending = taskJoins.get(taskId);
+        if (pending !== undefined) return pending;
+        const mutationId = connectMutationTrack(deps.connectActions.joinTask(taskId));
+        taskMutations.set(mutationId, { taskId, action: "join" });
+        taskJoins.set(taskId, mutationId);
+        publish();
+        return mutationId;
+    };
+
+    /**
+     * Takes each restore one step on from what the catalog says now. Asked
+     * after the publication that showed it, never inside it, since every ask
+     * publishes again.
+     */
+    const taskRestoresAdvance = (catalogTasks: readonly HappyAgentTask[]): void => {
+        for (const [taskId, restore] of taskRestores) {
+            const task = catalogTasks.find((entry) => entry.id === taskId);
+            if (task === undefined || (!task.archived && task.membership !== undefined)) {
+                taskRestores.delete(taskId);
+                continue;
+            }
+            if (!task.archived) {
+                if (restore.joinAsked) continue;
+                restore.joinAsked = true;
+                queueMicrotask(() => {
+                    if (disposed || taskRestores.get(taskId) !== restore) return;
+                    taskFailureWithdraw(taskId);
+                    const joining = taskJoinSend(taskId);
+                    if (joining !== undefined) restore.mutationIds.add(joining);
+                });
+                continue;
+            }
+            if (!task.canArchive) {
+                taskRestores.delete(taskId);
+                continue;
+            }
+            const phase = task.archiving === true ? "archivingAsked" : "archivedAsked";
+            if (restore[phase]) continue;
+            restore[phase] = true;
+            queueMicrotask(() => {
+                if (disposed || taskRestores.get(taskId) !== restore) return;
+                taskFailureWithdraw(taskId);
+                const mutationId = connectMutationTrack(deps.connectActions.unarchiveTask(taskId));
+                taskMutations.set(mutationId, { taskId, action: "unarchive" });
+                restore.mutationIds.add(mutationId);
+                publish();
+            });
+        }
+    };
     /**
      * The reader's list as this window last arranged it, held over every read
      * until the host lists the same order or refuses the move.
@@ -1919,6 +2011,7 @@ export function happyAgentSessionListStoreCreate(
         readonly taskDirectory: readonly HappyAgentTask[];
         readonly tasksArchived: readonly HappyAgentTask[];
     } => {
+        if (taskRestores.size > 0) taskRestoresAdvance(catalogTasks);
         for (const [taskId, mutationId] of taskLeaves) {
             const task = catalogTasks.find((candidate) => candidate.id === taskId);
             if (task?.membership === undefined) {
@@ -2630,6 +2723,9 @@ export function happyAgentSessionListStoreCreate(
             if (taskJoins.get(refusedTask.taskId) === rejection.mutationId)
                 taskJoins.delete(refusedTask.taskId);
             if (taskOrder?.mutationId === rejection.mutationId) taskOrder = undefined;
+            const restore = taskRestores.get(refusedTask.taskId);
+            if (restore?.mutationIds.has(rejection.mutationId) === true)
+                taskRestores.delete(refusedTask.taskId);
         }
         const taskFailures =
             refusedTask === undefined
@@ -2751,6 +2847,49 @@ export function happyAgentSessionListStoreCreate(
                     task.workspaceId === groupId &&
                     (taskLeaves.has(task.id) || taskArchives.has(task.id)),
             );
+
+    /**
+     * Whether a group is something active the reader can work in, joined or
+     * not: a project, a worktree, a bot, a task, or a subtask under one.
+     */
+    const groupActive = (groupId: HappyAgentGroupId): boolean =>
+        groupListed(groupId) ||
+        internal
+            .getState()
+            .catalog.tasks.some((task) => !task.archived && task.workspaceId === groupId);
+
+    /**
+     * Why an archived task's workspace takes nothing new, or `undefined` when
+     * no archived task has it. Opening one the reader may bring back brings it
+     * back (the workspace's `taskVisit`), so theirs says so, or why the host
+     * refused; a subtask sharing it is archived for good.
+     */
+    const taskArchivedRefusal = (
+        catalog: HappyAgentProjectCatalog,
+        groupId: HappyAgentGroupId,
+        sessionId: HappyAgentSessionId | undefined,
+    ): string | undefined => {
+        const task = catalog.tasks.find((entry) => entry.archived && entry.workspaceId === groupId);
+        if (task === undefined) return undefined;
+        if (sessionId !== undefined && sessionId !== task.conversation.id)
+            return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
+        const refused = store.getState().taskFailures.get(task.id);
+        if (refused?.action === "unarchive") return refused.error.message;
+        if (!task.canArchive) return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
+        if (!taskRestores.has(task.id)) return HAPPY_AGENT_TASK_ARCHIVED_OPEN_REFUSAL;
+        return task.archiving === true
+            ? HAPPY_AGENT_TASK_ARCHIVING_REFUSAL
+            : HAPPY_AGENT_TASK_RESTORING_REFUSAL;
+    };
+
+    /** Whether the agent read by id for a workspace no listing holds is archived. */
+    const agentArchivedRead = (groupId: HappyAgentGroupId): boolean => {
+        const agentsRead = deps.agentsRead?.();
+        return (
+            agentsRead !== undefined &&
+            happyAgentAgentTitleOfWorkspace(agentsRead, groupId)?.archived === true
+        );
+    };
 
     /** Whether a group id still names something this list would show a reader. */
     const groupListed = (groupId: HappyAgentGroupId): boolean => {
@@ -3018,21 +3157,32 @@ export function happyAgentSessionListStoreCreate(
                 return undefined;
             // An archived task still answers for its conversation, which stays
             // readable where it is open, and takes nothing new.
-            if (catalog.tasks.some((task) => task.archived && task.workspaceId === groupId))
-                return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
+            const archived = taskArchivedRefusal(catalog, groupId, sessionId);
+            if (archived !== undefined) return archived;
             // A Surface chat's workspace is made with the chat, like a bot's,
             // and is there for that chat alone.
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
-            const agentsRead = deps.agentsRead?.();
-            if (
-                agentsRead !== undefined &&
-                happyAgentAgentTitleOfWorkspace(agentsRead, groupId)?.archived === true
-            )
-                return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
+            if (agentArchivedRead(groupId)) return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
             return catalogListed
                 ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
                 : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
+        },
+        groupArchiveStatus(groupId, sessionId) {
+            if (groupActive(groupId)) return undefined;
+            const task = internal
+                .getState()
+                .catalog.tasks.find((entry) => entry.archived && entry.workspaceId === groupId);
+            if (
+                task !== undefined &&
+                (sessionId === undefined || sessionId === task.conversation.id)
+            )
+                return task.archiving === true
+                    ? "archiving"
+                    : taskRestores.has(task.id)
+                      ? "restoring"
+                      : "archived";
+            return task !== undefined || agentArchivedRead(groupId) ? "archived" : undefined;
         },
         groupReadRefusal(groupId) {
             return botDisabled(internal.getState().catalog, groupId)
@@ -3092,13 +3242,16 @@ export function happyAgentSessionListStoreCreate(
             if (catalog.tasks.some((task) => !task.archived && task.workspaceId === groupId))
                 return undefined;
             // An archived task still answers for its conversation, which stays
-            // readable where it is open, and takes nothing new.
-            if (catalog.tasks.some((task) => task.archived && task.workspaceId === groupId))
-                return HAPPY_AGENT_TASK_ARCHIVED_REFUSAL;
+            // readable where it is open, and takes nothing new: a message that
+            // brings it back is the workspace's to send (`groupArchiveStatus`).
+            const archived = taskArchivedRefusal(catalog, groupId, sessionId);
+            if (archived !== undefined) return archived;
             // A Surface chat's workspace is made with the chat, like a bot's,
             // and is there for that chat alone.
             const surfaceChat = surfaceChatRefusal(groupId, sessionId);
             if (surfaceChat !== null) return surfaceChat;
+            // An archived subtask, read by id, stays archived for good.
+            if (agentArchivedRead(groupId)) return HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL;
             return catalogListed
                 ? HAPPY_AGENT_GROUP_UNLISTED_REFUSAL
                 : HAPPY_AGENT_GROUP_UNREAD_REFUSAL;
@@ -3906,11 +4059,7 @@ export function happyAgentSessionListStoreCreate(
                 const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
                 if (task === undefined || task.archived) return;
                 taskFailureWithdraw(taskId);
-                if (task.membership !== undefined || taskJoins.has(taskId)) return;
-                const mutationId = connectMutationTrack(deps.connectActions.joinTask(taskId));
-                taskMutations.set(mutationId, { taskId, action: "join" });
-                taskJoins.set(taskId, mutationId);
-                publish();
+                taskJoinSend(taskId);
             }),
         taskLeave: (taskId) =>
             removal(() => {
@@ -3970,6 +4119,17 @@ export function happyAgentSessionListStoreCreate(
                 const mutationId = connectMutationTrack(deps.connectActions.unarchiveTask(taskId));
                 taskMutations.set(mutationId, { taskId, action: "unarchive" });
             }),
+        taskRestore: (taskId) => {
+            if (disposed || taskRestores.has(taskId)) return;
+            taskRestores.set(taskId, {
+                archivingAsked: false,
+                archivedAsked: false,
+                joinAsked: false,
+                mutationIds: new Set(),
+            });
+            taskRestoresAdvance(internal.getState().catalog.tasks);
+            publish();
+        },
         projectRename: (projectId, name) =>
             mutate(async () => {
                 // The new name shows immediately: renaming is a direct

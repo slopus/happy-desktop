@@ -432,6 +432,7 @@ function taskProject(task: TaskGroup): HappyAgentTask {
         displayPath: task.path,
         createdAt: task.createdAt,
         archived: task.archived,
+        ...(task.archiving === undefined ? {} : { archiving: task.archiving }),
         canArchive: task.canArchive,
         ...(task.draft === undefined ? {} : { draft: task.draft }),
         ...(task.membership === undefined

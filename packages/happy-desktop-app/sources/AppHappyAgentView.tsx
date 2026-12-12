@@ -139,6 +139,7 @@ import type {
     HappyAgentCheckoutsStore,
     HappyAgentArtifactTitlesSnapshot,
     HappyAgentAgentTitlesSnapshot,
+    HappyAgentArchiveStatus,
     HappyAgentArtifactTitlesStore,
     HappyAgentArtifactViewerStore,
     ConversationEntry,
@@ -446,6 +447,7 @@ import {
     TabbedPane,
     type TabbedPaneProps,
     TaskLayout,
+    Badge,
     type TaskLayoutPaneName,
     TextField,
     TerminalPanel,
@@ -845,6 +847,13 @@ export interface AppHappyAgentEntry {
     readonly taskPins?: HappyAgentTaskPins;
     /** Why the last pin change did not go through, said in the sidebar's notice. */
     readonly taskPinFailure?: { readonly message: string };
+    /**
+     * The task open in the window while it is not among `tasks`: one the
+     * reader had not joined or had left, which opening it joins them to, or
+     * an archived one. It stands at the top of Recent until it is in their
+     * list or they move off it. Absent reads as none.
+     */
+    readonly taskVisiting?: HappyAgentTask;
     /**
      * Why the picture chosen for this server when it was created was not kept.
      * The server is there either way; this is said once in the sidebar's notice
@@ -1588,6 +1597,13 @@ export function botCreatingSidebarItem(
     };
 }
 
+/** What the badge over an archived task's chat says. */
+const HAPPY_AGENT_ARCHIVE_STATUS_LABELS: Readonly<Record<HappyAgentArchiveStatus, string>> = {
+    archiving: "Being archived…",
+    restoring: "Restoring…",
+    archived: "Archived",
+};
+
 /** The trailing lane a draft task's "Draft" mark stands in. */
 const TASK_DRAFT_MARK_WIDTH = 32;
 
@@ -1613,6 +1629,8 @@ function taskSidebarItem(
     titleShimmerEnabled: boolean,
     repositories: readonly RepositoryStackEntry[],
     changeStats: TaskChangeStats | undefined,
+    /** Open in the window without being in the reader's list: there is nothing to leave. */
+    visiting = false,
 ): SidebarItem {
     return {
         id: task.workspaceId,
@@ -1625,14 +1643,34 @@ function taskSidebarItem(
         // A draft says so in a lane of its own width, so the row keeps its
         // geometry when the first message publishes it and the mark goes.
         ...(task.draft === true ? { meta: "Draft", trailingWidth: TASK_DRAFT_MARK_WIDTH } : {}),
-        action: {
-            icon: "close" as const,
-            label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
-            reveal: "hover" as const,
-        },
+        ...(visiting
+            ? {}
+            : {
+                  action: {
+                      icon: "close" as const,
+                      label: task.draft === true ? "Discard draft" : `Leave ${task.name}`,
+                      reveal: "hover" as const,
+                  },
+              }),
         ...sidebarActivity(task.conversation.activity),
         ...sidebarUnread([task.conversation]),
     };
+}
+
+/**
+ * The reader's joined tasks, with the task open in the window first while it
+ * is not one of them: wherever it was opened from, it is in the sidebar, at
+ * the top of Recent where joining it puts it.
+ */
+function tasksShown(happyAgent: {
+    readonly tasks?: readonly HappyAgentTask[];
+    readonly taskVisiting?: HappyAgentTask;
+}): readonly HappyAgentTask[] {
+    const tasks = happyAgent.tasks ?? [];
+    const visiting = happyAgent.taskVisiting;
+    return visiting === undefined || tasks.some((task) => task.id === visiting.id)
+        ? tasks
+        : [visiting, ...tasks];
 }
 
 /**
@@ -3362,6 +3400,7 @@ function taskSidebarItems(
             titleShimmerEnabled,
             taskRepositoryStack(happyAgent.taskRepositories, task),
             taskChangeStats(happyAgent.taskRepositories, task),
+            task === happyAgent.taskVisiting,
         ),
         ...botSubtaskSidebarItems(
             task.subtasks,
@@ -3436,8 +3475,13 @@ function happyAgentTasksSection(
     return {
         id: happyAgentTasksSectionId(happyAgent.id),
         label: "Recent",
-        items: happyAgentSidebarTree(happyAgent)
-            .tasks.filter((task) => pinned?.has(task.id) !== true)
+        items: tasksShown({
+            tasks: happyAgentSidebarTree(happyAgent).tasks,
+            ...(happyAgent.taskVisiting === undefined
+                ? {}
+                : { taskVisiting: happyAgent.taskVisiting }),
+        })
+            .filter((task) => pinned?.has(task.id) !== true)
             .flatMap((task) =>
                 taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown),
             )
@@ -3647,11 +3691,12 @@ function rowDestination(
     happyAgent: AppHappyAgentEntry,
     rowId: string,
 ): { readonly groupId: string; readonly chatId: string | undefined } | undefined {
-    const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...(happyAgent.tasks ?? [])]).find(
+    const tasks = tasksShown(happyAgent);
+    const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...tasks]).find(
         (task) => task.conversation.id === rowId,
     );
     if (subtask) return { groupId: subtask.workspaceId, chatId: subtask.conversation.id };
-    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === rowId);
+    const task = tasks.find((entry) => entry.workspaceId === rowId);
     if (task) return { groupId: task.workspaceId, chatId: task.conversation.id };
     const bot = happyAgent.bots.find((entry) => entry.workspaceId === rowId);
     if (bot) return { groupId: bot.workspaceId, chatId: bot.conversation.id };
@@ -4858,7 +4903,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         props.onChatSelect(happyAgent.id, groupId, chatId);
         const rowId = happyAgentItemId(
             happyAgent.id,
-            activeRowId(happyAgent.bots, happyAgent.tasks ?? [], groupId, chatId),
+            activeRowId(happyAgent.bots, tasksShown(happyAgent), groupId, chatId),
         );
         // A folded Projects list draws none of its rows, so the rows are found
         // with it open and the heading opens with the rest.
@@ -4942,7 +4987,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                     props.happyAgentId,
                                     activeRowId(
                                         active?.bots ?? [],
-                                        active?.tasks ?? [],
+                                        active === undefined ? [] : tasksShown(active),
                                         props.groupId,
                                         props.chatId,
                                     ),
@@ -11277,8 +11322,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskOwnAgentId === undefined || taskShareNoun === undefined
             ? undefined
             : agentLink(props.instanceId, taskOwnAgentId, taskShareNoun);
+    // An archived task says so over its chat, beside who else is here: on its
+    // way back, still being archived, or archived for good.
+    const archiveStatus = workspace.archiveStatus;
     const taskHeaderPeople = (
         <>
+            {archiveStatus !== undefined ? (
+                <Badge
+                    label={HAPPY_AGENT_ARCHIVE_STATUS_LABELS[archiveStatus]}
+                    variant={archiveStatus === "archived" ? "neutral" : "warning"}
+                />
+            ) : null}
             {props.chatId !== undefined && mainConversationShown ? (
                 <HappyAgentViewersSlot
                     compact

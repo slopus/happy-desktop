@@ -1230,6 +1230,7 @@ export function projectTasks(
                     task.status === "archived" ||
                     task.status === "archiving" ||
                     task.archivedAt !== null,
+                ...(task.status === "archiving" ? { archiving: true as const } : {}),
                 canArchive: task.canArchive === true,
                 ...(task.draft === true ? { draft: true as const } : {}),
                 ...(membership === undefined

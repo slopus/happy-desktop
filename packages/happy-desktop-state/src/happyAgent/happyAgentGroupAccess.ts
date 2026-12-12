@@ -68,9 +68,41 @@ export const HAPPY_AGENT_GROUP_ACCESS_OPEN: HappyAgentGroupAccess = {
 export const HAPPY_AGENT_GROUP_UNREAD_REFUSAL =
     "Happy is still reading this Happy Agent's workspaces.";
 export const HAPPY_AGENT_GROUP_UNLISTED_REFUSAL = "That project or workspace is no longer listed.";
-/** Why an archived task takes nothing new; its conversation stays readable. */
+/**
+ * Why an archived task takes nothing new from a reader who may not bring it
+ * back; its conversation stays readable.
+ */
 export const HAPPY_AGENT_TASK_ARCHIVED_REFUSAL =
-    "This task is archived. Its conversation stays here to read.";
+    "This task is archived. Only its owner or a team owner can bring it back.";
+/**
+ * Why a task archived while the reader had it open takes nothing new, when
+ * they may bring it back: whoever archived it meant to, so it is not undone
+ * under them, and opening it again is how they say they want it back.
+ */
+export const HAPPY_AGENT_TASK_ARCHIVED_OPEN_REFUSAL =
+    "This task was archived. Open it again to bring it back.";
+/**
+ * Why an archived task the reader opened takes nothing new for the moment:
+ * opening it is bringing it back, and it takes messages once the host lists
+ * it active again.
+ */
+export const HAPPY_AGENT_TASK_RESTORING_REFUSAL = "Bringing this task back…";
+/**
+ * Why a task still being archived takes nothing new: its agent is cleaning up
+ * after itself, and a reader who may bring it back has it brought back once
+ * the host lets them.
+ */
+export const HAPPY_AGENT_TASK_ARCHIVING_REFUSAL =
+    "This task is being archived. It comes back as soon as that can be undone.";
+
+/**
+ * Where the open task or agent stands in being archived, absent while it is
+ * active: `archiving` while the host is still archiving it, `restoring` while
+ * an archived task the reader may bring back is on its way back, and
+ * `archived` for one that stays archived: a task the reader may not bring
+ * back, or an archived subtask, which stays archived for good.
+ */
+export type HappyAgentArchiveStatus = "archiving" | "restoring" | "archived";
 /** Why an archived agent read by id takes nothing new; its conversation stays readable. */
 export const HAPPY_AGENT_AGENT_ARCHIVED_REFUSAL =
     "This agent is archived. Its conversation stays here to read.";
