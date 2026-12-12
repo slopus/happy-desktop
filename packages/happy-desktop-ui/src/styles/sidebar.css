@@ -50,6 +50,13 @@
     z-index: 40;
 }
 
+/* A menu taller than the window, such as a long list of archived tasks, stays
+   inside it: no taller than the window less the 8px margin the placement keeps
+   at each edge, its rows scroll. */
+.happy-sidebar__item-menu > .happy-menu {
+    max-height: calc(100vh - 16px);
+}
+
 /* ---- Header ----------------------------------------------------------- */
 
 /* The header stands over the rows it names: its inset is where a row's ink
