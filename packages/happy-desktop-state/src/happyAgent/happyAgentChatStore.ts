@@ -22,6 +22,7 @@ import { UserError } from "../types.js";
 import {
     happyAgentConversationCacheCreate,
     happyAgentConversationProject,
+    messageImageNameOf,
 } from "./happyAgentConversationProject.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
 import {
@@ -427,7 +428,7 @@ function imageSourceOf(
             kind: "image",
             url: `data:${attachment.mediaType};base64,${attachment.data}`,
             alt: "Attached image",
-            name: inlineImageNameOf(attachment.mediaType),
+            name: messageImageNameOf(attachment.mediaType),
             thumbnail: {
                 url: `data:${attachment.mediaType};base64,${attachment.data}`,
                 width: attachment.width,
@@ -448,15 +449,6 @@ function imageSourceOf(
             },
         };
     return undefined;
-}
-
-/**
- * An inline picture carries only its media type, so the name it is saved under
- * is a plain one with the extension that type implies.
- */
-function inlineImageNameOf(mediaType: string): string {
-    const subtype = mediaType.slice(mediaType.indexOf("/") + 1).split("+")[0];
-    return `image.${subtype === "jpeg" ? "jpg" : subtype || "png"}`;
 }
 
 /**

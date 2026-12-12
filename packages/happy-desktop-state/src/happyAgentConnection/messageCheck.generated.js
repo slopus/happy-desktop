@@ -44,7 +44,10 @@ export const messageCheck = (() => {
                                 value !== null &&
                                 !Array.isArray(value) &&
                                 value["type"] === "image" &&
-                                value["mimeType"] === "image/png" &&
+                                (value["mimeType"] === "image/png" ||
+                                    value["mimeType"] === "image/jpeg" ||
+                                    value["mimeType"] === "image/webp" ||
+                                    value["mimeType"] === "image/gif") &&
                                 typeof value["blob"] === "string" &&
                                 local_0.test(value["blob"]) &&
                                 (value["data"] !== undefined ? false : true)) ||

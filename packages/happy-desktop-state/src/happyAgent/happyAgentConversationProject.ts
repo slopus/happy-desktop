@@ -560,6 +560,12 @@ function userInputPresentationProject(
     };
 }
 
+/** A pasted image has no filename, so use the extension its media type implies. */
+export function messageImageNameOf(mediaType: string): string {
+    const subtype = mediaType.slice(mediaType.indexOf("/") + 1).split("+")[0];
+    return `image.${subtype === "jpeg" ? "jpg" : subtype || "png"}`;
+}
+
 /** The images one user message shows, from the element or this window's own send. */
 function userMessageAttachments(
     element: Extract<ChatElement, { kind: "user_message" }>,
@@ -718,7 +724,7 @@ function happyAgentConnectGroupProject(
                                         kind: "linked",
                                         id,
                                         attachmentKind: "image",
-                                        name: "image.png",
+                                        name: messageImageNameOf(attachment.mediaType),
                                         source: attachment.url,
                                         openUrl: attachment.url,
                                         mediaType: attachment.mediaType,

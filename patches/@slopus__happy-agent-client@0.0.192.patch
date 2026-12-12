@@ -1,3 +1,64 @@
+diff --git a/dist/HappyAgentClient.js b/dist/HappyAgentClient.js
+index b12e24a1f43488e2edaf1fbd055029220347b2b0..9f73ca88ed1a5b0b1f9d3a88abb032829d611818 100644
+--- a/dist/HappyAgentClient.js
++++ b/dist/HappyAgentClient.js
+@@ -2810,6 +2810,7 @@ export class HappyAgentClient {
+         return await this.#json({
+             method: "GET",
+             path: `v0/agents/${encodeURIComponent(agentId)}/bootstrap`,
++            imageRefs: true,
+             signal: options.signal,
+         });
+     }
+@@ -2825,6 +2826,7 @@ export class HappyAgentClient {
+         return await this.#json({
+             method: "POST",
+             path: `v0/agents/${encodeURIComponent(agentId)}/send`,
++            imageRefs: true,
+             json: { ...request, mode: requestedMode(request.mode) },
+             signal: options.signal,
+         });
+@@ -2839,6 +2841,7 @@ export class HappyAgentClient {
+         return await this.#json({
+             method: "GET",
+             path: `v0/agents/${encodeURIComponent(agentId)}/messages`,
++            imageRefs: true,
+             query: {
+                 before: query.before,
+                 after: query.after,
+@@ -3178,6 +3181,7 @@ export class HappyAgentClient {
+         return await this.#json({
+             method: "GET",
+             path: "v0/events",
++            imageRefs: true,
+             query: { after: query.after, until: query.until, limit: query.limit },
+             signal: options.signal,
+         });
+@@ -3196,6 +3200,7 @@ export class HappyAgentClient {
+         const response = await this.#send({
+             method: "GET",
+             path: "v0/events/stream",
++            imageRefs: true,
+             query: { after: options.after },
+             accept: "text/event-stream",
+             lastEventId: options.lastEventId,
+@@ -3229,6 +3234,7 @@ export class HappyAgentClient {
+         return await this.#json({
+             method: "GET",
+             path: "v0/bootstrap/desktop",
++            imageRefs: true,
+             signal: options.signal,
+         });
+     }
+@@ -3320,6 +3326,8 @@ export class HappyAgentClient {
+         if (remoteToken !== undefined) {
+             headers["happy-remote-authorization"] = `Bearer ${remoteToken}`;
+         }
++        if (request.imageRefs)
++            headers["x-happy-image-refs"] = "1";
+         if (request.ifMatch !== undefined)
+             headers["if-match"] = request.ifMatch;
+         if (request.ifNoneMatch !== undefined)
 diff --git a/dist/protocol/agents.d.ts b/dist/protocol/agents.d.ts
 index af3ff0bfc5e91a44ccd95d61936dc28d2d15c3b2..552e87bc2cf8a3eb884f2549b4a907e34559cfcd 100644
 --- a/dist/protocol/agents.d.ts
@@ -253,7 +314,7 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..f8d693cc5ff7eae704589a781f37727e328958d7 100644
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..b2219a91767cacb6cd8a2869b16d29ef4d4947f1 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
 @@ -1225,6 +1225,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
@@ -277,7 +338,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..f8d693cc5ff7eae704589a781f37727e
  }>, import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TUnknown>]>;
  /** What is in a message, in order. */
 -export type MessageBlock = TextBlock | ImageBlock | FileBlock | ToolCallRequestBlock | ReasoningBlock | ToolCallBlock | ConfigurationBlock | CompactionBlock | Static<typeof legacyMessageBlockSchema>;
-+export type MessageBlock = SendMessageBlock | { type: "image"; mimeType: "image/png"; blob: string };
++export type MessageBlock = SendMessageBlock | { type: "image"; mimeType: "image/png" | "image/jpeg" | "image/webp" | "image/gif"; blob: string };
 +type SendMessageBlock = TextBlock | ImageBlock | FileBlock | ToolCallRequestBlock | ReasoningBlock | ToolCallBlock | ConfigurationBlock | CompactionBlock | Static<typeof legacyMessageBlockSchema>;
  /** Plain text. */
  export interface TextBlock {

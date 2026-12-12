@@ -180,7 +180,10 @@ export interface UserMessageFile {
 /** Inline bytes or a picture served by the message's authenticated connection. */
 export type UserMessageImage =
     | { readonly data: string; readonly mediaType: string }
-    | { readonly url: string; readonly mediaType: "image/png" };
+    | {
+          readonly url: string;
+          readonly mediaType: Extract<MessageBlock, { type: "image"; blob: string }>["mimeType"];
+      };
 
 export interface UserMessageElement extends BaseChatElement {
     kind: "user_message";

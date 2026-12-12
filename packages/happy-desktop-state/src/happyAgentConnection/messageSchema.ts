@@ -212,7 +212,12 @@ function messageSchemaOf<
         }),
         Type.Object({
             type: Type.Literal("image"),
-            mimeType: Type.Literal("image/png"),
+            mimeType: Type.Union([
+                Type.Literal("image/png"),
+                Type.Literal("image/jpeg"),
+                Type.Literal("image/webp"),
+                Type.Literal("image/gif"),
+            ]),
             blob: Type.String({ pattern: "^[0-9a-f]{64}$" }),
             data: Type.Optional(Type.Never()),
         }),
