@@ -1,7 +1,8 @@
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
+import { ContextMenu } from "../../ContextMenu";
 import { IconTile, type IconTileProps } from "../../IconTile";
 import { localClockTime, localDayTime, type LocalTimeZone } from "../../localTime";
 import type { MenuItem } from "../../Menu";
@@ -76,32 +77,9 @@ export interface HappyAgentCloudAccount {
     readonly windows: readonly HappyAgentCloudAccountWindow[];
 }
 
-/** Whether an account carried over a group may land there, and if not, why. */
-export type HappyAgentCloudDrop =
-    | { readonly allowed: true }
-    | { readonly allowed: false; readonly reason: string };
-
-/** An account carried out of its table, and the group it is over, if any. */
-export interface HappyAgentCloudCarry {
-    readonly accountId: string;
-    /** Its section's vendor: it lands in the target group's table of the same vendor. */
-    readonly vendor: string;
-    readonly fromGroupId: string;
-    readonly over?: {
-        readonly groupId: string;
-        /** The account it would land before, in that vendor's table there; null at its end. */
-        readonly beforeId: string | null;
-        readonly drop: HappyAgentCloudDrop;
-    };
-}
-
 /** One vendor's accounts in a group: a table of their own, with that vendor's windows. */
 export interface HappyAgentCloudSection {
     readonly id: string;
-    /** The vendor its accounts are of, as the app names it: `claude-code`, `codex`. */
-    readonly vendor: string;
-    /** Whether its accounts may be carried into another group. */
-    readonly movable?: boolean;
     /** The vendor's name, as its accounts' names begin: "Claude Code". */
     readonly name: string;
     readonly tile: IconTileProps;
@@ -126,6 +104,14 @@ export interface HappyAgentCloudSection {
      * may not be reordered. The order is the list's alone, not which is used first.
      */
     onAccountsOrder?: (accountIds: readonly string[]) => void;
+    /**
+     * The other group an account may be moved to from its row's right-click
+     * menu: the team's, or the reader's own. Absent where none may be moved.
+     */
+    readonly moveTo?: "team" | "private";
+    /** Whether this one account may be moved to `moveTo`; every one where absent. */
+    readonly accountMovable?: (accountId: string) => boolean;
+    onAccountMove?: (accountId: string) => void;
 }
 
 export interface HappyAgentCloudAccountsProps {
@@ -142,28 +128,10 @@ export interface HappyAgentCloudAccountsProps {
     readonly sections: readonly HappyAgentCloudSection[];
     /** Said where it holds no account yet, beside the button that adds one. */
     readonly empty?: string;
-    /** The group's own actions, such as renaming it, in its one menu. */
-    readonly menu?: readonly MenuItem[];
-    onMenuSelect?: (id: string) => void;
     /** Adds an account to this group; absent where the reader may not. */
     onAccountAdd?: () => void;
     /** Whose clock resets are told on; the viewer's own when absent. */
     readonly zone?: LocalTimeZone;
-    /**
-     * Whether an account carried from another group may land here; absent
-     * where none can, so the group is never offered as a place to drop.
-     */
-    readonly drop?: (accountId: string, vendor: string) => HappyAgentCloudDrop;
-    /** The account being carried between groups, wherever it came from. */
-    readonly carry?: HappyAgentCloudCarry;
-    /** Where a movable section's account is carried, or `undefined` once it is back in its table. */
-    onCarry?: (
-        accountId: string,
-        vendor: string,
-        point: { readonly x: number; readonly y: number } | undefined,
-    ) => void;
-    /** A carried account was let go outside its table. */
-    onCarryDrop?: (accountId: string) => void;
 }
 
 /** The pool's accounts and windows in one line: "3 accounts · 5 hours 30% · Week 41%". */
@@ -254,35 +222,15 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
     const sections = props.sections.filter(
         (section) => section.accounts.length > 0 || section.accountsHidden !== undefined,
     );
-    const carry = props.carry;
-    const over = carry?.over?.groupId === props.id ? carry.over : undefined;
-    // Where a carried account lands here: its vendor's table, or after the last one.
-    const landing = over?.drop.allowed
-        ? (sections.find((section) => section.vendor === carry?.vendor) ?? sections.at(-1))
-        : undefined;
     return (
         <section
             className="happy-agent-cloud-accounts"
-            data-carry-source={carry?.fromGroupId === props.id ? "" : undefined}
-            data-drop={over ? (over.drop.allowed ? "allowed" : "forbidden") : undefined}
             data-happy-agent-cloud-group={props.id}
             data-happy-desktop-ui="happy-agent-cloud-accounts"
         >
+            {/* The group's mark, what its tightest window has left, then whose it is. */}
             <Box className="happy-agent-cloud-accounts__header">
                 <IconTile {...props.tile} />
-                <span className="happy-agent-provider-list__text">
-                    <span className="happy-agent-cloud-accounts__name">{props.name}</span>
-                    {/* Over a group it may not land in, its line says why in the meta's place. */}
-                    <span
-                        className="happy-agent-provider-list__line"
-                        data-happy-desktop-ui="happy-agent-cloud-accounts-meta"
-                        data-tone={over && !over.drop.allowed ? "danger" : undefined}
-                    >
-                        <span className="happy-agent-provider-list__line-text">
-                            {over && !over.drop.allowed ? over.drop.reason : props.meta}
-                        </span>
-                    </span>
-                </span>
                 {props.left === undefined ? null : (
                     <PoolDial
                         className="happy-agent-cloud-accounts__dial"
@@ -292,17 +240,12 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                         value={props.left}
                     />
                 )}
-                {props.menu && props.menu.length > 0 ? (
-                    <MenuButton
-                        align="end"
-                        icon="more"
-                        items={props.menu}
-                        label={`${props.name} actions`}
-                        onSelect={(id) => props.onMenuSelect?.(id)}
-                        size="small"
-                        variant="ghost"
-                    />
-                ) : null}
+                <span className="happy-agent-provider-list__text">
+                    <span className="happy-agent-cloud-accounts__name">{props.name}</span>
+                    <span className="happy-agent-provider-list__line">
+                        <span className="happy-agent-provider-list__line-text">{props.meta}</span>
+                    </span>
+                </span>
             </Box>
             <Box
                 className="happy-agent-cloud-accounts__card"
@@ -329,20 +272,9 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
                     sections.map((section) => (
                         <Section
                             key={section.id}
-                            {...(section === landing
-                                ? {
-                                      landing:
-                                          section.vendor === carry?.vendor
-                                              ? (over?.beforeId ?? null)
-                                              : null,
-                                  }
-                                : {})}
                             now={props.now}
                             section={section}
                             zone={props.zone}
-                            {...(section.movable && props.onCarry && props.onCarryDrop
-                                ? { onCarry: props.onCarry, onCarryDrop: props.onCarryDrop }
-                                : {})}
                         />
                     ))
                 )}
@@ -371,10 +303,6 @@ function Section(props: {
     readonly section: HappyAgentCloudSection;
     readonly now: number;
     readonly zone: LocalTimeZone | undefined;
-    /** Where an account carried from another group lands: before this one, or at the end. */
-    readonly landing?: string | null;
-    onCarry?: HappyAgentCloudAccountsProps["onCarry"];
-    onCarryDrop?: HappyAgentCloudAccountsProps["onCarryDrop"];
 }) {
     const { section } = props;
     const [draft, setDraft] = useState<readonly string[] | undefined>(undefined);
@@ -392,19 +320,10 @@ function Section(props: {
     // One account's own mark means every row keeps the mark's place, so names stay in one column.
     const tiled = section.accounts.some((account) => account.tile !== undefined);
     const reorder = section.onAccountsOrder;
-    const carried = props.onCarry;
-    const dropped = props.onCarryDrop;
-    const landingAt =
-        props.landing === undefined
-            ? undefined
-            : props.landing === null || !order.includes(props.landing)
-              ? order.length
-              : order.indexOf(props.landing);
     return (
         <Box
             className="happy-agent-cloud-section"
             data-happy-desktop-ui="happy-agent-cloud-section"
-            data-happy-agent-cloud-vendor={section.vendor}
             data-quota={section.columns.length === 0 ? "none" : undefined}
             style={{ "--happy-agent-cloud-quota-columns": section.columns.length } as CSSProperties}
         >
@@ -420,60 +339,43 @@ function Section(props: {
                     {pool ? (
                         <AverageRow columns={section.columns} pool={pool} tiled={tiled} />
                     ) : null}
-                    <span className="happy-agent-cloud-section__slots">
-                        <ReorderingList
-                            className="happy-agent-cloud-section__rows"
-                            gap={0}
-                            itemHeight={ROW_HEIGHT}
-                            itemKey={(account) => account.id}
-                            items={accounts}
-                            renderItem={(account) => (
-                                <AccountRow
-                                    account={account}
-                                    columns={section.columns}
-                                    now={props.now}
-                                    reorderable={reorder !== undefined || carried !== undefined}
-                                    section={section}
-                                    tiled={tiled}
-                                    zone={props.zone}
-                                />
-                            )}
-                            {...(carried && dropped
-                                ? {
-                                      onCarry: (key: string, point) =>
-                                          carried(key, section.vendor, point),
-                                      onCarryDrop: dropped,
-                                  }
-                                : {})}
-                            {...(reorder
-                                ? {
-                                      onMove: (key: string, to: number) => {
-                                          const next = (moved.current ?? order).filter(
-                                              (id) => id !== key,
-                                          );
-                                          next.splice(to, 0, key);
-                                          moved.current = next;
-                                          setDraft(next);
-                                      },
-                                      onMoveEnd: () => {
-                                          const next = moved.current;
-                                          moved.current = undefined;
-                                          setDraft(undefined);
-                                          if (next && next.some((id, index) => id !== saved[index]))
-                                              reorder(next);
-                                      },
-                                  }
-                                : {})}
-                        />
-                        {/* Where a carried account lands: a line over the rows, so nothing moves before the drop. */}
-                        {landingAt === undefined ? null : (
-                            <span
-                                className="happy-agent-cloud-section__landing"
-                                data-happy-desktop-ui="happy-agent-cloud-landing"
-                                style={{ top: landingAt * ROW_HEIGHT }}
+                    <ReorderingList
+                        className="happy-agent-cloud-section__rows"
+                        gap={0}
+                        itemHeight={ROW_HEIGHT}
+                        itemKey={(account) => account.id}
+                        items={accounts}
+                        renderItem={(account) => (
+                            <AccountRow
+                                account={account}
+                                columns={section.columns}
+                                now={props.now}
+                                reorderable={reorder !== undefined}
+                                section={section}
+                                tiled={tiled}
+                                zone={props.zone}
                             />
                         )}
-                    </span>
+                        {...(reorder
+                            ? {
+                                  onMove: (key: string, to: number) => {
+                                      const next = (moved.current ?? order).filter(
+                                          (id) => id !== key,
+                                      );
+                                      next.splice(to, 0, key);
+                                      moved.current = next;
+                                      setDraft(next);
+                                  },
+                                  onMoveEnd: () => {
+                                      const next = moved.current;
+                                      moved.current = undefined;
+                                      setDraft(undefined);
+                                      if (next && next.some((id, index) => id !== saved[index]))
+                                          reorder(next);
+                                  },
+                              }
+                            : {})}
+                    />
                 </>
             )}
         </Box>
@@ -587,14 +489,50 @@ function AccountRow(props: {
     const auth = AUTH_LABELS[account.auth];
     const menu = accountMenu(account, props.section);
     const columns = props.columns;
+    // Where the row was right-clicked, while its move menu is open.
+    const [pointer, setPointer] = useState<{ readonly x: number; readonly y: number }>();
+    const { moveTo, onAccountMove } = props.section;
+    const movable =
+        moveTo !== undefined &&
+        onAccountMove !== undefined &&
+        (props.section.accountMovable?.(account.id) ?? true) &&
+        account.saving !== true;
     return (
         <div
             aria-label={[name, rowSummary(account, props.columns, note), auth].join(", ")}
             className="happy-agent-cloud-account__row"
             data-happy-desktop-ui="happy-agent-cloud-account"
+            data-menu-open={pointer ? "" : undefined}
             data-paused={note?.tone === "off" ? "" : undefined}
+            onContextMenu={
+                movable
+                    ? (event: MouseEvent<HTMLDivElement>) => {
+                          event.preventDefault();
+                          setPointer({ x: event.clientX, y: event.clientY });
+                      }
+                    : undefined
+            }
             role="group"
         >
+            {pointer && movable ? (
+                <ContextMenu
+                    data-testid="happy-agent-cloud-account-move-menu"
+                    items={[
+                        {
+                            kind: "item",
+                            id: "move",
+                            label: moveTo === "team" ? "Move to Team" : "Move to Personal",
+                        },
+                    ]}
+                    onClose={() => setPointer(undefined)}
+                    onSelect={() => {
+                        setPointer(undefined);
+                        onAccountMove(account.id);
+                    }}
+                    x={pointer.x}
+                    y={pointer.y}
+                />
+            ) : null}
             <span className="happy-agent-cloud-account__name-cell">
                 {props.tiled ? (
                     <span className="happy-agent-cloud-account__mark">
@@ -608,7 +546,6 @@ function AccountRow(props: {
                             <span
                                 className="happy-agent-cloud-account__sub"
                                 data-happy-desktop-ui="happy-agent-cloud-account-sub"
-                                data-noted=""
                             >
                                 {subWords(account, zone)}
                             </span>

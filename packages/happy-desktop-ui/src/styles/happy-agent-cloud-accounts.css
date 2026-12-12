@@ -1,5 +1,5 @@
-/* One Happy Cloud provider and its pooled accounts: a header with its one
-   menu, then one card holding the accounts as a table. */
+/* One group of Happy Cloud accounts: a header with its mark, its dial and
+   whose it is, then one card holding the accounts as a table per vendor. */
 .happy-agent-cloud-accounts {
     display: flex;
     flex-direction: column;
@@ -24,10 +24,9 @@
     white-space: nowrap;
 }
 
-/* The group's tightest window, in a dial at the header's end. */
+/* The group's tightest window, in a dial between its mark and its name. */
 .happy-agent-cloud-accounts__dial {
     flex: none;
-    margin-left: auto;
 }
 
 .happy-agent-cloud-accounts__card {
@@ -96,49 +95,6 @@
     margin-inline: 0;
 }
 
-/* The rows and the line where a carried account lands, over them. */
-.happy-agent-cloud-section__slots {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-/*
- * Where an account carried from another group lands. Laid over the rows rather
- * than opening a gap, as the sidebar's own, so nothing moves until the drop.
- */
-.happy-agent-cloud-section__landing {
-    position: absolute;
-    z-index: 1;
-    right: 0;
-    left: 0;
-    height: 2px;
-    margin-top: -1px;
-    border-radius: 1px;
-    background: var(--text-link);
-    pointer-events: none;
-}
-
-/* The card an account is carried from stays over the others, so the row in hand is never under a later card. */
-.happy-agent-cloud-accounts[data-carry-source] .happy-agent-cloud-accounts__card {
-    z-index: 2;
-}
-
-/* A group the carried account may land in, and one it may not. */
-.happy-agent-cloud-accounts[data-drop="allowed"] .happy-agent-cloud-accounts__card {
-    border-color: var(--text-link);
-}
-
-.happy-agent-cloud-accounts[data-drop="forbidden"] .happy-agent-cloud-accounts__card {
-    border-style: dashed;
-}
-
-.happy-agent-cloud-accounts[data-drop="forbidden"]
-    .happy-agent-provider-list__line[data-tone="danger"] {
-    color: var(--status-error);
-}
-
 /* The held row lifts off the card with the card's own fill under it. */
 .happy-agent-cloud-section__rows .happy-reordering-list__row[data-held] {
     border-radius: var(--happy-hover-radius);
@@ -199,7 +155,8 @@
     color: var(--text);
 }
 
-.happy-agent-cloud-account__row:not(.happy-agent-cloud-account__row--average):hover {
+.happy-agent-cloud-account__row:not(.happy-agent-cloud-account__row--average):hover,
+.happy-agent-cloud-account__row[data-menu-open] {
     background: var(--happy-hover-fill);
 }
 
@@ -348,6 +305,7 @@
 
 .happy-agent-cloud-account__row:hover .happy-agent-cloud-account__actions,
 .happy-agent-cloud-account__row:focus-within .happy-agent-cloud-account__actions,
+.happy-agent-cloud-account__row[data-menu-open] .happy-agent-cloud-account__actions,
 .happy-agent-cloud-account__actions:has([aria-expanded="true"]) {
     opacity: 1;
 }

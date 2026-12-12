@@ -79,7 +79,6 @@ const POOL: HappyAgentCloudPool = {
 function section(overrides: Partial<HappyAgentCloudSection> = {}): HappyAgentCloudSection {
     return {
         id: "codex",
-        vendor: "codex",
         name: "Codex",
         tile: { mark: "openai", tone: "green" },
         pool: POOL,

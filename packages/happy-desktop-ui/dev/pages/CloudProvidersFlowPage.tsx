@@ -395,12 +395,6 @@ function AiProvidersSpecimen(props: {
             meta: `${fixture.scope === "team" ? "Team" : "Personal"} · ${String(tokens)} ${tokens === 1 ? "token" : "tokens"}`,
             now: NOW,
             zone: ZONE,
-            ...(fixture.named
-                ? {
-                      menu: [{ kind: "item", id: "rename", label: "Rename group", icon: "edit" }],
-                      onMenuSelect: () => detailSet({ id, action: { kind: "name" } }),
-                  }
-                : {}),
             onAccountAdd: () =>
                 detailSet({ id, add: { flow: flowsOf(fixture)[0]!, phase: "idle" } }),
             sections: [sectionOf(fixture)],
@@ -410,7 +404,6 @@ function AiProvidersSpecimen(props: {
         const id = fixture.row.id;
         return {
             id,
-            vendor: id,
             name: fixture.row.name,
             tile: fixture.row.tile,
             pool: null,
@@ -532,7 +525,6 @@ function AiProvidersSpecimen(props: {
                                   onCredentialSecretSave: () => actionSet(undefined),
                                   onCredentialConnectionSave: () => actionSet(undefined),
                                   onCredentialRemove: () => actionSet(undefined),
-                                  onNameSave: () => actionSet(undefined),
                               },
                           }
                         : {})}
@@ -671,15 +663,6 @@ export function CloudProvidersFlowPage() {
                             add: { flow: { kind: "apiKey", vendor: "openai" }, phase: "idle" },
                         }}
                     />
-                )}
-            </Screens>
-            <Screens
-                detail="A named provider someone created is renamed in a dialog"
-                label="Rename a provider"
-                step="10-rename-provider"
-            >
-                {() => (
-                    <AiProvidersSpecimen detail={{ id: "p-research", action: { kind: "name" } }} />
                 )}
             </Screens>
             <Screens
