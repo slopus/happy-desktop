@@ -434,6 +434,14 @@ export interface HappyCloudFileBlock {
     readonly type: "file";
     readonly attachment: string;
     readonly name: string;
+    /**
+     * What the upload answered of a picture, so the message draws it before the
+     * server holds the message. The server fills these in itself on send.
+     */
+    readonly kind?: "image";
+    readonly width?: number;
+    readonly height?: number;
+    readonly thumbhash?: string;
 }
 
 /**

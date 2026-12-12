@@ -175,6 +175,13 @@ export interface UserMessageFile {
     readonly name: string;
     readonly mimeType?: string;
     readonly size?: number;
+    /** A file the server decoded as a picture, with what drawing it needs. */
+    readonly image?: {
+        readonly url: string;
+        readonly width: number;
+        readonly height: number;
+        readonly thumbhash: string;
+    };
 }
 
 export interface UserMessageElement extends BaseChatElement {

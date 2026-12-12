@@ -59,6 +59,7 @@ it.each([
         connection: "live",
         endpoint: "http://fake.test",
         mediaUrl: () => "http://fake.test/media",
+        attachmentUrl: () => "http://fake.test/attachment",
         hasMore: false,
         messages: [{ message, runId: run.id }],
         runs: [run],
@@ -93,6 +94,7 @@ function historicalElements(content: MessageBlock[]) {
         endpoint: "http://fake.test",
         mediaUrl: (agentId, toolCallId, index) =>
             `http://fake.test/${agentId}/${toolCallId}/${String(index)}`,
+        attachmentUrl: () => "http://fake.test/attachment",
         hasMore: false,
         messages: [
             { message: fakeAgentMessage({ id: "message-history", content }), runId: run.id },
@@ -130,6 +132,7 @@ it("keeps a message that failed to display in its place, folded turn or not", ()
         connection: "live",
         endpoint: "http://fake.test",
         mediaUrl: () => "http://fake.test/media",
+        attachmentUrl: () => "http://fake.test/attachment",
         hasMore: false,
         messages: [
             { message: step("message-before", 1), runId: run.id },
