@@ -155,6 +155,16 @@
     --happy-shell-card-rim: rgb(0 0 0 / 0.08);
     --happy-shell-card-shadow:
         0 1px 2px var(--shadow-activity-card), 0 8px 24px var(--shadow-activity-card);
+    /* A Gen UI card standing in the reply: its face, rim and lift. A light
+       page reads the card by its rim and shadow; a dark one by a face a step
+       lighter than the page, since a shadow barely shows there. */
+    --gen-ui-card: var(--surface);
+    --gen-ui-card-rim: rgb(0 0 0 / 0.1);
+    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
+    /* On the card: its hairlines, and the well under neutral pills, notices
+       and bar tracks, a step off the face either way. */
+    --gen-ui-card-divider: var(--divider);
+    --gen-ui-card-well: #f0f0f2;
     --groupped-chevron: #49454f;
     --groupped-section-title: #49454f;
     --header-background: #ffffff;
@@ -560,6 +570,11 @@
         --happy-shell-card-side: #1d1d1d;
         --happy-shell-card-rim: rgb(255 255 255 / 0.07);
         --happy-shell-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
+        --gen-ui-card: #2a2a2a;
+        --gen-ui-card-rim: rgb(255 255 255 / 0.08);
+        --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.2);
+        --gen-ui-card-divider: rgb(255 255 255 / 0.08);
+        --gen-ui-card-well: rgb(255 255 255 / 0.08);
         --groupped-chevron: #cac4d0;
         --groupped-section-title: #cac4d0;
         --header-background: #212121;
@@ -827,6 +842,11 @@
     --happy-shell-card-side: #1d1d1d;
     --happy-shell-card-rim: rgb(255 255 255 / 0.07);
     --happy-shell-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
+    --gen-ui-card: #2a2a2a;
+    --gen-ui-card-rim: rgb(255 255 255 / 0.08);
+    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.2);
+    --gen-ui-card-divider: rgb(255 255 255 / 0.08);
+    --gen-ui-card-well: rgb(255 255 255 / 0.08);
     --groupped-chevron: #cac4d0;
     --groupped-section-title: #cac4d0;
     --header-background: #212121;
@@ -1059,6 +1079,10 @@
     --groupped-background: #0b0b0b;
     --happy-shell-ground: #050505;
     --happy-shell-card-side: #0f0f0f;
+    --gen-ui-card: #1c1c1c;
+    --gen-ui-card-rim: rgb(255 255 255 / 0.07);
+    --gen-ui-card-divider: rgb(255 255 255 / 0.07);
+    --gen-ui-card-well: rgb(255 255 255 / 0.07);
     --groupped-chevron: #8f8f8f;
     --groupped-section-title: #8f8f8f;
     --header-background: #121212;

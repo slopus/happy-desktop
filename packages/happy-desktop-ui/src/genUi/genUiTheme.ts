@@ -50,9 +50,14 @@ export const genUiMarkerTones: Readonly<Record<GenUiMarkerStatus, GenUiTone>> = 
     pending: markerTone(theme.markers.pending),
 };
 
+/* Neutral and muted fills are opaque greys meant for the page. On a card,
+   whose face is its own grey in the dark, they take the card's well instead. */
+const wellTones: readonly GenUiTone[] = ["neutral", "muted"];
+
 /** The background of a pill or notice in a tone. */
 export function genUiFill(tone: GenUiTone): string {
-    return pair(swatches[tone].fill);
+    const fill = pair(swatches[tone].fill);
+    return wellTones.includes(tone) ? `var(--gen-ui-well, ${fill})` : fill;
 }
 
 /** How many colours the shared chart palette has; colour N wraps past the end. */
@@ -70,6 +75,6 @@ export function genUiPlotPaint(color: GenUiPlotColor): string {
     return swatch ? pair(swatch) : pair(theme.chart.muted);
 }
 
-/** Grid lines and tick labels of a plot. */
-export const genUiChartGrid = pair(theme.chart.grid);
+/** Grid lines and tick labels of a plot. On a card, grid lines are its hairlines. */
+export const genUiChartGrid = `var(--gen-ui-grid, ${pair(theme.chart.grid)})`;
 export const genUiChartAxis = pair(theme.chart.axisLabel);

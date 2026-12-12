@@ -200,8 +200,17 @@
        The top gives back the 3px a 15/20 title's caps sit into their line. */
     padding: calc(var(--happy-chat-frame-outset) - 4px) calc(var(--happy-chat-frame-outset) - 1px)
         calc(var(--happy-chat-frame-outset) - 1px);
-    border: 1px solid var(--divider);
+    border: 1px solid var(--gen-ui-card-rim);
     border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+    /* What is drawn on the card steps off its face, not the page's: cut-outs
+       take the face, and hairlines, tracks and neutral fills a step from it. */
+    --surface: var(--gen-ui-card);
+    --surface-highest: var(--gen-ui-card-well);
+    --divider: var(--gen-ui-card-divider);
+    --gen-ui-well: var(--gen-ui-card-well);
+    --gen-ui-grid: var(--gen-ui-card-divider);
 }
 
 /* A card inside a card keeps its content but not its frame. */
@@ -210,6 +219,8 @@
     padding: 0;
     border: 0;
     border-radius: 0;
+    background: none;
+    box-shadow: none;
 }
 
 .gen-ui-box[data-role="header"] > .gen-ui-pill {
