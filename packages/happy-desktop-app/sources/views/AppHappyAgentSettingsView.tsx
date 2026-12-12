@@ -1225,8 +1225,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             : undefined;
     const sessionClock = host?.session?.clock;
     const mobileSetup = happyIntegrationStore.mobileSetup;
-    // Linking a phone opens a dialog over Mobile Access: the download code
-    // beside the pairing code.
+    // Linking a phone opens a dialog over Mobile Access: one code that gets
+    // the app and pairs it.
     const mobileLink =
         section === "mobile-access" && happyIntegration.setup && mobileSetup && sessionClock
             ? {
@@ -1482,8 +1482,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         pairingDirectOnly={directOnly}
                         onPairingOptionsOpen={() => {
                             if (!happyAgentOnline() || directOff) return;
-                            // The local desktop shows the download code beside the
-                            // pairing code, unless it is already linked through the
+                            // The local desktop shows the code that gets the app and
+                            // pairs it, unless it is already linked through the
                             // Happy server.
                             if (mobileSetup && !relayLinked) mobileSetup.start();
                             else mobileConnectorOwned?.pairingOpen();

@@ -10,7 +10,7 @@ import {
 } from "./happyMobileOnboardingStore.js";
 
 /**
- * The guided phone setup: the store code beside the direct pairing code.
+ * The guided phone setup: one code that gets the app and pairs it directly.
  * The phone reaches this computer through Happy Agent alone, so nothing is
  * installed on the computer for it. The Happy Agent's integration is read only
  * to learn whether this computer is already linked through the Happy server;

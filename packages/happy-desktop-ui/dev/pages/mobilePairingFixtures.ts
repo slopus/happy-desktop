@@ -8,9 +8,9 @@ import type {
 /** The fixed reference time every fixture is drawn against, so countdowns never move. */
 export const now = 1_755_400_000_000;
 
-/** A direct code with the real payload's shape and length. Opaque: never read. */
+/** A direct pairing link with the real payload's shape and length. Opaque: never read. */
 export const directCode =
-    "happy://direct?eyJ2IjoxLCJhIjoidGNBQVFJREJBVUdCd2dKQ2dzTURRNFBFQkVTRXhRVkZoY1lHUm9iSEIwZUh5QWhJaU1rSlNZbktDa3FLeXd0TGk4d01USXpORFUyTnpnNU9qczhQVDRfIiwicCI6MjQ3ODEsInQiOiJBZDNrOVFtMlhmWnA3THdSdDBiWWMxVmhOOHNHdUo0ZUtvUDZhSXlUekUwIiwibiI6IkFkYSdzIE1hY0Jvb2sgUHJvIiwiZSI6MTc1NTQwMDI3MjAwMH0";
+    "https://link.happy.page/#1/direct?eyJ2IjoxLCJhIjoidGNBQVFJREJBVUdCd2dKQ2dzTURRNFBFQkVTRXhRVkZoY1lHUm9iSEIwZUh5QWhJaU1rSlNZbktDa3FLeXd0TGk4d01USXpORFUyTnpnNU9qczhQVDRfIiwicCI6MjQ3ODEsInQiOiJBZDNrOVFtMlhmWnA3THdSdDBiWWMxVmhOOHNHdUo0ZUtvUDZhSXlUekUwIiwibiI6IkFkYSdzIE1hY0Jvb2sgUHJvIiwiZSI6MTc1NTQwMDI3MjAwMH0";
 
 const pairingBase: MobileDirectPairing = {
     id: "pairing_blueprint",

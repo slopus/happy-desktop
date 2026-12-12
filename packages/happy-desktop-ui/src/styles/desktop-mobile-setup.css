@@ -15,13 +15,13 @@
 }
 
 /*
- * Both codes side by side on the backdrop (MobileLinkCodes) at 240px while
- * the window is tall enough, shrinking with a short window but never under
- * 152px: the page's title, step bar and footer, and the codes' own words,
- * take 520px of the window.
+ * The one code on the backdrop (MobileLinkCodes) at 240px while the window is
+ * tall enough, shrinking with a short window but never under 152px: the
+ * page's title, step bar and footer, and the code's own words, take 540px of
+ * the window.
  */
 .happy-desktop-mobile-setup--codes .happy-mobile-link-codes {
-    --happy-mobile-link-code: clamp(152px, 100cqh - 520px, 240px);
+    --happy-mobile-link-code: clamp(152px, 100cqh - 540px, 240px);
 }
 
 /*

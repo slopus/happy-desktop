@@ -11,13 +11,13 @@ import type { SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 
 export type DesktopMobileSetupStep =
-    /** The download code beside the direct pairing code; its own panel shows how far it got. */
+    /** The one code that gets the app and pairs it; its own panel shows how far it got. */
     | { readonly kind: "link" }
     | { readonly kind: "connected"; readonly online: boolean; readonly message?: string };
 
 /** The direct pairing code on a setup page, and whether its emoji step leads. */
 export interface DesktopMobilePairingOptions {
-    /** MobilePairingOptions: `dialog` beside the download code, `setup` alone. */
+    /** MobilePairingOptions: `dialog` under MobileLinkCodes' heading, `setup` alone. */
     readonly view: ReactNode;
     /** A phone has connected directly (`mobileDirectPairingEngaged`). */
     readonly verifying: boolean;
@@ -61,7 +61,7 @@ export interface DesktopMobileSetupProps {
 }
 
 const ENCRYPTION_DOCS_URL = "https://happy.engineering/docs/security/";
-/** What drifts beside the download code: a phone, its privacy, and its company. */
+/** What drifts beside the code: a phone, its privacy, and its company. */
 const DOWNLOAD_DRIFT = [
     "alien-monster",
     "monkey-hear-no-evil",
@@ -141,9 +141,9 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     } as const;
     const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
 
-    // One screen gets the app and links it: both codes side by side, straight
-    // on the backdrop, with the same scenes drifting round them. Pairing
-    // replaces only what stands in the pairing code's place.
+    // One screen gets the app and links it: one code, straight on the
+    // backdrop, with the same scenes drifting round it. Pairing replaces only
+    // what stands in the code's place.
     if (step.kind === "link") {
         const { completed } = props.pairingOptions;
         return {
@@ -153,7 +153,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 : { secondary: skip }),
             children: (
                 <MobileLinkCodes
-                    pairing={props.pairingOptions.view}
+                    code={props.pairingOptions.view}
                     {...(completed
                         ? {
                               result: (
