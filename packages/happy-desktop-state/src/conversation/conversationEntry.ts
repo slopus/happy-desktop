@@ -1189,11 +1189,7 @@ export interface ConversationServiceMessageEntry {
     readonly id: string;
     readonly sequence: string;
     readonly occurredAt: number;
-    readonly subject?: {
-        readonly userId: string;
-        readonly name: string;
-        readonly imageUrl?: string;
-    };
+    readonly subject?: { readonly userId: string; readonly name: string };
     readonly text: string;
     readonly actions?: readonly ConversationMessageAction[];
 }

@@ -1305,7 +1305,7 @@ export function HappyMessagingBlueprintPage() {
                 <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="What the server posts itself is one centered, italic, faded line between the bubbles, 36px tall, never part of a run. Joined and left lead with the person's face and live name; a line about nobody, a type this client does not know, and a person it no longer knows read as the server's text. Only admins get Delete on right-click."
+                detail="What the server posts itself is one centered, italic, faded line between the bubbles, 36px tall, never part of a run. Joined and left lead with the person's live name, which opens their card as a mention does; a line about nobody, a type this client does not know, and a person it no longer knows read as the server's text. Only admins get Delete on right-click."
                 label="Service messages"
                 number="05i"
                 screen="service-messages"

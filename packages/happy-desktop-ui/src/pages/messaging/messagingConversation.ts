@@ -137,18 +137,12 @@ type ChannelTranscript = Pick<
 function serviceLine(
     service: HappyMessagingService,
     people: HappyMessagingChannelSnapshot["people"],
-):
-    | { readonly subject: { userId: string; name: string; imageUrl?: string }; text: string }
-    | undefined {
+): { readonly subject: { userId: string; name: string }; text: string } | undefined {
     if (service.type === "unknown") return undefined;
     const person = people.get(service.userId);
     if (person === undefined) return undefined;
     return {
-        subject: {
-            userId: person.id,
-            name: person.name,
-            ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
-        },
+        subject: { userId: person.id, name: person.name },
         text: service.type === "member.joined" ? "joined the server" : "left the server",
     };
 }

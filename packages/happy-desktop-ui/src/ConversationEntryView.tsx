@@ -709,12 +709,29 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         );
     if (entry.kind === "serviceMessage") {
         const actions = props.onMessageAction ? entry.actions : undefined;
+        const subject = entry.subject;
+        const view = subject && props.references?.view({ kind: "user", id: subject.userId });
         return (
             <>
                 <ServiceMessageLine
                     className={props.className}
                     data-testid={props["data-testid"]}
-                    {...(entry.subject ? { subject: entry.subject } : {})}
+                    {...(subject
+                        ? {
+                              subject: {
+                                  href: `happy://users/${subject.userId}`,
+                                  person:
+                                      view?.type === "person"
+                                          ? view
+                                          : {
+                                                type: "person" as const,
+                                                label: `@${subject.name}`,
+                                                name: subject.name,
+                                                self: subject.userId === props.viewerId,
+                                            },
+                              },
+                          }
+                        : {})}
                     style={props.style}
                     text={entry.text}
                     {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}

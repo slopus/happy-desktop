@@ -24,6 +24,8 @@ const CARD_ROOM = 96;
  */
 export function MessageMention(props: {
     children?: ReactNode;
+    /** Draws the tag its surface's own way, such as plain in a service line. */
+    className?: string;
     href: string;
     person: Extract<MessageReferenceView, { type: "person" }>;
 }) {
@@ -55,7 +57,7 @@ export function MessageMention(props: {
     const person = props.person;
     return (
         <a
-            className="happy-message__person"
+            className={["happy-message__person", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="message-person"
             data-self={person.self ? "" : undefined}
             href={props.href}

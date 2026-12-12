@@ -1,12 +1,13 @@
 import type { CSSProperties, MouseEventHandler } from "react";
-import { Avatar } from "./Avatar";
+import { MessageMention } from "./MessageMention";
+import type { MessageReferenceView } from "./messageReferences";
 
-/** The person a service line is about, who leads it by name and face. */
+/** The person a service line is about, who leads it by name. */
 export interface ServiceMessageLineSubject {
-    /** Picks their placeholder face when they have no picture. */
-    readonly userId: string;
-    readonly name: string;
-    readonly imageUrl?: string;
+    /** Their `happy://users/…` link, as a mention of them is written. */
+    readonly href: string;
+    /** How they read now, as a mention of them does. */
+    readonly person: Extract<MessageReferenceView, { type: "person" }>;
 }
 
 export interface ServiceMessageLineProps {
@@ -27,13 +28,14 @@ export interface ServiceMessageLineProps {
  * ServiceMessageLine — something the server says in a conversation rather
  * than anyone writing it, such as someone joining: one centered, italic,
  * faded line with no bubble and no author column, standing apart from the
- * messages around it. A line about a person leads with their small face and
- * their name. It is always one 20px line in a 36px row, ending in an ellipsis
- * when it is too long, so it never changes the height a transcript gave it.
+ * messages around it. A line about a person leads with their name, which
+ * opens the same card a mention of them does. It is always one 20px line in
+ * a 36px row, ending in an ellipsis when it is too long, so it never changes
+ * the height a transcript gave it.
  */
 export function ServiceMessageLine(props: ServiceMessageLineProps) {
     const subject = props.subject;
-    const sentence = subject ? `${subject.name} ${props.text}` : props.text;
+    const sentence = subject ? `${subject.person.name} ${props.text}` : props.text;
     return (
         <div
             aria-label={props.time ? `${sentence} ${props.time}` : sentence}
@@ -45,24 +47,19 @@ export function ServiceMessageLine(props: ServiceMessageLineProps) {
             style={props.style}
             title={sentence}
         >
-            {subject ? (
-                <Avatar
-                    aria-hidden="true"
-                    className="happy-service-message__face"
-                    data-happy-desktop-ui="service-message-face"
-                    initials={subject.name.slice(0, 1).toUpperCase()}
-                    placeholderSeed={subject.userId}
-                    size="xs"
-                    {...(subject.imageUrl === undefined ? {} : { imageUrl: subject.imageUrl })}
-                />
-            ) : null}
             <span
                 className="happy-service-message__text"
                 data-happy-desktop-ui="service-message-text"
             >
                 {subject ? (
                     <>
-                        <span className="happy-service-message__name">{subject.name}</span>{" "}
+                        <MessageMention
+                            className="happy-service-message__name"
+                            href={subject.href}
+                            person={subject.person}
+                        >
+                            {subject.person.name}
+                        </MessageMention>{" "}
                     </>
                 ) : null}
                 {props.text}

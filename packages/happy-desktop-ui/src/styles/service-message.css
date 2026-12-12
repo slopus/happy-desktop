@@ -1,10 +1,10 @@
 /*
  * ServiceMessageLine: a centered line the server posts into a conversation.
  * One 20px line with 8px above and below — 36px, whatever it says — so it
- * never resizes the row the transcript measured for it. The subject's 20px
- * face sits on that line, 6px before their name; the name keeps the text's
- * italic and size and only lifts to the primary colour, so the line has one
- * baseline and one measure. The time is out of flow at the trailing edge and
+ * never resizes the row the transcript measured for it. The subject's name
+ * keeps the text's italic and size and only lifts to the primary colour, with
+ * no tag tint, so the line has one baseline and one measure; it is the same
+ * mention link a message names them with, and opens the same card. The time is out of flow at the trailing edge and
  * only shows on hover, so revealing it moves nothing.
  */
 .happy-service-message {
@@ -14,16 +14,11 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    gap: 6px;
     width: 100%;
     min-width: 0;
     height: 36px;
     padding: 8px 72px;
     font-family: var(--happy-font-ui);
-}
-
-.happy-service-message__face {
-    flex: none;
 }
 
 .happy-service-message__text {
@@ -43,8 +38,17 @@
     white-space: nowrap;
 }
 
-.happy-service-message__name {
+.happy-service-message .happy-service-message__name {
     color: var(--text);
+    background: none;
+    box-shadow: none;
+    cursor: pointer;
+    overflow-wrap: normal;
+}
+
+.happy-service-message .happy-service-message__name:hover,
+.happy-service-message .happy-service-message__name:focus-visible {
+    text-decoration: underline;
 }
 
 .happy-service-message__time {
