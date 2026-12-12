@@ -1697,6 +1697,11 @@ export { FileChangeDiff, type FileChangeDiffProps } from "./FileChangeDiff";
 export { ConversationSummaryRow, type ConversationSummaryRowProps } from "./ConversationSummaryRow";
 export { InvalidMessageLine, type InvalidMessageLineProps } from "./InvalidMessageLine";
 export {
+    ServiceMessageLine,
+    type ServiceMessageLineProps,
+    type ServiceMessageLineSubject,
+} from "./ServiceMessageLine";
+export {
     DataDisclosure,
     type DataDisclosureGroup,
     type DataDisclosureProps,

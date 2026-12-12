@@ -272,6 +272,7 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
                 channelId: channel.id,
                 seq: index + 1,
                 authorUserId,
+                service: null,
                 text,
                 mentions: [],
                 status: "active",

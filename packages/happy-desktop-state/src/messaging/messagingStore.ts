@@ -758,6 +758,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             let seq = 0;
             for (const message of messages)
                 if (
+                    message.service === null &&
                     message.authorUserId !== viewerId &&
                     (notify === "all" || message.mentions.includes(viewerId))
                 )

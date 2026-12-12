@@ -9,6 +9,7 @@ import type {
     HappyMessagingNotifyLevel,
     HappyMessagingReadState,
     HappyMessagingRole,
+    HappyMessagingService,
 } from "./messagingTypes.js";
 
 /**
@@ -230,6 +231,16 @@ export function messagingFileRead(
     return undefined;
 }
 
+/** A message's `service`, for one the server marks `kind: "service"`. */
+function serviceRead(value: unknown): HappyMessagingService {
+    const service = messagingRecordOf(value);
+    const serverType = typeof service?.type === "string" ? service.type : "";
+    const userId = typeof service?.userId === "string" ? service.userId : null;
+    if ((serverType === "member.joined" || serverType === "member.left") && userId !== null)
+        return { type: serverType, userId };
+    return { type: "unknown", serverType, userId };
+}
+
 export function messagingMessageRead(value: unknown): HappyMessagingMessage | undefined {
     const message = messagingRecordOf(value);
     if (
@@ -248,6 +259,8 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
         channelId: message.channelId as HappyMessagingChannelId,
         seq: message.seq,
         authorUserId: message.authorUserId,
+        // A server older than service messages sends no `kind`; all of its are written.
+        service: message.kind === "service" ? serviceRead(message.service) : null,
         text: deleted || typeof message.text !== "string" ? "" : message.text,
         mentions: stringsOf(message.mentions),
         attachments: deleted

@@ -39,6 +39,7 @@ import {
 import { AgentToolSection } from "./AgentToolSection";
 import { AnsweredQuestionLine } from "./AnsweredQuestionLine";
 import { InvalidMessageLine } from "./InvalidMessageLine";
+import { ServiceMessageLine } from "./ServiceMessageLine";
 import type { ConversationMediaRun } from "./conversationMediaRuns";
 import type { ConversationToolSection } from "./conversationToolSections";
 import type { MessageInlineLayouts } from "./conversationInlineLayouts";
@@ -706,6 +707,47 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 />
             </div>
         );
+    if (entry.kind === "serviceMessage") {
+        const actions = props.onMessageAction ? entry.actions : undefined;
+        return (
+            <>
+                <ServiceMessageLine
+                    className={props.className}
+                    data-testid={props["data-testid"]}
+                    {...(entry.subject ? { subject: entry.subject } : {})}
+                    style={props.style}
+                    text={entry.text}
+                    {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}
+                    {...(actions?.length
+                        ? {
+                              onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+                                  if (event.defaultPrevented) return;
+                                  event.preventDefault();
+                                  const bounds = event.currentTarget.getBoundingClientRect();
+                                  setMenu({
+                                      x: event.clientX || bounds.left,
+                                      y: event.clientY || bounds.top,
+                                  });
+                              },
+                          }
+                        : {})}
+                />
+                {menu && actions?.length ? (
+                    <ContextMenu
+                        x={menu.x}
+                        y={menu.y}
+                        items={actions.map((action) => MESSAGE_ACTIONS[action])}
+                        onClose={() => setMenu(undefined)}
+                        onSelect={(id) => {
+                            setMenu(undefined);
+                            const action = actions.find((candidate) => candidate === id);
+                            if (action) props.onMessageAction?.(entry.id, action);
+                        }}
+                    />
+                ) : null}
+            </>
+        );
+    }
     if (entry.kind === "invalidMessage") {
         const report = props.onInvalidMessageReport;
         return (

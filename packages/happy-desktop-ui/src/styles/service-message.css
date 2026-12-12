@@ -1,0 +1,66 @@
+/*
+ * ServiceMessageLine: a centered line the server posts into a conversation.
+ * One 20px line with 8px above and below — 36px, whatever it says — so it
+ * never resizes the row the transcript measured for it. The subject's 20px
+ * face sits on that line, 6px before their name; the name keeps the text's
+ * italic and size and only lifts to the primary colour, so the line has one
+ * baseline and one measure. The time is out of flow at the trailing edge and
+ * only shows on hover, so revealing it moves nothing.
+ */
+.happy-service-message {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 8px 72px;
+    font-family: var(--happy-font-ui);
+}
+
+.happy-service-message__face {
+    flex: none;
+}
+
+.happy-service-message__text {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 13px;
+    font-style: italic;
+    font-weight: 400;
+    /* Figtree ships no italic; the transcript turns synthesis off for its
+       own text, so this line asks for the slanted style back. */
+    font-synthesis: style;
+    /* The slant leans past the last glyph's advance; keep it out of the clip. */
+    padding-right: 2px;
+    line-height: 20px;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-service-message__name {
+    color: var(--text);
+}
+
+.happy-service-message__time {
+    position: absolute;
+    top: 10px;
+    right: 20px;
+    height: 16px;
+    font-family: var(--happy-font-ui);
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 120ms ease;
+}
+
+.happy-service-message:hover .happy-service-message__time {
+    opacity: 1;
+}

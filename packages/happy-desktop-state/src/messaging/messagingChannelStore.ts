@@ -1402,6 +1402,7 @@ export function happyMessagingChannelStoreCreate(
             if (
                 message === undefined ||
                 message.status === "deleted" ||
+                message.service !== null ||
                 message.authorUserId !== snapshot.viewerId
             )
                 return;
@@ -1459,6 +1460,7 @@ export function happyMessagingChannelStoreCreate(
                 (entry) =>
                     entry.seq >= message.seq &&
                     entry.status === "active" &&
+                    entry.service === null &&
                     entry.authorUserId !== viewerId,
             );
             readTake({

@@ -514,6 +514,8 @@ const DELEGATION_HEIGHT = 44;
 const SUMMARY_HEIGHT = 36;
 /** `InvalidMessageLine`: its 28px line and 4px above and below. */
 const INVALID_MESSAGE_HEIGHT = 36;
+/** `ServiceMessageLine`: its one 20px line and 8px above and below. */
+const SERVICE_MESSAGE_HEIGHT = 36;
 const SUMMARY_DETAIL_HEIGHT = 22;
 const SUMMARY_DETAILS_PADDING = 6;
 /** `.happy-day-divider` — 20px padding around a 20px label that never wraps. */
@@ -2047,6 +2049,7 @@ export function conversationRowHeight(
                     : 0),
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
+    if (entry.kind === "serviceMessage") return SERVICE_MESSAGE_HEIGHT;
     if (entry.kind === "unreadDivider")
         return context.people === undefined || context.people === "agent"
             ? UNREAD_DIVIDER_HEIGHT

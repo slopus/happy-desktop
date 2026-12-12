@@ -1177,6 +1177,28 @@ export interface ConversationInvalidMessageEntry {
 }
 
 /**
+ * A message the server posted about the conversation itself, such as someone
+ * joining it: one quiet line in its place among the messages, never grouped
+ * with them, with no author of its own. When it is about a person, `subject`
+ * names them and leads the line, and `text` is what it says about them;
+ * otherwise `text` is the whole sentence.
+ */
+export interface ConversationServiceMessageEntry {
+    readonly kind: "serviceMessage";
+    /** The message's own ID, which its actions name. */
+    readonly id: string;
+    readonly sequence: string;
+    readonly occurredAt: number;
+    readonly subject?: {
+        readonly userId: string;
+        readonly name: string;
+        readonly imageUrl?: string;
+    };
+    readonly text: string;
+    readonly actions?: readonly ConversationMessageAction[];
+}
+
+/**
  * Everything a desktop conversation can contain, as one closed union. Every
  * session projects its transcript into these render-ready entries.
  */
@@ -1189,6 +1211,7 @@ export type ConversationEntry = (
     | ConversationTurnStatusEntry
     | ConversationSummaryEntry
     | ConversationInvalidMessageEntry
+    | ConversationServiceMessageEntry
     | { readonly kind: "unreadDivider"; readonly id: string; readonly sequence: string }
 ) & {
     /** Stable turn identity used to find the summary if this row folds away. */
@@ -1230,6 +1253,7 @@ export function entryTrace(entry: ConversationEntry): AgentTurnTraceSummary | un
     if (
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
+        entry.kind === "serviceMessage" ||
         entry.kind === "unreadDivider"
     )
         return undefined;
@@ -1250,6 +1274,7 @@ export function entryTraceWith(
     if (
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
+        entry.kind === "serviceMessage" ||
         entry.kind === "unreadDivider"
     )
         return entry;

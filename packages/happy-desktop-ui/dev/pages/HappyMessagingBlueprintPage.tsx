@@ -8,6 +8,7 @@ import {
     type HappyMessagingMessage,
     type HappyMessagingMessageId,
     type HappyMessagingPerson,
+    type HappyMessagingService,
     type ConversationEntry,
 } from "happy-desktop-state";
 import { AppShell } from "../../src/AppShell";
@@ -73,6 +74,7 @@ const channel = {
 
 type FixtureMessage = {
     readonly authorUserId: string;
+    readonly service?: HappyMessagingService;
     readonly text: string;
     readonly mentions?: readonly string[];
     readonly attachments?: readonly HappyMessagingFile[];
@@ -88,6 +90,7 @@ function messagesOf(list: readonly FixtureMessage[]): HappyMessagingChannelSnaps
             channelId: channel.id,
             seq: index + 1,
             authorUserId: message.authorUserId,
+            service: message.service ?? null,
             text: message.deleted ? "" : message.text,
             mentions: [...(message.mentions ?? [])],
             status: message.deleted ? "deleted" : "active",
@@ -229,6 +232,48 @@ const inkMessages = messagesOf(
         { authorUserId: "u-ada", ...message },
     ]),
 );
+
+/* What the server posts itself among the bubbles: someone joining and leaving,
+   in this client's words with their live name; a line about nobody; a type
+   this client does not know; and someone it no longer knows, which both read
+   as the server's text. */
+const serviceMessages = messagesOf([
+    {
+        authorUserId: "u-noor",
+        service: { type: "member.joined", userId: "u-noor" },
+        text: "Noor Haddad joined the server.",
+    },
+    { authorUserId: "u-noor", text: "Hi all! Happy to be here." },
+    { authorUserId: "u-ada", text: "Welcome, Noor!" },
+    {
+        authorUserId: "u-sam",
+        service: { type: "member.joined", userId: "u-sam" },
+        text: "Sam Okafor joined the server.",
+    },
+    {
+        authorUserId: "system",
+        service: { type: "unknown", serverType: "server.renamed", userId: null },
+        text: "The server is now called Happy Design.",
+    },
+    { authorUserId: "u-jamie", text: "New name, nice." },
+    { authorUserId: "u-jamie", text: "Same channels though?" },
+    {
+        authorUserId: "u-remy",
+        service: { type: "member.left", userId: "u-remy" },
+        text: "Remy Chen left the server.",
+    },
+    {
+        authorUserId: "u-remy",
+        service: { type: "unknown", serverType: "channel.pinned", userId: "u-remy" },
+        text: "Remy Chen pinned a message.",
+    },
+    {
+        authorUserId: "u-gone",
+        service: { type: "member.joined", userId: "u-gone" },
+        text: "Lee Moreau joined the server.",
+    },
+    { authorUserId: "u-ada", text: "Same channels." },
+]);
 
 /* Seven people whose IDs hash to the seven name colours, in the palette's order. */
 const paletteMessages = messagesOf(
@@ -1258,6 +1303,15 @@ export function HappyMessagingBlueprintPage() {
                 window={windowSize}
             >
                 <Channel channel={{ ...read, messages: rhythmMessages, unreadFromSeq: 27 }} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="What the server posts itself is one centered, italic, faded line between the bubbles, 36px tall, never part of a run. Joined and left lead with the person's face and live name; a line about nobody, a type this client does not know, and a person it no longer knows read as the server's text. Only admins get Delete on right-click."
+                label="Service messages"
+                number="05i"
+                screen="service-messages"
+                window={windowSize}
+            >
+                <Channel channel={{ ...read, messages: serviceMessages }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A wrapped bubble is as wide as its widest line, and the time never moves a word: it stands after the last line where it fits and under it where it does not."

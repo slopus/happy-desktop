@@ -5,6 +5,7 @@ import {
     type ConversationMessageAction,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
+    type HappyMessagingService,
 } from "happy-desktop-state";
 import type { MessageReferences } from "../../messageReferences";
 import type { HappyMessagingMediaSource } from "./HappyMessagingAttachments";
@@ -15,6 +16,8 @@ const OWN_ACTIONS = [
     "edit",
     "delete",
 ] as const satisfies readonly ConversationMessageAction[];
+/* Nobody writes a service message, so nobody edits one; a channel's admins may remove it. */
+const SERVICE_ADMIN_ACTIONS = ["delete"] as const satisfies readonly ConversationMessageAction[];
 
 /**
  * What the links in a channel's messages read as: its people as their tags,
@@ -122,7 +125,33 @@ function attachmentOf(
 type ChannelTranscript = Pick<
     HappyMessagingChannelSnapshot,
     "channelId" | "messages" | "sending" | "viewerId" | "people" | "unreadFromSeq"
->;
+> &
+    Partial<Pick<HappyMessagingChannelSnapshot, "membership">>;
+
+/**
+ * What a service message says about the person it names, in this client's
+ * own words and with their live name; `undefined` for one this client has no
+ * words of its own for, or whose person it no longer knows, which reads as
+ * the server's text.
+ */
+function serviceLine(
+    service: HappyMessagingService,
+    people: HappyMessagingChannelSnapshot["people"],
+):
+    | { readonly subject: { userId: string; name: string; imageUrl?: string }; text: string }
+    | undefined {
+    if (service.type === "unknown") return undefined;
+    const person = people.get(service.userId);
+    if (person === undefined) return undefined;
+    return {
+        subject: {
+            userId: person.id,
+            name: person.name,
+            ...(person.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
+        },
+        text: service.type === "member.joined" ? "joined the server" : "left the server",
+    };
+}
 
 const DAY_MS = 24 * 60 * 60_000;
 const weekdayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long" });
@@ -193,8 +222,24 @@ export function messagingConversationEntries(
         };
     };
     let divided = false;
+    const admin = snapshot.membership?.role === "admin";
     for (const message of snapshot.messages) {
         const deleted = message.status === "deleted";
+        if (message.service !== null) {
+            // A removed service message leaves nothing behind: nobody wrote it.
+            if (deleted) continue;
+            dayDivide(message.createdAt, String(message.seq));
+            const line = serviceLine(message.service, snapshot.people);
+            entries.push({
+                kind: "serviceMessage",
+                id: message.id,
+                sequence: String(message.seq),
+                occurredAt: message.createdAt,
+                ...(line ?? { text: message.text }),
+                ...(admin ? { actions: SERVICE_ADMIN_ACTIONS } : {}),
+            });
+            continue;
+        }
         const own = message.authorUserId === snapshot.viewerId;
         dayDivide(message.createdAt, String(message.seq));
         if (

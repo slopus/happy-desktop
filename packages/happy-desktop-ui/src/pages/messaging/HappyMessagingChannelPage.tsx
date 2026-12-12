@@ -111,7 +111,9 @@ export interface HappyMessagingChannelPageProps {
  * agent's answer would take, so none is held. Scrolling to the top reads the
  * history before it. Any message can be marked unread from; the reader's own
  * can be edited, in the composer, or deleted. `@` in the composer names the
- * people in it.
+ * people in it. What the server posts itself, such as someone joining, is a
+ * quiet centered line between the bubbles, which only the channel's admins
+ * may remove.
  *
  * It never stands in for the channel with a loader or an error: what is held
  * is shown, a message posted appears at once and is marked as sending until
@@ -132,16 +134,16 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             ? props.linkPreviewImageSource(openedLink.image.digest)
             : undefined;
     const viewerId = snapshot.viewerId;
-    const { channelId, messages, sending, people, unreadFromSeq } = snapshot;
+    const { channelId, messages, sending, people, unreadFromSeq, membership } = snapshot;
     const mediaSource = props.attachmentMediaSource;
     // Keep the virtualizer's semantic row inputs while a keystroke or upload only changes the dock.
     const history = useMemo(
         () =>
             messagingConversationEntries(
-                { channelId, messages, sending: [], people, viewerId, unreadFromSeq },
+                { channelId, messages, sending: [], people, viewerId, unreadFromSeq, membership },
                 mediaSource,
             ),
-        [channelId, messages, people, viewerId, unreadFromSeq, mediaSource],
+        [channelId, messages, people, viewerId, unreadFromSeq, membership, mediaSource],
     );
     const entries = useMemo(
         () =>
@@ -471,7 +473,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         title="Delete this message?"
                     >
                         <p className="happy-messaging-channel__confirm">
-                            {`Everyone in ${dm ? "this conversation" : `#${channel?.name ?? ""}`} will see that it was deleted. This can’t be undone.`}
+                            {messages.find((entry) => entry.id === deleting)?.service
+                                ? `It will be removed for everyone in ${dm ? "this conversation" : `#${channel?.name ?? ""}`}. This can’t be undone.`
+                                : `Everyone in ${dm ? "this conversation" : `#${channel?.name ?? ""}`} will see that it was deleted. This can’t be undone.`}
                         </p>
                     </Modal>
                 </ModalOverlay>

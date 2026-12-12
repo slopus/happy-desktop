@@ -148,12 +148,29 @@ export type HappyMessagingDraftAttachment = {
     | { readonly status: "failed"; readonly message: string }
 );
 
+/**
+ * What a service message says, as the server types it: the server posts these
+ * itself, such as when someone joins, and nobody writes them. A type this
+ * client does not know, or one about nobody in particular, is `unknown` with
+ * the server's own type, and reads as the message's text.
+ */
+export type HappyMessagingService =
+    | { readonly type: "member.joined"; readonly userId: string }
+    | { readonly type: "member.left"; readonly userId: string }
+    | { readonly type: "unknown"; readonly serverType: string; readonly userId: string | null };
+
 export interface HappyMessagingMessage {
     readonly id: HappyMessagingMessageId;
     readonly channelId: HappyMessagingChannelId;
     readonly seq: number;
+    /** For a service message, the person it is about, or `system` when it is about nobody. */
     readonly authorUserId: string;
-    /** Markdown; mentions are `happy://users/…` links. Empty once deleted. */
+    /** What the server posted it about; `null` for a message somebody wrote. */
+    readonly service: HappyMessagingService | null;
+    /**
+     * Markdown; mentions are `happy://users/…` links. Empty once deleted. A
+     * service message's is the plain sentence any client can show for it.
+     */
     readonly text: string;
     /** The people it names, by user ID, as its author picked them. */
     readonly mentions: readonly string[];

@@ -1,0 +1,81 @@
+import type { CSSProperties, MouseEventHandler } from "react";
+import { Avatar } from "./Avatar";
+
+/** The person a service line is about, who leads it by name and face. */
+export interface ServiceMessageLineSubject {
+    /** Picks their placeholder face when they have no picture. */
+    readonly userId: string;
+    readonly name: string;
+    readonly imageUrl?: string;
+}
+
+export interface ServiceMessageLineProps {
+    /** Who the line is about; absent, `text` is the whole sentence. */
+    subject?: ServiceMessageLineSubject;
+    /** What it says, after the subject's name when there is one. */
+    text: string;
+    /** When it was posted, as the reader reads times; shown on hover and in its label. */
+    time?: string;
+    /** Opens the line's actions, such as deleting it; absent, it has none. */
+    onContextMenu?: MouseEventHandler<HTMLDivElement>;
+    className?: string;
+    "data-testid"?: string;
+    style?: CSSProperties;
+}
+
+/**
+ * ServiceMessageLine — something the server says in a conversation rather
+ * than anyone writing it, such as someone joining: one centered, italic,
+ * faded line with no bubble and no author column, standing apart from the
+ * messages around it. A line about a person leads with their small face and
+ * their name. It is always one 20px line in a 36px row, ending in an ellipsis
+ * when it is too long, so it never changes the height a transcript gave it.
+ */
+export function ServiceMessageLine(props: ServiceMessageLineProps) {
+    const subject = props.subject;
+    const sentence = subject ? `${subject.name} ${props.text}` : props.text;
+    return (
+        <div
+            aria-label={props.time ? `${sentence} ${props.time}` : sentence}
+            className={["happy-service-message", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="service-message"
+            data-testid={props["data-testid"]}
+            onContextMenu={props.onContextMenu}
+            role="note"
+            style={props.style}
+            title={sentence}
+        >
+            {subject ? (
+                <Avatar
+                    aria-hidden="true"
+                    className="happy-service-message__face"
+                    data-happy-desktop-ui="service-message-face"
+                    initials={subject.name.slice(0, 1).toUpperCase()}
+                    placeholderSeed={subject.userId}
+                    size="xs"
+                    {...(subject.imageUrl === undefined ? {} : { imageUrl: subject.imageUrl })}
+                />
+            ) : null}
+            <span
+                className="happy-service-message__text"
+                data-happy-desktop-ui="service-message-text"
+            >
+                {subject ? (
+                    <>
+                        <span className="happy-service-message__name">{subject.name}</span>{" "}
+                    </>
+                ) : null}
+                {props.text}
+            </span>
+            {props.time ? (
+                <span
+                    aria-hidden="true"
+                    className="happy-service-message__time"
+                    data-happy-desktop-ui="service-message-time"
+                >
+                    {props.time}
+                </span>
+            ) : null}
+        </div>
+    );
+}
