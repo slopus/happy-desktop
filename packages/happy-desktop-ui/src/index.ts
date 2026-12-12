@@ -1660,10 +1660,8 @@ export {
 } from "./pages/settings/HappyAgentUsageSettings";
 export {
     HappyAgentTeamActivitySettings,
-    type HappyAgentTeamActivityDay,
     type HappyAgentTeamActivityMember,
     type HappyAgentTeamActivitySettingsProps,
-    type HappyAgentTeamActivityCounts,
     type HappyAgentTeamActivityMetric,
     type HappyAgentTeamActivityVendor,
 } from "./pages/settings/HappyAgentTeamActivitySettings";
