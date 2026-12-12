@@ -271,3 +271,18 @@
 .happy-composer-attachments__failed {
     color: var(--status-error);
 }
+
+/* A failed upload the reader can try again: the veil itself is the control,
+ * under the remove control as the veil is. */
+.happy-composer-attachments__retry {
+    padding: 0;
+    border: none;
+    cursor: pointer;
+    pointer-events: auto;
+    appearance: none;
+}
+
+.happy-composer-attachments__retry:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}

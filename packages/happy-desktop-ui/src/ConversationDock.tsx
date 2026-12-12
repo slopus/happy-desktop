@@ -72,8 +72,15 @@ export type ConversationDockProps = {
     onComposerAttachmentsSelect?: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     onComposerFocusChange?: (focused: boolean) => void;
     onComposerMentionSelect?: (mention: Mentionable) => void;
-    /** The caller renders its own attachment previews and holds send readiness. */
+    /** The caller holds the draft's attachments and send readiness itself. */
     composerHasAttachments?: boolean;
+    /**
+     * The draft's attachments, from a caller that holds them outside the
+     * composer snapshot; drawn inside the input as the snapshot's would be.
+     */
+    composerAttachmentPreviews?: readonly ComposerAttachmentPreview[];
+    /** Tries a failed draft attachment again. */
+    onComposerAttachmentRetry?: (attachmentId: string) => void;
     onComposerSend: () => void;
     onComposerValueChange: (value: string) => void;
     running?: boolean;
@@ -231,7 +238,9 @@ export function ConversationDock(props: ConversationDockProps) {
         composer.text.trim().length > 0 ||
         composer.attachments.length > 0 ||
         props.composerHasAttachments === true;
-    const attachmentPreviews = attachmentPreviewsOf(composer, props.attachmentCompressions);
+    const attachmentPreviews =
+        props.composerAttachmentPreviews ??
+        attachmentPreviewsOf(composer, props.attachmentCompressions);
     const previewMedia = attachmentPreviews.filter(
         (
             item,
@@ -400,6 +409,9 @@ export function ConversationDock(props: ConversationDockProps) {
                     modelControl={props.composerControls}
                     onAttachmentPreviewOpen={(id, loadedImage) => setPreview({ id, loadedImage })}
                     onAttachmentsSelect={props.onComposerAttachmentsSelect}
+                    {...(props.onComposerAttachmentRetry
+                        ? { onAttachmentRetry: props.onComposerAttachmentRetry }
+                        : {})}
                     onCommandSelect={commandSelect}
                     onContextRemove={attachmentRemoveEnabled ? attachmentRemove : undefined}
                     onFocusChange={props.onComposerFocusChange}

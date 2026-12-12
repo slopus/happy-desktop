@@ -25,7 +25,7 @@ import type { MessageReferences } from "../../messageReferences";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import {
-    HappyMessagingDraftAttachments,
+    happyMessagingDraftPreviews,
     type HappyMessagingMediaSource,
 } from "./HappyMessagingAttachments";
 import {
@@ -229,8 +229,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const aboveComposer =
         snapshot.failure === undefined &&
         editing === undefined &&
-        props.unavailable === undefined &&
-        draftAttachments.length === 0 ? undefined : (
+        props.unavailable === undefined ? undefined : (
             <div className="happy-messaging-channel__above-composer">
                 {props.unavailable === undefined ? null : (
                     <Banner tone="neutral">{props.unavailable}</Banner>
@@ -258,13 +257,6 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         </Button>
                     </div>
                 )}
-                {draftAttachments.length > 0 ? (
-                    <HappyMessagingDraftAttachments
-                        attachments={draftAttachments}
-                        onRemove={props.onAttachmentRemove}
-                        onRetry={props.onAttachmentRetry}
-                    />
-                ) : null}
             </div>
         );
     const joinable =
@@ -430,6 +422,12 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                 }
                                 data-testid="happy-messaging-dock"
                                 composerHasAttachments={draftAttachments.length > 0}
+                                composerAttachmentPreviews={happyMessagingDraftPreviews(
+                                    draftAttachments,
+                                    mediaSource,
+                                )}
+                                onComposerAttachmentRemove={props.onAttachmentRemove}
+                                onComposerAttachmentRetry={props.onAttachmentRetry}
                                 {...(editing === undefined
                                     ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
                                     : {})}

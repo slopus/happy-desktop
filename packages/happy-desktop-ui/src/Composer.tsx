@@ -341,6 +341,8 @@ export type ComposerProps = {
     /** Opens one of the draft's media previews in the full-window viewer. */
     onAttachmentPreviewOpen?: ComposerAttachmentPreviewsProps["onOpen"];
     onContextRemove?: (id: string) => void;
+    /** Tries a draft attachment that failed again. */
+    onAttachmentRetry?: (id: string) => void;
     /** Called after an emoji is selected. Unicode emoji are also inserted into the draft. */
     onEmojiSelect?: (emoji: EmojiItem) => void;
     /** Reports browser focus transitions of the editable text control. */
@@ -1448,6 +1450,7 @@ export function Composer(props: ComposerProps) {
                             items={props.attachmentPreviews ?? []}
                             onOpen={props.onAttachmentPreviewOpen}
                             onRemove={props.onContextRemove}
+                            onRetry={props.onAttachmentRetry}
                             readOnly={busy || !props.onContextRemove}
                         />
                     </div>

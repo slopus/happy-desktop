@@ -1459,7 +1459,7 @@ export function HappyMessagingBlueprintPage() {
                 <Channel channel={{ ...read, messages: [] }} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Files waiting with a draft: one being prepared, a large recording being made smaller before it is sent, one uploading, one ready, and one that failed."
+                detail="Files waiting with a draft, inside the input as in a conversation with an agent: a pasted picture uploading, one being prepared, a large recording being made smaller before it is sent, one uploading, one ready, and one that failed."
                 label="Draft attachments"
                 number="06b"
                 screen="draft-attachments"
@@ -1470,15 +1470,27 @@ export function HappyMessagingBlueprintPage() {
                         ...read,
                         draftAttachments: [
                             {
+                                id: "a-picture",
+                                name: "Pasted image.png",
+                                size: 1_840_000,
+                                mime: "image/png",
+                                previewUrl: fixturePictures.get(fixturePhotoTwo.digest)!,
+                                status: "uploading",
+                                sent: 1_100_000,
+                                total: 1_840_000,
+                            },
+                            {
                                 id: "a-prep",
                                 name: "notes.heic",
                                 size: 3_200_000,
+                                mime: "image/heic",
                                 status: "preparing",
                             },
                             {
                                 id: "a-compress",
                                 name: "CleanShot 2026-12-09 at 14.02.11.mp4",
                                 size: 2_147_000_000,
+                                mime: "video/mp4",
                                 status: "compressing",
                                 progress: 0.42,
                             },
@@ -1486,6 +1498,7 @@ export function HappyMessagingBlueprintPage() {
                                 id: "a-upload",
                                 name: "walkthrough.mov",
                                 size: 84_000_000,
+                                mime: "video/quicktime",
                                 status: "uploading",
                                 sent: 50_331_648,
                                 total: 84_000_000,
@@ -1494,6 +1507,7 @@ export function HappyMessagingBlueprintPage() {
                                 id: "a-ready",
                                 name: "release-notes.pdf",
                                 size: 182_000,
+                                mime: "application/pdf",
                                 status: "ready",
                                 file: fixturePdf,
                             },
@@ -1501,6 +1515,7 @@ export function HappyMessagingBlueprintPage() {
                                 id: "a-failed",
                                 name: "screen-recording.mov",
                                 size: 2_900_000_000,
+                                mime: "video/quicktime",
                                 status: "failed",
                                 message:
                                     "This video is over 500 MB and couldn’t be made smaller to fit.",
@@ -1656,6 +1671,7 @@ export function HappyMessagingBlueprintPage() {
                                     id: "ready",
                                     name: fixturePhoto.name,
                                     size: fixturePhoto.size,
+                                    mime: fixturePhoto.mime,
                                     status: "ready",
                                     file: fixturePhoto,
                                 },
@@ -1663,6 +1679,7 @@ export function HappyMessagingBlueprintPage() {
                                     id: "uploading",
                                     name: fixtureVideo.name,
                                     size: fixtureVideo.size,
+                                    mime: fixtureVideo.mime,
                                     status: "uploading",
                                     sent: 27262976,
                                     total: fixtureVideo.size,
@@ -1671,6 +1688,7 @@ export function HappyMessagingBlueprintPage() {
                                     id: "failed",
                                     name: fixturePdf.name,
                                     size: fixturePdf.size,
+                                    mime: fixturePdf.mime,
                                     status: "failed",
                                     message: "Couldn’t reach the server.",
                                 },
@@ -1678,10 +1696,12 @@ export function HappyMessagingBlueprintPage() {
                                     id: "preparing",
                                     name: "Reference.heic",
                                     size: 3171140,
+                                    mime: "image/heic",
                                     status: "preparing",
                                 },
                             ],
                         }}
+                        attachmentMediaSource={(digest) => fixturePictures.get(digest)}
                         {...handlers}
                     />
                 </ChannelPane>
