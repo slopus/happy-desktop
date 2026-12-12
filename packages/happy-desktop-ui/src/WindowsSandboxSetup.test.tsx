@@ -76,8 +76,8 @@ it("keeps the onboarding page and button still while Windows setup waits or need
     expect(screen.textContent).toContain("Set up a safety net for agents");
     expect(screen.textContent).toContain("Auto review helps catch unintended actions");
     const steps = screen.querySelector('[data-happy-desktop-ui="onboarding-steps"]')!.textContent!;
-    expect(steps.indexOf("Get Mobile App")).toBeLessThan(steps.indexOf("Subscriptions"));
     expect(steps.indexOf("Subscriptions")).toBeLessThan(steps.indexOf("Sandbox"));
+    expect(steps.indexOf("Sandbox")).toBeLessThan(steps.indexOf("Get Mobile App"));
     expect(continued).toBe(0);
     await userEvent.click(action);
     expect(continued).toBe(1);

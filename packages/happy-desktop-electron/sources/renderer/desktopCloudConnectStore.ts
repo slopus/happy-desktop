@@ -45,8 +45,12 @@ export interface DesktopCloudConnectStore {
     readonly picture?: HappyAgentPicturePickStore;
     /** The sidebar's "+": the account's servers, or the welcome, over the app. */
     connectOpen(): void;
-    /** The start page's way to Happy Cloud, in its place; Back returns to it. */
-    welcomeConnectOpen(): void;
+    /**
+     * The start page's way to Happy Cloud, in its place; Back returns to it.
+     * `explained`: Happy Cloud introduced itself on the way here, so the ways
+     * to sign in are shown without the introduction.
+     */
+    welcomeConnectOpen(options?: { readonly explained?: boolean }): void;
     /** Back from the first step of a server's setup: the account's servers in its place. */
     setupServersOpen(): void;
     /** A waitlisted server picked in the sidebar: its reservation, asked again every few seconds. */
@@ -287,6 +291,8 @@ export function desktopCloudConnectStoreCreate(input: {
     // last answer taken; the name form; the server the form made, with the
     // picture it was kept with; and where the person pressed to connect.
     let fromStart = false;
+    /** Happy Cloud introduced itself before this screen opened: the welcome does not again. */
+    let explained = false;
     let opened: DesktopCloudConnectSurface = "add_account";
     let surface: DesktopCloudConnectSurface = opened;
     let accountSeen = false;
@@ -334,6 +340,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const remembered = memory?.get();
         return {
             kind: "welcome",
+            ...(explained ? { explained: true } : {}),
             ...(emailSignIn ? { emailSignIn: true } : {}),
             ...(remembered ? { remembered } : {}),
             ...(testSignIn ? { testSignIn } : {}),
@@ -957,9 +964,15 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /** The flow comes on screen, unless it is there already. */
-    const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
+    const flowOpen = (
+        inPlace: boolean,
+        event: HappyCloudFlowEvent,
+        first = false,
+        introduced = false,
+    ): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         fromStart = inPlace;
+        explained = introduced;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
         accountSeen = false;
@@ -979,7 +992,7 @@ export function desktopCloudConnectStoreCreate(input: {
         surface: () => surface,
         connectOpen: () => flowOpen(false, OPENED),
         setupServersOpen: () => flowOpen(true, OPENED),
-        welcomeConnectOpen: () => flowOpen(true, OPENED, true),
+        welcomeConnectOpen: (options) => flowOpen(true, OPENED, true, options?.explained === true),
         waitlistShow: (server) => flowOpen(false, { type: "openedKept", server }),
         connectCancel: () => void send({ type: "dismissed" }),
         connectConfirm() {

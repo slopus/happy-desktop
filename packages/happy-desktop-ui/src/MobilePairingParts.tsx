@@ -68,17 +68,10 @@ export function PairingExpiry(props: { readonly expiresAt: number; readonly now:
     );
 }
 
-/**
- * The code's place while it is on its way, at the code's own size. `label`
- * says what it is waiting for, where that is more than the code itself; with
- * a measured `fraction` the card shows how far that got instead of a spinner.
- */
+/** The code's place while it is on its way, at the code's own size. */
 export function PairingCodePlaceholder(props: {
     readonly size: number;
     readonly countdown?: boolean;
-    readonly label?: string;
-    /** 0 to 1 of a measured wait, such as a download. */
-    readonly fraction?: number;
 }) {
     return (
         <Box className="happy-mobile-pairing__code">
@@ -91,24 +84,11 @@ export function PairingCodePlaceholder(props: {
                     width: `var(--happy-qr-code-size, ${String(props.size)}px)`,
                 }}
             >
-                {props.fraction === undefined ? (
-                    <Spinner size={16} />
-                ) : (
-                    <span className="happy-mobile-pairing__placeholder-track">
-                        <span
-                            className="happy-mobile-pairing__placeholder-fill"
-                            style={{
-                                width: `${String(Math.round(Math.min(1, Math.max(0, props.fraction)) * 100))}%`,
-                            }}
-                        />
-                    </span>
-                )}
+                <Spinner size={16} />
             </span>
             {props.countdown === false ? null : (
                 <Box className="happy-mobile-pairing__code-footer">
-                    <span className="happy-mobile-pairing__expiry">
-                        {props.label ?? "Getting a code…"}
-                    </span>
+                    <span className="happy-mobile-pairing__expiry">Getting a code…</span>
                 </Box>
             )}
         </Box>

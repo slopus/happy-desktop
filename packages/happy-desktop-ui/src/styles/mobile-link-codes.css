@@ -140,8 +140,7 @@
    square, centred in it. */
 .happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__result,
 .happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__note,
-.happy-mobile-link-codes__step-body > .happy-mobile-pairing__result,
-.happy-mobile-link-codes__step-body > .happy-mobile-pairing__note {
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__result {
     box-sizing: border-box;
     flex: none;
     justify-content: center;

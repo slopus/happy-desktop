@@ -75,6 +75,12 @@ export type CloudConnectView = (
           /** The last sign-in on this device. */
           readonly remembered?: CloudConnectRemembered;
           /**
+           * Happy Cloud has already introduced itself on the way here
+           * (`CloudIntroScreen`): the ways to sign in stand under one slide
+           * that says so, not under the introduction again.
+           */
+          readonly explained?: true;
+          /**
            * Test-account sign-in, revealed by pressing the logo ten times
            * in a row. Absent, nothing of it is drawn or announced.
            */
@@ -416,6 +422,16 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
     },
 ];
 
+/** The one slide over the ways to sign in once the introduction has been shown. */
+const CLOUD_SIGN_IN_SLIDES: readonly WelcomeSlide[] = [
+    {
+        art: { kind: "cloud" },
+        copy: "Sign in or create an account, and your servers follow.",
+        id: "sign-in",
+        title: "Sign in to Happy Cloud",
+    },
+];
+
 /** How long each Cloud slide holds: shorter than the welcome's, as on the phones. */
 const CLOUD_ADVANCE_MS = 12_000;
 
@@ -428,6 +444,38 @@ const CLOUD_DRIFT = [
     "closed-lock",
     "tree",
 ] as const;
+
+export interface CloudIntroScreenProps {
+    readonly appearance: ThemeMode;
+    /** Back to the page this one was opened from. */
+    onBack(): void;
+    /** On to signing in. */
+    onContinue(): void;
+}
+
+/**
+ * Happy Cloud introducing itself and nothing else: the welcome's own deck,
+ * drift and Back, with one way on in place of the ways to sign in. It is the
+ * page between choosing Happy Cloud and signing in where signing in has a page
+ * of its own, such as a phone's code; that page then explains nothing again.
+ */
+export function CloudIntroScreen(props: CloudIntroScreenProps) {
+    return (
+        <WelcomeScreen
+            actionAutoFocus
+            actionLabel="Continue"
+            appearance={props.appearance}
+            back={{ label: "Back", onAction: props.onBack }}
+            backdrop={{ kind: "sky" }}
+            className="happy-cloud-connect happy-cloud-connect--welcome"
+            data-testid="cloud-intro"
+            decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
+            onAction={props.onContinue}
+            slideAdvanceMs={CLOUD_ADVANCE_MS}
+            slides={CLOUD_SLIDES}
+        />
+    );
+}
 
 /**
  * C-336 CloudConnectScreen — the sidebar's "+", full window on the onboarding
@@ -524,7 +572,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
-                                    slides={CLOUD_SLIDES}
+                                    slides={view.explained ? CLOUD_SIGN_IN_SLIDES : CLOUD_SLIDES}
                                 >
                                     {test ? (
                                         <div className="happy-cloud-connect__column">

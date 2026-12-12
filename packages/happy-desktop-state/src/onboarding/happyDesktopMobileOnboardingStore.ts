@@ -178,8 +178,6 @@ export function happyDesktopMobileOnboardingStoreCreate(
             continued = true;
             publish();
             stop();
-            // Setup goes on past this step, so a reload must not bring it back.
-            options.onOutput?.({ type: "happyMobileContinued" });
         },
         happyMobileSkip() {
             if (!active()) return;

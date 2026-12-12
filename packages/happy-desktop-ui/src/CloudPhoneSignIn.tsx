@@ -44,7 +44,7 @@ export interface CloudPhoneSignInProps {
     readonly state: CloudPhoneSignInState;
     /** Pinned bottom-right, the way the rest of setup carries it. */
     readonly help?: ReactNode;
-    /** Back to the page this one was opened from. */
+    /** Back to Happy Cloud's introduction, which this page follows. */
     onBack(): void;
     /** Signing in on this computer instead, with no phone. */
     onDesktopOnly(): void;
@@ -147,14 +147,15 @@ function code(props: CloudPhoneSignInProps): ReactNode {
 /**
  * C-397 CloudPhoneSignIn — signing this computer in to Happy Cloud from a
  * phone that is already signed in, as the props of one `SetupPage` on the
- * onboarding sky. It is the page after choosing Happy Cloud on the welcome.
+ * onboarding sky. It follows Happy Cloud's introduction (`CloudIntroScreen`),
+ * so it explains nothing about Happy Cloud again: only how to sign in.
  *
  * One code stands in one fixed room (`MobileLinkCodes`), and everything the
  * sign-in goes through happens in the code's own place: on its way, on screen
  * with its countdown, expired, failed. Approved, the server and who approved
  * it stand centred in the same room and the page offers Continue. Until then
  * the way to sign in on this computer instead stays under the code, and Back
- * leaves the page.
+ * returns to the introduction.
  *
  * Props only: the code is opaque, and whoever makes it owns what it carries.
  */

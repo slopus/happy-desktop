@@ -37,13 +37,11 @@ export type OnboardingStepsProps =
           readonly failed?: boolean;
       };
 
-/* The phone comes right after this computer is set up: one code gets the app
-   and pairs it, and everything after it can then be done from either. */
 const desktopStages = [
     { id: "setup", label: "Setup" },
-    { id: "get-app", label: "Get Mobile App" },
     { id: "subscriptions", label: "Subscriptions" },
     { id: "sandbox", label: "Sandbox" },
+    { id: "get-app", label: "Get Mobile App" },
 ] as const satisfies readonly {
     readonly id: OnboardingStage;
     readonly label: string;

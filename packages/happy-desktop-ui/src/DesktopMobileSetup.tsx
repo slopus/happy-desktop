@@ -4,9 +4,8 @@ import {
     type MobileOnboardingStage,
     type OnboardingStage,
 } from "./OnboardingSteps";
-import { Button } from "./Button";
 import { MobileLinkCodes } from "./MobileLinkCodes";
-import { PairingCodePlaceholder, PairingNote, PairingResult } from "./MobilePairingParts";
+import { PairingResult } from "./MobilePairingParts";
 import { SetupDrift } from "./SetupDrift";
 import type { SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -59,34 +58,7 @@ export interface DesktopMobileSetupProps {
     onExternalOpen?(url: string): void;
     /** The direct pairing code, shown on the link step with its own state. */
     readonly pairingOptions: DesktopMobilePairingOptions;
-    /**
-     * This computer's Happy Agent is still being set up, so there is no code
-     * to show yet: the code's place is held, saying how far setup got.
-     */
-    readonly preparing?: DesktopMobileSetupPreparing;
-    /**
-     * Something the person has to do before there can be a code. It stands in
-     * the code's place with its one action, and wins over `preparing`.
-     */
-    readonly prerequisite?: DesktopMobileSetupPrerequisite;
 }
-
-/** What the code's place says while this computer is set up. */
-export interface DesktopMobileSetupPreparing {
-    readonly label: string;
-    /** 0 to 1 of a measured wait, such as the download; absent while unmeasured. */
-    readonly fraction?: number;
-}
-
-export interface DesktopMobileSetupPrerequisite {
-    readonly title: string;
-    readonly detail: string;
-    readonly actionLabel: string;
-    onSelect(): void;
-}
-
-/** The code's edge where a stylesheet does not set one; setup's stylesheet does. */
-const CODE_SIZE = 224;
 
 const ENCRYPTION_DOCS_URL = "https://happy.engineering/docs/security/";
 /** What drifts beside the code: a phone, its privacy, and its company. */
@@ -167,41 +139,13 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
         // Approval replaces only the QR body, not the retained linking page or its sticker.
         transitionKey: `desktop-mobile-${step.kind}`,
     } as const;
-    // In first-run setup the phone is optional: the way past it says what it
-    // keeps, Happy on this computer, rather than what it leaves out.
-    const skip = {
-        label: props.onboarding ? "Continue on this desktop only" : "Skip mobile setup",
-        onSelect: props.onSkip,
-    };
+    const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
 
     // One screen gets the app and links it: one code, straight on the
     // backdrop, with the same scenes drifting round it. Pairing replaces only
     // what stands in the code's place.
     if (step.kind === "link") {
-        // Nothing is linked while there is no code to scan.
-        const completed = props.pairingOptions.completed && !props.preparing && !props.prerequisite;
-        const code = props.prerequisite ? (
-            <PairingNote detail={props.prerequisite.detail} title={props.prerequisite.title}>
-                <Button
-                    data-testid="mobile-setup-prerequisite"
-                    onClick={props.prerequisite.onSelect}
-                    size="small"
-                    variant="primary"
-                >
-                    {props.prerequisite.actionLabel}
-                </Button>
-            </PairingNote>
-        ) : props.preparing ? (
-            <PairingCodePlaceholder
-                label={props.preparing.label}
-                size={CODE_SIZE}
-                {...(props.preparing.fraction === undefined
-                    ? {}
-                    : { fraction: props.preparing.fraction })}
-            />
-        ) : (
-            props.pairingOptions.view
-        );
+        const { completed } = props.pairingOptions;
         return {
             ...frame,
             ...(completed
@@ -209,7 +153,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 : { secondary: skip }),
             children: (
                 <MobileLinkCodes
-                    code={code}
+                    code={props.pairingOptions.view}
                     {...(completed
                         ? {
                               result: (

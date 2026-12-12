@@ -22,14 +22,7 @@ export type HappyMobileOnboardingSnapshot =
     | { readonly status: "configured" }
     | { readonly status: "skipped" };
 
-/**
- * The phone step is behind the person for good on this computer: skipped, or
- * a phone paired and Continue pressed. The host keeps it, so a later launch
- * does not ask again.
- */
-export type HappyMobileOnboardingOutput =
-    | { readonly type: "happyMobileSkipped" }
-    | { readonly type: "happyMobileContinued" };
+export type HappyMobileOnboardingOutput = { readonly type: "happyMobileSkipped" };
 
 export interface HappyMobileOnboardingStore {
     /** The same Happy Agent's direct connector. Its pairing is open while this flow shows its code. */

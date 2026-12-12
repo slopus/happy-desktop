@@ -99,7 +99,6 @@ function onboarding(
             onConnectRetry={noop}
             onExternalOpen={noop}
             onHappyMobileConnect={noop}
-            onHappyMobileProvidersFirst={noop}
             onHappyMobileSkip={noop}
             onStageSelect={noop}
             showSteps
@@ -316,93 +315,8 @@ const screens: readonly {
         ),
     },
     {
-        id: "connect-phone-downloading",
-        label: "Get Mobile App · the next screen, while Happy Agent downloads",
-        render: () =>
-            onboarding(
-                {
-                    kind: "happy-mobile-desktop",
-                    step: { kind: "link" },
-                    preparing: {
-                        download: {
-                            receivedBytes: 61 * 1024 * 1024,
-                            totalBytes: 148 * 1024 * 1024,
-                        },
-                        kind: "downloading",
-                    },
-                },
-                undefined,
-                false,
-                "dark",
-                appPairingOptions(true),
-            ),
-    },
-    {
-        id: "connect-phone-starting",
-        label: "Get Mobile App · Happy Agent starting",
-        render: () =>
-            onboarding(
-                {
-                    kind: "happy-mobile-desktop",
-                    step: { kind: "link" },
-                    preparing: { kind: "starting" },
-                },
-                undefined,
-                false,
-                "dark",
-                appPairingOptions(true),
-            ),
-    },
-    {
-        id: "connect-phone-ai-first",
-        label: "Get Mobile App · an AI subscription comes first",
-        render: () =>
-            onboarding(
-                { kind: "happy-mobile-desktop", step: { kind: "link" }, providersFirst: true },
-                undefined,
-                false,
-                "dark",
-                appPairingOptions(true),
-            ),
-    },
-    {
-        id: "connect-code-loading",
-        label: "Get Mobile App · code on its way",
-        render: () =>
-            onboarding(
-                { kind: "happy-mobile-desktop", step: { kind: "link" } },
-                undefined,
-                false,
-                "dark",
-                appPairingOptions(true),
-            ),
-    },
-    {
-        id: "connect-phone",
-        label: "Get Mobile App · one code",
-        render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "link" } }),
-    },
-    {
-        appearance: "light",
-        id: "connect-phone-light",
-        label: "Get Mobile App · one code · light appearance",
-        render: () =>
-            onboarding(
-                { kind: "happy-mobile-desktop", step: { kind: "link" } },
-                undefined,
-                false,
-                "light",
-            ),
-    },
-    {
-        id: "phone-connected",
-        label: "Link Mobile App · linked, the last page",
-        render: () =>
-            onboarding({ kind: "happy-mobile-desktop", step: { kind: "connected", online: true } }),
-    },
-    {
         id: "setup-downloading",
-        label: "Setup · downloading Happy Agent, on this desktop only",
+        label: "Setup · downloading Happy Agent",
         render: () =>
             onboarding({
                 kind: "agent-setup",
@@ -666,6 +580,41 @@ const screens: readonly {
                 onSkip={noop}
             />
         ),
+    },
+    {
+        id: "connect-code-loading",
+        label: "Get Mobile App · code on its way",
+        render: () =>
+            onboarding(
+                { kind: "happy-mobile-desktop", step: { kind: "link" } },
+                undefined,
+                false,
+                "dark",
+                appPairingOptions(true),
+            ),
+    },
+    {
+        id: "connect-phone",
+        label: "Get Mobile App · one code",
+        render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "link" } }),
+    },
+    {
+        appearance: "light",
+        id: "connect-phone-light",
+        label: "Get Mobile App · one code · light appearance",
+        render: () =>
+            onboarding(
+                { kind: "happy-mobile-desktop", step: { kind: "link" } },
+                undefined,
+                false,
+                "light",
+            ),
+    },
+    {
+        id: "phone-connected",
+        label: "Link Mobile App · linked, the last page",
+        render: () =>
+            onboarding({ kind: "happy-mobile-desktop", step: { kind: "connected", online: true } }),
     },
     {
         id: "restart",

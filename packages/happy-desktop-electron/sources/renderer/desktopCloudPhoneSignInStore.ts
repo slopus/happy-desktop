@@ -20,8 +20,14 @@ export function desktopCloudPhoneSignInBridge(
     return { phoneSignInBegin: begin, phoneSignInWait: wait, phoneSignInCancel: cancel };
 }
 
-/** The page on show: closed, or where the sign-in stands. */
-export type DesktopCloudPhoneSignInSnapshot = { readonly kind: "closed" } | CloudPhoneSignInState;
+/**
+ * The page on show: closed, Happy Cloud's introduction, which asks the shell
+ * for nothing, or where the sign-in stands.
+ */
+export type DesktopCloudPhoneSignInSnapshot =
+    | { readonly kind: "closed" }
+    | { readonly kind: "intro" }
+    | CloudPhoneSignInState;
 
 /** The server a phone signed this computer in to. */
 export interface DesktopCloudPhoneSignedIn {
@@ -33,14 +39,27 @@ export interface DesktopCloudPhoneSignedIn {
  * Signing this computer in to Happy Cloud from a phone, as the window holds
  * it: the page's state and nothing else. The shell makes the code, asks Happy
  * Cloud about it and holds what comes back; this store is told the code's
- * link and expiry, then how it ended. A code is stopped at the shell the
- * moment its page closes, asks for another, or the window goes away.
+ * link and expiry, then how it ended. No code is asked for while Happy Cloud
+ * is still introducing itself, and a code is stopped at the shell the moment
+ * its page closes, goes back, asks for another, or the window goes away.
  */
 export interface DesktopCloudPhoneSignInStore {
     get(): DesktopCloudPhoneSignInSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Opens the page and asks the shell for a code. */
+    /** Opens on Happy Cloud's introduction. Nothing is asked of the shell yet. */
     open(): void;
+    /** Continue on the introduction: the code's page, and a code asked of the shell. */
+    introContinue(): void;
+    /**
+     * The code's page with a new code, straight from closed: the way back
+     * from signing in on this computer instead.
+     */
+    codeOpen(): void;
+    /**
+     * Back: from the introduction, closed; from the code's page, the
+     * introduction again, and a code still waiting is stopped.
+     */
+    back(): void;
     /** Closes the page; a code still waiting is stopped. */
     close(): void;
     /** A new code, after one expired or failed. */
@@ -58,6 +77,7 @@ export interface DesktopCloudPhoneSignInStore {
 }
 
 const CLOSED: DesktopCloudPhoneSignInSnapshot = { kind: "closed" };
+const INTRO: DesktopCloudPhoneSignInSnapshot = { kind: "intro" };
 const MAKING: DesktopCloudPhoneSignInSnapshot = { kind: "making" };
 const COUNTDOWN_TICK_MS = 1_000;
 
@@ -156,7 +176,27 @@ export function desktopCloudPhoneSignInStoreCreate(
             return () => listeners.delete(listener);
         },
         open() {
+            if (snapshot.kind === "closed") publish(INTRO);
+        },
+        introContinue() {
+            if (snapshot.kind === "intro") begin();
+        },
+        codeOpen() {
             if (snapshot.kind === "closed") begin();
+        },
+        back() {
+            switch (snapshot.kind) {
+                case "closed":
+                    return;
+                case "intro":
+                    return close();
+                // Signed in, there is nothing to go back from.
+                case "signedIn":
+                    return;
+                default:
+                    stop();
+                    return publish(INTRO);
+            }
         },
         close,
         retry() {

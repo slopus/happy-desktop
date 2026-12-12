@@ -770,6 +770,8 @@ export {
 } from "./CloudOnboardingProviderDialog";
 export {
     CloudConnectScreen,
+    CloudIntroScreen,
+    type CloudIntroScreenProps,
     type CloudConnectAvailability,
     type CloudConnectRemembered,
     type CloudConnectScreenProps,
@@ -897,8 +899,6 @@ export {
 export {
     desktopMobilePairingOptionsCopy,
     type DesktopMobilePairingOptions,
-    type DesktopMobileSetupPreparing,
-    type DesktopMobileSetupPrerequisite,
     type DesktopMobileSetupProps,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
