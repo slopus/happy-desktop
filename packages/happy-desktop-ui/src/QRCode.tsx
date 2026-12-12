@@ -2,8 +2,8 @@ import { create } from "qrcode";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /**
- * What sits in the cleared centre of a symbol: the store a download code leads
- * to, or the two devices a pairing code links.
+ * What sits in the cleared centre of a symbol: the store a code leads to, or
+ * the two devices a pairing code links.
  */
 export type QRCodeMark = "app-store" | "google-play" | "link";
 

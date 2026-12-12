@@ -16,12 +16,15 @@
 
 /*
  * The one code on the backdrop (MobileLinkCodes) at 240px while the window is
- * tall enough, shrinking with a short window but never under 152px: the
- * page's title, step bar and footer, and the code's own words, take 540px of
- * the window.
+ * tall enough, shrinking with a short window but never under 144px: the
+ * page's title, step bar and footer, and the code's own words, take 508px of
+ * the window. That count leaves 44px under the code's own lines, not the
+ * dialog's 88px, so the footer, and the way past the page in it, stays whole
+ * in the smallest window (670px tall, where the code is 162px).
  */
 .happy-desktop-mobile-setup--codes .happy-mobile-link-codes {
-    --happy-mobile-link-code: clamp(152px, 100cqh - 540px, 240px);
+    --happy-mobile-link-code: clamp(144px, 100cqh - 508px, 240px);
+    --happy-mobile-link-room: 44px;
 }
 
 /*

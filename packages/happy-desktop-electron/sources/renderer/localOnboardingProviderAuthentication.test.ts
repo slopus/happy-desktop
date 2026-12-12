@@ -120,6 +120,8 @@ function storeOpen() {
         chiefOfStaffPrepare: () => new Promise(() => undefined),
         localConnected: { get: () => true, subscribe: () => () => undefined },
         happyMobile: { get: () => undefined, subscribe: () => () => undefined },
+        // The phone's step comes before Subscriptions; here it is already behind.
+        happyMobileDecided: true,
     });
     unsubscribes.push(store.subscribe(() => undefined));
     return store;

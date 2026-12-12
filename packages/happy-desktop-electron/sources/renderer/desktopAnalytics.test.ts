@@ -794,17 +794,20 @@ it("reports one Setup and one Subscriptions while Subscriptions reads the config
         { id: "grok", status: "missing" },
     ] as const;
     const unread = { complete: false, custom: { providers: [], read: false, result: "checking" } };
+    // Happy Agent answering, with the phone's step, which comes before
+    // Subscriptions, already behind.
+    const answering = { happyMobile: { status: "skipped" }, runtime: ready } as const;
     // Setup starting Happy Agent, then the snapshots the store goes through
     // as Subscriptions opens: the machine examined, the assistants found, and
     // the configuration read.
     publish(view({ onboarding: onboarding("connecting") }));
-    publish(view({ onboarding: onboarding("examining"), runtime: ready }));
-    publish(view({ onboarding: onboarding("examining", { assistants }), runtime: ready }));
+    publish(view({ onboarding: onboarding("examining"), ...answering }));
+    publish(view({ onboarding: onboarding("examining", { assistants }), ...answering }));
     publish(
         view({
             onboarding: onboarding("assistantsFound", { assistants }),
             providerAuthentication: unread,
-            runtime: ready,
+            ...answering,
         } as Partial<LocalOnboardingViewSnapshot>),
     );
     publish(
@@ -814,7 +817,7 @@ it("reports one Setup and one Subscriptions while Subscriptions reads the config
                 ...unread,
                 custom: { providers: [], read: true, result: "invalid" },
             },
-            runtime: ready,
+            ...answering,
         } as Partial<LocalOnboardingViewSnapshot>),
     );
     unsubscribe();

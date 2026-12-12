@@ -78,9 +78,10 @@ export interface HappyCloud {
      * server's own tokens from that answer: the same sign-in `serverConnect`
      * holds, issued for this computer alone. The server's address is this
      * build's, from `name`, and the access token must name exactly that
-     * address as an audience. Any sign-in the server already had here is
-     * revoked first. Tokens that are refused, or that `wanted` says nobody
-     * waits for any more, are revoked instead of held. Returns the connection ID.
+     * address as an audience. A server this computer is already signed in to
+     * keeps the sign-in it has, and the new one is refused. Tokens that are
+     * refused, or that `wanted` says nobody waits for any more, are revoked
+     * instead of held. Returns the connection ID.
      */
     serverSignedIn(
         name: string,
@@ -654,22 +655,34 @@ export function happyCloudCreate(input: {
                 message: "The server's sign-in couldn't be read.",
                 code: "failed",
             };
-            const cancelled: Failure = {
-                ok: false,
-                message: "Signing in was cancelled.",
-                code: "cancelled",
-            };
             if (!happyCloudServerNameValid(name)) return refused(unreadable);
             // The address is this build's, from the name: never one handed over.
             const url = happyCloudServerUrl(name);
             const issued = serverTokenRead(tokens, url);
-            if (!issued || !tokenForServer(issued.accessToken, url)) return refused(unreadable);
-            if (!wanted()) return refused(cancelled);
-            // Whoever was signed in to it here is not known to be who approved
-            // this: their sign-in ends before this one takes its place.
+            // A sign-in that cannot be refreshed, or kept across a restart, is not one.
+            if (!issued || issued.refreshToken === null || !tokenForServer(issued.accessToken, url))
+                return refused(unreadable);
+            // A sign-in this computer already has for the server stays as it
+            // is, one still being taken back from an earlier run included.
+            // Whoever holds it is not known to be who approved this one, and
+            // an approval never replaces another account's sign-in.
             const connectionId = happyCloudConnectionId(name);
-            if (input.sessions().credential(connectionId)) await signOut(connectionId);
-            if (!wanted()) return refused(cancelled);
+            const held = input
+                .sessions()
+                .get()
+                .find((session) => session.connectionId === connectionId);
+            if (held !== undefined && held.state !== "signedOut")
+                return refused({
+                    ok: false,
+                    message: `This computer is already signed in to ${name}. To use another account, sign out of ${name} here first.`,
+                    code: "already_signed_in",
+                });
+            if (!wanted())
+                return refused({
+                    ok: false,
+                    message: "Signing in was cancelled.",
+                    code: "cancelled",
+                });
             return serverHold(name, issued);
         },
     };

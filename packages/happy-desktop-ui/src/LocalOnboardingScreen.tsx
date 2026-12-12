@@ -4,6 +4,7 @@ import {
     MobileAppCopy,
     desktopMobilePairingOptionsCopy,
     type DesktopMobilePairingOptions,
+    type DesktopMobileSetupPreparing,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
 import { OnboardingHelp } from "./OnboardingHelp";
@@ -153,7 +154,20 @@ export type LocalOnboardingAgentSetupPhase =
     | { readonly kind: "starting" };
 
 export type LocalOnboardingView =
-    | { readonly kind: "happy-mobile-desktop"; readonly step: DesktopMobileSetupStep }
+    | {
+          readonly kind: "happy-mobile-desktop";
+          readonly step: DesktopMobileSetupStep;
+          /**
+           * The phone's code is on screen before this computer's Happy Agent
+           * answers: how far its setup got, said in the code's place.
+           */
+          readonly preparing?: LocalOnboardingAgentSetupPhase;
+          /**
+           * Happy Agent will not start until an AI subscription is connected:
+           * said in the code's place, with the way to Subscriptions.
+           */
+          readonly providersFirst?: boolean;
+      }
     | { readonly kind: "checking"; readonly message?: string }
     | { readonly kind: "node-missing" }
     | {
@@ -266,6 +280,8 @@ export interface LocalOnboardingScreenProps {
     onCommandCopy?(copy: LocalOnboardingCommandCopy): void;
     onHappyMobileConnect(): void;
     onHappyMobileSkip(): void;
+    /** Goes to Subscriptions from the phone's page, which comes back once Happy Agent answers. */
+    onHappyMobileProvidersFirst?(): void;
     /** The direct pairing code, shown while linking. */
     readonly happyMobilePairingOptions: DesktopMobilePairingOptions;
     /** Asks Happy Agent to run Codex's or Grok's own sign-in. */
@@ -326,6 +342,28 @@ function agentSetupStatus(phase: LocalOnboardingAgentSetupPhase): SetupPageStatu
         case "ready":
         case "starting":
             return { label: "Starting…", progress: agentSetupProgress(phase) };
+    }
+}
+
+/** The same progress in the phone code's place, where the code will stand once setup is done. */
+function agentSetupPreparing(phase: LocalOnboardingAgentSetupPhase): DesktopMobileSetupPreparing {
+    switch (phase.kind) {
+        case "preparing":
+            return { label: "Setting up this computer…" };
+        case "downloading": {
+            const progress = downloadProgress(phase.download);
+            return progress.kind === "measured"
+                ? {
+                      fraction: progress.fraction,
+                      label: `Downloading Happy Agent · ${progress.detail ?? ""}`,
+                  }
+                : { label: "Downloading Happy Agent…" };
+        }
+        case "retrying":
+            return { label: `${phase.message} Retrying…` };
+        case "ready":
+        case "starting":
+            return { label: "Starting Happy Agent…" };
     }
 }
 
@@ -495,6 +533,17 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     onSkip: props.onHappyMobileSkip,
                     ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
                     pairingOptions: props.happyMobilePairingOptions,
+                    ...(view.preparing ? { preparing: agentSetupPreparing(view.preparing) } : {}),
+                    ...(view.providersFirst && props.onHappyMobileProvidersFirst
+                        ? {
+                              prerequisite: {
+                                  title: "Connect your AI first",
+                                  detail: "Happy Agent starts once an AI subscription is connected. Your code comes right after.",
+                                  actionLabel: "Connect your AI",
+                                  onSelect: props.onHappyMobileProvidersFirst,
+                              },
+                          }
+                        : {}),
                 })}
             />
         );
