@@ -13,7 +13,6 @@ import {
     type MessageListLegacyScrollPosition,
     type MessageListScrollPosition,
 } from "./Message";
-import { happyLogoBlackUrl } from "./assets";
 import { createRenderer, type RenderedElement } from "./testing";
 /* Fixtures render on the app surface color so screenshots are representative. */
 function stage(testid: string, children: ReactNode) {
@@ -472,13 +471,11 @@ it("marks user-attributed automation while keeping the author identity", async (
             '[data-testid="own-plain"] [data-happy-desktop-ui="message-automated"]',
         ),
     ).toBeNull();
-    /* An agent message keeps its agent avatar and shows no automated marker: the
-       two are orthogonal concepts. */
-    expect(
-        view
-            .$('[data-testid="agent"] [data-happy-desktop-ui="avatar"]')
-            .element.getAttribute("data-type"),
-    ).toBe("agent");
+    /* An agent message stays an agent's row, which draws no avatar, and shows
+       no automated marker: the two are orthogonal concepts. */
+    const agentRow = view.$('[data-testid="agent"]');
+    expect(agentRow.element.hasAttribute("data-agent")).toBe(true);
+    expect(agentRow.element.querySelector('[data-happy-desktop-ui="avatar"]')).toBeNull();
     expect(
         view.container.querySelector(
             '[data-testid="agent"] [data-happy-desktop-ui="message-automated"]',
@@ -762,12 +759,14 @@ it("holds Message anatomy, segment styling, and affordances", async () => {
     const m2Meta = view.$('[data-testid="m2"] [data-happy-desktop-ui="message-meta"]');
     expect(m2Meta.height()).toBe(20);
     const m2Author = view.$('[data-testid="m2"] [data-happy-desktop-ui="message-author"]');
-    /* Incoming identities hang in the left gutter, leaving the content column free. */
+    /* Incoming rows keep the 16x16 slot in the left gutter, leaving the content
+       column free. An agent's reply draws no avatar in it: the slot is empty. */
     const m2Gutter = view.$('[data-testid="m2"] [data-happy-desktop-ui="message-gutter"]');
-    const m2Avatar = view.$('[data-testid="m2"] [data-happy-desktop-ui="avatar"]');
-    expect(m2Avatar.element.getAttribute("data-type")).toBe("agent");
     expect(m2Gutter.bounds()).toEqual({ x: 12, y: 18, width: 16, height: 16 });
-    expect(m2Avatar.bounds()).toEqual({ x: 14, y: 20, width: 12, height: 12 });
+    expect(m2Gutter.element.childElementCount).toBe(0);
+    expect(
+        view.container.querySelector('[data-testid="m2"] [data-happy-desktop-ui="avatar"]'),
+    ).toBeNull();
     /* Agent rows carry no meta margin-left (that 12px only applies to
        `:not([data-agent])` bubbles per message.css), so the author name and the
        content column both start at the row's own 30px agent padding-left. */
@@ -992,7 +991,7 @@ it("makes the avatar and author name a profile affordance without shifting geome
     (identity.element as HTMLButtonElement).click();
     (author.element as HTMLButtonElement).click();
     expect(humanOpens).toBe(2);
-    /* ---- Agent identity stays compact beside the name ---------------------- */
+    /* ---- An agent's name is its profile affordance; it draws no avatar ----- */
     const agentAuthor = view.$('[data-testid="id-agent"] [data-happy-desktop-ui="message-author"]');
     expect(agentAuthor.element.tagName).toBe("BUTTON");
     expect(
@@ -1003,23 +1002,24 @@ it("makes the avatar and author name a profile affordance without shifting geome
     /* Non-own rows always get the same absolutely positioned 16x16 gutter slot
        (`.happy-message:not([data-own]) .happy-message__gutter`), agent or
        not; only the row's own padding-left differs (30px for agent vs 18px for
-       a human bubble), which sets where the content column starts. */
-    const agentIdentity = view.$(
-        '[data-testid="id-agent"] [data-happy-desktop-ui="message-identity"]',
-    );
-    expect(agentIdentity.bounds()).toEqual({ x: 12, y: 18, width: 16, height: 16 });
-    expect(view.$('[data-testid="id-agent"] [data-happy-desktop-ui="avatar"]').bounds()).toEqual({
-        x: 14,
-        y: 20,
-        width: 12,
-        height: 12,
-    });
+       a human bubble), which sets where the content column starts. An agent's
+       slot holds no avatar, so there is no identity button in it to press. */
+    expect(
+        view.$('[data-testid="id-agent"] [data-happy-desktop-ui="message-gutter"]').bounds(),
+    ).toEqual({ x: 12, y: 18, width: 16, height: 16 });
+    expect(
+        view.container.querySelector(
+            '[data-testid="id-agent"] [data-happy-desktop-ui="message-identity"]',
+        ),
+    ).toBeNull();
+    expect(
+        view.container.querySelector('[data-testid="id-agent"] [data-happy-desktop-ui="avatar"]'),
+    ).toBeNull();
     expect(
         view.$('[data-testid="id-agent"] [data-happy-desktop-ui="message-content"]').bounds().x,
     ).toBe(30);
-    (agentIdentity.element as HTMLButtonElement).click();
     (agentAuthor.element as HTMLButtonElement).click();
-    expect(agentOpens).toEqual(["agent", "agent"]);
+    expect(agentOpens).toEqual(["agent"]);
     /* ---- Grouped follow-up exposes no identity affordance ----------------- */
     const groupedRoot = view.$('[data-testid="id-grouped"] [data-happy-desktop-ui="message"]');
     expect(
@@ -1031,7 +1031,7 @@ it("makes the avatar and author name a profile affordance without shifting geome
     expect(groupedRoot.element.querySelector('[data-happy-desktop-ui="avatar"]')).toBeNull();
     await view.screenshot("Message.identity.test");
 });
-it("uses the Happy logo as the conversation agent’s compact inline avatar", async () => {
+it("draws the conversation’s own agent without an avatar, its name on the agent text line", async () => {
     const view = createRenderer().render(
         () =>
             stage(
@@ -1048,12 +1048,21 @@ it("uses the Happy logo as the conversation agent’s compact inline avatar", as
         { width: 560, height: 80 },
     );
     await view.ready();
-    const avatar = view.$('[data-testid="happy-agent"] [data-happy-desktop-ui="avatar"]');
-    expect(avatar.bounds()).toEqual({ x: 14, y: 20, width: 12, height: 12 });
-    expect(avatar.element.getAttribute("data-size")).toBe("xs");
-    expect(avatar.computedStyle("background-color")).toBe("rgba(0, 0, 0, 0)");
-    const image = view.$('[data-testid="happy-agent"] [data-happy-desktop-ui="avatar-image"]');
-    expect((image.element as HTMLImageElement).src).toBe(happyLogoBlackUrl);
+    /* An agent's reply draws no avatar, the conversation's own agent included:
+       `brandAvatar` puts no Happy logo in the gutter's slot, which stays empty. */
+    const gutter = view.$('[data-testid="happy-agent"] [data-happy-desktop-ui="message-gutter"]');
+    expect(gutter.bounds()).toEqual({ x: 12, y: 18, width: 16, height: 16 });
+    expect(gutter.element.childElementCount).toBe(0);
+    expect(
+        view.container.querySelector(
+            '[data-testid="happy-agent"] [data-happy-desktop-ui="avatar"]',
+        ),
+    ).toBeNull();
+    expect(
+        view.container.querySelector(
+            '[data-testid="happy-agent"] [data-happy-desktop-ui="avatar-image"]',
+        ),
+    ).toBeNull();
     /* Agent rows carry no meta margin-left, so the author name starts at the
        row's own 30px agent padding-left (see message.css's
        `:not([data-agent]):not([data-own]) .happy-message__meta` comment). */
