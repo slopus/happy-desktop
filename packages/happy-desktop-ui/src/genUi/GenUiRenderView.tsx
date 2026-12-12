@@ -68,6 +68,12 @@ export type GenUiRenderViewProps = {
     readonly settled?: ReadonlySet<string>;
     /** Elements' action results by key: drawn done or failed, and still acting. */
     readonly results?: ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    /**
+     * The host is carrying an answer out beyond the press, such as a plugin's
+     * configuration: every control is held until it is gone, and the element
+     * whose key it names, if any, draws working.
+     */
+    readonly pending?: { readonly elementKey: string | null };
     readonly handbookPreview?: ReactNode;
     /** The address of one of the artifact's files, through the host's file route. */
     readonly fileUrl: (path: string) => string;
@@ -84,6 +90,11 @@ export type GenUiRenderViewProps = {
      * root card then keeps its content but not a second frame.
      */
     readonly framed?: boolean;
+    /**
+     * Draws the document inside a frame the host already drew, such as a
+     * dialog: a root card keeps its content but not its own frame.
+     */
+    readonly bare?: boolean;
 };
 
 /** Where "regular" layouts begin, in CSS pixels of the document's own width. */
@@ -114,6 +125,7 @@ type Host = {
     readonly unpick: (group: string, elementKey: string) => void;
     readonly settled: ReadonlySet<string>;
     readonly results: ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    readonly pending?: { readonly elementKey: string | null };
     readonly handbookPreview?: ReactNode;
 };
 
@@ -203,8 +215,10 @@ function useActivation(
     const picked = group === undefined ? undefined : host.picked.get(group);
     const chosen = (picked !== undefined && picked === elementKey) || host.settled.has(elementKey);
     const result = host.results.get(elementKey)?.outcome;
+    const working = host.pending !== undefined && host.pending.elementKey === elementKey;
     const disabled =
         !supported ||
+        host.pending !== undefined ||
         (picked !== undefined && !chosen) ||
         (action?.type === "handbook_apply" && result?.type === "success");
     const failure = result?.type === "failure" ? result : undefined;
@@ -230,7 +244,7 @@ function useActivation(
             },
         );
     };
-    return { press, run, disabled, chosen, supported, result, failure, refusal };
+    return { press, run, disabled, chosen, supported, result, failure, refusal, working };
 }
 
 /* ---- Text ------------------------------------------------------------------ */
@@ -592,11 +606,8 @@ const buttonVariants = {
 
 function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure, refusal } = useActivation(
-        node.key,
-        node.action,
-        node.group,
-    );
+    const { press, run, disabled, chosen, supported, result, failure, refusal, working } =
+        useActivation(node.key, node.action, node.group);
     const chip = node.variant === "chip";
     const approval = node.action?.type === "handbook_apply";
     const errorId = useId();
@@ -634,9 +645,9 @@ function ButtonView(props: { node: GenUiButton }) {
             }
             title={!supported ? NOT_SUPPORTED : !approval && failed ? failure?.message : undefined}
             variant={buttonVariants[node.variant]}
-            working={press === "pending"}
+            working={press === "pending" || working}
         >
-            {glyph && press !== "pending" ? (
+            {glyph && press !== "pending" && !working ? (
                 <GenUiIcon
                     className="gen-ui-button__glyph"
                     name={glyph}
@@ -932,6 +943,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             }),
         settled: props.settled ?? NONE_SETTLED,
         results: props.results ?? NO_RESULTS,
+        ...(props.pending ? { pending: props.pending } : {}),
         ...(props.handbookPreview ? { handbookPreview: props.handbookPreview } : {}),
     };
     const shown = viewing ? viewing.items[viewing.index] : undefined;
@@ -967,6 +979,10 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                             <Node node={document.root} />
                         </InCardContext>
                     </div>
+                ) : document.root && props.bare ? (
+                    <InCardContext value>
+                        <Node node={document.root} />
+                    </InCardContext>
                 ) : document.root ? (
                     <Node node={document.root} />
                 ) : document.fallback !== undefined ? (

@@ -373,7 +373,9 @@ function InstallationShelfRow(props: {
             {installation.available &&
             (installation.status === "active" ||
                 installation.status === "notConfigured" ||
-                installation.status === "methodUnavailable") ? (
+                installation.status === "methodUnavailable" ||
+                installation.status === "configurationNeeded" ||
+                installation.status === "configurationFailed") ? (
                 <PluginStorePill
                     action={ready ? "open" : "configure"}
                     onPress={() => props.onOpen(installation.pluginId)}

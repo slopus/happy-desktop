@@ -90,6 +90,9 @@ const STATUS_LABEL: Record<HappyAgentPluginInstallationStatus, string> = {
     failed: "Failed",
     notConfigured: "Needs setup",
     methodUnavailable: "Needs setup again",
+    configurationNeeded: "One step left",
+    submitting: "Connecting…",
+    configurationFailed: "Setup failed",
 };
 
 /** An installation's state as a dot and a word. */
@@ -101,9 +104,9 @@ export function PluginInstallationStatus(props: {
         ? "muted"
         : status === "active"
           ? "ready"
-          : status === "installing"
+          : status === "installing" || status === "submitting"
             ? "muted"
-            : status === "failed"
+            : status === "failed" || status === "configurationFailed"
               ? "failed"
               : "attention";
     return (
@@ -120,6 +123,10 @@ export function PluginInstallationStatus(props: {
  */
 export const FEATURE_PLUGIN_NOTE =
     "Just for you, in every team you belong to. Uninstalling hides it for you and deletes nothing: what your team made with it stays, other members keep using it, and installing it again brings everything back.";
+
+/** What someone who may not manage plugins reads where an installation waits on its plugin's screen. */
+export const CONFIGURATION_MEMBER_NOTE =
+    "Someone who manages plugins needs to finish setting it up before agents can use it.";
 
 /** How one installation is named: the plugin name, with its label when the person gave one. */
 export function pluginInstallationTitle(installation: HappyAgentPluginInstallation): string {

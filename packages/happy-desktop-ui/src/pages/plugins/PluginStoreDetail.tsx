@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type {
-    HappyAgentPlugin,
-    HappyAgentPluginInstallation,
-    HappyAgentPluginStore,
+import {
+    happyAgentPluginInstallationConfiguring,
+    type HappyAgentPlugin,
+    type HappyAgentPluginInstallation,
+    type HappyAgentPluginStore,
 } from "happy-desktop-state";
 import { Button } from "../../Button";
 import { Icon } from "../../Icon";
@@ -14,9 +15,11 @@ import type { MenuItem } from "../../Menu";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import type { HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
+import { PluginConfigurationScreen } from "./PluginConfigurationScreen";
 import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 import {
+    CONFIGURATION_MEMBER_NOTE,
     FEATURE_PLUGIN_NOTE,
     PluginInstallationStatus,
     PluginMark,
@@ -52,6 +55,11 @@ export function PluginStoreDetail(props: {
         (plugin.authMethods.length > 0 ||
             (store.toolGroups.length > 0 && target.defaultTools !== null));
     const state = plugin.install.state;
+    // Signed in, and waiting on the plugin's screen before its tools turn on.
+    const answering =
+        installation?.available && happyAgentPluginInstallationConfiguring(installation.status)
+            ? installation
+            : undefined;
     const actor = props.manage || feature;
     const [configuring, setConfiguring] = useState(() =>
         page.configureOpen && configurable(installation) ? installation?.id : undefined,
@@ -68,7 +76,11 @@ export function PluginStoreDetail(props: {
     // is the facts row's.
     const note = [
         state === "notInstalled" ? `${installedFor}.` : `Installed ${installedFor.toLowerCase()}.`,
-        ...(state === "needsSetup" ? ["Connect an account to turn it on."] : []),
+        ...(answering
+            ? ["Finish setting it up to turn it on."]
+            : state === "needsSetup"
+              ? ["Connect an account to turn it on."]
+              : []),
     ];
     const mainPill =
         state === "notInstalled" ? (
@@ -194,7 +206,22 @@ export function PluginStoreDetail(props: {
                     </div>
                 </div>
             </section>
-            {state === "needsSetup" ? (
+            {answering && props.manage ? (
+                <section
+                    className="happy-plugin-store-page__section"
+                    data-happy-desktop-ui="happy-plugin-store-configuration"
+                >
+                    <PluginConfigurationScreen
+                        installation={answering}
+                        onCancel={page.onConfigurationCancel}
+                        onSubmit={page.onConfigurationSubmit}
+                    />
+                </section>
+            ) : answering ? (
+                <PluginStoreNotice title="One step left." tone="attention">
+                    {CONFIGURATION_MEMBER_NOTE}
+                </PluginStoreNotice>
+            ) : state === "needsSetup" ? (
                 <PluginStoreNotice title="One step left." tone="attention">
                     {props.manage
                         ? `Connect an account so agents can use ${plugin.name}.`
@@ -213,6 +240,7 @@ export function PluginStoreDetail(props: {
             ) : null}
             <PluginFacts
                 actionCount={actionCount}
+                configuring={answering?.status}
                 groupCount={groupCount}
                 plugin={plugin}
                 state={state}
@@ -288,6 +316,8 @@ export function PluginStoreDetail(props: {
                     onConfigure={page.onConfigure}
                     onConnect={page.onConnect}
                     onDisconnect={page.onDisconnect}
+                    onConfigurationSubmit={page.onConfigurationSubmit}
+                    onConfigurationCancel={page.onConfigurationCancel}
                     plugin={plugin}
                     {...(page.onDefaultToolGroupsChange
                         ? { onDefaultToolGroupsChange: page.onDefaultToolGroupsChange }
@@ -356,6 +386,8 @@ function PluginStoreNotice(props: {
 function PluginFacts(props: {
     readonly plugin: HappyAgentPlugin & { readonly store: HappyAgentPluginStore };
     readonly state: HappyAgentPlugin["install"]["state"];
+    /** Where an installation signed in, with the plugin's screen still to answer, stands. */
+    readonly configuring: HappyAgentPluginInstallation["status"] | undefined;
     readonly actionCount: number;
     readonly groupCount: number;
 }) {
@@ -382,14 +414,25 @@ function PluginFacts(props: {
         },
         !props.plugin.authRequired
             ? { label: "Setup", value: "None", detail: "Works right away", tone: "ready" }
-            : props.state === "ready"
-              ? { label: "Setup", value: "Connected", detail: "Ready for agents", tone: "ready" }
-              : {
+            : props.configuring
+              ? {
                     label: "Setup",
-                    value: "Sign-in",
-                    detail: props.state === "needsSetup" ? "Not connected yet" : "After installing",
-                    ...(props.state === "needsSetup" ? { tone: "attention" as const } : {}),
-                },
+                    ...(props.configuring === "submitting"
+                        ? { value: "Connecting…", detail: "Finishing setup" }
+                        : props.configuring === "configurationFailed"
+                          ? { value: "Setup failed", detail: "Try the last step again" }
+                          : { value: "One step left", detail: "Finish connecting" }),
+                    tone: "attention",
+                }
+              : props.state === "ready"
+                ? { label: "Setup", value: "Connected", detail: "Ready for agents", tone: "ready" }
+                : {
+                      label: "Setup",
+                      value: "Sign-in",
+                      detail:
+                          props.state === "needsSetup" ? "Not connected yet" : "After installing",
+                      ...(props.state === "needsSetup" ? { tone: "attention" as const } : {}),
+                  },
         {
             label: "Made by",
             value: store.publisher.name || "—",

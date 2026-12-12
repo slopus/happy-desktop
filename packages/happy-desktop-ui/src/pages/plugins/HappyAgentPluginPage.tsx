@@ -1,10 +1,11 @@
 import { useState, type CSSProperties, type Ref } from "react";
-import type {
-    HappyAgentPlugin,
-    HappyAgentPluginAuthMethod,
-    HappyAgentPluginDefaultTools,
-    HappyAgentPluginInstallation,
-    HappyAgentPluginsSnapshot,
+import {
+    happyAgentPluginInstallationConfiguring,
+    type HappyAgentPlugin,
+    type HappyAgentPluginAuthMethod,
+    type HappyAgentPluginDefaultTools,
+    type HappyAgentPluginInstallation,
+    type HappyAgentPluginsSnapshot,
 } from "happy-desktop-state";
 import { Banner } from "../../Banner";
 import { Button } from "../../Button";
@@ -22,7 +23,9 @@ import {
     HappyAgentPolicySection,
     type HappyAgentPolicyNotice,
 } from "../settings/HappyAgentPolicyNotices";
+import { PluginConfigurationScreen } from "./PluginConfigurationScreen";
 import {
+    CONFIGURATION_MEMBER_NOTE,
     FEATURE_PLUGIN_NOTE,
     PluginInstallationStatus,
     PluginMark,
@@ -60,6 +63,14 @@ export interface HappyAgentPluginPageProps {
     /** Starts an OAuth sign-in in the person's browser. */
     onConnect: (installationId: string, methodId: string) => Promise<unknown>;
     onDisconnect: (installationId: string) => Promise<unknown>;
+    /** Answers an installation's configuration screen with the element pressed. */
+    onConfigurationSubmit: (
+        installationId: string,
+        elementKey: string,
+        values: ReadonlyMap<string, string>,
+    ) => Promise<unknown>;
+    /** Ends an installation's configuration without an answer. */
+    onConfigurationCancel: (installationId: string) => Promise<unknown>;
     /** Turns an installation on or off for the whole server; absent where there is no such switch. */
     onEnabledChange?: (installationId: string, enabled: boolean) => Promise<unknown>;
     /** Sets the tools agents get of an installation. */
@@ -191,6 +202,8 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
                                         onConfigure={props.onConfigure}
                                         onConnect={props.onConnect}
                                         onDisconnect={props.onDisconnect}
+                                        onConfigurationSubmit={props.onConfigurationSubmit}
+                                        onConfigurationCancel={props.onConfigurationCancel}
                                         {...(props.onEnabledChange
                                             ? { onEnabledChange: props.onEnabledChange }
                                             : {})}
@@ -270,6 +283,8 @@ function InstallationCard(props: {
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
     readonly onDisconnect: HappyAgentPluginPageProps["onDisconnect"];
+    readonly onConfigurationSubmit: HappyAgentPluginPageProps["onConfigurationSubmit"];
+    readonly onConfigurationCancel: HappyAgentPluginPageProps["onConfigurationCancel"];
     readonly onEnabledChange?: HappyAgentPluginPageProps["onEnabledChange"];
     /** What the policies covering this installation decided. */
     readonly policy?: HappyAgentPolicyNotice;
@@ -285,6 +300,7 @@ function InstallationCard(props: {
     const disconnect = usePluginAct();
     const signedIn =
         !feature && installation.status === "active" && installation.authMethod !== null;
+    const configuring = happyAgentPluginInstallationConfiguring(installation.status);
     return (
         <article
             className="happy-agent-plugin-card"
@@ -372,7 +388,20 @@ function InstallationCard(props: {
                     </Modal>
                 </ModalOverlay>
             ) : null}
-            {manage && installation.available && !signedIn && methods.length > 0 ? (
+            {configuring && installation.available ? (
+                <div className="happy-agent-plugin-card__part">
+                    {props.manage ? (
+                        <PluginConfigurationScreen
+                            bare
+                            installation={installation}
+                            onCancel={props.onConfigurationCancel}
+                            onSubmit={props.onConfigurationSubmit}
+                        />
+                    ) : (
+                        <p className="happy-agent-plugins__note">{CONFIGURATION_MEMBER_NOTE}</p>
+                    )}
+                </div>
+            ) : manage && installation.available && !signedIn && methods.length > 0 ? (
                 <HappyAgentPluginSetup
                     installation={installation}
                     methods={methods}

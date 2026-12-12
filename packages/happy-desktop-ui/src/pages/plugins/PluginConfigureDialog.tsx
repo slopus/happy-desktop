@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
-import type {
-    HappyAgentPlugin,
-    HappyAgentPluginAuthMethod,
-    HappyAgentPluginGuide,
-    HappyAgentPluginInstallation,
-    HappyAgentPluginToolGroup,
+import {
+    happyAgentPluginInstallationConfiguring,
+    type HappyAgentPlugin,
+    type HappyAgentPluginAuthMethod,
+    type HappyAgentPluginGuide,
+    type HappyAgentPluginInstallation,
+    type HappyAgentPluginToolGroup,
 } from "happy-desktop-state";
 import { Button } from "../../Button";
 import { MarkdownDocument } from "../../MarkdownDocument";
@@ -14,6 +15,7 @@ import { SecretValueField } from "../../SecretValueField";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
 import type { HappyAgentPluginSetupRefusal } from "./HappyAgentPluginPage";
+import { PluginConfigurationScreen } from "./PluginConfigurationScreen";
 import { PluginMark, usePluginAct } from "./pluginPresentation";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 
@@ -30,6 +32,14 @@ export interface PluginConfigureDialogProps {
     ) => Promise<HappyAgentPluginSetupRefusal | undefined>;
     readonly onConnect: (installationId: string, methodId: string) => Promise<unknown>;
     readonly onDisconnect: (installationId: string) => Promise<unknown>;
+    /** Answers the installation's configuration screen with the element pressed. */
+    readonly onConfigurationSubmit: (
+        installationId: string,
+        elementKey: string,
+        values: ReadonlyMap<string, string>,
+    ) => Promise<unknown>;
+    /** Ends the installation's configuration without an answer. */
+    readonly onConfigurationCancel: (installationId: string) => Promise<unknown>;
     readonly onDefaultToolGroupsChange?: (
         installationId: string,
         groupIds: readonly string[],
@@ -45,7 +55,8 @@ const ANCHOR_HEIGHT = 680;
  * Sets one installation up: (1) how it signs in, (2) connecting or pasting
  * what that method asks for, (3) which tool groups agents get. A method that
  * comes with a setup guide widens the dialog and reads the guide beside the
- * form.
+ * form. Once signed in, a plugin that asks one more thing, such as which
+ * account to connect, puts its screen in place of (1) and (2).
  */
 export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const { plugin, installation } = props;
@@ -76,11 +87,13 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
         installation.status === "active" &&
         installation.authMethod !== null &&
         installation.authMethod === method?.id;
-    const guide = method ? (methodStore(method.id)?.setupGuide ?? null) : null;
+    // Signed in, with the plugin's own screen still to answer.
+    const configuring = happyAgentPluginInstallationConfiguring(installation.status);
+    const guide = method && !configuring ? (methodStore(method.id)?.setupGuide ?? null) : null;
     const missing =
         method?.type === "fields" &&
         method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
-    const saves = method?.type === "fields" && !signedIn;
+    const saves = method?.type === "fields" && !signedIn && !configuring;
     const save = () =>
         void act.run(async () => {
             if (method?.type !== "fields") return;
@@ -97,7 +110,18 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
     const form = (
         <div className="happy-plugin-configure__form">
-            {methods.length > 1 ? (
+            {configuring ? (
+                <section className="happy-plugin-configure__step">
+                    {heading("Finish connecting")}
+                    <PluginConfigurationScreen
+                        bare
+                        installation={installation}
+                        onCancel={props.onConfigurationCancel}
+                        onSubmit={props.onConfigurationSubmit}
+                    />
+                </section>
+            ) : null}
+            {methods.length > 1 && !configuring ? (
                 <section className="happy-plugin-configure__step">
                     {heading("How it signs in")}
                     <div
@@ -146,7 +170,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                     </div>
                 </section>
             ) : null}
-            {method ? (
+            {method && !configuring ? (
                 <section className="happy-plugin-configure__step">
                     {heading(
                         signedIn

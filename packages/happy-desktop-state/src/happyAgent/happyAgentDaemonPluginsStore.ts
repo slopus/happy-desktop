@@ -127,6 +127,7 @@ function installationsProject(
                 label: null,
                 status: STATUS[entry.status],
                 error: entry.status === "failed" ? entry.error : null,
+                configuration: null,
                 authMethod: null,
                 toolPrefix: null,
                 image: null,
@@ -330,6 +331,8 @@ export function happyAgentDaemonPluginsStoreCreate(
         installationConfigure: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationConnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationDisconnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
+        installationConfigurationSubmit: () => Promise.reject(new UserError(NO_SIGN_IN)),
+        installationConfigurationCancel: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationEnabledUpdate: () =>
             Promise.reject(new UserError("A machine's plugins have no server-wide switch.")),
         installationDefaultToolsUpdate: () =>

@@ -13,8 +13,12 @@ import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
 import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import {
+    githubCustomConfiguring,
+    githubCustomPlugin,
     githubInstallation,
+    githubPickScreen,
     githubPlugin,
+    storeGithubCustom,
     storeGithubReady,
     storeSnapshot,
 } from "./pluginStoreFixtures";
@@ -106,6 +110,7 @@ const githubActive: HappyAgentPluginInstallation = {
     label: "Acme",
     status: "active",
     error: null,
+    configuration: null,
     authMethod: "token",
     toolPrefix: "plugin_github_",
     image: null,
@@ -137,6 +142,7 @@ const retired: HappyAgentPluginInstallation = {
     label: null,
     status: "notConfigured",
     error: null,
+    configuration: null,
     authMethod: null,
     toolPrefix: "plugin_jira_",
     image: null,
@@ -182,6 +188,7 @@ const pipelinesInstalled: HappyAgentPluginInstallation = {
     label: null,
     status: "active",
     error: null,
+    configuration: null,
     authMethod: null,
     toolPrefix: "",
     image: null,
@@ -215,6 +222,50 @@ const manager: HappyAgentPluginsSnapshot = {
 };
 
 const member: HappyAgentPluginsSnapshot = { ...manager, manage: false };
+
+/*
+ * The plain GitHub plugin with three installations, each answering its
+ * plugin's screen: waiting for the pick, carrying one out, and failed.
+ */
+const configuringInstallation = (
+    id: string,
+    ordinal: number,
+    label: string,
+    status: "configurationNeeded" | "submitting" | "configurationFailed",
+    error: string | null,
+): HappyAgentPluginInstallation => ({
+    ...githubActive,
+    id,
+    ordinal,
+    label,
+    status,
+    authMethod: "install",
+    toolPrefix: `plugin_github_${String(ordinal)}_`,
+    configuration: {
+        screen: githubPickScreen,
+        error,
+        submission:
+            status === "submitting"
+                ? { id: "sub-1", element: "account-48213", userId: "user-1", startedAt: 0 }
+                : null,
+    },
+});
+
+const configuring: HappyAgentPluginsSnapshot = {
+    ...manager,
+    plugins: [github],
+    installations: [
+        configuringInstallation("inst-c1", 1, "Acme", "configurationNeeded", null),
+        configuringInstallation("inst-c2", 2, "Labs", "submitting", null),
+        configuringInstallation(
+            "inst-c3",
+            3,
+            "Personal",
+            "configurationFailed",
+            "GitHub did not answer in time. Pick the account again.",
+        ),
+    ],
+};
 
 const loading: HappyAgentPluginsSnapshot = {
     loading: true,
@@ -277,6 +328,7 @@ const daemonInstallation = (
     label: null,
     status,
     error,
+    configuration: null,
     authMethod: null,
     toolPrefix: null,
     image: null,
@@ -389,6 +441,8 @@ const detailHandlers = {
     onConnect: settle,
     onDefaultToolsChange: settle,
     onDisconnect: settle,
+    onConfigurationSubmit: settle,
+    onConfigurationCancel: settle,
     onEnabledChange: settle,
     onInstall: settle,
     onRemove: settle,
@@ -404,6 +458,8 @@ const dialogHandlers = {
     onConnect: settle,
     onDefaultToolGroupsChange: settle,
     onDisconnect: settle,
+    onConfigurationSubmit: settle,
+    onConfigurationCancel: settle,
     onLinkOpen: () => undefined,
 };
 
@@ -601,6 +657,140 @@ export function HappyAgentPluginsBlueprintPage() {
                         />
                     </DialogStage>
                 </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Signed in to GitHub, with the plugin's screen still to answer: which account to connect. The store page draws the plugin's Gen UI card under the hero; each account's button submits its key. Status reads One step left."
+                label="Plugin page, configuration needed"
+                number="C1"
+                screen="c1-configuration-needed-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId={githubCustomPlugin.id}
+                    plugins={storeGithubCustom(githubCustomConfiguring("configurationNeeded"))}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same page in the dark appearance."
+                label="Plugin page, configuration needed, dark"
+                number="C2"
+                screen="c2-configuration-needed-dark-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <ThemeScope mode="dark">
+                    <HappyAgentPluginPage
+                        {...detailHandlers}
+                        pluginId={githubCustomPlugin.id}
+                        plugins={storeGithubCustom(githubCustomConfiguring("configurationNeeded"))}
+                    />
+                </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The answer is being carried out: the account pressed draws working, every other button and Cancel setup are held, and the note says it takes a moment."
+                label="Plugin page, submitting"
+                number="C3"
+                screen="c3-submitting-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId={githubCustomPlugin.id}
+                    plugins={storeGithubCustom(githubCustomConfiguring("submitting"))}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The plugin refused the answer and asks again: the same screen, with why above it."
+                label="Plugin page, answer refused"
+                number="C4"
+                screen="c4-refused-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId={githubCustomPlugin.id}
+                    plugins={storeGithubCustom(
+                        githubCustomConfiguring("configurationNeeded", {
+                            error: "Happy's GitHub App is no longer installed on acme-labs. Pick another account.",
+                        }),
+                    )}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Carrying the answer out failed: Setup failed, the reason above the screen, which stays to be answered again."
+                label="Plugin page, configuration failed"
+                number="C5"
+                screen="c5-failed-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId={githubCustomPlugin.id}
+                    plugins={storeGithubCustom(
+                        githubCustomConfiguring("configurationFailed", {
+                            error: "GitHub did not answer in time. Pick the account again.",
+                        }),
+                    )}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Someone who may not manage plugins sees that one step is left and who can take it, not the screen."
+                label="Plugin page, configuration needed, member"
+                number="C6"
+                screen="c6-configuration-member-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId={githubCustomPlugin.id}
+                    plugins={storeGithubCustom(
+                        githubCustomConfiguring("configurationNeeded"),
+                        false,
+                    )}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The Configure dialog left open while the person signed in in the browser: once back, the plugin's screen takes the place of the sign-in steps, drawn without a card of its own inside the dialog."
+                label="Configure dialog, configuration needed"
+                number="C7"
+                screen="c7-configure-configuration-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <PluginConfigureDialog
+                        {...dialogHandlers}
+                        installation={githubCustomConfiguring("configurationNeeded")}
+                        manage
+                        plugin={githubCustomPlugin}
+                    />
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same dialog, dark, while the answer is carried out."
+                label="Configure dialog, submitting, dark"
+                number="C8"
+                screen="c8-configure-submitting-dark-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <ThemeScope mode="dark">
+                        <PluginConfigureDialog
+                            {...dialogHandlers}
+                            installation={githubCustomConfiguring("submitting")}
+                            manage
+                            plugin={githubCustomPlugin}
+                        />
+                    </ThemeScope>
+                </DialogStage>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A plugin without a store page: each installation's card carries its status and, while it is configuring, the plugin's screen in place of the sign-in. One waits for the pick, one is connecting, one failed."
+                label="Plugin, installations configuring"
+                number="C9"
+                screen="c9-plain-configuring-1100x1700"
+                window={PAGE_WINDOW}
+            >
+                <HappyAgentPluginPage {...detailHandlers} pluginId="github" plugins={configuring} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A manager sees what is installed, then every plugin the server offers with Install on its row. An installation of a plugin the server stopped offering reads Unavailable."

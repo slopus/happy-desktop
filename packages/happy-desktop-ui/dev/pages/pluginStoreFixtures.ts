@@ -1,6 +1,7 @@
 import type {
     HappyAgentPlugin,
     HappyAgentPluginAsset,
+    HappyAgentPluginConfiguration,
     HappyAgentPluginInstallation,
     HappyAgentPluginStore,
     HappyAgentPluginToolGroup,
@@ -289,6 +290,7 @@ export const githubInstallation: HappyAgentPluginInstallation = {
     label: null,
     status: "notConfigured",
     error: null,
+    configuration: null,
     authMethod: null,
     toolPrefix: "plugin_github_",
     image: githubBase.image,
@@ -539,3 +541,148 @@ export const storeGithubReady: HappyAgentPluginsSnapshot = {
         entry.id === "gh-1" ? { ...entry, status: "active", authMethod: "token" } : entry,
     ),
 };
+
+/*
+ * GitHub Custom App once Happy's GitHub App is installed in the browser: the
+ * installation asks which account to connect, as the plugin's screen, one
+ * button per account keyed `account-<GitHub installation ID>` whose `tool`
+ * action the server reads back from the stored screen. Compiled the way the
+ * server compiles the plugin's card.
+ */
+
+const accountButton = (id: number, login: string, organization: boolean) =>
+    [
+        `account-${String(id)}`,
+        {
+            type: "button",
+            props: {
+                label: login,
+                icon: organization ? "users" : "user",
+                variant: "secondary",
+                action: {
+                    type: "tool",
+                    name: "github_pick_installation",
+                    input: { githubInstallationId: id },
+                },
+            },
+        },
+    ] as const;
+
+const GITHUB_ACCOUNTS = [
+    accountButton(48213, "acme-corp", true),
+    accountButton(48377, "acme-labs", true),
+    accountButton(51904, "octo-steve", false),
+] as const;
+
+export const githubPickScreen: NonNullable<HappyAgentPluginConfiguration["screen"]> = {
+    genuiRender: 1,
+    compiler: "1.0.0",
+    fallback: "Pick the GitHub organization or account to connect.",
+    root: "card",
+    elements: {
+        card: {
+            type: "box",
+            props: { role: "card", gap: "blocks" },
+            children: ["card.header", "text", ...GITHUB_ACCOUNTS.map(([key]) => key)],
+        },
+        "card.header": {
+            type: "box",
+            props: {
+                role: "header",
+                direction: "row",
+                gap: "inline",
+                align: "start",
+                justify: "between",
+            },
+            children: ["card.heading"],
+        },
+        "card.heading": {
+            type: "box",
+            props: { gap: "tight", grow: true },
+            children: ["card.title"],
+        },
+        "card.title": {
+            type: "text",
+            props: { spans: [{ text: "Choose what to connect" }], role: "title" },
+        },
+        text: {
+            type: "text",
+            props: {
+                spans: [
+                    {
+                        text: "Pick the GitHub organization or account this installation connects. Install the plugin again to connect another.",
+                    },
+                ],
+                role: "body",
+            },
+        },
+        ...Object.fromEntries(GITHUB_ACCOUNTS),
+    },
+};
+
+const githubCustomBase: HappyAgentPlugin = {
+    ...githubBase,
+    id: "githubcustom",
+    name: "GitHub Custom App",
+    authMethods: [{ type: "oauth", id: "app", label: "GitHub", scopes: [] }],
+    multiInstance: true,
+    install: { state: "needsSetup", installationId: "ghc-1" },
+    store: githubBase.store && {
+        ...githubBase.store,
+        tagline: "Connect one GitHub organization through Happy's GitHub App",
+        featured: null,
+        methods: [
+            {
+                id: "app",
+                summary: "Install Happy's GitHub App, then pick the account it connects.",
+                recommended: true,
+                setupGuide: null,
+            },
+        ],
+    },
+};
+
+const githubCustomInstallation: HappyAgentPluginInstallation = {
+    ...githubInstallation,
+    id: "ghc-1",
+    pluginId: "githubcustom",
+    name: "GitHub Custom App",
+    authMethod: "app",
+    toolPrefix: "plugin_githubcustom_",
+};
+
+/** The GitHub Custom App installation in one configuring state. */
+export const githubCustomConfiguring = (
+    status: "configurationNeeded" | "submitting" | "configurationFailed",
+    configuration: Partial<HappyAgentPluginConfiguration> = {},
+): HappyAgentPluginInstallation => ({
+    ...githubCustomInstallation,
+    status,
+    configuration: {
+        screen: githubPickScreen,
+        error: null,
+        submission:
+            status === "submitting"
+                ? {
+                      id: "sub-1",
+                      element: "account-48377",
+                      userId: "user-1",
+                      startedAt: 1_797_000_000_000,
+                  }
+                : null,
+        ...configuration,
+    },
+});
+
+export const githubCustomPlugin = githubCustomBase;
+
+/** The store with GitHub Custom App installed and its installation in `installation`'s state. */
+export const storeGithubCustom = (
+    installation: HappyAgentPluginInstallation,
+    manage = true,
+): HappyAgentPluginsSnapshot => ({
+    ...storeSnapshot,
+    manage,
+    plugins: [...storeSnapshot.plugins, githubCustomBase],
+    installations: [...storeSnapshot.installations, installation],
+});

@@ -1448,3 +1448,33 @@
     gap: 12px;
     min-height: 28px;
 }
+
+/* ---- Configuration screen ---------------------------------------------- */
+
+.happy-plugin-configuration {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-plugin-configuration__foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.happy-plugin-configuration__note {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* On a page the screen's card lines up with the banner over it, not with the text around it. */
+.happy-plugin-configuration > .gen-ui > .gen-ui-box[data-role="card"] {
+    margin-inline: 0;
+}

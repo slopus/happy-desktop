@@ -1031,6 +1031,10 @@ export {
     type HappyAgentPluginSetupRefusal,
 } from "./pages/plugins/HappyAgentPluginPage";
 export {
+    PluginConfigurationScreen,
+    type PluginConfigurationScreenProps,
+} from "./pages/plugins/PluginConfigurationScreen";
+export {
     HappyAgentPipelinesPage,
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";

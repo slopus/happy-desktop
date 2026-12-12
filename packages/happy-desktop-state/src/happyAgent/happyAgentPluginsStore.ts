@@ -1,3 +1,5 @@
+import { Value } from "@sinclair/typebox/value";
+import { genUiRenderDocumentSchema, type GenUiRenderDocument } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -218,13 +220,56 @@ export interface HappyAgentCustomPlugin {
  * `notConfigured` is installed but waiting for a sign-in; `methodUnavailable`
  * signed in with a method this server no longer offers. `installing` and
  * `failed` are a Happy Agent unpacking a plugin, and that ending in an error.
+ * `configurationNeeded` is signed in and waiting for the person to answer the
+ * plugin's screen, such as which account to connect; `submitting` is carrying
+ * that answer out, and `configurationFailed` is it having failed, with the
+ * screen still there to answer again. Only `active` offers tools.
  */
 export type HappyAgentPluginInstallationStatus =
     | "active"
     | "installing"
     | "failed"
     | "notConfigured"
-    | "methodUnavailable";
+    | "methodUnavailable"
+    | "configurationNeeded"
+    | "submitting"
+    | "configurationFailed";
+
+/** Whether an installation waits on, or is carrying out, an answer to its plugin's screen. */
+export function happyAgentPluginInstallationConfiguring(
+    status: HappyAgentPluginInstallationStatus,
+): boolean {
+    return (
+        status === "configurationNeeded" ||
+        status === "submitting" ||
+        status === "configurationFailed"
+    );
+}
+
+/** The answer an installation is carrying out, or carried out last; never the values entered. */
+export interface HappyAgentPluginConfigurationSubmission {
+    readonly id: string;
+    /** The render key of the element pressed. */
+    readonly element: string;
+    readonly userId: string;
+    /** Epoch milliseconds. */
+    readonly startedAt: number;
+}
+
+/**
+ * What an installation's plugin asks of the person before its tools turn on:
+ * a Gen UI screen to answer while it is configuring, why the last answer was
+ * refused or failed, and the last answer.
+ */
+export interface HappyAgentPluginConfiguration {
+    /**
+     * The compiled Gen UI render document to draw. Pressing an element whose
+     * action is `tool` answers it with that element's key; the tool never runs.
+     */
+    readonly screen: GenUiRenderDocument | null;
+    readonly error: string | null;
+    readonly submission: HappyAgentPluginConfigurationSubmission | null;
+}
 
 /** What agents get of an installation's tools. */
 export type HappyAgentPluginDefaultTools =
@@ -250,6 +295,8 @@ export interface HappyAgentPluginInstallation {
     readonly status: HappyAgentPluginInstallationStatus;
     /** Why a `failed` installation failed. */
     readonly error: string | null;
+    /** Its plugin's screen while it is configuring; null otherwise. */
+    readonly configuration: HappyAgentPluginConfiguration | null;
     /** The method it signed in with, if any. */
     readonly authMethod: string | null;
     /** What the agent's tools from this installation are named with, where it has tools. */
@@ -339,6 +386,20 @@ export interface HappyAgentPluginsStore {
     ): Promise<void>;
     /** Forgets every secret of an installation, revoking each grant upstream where it can. */
     installationDisconnect(installationId: string): Promise<void>;
+    /**
+     * Answers an installation's configuration screen with the element pressed
+     * and what was entered. Resolves once the server took the answer, which it
+     * carries out in the background; the installation then reads `submitting`
+     * until it ends. Pressing the same element again after a lost answer
+     * repeats that answer rather than making another.
+     */
+    installationConfigurationSubmit(
+        installationId: string,
+        elementKey: string,
+        values: ReadonlyMap<string, string>,
+    ): Promise<void>;
+    /** Ends an installation's configuration without an answer. */
+    installationConfigurationCancel(installationId: string): Promise<void>;
     /** Turns an installation on or off for the whole server. */
     installationEnabledUpdate(installationId: string, enabled: boolean): Promise<void>;
     /** Sets which of an installation's tools agents get. */
@@ -427,8 +488,44 @@ function methodRead(value: unknown): HappyAgentPluginAuthMethod | undefined {
 }
 
 function statusRead(status: unknown, reason: unknown): HappyAgentPluginInstallationStatus {
-    if (status === "active") return "active";
-    return reason === "method_unavailable" ? "methodUnavailable" : "notConfigured";
+    switch (status) {
+        case "active":
+            return "active";
+        case "configuration_needed":
+            return "configurationNeeded";
+        case "submitting":
+            return "submitting";
+        case "configuration_failed":
+            return "configurationFailed";
+        default:
+            return reason === "method_unavailable" ? "methodUnavailable" : "notConfigured";
+    }
+}
+
+function configurationRead(value: unknown): HappyAgentPluginConfiguration | null {
+    const configuration = recordOf(value);
+    if (!configuration) return null;
+    const screen = configuration.screen;
+    const submission = recordOf(configuration.submission);
+    const submissionId = textOrNull(submission?.id);
+    return {
+        screen: Value.Check(genUiRenderDocumentSchema, screen) ? screen : null,
+        error: textOrNull(configuration.error),
+        submission:
+            submission && submissionId !== null
+                ? {
+                      id: submissionId,
+                      element: text(submission.element),
+                      userId: text(submission.userId),
+                      startedAt: numberOr(submission.startedAt, 0),
+                  }
+                : null,
+    };
+}
+
+/** A refusal the same answer would get again; anything else may not have reached the server. */
+function refused(error: unknown): boolean {
+    return error instanceof HappyCloudRequestRefusal && error.status < 500;
 }
 
 /** A server older than feature plugins names no kind; every plugin it offers is an integration. */
@@ -508,6 +605,11 @@ export function happyAgentPluginsStoreCreate(deps: {
     let readAgain = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let follow: AbortController | undefined;
+    /**
+     * Answers sent without a server's answer, by installation and element: a
+     * press after a lost one repeats it under the same ID.
+     */
+    const unanswered = new Map<string, string>();
     const installation = (id: string): string =>
         `v0/plugins/installations/${encodeURIComponent(id)}`;
 
@@ -731,6 +833,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             label: textOrNull(entry.label),
             status: statusRead(entry.status, entry.reason),
             error: null,
+            configuration: null,
             authMethod: textOrNull(entry.authMethod),
             toolPrefix: textOrNull(entry.toolPrefix),
             image: imageRead(entry.image),
@@ -740,6 +843,29 @@ export function happyAgentPluginsStoreCreate(deps: {
             defaultToolGroups: toolGroupStatesRead(recordOf(entry.defaults)?.groups),
             ...happyAgentPolicyStatusField(entry.policy),
         };
+    };
+
+    /**
+     * An installation with its configuration, read on its own while it is
+     * configuring; that read also repairs an answer that runs nowhere. One that
+     * fails keeps what was shown before.
+     */
+    const configurationAttach = async (
+        listed: HappyAgentPluginInstallation,
+    ): Promise<HappyAgentPluginInstallation> => {
+        if (!happyAgentPluginInstallationConfiguring(listed.status)) return listed;
+        try {
+            const answer = recordOf(await deps.request("GET", installation(listed.id)));
+            const read = installationRead(answer?.installation);
+            return {
+                ...listed,
+                ...(read ? { status: read.status } : {}),
+                configuration: configurationRead(answer?.configuration),
+            };
+        } catch {
+            const shown = store.getState().installations.find((entry) => entry.id === listed.id);
+            return { ...listed, configuration: shown?.configuration ?? null };
+        }
     };
 
     /** Takes one installation the server answered a change with into the list. */
@@ -771,10 +897,13 @@ export function happyAgentPluginsStoreCreate(deps: {
         ]);
         const manage = recordOf(installed)?.canManage === true;
         if (disposed) return;
-        const installations = listOf(recordOf(installed)?.installations).flatMap((entry) => {
+        const listed = listOf(recordOf(installed)?.installations).flatMap((entry) => {
             const read = installationRead(entry);
             return read ? [read] : [];
         });
+        // The list names no screens: each configuring installation is read on its own.
+        const installations = await Promise.all(listed.map(configurationAttach));
+        if (disposed) return;
         const current = store.getState();
         const { error: _cleared, ...rest } = current;
         store.setState(
@@ -938,6 +1067,38 @@ export function happyAgentPluginsStoreCreate(deps: {
             write(async () => {
                 await deps.request("POST", `${installation(installationId)}/disconnect`, {});
             }),
+        installationConfigurationSubmit: (installationId, elementKey, values) =>
+            write(async () => {
+                const key = JSON.stringify([installationId, elementKey]);
+                const submissionId = unanswered.get(key) ?? crypto.randomUUID();
+                unanswered.set(key, submissionId);
+                try {
+                    const answer = await deps.request(
+                        "POST",
+                        `${installation(installationId)}/configuration`,
+                        { submissionId, elementKey, values: Object.fromEntries(values) },
+                    );
+                    unanswered.delete(key);
+                    const read = installationRead(recordOf(answer)?.installation);
+                    if (read) installationAnswered(installationId, { status: read.status });
+                } catch (error) {
+                    if (refused(error)) unanswered.delete(key);
+                    throw error;
+                }
+            }),
+        installationConfigurationCancel: (installationId) =>
+            write(async () => {
+                const answer = await deps.request(
+                    "DELETE",
+                    `${installation(installationId)}/configuration`,
+                );
+                const read = installationRead(recordOf(answer)?.installation);
+                if (read)
+                    installationAnswered(installationId, {
+                        status: read.status,
+                        configuration: null,
+                    });
+            }),
         installationEnabledUpdate: (installationId, enabled) =>
             write(async () => {
                 const answer = await deps.request(
@@ -997,6 +1158,9 @@ export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
     installationConfigure: () => Promise.reject(new UserError("This server has no plugins.")),
     installationConnect: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDisconnect: () => Promise.resolve(),
+    installationConfigurationSubmit: () =>
+        Promise.reject(new UserError("This server has no plugins.")),
+    installationConfigurationCancel: () => Promise.resolve(),
     installationEnabledUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDefaultToolsUpdate: () =>
         Promise.reject(new UserError("This server has no plugins.")),
