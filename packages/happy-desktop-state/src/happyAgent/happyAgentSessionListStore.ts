@@ -1698,6 +1698,23 @@ export function happyAgentSessionListStoreCreate(
             .map(({ entry }) => entry);
     };
 
+    /**
+     * `entries` with the ones `order` names in that order, each taking the
+     * place of one of them as the host lists it; every other entry keeps the
+     * place the host gave it.
+     */
+    const orderWithin = <T extends { readonly id: string }>(
+        entries: readonly T[],
+        order: readonly string[],
+    ): readonly T[] => {
+        const arranged = orderByIds(
+            entries.filter((entry) => order.includes(entry.id)),
+            order,
+        );
+        let next = 0;
+        return entries.map((entry) => (order.includes(entry.id) ? arranged[next++]! : entry));
+    };
+
     const optimisticOrderApply = (
         projected: readonly HappyAgentProjectGroup[],
     ): readonly HappyAgentProjectGroup[] => {
@@ -1969,10 +1986,21 @@ export function happyAgentSessionListStoreCreate(
                 : listed.filter((task) => !taskLeaves.has(task.id) && !taskArchives.has(task.id)),
         );
         if (taskOrder !== undefined) {
-            if (orderMatches(joined, taskOrder.order)) {
+            // Judged among the tasks the move arranged alone: one joined since
+            // (a task an agent made for the reader, say) is the host's to
+            // place, and must neither keep the move from settling nor be
+            // pushed below everything it arranged.
+            const arranged = new Set(taskOrder.order);
+            const present = new Set<string>(joined.map((task) => task.id));
+            if (
+                orderMatches(
+                    joined.filter((task) => arranged.has(task.id)),
+                    taskOrder.order.filter((id) => present.has(id)),
+                )
+            ) {
                 taskMutations.delete(taskOrder.mutationId);
                 taskOrder = undefined;
-            } else joined = orderByIds(joined, taskOrder.order);
+            } else joined = orderWithin(joined, taskOrder.order);
         }
         return {
             tasks: joined,
@@ -2792,6 +2820,9 @@ export function happyAgentSessionListStoreCreate(
                 // whatever the host lists, and its waiters are told so.
                 removalForget(expired);
                 removalSettle(expired, false);
+                // A move whose answer can no longer be heard stops holding
+                // the list: the host's own order stands.
+                if (taskOrder?.mutationId === expired) taskOrder = undefined;
             }
         }
         return mutationId;
