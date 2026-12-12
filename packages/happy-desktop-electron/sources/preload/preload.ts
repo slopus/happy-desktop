@@ -116,6 +116,11 @@ const bridge: HappyDesktopBridge = {
                       ipcRenderer.invoke(desktopIpc.happyCloudInvitePreview, token),
                   inviteAccept: (token: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudInviteAccept, token),
+                  phoneSignInBegin: () => ipcRenderer.invoke(desktopIpc.happyCloudPhoneSignInBegin),
+                  phoneSignInWait: (attemptId: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudPhoneSignInWait, attemptId),
+                  phoneSignInCancel: (attemptId: string) =>
+                      ipcRenderer.invoke(desktopIpc.happyCloudPhoneSignInCancel, attemptId),
                   supervisor: {
                       get: () => ipcRenderer.invoke(desktopIpc.happyCloudSupervisorGet),
                       subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void) {

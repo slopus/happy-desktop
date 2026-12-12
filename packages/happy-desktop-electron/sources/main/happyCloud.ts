@@ -73,6 +73,20 @@ export interface HappyCloud {
      * The token goes to the account API in the request's body and nowhere else.
      */
     inviteAccept(token: string): Promise<HappyCloudInviteAcceptResult>;
+    /**
+     * Lists a server this computer was signed in to from a phone and holds the
+     * server's own tokens from that answer: the same sign-in `serverConnect`
+     * holds, issued for this computer alone. The server's address is this
+     * build's, from `name`, and the access token must name exactly that
+     * address as an audience. Any sign-in the server already had here is
+     * revoked first. Tokens that are refused, or that `wanted` says nobody
+     * waits for any more, are revoked instead of held. Returns the connection ID.
+     */
+    serverSignedIn(
+        name: string,
+        tokens: Record<string, unknown>,
+        wanted: () => boolean,
+    ): Promise<DesktopServerSignInResult<string>>;
 }
 
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
@@ -153,6 +167,31 @@ export function happyCloudCreate(input: {
             return SIGN_IN_REQUIRED;
         }
         return read(response.status, json);
+    };
+
+    /** Lists `name` if it is new here, and holds its sign-in. */
+    const serverHold = (
+        name: string,
+        issued: OAuthCredential,
+    ): DesktopServerSignInResult<string> => {
+        if (!names.includes(name)) {
+            names = [...names, name];
+            void writeFile(input.listPath, `${JSON.stringify(names)}\n`).catch((error: unknown) =>
+                console.error("Happy Cloud servers could not be saved.", error),
+            );
+            input.sessions().directChanged();
+        }
+        const connectionId = happyCloudConnectionId(name);
+        try {
+            input.sessions().directSignIn(connectionId, issued);
+        } catch (error) {
+            return {
+                ok: false,
+                message: error instanceof Error ? error.message : "Signing in didn't work.",
+                code: "failed",
+            };
+        }
+        return { ok: true, value: connectionId };
     };
 
     /** Every server the account was seen to belong to, by ID, from list, create and join. */
@@ -287,10 +326,8 @@ export function happyCloudCreate(input: {
         }
     };
 
-    /** Ends a sign-in here and revokes it at the account API. */
-    const signOut = async (connectionId: string): Promise<void> => {
-        const refreshToken = input.sessions().directSignOut(connectionId);
-        if (refreshToken === null) return;
+    /** Revokes a refresh token at the account API; nothing is held here to forget. */
+    const revoke = async (refreshToken: string): Promise<void> => {
         // RFC 7009: the answer is always 200, and a failed revocation
         // still leaves the sign-in forgotten here.
         await input
@@ -301,6 +338,12 @@ export function happyCloudCreate(input: {
                 redirect: "error",
             })
             .catch(() => undefined);
+    };
+
+    /** Ends a sign-in here and revokes it at the account API. */
+    const signOut = async (connectionId: string): Promise<void> => {
+        const refreshToken = input.sessions().directSignOut(connectionId);
+        if (refreshToken !== null) await revoke(refreshToken);
     };
 
     return {
@@ -597,25 +640,37 @@ export function happyCloudCreate(input: {
             // The account's pass exists only to be traded for a server's own
             // sign-in; it is never kept or reused after that.
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
-            if (!names.includes(server.name)) {
-                names = [...names, server.name];
-                void writeFile(input.listPath, `${JSON.stringify(names)}\n`).catch(
-                    (error: unknown) =>
-                        console.error("Happy Cloud servers could not be saved.", error),
-                );
-                input.sessions().directChanged();
-            }
-            const connectionId = happyCloudConnectionId(server.name);
-            try {
-                input.sessions().directSignIn(connectionId, issued);
-            } catch (error) {
-                return {
-                    ok: false,
-                    message: error instanceof Error ? error.message : "Signing in didn't work.",
-                    code: "failed",
-                };
-            }
-            return { ok: true, value: connectionId };
+            return serverHold(server.name, issued);
+        },
+        async serverSignedIn(name, tokens, wanted) {
+            // Tokens that are not held are not left standing either.
+            const refused = (failure: Failure): Failure => {
+                if (typeof tokens.refresh_token === "string" && tokens.refresh_token !== "")
+                    void revoke(tokens.refresh_token);
+                return failure;
+            };
+            const unreadable: Failure = {
+                ok: false,
+                message: "The server's sign-in couldn't be read.",
+                code: "failed",
+            };
+            const cancelled: Failure = {
+                ok: false,
+                message: "Signing in was cancelled.",
+                code: "cancelled",
+            };
+            if (!happyCloudServerNameValid(name)) return refused(unreadable);
+            // The address is this build's, from the name: never one handed over.
+            const url = happyCloudServerUrl(name);
+            const issued = serverTokenRead(tokens, url);
+            if (!issued || !tokenForServer(issued.accessToken, url)) return refused(unreadable);
+            if (!wanted()) return refused(cancelled);
+            // Whoever was signed in to it here is not known to be who approved
+            // this: their sign-in ends before this one takes its place.
+            const connectionId = happyCloudConnectionId(name);
+            if (input.sessions().credential(connectionId)) await signOut(connectionId);
+            if (!wanted()) return refused(cancelled);
+            return serverHold(name, issued);
         },
     };
 }
@@ -789,6 +844,24 @@ function imageUrlRead(value: unknown): string | undefined {
         return url.origin === new URL(HAPPY_CLOUD_API_URL).origin ? url.href : undefined;
     } catch {
         return undefined;
+    }
+}
+
+/**
+ * Whether a server's access token names exactly `serverUrl` as an audience
+ * (`aud`, one address or a list that may name others too). It is not verified
+ * here; the server verifies it, and this only keeps tokens issued for another
+ * server from being held as this one's.
+ */
+function tokenForServer(token: string, serverUrl: string): boolean {
+    try {
+        const claims = JSON.parse(
+            Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"),
+        ) as { readonly aud?: unknown };
+        const audiences = typeof claims.aud === "string" ? [claims.aud] : claims.aud;
+        return Array.isArray(audiences) && audiences.includes(serverUrl);
+    } catch {
+        return false;
     }
 }
 
