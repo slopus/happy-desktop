@@ -270,6 +270,23 @@ function opApply(message: HappyMessagingMessage, op: MessageOp): HappyMessagingM
     }
 }
 
+/** A picture's or recording's own bytes as an address the draft can draw, where the browser makes one. */
+function attachmentPreviewCreate(file: File): string | undefined {
+    if (typeof URL.createObjectURL !== "function") return undefined;
+    try {
+        return URL.createObjectURL(file);
+    } catch {
+        return undefined;
+    }
+}
+
+/** Lets go of the addresses drafts drew their pictures from. */
+function attachmentPreviewsRelease(attachments: readonly HappyMessagingDraftAttachment[]): void {
+    if (typeof URL.revokeObjectURL !== "function") return;
+    for (const { previewUrl } of attachments)
+        if (previewUrl !== undefined) URL.revokeObjectURL(previewUrl);
+}
+
 function waitFor(milliseconds: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve) => {
         const done = (): void => {
@@ -404,6 +421,21 @@ export function happyMessagingChannelStoreCreate(
     const attachmentPath = (digest: HappyMessagingFileDigest) =>
         `${path}/files/${encodeURIComponent(digest)}`;
 
+    /** What an attachment keeps through every change of its upload. */
+    const attachmentBase = ({
+        id,
+        name,
+        size,
+        mime,
+        previewUrl,
+    }: HappyMessagingDraftAttachment) => ({
+        id,
+        name,
+        size,
+        mime,
+        ...(previewUrl === undefined ? {} : { previewUrl }),
+    });
+
     const attachmentPublish = (
         id: string,
         update: (entry: HappyMessagingDraftAttachment) => HappyMessagingDraftAttachment,
@@ -424,7 +456,7 @@ export function happyMessagingChannelStoreCreate(
         entry.controller = controller;
         const { signal } = controller;
         const job = entry.job;
-        attachmentPublish(id, ({ name, size }) => ({ id, name, size, status: "preparing" }));
+        attachmentPublish(id, (current) => ({ ...attachmentBase(current), status: "preparing" }));
         try {
             for (let attempt = 0; ; attempt += 1) {
                 try {
@@ -440,10 +472,8 @@ export function happyMessagingChannelStoreCreate(
                             );
                             if (current?.status === "compressing" && current.progress === progress)
                                 return;
-                            attachmentPublish(id, ({ name, size }) => ({
-                                id,
-                                name,
-                                size,
+                            attachmentPublish(id, (current) => ({
+                                ...attachmentBase(current),
                                 status: "compressing",
                                 progress,
                             }));
@@ -459,10 +489,8 @@ export function happyMessagingChannelStoreCreate(
                                 current.total === total
                             )
                                 return;
-                            attachmentPublish(id, ({ name, size }) => ({
-                                id,
-                                name,
-                                size,
+                            attachmentPublish(id, (current) => ({
+                                ...attachmentBase(current),
                                 status: "uploading",
                                 sent,
                                 total,
@@ -470,8 +498,8 @@ export function happyMessagingChannelStoreCreate(
                         },
                     });
                     if (signal.aborted) return;
-                    attachmentPublish(id, () => ({
-                        id,
+                    attachmentPublish(id, (current) => ({
+                        ...attachmentBase(current),
                         name: file.name,
                         size: file.size,
                         status: "ready",
@@ -488,10 +516,8 @@ export function happyMessagingChannelStoreCreate(
             }
         } catch (error) {
             if (signal.aborted) return;
-            attachmentPublish(id, ({ name, size }) => ({
-                id,
-                name,
-                size,
+            attachmentPublish(id, (current) => ({
+                ...attachmentBase(current),
                 status: "failed",
                 message: happyAgentUserError(error).message,
             }));
@@ -1127,6 +1153,7 @@ export function happyMessagingChannelStoreCreate(
                                               id: idCreate(),
                                               name: file.name,
                                               size: file.size,
+                                              mime: file.mime,
                                               status: "ready",
                                               file,
                                           }),
@@ -1293,7 +1320,18 @@ export function happyMessagingChannelStoreCreate(
             const added = files.slice(0, available).map((file): HappyMessagingDraftAttachment => {
                 const id = idCreate();
                 uploads.set(id, { job: { input: file, started: false } });
-                return { id, name: file.name, size: file.size, status: "preparing" };
+                const previewUrl =
+                    file.type.startsWith("image/") || file.type.startsWith("video/")
+                        ? attachmentPreviewCreate(file)
+                        : undefined;
+                return {
+                    id,
+                    name: file.name,
+                    size: file.size,
+                    mime: file.type || "application/octet-stream",
+                    ...(previewUrl === undefined ? {} : { previewUrl }),
+                    status: "preparing",
+                };
             });
             publish({
                 draftAttachments: [...snapshot.draftAttachments, ...added],
@@ -1308,6 +1346,7 @@ export function happyMessagingChannelStoreCreate(
             if (next.length === snapshot.draftAttachments.length) return;
             uploads.get(id)?.controller?.abort();
             uploads.delete(id);
+            attachmentPreviewsRelease(snapshot.draftAttachments.filter((item) => item.id === id));
             publish({ draftAttachments: next });
         },
         attachmentRetry(id) {
@@ -1355,6 +1394,8 @@ export function happyMessagingChannelStoreCreate(
             const mentions = mentionsOf(text, draftMentions, memberIds());
             draftMentions.clear();
             const { mentionQuery: _query, ...rest } = snapshot;
+            // The sent message draws its pictures from the server from here on.
+            attachmentPreviewsRelease(snapshot.draftAttachments);
             snapshot = { ...rest, draft: "", draftAttachments: [], mentionCandidates: NO_MENTIONS };
             enqueue({
                 kind: "create",
@@ -1556,6 +1597,7 @@ export function happyMessagingChannelStoreCreate(
             life.abort();
             for (const { controller } of uploads.values()) controller?.abort();
             uploads.clear();
+            attachmentPreviewsRelease(snapshot.draftAttachments);
             videoJobs.clear();
             listeners.clear();
             queue = [];

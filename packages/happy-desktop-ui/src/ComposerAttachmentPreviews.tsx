@@ -3,7 +3,7 @@ import { ComposerAttachmentRemoveButton } from "./ComposerAttachmentRemoveButton
 import { FilePathLabel } from "./FilePathLabel";
 import { Icon } from "./Icon";
 import type { ImageViewerLoadedImage } from "./ImageViewer";
-import { Octicon } from "./vectorIcons/VectorIcon";
+import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 
 export type ComposerAttachmentPreviewKind = "comments" | "file" | "image" | "video";
 
@@ -42,6 +42,8 @@ export type ComposerAttachmentPreviewsProps = {
     /** Opens image or video media in the draft's full-window viewer. */
     onOpen?: (id: string, loadedImage?: ImageViewerLoadedImage) => void;
     onRemove?: (id: string) => void;
+    /** Tries a failed attachment again; without it a failed one only says why. */
+    onRetry?: (id: string) => void;
     readOnly?: boolean;
     style?: CSSProperties;
 };
@@ -178,6 +180,16 @@ export function ComposerAttachmentPreviews(props: ComposerAttachmentPreviewsProp
                         >
                             {`${String(Math.round(item.progress * 100))}%`}
                         </span>
+                    ) : item.failed && props.onRetry && !props.readOnly ? (
+                        <button
+                            aria-label={`Retry ${item.name}`}
+                            className="happy-composer-attachments__failed happy-composer-attachments__retry"
+                            data-happy-desktop-ui="composer-attachment-retry"
+                            onClick={() => props.onRetry?.(item.id)}
+                            type="button"
+                        >
+                            <Ionicon name="refresh-outline" size={20} />
+                        </button>
                     ) : item.failed ? (
                         <span
                             aria-hidden="true"

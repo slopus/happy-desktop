@@ -139,6 +139,14 @@ export type HappyMessagingDraftAttachment = {
     readonly id: string;
     readonly name: string;
     readonly size: number;
+    /** The file's type as it was attached, which decides how the draft shows it. */
+    readonly mime: string;
+    /**
+     * A picture's or recording's own bytes on this device, drawn in the draft
+     * while it uploads. Absent for other files, and for one put back from a
+     * refused post.
+     */
+    readonly previewUrl?: string;
 } & (
     | { readonly status: "preparing" }
     /** A large video being re-encoded smaller before it is sent; `progress` is 0 to 1. */
