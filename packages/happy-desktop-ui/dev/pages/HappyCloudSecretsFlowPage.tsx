@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import {
     HappyAgentClusterSecretCreateDialog,
+    HappyAgentClusterSecretEditDialog,
     happyAgentClusterSecretClockAt,
     HappyAgentClusterSecretSettings,
     happyAgentClusterSecretDraftCreate,
@@ -12,6 +13,7 @@ import {
     type HappyAgentClusterSecretRow,
     type HappyAgentSecretRow,
 } from "../../src";
+import { happyAgentClusterSecretProposalOf } from "../../src/pages/settings/happyAgentClusterSecretChange";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { HAPPY_CLOUD_OWNER_SETTINGS_CATEGORIES } from "./happyAgentSettingsFixtures";
 
@@ -353,6 +355,70 @@ const localSecrets: readonly HappyAgentSecretRow[] = [
     },
 ];
 
+/** A team deploy key whose repositories name the wrong project, as a customer had it. */
+const deployKey: HappyAgentClusterSecretRow = {
+    id: "k7m2p9q4w8e1r6t3y5u0i2oa",
+    type: "git_credential",
+    name: "GitLab deploy key",
+    description: "Deploy key for CI clones",
+    public: {
+        server: "gitlab.com",
+        method: {
+            kind: "ssh_key",
+            fingerprint: "SHA256:3f0vQm9bX2cK8yLr1nP4tZ6uW7aE5sD0hJ9gF2kL1mQ",
+        },
+        repos: ["gosolo/app"],
+        operations: ["read"],
+    },
+    uses: ["git"],
+    scope: "global",
+    reach: { agents: [], hidden: 0 },
+    owner: "team",
+    access: MANAGE,
+    version: "v3",
+    updatedAt: "Oct 2, 2026",
+};
+
+const sentry = secrets.find((secret) => secret.name === "Sentry") ?? deployKey;
+
+const DEPLOY_KEY_STEPS = `The key is kept: nothing to paste. Before saving, check in **GitLab › gosolo2 › Settings › Repository › Deploy keys** that the key \`deploy@gosolo\` is enabled for both projects ([docs](https://docs.gitlab.com/user/project/deploy_keys/)).`;
+
+const TOKEN_STEPS = `1. In GitLab open **gosolo2/infra › Settings › Repository › Deploy tokens** ([docs](https://docs.gitlab.com/user/project/deploy_tokens/)).
+2. Name it \`happy-ci\`, leave the expiry empty, and tick only **read_repository**.
+3. Paste the **username** below as Username and the **token** as Token. GitLab shows the token once.`;
+
+const tokenDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "team"), {
+    name: "GitLab gosolo2/infra (read)",
+    description: "Read-only HTTPS clones of gosolo2/infra",
+    shape: {
+        type: "git_credential",
+        server: "gitlab.com",
+        method: "token",
+        username: "",
+        repos: "gosolo2/infra",
+        operations: ["read"],
+        knownHosts: "",
+    },
+    value: { kind: "token", token: "" },
+});
+
+/** An agent's proposal opened on a stored secret, as a `request_secret` card opens it. */
+function Proposal(props: {
+    readonly secret: HappyAgentClusterSecretRow;
+    readonly prefill: Parameters<typeof happyAgentClusterSecretProposalOf>[1];
+    readonly instructions?: string;
+}) {
+    return (
+        <HappyAgentClusterSecretEditDialog
+            {...(props.instructions === undefined ? {} : { instructions: props.instructions })}
+            onClose={noop}
+            onSave={resolved}
+            proposal={happyAgentClusterSecretProposalOf(props.secret, props.prefill)}
+            secret={props.secret}
+        />
+    );
+}
+
 export function HappyCloudSecretsFlowPage() {
     return (
         <ComponentPage
@@ -520,6 +586,79 @@ export function HappyCloudSecretsFlowPage() {
                     onSubmit={resolved}
                     owners={BOTH}
                     temporary={{ expiresIn: 7_200 }}
+                />
+            </Screen>
+            <Screen
+                detail="an agent proposes new repositories for a deploy key; the key is kept"
+                number="14"
+                screen="14-propose-repos"
+            >
+                <Catalog secrets={[deployKey, ...secrets]} />
+                <Proposal
+                    instructions={DEPLOY_KEY_STEPS}
+                    prefill={{
+                        type: "git_credential",
+                        id: deployKey.id,
+                        name: deployKey.name,
+                        public: { repos: ["gosolo2/backend", "gosolo2/infra"] },
+                    }}
+                    secret={deployKey}
+                />
+            </Screen>
+            <Screen
+                detail="an agent proposes another server; the key must be entered again"
+                number="15"
+                screen="15-propose-server"
+            >
+                <Catalog secrets={[deployKey, ...secrets]} />
+                <Proposal
+                    prefill={{
+                        type: "git_credential",
+                        id: deployKey.id,
+                        name: deployKey.name,
+                        public: { server: "git.gosolo.dev" },
+                    }}
+                    secret={deployKey}
+                />
+            </Screen>
+            <Screen
+                detail="an agent proposes renaming a variable; values must be entered again"
+                number="16"
+                screen="16-propose-variables"
+            >
+                <Catalog />
+                <Proposal
+                    prefill={{
+                        type: "environment",
+                        id: sentry.id,
+                        name: sentry.name,
+                        public: { variables: ["SENTRY_DSN", "SENTRY_TOKEN"] },
+                    }}
+                    secret={sentry}
+                />
+            </Screen>
+            <Screen
+                detail="an agent asks for a new token, with steps to get it"
+                number="17"
+                screen="17-request-with-instructions"
+            >
+                <Catalog />
+                <HappyAgentClusterSecretCreateDialog
+                    initialDraft={tokenDraft}
+                    instructions={TOKEN_STEPS}
+                    onClose={noop}
+                    onSubmit={resolved}
+                    owners={BOTH}
+                />
+            </Screen>
+            <Screen
+                detail="editing a deploy key in Settings: repositories and known hosts, no key"
+                number="18"
+                screen="18-settings-edit-metadata"
+            >
+                <Catalog
+                    dialog={{ kind: "edit", secretId: deployKey.id }}
+                    secrets={[deployKey, ...secrets]}
                 />
             </Screen>
             <Screen

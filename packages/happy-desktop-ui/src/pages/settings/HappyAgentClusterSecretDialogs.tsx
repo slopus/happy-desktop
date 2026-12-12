@@ -1394,6 +1394,8 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             Someone changed this secret. Saving shows you their change first.
                         </Banner>
                     ) : null}
+                    {/* What saving changes comes first: it is what the person decides on. */}
+                    {manage ? <SecretChanges changes={changes} needsValue={needsValue} /> : null}
                     <Box
                         className="happy-agent-cluster-secret-facts"
                         data-happy-desktop-ui="happy-agent-cluster-secret-facts"
@@ -1463,7 +1465,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                     {errors.get("operations")}
                                 </span>
                             ) : null}
-                            <SecretChanges changes={changes} needsValue={needsValue} />
                             {/* An endpoint that adds no credential has no value to replace. */}
                             {secret.type === "endpoint" &&
                             secret.public.algorithm.kind === "none" ? null : (
