@@ -1,8 +1,9 @@
 /*
- * Settings › Usage as a calendar of the team's days: four numbers, the people
- * who filter it, then last month above this one, each a row a week from
- * Monday and a square a day with its date. A month is at most 320px wide,
- * about 42px a day, at every window width.
+ * Settings › Usage as a calendar of the team's days: four numbers, the
+ * filters, then last month and this one side by side. The whole block is as
+ * wide as the two months (320px each at most, about 42px a day) and centred
+ * in the column, so the numbers, the chips and the months share one axis.
+ * The months stack only when each would be narrower than 180px.
  *
  * Shades are the link color mixed over nothing at 25/45/70/100%, so the same
  * five levels read in light and dark alike; level 0 is the selected surface.
@@ -12,7 +13,10 @@
 .happy-team-activity {
     display: flex;
     flex-direction: column;
+    align-self: center;
     gap: 24px;
+    width: 100%;
+    max-width: 664px;
 }
 
 /* Four equal columns, so a number changing length never moves its neighbours. */
@@ -26,11 +30,13 @@
     display: flex;
     flex: 1 1 0;
     flex-direction: column;
+    align-items: center;
     gap: 2px;
     min-width: 0;
 }
 
 .happy-team-activity__stat-label {
+    max-width: 100%;
     overflow: hidden;
     color: var(--text-secondary);
     font-size: 12px;
@@ -40,6 +46,7 @@
 }
 
 .happy-team-activity__stat-value {
+    max-width: 100%;
     overflow: hidden;
     margin: 0;
     color: var(--text);
@@ -51,14 +58,30 @@
     white-space: nowrap;
 }
 
-.happy-team-activity__people {
+/* The people, then what is counted and which provider, each row centred. */
+.happy-team-activity__filters {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
+    align-items: center;
     gap: 8px;
 }
 
-/* A pill: the face 3px inside its 1px ring, so it sits 4px from every edge. */
-.happy-team-activity__person {
+.happy-team-activity__chip-groups {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 24px;
+}
+
+.happy-team-activity__chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+/* A pill; with a face, the face sits 3px inside its 1px ring, 4px from every edge. */
+.happy-team-activity__chip {
     box-sizing: border-box;
     display: flex;
     align-items: center;
@@ -67,7 +90,7 @@
     max-width: 200px;
     height: 28px;
     margin: 0;
-    padding: 0 12px 0 3px;
+    padding: 0 12px;
     border: 1px solid var(--divider);
     border-radius: var(--happy-radius-pill);
     background: transparent;
@@ -83,23 +106,27 @@
         color 120ms ease;
 }
 
-.happy-team-activity__person:hover {
+.happy-team-activity__chip[data-avatar] {
+    padding-left: 3px;
+}
+
+.happy-team-activity__chip:hover {
     background: var(--surface-selected);
     color: var(--text);
 }
 
-.happy-team-activity__person[aria-pressed="true"] {
+.happy-team-activity__chip[aria-pressed="true"] {
     border-color: var(--text-secondary);
     background: var(--surface-selected);
     color: var(--text);
 }
 
-.happy-team-activity__person:focus-visible {
+.happy-team-activity__chip:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: 2px;
 }
 
-.happy-team-activity__person-name {
+.happy-team-activity__chip-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -107,16 +134,17 @@
 
 .happy-team-activity__months {
     display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 24px;
 }
 
 .happy-team-activity__month {
     display: flex;
-    flex: none;
+    flex: 1 1 180px;
     flex-direction: column;
     gap: 4px;
-    width: 100%;
+    min-width: 0;
     max-width: 320px;
 }
 
@@ -175,8 +203,9 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Another month's day in a week this one shares: its own shade, muted. */
 .happy-team-activity__day[data-outside] {
-    background-color: transparent;
+    opacity: 0.4;
 }
 
 /* Still to come: an outline with its date, nothing in it yet. */
