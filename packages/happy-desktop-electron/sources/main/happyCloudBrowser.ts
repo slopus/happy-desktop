@@ -43,10 +43,15 @@ export interface HappyCloudBrowserLimits {
     readonly backoffMaxMs: number;
 }
 
-/** What the server allows today. */
+/**
+ * What the server allows today: 32 tunnels open per person and 256 opened a
+ * minute (`MAX_USER_SESSIONS` in happy-cluster's hc-compute, and hc-store's
+ * tunnel caps). A page holds one for each WebSocket and HTTPS connection it
+ * keeps, as well as its kept `http://` connections.
+ */
 const LIMITS: HappyCloudBrowserLimits = {
-    concurrent: 8,
-    perMinute: 32,
+    concurrent: 32,
+    perMinute: 256,
     backoffMs: 1_000,
     backoffMaxMs: 30_000,
 };
@@ -401,12 +406,20 @@ export class TwinStream extends Duplex {
         this.#idleTimer = setTimeout(() => this.emit("timeout"), this.#idleMs);
     }
 
-    /** As `net.Socket#setTimeout`: emits `timeout` after that long with no bytes either way. */
+    /**
+     * As `net.Socket#setTimeout`: emits `timeout` after that long with no bytes
+     * either way. Zero turns it off and takes `callback` back off, as Node's
+     * HTTP client expects of a kept connection after each request.
+     */
     setTimeout(ms: number, callback?: () => void): this {
         this.#idleMs = ms;
-        if (callback) this.once("timeout", callback);
-        if (ms <= 0) clearTimeout(this.#idleTimer);
-        else this.#used();
+        if (ms <= 0) {
+            clearTimeout(this.#idleTimer);
+            if (callback) this.removeListener("timeout", callback);
+        } else {
+            if (callback) this.once("timeout", callback);
+            this.#used();
+        }
         return this;
     }
 

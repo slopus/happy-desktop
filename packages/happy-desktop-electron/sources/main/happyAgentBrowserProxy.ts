@@ -84,7 +84,7 @@ export function happyAgentBrowserProxyCreate(
     const pools = new Map<string, Pool>();
     const connectionsClose = () => {
         generation += 1;
-        for (const pool of pools.values()) pool.agent.destroy();
+        for (const pool of pools.values()) pool.destroy();
         pools.clear();
         for (const operation of operations) operation.abort();
         for (const socket of sockets) socket.destroy();
@@ -131,33 +131,9 @@ export function happyAgentBrowserProxyCreate(
     const poolGet = (authority: string): Pool => {
         const existing = pools.get(authority);
         if (existing) return existing;
-        const agent = new Agent({
-            keepAlive: true,
-            maxSockets: POOL_SOCKETS,
-            maxFreeSockets: POOL_SOCKETS,
-            timeout: POOL_IDLE_MS,
-            scheduling: "lifo",
-        });
-        // Node takes a connection created later through the callback.
-        (
-            agent as unknown as {
-                createConnection: (
-                    options: { readonly timeout?: number },
-                    created: (error: Error | null, socket?: Duplex) => void,
-                ) => undefined;
-            }
-        ).createConnection = (connection, created) => {
-            void nestedOpen(openHttpProxy, authority, sockets, options.nestedRefused).then(
-                (socket) => {
-                    (socket as Socket).setTimeout?.(connection.timeout ?? POOL_IDLE_MS);
-                    created(null, socket);
-                },
-                (error: unknown) =>
-                    created(error instanceof Error ? error : new Error(String(error))),
-            );
-            return undefined;
-        };
-        const pool = { agent, slots: new PoolSlots(POOL_SOCKETS) };
+        const pool = new Pool(() =>
+            nestedOpen(openHttpProxy, authority, sockets, options.nestedRefused),
+        );
         pools.set(authority, pool);
         return pool;
     };
@@ -204,9 +180,7 @@ export function happyAgentBrowserProxyCreate(
                     return failure && failure.at >= since ? failure.message : undefined;
                 },
                 idleClose() {
-                    for (const pool of pools.values())
-                        for (const free of Object.values(pool.agent.freeSockets))
-                            for (const socket of free ?? []) socket.destroy();
+                    for (const pool of pools.values()) pool.idleClose();
                 },
                 connectionsClose,
                 close() {
@@ -364,46 +338,146 @@ async function proxyConnect(
 }
 
 /**
+ * Kept connections to one destination, as a browser keeps to one host, and
+ * the requests waiting for one. Connections are opened for the requests
+ * waiting, never for one request: whichever is free first, newly opened or
+ * given back by a finished request, takes the oldest waiting request. Node's
+ * agent would tie a request to the connection opened for it, so it would wait
+ * out a slow or held-up opening while another connection sat free.
+ */
+class Pool {
+    readonly agent = new Agent({
+        keepAlive: true,
+        maxSockets: POOL_SOCKETS,
+        maxFreeSockets: POOL_SOCKETS,
+        timeout: POOL_IDLE_MS,
+        scheduling: "lifo",
+    });
+    /** Opened connections not yet given to the agent. */
+    readonly #ready: Duplex[] = [];
+    readonly #waiting: PoolTurn[] = [];
+    #opening = 0;
+    #closed = false;
+
+    constructor(private readonly open: () => Promise<Duplex>) {
+        // A turn is only given when a connection is free or ready, so the agent
+        // asks for one only when one is ready to take. Should none be, Node
+        // takes one opened later through the callback.
+        (
+            this.agent as unknown as {
+                createConnection: (
+                    options: unknown,
+                    created: (error: Error | null, socket?: Duplex) => void,
+                ) => Duplex | undefined;
+            }
+        ).createConnection = (_options, created) => {
+            const ready = this.#ready.shift();
+            if (ready) return ready;
+            void this.open().then(
+                (socket) => created(null, socket),
+                (error: unknown) =>
+                    created(error instanceof Error ? error : new Error(String(error))),
+            );
+            return undefined;
+        };
+        // After the agent's own listener, which has made the connection free.
+        this.agent.on("free", () => this.#pump());
+    }
+
+    /**
+     * Runs `send`, which must start its request on `agent` at once, as soon as
+     * a connection is free for it; `failed` when one could not be opened for
+     * it. Returns the way to stop waiting.
+     */
+    turn(send: () => void, failed: (error: Error) => void): () => void {
+        const turn = { send, failed };
+        this.#waiting.push(turn);
+        this.#pump();
+        return () => {
+            const index = this.#waiting.indexOf(turn);
+            if (index >= 0) this.#waiting.splice(index, 1);
+        };
+    }
+
+    /** Ends the kept connections no request is using, giving their tunnels back. */
+    idleClose(): void {
+        for (const socket of this.#ready.splice(0)) socket.destroy();
+        for (const free of Object.values(this.agent.freeSockets))
+            for (const socket of free ?? []) socket.destroy();
+    }
+
+    destroy(): void {
+        this.#closed = true;
+        for (const socket of this.#ready.splice(0)) socket.destroy();
+        this.agent.destroy();
+        const error = new Error("The Happy Agent browser proxy was reset.");
+        for (const turn of this.#waiting.splice(0)) turn.failed(error);
+    }
+
+    #pump(): void {
+        while (this.#waiting.length > 0 && this.#available() > 0) this.#waiting.shift()!.send();
+        const kept = socketsCount(this.agent.sockets) + socketsCount(this.agent.freeSockets);
+        while (
+            !this.#closed &&
+            this.#waiting.length > this.#opening &&
+            kept + this.#ready.length + this.#opening < POOL_SOCKETS
+        )
+            this.#connectionOpen();
+    }
+
+    #available(): number {
+        return socketsCount(this.agent.freeSockets) + this.#ready.length;
+    }
+
+    #connectionOpen(): void {
+        this.#opening += 1;
+        void this.open().then(
+            (socket) => {
+                this.#opening -= 1;
+                if (this.#closed) {
+                    socket.destroy();
+                    return;
+                }
+                this.#ready.push(socket);
+                socket.once("close", () => {
+                    const index = this.#ready.indexOf(socket);
+                    if (index >= 0) this.#ready.splice(index, 1);
+                });
+                // Every request that wanted it may have gone meanwhile.
+                setTimeout(() => {
+                    if (this.#ready.includes(socket)) socket.destroy();
+                }, POOL_IDLE_MS).unref();
+                this.#pump();
+            },
+            (error: unknown) => {
+                this.#opening -= 1;
+                this.#waiting
+                    .shift()
+                    ?.failed(error instanceof Error ? error : new Error(String(error)));
+                this.#pump();
+            },
+        );
+    }
+}
+
+interface PoolTurn {
+    readonly send: () => void;
+    readonly failed: (error: Error) => void;
+}
+
+function socketsCount(sockets: NodeJS.ReadOnlyDict<Socket[]>): number {
+    let count = 0;
+    for (const list of Object.values(sockets))
+        for (const socket of list ?? []) if (!socket.destroyed) count += 1;
+    return count;
+}
+
+/**
  * Carries one plain `http://` request over a kept-alive connection to its
  * destination. A request that fails on a connection kept from before, with no
  * answer yet, is sent once more on a new one when it can be: the connection
  * may have been ended while it sat unused.
  */
-/** Kept connections to one destination, and the requests allowed on them at once. */
-interface Pool {
-    readonly agent: Agent;
-    readonly slots: PoolSlots;
-}
-
-/**
- * Turns for requests to one destination. Node's agent does not count a
- * connection it is still opening, so a burst of requests would each open one;
- * holding requests to as many as there may be connections keeps it to that.
- */
-class PoolSlots {
-    #busy = 0;
-    readonly #waiting: (() => void)[] = [];
-
-    constructor(private readonly size: number) {}
-
-    take(): Promise<() => void> {
-        return new Promise((resolve) => {
-            const grant = () => {
-                this.#busy += 1;
-                let released = false;
-                resolve(() => {
-                    if (released) return;
-                    released = true;
-                    this.#busy -= 1;
-                    this.#waiting.shift()?.();
-                });
-            };
-            if (this.#busy < this.size) grant();
-            else this.#waiting.push(grant);
-        });
-    }
-}
-
 function proxyPooledRequest(
     poolGet: (authority: string) => Pool,
     request: IncomingMessage,
@@ -427,7 +501,13 @@ function proxyPooledRequest(
         request.headers["transfer-encoding"] === undefined;
     const replayable = bodiless && ["GET", "HEAD", "OPTIONS"].includes(request.method ?? "GET");
     const pool = poolGet(authority);
+    const failed = (error: Error) => {
+        if (!response.headersSent) response.writeHead(502);
+        response.end(error.message);
+    };
     const send = (again: boolean): void => {
+        // The page gave up while it waited; the connection stays free.
+        if (response.destroyed || response.writableFinished) return;
         let answered = false;
         const upstream = httpRequest(
             {
@@ -452,11 +532,10 @@ function proxyPooledRequest(
         );
         upstream.once("error", (error) => {
             if (!answered && !again && replayable && upstream.reusedSocket) {
-                send(true);
+                queue(true);
                 return;
             }
-            if (!response.headersSent) response.writeHead(502);
-            response.end(error.message);
+            failed(error);
         });
         response.once("close", () => {
             if (!response.writableFinished) upstream.destroy();
@@ -469,14 +548,13 @@ function proxyPooledRequest(
             request.pipe(upstream);
         }
     };
-    void pool.slots.take().then((release) => {
-        if (response.destroyed || response.writableFinished) {
-            release();
-            return;
-        }
-        response.once("close", release);
-        send(false);
-    });
+    const queue = (again: boolean): void => {
+        response.once(
+            "close",
+            pool.turn(() => send(again), failed),
+        );
+    };
+    queue(false);
 }
 
 /**
