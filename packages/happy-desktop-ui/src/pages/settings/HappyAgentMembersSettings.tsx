@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Avatar } from "../../Avatar";
-import { CountBadge } from "../../Badge";
+import { Badge, CountBadge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -35,6 +35,46 @@ export interface HappyAgentMemberRow {
     readonly saving: boolean;
     /** Why the last change or removal of this member was refused. */
     readonly refusal?: string;
+}
+
+/** A shared bot, in the server's Shared Bots team for as long as it is shared. */
+export interface HappyAgentMemberBotRow {
+    readonly id: string;
+    readonly name: string;
+    /** Its handle, without the `@`. */
+    readonly username?: string;
+    readonly imageUrl?: string;
+    /** Who made it, already worded. */
+    readonly createdBy?: string;
+}
+
+/** Someone mirrored in from elsewhere, such as Slack or another Happy server, by a plugin. */
+export interface HappyAgentExternalUserRow {
+    readonly id: string;
+    readonly name: string;
+    /** Their handle where they come from, without the `@`. */
+    readonly handle?: string;
+    /** Where they come from, as the server names it: `slack`, `telegram`, `happy`… */
+    readonly system: string;
+    readonly imageUrl?: string;
+    /** A disabled one is listed, dimmed, but in no team. */
+    readonly disabled: boolean;
+    /** A removal asked for and not yet answered. */
+    readonly saving: boolean;
+    /** Why the last removal was refused. */
+    readonly refusal?: string;
+}
+
+const EXTERNAL_SYSTEM_LABELS: Readonly<Record<string, string>> = {
+    slack: "Slack",
+    telegram: "Telegram",
+    discord: "Discord",
+    happy: "Happy",
+};
+
+/** "Slack", "Telegram", "Discord" or "Happy"; any other system in its own words. */
+export function happyAgentExternalSystemLabel(system: string): string {
+    return EXTERNAL_SYSTEM_LABELS[system] ?? system;
 }
 
 /** What an invite gives whoever joins with it. */
@@ -111,6 +151,10 @@ export interface HappyAgentMembersSettingsProps {
     /** The server's name, which leaving it names. */
     readonly serverName: string;
     readonly members: readonly HappyAgentMemberRow[];
+    /** The server's shared bots; their section shows only when there are some. */
+    readonly bots: readonly HappyAgentMemberBotRow[];
+    /** The people mirrored in from elsewhere; their section shows only when there are some. */
+    readonly externalUsers: readonly HappyAgentExternalUserRow[];
     /** The server's own teams, each locked where the reader may not give or take it. */
     readonly teams: readonly HappyAgentTeamChoiceRow[];
     readonly invites: readonly HappyAgentInviteRow[];
@@ -134,6 +178,10 @@ export interface HappyAgentMembersSettingsProps {
     /** Sets someone's custom teams and owner flag, as their dialog saved them. */
     onTeamsChange: (memberId: string, teams: readonly string[], owner: boolean) => void;
     onRemove: (memberId: string) => void;
+    /** Opens a shared bot; absent where it can't be opened from here. */
+    onBotOpen?: (botId: string) => void;
+    /** Removes someone mirrored in from elsewhere; offered with `manage` only. */
+    onExternalUserRemove: (externalUserId: string) => void;
     onInviteEmailChange: (value: string) => void;
     /** Emails an invite giving `grant` to the address typed in. */
     onInviteEmailCreate: (grant: HappyAgentInviteGrantView) => void;
@@ -167,6 +215,22 @@ function membersSorted(members: readonly HappyAgentMemberRow[]): HappyAgentMembe
     );
 }
 
+/** By name, whatever its case; disabled ones go last. */
+function externalUsersSorted(
+    users: readonly HappyAgentExternalUserRow[],
+): HappyAgentExternalUserRow[] {
+    return [...users].sort(
+        (left, right) =>
+            Number(left.disabled) - Number(right.disabled) ||
+            left.name.localeCompare(right.name, undefined, { sensitivity: "base" }) ||
+            left.id.localeCompare(right.id),
+    );
+}
+
+function countText(count: number, one: string, many: string): string {
+    return `${String(count)} ${count === 1 ? one : many}`;
+}
+
 function initialOf(name: string): string {
     return name.slice(0, 1).toUpperCase();
 }
@@ -174,20 +238,30 @@ function initialOf(name: string): string {
 const GRANT_MEMBER: HappyAgentInviteGrantView = { teams: [], owner: false };
 
 /**
- * Settings › Members on a Happy Cloud server: who is on it, as one list of
- * people with their avatar, name and role. A person's teams and owner flag,
- * and removing them, open from their row in a dialog; invites live behind the
- * Invites button in a dialog of their own. Leaving the server sits under the
- * list. Deleting it lives on Settings › Danger.
+ * Settings › Members on a Happy Cloud server: who is on it, as a list of
+ * people with their avatar, name and role, then its shared bots and the
+ * people mirrored in from elsewhere, each in a section of its own that shows
+ * only when it has someone. A person's teams and owner flag, and removing
+ * them, open from their row in a dialog; invites live behind the Invites
+ * button in a dialog of their own. Leaving the server sits under the lists.
+ * Deleting it lives on Settings › Danger.
  */
 export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps) {
     const [inviteGrant, setInviteGrant] = useState(GRANT_MEMBER);
     const [invitesOpen, setInvitesOpen] = useState(props.defaultInvitesOpen ?? false);
     const [memberOpen, setMemberOpen] = useState(props.defaultMemberOpen);
     const [leaving, setLeaving] = useState(false);
+    const [externalRemoving, setExternalRemoving] = useState<string | undefined>();
     const members = membersSorted(props.members);
+    const externalUsers = externalUsersSorted(props.externalUsers);
     // What rows are on the page; when it changes, everything that moved glides.
-    const rootRef = useGlide(members.map((member) => member.id).join());
+    const rootRef = useGlide(
+        [
+            ...members.map((member) => member.id),
+            ...props.bots.map((bot) => `bot:${bot.id}`),
+            ...externalUsers.map((user) => `external:${user.id}`),
+        ].join(),
+    );
     if (props.error)
         return (
             <Banner tone="danger" title="Members unavailable">
@@ -215,7 +289,12 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
             props.teams.some((team) => team.id === id && team.locked === undefined),
         ),
     };
-    const count = `${String(members.length)} ${members.length === 1 ? "person" : "people"}`;
+    const count = countText(members.length, "person", "people");
+    const removing = props.manage
+        ? externalUsers.find((user) => user.id === externalRemoving)
+        : undefined;
+    // Someone removed elsewhere while their removal was being confirmed: it closes.
+    if (externalRemoving !== undefined && removing === undefined) setExternalRemoving(undefined);
     return (
         <div className="happy-agent-members" ref={rootRef}>
             <section className="happy-agent-settings__section">
@@ -267,6 +346,56 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                     </Box>
                 </HappyAgentSettingsGroup>
             </section>
+            {props.bots.length === 0 ? null : (
+                <section className="happy-agent-settings__section" data-glide-key="bots">
+                    <Box className="happy-agent-settings__section-heading">
+                        <h2 className="happy-agent-settings__section-title">
+                            {countText(props.bots.length, "shared bot", "shared bots")}
+                        </h2>
+                    </Box>
+                    <HappyAgentSettingsGroup>
+                        <Box
+                            className="happy-agent-members__list"
+                            data-happy-desktop-ui="happy-agent-members-bots"
+                        >
+                            {props.bots.map((bot) => (
+                                <HappyAgentMemberBotItem
+                                    bot={bot}
+                                    key={bot.id}
+                                    {...(props.onBotOpen
+                                        ? { onOpen: () => props.onBotOpen?.(bot.id) }
+                                        : {})}
+                                />
+                            ))}
+                        </Box>
+                    </HappyAgentSettingsGroup>
+                </section>
+            )}
+            {externalUsers.length === 0 ? null : (
+                <section className="happy-agent-settings__section" data-glide-key="external-users">
+                    <Box className="happy-agent-settings__section-heading">
+                        <h2 className="happy-agent-settings__section-title">
+                            {countText(externalUsers.length, "external user", "external users")}
+                        </h2>
+                    </Box>
+                    <HappyAgentSettingsGroup>
+                        <Box
+                            className="happy-agent-members__list"
+                            data-happy-desktop-ui="happy-agent-members-external-users"
+                        >
+                            {externalUsers.map((user) => (
+                                <HappyAgentExternalUserItem
+                                    key={user.id}
+                                    user={user}
+                                    {...(props.manage
+                                        ? { onRemove: () => setExternalRemoving(user.id) }
+                                        : {})}
+                                />
+                            ))}
+                        </Box>
+                    </HappyAgentSettingsGroup>
+                </section>
+            )}
             <Box className="happy-agent-members__leave" data-glide-key="leave">
                 <Button onClick={() => setLeaving(true)} size="small" variant="ghost">
                     Leave this server
@@ -321,6 +450,16 @@ export function HappyAgentMembersSettings(props: HappyAgentMembersSettingsProps)
                     onInviteRevoke={props.onInviteRevoke}
                     {...(props.owner ? {} : { ownerLocked: "Only an owner invites an owner." })}
                     teams={props.teams}
+                />
+            ) : null}
+            {removing ? (
+                <HappyAgentExternalUserRemoveDialog
+                    onClose={() => setExternalRemoving(undefined)}
+                    onRemove={() => {
+                        setExternalRemoving(undefined);
+                        props.onExternalUserRemove(removing.id);
+                    }}
+                    user={removing}
                 />
             ) : null}
             {leaving ? (
@@ -398,6 +537,154 @@ function HappyAgentMemberItem(props: {
         >
             {content}
         </Box>
+    );
+}
+
+/**
+ * One shared bot: avatar, name, handle and who made it. The whole row opens
+ * the bot when it can be opened from here.
+ */
+function HappyAgentMemberBotItem(props: {
+    readonly bot: HappyAgentMemberBotRow;
+    onOpen?: () => void;
+}) {
+    const bot = props.bot;
+    const meta = [
+        ...(bot.username ? [`@${bot.username}`] : []),
+        ...(bot.createdBy ? [`Made by ${bot.createdBy}`] : []),
+    ].join(" · ");
+    const content = (
+        <>
+            <Avatar
+                initials={initialOf(bot.name)}
+                placeholderSeed={bot.id}
+                size="md"
+                {...(bot.imageUrl ? { imageUrl: bot.imageUrl } : {})}
+            />
+            <span className="happy-agent-members__text">
+                <span className="happy-agent-members__name">{bot.name}</span>
+                {meta === "" ? null : (
+                    <span className="happy-agent-members__meta" title={meta}>
+                        {meta}
+                    </span>
+                )}
+            </span>
+            <span aria-hidden="true" className="happy-agent-members__trailing">
+                {props.onOpen ? <Icon name="chevron-right" size={16} /> : null}
+            </span>
+        </>
+    );
+    return props.onOpen ? (
+        <button
+            className="happy-agent-members__row"
+            data-glide-key={`bot:${bot.id}`}
+            data-happy-desktop-ui="happy-agent-member-bot"
+            onClick={props.onOpen}
+            type="button"
+        >
+            {content}
+        </button>
+    ) : (
+        <Box
+            className="happy-agent-members__row"
+            data-glide-key={`bot:${bot.id}`}
+            data-happy-desktop-ui="happy-agent-member-bot"
+        >
+            {content}
+        </Box>
+    );
+}
+
+/**
+ * Someone mirrored in from elsewhere: avatar, name, handle and where they
+ * come from, dimmed while disabled, with Remove for whoever manages members.
+ * A refusal takes the handle's line, so nothing moves.
+ */
+function HappyAgentExternalUserItem(props: {
+    readonly user: HappyAgentExternalUserRow;
+    onRemove?: () => void;
+}) {
+    const user = props.user;
+    const meta = [
+        ...(user.handle ? [`@${user.handle}`] : []),
+        ...(user.disabled ? ["Disabled"] : []),
+    ].join(" · ");
+    return (
+        <Box
+            className="happy-agent-members__row"
+            data-disabled={user.disabled ? "" : undefined}
+            data-glide-key={`external:${user.id}`}
+            data-happy-desktop-ui="happy-agent-member-external-user"
+        >
+            <Avatar
+                initials={initialOf(user.name)}
+                placeholderSeed={user.id}
+                size="md"
+                {...(user.imageUrl ? { imageUrl: user.imageUrl } : {})}
+            />
+            <span className="happy-agent-members__text">
+                <span className="happy-agent-members__name">{user.name}</span>
+                {user.refusal !== undefined ? (
+                    <span
+                        className="happy-agent-members__meta"
+                        data-tone="danger"
+                        title={user.refusal}
+                    >
+                        {user.refusal}
+                    </span>
+                ) : meta === "" ? null : (
+                    <span className="happy-agent-members__meta" title={meta}>
+                        {meta}
+                    </span>
+                )}
+            </span>
+            <Badge label={happyAgentExternalSystemLabel(user.system)} variant="outline" />
+            {props.onRemove ? (
+                <Button
+                    aria-label={`Remove ${user.name}`}
+                    loading={user.saving}
+                    onClick={props.onRemove}
+                    size="small"
+                    variant="ghost"
+                >
+                    Remove
+                </Button>
+            ) : null}
+        </Box>
+    );
+}
+
+function HappyAgentExternalUserRemoveDialog(props: {
+    readonly user: HappyAgentExternalUserRow;
+    onClose: () => void;
+    onRemove: () => void;
+}) {
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                footer={
+                    <>
+                        <Button onClick={props.onClose} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button onClick={props.onRemove} variant="danger">
+                            Remove
+                        </Button>
+                    </>
+                }
+                onClose={props.onClose}
+                size="small"
+                title={`Remove ${props.user.name}?`}
+                tone="danger"
+            >
+                <Box className="happy-agent-members__confirm">
+                    <p>
+                        Their {happyAgentExternalSystemLabel(props.user.system)} mirror leaves this
+                        server and External Users.
+                    </p>
+                </Box>
+            </Modal>
+        </ModalOverlay>
     );
 }
 

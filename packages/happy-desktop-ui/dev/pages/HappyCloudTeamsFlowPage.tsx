@@ -55,6 +55,28 @@ const teams: readonly HappyAgentTeamRow[] = [
         insideOf: [],
     },
     {
+        id: "shared_bots",
+        kind: "shared_bots",
+        name: "Shared Bots",
+        description: "",
+        color: "indigo",
+        memberCount: 2,
+        permissionCount: 0,
+        holds: [],
+        insideOf: [],
+    },
+    {
+        id: "external_users",
+        kind: "external_users",
+        name: "External Users",
+        description: "",
+        color: "purple",
+        memberCount: 3,
+        permissionCount: 0,
+        holds: [],
+        insideOf: [],
+    },
+    {
         id: "admins",
         kind: "custom",
         name: "Admins",
@@ -170,6 +192,15 @@ const PEOPLE: Readonly<Record<string, readonly HappyAgentTeamPersonRow[]>> = {
             direct: false,
         },
         { id: "a-tom", name: "Tom Becker", detail: "Member", direct: false },
+    ],
+    shared_bots: [
+        { id: "b-ledger", name: "Ledger", detail: "Shared bot", direct: false, profileless: true },
+        { id: "b-scout", name: "Scout", detail: "Shared bot", direct: false, profileless: true },
+    ],
+    external_users: [
+        { id: "ext-ann", name: "Ann Lee", detail: "Slack", direct: false, profileless: true },
+        { id: "ext-cleo", name: "Cleo Park", detail: "Happy", direct: false, profileless: true },
+        { id: "ext-dan", name: "Dan Okafor", detail: "matrix", direct: false, profileless: true },
     ],
     design: [
         { id: "a-ana", name: "Ana Lima", detail: "Directly", direct: true },
@@ -492,6 +523,22 @@ export function HappyCloudTeamsFlowPage() {
             >
                 <Page teamId="members" />
                 <Details teamId="members" />
+            </Screen>
+            <Screen
+                detail="Shared Bots: every shared bot; it holds no permissions, since policies say what bots may do"
+                heading={TEAM_HEADING}
+                number="18"
+                screen="18-shared-bots"
+            >
+                <Page manage={false} permissions={[]} teamId="shared_bots" />
+            </Screen>
+            <Screen
+                detail="External Users: everyone mirrored in from elsewhere, held to policies too"
+                heading={TEAM_HEADING}
+                number="19"
+                screen="19-external-users"
+            >
+                <Page manage={false} permissions={[]} teamId="external_users" />
             </Screen>
             <Screen detail="making a team" number="16" screen="16-create">
                 <List manage />

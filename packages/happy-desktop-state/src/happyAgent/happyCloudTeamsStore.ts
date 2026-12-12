@@ -10,10 +10,18 @@ import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js"
 
 /**
  * `owners`: everyone whose owner flag is set, holding every permission.
- * `members`: everyone on the server. Nobody changes who is in either, and
- * neither can be deleted; every other team is `custom`.
+ * `members`: everyone on the server. `shared_bots`: every shared bot.
+ * `external_users`: everyone enabled who is mirrored in from elsewhere.
+ * Nobody changes who is in any of these, and none can be deleted; the last
+ * two hold no permissions, since policies say what their bots and people
+ * may do. Every other team is `custom`.
  */
-export type HappyCloudTeamKind = "owners" | "members" | "custom";
+export type HappyCloudTeamKind = "owners" | "members" | "shared_bots" | "external_users" | "custom";
+
+/** Whether a team follows something other than people and holds no permissions. */
+export function happyCloudTeamPolicyOnly(kind: HappyCloudTeamKind): boolean {
+    return kind === "shared_bots" || kind === "external_users";
+}
 
 /** The fixed palette a team's colour is picked from; the cluster refuses any other. */
 export type HappyCloudTeamColor =
@@ -60,11 +68,17 @@ export interface HappyCloudTeam {
     readonly image: HappyCloudTeamImage | null;
     /** What being in it gives, besides what the teams containing it give. */
     readonly permissions: readonly string[];
-    /** The accounts directly in a custom team, the owners in `owners`; `null` for `members`. */
+    /**
+     * The accounts directly in a custom team, the owners in `owners`; `null`
+     * for `members`, `shared_bots` and `external_users`.
+     */
     readonly people: readonly string[] | null;
     /** The teams directly inside it; only a custom team holds any. */
     readonly teams: readonly string[];
-    /** Everyone in it, through the teams inside it too. */
+    /**
+     * Everyone in it, through the teams inside it too; the bots in
+     * `shared_bots`, the enabled external users in `external_users`.
+     */
     readonly memberCount: number;
     /** What a change sends back as `If-Match`. */
     readonly version: string;
@@ -93,13 +107,42 @@ export interface HappyCloudTeamPerson {
     readonly teams: readonly string[];
 }
 
-/** Someone in the open team, with the direct memberships that put them there. */
-export interface HappyCloudTeamMember {
-    readonly accountId: string;
-    readonly userId: string | null;
-    readonly name: string | null;
-    /** The team itself when they are in it directly, or the teams inside it they are in. */
-    readonly via: readonly string[];
+/**
+ * Someone in the open team: a person with the direct memberships that put
+ * them there, a shared bot in `shared_bots`, or someone mirrored in from
+ * elsewhere in `external_users`.
+ */
+export type HappyCloudTeamMember =
+    | {
+          readonly kind: "person";
+          readonly accountId: string;
+          readonly userId: string | null;
+          readonly name: string | null;
+          /** The team itself when they are in it directly, or the teams inside it they are in. */
+          readonly via: readonly string[];
+      }
+    | {
+          readonly kind: "bot";
+          readonly botId: string;
+          readonly userId: string | null;
+          readonly name: string | null;
+      }
+    | {
+          readonly kind: "externalUser";
+          readonly id: string;
+          readonly userId: string | null;
+          readonly name: string | null;
+          /** Where they come from: `slack`, `telegram`, `happy`… */
+          readonly system: string;
+      };
+
+/** The ID a roster entry is keyed by: an account, a bot or an external user. */
+export function happyCloudTeamMemberId(member: HappyCloudTeamMember): string {
+    return member.kind === "person"
+        ? member.accountId
+        : member.kind === "bot"
+          ? member.botId
+          : member.id;
 }
 
 /** Everyone in the open team, as its page reads it. */
@@ -158,7 +201,7 @@ export interface HappyCloudTeamDeletion {
 export interface HappyCloudTeamsSnapshot {
     /** True until the first answer, so "no teams" is never claimed early. */
     readonly loading: boolean;
-    /** `owners`, `members`, then the custom teams by name. */
+    /** `owners`, `members`, `shared_bots`, `external_users`, then the custom teams by name. */
     readonly teams: readonly HappyCloudTeam[];
     /** Every permission there is, in the cluster's order. */
     readonly permissions: readonly HappyCloudPermission[];
@@ -202,7 +245,10 @@ export interface HappyCloudTeamsStore {
     teamDetailsSave(): void;
     teamImageUpload(image: Blob): void;
     teamImageRemove(): void;
-    /** Gives the open team a permission or takes it away; never on `owners`. */
+    /**
+     * Gives the open team a permission or takes it away; never on `owners`,
+     * `shared_bots` or `external_users`.
+     */
     teamPermissionUpdate(permissionId: string, held: boolean): void;
     /** Opens the modal to put people in the open custom team. */
     teamPeoplePickOpen(): void;
@@ -216,7 +262,7 @@ export interface HappyCloudTeamsStore {
     teamPickClose(): void;
     teamPersonRemove(accountId: string): void;
     teamTeamRemove(childId: string): void;
-    /** Asks to delete the team in the details modal; never `owners` or `members`. */
+    /** Asks to delete the team in the details modal; only a custom team. */
     teamDeleteOpen(): void;
     teamDeleteClose(): void;
     teamDelete(): void;
@@ -238,7 +284,13 @@ function stringList(value: unknown): readonly string[] {
 }
 
 function teamKindRead(value: unknown): HappyCloudTeamKind | undefined {
-    return value === "owners" || value === "members" || value === "custom" ? value : undefined;
+    return value === "owners" ||
+        value === "members" ||
+        value === "shared_bots" ||
+        value === "external_users" ||
+        value === "custom"
+        ? value
+        : undefined;
 }
 
 /** A team as the cluster sends it, or nothing for one this client can't read whole. */
@@ -265,6 +317,35 @@ export function happyCloudTeamRead(endpoint: string, value: unknown): HappyCloud
         createdAt: typeof entry.createdAt === "number" ? entry.createdAt : 0,
         updatedAt: typeof entry.updatedAt === "number" ? entry.updatedAt : 0,
     };
+}
+
+/**
+ * One entry of a team page's `members`: a person by `accountId`, a shared bot
+ * by `botId`, or an external user by `id` with its `system`.
+ */
+export function happyCloudTeamMemberRead(value: unknown): HappyCloudTeamMember | undefined {
+    const member = recordOf(value);
+    if (!member) return undefined;
+    const userId = typeof member.userId === "string" ? member.userId : null;
+    const name = typeof member.name === "string" ? member.name : null;
+    if (typeof member.accountId === "string")
+        return {
+            kind: "person",
+            accountId: member.accountId,
+            userId,
+            name,
+            via: stringList(member.via),
+        };
+    if (typeof member.botId === "string") return { kind: "bot", botId: member.botId, userId, name };
+    if (typeof member.id === "string")
+        return {
+            kind: "externalUser",
+            id: member.id,
+            userId,
+            name,
+            system: typeof member.system === "string" ? member.system : "",
+        };
+    return undefined;
 }
 
 /**
@@ -296,7 +377,7 @@ export function happyCloudTeamRefusal(error: unknown): UserError {
             return reworded("The server needs another owner first.");
         case "derived_team":
             return reworded(
-                "Owners and Members follow the server's people: nobody is added to them or taken out, no team goes inside them, and they can't be deleted.",
+                "Owners, Members, Shared Bots and External Users follow the server itself: nobody is added to them or taken out, no team goes inside them, and they can't be deleted. Shared Bots and External Users hold no permissions; policies say what they may do.",
             );
         case "team_taken":
             return reworded("A team with this name's ID exists already. Pick another name.");
@@ -410,17 +491,9 @@ export function happyCloudTeamsStoreCreate(deps: {
         return {
             kind: "ready",
             members: members
-                .flatMap((value): HappyCloudTeamMember[] => {
-                    const member = recordOf(value);
-                    if (typeof member?.accountId !== "string") return [];
-                    return [
-                        {
-                            accountId: member.accountId,
-                            userId: typeof member.userId === "string" ? member.userId : null,
-                            name: typeof member.name === "string" ? member.name : null,
-                            via: stringList(member.via),
-                        },
-                    ];
+                .flatMap((value) => {
+                    const member = happyCloudTeamMemberRead(value);
+                    return member ? [member] : [];
                 })
                 .sort((left, right) => (left.name ?? "").localeCompare(right.name ?? "")),
         };
@@ -630,9 +703,14 @@ export function happyCloudTeamsStoreCreate(deps: {
         if (open?.pick)
             store.setState({ open: { ...open, pick: { ...open.pick, ...change } } }, false);
     };
+    /** Whether the modal is on Shared Bots or External Users, which nobody changes. */
+    const detailsFixed = (details: HappyCloudTeamDetails): boolean => {
+        const team = details.teamId === undefined ? undefined : teamOf(details.teamId);
+        return team !== undefined && happyCloudTeamPolicyOnly(team.kind);
+    };
     const draftUpdate = (change: Partial<HappyCloudTeamDraft>): void => {
         const { details, manage } = store.getState();
-        if (!details || !manage || details.saving) return;
+        if (!details || !manage || details.saving || detailsFixed(details)) return;
         const { error: _cleared, ...rest } = details;
         store.setState(
             { details: { ...rest, edited: true, draft: { ...details.draft, ...change } } },
@@ -655,6 +733,7 @@ export function happyCloudTeamsStoreCreate(deps: {
         const team = details?.teamId === undefined ? undefined : teamOf(details.teamId);
         if (disposed || !manage || !details || !team || details.saving || details.imageSaving)
             return;
+        if (happyCloudTeamPolicyOnly(team.kind)) return;
         const { error: _cleared, ...rest } = details;
         store.setState({ details: { ...rest, imageSaving: true } }, false);
         void send(team).then(
@@ -801,6 +880,7 @@ export function happyCloudTeamsStoreCreate(deps: {
         teamDetailsSave() {
             const { details, manage } = store.getState();
             if (disposed || !manage || !details || details.saving || details.imageSaving) return;
+            if (detailsFixed(details)) return;
             const { error: _cleared, ...rest } = details;
             const draft = details.draft;
             const name = draft.name.trim();
@@ -867,6 +947,8 @@ export function happyCloudTeamsStoreCreate(deps: {
             const team = openTeam();
             const { open, permissions } = store.getState();
             if (!team || !open || team.kind === "owners" || open.permissionsSaving) return;
+            // Policies, not permissions, say what shared bots and external users may do.
+            if (happyCloudTeamPolicyOnly(team.kind)) return;
             const permission = permissions.find((entry) => entry.id === permissionId);
             if (!permission || permission.ownerOnly) return;
             if (team.permissions.includes(permissionId) === held) return;

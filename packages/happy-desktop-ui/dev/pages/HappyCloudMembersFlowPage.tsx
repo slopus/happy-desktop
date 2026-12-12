@@ -3,9 +3,11 @@ import {
     HappyAgentInvitesDialog,
     HappyAgentMemberDialog,
     HappyAgentMembersSettings,
+    type HappyAgentExternalUserRow,
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     type HappyAgentInvitesStep,
+    type HappyAgentMemberBotRow,
     type HappyAgentMemberRow,
     type HappyAgentMembersSettingsProps,
     type HappyAgentTeamChoiceRow,
@@ -104,6 +106,41 @@ const members: readonly HappyAgentMemberRow[] = [
     },
 ];
 
+/** The server's shared bots, in its Shared Bots team. */
+const bots: readonly HappyAgentMemberBotRow[] = [
+    { id: "b-ledger", name: "Ledger", username: "ledger", createdBy: "Priya Shah" },
+    { id: "b-scout", name: "Scout", username: "scout", createdBy: "Steve Korshakov" },
+];
+
+/** People mirrored in from elsewhere; the page puts disabled ones last. */
+const externalUsers: readonly HappyAgentExternalUserRow[] = [
+    {
+        id: "ext-ann",
+        name: "Ann Lee",
+        handle: "ann",
+        system: "slack",
+        disabled: false,
+        saving: false,
+    },
+    {
+        id: "ext-boris",
+        name: "Boris Ivanov",
+        handle: "boris_i",
+        system: "telegram",
+        disabled: true,
+        saving: false,
+    },
+    {
+        id: "ext-cleo",
+        name: "Cleo Park",
+        handle: "cleo",
+        system: "happy",
+        disabled: false,
+        saving: false,
+    },
+    { id: "ext-dan", name: "Dan Okafor", system: "matrix", disabled: false, saving: false },
+];
+
 const invites: readonly HappyAgentInviteRow[] = [
     {
         id: "i-grace",
@@ -170,6 +207,8 @@ const LINK = "https://happybases.com/join#q3T9vYk2mLx8RfA0pWn4cZs7HbE1uJd6GoV5iN
 function Members(props: Partial<HappyAgentMembersSettingsProps>) {
     return (
         <HappyAgentMembersSettings
+            bots={[]}
+            externalUsers={[]}
             inviteEmail=""
             invites={invites}
             loading={false}
@@ -183,6 +222,8 @@ function Members(props: Partial<HappyAgentMembersSettingsProps>) {
             onInviteResend={noop}
             onInviteRevoke={noop}
             onLeave={() => Promise.resolve()}
+            onBotOpen={noop}
+            onExternalUserRemove={noop}
             onProfileOpen={noop}
             onRemove={noop}
             onTeamsChange={noop}
@@ -402,6 +443,27 @@ export function HappyCloudMembersFlowPage() {
             </Screen>
             <Screen detail="a server with no invites yet" number="14" screen="14-invites-empty">
                 <Invites invites={[]} />
+            </Screen>
+            <Screen
+                detail="shared bots and external users, each in its own section under the people; a disabled one dimmed"
+                number="17"
+                screen="17-members-bots-external"
+            >
+                <Members bots={bots} externalUsers={externalUsers} members={members.slice(0, 2)} />
+            </Screen>
+            <Screen
+                detail="a smaller server, as a member sees it: no Remove on the external users"
+                number="18"
+                screen="18-members-bots-external-read-only"
+            >
+                <Members
+                    bots={bots}
+                    externalUsers={externalUsers}
+                    members={members.slice(0, 2)}
+                    manage={false}
+                    manageTeams={false}
+                    owner={false}
+                />
             </Screen>
             <Screen detail="reading the members" number="15" screen="15-loading">
                 <Members loading />

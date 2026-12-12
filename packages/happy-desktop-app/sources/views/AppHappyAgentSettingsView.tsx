@@ -2138,6 +2138,45 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                               }
                             : {})}
                         onRemove={(memberId) => membersShown.memberRemove(memberId)}
+                        bots={members.bots.map((bot) => {
+                            const creator =
+                                bot.createdBy === null
+                                    ? undefined
+                                    : memberNames(members).get(bot.createdBy);
+                            return {
+                                id: bot.botId,
+                                name: bot.name,
+                                ...(bot.username === null ? {} : { username: bot.username }),
+                                ...(bot.avatar ? { imageUrl: bot.avatar.url } : {}),
+                                ...(creator === undefined ? {} : { createdBy: creator }),
+                            };
+                        })}
+                        {...(host?.happyCloud &&
+                        host.session?.userProfile &&
+                        props.onUserProfileOpen
+                            ? {
+                                  // A bot is opened at its user's profile.
+                                  onBotOpen: (botId: string) => {
+                                      const bot = members.bots.find(
+                                          (entry) => entry.botId === botId,
+                                      );
+                                      if (bot) props.onUserProfileOpen?.(host.id, bot.userId);
+                                  },
+                              }
+                            : {})}
+                        externalUsers={members.externalUsers.map((user) => ({
+                            id: user.id,
+                            name: user.name,
+                            ...(user.handle === null ? {} : { handle: user.handle }),
+                            system: user.system,
+                            ...(user.avatar ? { imageUrl: user.avatar.url } : {}),
+                            disabled: user.disabled,
+                            saving: user.saving,
+                            ...(user.refusal ? { refusal: user.refusal.message } : {}),
+                        }))}
+                        onExternalUserRemove={(externalUserId) =>
+                            membersShown.externalUserRemove(externalUserId)
+                        }
                         onTeamsChange={(memberId, teams, owner) => {
                             const member = members.members.find((entry) => entry.id === memberId);
                             if (!member) return;

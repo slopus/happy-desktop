@@ -1393,6 +1393,8 @@ export {
     HappyAgentInvitesDialog,
     HappyAgentMemberDialog,
     HappyAgentMembersSettings,
+    happyAgentExternalSystemLabel,
+    type HappyAgentExternalUserRow,
     type HappyAgentInviteGrantView,
     type HappyAgentInvitesDialogProps,
     type HappyAgentInvitesStep,
@@ -1400,6 +1402,7 @@ export {
     type HappyAgentInviteNoticeView,
     type HappyAgentInviteRow,
     type HappyAgentInviteStatus,
+    type HappyAgentMemberBotRow,
     type HappyAgentMemberRow,
     type HappyAgentMembersSettingsProps,
 } from "./pages/settings/HappyAgentMembersSettings";

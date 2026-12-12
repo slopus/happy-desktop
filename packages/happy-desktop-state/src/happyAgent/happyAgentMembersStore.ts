@@ -32,6 +32,54 @@ export interface HappyAgentMember {
     readonly refusal?: UserError;
 }
 
+/** A picture the server serves, addressed by its content. */
+export interface HappyAgentMemberAvatar {
+    readonly url: string;
+}
+
+/** A shared bot, which is in the server's Shared Bots team for as long as it is shared. */
+export interface HappyAgentMemberBot {
+    readonly botId: string;
+    /** The bot's user, whose profile its row opens. */
+    readonly userId: string;
+    readonly name: string;
+    /** Its handle, without the `@`; `null` when it has none. */
+    readonly username: string | null;
+    readonly avatar: HappyAgentMemberAvatar | null;
+    /** The user who made it; `null` when unknown. */
+    readonly createdBy: string | null;
+    readonly createdAt: number;
+}
+
+/**
+ * Someone from outside the server, such as a person in Slack, Telegram or
+ * another Happy server, mirrored in by a plugin. Everyone enabled is in the
+ * server's External Users team.
+ */
+export interface HappyAgentExternalUser {
+    readonly id: string;
+    readonly userId: string;
+    readonly name: string;
+    /** Their handle where they come from, without the `@`. */
+    readonly handle: string | null;
+    /** Where they come from, as the plugin names it: `slack`, `telegram`, `happy`… */
+    readonly system: string;
+    /** The plugin, and its installation, that mirrors them in. */
+    readonly pluginId: string | null;
+    readonly installationId: string | null;
+    /** Their page where they come from. */
+    readonly profileUrl: string | null;
+    readonly avatar: HappyAgentMemberAvatar | null;
+    /** A disabled one stays listed but is in no team. */
+    readonly disabled: boolean;
+    readonly createdAt: number;
+    readonly updatedAt: number;
+    /** A removal this window asked for and the server hasn't answered. */
+    readonly saving: boolean;
+    /** Why the last removal was refused; cleared by the next attempt. */
+    readonly refusal?: UserError;
+}
+
 /** What one change to a member sets; a field left out stays as it is. */
 export interface HappyAgentMemberUpdate {
     readonly teams?: readonly string[];
@@ -125,6 +173,10 @@ export interface HappyAgentMembersSnapshot {
     /** True until the first answer, so "no members" is never claimed early. */
     readonly loading: boolean;
     readonly members: readonly HappyAgentMember[];
+    /** The server's shared bots, by name; empty on a server that doesn't list them. */
+    readonly bots: readonly HappyAgentMemberBot[];
+    /** The people mirrored in from elsewhere, by name with disabled ones last. */
+    readonly externalUsers: readonly HappyAgentExternalUser[];
     /** The server's teams, `owners` and `members` first, which people are put in. */
     readonly teams: readonly HappyCloudTeam[];
     /**
@@ -165,6 +217,8 @@ export interface HappyAgentMembersStore {
      */
     memberUpdate(memberId: string, update: HappyAgentMemberUpdate): void;
     memberRemove(memberId: string): void;
+    /** Removes someone mirrored in from elsewhere; only with `members.manage`. */
+    externalUserRemove(externalUserId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite giving `grant` to the address typed in. */
     inviteEmailCreate(grant: HappyAgentInviteGrant): void;
@@ -198,6 +252,8 @@ const MEMBERS_POLL_INTERVAL_MS = 4_000;
 /** How long a read of everyone's photos stands before the next read asks again. */
 const PHOTOS_REFRESH_MS = 60_000;
 const NO_INVITES: readonly HappyAgentInvite[] = [];
+const NO_BOTS: readonly HappyAgentMemberBot[] = [];
+const NO_EXTERNAL_USERS: readonly HappyAgentExternalUser[] = [];
 
 interface MembersRead {
     readonly members: readonly {
@@ -208,6 +264,8 @@ interface MembersRead {
         readonly owner: boolean;
         readonly joinedAt: number;
     }[];
+    readonly bots: readonly HappyAgentMemberBot[];
+    readonly externalUsers: readonly Omit<HappyAgentExternalUser, "saving" | "refusal">[];
     readonly teams: readonly HappyCloudTeam[];
     readonly invites: readonly Omit<HappyAgentInvite, "saving">[];
     readonly owner: boolean;
@@ -247,6 +305,67 @@ function stringsOf(value: unknown): readonly string[] {
     return Array.isArray(value)
         ? value.filter((entry): entry is string => typeof entry === "string")
         : [];
+}
+
+/** A picture as the server names it, `{ url, digest }`, at an address of its own. */
+function avatarOf(endpoint: string, value: unknown): HappyAgentMemberAvatar | null {
+    const avatar = recordOf(value);
+    if (typeof avatar?.url !== "string" || typeof avatar.digest !== "string") return null;
+    return {
+        url: /^https?:/u.test(avatar.url)
+            ? avatar.url
+            : happyAgentImageUrl(endpoint, avatar.url, avatar.digest),
+    };
+}
+
+/** The shared bots in a `v0/members` answer; none from a server that doesn't list them. */
+export function happyAgentMemberBotsRead(endpoint: string, answer: unknown): HappyAgentMemberBot[] {
+    return listOf(answer, "bots").flatMap((bot): HappyAgentMemberBot[] =>
+        typeof bot.botId !== "string" || typeof bot.userId !== "string"
+            ? []
+            : [
+                  {
+                      botId: bot.botId,
+                      userId: bot.userId,
+                      name: typeof bot.name === "string" ? bot.name : bot.botId,
+                      username: stringOrNullOf(bot.username),
+                      avatar: avatarOf(endpoint, bot.avatar),
+                      createdBy: stringOrNullOf(bot.createdBy),
+                      createdAt: typeof bot.createdAt === "number" ? bot.createdAt : 0,
+                  },
+              ],
+    );
+}
+
+/**
+ * The people mirrored in from elsewhere in a `v0/members` answer, in the
+ * server's order; none from a server that doesn't list them.
+ */
+export function happyAgentExternalUsersRead(
+    endpoint: string,
+    answer: unknown,
+): Omit<HappyAgentExternalUser, "saving" | "refusal">[] {
+    return listOf(answer, "externalUsers").flatMap(
+        (user): Omit<HappyAgentExternalUser, "saving" | "refusal">[] =>
+            typeof user.id !== "string"
+                ? []
+                : [
+                      {
+                          id: user.id,
+                          userId: typeof user.userId === "string" ? user.userId : user.id,
+                          name: typeof user.name === "string" ? user.name : user.id,
+                          handle: stringOrNullOf(user.handle),
+                          system: typeof user.system === "string" ? user.system : "",
+                          pluginId: stringOrNullOf(user.pluginId),
+                          installationId: stringOrNullOf(user.installationId),
+                          profileUrl: stringOrNullOf(user.profileUrl),
+                          avatar: avatarOf(endpoint, user.avatar),
+                          disabled: user.disabled === true,
+                          createdAt: typeof user.createdAt === "number" ? user.createdAt : 0,
+                          updatedAt: typeof user.updatedAt === "number" ? user.updatedAt : 0,
+                      },
+                  ],
+    );
 }
 
 /** What an invite or a person's answer says they are given. */
@@ -331,6 +450,8 @@ export function happyAgentMembersStoreCreate(
         serverName: deps.serverName,
         loading: true,
         members: [],
+        bots: NO_BOTS,
+        externalUsers: NO_EXTERNAL_USERS,
         teams: [],
         invites: NO_INVITES,
         owner: false,
@@ -340,9 +461,9 @@ export function happyAgentMembersStoreCreate(
         inviteEmail: "",
     }));
     const listeners = new Set<() => void>();
-    /** Members and invites whose change the server hasn't answered. */
+    /** Members, external users and invites whose change the server hasn't answered. */
     const saving = new Set<string>();
-    /** Why each member's last change was refused. */
+    /** Why each member's or external user's last change was refused. */
     const refusals = new Map<string, UserError>();
     let last: MembersRead | undefined;
     /** Photos by user, kept across reads and through a failed one. */
@@ -377,6 +498,17 @@ export function happyAgentMembersStoreCreate(
                 }),
             ),
         );
+        const bots = referencesPreserve(current.bots, read.bots);
+        const externalUsers = referencesPreserve(
+            current.externalUsers,
+            read.externalUsers.map(
+                (user): HappyAgentExternalUser => ({
+                    ...user,
+                    saving: saving.has(user.id),
+                    ...(refusals.has(user.id) ? { refusal: refusals.get(user.id)! } : {}),
+                }),
+            ),
+        );
         const invites = referencesPreserve(
             current.invites,
             read.invites.map(
@@ -389,6 +521,8 @@ export function happyAgentMembersStoreCreate(
                 ...rest,
                 loading: false,
                 members,
+                bots: bots.length === 0 ? NO_BOTS : bots,
+                externalUsers: externalUsers.length === 0 ? NO_EXTERNAL_USERS : externalUsers,
                 teams: referencesPreserve(current.teams, read.teams),
                 invites: invites.length === 0 ? NO_INVITES : invites,
                 owner: read.owner,
@@ -508,6 +642,8 @@ export function happyAgentMembersStoreCreate(
                 ...grantOf(member),
                 joinedAt: timeOf(member.joinedAt),
             })),
+            bots: happyAgentMemberBotsRead(deps.endpoint, members),
+            externalUsers: happyAgentExternalUsersRead(deps.endpoint, members),
             teams: listOf(teams, "teams").flatMap((value) => {
                 const team = happyCloudTeamRead(deps.endpoint, value);
                 return team ? [team] : [];
@@ -722,6 +858,12 @@ export function happyAgentMembersStoreCreate(
                 deps.request("DELETE", `v0/members/${encodeURIComponent(memberId)}`),
             );
         },
+        externalUserRemove(externalUserId) {
+            if (!store.getState().manage) return;
+            change(externalUserId, () =>
+                deps.request("DELETE", `v0/external-users/${encodeURIComponent(externalUserId)}`),
+            );
+        },
         inviteEmailUpdate(value) {
             if (disposed) return;
             store.setState({ inviteEmail: value }, false);
@@ -803,6 +945,8 @@ const INERT_SNAPSHOT: HappyAgentMembersSnapshot = {
     serverName: "",
     loading: false,
     members: [],
+    bots: NO_BOTS,
+    externalUsers: NO_EXTERNAL_USERS,
     teams: [],
     invites: NO_INVITES,
     owner: false,
@@ -818,6 +962,7 @@ export const happyAgentMembersStoreNoop: HappyAgentMembersStore = {
     subscribe: () => () => undefined,
     memberUpdate: () => undefined,
     memberRemove: () => undefined,
+    externalUserRemove: () => undefined,
     inviteEmailUpdate: () => undefined,
     inviteEmailCreate: () => undefined,
     inviteLinkCreate: () => undefined,

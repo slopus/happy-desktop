@@ -984,6 +984,17 @@ button.happy-agent-members__row:focus-visible {
     white-space: nowrap;
 }
 
+/* A disabled external user stays listed, dimmed; its Remove stays at full strength. */
+.happy-agent-members__row[data-disabled] > .happy-avatar,
+.happy-agent-members__row[data-disabled] > .happy-agent-members__text,
+.happy-agent-members__row[data-disabled] > .happy-badge {
+    opacity: 0.5;
+}
+
+.happy-agent-members__row > .happy-badge {
+    flex: none;
+}
+
 .happy-agent-members__row > .happy-agent-members__role {
     flex: none;
     white-space: nowrap;

@@ -1,5 +1,7 @@
 import {
     happyCloudTeamGives,
+    happyCloudTeamMemberId,
+    happyCloudTeamPolicyOnly,
     happyCloudTeamsHolds,
     happyCloudTeamWouldCycle,
     type HappyCloudTeam,
@@ -18,6 +20,7 @@ import {
     type HappyAgentTeamPermissionRow,
     type HappyAgentTeamPersonRow,
     type HappyAgentTeamRow,
+    happyAgentExternalSystemLabel,
 } from "happy-desktop-ui";
 
 /** Why someone may not change who is in a team: it gives what they don't hold. */
@@ -54,7 +57,13 @@ export function AppTeamsSettings(props: {
         ? []
         : pick?.kind === "teams"
           ? snapshot.teams
-                .filter((team) => team.id !== opened.id && !opened.teams.includes(team.id))
+                // Shared Bots and External Users go inside no team.
+                .filter(
+                    (team) =>
+                        team.id !== opened.id &&
+                        !opened.teams.includes(team.id) &&
+                        !happyCloudTeamPolicyOnly(team.kind),
+                )
                 .map((team) => ({
                     id: team.id,
                     name: team.name,
@@ -83,7 +92,8 @@ export function AppTeamsSettings(props: {
                     {...(roster
                         ? { people: roster.map((member) => personRow(snapshot, opened, member)) }
                         : {})}
-                    manage={snapshot.manage}
+                    // Nobody changes Shared Bots or External Users; policies govern them.
+                    manage={snapshot.manage && !happyCloudTeamPolicyOnly(opened.kind)}
                     nested={opened.teams.flatMap((id): HappyAgentTeamNestedRow[] => {
                         const team = teamOf(snapshot, id);
                         return team
@@ -104,9 +114,9 @@ export function AppTeamsSettings(props: {
                     onPersonRemove={(accountId) => store.teamPersonRemove(accountId)}
                     {...(profileOpen
                         ? {
-                              onProfileOpen: (accountId: string) => {
+                              onProfileOpen: (id: string) => {
                                   const userId = roster?.find(
-                                      (member) => member.accountId === accountId,
+                                      (member) => happyCloudTeamMemberId(member) === id,
                                   )?.userId;
                                   if (userId) profileOpen(userId);
                               },
@@ -148,7 +158,10 @@ export function AppTeamsSettings(props: {
                     draft={details.draft}
                     edited={details.edited}
                     imageSaving={details.imageSaving}
-                    manage={snapshot.manage}
+                    manage={
+                        snapshot.manage &&
+                        !(described !== undefined && happyCloudTeamPolicyOnly(described.kind))
+                    }
                     onClose={() => store.teamDetailsClose()}
                     onColorChange={(color) => store.teamColorUpdate(color)}
                     onDelete={() => store.teamDeleteOpen()}
@@ -223,6 +236,9 @@ function peopleHeld(snapshot: HappyCloudTeamsSnapshot, team: HappyCloudTeam): bo
 function teamDetail(team: HappyCloudTeam): string {
     const people = `${String(team.memberCount)} ${team.memberCount === 1 ? "person" : "people"}`;
     if (team.kind === "members") return "Everyone on the server";
+    if (team.kind === "shared_bots")
+        return `Every shared bot · ${String(team.memberCount)} ${team.memberCount === 1 ? "bot" : "bots"}`;
+    if (team.kind === "external_users") return `Everyone mirrored in · ${people}`;
     if (team.kind === "owners") return `The server's owners · ${people}`;
     return `Team · ${people}`;
 }
@@ -269,12 +285,31 @@ function permissionRows(
     });
 }
 
-/** Someone in the open team, with the direct memberships that put them there. */
+/**
+ * Someone in the open team, with the direct memberships that put them there;
+ * a shared bot or an external user, with what it is.
+ */
 function personRow(
     snapshot: HappyCloudTeamsSnapshot,
     team: HappyCloudTeam,
     member: HappyCloudTeamMember,
 ): HappyAgentTeamPersonRow {
+    if (member.kind === "bot")
+        return {
+            id: member.botId,
+            name: member.name ?? member.botId,
+            detail: "Shared bot",
+            direct: false,
+            profileless: true,
+        };
+    if (member.kind === "externalUser")
+        return {
+            id: member.id,
+            name: member.name ?? member.id,
+            detail: happyAgentExternalSystemLabel(member.system),
+            direct: false,
+            profileless: true,
+        };
     const direct = member.via.includes(team.id);
     const through = member.via
         .filter((id) => id !== team.id)
@@ -308,6 +343,7 @@ function rosterFallback(
     return (team.people ?? []).map((accountId) => {
         const person = snapshot.people.find((entry) => entry.accountId === accountId);
         return {
+            kind: "person" as const,
             accountId,
             userId: person?.userId ?? null,
             name: person?.name ?? null,

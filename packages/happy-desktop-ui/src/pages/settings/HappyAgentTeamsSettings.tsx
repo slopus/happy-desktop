@@ -87,10 +87,22 @@ export function HappyAgentTeamMark(props: {
 }
 
 /**
- * `owners` and `members` follow the server's people and are never deleted;
- * every other team is the server's own.
+ * `owners` and `members` follow the server's people, `shared_bots` its shared
+ * bots and `external_users` the people mirrored in from elsewhere; none is
+ * ever deleted. The last two hold no permissions: policies say what their
+ * bots and people may do. Every other team is the server's own.
  */
-export type HappyAgentTeamKindView = "owners" | "members" | "custom";
+export type HappyAgentTeamKindView =
+    | "owners"
+    | "members"
+    | "shared_bots"
+    | "external_users"
+    | "custom";
+
+/** Whether policies, not permissions, say what the team's bots or people may do. */
+function policyOnly(kind: HappyAgentTeamKindView): boolean {
+    return kind === "shared_bots" || kind === "external_users";
+}
 
 /** The longest description a team takes. */
 export const HAPPY_AGENT_TEAM_DESCRIPTION_LIMIT = 500;
@@ -105,7 +117,7 @@ export interface HappyAgentTeamRow {
     readonly imageUrl?: string;
     /** Everyone in it, through the teams inside it too. */
     readonly memberCount: number;
-    /** How many permissions being in it gives on its own; `all` for owners. */
+    /** How many permissions being in it gives on its own; `all` for owners, 0 where policies decide. */
     readonly permissionCount: number | "all";
     /** The names of the teams directly inside it. */
     readonly holds: readonly string[];
@@ -123,10 +135,24 @@ function permissionsText(count: HappyAgentTeamRow["permissionCount"]): string {
     return `${String(count)} ${count === 1 ? "permission" : "permissions"}`;
 }
 
+function countOf(team: HappyAgentTeamRow): string {
+    const count = team.memberCount;
+    switch (team.kind) {
+        case "members":
+            return "Everyone on the server";
+        case "shared_bots":
+            return `${String(count)} ${count === 1 ? "bot" : "bots"}`;
+        case "external_users":
+            return `${String(count)} ${count === 1 ? "external user" : "external users"}`;
+        default:
+            return peopleText(count);
+    }
+}
+
 function teamMeta(team: HappyAgentTeamRow): string {
     return [
-        team.kind === "members" ? "Everyone on the server" : peopleText(team.memberCount),
-        permissionsText(team.permissionCount),
+        countOf(team),
+        policyOnly(team.kind) ? "Set by policies" : permissionsText(team.permissionCount),
         ...(team.holds.length > 0 ? [`Holds ${team.holds.join(", ")}`] : []),
         ...(team.insideOf.length > 0 ? [`Inside ${team.insideOf.join(", ")}`] : []),
     ].join(" · ");
@@ -211,7 +237,7 @@ export function HappyAgentTeamsSettings(props: HappyAgentTeamsSettingsProps) {
                 </Banner>
             )}
             <HappyAgentSettingsSection
-                description="A person holds every permission of each team they are in. Owners hold everything, and everyone is in Members. A team can hold other teams, whose people are then in it too."
+                description="A person holds every permission of each team they are in. Owners hold everything, and everyone is in Members. A team can hold other teams, whose people are then in it too. Shared Bots and External Users follow the server's shared bots and mirrored people; policies say what they may do."
                 title="Teams"
             >
                 <Box className="happy-agent-teams__list" data-happy-desktop-ui="teams">
@@ -255,6 +281,8 @@ export interface HappyAgentTeamPersonRow {
     readonly detail: string;
     /** Whether they are in the team themselves, so Remove takes them out. */
     readonly direct: boolean;
+    /** A shared bot or an external user, whose name opens no profile. */
+    readonly profileless?: boolean;
 }
 
 /** A team directly inside another. */
@@ -297,12 +325,25 @@ export interface HappyAgentTeamPageProps {
 const PERMISSIONS_NOTE: Readonly<Record<HappyAgentTeamKindView, string>> = {
     owners: "Owners hold every permission, always, those added later too.",
     members: "Everyone on the server holds these.",
+    shared_bots: "What shared bots may do is set by policies.",
+    external_users: "What external users may do is set by policies.",
     custom: "Everyone in this team holds these, the people in the teams inside it too.",
+};
+
+const PEOPLE_TITLE: Readonly<Record<HappyAgentTeamKindView, string>> = {
+    owners: "People",
+    members: "People",
+    shared_bots: "Bots",
+    external_users: "External users",
+    custom: "People",
 };
 
 const PEOPLE_NOTE: Readonly<Record<HappyAgentTeamKindView, string>> = {
     owners: "Everyone whose owner flag is set. An owner gives the flag on Members.",
     members: "Everyone on the server. Nobody adds or takes anyone out.",
+    shared_bots: "Every shared bot on the server. Sharing a bot puts it here.",
+    external_users:
+        "Everyone a plugin mirrors in from elsewhere, such as Slack or another Happy server, while enabled.",
     custom: "The people in this team, directly or through a team inside it.",
 };
 
@@ -331,7 +372,8 @@ function HappyAgentTeamRemove(props: {
  * One team's page in Settings › Teams: its header with Edit details, then
  * what it gives, who is in it and the teams inside it. Each change is made
  * in place and saved at once. Owners and Members follow the server's people,
- * so only Members' permissions change there. Someone without `teams.manage`
+ * so only Members' permissions change there; Shared Bots and External Users
+ * change nothing here at all. Someone without `teams.manage`
  * reads the same page.
  */
 export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
@@ -379,7 +421,10 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                 description={PERMISSIONS_NOTE[team.kind]}
                 title="Permissions"
             >
-                {props.permissions.map((permission) => (
+                {policyOnly(team.kind) ? (
+                    <Box className="happy-agent-teams__none">This team holds no permissions.</Box>
+                ) : null}
+                {(policyOnly(team.kind) ? [] : props.permissions).map((permission) => (
                     <Box
                         className="happy-agent-teams__entry"
                         data-happy-desktop-ui="team-permission"
@@ -414,7 +459,10 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                     </Box>
                 ))}
             </HappyAgentSettingsSection>
-            <HappyAgentSettingsSection description={PEOPLE_NOTE[team.kind]} title="People">
+            <HappyAgentSettingsSection
+                description={PEOPLE_NOTE[team.kind]}
+                title={PEOPLE_TITLE[team.kind]}
+            >
                 {props.manage && custom && props.peopleLocked ? (
                     <Box className="happy-agent-teams__none">{props.peopleLocked}</Box>
                 ) : null}
@@ -439,7 +487,7 @@ export function HappyAgentTeamPage(props: HappyAgentTeamPageProps) {
                                 {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
                             />
                             <span className="happy-agent-teams__text">
-                                {props.onProfileOpen ? (
+                                {props.onProfileOpen && !person.profileless ? (
                                     <button
                                         className="happy-agent-teams__name happy-agent-members__profile"
                                         onClick={() => props.onProfileOpen?.(person.id)}
