@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Badge } from "../../Badge";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -709,6 +710,8 @@ const GIT_OPERATION_TEXT: Record<HappyAgentClusterGitOperation, string> = {
 
 /** Pinned host keys, one `known_hosts` line each. */
 function KnownHostsField(props: {
+    /** How saving would change the pinned keys, when it would. */
+    readonly change?: HappyAgentClusterSecretFieldChange;
     readonly disabled: boolean;
     readonly value: string;
     onChange(value: string): void;
@@ -720,6 +723,7 @@ function KnownHostsField(props: {
             fullWidth
             hint="One known_hosts line each. Empty uses the built-in keys of GitHub, GitLab and Bitbucket; any other server needs one."
             label="Known hosts"
+            labelAside={<Modified change={props.change} />}
             multiline
             onValueChange={props.onChange}
             placeholder="git.acme.dev ssh-ed25519 AAAA…"
@@ -758,6 +762,18 @@ function FieldChange(props: { readonly change: HappyAgentClusterSecretFieldChang
                 flow="inline"
             />
         </Box>
+    );
+}
+
+/** Marks a field that saving would change. */
+function Modified(props: { readonly change: HappyAgentClusterSecretFieldChange | undefined }) {
+    if (props.change === undefined) return null;
+    return (
+        <Badge
+            className="happy-agent-cluster-secret-form__modified"
+            label="Modified"
+            variant="warning"
+        />
     );
 }
 
@@ -818,6 +834,7 @@ function MetadataFields(props: {
             return (
                 <>
                     <KnownHostsField
+                        change={props.change("Known hosts")}
                         disabled={disabled}
                         onChange={(knownHosts) => props.onChange({ ...draft, knownHosts })}
                         value={draft.knownHosts}
@@ -834,6 +851,7 @@ function MetadataFields(props: {
                         fullWidth
                         hint="Separate with commas. Empty means every repository on the server."
                         label="Repositories"
+                        labelAside={<Modified change={props.change("Repositories")} />}
                         onSubmit={props.onSubmit}
                         onValueChange={(repos) => props.onChange({ ...draft, repos })}
                         placeholder="acme/infra/*"
@@ -841,7 +859,10 @@ function MetadataFields(props: {
                     />
                     <FieldChange change={props.change("Repositories")} />
                     <fieldset className="happy-agent-cluster-secret-form__group">
-                        <legend>Operations</legend>
+                        <legend>
+                            Operations
+                            <Modified change={props.change("Operations")} />
+                        </legend>
                         <Box className="happy-agent-cluster-secret-form__checks">
                             {GIT_OPERATIONS.map((operation) => (
                                 <Checkbox
@@ -867,6 +888,7 @@ function MetadataFields(props: {
                     {props.ssh ? (
                         <>
                             <KnownHostsField
+                                change={props.change("Known hosts")}
                                 disabled={disabled}
                                 onChange={(knownHosts) => props.onChange({ ...draft, knownHosts })}
                                 value={draft.knownHosts}
@@ -889,7 +911,10 @@ function UsesField(props: {
 }) {
     return (
         <fieldset className="happy-agent-cluster-secret-form__group">
-            <legend>Used by</legend>
+            <legend>
+                Used by
+                <Modified change={props.change} />
+            </legend>
             <Box className="happy-agent-cluster-secret-form__checks">
                 <Checkbox
                     checked
@@ -1467,6 +1492,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             <Box className="happy-agent-cluster-secret-facts__row" key={label}>
                                 <span className="happy-agent-cluster-secret-facts__label">
                                     {label}
+                                    <Modified change={changeOf(label)} />
                                 </span>
                                 <span className="happy-agent-cluster-secret-facts__value">
                                     {changeOf(label) ? (
@@ -1481,6 +1507,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             <Box className="happy-agent-cluster-secret-facts__row" key={label}>
                                 <span className="happy-agent-cluster-secret-facts__label">
                                     {label}
+                                    <Modified change={changeOf(label)} />
                                 </span>
                                 <span className="happy-agent-cluster-secret-facts__value">
                                     <FieldChange change={changeOf(label)} />
@@ -1501,6 +1528,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 error={attempted ? errors.get("name") : undefined}
                                 fullWidth
                                 label="Name"
+                                labelAside={<Modified change={changeOf("Name")} />}
                                 onSubmit={save}
                                 onValueChange={(next) => {
                                     setName(next);
@@ -1515,6 +1543,7 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 error={attempted ? errors.get("description") : undefined}
                                 fullWidth
                                 label="Description"
+                                labelAside={<Modified change={changeOf("Description")} />}
                                 onSubmit={save}
                                 onValueChange={(next) => {
                                     setDescription(next);
@@ -1550,9 +1579,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                     <legend>Value</legend>
                                     {value === undefined ? (
                                         <Box className="happy-agent-cluster-secret-form__value">
-                                            <span className="happy-agent-cluster-secret-form__hint">
-                                                Set {secret.updatedAt}. Nobody can read it back.
-                                            </span>
                                             <Button
                                                 disabled={disabled}
                                                 onClick={() =>
@@ -1575,13 +1601,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                         </Box>
                                     ) : (
                                         <>
-                                            <p>
-                                                {needsValue !== undefined
-                                                    ? `${needsValue} changes where the value goes, so it is entered again.`
-                                                    : secret.type === "environment"
-                                                      ? "The new variables replace every variable in the bundle."
-                                                      : "The new value replaces the old one everywhere it is used."}
-                                            </p>
                                             <ValueFields
                                                 attempted={attempted}
                                                 disabled={disabled}
@@ -1596,16 +1615,19 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                 onSubmit={save}
                                                 value={value}
                                             />
-                                            <Box className="happy-agent-cluster-secret-form__add">
-                                                <Button
-                                                    disabled={saving}
-                                                    onClick={() => setValue(undefined)}
-                                                    size="small"
-                                                    variant="ghost"
-                                                >
-                                                    Keep the current value
-                                                </Button>
-                                            </Box>
+                                            {/* A value going somewhere new can't be kept. */}
+                                            {needsValue === undefined ? (
+                                                <Box className="happy-agent-cluster-secret-form__add">
+                                                    <Button
+                                                        disabled={saving}
+                                                        onClick={() => setValue(undefined)}
+                                                        size="small"
+                                                        variant="ghost"
+                                                    >
+                                                        Keep the current value
+                                                    </Button>
+                                                </Box>
+                                            ) : null}
                                         </>
                                     )}
                                 </fieldset>

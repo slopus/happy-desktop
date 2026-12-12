@@ -31,6 +31,8 @@ export type TextFieldProps = {
     /** Fires on Enter in a single-line field, for commit-on-submit controls. */
     onSubmit?: () => void;
     label?: string;
+    /** Drawn after the label on its line, such as a status badge. */
+    labelAside?: ReactNode;
     placeholder?: string;
     type?: TextFieldType;
     multiline?: boolean;
@@ -95,6 +97,7 @@ export function TextField(props: TextFieldProps) {
         "hint",
         "id",
         "label",
+        "labelAside",
         "leadingIcon",
         "leadingText",
         "multiline",
@@ -145,6 +148,7 @@ export function TextField(props: TextFieldProps) {
                     htmlFor={fieldId()}
                 >
                     {local.label}
+                    {local.labelAside}
                     {local.required ? (
                         <span
                             aria-hidden="true"
