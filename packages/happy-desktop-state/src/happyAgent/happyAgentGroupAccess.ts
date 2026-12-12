@@ -93,7 +93,7 @@ export const HAPPY_AGENT_TASK_RESTORING_REFUSAL = "Bringing this task back…";
  * the host lets them.
  */
 export const HAPPY_AGENT_TASK_ARCHIVING_REFUSAL =
-    "This task is being archived. It comes back as soon as that can be undone.";
+    "Being archived… This task comes back as soon as the archive finishes.";
 
 /**
  * Where the open task or agent stands in being archived, absent while it is
