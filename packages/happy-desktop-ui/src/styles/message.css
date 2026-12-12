@@ -821,6 +821,33 @@
     margin-bottom: -6px;
 }
 
+/* The name as a button that opens the author's profile: the label's own
+   geometry, with only the cursor and an underline under the pointer added. */
+.happy-message__peer-name--button {
+    max-width: 100%;
+    margin: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+    padding-left: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    letter-spacing: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.happy-message__peer-name--button:hover {
+    text-decoration: underline;
+}
+
+.happy-message__peer-name--button:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
 .happy-message__peer-name[data-tone="0"] {
     color: var(--happy-person-name-0);
 }
@@ -2207,6 +2234,12 @@
 .happy-message__body--markdown a.happy-message__person:hover,
 .happy-message__person:hover {
     opacity: 1;
+}
+
+/* A tag that opens the person's profile says so under the pointer. */
+.happy-message__body--markdown a.happy-message__person[data-opens],
+.happy-message__person[data-opens] {
+    cursor: pointer;
 }
 
 .happy-message[data-own] .happy-message__body--markdown a.happy-message__person,

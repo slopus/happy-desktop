@@ -28,6 +28,8 @@ export function messagingConversationReferences(
     people: HappyMessagingChannelSnapshot["people"],
     viewerId?: string,
     server?: MessageReferences,
+    /** Opens a person's profile from a mention of them. */
+    onPersonOpen?: (userId: string) => void,
 ): MessageReferences {
     return {
         ...(server?.instanceId === undefined ? {} : { instanceId: server.instanceId }),
@@ -53,7 +55,8 @@ export function messagingConversationReferences(
             };
         },
         open(reference) {
-            if (reference.kind !== "user") server?.open(reference);
+            if (reference.kind === "user") onPersonOpen?.(reference.id);
+            else server?.open(reference);
         },
     };
 }

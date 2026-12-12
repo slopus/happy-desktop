@@ -373,6 +373,8 @@ export function messageReferencesCreate(input: {
      * subtask, read from the host by id; absent, such a reference is inert.
      */
     readonly agentTitles?: HappyAgentAgentTitlesStore;
+    /** Opens a person's profile from a mention of them; absent, a mention opens nothing. */
+    readonly onUserOpen?: (userId: string) => void;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -430,6 +432,10 @@ export function messageReferencesCreate(input: {
             };
         },
         open(reference) {
+            if (reference.kind === "user") {
+                input.onUserOpen?.(reference.id);
+                return;
+            }
             if (reference.kind === "surface") {
                 if (input.surfaces?.names.has(reference.id))
                     input.surfaces.open(reference.id as HappyAgentSurfaceId);

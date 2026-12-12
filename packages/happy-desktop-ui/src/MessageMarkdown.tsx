@@ -184,7 +184,7 @@ export const MessageReferenceLink = ({
     );
     if (view.type === "person")
         return (
-            <MessageMention href={href} person={view}>
+            <MessageMention href={href} onOpen={() => references.open(reference)} person={view}>
                 {children}
             </MessageMention>
         );

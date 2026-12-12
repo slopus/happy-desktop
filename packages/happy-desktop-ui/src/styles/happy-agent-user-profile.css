@@ -210,3 +210,22 @@
     font-size: 13px;
     line-height: 18px;
 }
+
+/* ---- In a side pane -------------------------------------------------------- */
+
+/* A tab of a side pane: no header, since the tab names it, and the pane's own
+ * 16px gutter instead of the window's, so the tiles keep their width there. */
+.happy-agent-user-profile[data-placement="panel"] .happy-agent-user-profile__content {
+    gap: 24px;
+    padding: 8px 16px 32px;
+}
+
+.happy-agent-user-profile[data-placement="panel"] .happy-agent-user-profile__tile {
+    flex-basis: 120px;
+}
+
+/* Message stands under the name with the identity's own 8px, plus 4px more so
+ * it reads as an act on the person rather than a line about them. */
+.happy-agent-user-profile__message {
+    margin-top: 4px;
+}

@@ -344,6 +344,11 @@ export function HappyMessagingView(props: {
     /** Opens a web link where the reader chose, from its own menu. */
     onLinkOpen?: LinkOpenHandler;
     linkOpenDefault?: LinkOpenPlacement;
+    /**
+     * Opens someone's profile where the channel has no side pane to show it
+     * in; absent there, people open nothing.
+     */
+    onPersonOpen?: (userId: string) => void;
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -379,6 +384,11 @@ export function HappyMessagingView(props: {
               });
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();
+    // Beside the channel, in its side pane, as anything else opened from it.
+    const sideStoreOf = props.side?.store;
+    const personOpen = sideStoreOf
+        ? (userId: string) => sideStoreOf.personOpen(userId)
+        : props.onPersonOpen;
     const page = (
         <>
             <HappyMessagingChannelPage
@@ -408,6 +418,7 @@ export function HappyMessagingView(props: {
                 onMessageEditCancel={store.messageEditCancel}
                 onMessageDelete={store.messageDelete}
                 onMessageUnreadMark={store.messageUnreadMark}
+                {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}
             />
@@ -425,6 +436,14 @@ export function HappyMessagingView(props: {
                     onClose={store.settingsClose}
                     onMembersAdd={(ids) => void store.membersAdd(ids).catch(() => undefined)}
                     onMemberRemove={(id) => void store.memberRemove(id).catch(() => undefined)}
+                    {...(personOpen
+                        ? {
+                              onMemberOpen: (id: string) => {
+                                  store.settingsClose();
+                                  personOpen(id);
+                              },
+                          }
+                        : {})}
                     onArchive={() => void store.archive().catch(() => undefined)}
                     onSave={(change) =>
                         void (async () => {

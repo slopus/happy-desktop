@@ -14,7 +14,8 @@ export type HappyMessagingSideTabId = string & { readonly [sideTabIdBrand]: true
 
 /**
  * What one tab of a channel's side pane shows: a web page in the person's own
- * profile, an artifact, or a picture or recording someone sent.
+ * profile, an artifact, a picture or recording someone sent, or someone's
+ * profile.
  */
 export type HappyMessagingSideTab =
     | {
@@ -38,6 +39,12 @@ export type HappyMessagingSideTab =
           /** The item of the channel's list it shows; see `HappyMessagingChannelItem`. */
           readonly itemId: string;
           readonly file: HappyMessagingFile & { readonly kind: "photo" | "video" };
+      }
+    | {
+          readonly kind: "person";
+          readonly id: HappyMessagingSideTabId;
+          /** Whose profile it shows, by user ID. */
+          readonly userId: string;
       };
 
 /**
@@ -76,6 +83,11 @@ export interface HappyMessagingSideStore {
     artifactOpen(artifactId: HappyAgentArtifactId): void;
     /** Shows a picture or recording of the channel's list the same way. */
     mediaOpen(item: Extract<HappyMessagingChannelItem, { kind: "file" }>): void;
+    /**
+     * Shows someone's profile the same way: a name, a face, or a mention
+     * clicked in the channel, or a row of its members.
+     */
+    personOpen(userId: string): void;
     tabSelect(tabId: HappyMessagingSideTabId): void;
     /** Closes one tab; Activity takes the front where it had it. */
     tabClose(tabId: HappyMessagingSideTabId): void;
@@ -272,6 +284,13 @@ export function happyMessagingSideStoreCreate(): HappyMessagingSideStore {
             tabShow(
                 (tab) => tab.kind === "media" && tab.itemId === item.id,
                 (id) => ({ kind: "media", id, itemId: item.id, file }),
+            );
+        },
+        personOpen(userId) {
+            if (userId.length === 0) return;
+            tabShow(
+                (tab) => tab.kind === "person" && tab.userId === userId,
+                (id) => ({ kind: "person", id, userId }),
             );
         },
         tabSelect(id) {

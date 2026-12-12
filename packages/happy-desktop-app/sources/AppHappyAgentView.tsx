@@ -14,6 +14,9 @@ import {
     type HappyMessagingSideTabId,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
+    type HappyMessagingPerson,
+    type HappyAgentUserProfileStore,
+    type HappyAgentUserProfileTask,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -5705,6 +5708,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                               projects: active?.projects ?? [],
                                               tasks: workspaceList?.tasks ?? [],
                                           }}
+                                          people={messaging.people}
+                                          {...(messaging.viewerId === undefined
+                                              ? {}
+                                              : { viewerId: messaging.viewerId })}
+                                          {...(active?.happyCloud && active.session?.userProfile
+                                              ? { userProfile: active.session.userProfile }
+                                              : {})}
+                                          onProfileTaskOpen={(task) => taskOpen(task.id)}
+                                          onMessage={(userId) =>
+                                              void messagingStore
+                                                  .dmOpen([userId])
+                                                  .then(messagingChannelOpen, () => undefined)
+                                          }
                                           store={side}
                                       />
                                   ),
@@ -5734,6 +5750,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active?.status === "connected"
                         ? {}
                         : { unavailable: "This server is offline." })}
+                    {...(active && props.onUserProfileOpen
+                        ? {
+                              onPersonOpen: (userId: string) =>
+                                  props.onUserProfileOpen?.(active.id, userId),
+                          }
+                        : {})}
                 />
             );
         }
@@ -6021,6 +6043,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active.workspacesUnavailable ? { workspacesUnavailable: true } : {})}
                     {...(referenceSurfaces ? { referenceSurfaces } : {})}
                     {...(referenceHandbook ? { referenceHandbook } : {})}
+                    {...(active.happyCloud && props.onUserProfileOpen
+                        ? {
+                              onPersonOpen: (userId: string) =>
+                                  props.onUserProfileOpen?.(active.id, userId),
+                          }
+                        : {})}
                     availability={
                         activeAvailability ??
                         happyAgentAvailabilityProject(active.session.connection.get(), true, {
@@ -8328,6 +8356,15 @@ function HappyMessagingSidePane(props: {
     onFileDownload: (file: HappyMessagingFile) => void;
     /** What every row's time is told against. */
     clock: HappyAgentClockStore;
+    /** Everyone on the server, by user ID, for a profile tab's name. */
+    people: ReadonlyMap<string, HappyMessagingPerson>;
+    viewerId?: string;
+    /** One person's profile, read live while its tab is in front; absent off Happy Cloud. */
+    userProfile?: (userId: string) => HappyAgentUserProfileStore | undefined;
+    /** Opens one of the tasks a profile lists. */
+    onProfileTaskOpen: (task: HappyAgentUserProfileTask) => void;
+    /** Opens or starts the reader's direct message with someone. */
+    onMessage: (userId: string) => void;
 }) {
     const { store } = props;
     const side = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -8370,14 +8407,23 @@ function HappyMessagingSidePane(props: {
                             id: tab.id,
                             label: artifactTabLabelOf(titles, titlesStore, tab.artifactId),
                         }
-                      : {
-                            closable: true,
-                            icon: tab.file.kind === "photo" ? "image" : "play",
-                            id: tab.id,
-                            label: tab.file.name,
-                        },
+                      : tab.kind === "person"
+                        ? {
+                              closable: true,
+                              icon: "users",
+                              id: tab.id,
+                              label: props.people.get(tab.userId)?.name ?? "Profile",
+                          }
+                        : {
+                              closable: true,
+                              icon: tab.file.kind === "photo" ? "image" : "play",
+                              id: tab.id,
+                              label: tab.file.name,
+                          },
         ),
     ];
+    const personTab = active?.kind === "person" ? active : undefined;
+    const profileStore = personTab ? props.userProfile?.(personTab.userId) : undefined;
     const mediaUrl = (digest: HappyMessagingFileDigest) => props.mediaSource?.(digest);
     return (
         <TabbedPane
@@ -8492,6 +8538,26 @@ function HappyMessagingSidePane(props: {
                             tone="panel"
                         />
                     ))(mediaUrl(active.file.digest))
+            ) : personTab ? (
+                profileStore ? (
+                    <HappyAgentUserProfileSurface
+                        clock={props.clock}
+                        key={personTab.id}
+                        onTaskOpen={props.onProfileTaskOpen}
+                        {...(personTab.userId === props.viewerId
+                            ? {}
+                            : { onMessage: () => props.onMessage(personTab.userId) })}
+                        placement="panel"
+                        store={profileStore}
+                    />
+                ) : (
+                    <EmptyState
+                        description="This server does not offer profiles."
+                        icon="users"
+                        size="panel"
+                        title={props.people.get(personTab.userId)?.name ?? "Profile"}
+                    />
+                )
             ) : null}
         </TabbedPane>
     );
@@ -8664,6 +8730,8 @@ interface HappyAgentWorkspaceSurfaceProps {
     referenceSurfaces?: MessageReferenceSurfaces;
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
+    /** Opens a person's profile, from their name, face, or a mention of them. */
+    onPersonOpen?: (userId: string) => void;
     /** The machine's artifacts, present only once it has said it keeps them. */
     artifacts?: HappyAgentArtifacts;
     /** The repositories a cloud agent checked out; absent anywhere but Happy Cloud. */
@@ -10387,6 +10455,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 {...chiefOfStaffNameProps(workspace.list.bots)}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
+                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 onReferenceGroupOpen={referenceGroupOpen}
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
@@ -12993,6 +13062,8 @@ function HappyAgentConversationBody(props: {
     referenceSurfaces?: MessageReferenceSurfaces;
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
+    /** Opens a person's profile, from their name, face, or a mention of them. */
+    onPersonOpen?: (userId: string) => void;
     modelUsageWatch?: ComposerModelUsageWatch;
     modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentWorkspaceSnapshot["conversation"];
@@ -13062,6 +13133,7 @@ function HappyAgentConversationBody(props: {
                 onReferenceGroupOpen={props.onReferenceGroupOpen}
                 {...(props.referenceSurfaces ? { referenceSurfaces: props.referenceSurfaces } : {})}
                 {...(props.referenceHandbook ? { referenceHandbook: props.referenceHandbook } : {})}
+                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 modelUsageWatch={props.modelUsageWatch}
                 modelUses={props.modelUses}
                 conversation={conversation.value}
@@ -13792,6 +13864,8 @@ function HappyAgentConversationSurface(props: {
     referenceSurfaces?: MessageReferenceSurfaces;
     /** The handbook pages links in the transcript can name, and where one opens. */
     referenceHandbook?: MessageHandbookPages;
+    /** Opens a person's profile, from their name, face, or a mention of them. */
+    onPersonOpen?: (userId: string) => void;
     modelUsageWatch?: ComposerModelUsageWatch;
     modelUses?: HappyAgentModelUsesStore;
     conversation: HappyAgentConversationSnapshot;
@@ -13968,6 +14042,7 @@ function HappyAgentConversationSurface(props: {
               }
             : {}),
         ...(props.referenceHandbook ? { handbook: props.referenceHandbook } : {}),
+        ...(props.onPersonOpen ? { onUserOpen: props.onPersonOpen } : {}),
         ...(props.artifacts
             ? {
                   // A reference opens beside the conversation, the way a file
@@ -14007,6 +14082,7 @@ function HappyAgentConversationSurface(props: {
             <ConversationView
                 {...linkPreviews}
                 references={references}
+                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 genUi={conversationGenUiHostCreate({
                     workspace,
                     conversationId: conversation.conversationId,

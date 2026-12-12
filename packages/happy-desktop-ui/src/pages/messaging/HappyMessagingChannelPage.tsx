@@ -78,6 +78,11 @@ export interface HappyMessagingChannelPageProps {
     onMessageDelete: (messageId: HappyMessagingMessageId) => void;
     /** Marks this message and everything after it unread. */
     onMessageUnreadMark: (messageId: HappyMessagingMessageId) => void;
+    /**
+     * Opens someone's profile: from their name or face on a message, a
+     * mention of them, or the line saying they joined or left.
+     */
+    onPersonOpen?: (userId: string) => void;
     onFailureDismiss: () => void;
     /** Joins a public channel the reader is looking at from outside. */
     onJoin: () => void;
@@ -198,8 +203,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                   total: photos.length,
               };
     const references = useMemo(
-        () => messagingConversationReferences(people, viewerId, props.references),
-        [people, viewerId, props.references],
+        () =>
+            messagingConversationReferences(people, viewerId, props.references, props.onPersonOpen),
+        [people, viewerId, props.references, props.onPersonOpen],
     );
     const dm = channel?.kind === "dm";
     /* With one other person there is nobody to tell apart: no names, no faces. */
@@ -328,6 +334,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     onScrollPositionChange={props.onScrollPositionChange}
                     onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
                     onBottomVisibleChange={props.onBottomVisibleChange}
+                    {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                     onMessageAction={(id, action) => {
                         const message = messages.find((entry) => entry.id === id);
                         if (!message) return;

@@ -338,6 +338,8 @@ export type ConversationViewProps = {
     /** Opens or downloads one linked transcript attachment. */
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
+    /** Opens a person's profile from their name, face, or service line, by user ID. */
+    onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
     onToolSelect?: (entryId: string, tool: ConversationToolCall) => void;
     /** Opens one file a tool call presented: a picture full size, a file in its preview. */
@@ -1464,6 +1466,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
+                                    onPersonOpen={props.onPersonOpen}
                                     onRequestAnswer={props.onRequestAnswer}
                                     onRequestSelectionChange={props.onRequestSelectionChange}
                                     onEntryExpandedChange={entryExpandedChange}

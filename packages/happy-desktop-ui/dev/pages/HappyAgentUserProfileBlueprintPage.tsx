@@ -46,7 +46,7 @@ export function HappyAgentUserProfileBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="One person on a Happy Cloud server: their face, name, job title and whether they are an owner centred at the top, their usage as tiles, and the tasks they last worked in, each of which opens the task."
+            summary="One person on a Happy Cloud server: their face, name, job title and whether they are an owner centred at the top, their usage as tiles, and the tasks they last worked in, each of which opens the task. It stands alone as a page, or as a tab of a side pane with a Message button."
             title="HappyAgentUserProfilePage"
         >
             <FullScreenSpecimen
@@ -73,6 +73,21 @@ export function HappyAgentUserProfileBlueprintPage() {
                     loading={false}
                     onTaskOpen={() => undefined}
                     profile={newcomer}
+                />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="As a tab of a side pane, opened by clicking someone: no header, the pane's 16px gutter, and Message under the name, which opens or starts the direct message."
+                label="In a side pane"
+                number="02b"
+                screen="02b-panel-420x760"
+                window={{ width: 420, height: 760 }}
+            >
+                <HappyAgentUserProfilePage
+                    loading={false}
+                    onMessage={() => undefined}
+                    onTaskOpen={() => undefined}
+                    placement="panel"
+                    profile={profile}
                 />
             </FullScreenSpecimen>
             <FullScreenSpecimen

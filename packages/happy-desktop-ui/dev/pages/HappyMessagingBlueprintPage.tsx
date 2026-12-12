@@ -33,6 +33,10 @@ import {
     HappyMessagingChannelCreateDialog,
     HappyMessagingDmCreateDialog,
 } from "../../src/pages/messaging/HappyMessagingDialogs";
+import {
+    HappyAgentUserProfilePage,
+    type HappyAgentUserProfileView,
+} from "../../src/pages/people/HappyAgentUserProfilePage";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 export const componentNumber = "P-066";
@@ -273,6 +277,46 @@ const serviceMessages = messagesOf([
         text: "Lee Moreau joined the server.",
     },
     { authorUserId: "u-ada", text: "Same channels." },
+]);
+
+/* What a side pane's profile tab shows for someone: what the server's profile
+   route gives, worded. Nobody's email: the server gives none. */
+const jobTitles: Readonly<Record<string, string>> = {
+    "u-noor": "Support engineer",
+    "u-remy": "Product designer",
+    "u-jamie": "Desktop engineer",
+    "u-sam": "Growth",
+};
+function profileOf(userId: string): HappyAgentUserProfileView {
+    const known = userId !== "u-sam";
+    return {
+        name: directory.get(userId)?.name ?? "Someone",
+        placeholderSeed: userId,
+        ...(jobTitles[userId] ? { jobTitle: jobTitles[userId] } : {}),
+        serverRole: userId === "u-ada" ? "Owner" : "Member",
+        tasks: known ? { total: 14, active: 2 } : { total: 0, active: 0 },
+        activeDays: known ? 9 : 0,
+        lastActive: known ? "12m" : "Never",
+        recentTasks: known
+            ? [
+                  { id: "task-1", name: "Onboarding copy pass", meta: "Working · 12m" },
+                  { id: "task-2", name: "Members search in Settings", meta: "3h" },
+                  { id: "task-3", name: "Unread badge sizes", meta: "Archived · Sat" },
+              ]
+            : [],
+    };
+}
+
+/* A channel whose messages name someone, for opening them from a mention. */
+const mentionMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "The onboarding copy is in review." },
+    {
+        authorUserId: "u-jamie",
+        text: "[Remy Chen](happy://users/u-remy) can you take the second step?",
+        mentions: ["u-remy"],
+    },
+    { authorUserId: "u-remy", text: "On it this afternoon." },
+    { authorUserId: "u-ada", text: "Thanks both." },
 ]);
 
 /* Seven people whose IDs hash to the seven name colours, in the palette's order. */
@@ -561,6 +605,7 @@ function ChannelPane(props: { channel: HappyMessagingChannelSnapshot; children: 
 function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
     source?: (digest: HappyMessagingFileDigest) => string | undefined;
+    onPersonOpen?: (userId: string) => void;
 }) {
     const [draft, setDraft] = useState("");
     const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
@@ -572,6 +617,7 @@ function Channel(props: {
                 attachmentMediaSource={props.source ?? ((digest) => fixturePictures.get(digest))}
                 channel={shown}
                 onDraftChange={setDraft}
+                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
                 onImageCopy={async () => undefined}
                 onDraftSubmit={() => {
                     if (!draft.trim()) return;
@@ -631,23 +677,38 @@ const sentRows: readonly ChatAttachmentRow[] = [
  * channel sent leads the pinned Activity, and a link clicked in the channel
  * is a tab after it, at the front.
  */
-function ChannelBeside(props: { front: "activity" | "page" | "artifact" }) {
+function ChannelBeside(props: {
+    front: "activity" | "page" | "artifact";
+    /** The channel's messages; its files and links when absent. */
+    messages?: HappyMessagingChannelSnapshot["messages"];
+    /** Opens a person's profile as the tab in front, as clicking them does. */
+    person?: string;
+}) {
     const [selected, setSelected] = useState<string | undefined>(
         props.front === "artifact" ? "artifact:launch" : undefined,
     );
     const [collapsed, setCollapsed] = useState(false);
+    const [person, setPerson] = useState(props.person);
+    const front = person === undefined ? props.front : "person";
     const layout = (
         <TaskLayout
             defaultSize={{ kind: "ratio", main: 2, side: 1 }}
-            main={<Channel channel={{ ...read, messages: attachmentMessages }} />}
+            main={
+                <Channel
+                    channel={{ ...read, messages: props.messages ?? attachmentMessages }}
+                    onPersonOpen={setPerson}
+                />
+            }
             mainReadableWidth={420}
             onSideCollapsedChange={setCollapsed}
             side={
                 <TabbedPane
-                    activeId={props.front}
+                    activeId={front}
                     closeLabel="Close tab"
                     closePresentation="overlay"
-                    onClose={noop}
+                    onClose={(id) => {
+                        if (id === "person") setPerson(undefined);
+                    }}
                     onSelect={noop}
                     overflowFade
                     size="medium"
@@ -680,9 +741,28 @@ function ChannelBeside(props: { front: "activity" | "page" | "artifact" }) {
                                   },
                               ]
                             : []),
+                        ...(person === undefined
+                            ? []
+                            : [
+                                  {
+                                      closable: true,
+                                      icon: "users" as const,
+                                      id: "person",
+                                      label: directory.get(person)?.name ?? "Profile",
+                                  },
+                              ]),
                     ]}
                 >
-                    {props.front === "page" ? (
+                    {person !== undefined ? (
+                        <HappyAgentUserProfilePage
+                            key={person}
+                            loading={false}
+                            onMessage={noop}
+                            onTaskOpen={noop}
+                            placement="panel"
+                            profile={profileOf(person)}
+                        />
+                    ) : props.front === "page" ? (
                         <BrowserPanel
                             active
                             context={{
@@ -1511,6 +1591,28 @@ export function HappyMessagingBlueprintPage() {
             >
                 <DialogWindow>
                     <ChannelBeside front="activity" />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A name in a service line opens that person's profile beside the channel, as a tab of its side pane: their face, name, job title and role, a Message button that opens or starts the direct message, their usage and last tasks. Click another name or face to open theirs."
+                label="Side pane: a profile, from a service line"
+                number="10d"
+                screen="side-profile-service"
+                window={{ width: 1320, height: 760 }}
+            >
+                <DialogWindow>
+                    <ChannelBeside front="activity" messages={serviceMessages} person="u-noor" />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A mention opens the person it names the same way; resting on it still shows their card. So do an author's name and face."
+                label="Side pane: a profile, from a mention"
+                number="10e"
+                screen="side-profile-mention"
+                window={{ width: 1320, height: 760 }}
+            >
+                <DialogWindow>
+                    <ChannelBeside front="activity" messages={mentionMessages} person="u-remy" />
                 </DialogWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen

@@ -544,17 +544,30 @@ export function Message(props: MessageProps) {
     /* The leading incoming message owns the author line. Grouped follow-ups keep
        their hover metadata inline after the body instead of repeating identity. */
     const showIncomingMeta = () => !local.own && !grouped() && !peerIncoming;
+    const authorActionLabel = () => `View ${local.author}’s profile`;
     const peerName =
         peerIncoming && local.peer?.name !== undefined ? (
-            <span
-                className="happy-message__peer-name"
-                data-happy-desktop-ui="message-peer-name"
-                data-tone={local.peer.name}
-            >
-                {local.author}
-            </span>
+            local.onAuthorSelect ? (
+                <button
+                    aria-label={authorActionLabel()}
+                    className="happy-message__peer-name happy-message__peer-name--button"
+                    data-happy-desktop-ui="message-peer-name"
+                    data-tone={local.peer.name}
+                    onClick={() => local.onAuthorSelect?.()}
+                    type="button"
+                >
+                    {local.author}
+                </button>
+            ) : (
+                <span
+                    className="happy-message__peer-name"
+                    data-happy-desktop-ui="message-peer-name"
+                    data-tone={local.peer.name}
+                >
+                    {local.author}
+                </span>
+            )
         ) : null;
-    const authorActionLabel = () => `View ${local.author}’s profile`;
     /* The conversation's own agent wears the Happy logo; a bot keeps the picture
        its Happy Agent gives it. */
     const happyAgent = () =>
@@ -926,12 +939,24 @@ export function Message(props: MessageProps) {
             <div className="happy-message__gutter" data-happy-desktop-ui="message-gutter">
                 {peerIncoming ? (
                     local.peer?.face ? (
-                        <span
-                            className="happy-message__peer-face"
-                            data-happy-desktop-ui="message-peer-face"
-                        >
-                            {renderAvatar("sm")}
-                        </span>
+                        local.onAuthorSelect ? (
+                            <button
+                                aria-label={authorActionLabel()}
+                                className="happy-message__peer-face happy-message__identity"
+                                data-happy-desktop-ui="message-peer-face"
+                                onClick={() => local.onAuthorSelect?.()}
+                                type="button"
+                            >
+                                {renderAvatar("sm")}
+                            </button>
+                        ) : (
+                            <span
+                                className="happy-message__peer-face"
+                                data-happy-desktop-ui="message-peer-face"
+                            >
+                                {renderAvatar("sm")}
+                            </span>
+                        )
                     ) : null
                 ) : showIncomingIdentity() && !local.agent ? (
                     renderDanglingAvatar()

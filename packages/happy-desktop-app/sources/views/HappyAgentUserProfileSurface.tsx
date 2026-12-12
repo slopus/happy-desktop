@@ -45,6 +45,10 @@ export function HappyAgentUserProfileSurface(props: {
     readonly store: HappyAgentUserProfileStore;
     readonly clock: HappyAgentClockStore;
     readonly onTaskOpen: (task: HappyAgentUserProfileTask) => void;
+    /** As a tab of a side pane rather than a page of its own. */
+    readonly placement?: "page" | "panel";
+    /** Opens or starts a direct message with them; absent, the profile offers none. */
+    readonly onMessage?: () => void;
 }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
@@ -54,6 +58,8 @@ export function HappyAgentUserProfileSurface(props: {
             loading={snapshot.loading}
             {...(profile ? { profile: profileView(profile, now) } : {})}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
+            {...(props.placement ? { placement: props.placement } : {})}
+            {...(props.onMessage ? { onMessage: props.onMessage } : {})}
             onTaskOpen={(taskId) => {
                 const task = profile?.recentTasks.find((entry) => entry.id === taskId);
                 if (task) props.onTaskOpen(task);

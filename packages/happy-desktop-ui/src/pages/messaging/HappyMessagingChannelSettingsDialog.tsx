@@ -49,6 +49,8 @@ export interface HappyMessagingChannelSettingsDialogProps {
     onArchive: () => void;
     onMembersAdd: (userIds: readonly string[]) => void;
     onMemberRemove: (userId: string) => void;
+    /** Opens a member's profile from their row; absent, rows open nothing. */
+    onMemberOpen?: (userId: string) => void;
     onClose: () => void;
 }
 
@@ -196,15 +198,32 @@ export function HappyMessagingChannelSettingsDialog(
                             data-happy-desktop-ui="messaging-member"
                             key={member.userId}
                         >
-                            <Avatar
-                                initials={initialsOf(personName)}
-                                placeholderSeed={member.userId}
-                                size="sm"
-                                {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                            />
-                            <span className="happy-messaging-members__name">
-                                {self ? `${personName} (you)` : personName}
-                            </span>
+                            {((identity) =>
+                                props.onMemberOpen ? (
+                                    <button
+                                        aria-label={`View ${personName}’s profile`}
+                                        className="happy-messaging-members__person"
+                                        data-happy-desktop-ui="messaging-member-person"
+                                        onClick={() => props.onMemberOpen?.(member.userId)}
+                                        type="button"
+                                    >
+                                        {identity}
+                                    </button>
+                                ) : (
+                                    identity
+                                ))(
+                                <>
+                                    <Avatar
+                                        initials={initialsOf(personName)}
+                                        placeholderSeed={member.userId}
+                                        size="sm"
+                                        {...(person?.imageUrl ? { imageUrl: person.imageUrl } : {})}
+                                    />
+                                    <span className="happy-messaging-members__name">
+                                        {self ? `${personName} (you)` : personName}
+                                    </span>
+                                </>,
+                            )}
                             {member.role === "admin" ? (
                                 <Badge label="Admin" variant="outline" />
                             ) : null}

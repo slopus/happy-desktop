@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { AvatarPlaceholder } from "../../AvatarPlaceholder";
 import { Banner } from "../../Banner";
+import { Button } from "../../Button";
 import { Icon } from "../../Icon";
 import { SURFACE_HEADER_HEIGHT } from "../../InfoPanel";
 import { ScrollArea } from "../../Scrollbar";
@@ -50,6 +51,14 @@ export interface HappyAgentUserProfilePageProps {
     /** Why the profile could not be read; what was read stays beneath it. */
     readonly error?: string;
     readonly onTaskOpen: (taskId: string) => void;
+    /**
+     * `page` stands alone in the window under its own header; `panel` is a
+     * tab of a side pane, whose tab already names it, so it draws no header
+     * and keeps to the pane's narrower column.
+     */
+    readonly placement?: "page" | "panel";
+    /** Opens or starts a direct message with them; absent, there is no Message button. */
+    readonly onMessage?: () => void;
     readonly className?: string;
     readonly "data-testid"?: string;
     readonly style?: CSSProperties;
@@ -74,6 +83,8 @@ const FACE_SIDE = 88;
  * the face is the photo over its ThumbHash, or the placeholder their ID picks;
  * the usage and the tasks are read down the content column under them. The
  * caller words every time and opens a task, so every state renders from props.
+ * In a side pane (`placement="panel"`) it is the same profile without its
+ * header, with a Message button under the name when the caller offers one.
  */
 export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps) {
     const profile = props.profile;
@@ -82,12 +93,15 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
         <div
             className={["happy-agent-user-profile", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="happy-agent-user-profile"
+            data-placement={props.placement ?? "page"}
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <div className="happy-agent-user-profile__header">
-                <Toolbar height={SURFACE_HEADER_HEIGHT} title="Profile" titleLevel={1} />
-            </div>
+            {props.placement === "panel" ? null : (
+                <div className="happy-agent-user-profile__header">
+                    <Toolbar height={SURFACE_HEADER_HEIGHT} title="Profile" titleLevel={1} />
+                </div>
+            )}
             <ScrollArea
                 className="happy-agent-user-profile__scroll"
                 viewportClassName="happy-agent-user-profile__scroll-viewport"
@@ -141,6 +155,17 @@ export function HappyAgentUserProfilePage(props: HappyAgentUserProfilePageProps)
                                             .filter((part) => part)
                                             .join(" · ")}
                                     </span>
+                                ) : null}
+                                {props.onMessage ? (
+                                    <Button
+                                        className="happy-agent-user-profile__message"
+                                        icon="chat"
+                                        onClick={props.onMessage}
+                                        size="small"
+                                        variant="primary"
+                                    >
+                                        Message
+                                    </Button>
                                 ) : null}
                             </div>
                             <section className="happy-agent-user-profile__section">

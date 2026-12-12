@@ -387,6 +387,35 @@ button.happy-messaging-about__members:focus-visible {
     border-bottom: 1px solid var(--divider);
 }
 
+/* A member's face and name as one button that opens their profile: the row's
+   own 12px between them, filling the room the name had. */
+.happy-messaging-members__person {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.happy-messaging-members__person:hover .happy-messaging-members__name {
+    text-decoration: underline;
+}
+
+.happy-messaging-members__person:focus-visible {
+    border-radius: var(--happy-radius-md);
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
 .happy-messaging-members__row:last-child {
     border-bottom: 0;
 }

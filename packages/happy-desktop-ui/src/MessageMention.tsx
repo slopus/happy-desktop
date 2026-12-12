@@ -26,6 +26,8 @@ export function MessageMention(props: {
     children?: ReactNode;
     /** Draws the tag its surface's own way, such as plain in a service line. */
     className?: string;
+    /** Opens the person's profile; absent, a click does nothing but focus the tag. */
+    onOpen?: () => void;
     href: string;
     person: Extract<MessageReferenceView, { type: "person" }>;
 }) {
@@ -59,11 +61,18 @@ export function MessageMention(props: {
         <a
             className={["happy-message__person", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="message-person"
+            data-opens={props.onOpen ? "" : undefined}
             data-self={person.self ? "" : undefined}
             href={props.href}
-            // A person is not somewhere to go, and `happy://` means nothing to
-            // the browser or the OS; the card is what the tag offers.
-            onClick={(event) => event.preventDefault()}
+            // `happy://` means nothing to the browser or the OS, so no click
+            // goes there: the card is what resting on the tag offers, and a
+            // click opens the person's profile where the surface offers one.
+            onClick={(event) => {
+                event.preventDefault();
+                if (!props.onOpen) return;
+                cardClose();
+                props.onOpen();
+            }}
             onAuxClick={(event) => event.preventDefault()}
             onBlur={cardClose}
             onDragStart={(event) => event.preventDefault()}

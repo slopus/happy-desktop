@@ -186,6 +186,8 @@ export type ConversationEntryViewProps = {
     /** Opens or downloads one linked attachment through the owning product surface. */
     onAttachmentOpen?: (attachment: ConversationLinkedAttachment) => void;
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
+    /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
+    onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
     onToolSelect?: (entryId: string, tool: ConversationToolCall) => void;
     /** Opens one file this entry's tool call presented, by its media position. */
@@ -734,6 +736,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         : {})}
                     style={props.style}
                     text={entry.text}
+                    {...(subject && props.onPersonOpen
+                        ? { onSubjectOpen: () => props.onPersonOpen?.(subject.userId) }
+                        : {})}
                     {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}
                     {...(actions?.length
                         ? {
@@ -893,6 +898,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 agent={author?.kind === "agent"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}
+                {...((userId) =>
+                    userId !== undefined && props.onPersonOpen
+                        ? { onAuthorSelect: () => props.onPersonOpen?.(userId) }
+                        : {})(author?.kind === "human" ? author.userId : undefined)}
                 body={props.messageLayouts?.text ?? conversationMessageText(message)}
                 bodyFormat={message.bodyFormat ?? messageBodyFormat(author)}
                 {...(compact
