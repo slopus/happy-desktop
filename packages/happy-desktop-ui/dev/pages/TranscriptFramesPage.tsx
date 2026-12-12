@@ -125,6 +125,36 @@ const screens: readonly Screen[] = [
             message(`prose${suffix}`, "agent", "Reading the rotation code before changing it."),
     },
     {
+        id: "code-block",
+        label: "Code block",
+        element: (suffix) =>
+            message(
+                `code${suffix}`,
+                "agent",
+                "```ts\nconst lock = await mutex.acquire();\ntry {\n    await rotate(token);\n} finally {\n    lock.release();\n}\n```",
+            ),
+    },
+    {
+        id: "table",
+        label: "Table",
+        element: (suffix) =>
+            message(
+                `table${suffix}`,
+                "agent",
+                "| Step | Before | After |\n| --- | --- | --- |\n| Acquire | `tryLock()` | `acquire()` |\n| Rotate | Racy | Serialised |\n| Release | Skipped on error | Always, in `finally` |",
+            ),
+    },
+    {
+        id: "wide-table",
+        label: "Table wider than the column, scrolling across the transcript",
+        element: (suffix) =>
+            message(
+                `wide-table${suffix}`,
+                "agent",
+                "| Region | Requests | p50 | p95 | p99 | Errors | Retries | Timeouts | Cache hits | Cache misses | Owner |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n| us-east-1 | 1,204,331 | 41 ms | 118 ms | 302 ms | 0.12% | 1,422 | 88 | 93.1% | 6.9% | Platform |\n| eu-west-1 | 884,102 | 46 ms | 131 ms | 340 ms | 0.09% | 977 | 41 | 92.4% | 7.6% | Platform |\n| ap-south-1 | 402,977 | 63 ms | 190 ms | 512 ms | 0.31% | 2,310 | 203 | 88.0% | 12.0% | Edge |",
+            ),
+    },
+    {
         id: "failure-card",
         label: "Failure card",
         element: (suffix) => failureEntry(suffix),

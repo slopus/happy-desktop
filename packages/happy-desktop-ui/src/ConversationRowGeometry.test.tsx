@@ -14,6 +14,7 @@ import {
     conversationRowHeightCacheCreate,
     conversationRowHeightCached,
     conversationRowHeightPrepare,
+    CONTENT_MEASURE,
 } from "./conversationRowHeight";
 import {
     conversationAgentRowStartsGroup,
@@ -308,7 +309,7 @@ const richText = [
     "Commit | Result | Verification detail",
     ":-- | --: | :--",
     "`5fe0dd31` | **Passed** | Restart progress and package publication",
-    "`e200a7da` | Passed | Parallel provider sessions remain stable across the deliberately-wide-table-content boundary",
+    "`e200a7da` | Passed | Parallel provider sessions remain stable across the deliberately-wide-table-content boundary, even at the widest conversation measure",
     "`10437d0f` | Passed | Release artifacts and manifests published",
     "",
     "```ts",
@@ -862,14 +863,14 @@ it("keeps modeled rich-message and output-row heights exact at every container w
                 expect(
                     rowBounds.width,
                     `${specimen.name} row ${String(index)} effective width at ${String(width)}px`,
-                ).toBe(Math.min(scrollport!.clientWidth, 880));
+                ).toBe(Math.min(scrollport!.clientWidth, CONTENT_MEASURE));
             }
         }
     }
 }, 180_000); // The 1,301-width sweep checks every specimen after idle mounting.
 
 it("keeps modeled heights exact for real chat messages at conversation widths", async () => {
-    /* Conversation measure is 880. Narrower widths still share that
+    /* Conversation measure is 960. Narrower widths still share that
            Markdown body; 400px is omitted here because a classic scrollbar
            in the 440px tester changes clientWidth enough to add wraps that
            the outer `width={400}` style does not. */

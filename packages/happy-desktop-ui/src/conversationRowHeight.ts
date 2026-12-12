@@ -370,7 +370,7 @@ export function conversationReferencesSignature(
  * `happy-agent-surfaces.css` — so a wide window does not widen a row, and
  * neither does its text measure.
  */
-export const CONTENT_MEASURE = 880;
+export const CONTENT_MEASURE = 960;
 /** Vertical chrome around a message body, by author treatment and grouping. */
 const MESSAGE_CHROME = {
     conversation: { agent: [57, 4], incoming: [77, 28], own: [52, 28] },
@@ -1019,6 +1019,8 @@ function messageMarkdownBodyHeight(
         input.streaming,
         messageLayoutsHeight(input.layouts),
         input.people !== undefined,
+        /* A reply's tables stand out of its column as its code does. */
+        input.treatment === "agent" ? CHAT_FRAME_OUTSET : 0,
     );
 }
 

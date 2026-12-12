@@ -837,6 +837,12 @@ const MarkdownTable = ({
             solved = measure;
             const layout = markdownTableLayoutAt(source, offset, measure, sized);
             if (!layout) return;
+            /* A table that fits its measure does not scroll, so its scrollport
+               need not clip and the card's shadow shows whole. */
+            viewport.toggleAttribute(
+                "data-table-fits",
+                layout.width <= Math.floor(measure + 1 / 64),
+            );
             const key = layout.columnWidths.join(",");
             if (key === applied) return;
             applied = key;

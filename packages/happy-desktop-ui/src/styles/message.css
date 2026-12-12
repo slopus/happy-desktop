@@ -622,6 +622,7 @@
    closing their run stands in the column's lane, on the composer's 12px edge,
    8px off the bubble. */
 .happy-conversation[data-people="agent"] .happy-message-list__content {
+    --happy-transcript-lane: 29px;
     box-sizing: border-box;
     padding-left: 29px;
 }
@@ -962,8 +963,19 @@
     background: color-mix(in srgb, var(--user-message-text) 12%, transparent);
 }
 
+.happy-message[data-own] .happy-message__body--markdown td {
+    background: none;
+}
+
 .happy-message[data-own] .happy-message__body--markdown :is(th, td) {
     box-shadow: inset -1px -1px color-mix(in srgb, var(--user-message-text) 25%, transparent);
+}
+
+/* In the reader's own bubble a table keeps the bubble's tinted grid, not a card. */
+.happy-message[data-own] .happy-message__body--markdown table {
+    border-radius: 0;
+    background: none;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--user-message-text) 25%, transparent);
 }
 
 /* ---- Markdown body (string / agent-streamed content) ------------------ */
@@ -1078,8 +1090,20 @@
     color: var(--text-secondary);
 }
 
+/* A table is a card, drawn as a Gen UI card and its table are: the card's
+   face, rim and lift, the rim an inset shadow so the rows keep the geometry
+   the row model measures; no grid of columns, only hairlines between rows,
+   inset from the card's edges by the cells' own 12px, so they stop where the
+   text does; and the column names quiet, in the secondary ink. The card is
+   the table itself, so it scrolls with it. */
 .happy-message__table-scroll {
     max-width: 100%;
+}
+
+/* A table that fits does not scroll; its scrollport does not clip, so the
+   card's lift shows whole (`MarkdownTable` marks it). */
+.happy-message__table-scroll-viewport[data-table-fits] {
+    overflow: visible;
 }
 
 .happy-message__table-scroll-viewport {
@@ -1089,10 +1113,15 @@
 
 .happy-message__body--markdown table {
     min-width: 100%;
-    border-collapse: collapse;
+    /* Separate, not collapsed, so the card's round applies; the cells draw
+       their own hairlines and no border, so nothing else changes. */
+    border-collapse: separate;
     border-spacing: 0;
-    outline: 1px solid var(--divider);
-    outline-offset: -1px;
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow:
+        inset 0 0 0 1px var(--gen-ui-card-rim),
+        var(--gen-ui-card-shadow);
     font-size: 16px;
     line-height: 24px;
 }
@@ -1101,10 +1130,31 @@
 .happy-message__body--markdown td {
     border: 0;
     padding: 8px 12px;
-    box-shadow: inset -1px -1px var(--divider);
+    /* The hairline under the row, as an image so it can stop short of the
+       card's edges: 12px in at the first and last column, through the rest. */
+    background: linear-gradient(var(--gen-ui-card-divider), var(--gen-ui-card-divider)) left bottom
+        / 100% 1px no-repeat;
     text-align: left;
     vertical-align: top;
     white-space: nowrap;
+}
+
+.happy-message__body--markdown :is(th, td):first-child {
+    background-position: right bottom;
+    background-size: calc(100% - 12px) 1px;
+}
+
+.happy-message__body--markdown :is(th, td):last-child {
+    background-size: calc(100% - 12px) 1px;
+}
+
+.happy-message__body--markdown :is(th, td):only-child {
+    background-position: center bottom;
+    background-size: calc(100% - 24px) 1px;
+}
+
+.happy-message__body--markdown tr:last-child > td {
+    background: none;
 }
 
 /* `markdownTableLayout` solves whole-pixel column widths from the same text
@@ -1122,8 +1172,7 @@
 }
 
 .happy-message__body--markdown th {
-    background: var(--input-background);
-    color: var(--text);
+    color: var(--text-secondary);
     font-weight: 600;
 }
 
@@ -1283,16 +1332,29 @@
     white-space: nowrap;
 }
 
-/* Fenced code: a neutral raised card. The <pre> is the edge-to-edge scrollport
-   and its inner <code> carries the frame's inset, equal on every side, so the
-   right pad survives horizontal scroll instead of being clipped by the
-   overflow boundary. */
+/* Fenced code: a card, drawn as a Gen UI card is — its face, rim and lift —
+   so code, tables and cards in a reply read as one family. The rim is an inset
+   shadow rather than a border, so the frame keeps the geometry the row model
+   measures. The <pre> is the edge-to-edge scrollport and its inner <code>
+   carries the frame's inset, equal on every side, so the right pad survives
+   horizontal scroll instead of being clipped by the overflow boundary. */
 .happy-message__code-block {
     position: relative;
     margin: 12px 0;
     max-width: 100%;
+    /* 8px, not a Gen UI card's 10px: the copy button 9px in keeps its 6px
+       corner concentric with the frame's. */
     border-radius: 8px;
+    background: var(--gen-ui-card);
+    box-shadow:
+        inset 0 0 0 1px var(--gen-ui-card-rim),
+        var(--gen-ui-card-shadow);
+}
+
+/* In the reader's own bubble code keeps the bubble's tint (below), not a card. */
+.happy-message[data-own] .happy-message__code-block {
     background: var(--surface-pressed);
+    box-shadow: none;
 }
 
 /* Overlay the action on the frame so source geometry and scrolling stay native.
@@ -1308,6 +1370,11 @@
    The frame-coloured spread, as wide as the inset, masks the code around the
    button out to the frame's edge. */
 .happy-message__code-block > .happy-message__code-copy {
+    background: var(--gen-ui-card);
+    box-shadow: 0 0 0 var(--happy-chat-frame-text-inset) var(--gen-ui-card);
+}
+
+.happy-message[data-own] .happy-message__code-block > .happy-message__code-copy {
     background: var(--surface-pressed);
     box-shadow: 0 0 0 var(--happy-chat-frame-text-inset) var(--surface-pressed);
 }
@@ -1379,6 +1446,37 @@
 
 .happy-message[data-agent] .happy-message__body--markdown > .happy-message__code-block {
     max-width: calc(100% + 2 * var(--happy-chat-frame-outset));
+}
+
+/* A table's cells pad 12px, the outset, so its card standing out puts their
+   words on the column, and its columns are solved at the column widened by
+   that outset on each side (`markdownBodyHeight`'s table outset). Its
+   scrollport reaches further, out to the transcript's own edges
+   (`--happy-table-bleed-*`, set where the transcript knows them), and pads
+   back in by the same amount, so a table wider than the column runs on past
+   it and scrolls across the whole transcript instead of being cut at the
+   column, while it starts, at rest, on the text. It scrolls exactly when it
+   is wider than the solved measure, as the row model counts its bar. */
+.happy-message[data-agent]
+    .happy-message__body.happy-message__body--markdown
+    > .happy-message__table-scroll {
+    max-width: none;
+    margin-inline: calc(-1 * var(--happy-table-bleed-start, var(--happy-chat-frame-outset)))
+        calc(-1 * var(--happy-table-bleed-end, var(--happy-chat-frame-outset)));
+}
+
+.happy-message[data-agent]
+    .happy-message__body.happy-message__body--markdown
+    > .happy-message__table-scroll
+    > .happy-message__table-scroll-viewport {
+    padding-inline: calc(
+            var(--happy-table-bleed-start, var(--happy-chat-frame-outset)) -
+                var(--happy-chat-frame-outset)
+        )
+        calc(
+            var(--happy-table-bleed-end, var(--happy-chat-frame-outset)) -
+                var(--happy-chat-frame-outset)
+        );
 }
 
 .happy-message[data-agent]

@@ -41,7 +41,20 @@ function expectTableGeometry(body: HTMLElement, source: string, label: string) {
         bounds.height -
         Number.parseFloat(style.paddingTop) -
         Number.parseFloat(style.paddingBottom);
-    const predicted = markdownBodyHeight(source, measure, messageTextLayoutCacheCreate());
+    /* A reply's table card stands out of its column by the chat frame outset,
+       as the row model has it; a bubble's stays on its measure. */
+    const tableOutset = body.closest(".happy-message[data-agent]") ? 12 : 0;
+    const predicted = markdownBodyHeight(
+        source,
+        measure,
+        messageTextLayoutCacheCreate(),
+        0,
+        true,
+        false,
+        undefined,
+        false,
+        tableOutset,
+    );
     expect(
         Math.abs(predicted - content),
         `${label}: predicted ${String(predicted)}px, painted ${content.toFixed(3)}px`,
@@ -49,10 +62,16 @@ function expectTableGeometry(body: HTMLElement, source: string, label: string) {
     const table = body.querySelector<HTMLTableElement>("table")!;
     const viewport = table.parentElement!;
     expect(table.dataset.layout, label).toBe("solved");
+    /* The columns are solved at the scrollport's content box: in a
+       conversation it reaches the transcript's edges and pads back to the
+       table's measure. */
+    const viewportStyle = getComputedStyle(viewport);
     const layout = markdownTableLayoutAt(
         source,
         source.indexOf("|"),
-        Number.parseFloat(getComputedStyle(viewport).width),
+        viewport.clientWidth -
+            Number.parseFloat(viewportStyle.paddingLeft) -
+            Number.parseFloat(viewportStyle.paddingRight),
     )!;
     const rows = [...table.rows];
     expect(

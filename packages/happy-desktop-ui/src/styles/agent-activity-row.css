@@ -307,11 +307,16 @@
     gap: 4px;
 }
 
+/* A tool's output and arguments are cards, drawn as a reply's code and a Gen
+   UI card are; the rim is an inset shadow so the geometry stays measured. */
 .happy-agent-activity__output {
     margin: 0;
     padding: 8px 10px;
-    background: var(--diff-context-bg);
-    border-radius: var(--happy-radius-sm);
+    background: var(--gen-ui-card);
+    border-radius: var(--happy-radius-md);
+    box-shadow:
+        inset 0 0 0 1px var(--gen-ui-card-rim),
+        var(--gen-ui-card-shadow);
     font-family: var(--happy-font-mono);
     font-size: 12px;
     line-height: 18px;
@@ -328,8 +333,11 @@
 .happy-agent-activity__args {
     margin: 0;
     padding: 8px 10px;
-    background: var(--diff-context-bg);
-    border-radius: var(--happy-radius-sm);
+    background: var(--gen-ui-card);
+    border-radius: var(--happy-radius-md);
+    box-shadow:
+        inset 0 0 0 1px var(--gen-ui-card-rim),
+        var(--gen-ui-card-shadow);
     font-family: var(--happy-font-mono);
     font-size: 12px;
     line-height: 18px;

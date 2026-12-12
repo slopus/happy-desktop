@@ -1483,6 +1483,9 @@ function markdownBlocksHeight(
     trailing: MarkdownTrailingInline | undefined,
     mermaidEnabled: boolean,
     htmlBlockHeight?: MarkdownHtmlBlockHeight,
+    /** How far a table's card stands out of the column on each side: its
+     * scrollport, and the measure its columns are solved at, is that much wider. */
+    tableOutset = 0,
 ): number {
     const blocks = nodes
         .map((node) => {
@@ -1492,7 +1495,7 @@ function markdownBlocksHeight(
             }
             return markdownBlockHeight(
                 node,
-                measure,
+                node.type === "table" ? measure + 2 * tableOutset : measure,
                 cache,
                 footnotes,
                 codeMargins,
@@ -2175,6 +2178,8 @@ export function markdownBodyHeight(
     htmlBlockHeight?: MarkdownHtmlBlockHeight,
     /** The trailing run may leave the last word for a line of its own. */
     trailingFree = false,
+    /** How far a top-level table's card stands out of the column on each side. */
+    tableOutset = 0,
 ): number {
     /* A virtual row's size is authoritative even while it streams. Bound the
        lifetime of prefix layout, not its accuracy: use the same Markdown/font
@@ -2186,7 +2191,7 @@ export function markdownBodyHeight(
         byMeasure = dictionaryCreate();
         ready.markdownHeights[text] = byMeasure;
     }
-    const measureKey = `${String(measure)}:${String(trailingExtraWidth)}${trailingFree ? "f" : ""}:${mermaidEnabled ? "diagram" : "source"}`;
+    const measureKey = `${String(measure)}:${String(trailingExtraWidth)}${trailingFree ? "f" : ""}:${mermaidEnabled ? "diagram" : "source"}:${String(tableOutset)}`;
     const cached = byMeasure[measureKey];
     if (cached !== undefined) return cached;
     const tree = messageMarkdownTree(text, ready);
@@ -2210,6 +2215,7 @@ export function markdownBodyHeight(
         trailing,
         mermaidEnabled,
         htmlBlockHeight,
+        tableOutset,
     );
     const footnotesHeight = markdownFootnotesHeight(footnotes, measure, ready, mermaidEnabled);
     const height =

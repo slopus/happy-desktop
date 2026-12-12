@@ -140,7 +140,7 @@ Current reference dimensions are:
 | Inspector sidebar         | `clamp(250px, 30vw, 360px)`     |
 | Main content shell inset  | none; flat shared surfaces      |
 | Main content shell radius | 0 px; panels meet on hairlines  |
-| Content column            | 880 px, centred; 16 px gutter   |
+| Content column            | 960 px, centred; 16 px gutter   |
 | Surface header row        | 56 px high                      |
 | Section toolbar           | 48 px high                      |
 | Small button              | 28 px high                      |
@@ -163,7 +163,7 @@ settings sections), not at the top of a surface.
 The **content column** is the one width the main lane is read at. A chat's
 transcript and composer, and every page that takes the lane — the feed,
 artifacts and an artifact's page, the inbox, settings, a Surface — read down a
-column `--happy-content-measure` (880 px) wide, centred in the lane, so moving
+column `--happy-content-measure` (960 px) wide, centred in the lane, so moving
 between them never moves what is being read. A lane narrower than that is the
 column. A page's own content, and the title and controls of its header, sit
 `--happy-content-gutter` (16 px) inside the column's edges; a band that spans

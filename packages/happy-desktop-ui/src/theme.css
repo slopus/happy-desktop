@@ -160,7 +160,7 @@
        lighter than the page, since a shadow barely shows there. */
     --gen-ui-card: var(--surface);
     --gen-ui-card-rim: rgb(0 0 0 / 0.1);
-    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.06);
+    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.02), 0 4px 16px rgb(0 0 0 / 0.03);
     /* On the card: its hairlines, and the well under neutral pills, notices
        and bar tracks, a step off the face either way. */
     --gen-ui-card-divider: var(--divider);
@@ -448,7 +448,7 @@
        of this width, centred in the lane, so moving between them does not move
        what is being read. A lane narrower than it is the column. Mirrored as
        `CONTENT_MEASURE` in `conversationRowHeight.ts`. */
-    --happy-content-measure: 880px;
+    --happy-content-measure: 960px;
     /* How far a page's own content — its cards, rows, and the title of its
        header — sits inside the column's edges. */
     --happy-content-gutter: 16px;
@@ -572,7 +572,7 @@
         --happy-shell-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
         --gen-ui-card: #2a2a2a;
         --gen-ui-card-rim: rgb(255 255 255 / 0.08);
-        --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.2);
+        --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 24px rgb(0 0 0 / 0.1);
         --gen-ui-card-divider: rgb(255 255 255 / 0.08);
         --gen-ui-card-well: rgb(255 255 255 / 0.08);
         --groupped-chevron: #cac4d0;
@@ -844,7 +844,7 @@
     --happy-shell-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.3);
     --gen-ui-card: #2a2a2a;
     --gen-ui-card-rim: rgb(255 255 255 / 0.08);
-    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.2);
+    --gen-ui-card-shadow: 0 1px 2px rgb(0 0 0 / 0.15), 0 8px 24px rgb(0 0 0 / 0.1);
     --gen-ui-card-divider: rgb(255 255 255 / 0.08);
     --gen-ui-card-well: rgb(255 255 255 / 0.08);
     --groupped-chevron: #cac4d0;

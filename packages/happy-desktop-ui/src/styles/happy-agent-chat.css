@@ -16,13 +16,15 @@
     font-synthesis: none;
 }
 
-/* The warning frame's geometry, with a neutral border and unchanged background. */
+/* The warning frame's geometry, drawn as every card in a reply is (a Gen UI
+   card, a table, code): the card's face, rim, round and lift. */
 .happy-agent-input[data-variant="card"] {
     padding: calc(var(--happy-chat-frame-text-inset) - 1px)
         calc(var(--happy-chat-frame-outset) - 1px);
-    background: transparent;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
+    background: var(--gen-ui-card);
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    box-shadow: var(--gen-ui-card-shadow);
 }
 
 /* The frame stands outside the text column; its contents align with prose.
