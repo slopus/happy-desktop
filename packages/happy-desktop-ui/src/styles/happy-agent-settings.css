@@ -1212,25 +1212,6 @@ button.happy-agent-members__row:focus-visible {
     gap: 24px;
 }
 
-/* Every pool at the page's head, two to a line in one card, as the
-   groups below: each a 40px dial with its provider and one
-   sentence, clear of the card's edges. */
-.happy-agent-ai-providers__pools {
-    box-sizing: border-box;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 32px;
-    padding: 16px;
-    border: 1px solid var(--divider);
-    border-radius: var(--happy-radius-md);
-    background: var(--surface);
-}
-
-.happy-agent-ai-providers__pools > .happy-cloud-pool-summary {
-    /* Half the line, a lone last one too, so every dial sits in one of two columns. */
-    flex: 0 1 calc(50% - 16px);
-}
-
 /* The groups of accounts, one under another. */
 .happy-agent-ai-providers__groups {
     display: flex;

@@ -122,8 +122,6 @@ export interface HappyAgentCloudAccountsProps {
     readonly meta: string;
     /** Now, in milliseconds: every reset is told from it. */
     readonly now: number;
-    /** What its tightest window has left, as its dial reads it; absent while nothing is read. */
-    readonly left?: number;
     /** Its accounts, one table per vendor. */
     readonly sections: readonly HappyAgentCloudSection[];
     /** Said where it holds no account yet, beside the button that adds one. */
@@ -209,8 +207,9 @@ const ROW_HEIGHT = 44;
 
 /**
  * One group of Happy Cloud accounts, read inline in Settings: the team's
- * pool, a named group or someone's own. Its header says whose it is and, in
- * a dial, what its tightest window has left. Under it one table per vendor:
+ * pool or someone's own. Its header says whose it is and, in a dial per
+ * vendor marked with its logo, what that vendor's tightest window has left,
+ * as its Average row reads it. Under it one table per vendor:
  * a row per account with its name and how it signs in, then what is left of
  * each quota window and when that resets, under the vendor's average. Every
  * account is listed. A hovered row shows an edit button with the account's
@@ -228,18 +227,39 @@ export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
             data-happy-agent-cloud-group={props.id}
             data-happy-desktop-ui="happy-agent-cloud-accounts"
         >
-            {/* The group's mark, what its tightest window has left, then whose it is. */}
+            {/* The group's mark, each vendor's dial, then whose it is. */}
             <Box className="happy-agent-cloud-accounts__header">
                 <IconTile {...props.tile} />
-                {props.left === undefined ? null : (
-                    <PoolDial
-                        className="happy-agent-cloud-accounts__dial"
-                        label={`${percent(props.left)} left`}
-                        measure="left"
-                        size="summary"
-                        value={props.left}
-                    />
-                )}
+                {sections.flatMap((section) => {
+                    // A vendor with no window read yet has no dial: it would read as full.
+                    if (section.pool === null || section.pool.windows.length === 0) return [];
+                    const { left } = happyAgentCloudPoolSummary(section.pool);
+                    const label = `${section.name} · ${percent(left)} left`;
+                    return [
+                        <Tooltip
+                            className="happy-agent-cloud-accounts__dial-tip"
+                            key={section.id}
+                            label={label}
+                        >
+                            <span
+                                className="happy-agent-cloud-accounts__dial"
+                                data-happy-desktop-ui="happy-agent-cloud-accounts-dial"
+                            >
+                                <PoolDial
+                                    label={label}
+                                    measure="left"
+                                    size="summary"
+                                    value={left}
+                                />
+                                <IconTile
+                                    {...section.tile}
+                                    className="happy-agent-cloud-accounts__dial-mark"
+                                    size="small"
+                                />
+                            </span>
+                        </Tooltip>,
+                    ];
+                })}
                 <span className="happy-agent-provider-list__text">
                     <span className="happy-agent-cloud-accounts__name">{props.name}</span>
                     <span className="happy-agent-provider-list__line">

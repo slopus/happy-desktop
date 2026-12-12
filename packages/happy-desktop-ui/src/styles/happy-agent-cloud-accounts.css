@@ -1,5 +1,5 @@
-/* One group of Happy Cloud accounts: a header with its mark, its dial and
-   whose it is, then one card holding the accounts as a table per vendor. */
+/* One group of Happy Cloud accounts: a header with its mark, a dial per
+   vendor and whose it is, then one card holding the accounts as a table per vendor. */
 .happy-agent-cloud-accounts {
     display: flex;
     flex-direction: column;
@@ -24,9 +24,26 @@
     white-space: nowrap;
 }
 
-/* The group's tightest window, in a dial between its mark and its name. */
-.happy-agent-cloud-accounts__dial {
+/* One vendor's tightest window, in a dial between the group's mark and its
+   name; the vendor's logo sits in the dial's open foot, clear of the arc and
+   under its reading. */
+.happy-agent-cloud-accounts__dial-tip {
     flex: none;
+}
+
+.happy-agent-cloud-accounts__dial {
+    position: relative;
+    display: flex;
+    flex: none;
+}
+
+.happy-agent-cloud-accounts__dial-mark.happy-icon-tile {
+    position: absolute;
+    bottom: -4px;
+    left: 12px;
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
 }
 
 .happy-agent-cloud-accounts__card {

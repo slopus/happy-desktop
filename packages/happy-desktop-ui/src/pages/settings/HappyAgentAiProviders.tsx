@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
-import { CloudPoolSummary, type CloudPoolSummaryProps } from "../../CloudPoolSummary";
 import type { CloudOnboardingProviderDialogProps } from "../../CloudOnboardingProviderDialog";
 import { EmptyState } from "../../EmptyState";
 import { Spinner } from "../../Spinner";
@@ -25,8 +24,8 @@ import {
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /**
- * One group of accounts, read inline: the team's pool, a named group or the
- * reader's own. `addTo` says where "Add account" in it keeps a new one, through
+ * One group of accounts, read inline: the team's pool, the reader's own or a
+ * member's. `addTo` says where "Add account" in it keeps a new one, through
  * the page's own add card; without it the group's own `onAccountAdd` adds.
  */
 export type HappyAgentAiProviderGroup = HappyAgentCloudAccountsProps & {
@@ -38,16 +37,8 @@ export type HappyAgentAiProviderGroup = HappyAgentCloudAccountsProps & {
     readonly persistent?: boolean;
 };
 
-/** One Happy Cloud provider's pool as the page's head sums it up. */
-export type HappyAgentAiProviderPool = CloudPoolSummaryProps & { readonly id: string };
-
 export interface HappyAgentAiProvidersProps {
-    /**
-     * Every Happy Cloud pool, whoever's, on a server that keeps them: how
-     * worried to be at a glance, at the head of the page.
-     */
-    readonly pools?: readonly HappyAgentAiProviderPool[];
-    /** Every group of accounts: the team's pool, named groups, then the reader's own. */
+    /** Every group of accounts: the team's pool, the reader's own, then members'. */
     readonly groups: readonly HappyAgentAiProviderGroup[];
     /** True until the first answer. */
     readonly loading?: boolean;
@@ -79,10 +70,9 @@ export interface HappyAgentAiProvidersProps {
 }
 
 /**
- * Settings › Inference on Happy Cloud: at its head every pool at a glance,
- * two to a line; then the providers the team or the reader added, the team's
- * first, each read in place — its pool and its accounts — rather than behind
- * a row. What changes a provider or a token opens in a dialog of its own over
+ * Settings › Inference on Happy Cloud: the groups of accounts, the team's
+ * first, each read in place — a dial per vendor and its accounts — rather
+ * than behind a row. What changes a provider or a token opens in a dialog of its own over
  * the page.
  */
 export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
@@ -94,29 +84,12 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
         setConnectOpen(true);
     };
     const add = props.connect ? () => connectAt(undefined) : props.onAdd;
-    const pools = props.pools ?? [];
     // No account in any group yet: one invitation, rather than a card per empty group.
     const none = props.groups.every(
         (group) => group.sections.length === 0 && group.persistent !== true,
     );
     return (
         <>
-            {pools.length > 0 ? (
-                <HappyAgentSettingsSection
-                    description="What each provider has left in its tightest window: the mean of its accounts, as its Average row says."
-                    rows="cards"
-                    title="Usage"
-                >
-                    <div
-                        className="happy-agent-ai-providers__pools"
-                        data-happy-desktop-ui="happy-agent-ai-providers-pools"
-                    >
-                        {pools.map(({ id, ...pool }) => (
-                            <CloudPoolSummary key={id} {...pool} />
-                        ))}
-                    </div>
-                </HappyAgentSettingsSection>
-            ) : null}
             <HappyAgentSettingsSection
                 description="Who each account serves: the whole team, or only you."
                 rows="cards"
