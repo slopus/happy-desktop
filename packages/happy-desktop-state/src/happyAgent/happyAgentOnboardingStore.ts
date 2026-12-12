@@ -1,6 +1,11 @@
 import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
-import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import {
+    plan,
+    start as initialFlow,
+    step,
+    type OnboardingEvent,
+} from "./happyAgentOnboardingFlow.js";
 import type { HappyAgentMobileConnectorStore } from "./happyAgentMobileConnectorStore.js";
 import {
     happyMobileOnboardingStoreCreate,
@@ -12,11 +17,10 @@ import {
 } from "./happyAgentOnboardingComputer.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
-    happyAgentOnboardingFlowDerive,
+    happyAgentOnboardingGateStance,
     happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingCompletion,
-    type HappyAgentOnboardingCompletion,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -160,6 +164,7 @@ export interface HappyAgentOnboardingSnapshot {
      * `current` gate.
      */
     readonly flow?: HappyAgentOnboardingFlow;
+    readonly covered?: boolean;
     readonly pending: boolean;
     /** Authenticated setup endpoints are ready even before protected sync starts. */
     readonly available: boolean;
@@ -172,7 +177,8 @@ export interface HappyAgentOnboardingSnapshot {
  * a member still has to do. Nothing is decided before the first read.
  */
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
-    if (snapshot.flow) return snapshot.flow.current !== undefined;
+    if (snapshot.covered) return true;
+    if (snapshot.flow) return snapshot.flow.screen !== "away";
     return (
         snapshot.state !== undefined &&
         !snapshot.state.completed &&
@@ -187,21 +193,12 @@ export interface HappyAgentOnboardingStore {
     get(): HappyAgentOnboardingSnapshot;
     subscribe(listener: () => void): () => void;
     onboardingBegin(): void;
-    /**
-     * Leaves the gate on screen: it is done, or it is optional and is skipped
-     * for the reader (a member gate) or the team (a server gate). A gate that
-     * still blocks is read again and left only if the server now says it is done.
-     * After Back, it goes to the step after this one instead, one step at a
-     * time, until the step Back was first pressed on is on screen again.
-     */
+    /** The selected connection owns the window, including its setup cover. */
+    onboardingShow(shown: boolean, joined?: boolean): void;
     gateContinue(gateId: string): void;
-    /** Puts the step before the one on screen back on screen; nothing on the first. */
-    gateBack(): void;
-    /**
-     * Finished setup whose conversation could not be opened: the server
-     * already recorded the completion, so the reader goes on to the workspace.
-     */
-    onboardingFinishWithoutChat(): void;
+    /** True when a blocked walk asks the host to switch connections. */
+    gateBack(): boolean;
+    gateExit(): boolean;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
     inviteEmailSend(): void;
@@ -251,72 +248,6 @@ const GATE_POLL_KINDS: ReadonlySet<HappyAgentOnboardingGate["kind"]> = new Set([
 ]);
 const GATE_POLL_INTERVAL_MS = 4_000;
 
-function chiefOfStaffEqual(
-    left: HappyAgentOnboardingChiefOfStaff | undefined,
-    right: HappyAgentOnboardingChiefOfStaff | undefined,
-): boolean {
-    if (left === right) return true;
-    if (!left || !right) return false;
-    return left.done === right.done && left.name === right.name && left.botId === right.botId;
-}
-
-function providersEqual(
-    left: HappyAgentOnboardingProviders,
-    right: HappyAgentOnboardingProviders,
-): boolean {
-    return (
-        left.done === right.done &&
-        left.readyNow === right.readyNow &&
-        left.signedIn.length === right.signedIn.length &&
-        left.signedIn.every((provider, index) => provider === right.signedIn[index])
-    );
-}
-
-function onboardingStatesEqual(
-    left: HappyAgentOnboardingSnapshot["state"],
-    right: HappyAgentOnboardingSnapshot["state"],
-): boolean {
-    if (left === right) return true;
-    if (!left || !right) return false;
-    if (!deepEqual(onboardingGatesOf(left), onboardingGatesOf(right))) return false;
-    if (!chiefOfStaffEqual(left.steps.chiefOfStaff, right.steps.chiefOfStaff)) return false;
-    if (left.server !== right.server) {
-        if (!left.server || !right.server) return false;
-        if (
-            left.server.completed !== right.server.completed ||
-            !providersEqual(left.server.steps.providers, right.server.steps.providers) ||
-            !chiefOfStaffEqual(left.server.steps.chiefOfStaff, right.server.steps.chiefOfStaff)
-        )
-            return false;
-    }
-    if (left.member !== right.member) {
-        if (!left.member || !right.member) return false;
-        if (
-            left.member.completed !== right.member.completed ||
-            left.member.steps.profile.done !== right.member.steps.profile.done ||
-            !providersEqual(left.member.steps.providers, right.member.steps.providers)
-        )
-            return false;
-    }
-    return (
-        left.completed === right.completed &&
-        left.steps.profile.done === right.steps.profile.done &&
-        left.steps.project.done === right.steps.project.done &&
-        left.steps.providers.done === right.steps.providers.done &&
-        left.steps.providers.signedIn.length === right.steps.providers.signedIn.length &&
-        left.steps.providers.signedIn.every(
-            (provider, index) => provider === right.steps.providers.signedIn[index],
-        )
-    );
-}
-
-/** The server's gates, which the daemon's protocol package does not name. */
-/** The parts of the onboarding answer the gate flow reads. */
-function onboardingGatesOf(state: HappyAgentOnboardingState): unknown {
-    const body = state as { readonly gates?: unknown; finished?: unknown; owners?: unknown };
-    return { gates: body.gates, finished: body.finished, owners: body.owners };
-}
-
 /** Remote onboarding follows the daemon's state without scanning providers or requiring a project. */
 export function happyAgentOnboardingStoreCreate(
     client: HappyAgentClient,
@@ -351,12 +282,7 @@ export function happyAgentOnboardingStoreCreate(
          * of this window: shown in the setup progress bar.
          */
         readonly creator?: () => boolean;
-        /**
-         * Open the server's chosen conversation, once: only after the
-         * completion that finished the reader's onboarding. When the reader
-         * walked to the end, the last gate stays on screen until the addressed
-         * chat has its initial transcript.
-         */
+        /** Route the selected connection to the server’s conversation. */
         readonly onFinished?: (
             landing: HappyAgentOnboardingLanding,
             signal: AbortSignal,
@@ -383,7 +309,7 @@ export function happyAgentOnboardingStoreCreate(
     let controller: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
-    let readRequest = 0;
+
     let setupActive = options.setupActive === true;
     let completion: AbortController | undefined;
     let completionRetry: ReturnType<typeof setTimeout> | undefined;
@@ -400,84 +326,54 @@ export function happyAgentOnboardingStoreCreate(
         request: options.cloudRequest,
         thisComputer: options.thisComputer,
     });
-    /** The gate on screen, held until the reader leaves it. */
-    let pinned: string | undefined;
-    /** Gates the reader left in this flow; the server may still show a blocking one again. */
-    const passed = new Set<string>();
-    /**
-     * The step Back was first pressed on. While it is set, Continue walks
-     * forward one step at a time, so Back then Continue is where the reader was.
-     */
-    let returnTo: string | undefined;
+    let walk = initialFlow;
     let gatePending: string | undefined;
-    let gateError: { readonly gate: string; readonly message: string } | undefined;
-    let gateAction: AbortController | undefined;
-    let gatesCompleted = false;
-    let completed: HappyAgentOnboardingCompletion | undefined;
-    let finishGate: HappyAgentOnboardingGate | undefined;
-    let gatesCompletion: AbortController | undefined;
-    let gatesRetry: ReturnType<typeof setTimeout> | undefined;
+    let gateError: { gate: string; message: string } | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
-    const flowOf = (
-        state: HappyAgentOnboardingState | undefined,
-        leaving?: HappyAgentOnboardingGate,
-    ): HappyAgentOnboardingFlow | undefined => {
-        const read = state ? happyAgentOnboardingGatesRead(state) : undefined;
-        if (!read) return undefined;
-        const gates = options.thisComputer ? happyAgentOnboardingGatesComputerFirst(read) : read;
-        const { finished, owners } = happyAgentOnboardingSummaryRead(state);
-        const flow = happyAgentOnboardingFlowDerive({
-            gates,
-            ...(finished === undefined ? {} : { finished }),
-            owners,
-            pinned,
-            passed,
-            ...(gatePending === undefined ? {} : { pending: gatePending }),
-            ...(gateError ? { error: gateError } : {}),
+    let coverTimer: ReturnType<typeof setTimeout> | undefined;
+    let landing: AbortController | undefined;
+
+    function read(state: HappyAgentOnboardingState) {
+        const gates = happyAgentOnboardingGatesRead(state);
+        send({
+            type: "read",
+            gates:
+                gates && options.thisComputer
+                    ? happyAgentOnboardingGatesComputerFirst(gates)
+                    : gates,
+            ...happyAgentOnboardingSummaryRead(state),
         });
-        pinned = flow.current?.id;
-        if (returnTo !== undefined && !flow.sequence.includes(returnTo)) returnTo = undefined;
-        if (flow.current) finishGate = undefined;
-        else if (leaving && options.onFinished) finishGate = leaving;
+    }
+    function send(event: OnboardingEvent) {
+        const next = step(walk, event);
+        walk = next.flow;
+        if (next.complete) void complete(next.complete);
+    }
+    function flowOf(): HappyAgentOnboardingFlow | undefined {
+        if (!walk.answer?.gates) return;
+        const { current, ...steps } = plan(walk);
+        const gate = walk.pinned === current?.id ? current : undefined;
         return {
-            ...flow,
-            ...(options.creator?.() === true ? { creator: true } : {}),
-            ...(!flow.current && finishGate
-                ? {
-                      current: finishGate,
-                      finishing: true,
-                      ...(gateError?.gate === finishGate.id ? { error: gateError.message } : {}),
-                      ...(completed && gateError?.gate === finishGate.id
-                          ? { canFinishWithoutChat: true }
-                          : {}),
-                  }
-                : {}),
+            ...steps,
+            screen: walk.screen.kind,
+            offered: !!current && (!walk.later || steps.blocked),
+            owners: walk.answer.owners ?? [],
+            ...(gate ? { current: gate, stance: happyAgentOnboardingGateStance(gate) } : {}),
+            ...(options.creator?.() ? { creator: true } : {}),
+            pending: gatePending,
+            error: gateError?.gate === gate?.id ? gateError?.message : undefined,
         };
-    };
+    }
     // The kept onboarding draws the first frame; the server's answer replaces it.
     if (snapshot.state) {
-        const flow = flowOf(snapshot.state);
+        read(snapshot.state);
+        const flow = flowOf();
         if (flow) snapshot = { ...snapshot, flow };
     }
-    /** `local` says the flow's own position changed, whatever the server said. */
-    const publish = (
-        next: HappyAgentOnboardingSnapshot,
-        local = false,
-        leaving?: HappyAgentOnboardingGate,
-    ): void => {
-        const state = onboardingStatesEqual(snapshot.state, next.state)
-            ? snapshot.state
-            : next.state;
-        if (
-            !local &&
-            state === snapshot.state &&
-            next.available === snapshot.available &&
-            next.pending === snapshot.pending &&
-            next.error === snapshot.error
-        )
-            return;
-        const flow = local || state !== snapshot.state ? flowOf(state, leaving) : snapshot.flow;
-        if (state && state !== snapshot.state) options.onStateChange?.(state);
+    const publish = (next: HappyAgentOnboardingSnapshot): void => {
+        if (walk.covered && walk.answer && walk.screen.kind !== "landing")
+            send({ type: "settled" });
+        const flow = flowOf();
         const { flow: _previous, pluginDialog, ...rest } = next;
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
@@ -488,57 +384,81 @@ export function happyAgentOnboardingStoreCreate(
             gate.plugins.some((entry) => entry.id === HAPPY_AGENT_PLUGIN_GITHUB && entry.active);
         snapshot = {
             ...rest,
-            state,
+            covered: walk.covered,
             ...(flow ? { flow } : {}),
             ...(pluginDialog && !connected ? { pluginDialog } : {}),
         };
+        poll();
         for (const listener of listeners) listener();
         computer.gateUpdate(
             flow?.gates.find((gate) => gate.kind === "computer"),
-            flow?.current?.kind === "computer",
+            walk.top !== "other" && gate?.kind === "computer",
         );
         // "Use this Mac" was pressed and the server now counts it: the step moves on.
         if (
             gate?.kind === "computer" &&
             gate.status === "done" &&
             !gate.blocking &&
-            !flow?.finishing &&
+            flow?.screen === "walking" &&
             gatePending === undefined &&
             computer.usedTake()
         ) {
-            const gateId = gate.id;
-            queueMicrotask(() => {
-                if (snapshot.flow?.current?.id !== gateId || gatePending !== undefined) return;
-                gateRun(gateId, (signal) => gateLeaveOrSkip(gateId, signal));
-            });
+            queueMicrotask(() => gateContinue(gate.id));
         }
         // The AI step opens on what this computer has: the look starts as it does.
-        if (gate?.kind === "inference") options.thisComputer?.()?.discovery.searchEnsure();
+        if (gate?.kind === "inference" && walk.top !== "other")
+            options.thisComputer?.()?.discovery.searchEnsure();
     };
-    const reconcile = async (signal: AbortSignal): Promise<void> => {
-        const request = ++readRequest;
-        const state = await happyAgentSyncRead(
-            signal,
-            () => client.getOnboarding({ signal }),
-            (error) => {
-                if (request === readRequest)
-                    publish({
-                        ...snapshot,
-                        available: false,
-                        error: error instanceof Error ? error.message : String(error),
-                    });
-            },
-        );
-        if (!disposed && !signal.aborted && request === readRequest) {
-            publish({ ...snapshot, state, available: true, error: undefined });
-            setupSynchronize();
-        }
-    };
-    function setupSynchronize(): void {
-        if (snapshot.flow) {
-            gatesSynchronize();
+    // These steps can change without a sync event, even after an unchanged answer.
+    function poll() {
+        const flow = snapshot.flow;
+        clearTimeout(gatePoll);
+        if (
+            controller &&
+            walk.top !== "other" &&
+            flow?.screen === "walking" &&
+            flow.current &&
+            (GATE_POLL_KINDS.has(flow.current.kind) || flow.stance !== "act")
+        )
+            gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
+    }
+    // Reads and skip responses share one queue. A failed read leaves the walk intact.
+    let reads = Promise.resolve();
+    function enqueue(work: (signal: AbortSignal) => Promise<void> | void) {
+        const signal = controller?.signal;
+        if (!signal || signal.aborted) return;
+        reads = reads.then(() => (signal.aborted ? undefined : work(signal)));
+    }
+    let queued = false;
+    function refresh() {
+        if (queued || !controller) return;
+        queued = true;
+        enqueue(async (signal) => {
+            queued = false;
+            try {
+                const state = await client.getOnboarding({ signal });
+                if (!signal.aborted) receive(state);
+            } catch (error) {
+                if (signal.aborted) return;
+                publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
+                clearTimeout(gatePoll);
+                gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
+            }
+        });
+    }
+    function receive(state: HappyAgentOnboardingState) {
+        if (!deepEqual(snapshot.state, state)) {
+            read(state);
+            options.onStateChange?.(state);
+        } else if (snapshot.available && !snapshot.error) {
+            poll();
             return;
         }
+        publish({ ...snapshot, state, available: true, error: undefined });
+        setupSynchronize();
+    }
+    function setupSynchronize(): void {
+        if (snapshot.flow || options.cloudRequest) return;
         if (
             !setupActive ||
             disposed ||
@@ -557,191 +477,107 @@ export function happyAgentOnboardingStoreCreate(
         // Remote setup ends here. Its first project is created later in the workspace.
         if (status === "configured" || status === "skipped") onboardingComplete();
     }
-    /**
-     * Once no gate is left to show, the server is told the reader finished.
-     * The call is idempotent, so a reader who had nothing to do sends it too;
-     * where they go after is `happyAgentOnboardingCompletion`.
-     */
-    function gatesSynchronize(refresh = false): void {
-        const flow = snapshot.flow;
-        if (disposed || !listeners.size || !flow) return;
-        gatePollSchedule(flow);
-        if (
-            (flow.current && !flow.finishing) ||
-            gatesCompleted ||
-            gatesCompletion ||
-            gatesRetry ||
-            (flow.finishing && flow.error)
-        )
-            return;
-        const active = new AbortController();
-        gatesCompletion = active;
-        const finishing = flow.finishing === true;
-        void (async () => {
-            if (refresh && !completed) {
-                await gatesRead(active.signal);
-                if (active.signal.aborted || disposed || !snapshot.flow?.finishing) return;
+    /** A single answer even if the transport ignores cancellation. */
+    async function complete(ticket: number) {
+        const unfinished = walk.answer?.finished !== true;
+        const timeout = AbortSignal.timeout(10_000);
+        const signal = controller ? AbortSignal.any([controller.signal, timeout]) : timeout;
+        let agent: string | undefined;
+        try {
+            const answer = await Promise.race([
+                client.completeOnboarding({ signal }),
+                new Promise<never>((_, reject) =>
+                    signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+                ),
+            ]);
+            if (answer.completed && !signal.aborted) {
+                const { landing, first } = happyAgentOnboardingCompletion(answer);
+                agent = landing?.agentId;
+                options.onCompleted?.({ landing, first: first ?? unfinished });
             }
-            if (!completed) {
-                const unfinished =
-                    happyAgentOnboardingSummaryRead(snapshot.state).finished !== true;
-                const answer = await client.completeOnboarding({ signal: active.signal });
-                if (disposed || active.signal.aborted) return;
-                if (answer.completed !== true)
-                    throw new UserError("The server hasn’t finished setup.");
-                completed = happyAgentOnboardingCompletion(answer);
-                options.onCompleted?.({
-                    ...(completed.landing ? { landing: completed.landing } : {}),
-                    first: completed.first ?? unfinished,
-                });
-            }
-            // Only the completion that finished the reader's onboarding opens
-            // its conversation; every later one, on any device, opens nothing.
-            // A server that does not say opens it only for a reader who just
-            // walked the steps to their end, as it always did.
-            const { landing } = completed;
-            const first = completed.first ?? finishing;
-            if (first && landing && options.onFinished) {
-                if (finishing) await options.onFinished(landing, active.signal);
-                else
-                    // Nothing was walked, so nothing is held on screen meanwhile.
-                    void Promise.resolve()
-                        .then(() => options.onFinished?.(landing, active.signal))
-                        .catch(() => undefined);
-            }
-            if (disposed || active.signal.aborted) return;
-            gatesFinish();
-        })()
-            .catch((error: unknown) => {
-                if (!active.signal.aborted && !disposed && finishGate) {
-                    gateError = {
-                        gate: finishGate.id,
-                        message: happyAgentUserError(error).message,
-                    };
-                    publish(snapshot, true);
-                    return;
-                }
-                // A reader who left setup remains at work while this retries.
-                if (!active.signal.aborted && !disposed)
-                    gatesRetry = setTimeout(() => {
-                        gatesRetry = undefined;
-                        setupSynchronize();
-                    }, 2_000);
-            })
-            .finally(() => {
-                if (gatesCompletion === active) gatesCompletion = undefined;
-            });
-    }
-    function gatesFinish(): void {
-        gatesCompleted = true;
-        finishGate = undefined;
-        gateError = undefined;
-        publish(snapshot, true);
-    }
-    /**
-     * A gate another device or service completes, or only an admin can, has no
-     * event this client is sure to hear, so it is read again while on screen.
-     */
-    function gatePollSchedule(flow: HappyAgentOnboardingFlow): void {
-        const current = flow.current;
-        if (
-            gatePoll ||
-            !current ||
-            flow.finishing ||
-            !controller ||
-            (!GATE_POLL_KINDS.has(current.kind) && flow.stance === "act")
-        )
-            return;
-        gatePoll = setTimeout(() => {
-            gatePoll = undefined;
-            const active = controller;
-            if (active && !disposed) void reconcile(active.signal).catch(() => undefined);
-        }, GATE_POLL_INTERVAL_MS);
-    }
-    function gateLeave(gate: HappyAgentOnboardingGate, next = snapshot): void {
-        const gateId = gate.id;
-        passed.add(gateId);
-        if (pinned === gateId) {
-            const steps = snapshot.flow?.sequence ?? [];
-            pinned = returnTo === undefined ? undefined : steps[steps.indexOf(gateId) + 1];
-            if (pinned === undefined || pinned === returnTo) returnTo = undefined;
+        } catch {
+            /* Refusal, timeout and cancellation all answer home. */
         }
-        gateError = undefined;
-        publish(next, true, gate);
-        setupSynchronize();
+        if (disposed) return;
+        send({ type: "completed", ticket, agent });
+        publish(snapshot);
+        refresh();
+        void land();
     }
-    /** Runs one action on the gate on screen, with its refusal said on that gate. */
-    function gateRun(gateId: string, work: (signal: AbortSignal) => Promise<void>): void {
-        if (gatePending !== undefined || disposed) return;
+    async function land() {
+        if (walk.screen.kind !== "landing" || walk.top === "other" || landing) return;
         const active = new AbortController();
-        gateAction = active;
+        landing = active;
+        try {
+            await options.onFinished?.({ agentId: walk.screen.agent }, active.signal);
+        } catch {
+            /* A failed handoff leaves the workspace open. */
+        }
+        if (disposed || active.signal.aborted) return;
+        landing = undefined;
+        send({ type: "landed" });
+        send({ type: "settled" });
+        publish(snapshot);
+    }
+    function gateNavigate(type: "back" | "exit") {
+        if (gatePending || walk.screen.kind !== "walking") return false;
+        gateError = undefined;
+        send({ type });
+        publish(snapshot);
+        return snapshot.flow?.screen === "leaving";
+    }
+    function gateContinue(gateId: string) {
+        if (gatePending || walk.screen.kind !== "walking" || walk.pinned !== gateId || !controller)
+            return;
         gatePending = gateId;
         gateError = undefined;
-        publish(snapshot, true);
-        void work(active.signal)
-            .catch((error: unknown) => {
-                if (!active.signal.aborted)
+        publish(snapshot);
+        enqueue(async (signal) => {
+            try {
+                const gate = snapshot.flow?.current;
+                if (!gate || gate.id !== gateId) return;
+                if (gate.blocking || (gate.status !== "done" && gate.status !== "skipped")) {
+                    const skip =
+                        !gate.blocking &&
+                        gate.requirement === "optional" &&
+                        gate.kind !== "unknown";
+                    const state = skip
+                        ? ((await cloud()(
+                              "POST",
+                              `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
+                              {},
+                          )) as HappyAgentOnboardingState)
+                        : await client.getOnboarding({ signal });
+                    if (signal.aborted) return;
+                    receive(state);
+                    if (skip) refresh();
+                    if (snapshot.flow?.current?.blocking) return;
+                }
+                send({ type: "leave", gate: gateId });
+            } catch (error) {
+                if (!signal.aborted)
                     gateError = { gate: gateId, message: happyAgentUserError(error).message };
-            })
-            .finally(() => {
-                if (gateAction !== active) return;
-                gateAction = undefined;
-                gatePending = undefined;
-                if (disposed) return;
-                publish(snapshot, true);
-                setupSynchronize();
-            });
-    }
-    /**
-     * Leaves the gate on screen: one that is done goes; an optional one is
-     * skipped; one that blocks is read again and goes if the server now says
-     * it is done.
-     */
-    async function gateLeaveOrSkip(gateId: string, signal: AbortSignal): Promise<void> {
-        const gate = snapshot.flow?.current;
-        if (!gate || gate.id !== gateId) return;
-        if (!gate.blocking && (gate.status === "done" || gate.status === "skipped")) {
-            gateLeave(gate);
-            return;
-        }
-        if (!gate.blocking && gate.requirement === "optional" && gate.kind !== "unknown") {
-            const answer = await cloud()(
-                "POST",
-                `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
-                {},
-            );
-            if (signal.aborted) return;
-            const state = answer as HappyAgentOnboardingState;
-            const next = { ...snapshot, state, available: true };
-            const updatedGate = happyAgentOnboardingGatesRead(state)?.find(
-                ({ id }) => id === gateId,
-            );
-            if (updatedGate?.blocking) publish(next);
-            else gateLeave(updatedGate ?? gate, next);
-            return;
-        }
-        // A step finished elsewhere may not have been heard about yet.
-        await gatesRead(signal);
-        const after = snapshot.flow?.current;
-        if (signal.aborted || after?.id !== gateId || after.blocking) return;
-        gateLeave(after);
+            } finally {
+                if (!signal.aborted) {
+                    gatePending = undefined;
+                    publish(snapshot);
+                }
+            }
+        });
     }
     /** Makes one invite with the member role; `email` absent makes a link. */
     function inviteCreate(email: string | undefined, notice?: string): void {
         const request = options.cloudRequest;
         if (!request || disposed) return;
         const { error: _cleared, ...invites } = snapshot.invites;
-        publish(
-            {
-                ...snapshot,
-                invites: {
-                    ...invites,
-                    creating: email ? "email" : "link",
-                    ...(notice ? { error: notice } : {}),
-                },
+        publish({
+            ...snapshot,
+            invites: {
+                ...invites,
+                creating: email ? "email" : "link",
+                ...(notice ? { error: notice } : {}),
             },
-            true,
-        );
+        });
         void request("POST", "v0/invites", {
             ...(email ? { email } : {}),
             mutationId: crypto.randomUUID(),
@@ -751,34 +587,27 @@ export function happyAgentOnboardingStoreCreate(
                 const invite = (answer as { readonly invite?: Record<string, unknown> }).invite;
                 const id = typeof invite?.id === "string" ? invite.id : crypto.randomUUID();
                 const { creating: _done, ...rest } = snapshot.invites;
-                publish(
-                    {
-                        ...snapshot,
-                        invites: email
-                            ? {
-                                  ...rest,
-                                  email: "",
-                                  sent: [
-                                      {
-                                          id,
-                                          email,
-                                          delivery:
-                                              invite?.deliveryStatus === "failed"
-                                                  ? "failed"
-                                                  : "sent",
-                                      },
-                                      ...rest.sent,
-                                  ],
-                              }
-                            : {
-                                  ...rest,
-                                  ...(typeof invite?.link === "string"
-                                      ? { link: invite.link }
-                                      : {}),
-                              },
-                    },
-                    true,
-                );
+                publish({
+                    ...snapshot,
+                    invites: email
+                        ? {
+                              ...rest,
+                              email: "",
+                              sent: [
+                                  {
+                                      id,
+                                      email,
+                                      delivery:
+                                          invite?.deliveryStatus === "failed" ? "failed" : "sent",
+                                  },
+                                  ...rest.sent,
+                              ],
+                          }
+                        : {
+                              ...rest,
+                              ...(typeof invite?.link === "string" ? { link: invite.link } : {}),
+                          },
+                });
             })
             .catch((error: unknown) => {
                 if (disposed) return;
@@ -791,7 +620,7 @@ export function happyAgentOnboardingStoreCreate(
                     );
                     return;
                 }
-                publish({ ...snapshot, invites: { ...rest, error: refused.message } }, true);
+                publish({ ...snapshot, invites: { ...rest, error: refused.message } });
             });
     }
     const pluginsOf = (): HappyAgentPluginsStore => {
@@ -834,11 +663,6 @@ export function happyAgentOnboardingStoreCreate(
         if (!options.cloudRequest) throw new Error("This server has no onboarding gates.");
         return options.cloudRequest;
     };
-    /** Reads the gates once now, for an action that must see the server's answer. */
-    const gatesRead = async (signal: AbortSignal): Promise<void> => {
-        const state = await client.getOnboarding({ signal });
-        if (!signal.aborted && !disposed) publish({ ...snapshot, state, available: true });
-    };
     function onboardingComplete(): void {
         if (
             completion ||
@@ -855,7 +679,7 @@ export function happyAgentOnboardingStoreCreate(
         // person on the finishing screen or require a manual refresh.
         void client
             .completeOnboarding({ signal: active.signal })
-            .then(() => reconcile(active.signal))
+            .then(refresh)
             .catch((error: unknown) => {
                 if (!active.signal.aborted)
                     publish({
@@ -880,6 +704,10 @@ export function happyAgentOnboardingStoreCreate(
         if (controller || disposed || !listeners.size) return;
         const active = new AbortController();
         controller = active;
+        const failed = (error: unknown) => {
+            if (!active.signal.aborted)
+                publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
+        };
         void (async () => {
             for await (const input of sync.follow({
                 signal: active.signal,
@@ -897,65 +725,22 @@ export function happyAgentOnboardingStoreCreate(
                     "compute.nodes.updated",
                 ],
                 onOnboarding: (input) => {
-                    ++readRequest;
-                    if (!input) {
-                        publish({ ...snapshot, available: false, error: undefined });
-                        return;
-                    }
-                    publish({
-                        ...snapshot,
-                        state: input.onboarding,
-                        available: true,
-                        error: undefined,
-                    });
-                    setupSynchronize();
+                    if (input) enqueue(() => receive(input.onboarding));
+                    else publish({ ...snapshot, available: false, error: undefined });
                 },
             })) {
-                try {
-                    if (input.kind === "error") throw input.error;
-                    if (input.kind === "bootstrap") {
-                        ++readRequest;
-                        publish({
-                            ...snapshot,
-                            state: input.bootstrap.onboarding,
-                            available: true,
-                            error: undefined,
-                        });
-                        setupSynchronize();
-                    } else if (input.kind === "update" && input.update.kind === "connected") {
-                        publish({ ...snapshot, available: true });
-                        if (snapshot.error) await reconcile(active.signal);
-                    } else if (
-                        input.kind === "update" &&
-                        (input.update.kind === "disconnected" || input.update.kind === "draining")
-                    ) {
-                        publish({ ...snapshot, available: false });
-                    } else if (input.kind === "reconcile" || input.update.kind === "event")
-                        await reconcile(active.signal);
-                } catch (error) {
-                    if (!active.signal.aborted) {
-                        const { error: _previous, ...rest } = snapshot;
-                        const message = onboardingErrorOf(error);
-                        publish({
-                            ...rest,
-                            available: false,
-                            ...(message === undefined ? {} : { error: message }),
-                        });
-                    }
-                }
+                if (input.kind === "error") failed(input.error);
+                else if (input.kind === "bootstrap")
+                    enqueue(() => receive(input.bootstrap.onboarding));
+                else if (input.kind === "reconcile" || input.update.kind === "event") refresh();
+                else if (input.update.kind === "connected") {
+                    publish({ ...snapshot, available: true });
+                    if (snapshot.error) refresh();
+                } else if (input.update.kind === "disconnected" || input.update.kind === "draining")
+                    publish({ ...snapshot, available: false });
             }
         })()
-            .catch((error: unknown) => {
-                if (!active.signal.aborted) {
-                    const { error: _previous, ...rest } = snapshot;
-                    const message = onboardingErrorOf(error);
-                    publish({
-                        ...rest,
-                        available: false,
-                        ...(message === undefined ? {} : { error: message }),
-                    });
-                }
-            })
+            .catch(failed)
             .finally(() => {
                 if (controller === active) controller = undefined;
                 if (!active.signal.aborted && !disposed && listeners.size)
@@ -969,15 +754,13 @@ export function happyAgentOnboardingStoreCreate(
         completion = undefined;
         if (completionRetry) clearTimeout(completionRetry);
         completionRetry = undefined;
-        gateAction?.abort();
-        gateAction = undefined;
+        reads = Promise.resolve();
+        queued = false;
         gatePending = undefined;
-        gatesCompletion?.abort();
-        gatesCompletion = undefined;
-        if (gatesRetry) clearTimeout(gatesRetry);
-        gatesRetry = undefined;
-        if (gatePoll) clearTimeout(gatePoll);
-        gatePoll = undefined;
+        landing?.abort();
+        landing = undefined;
+        clearTimeout(coverTimer);
+        clearTimeout(gatePoll);
         snapshot = { ...snapshot, available: false, pending: false };
         mobileUnsubscribe?.();
         mobileUnsubscribe = undefined;
@@ -992,44 +775,29 @@ export function happyAgentOnboardingStoreCreate(
             setupActive = true;
             setupSynchronize();
         },
-        gateContinue(gateId) {
-            const flow = snapshot.flow;
-            const gate = flow?.current;
-            if (flow?.finishing) {
-                if (gate?.id === gateId && flow.error && !gatesCompletion) {
-                    gateError = undefined;
-                    publish(snapshot, true);
-                    gatesSynchronize(true);
-                }
-                return;
+        onboardingShow(shown, joined = false) {
+            if (disposed) return;
+            clearTimeout(coverTimer);
+            if (shown) send({ type: "opened", joined });
+            else {
+                landing?.abort();
+                landing = undefined;
             }
-            if (!gate || gate.id !== gateId || gatePending !== undefined) return;
-            gateRun(gateId, (signal) => gateLeaveOrSkip(gateId, signal));
+            send({ type: "shown", top: shown ? "home" : "other" });
+            if (walk.covered && !walk.answer)
+                coverTimer = setTimeout(() => {
+                    send({ type: "settled" });
+                    publish(snapshot);
+                }, 3000);
+            publish(snapshot);
+            void land();
         },
-        gateBack() {
-            const flow = snapshot.flow;
-            if (
-                !flow?.current ||
-                flow.finishing ||
-                flow.previous === undefined ||
-                gatePending !== undefined
-            )
-                return;
-            returnTo ??= flow.current.id;
-            pinned = flow.previous;
-            gateError = undefined;
-            publish(snapshot, true);
-            setupSynchronize();
-        },
-        onboardingFinishWithoutChat() {
-            const flow = snapshot.flow;
-            if (!flow?.finishing || !flow.canFinishWithoutChat) return;
-            gatesCompletion?.abort();
-            gatesFinish();
-        },
+        gateContinue,
+        gateBack: () => gateNavigate("back"),
+        gateExit: () => gateNavigate("exit"),
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;
-            publish({ ...snapshot, invites: { ...invites, email: value } }, true);
+            publish({ ...snapshot, invites: { ...invites, email: value } });
         },
         inviteEmailSend() {
             const email = snapshot.invites.email.trim();
@@ -1042,75 +810,65 @@ export function happyAgentOnboardingStoreCreate(
         pluginDialogOpen(dialog) {
             if (snapshot.flow?.current?.kind !== "plugins") return;
             if (dialog.kind === "job") {
-                publish({ ...snapshot, pluginDialog: { kind: "job", job: dialog.job } }, true);
+                publish({ ...snapshot, pluginDialog: { kind: "job", job: dialog.job } });
                 return;
             }
             // Without the App, the token is the only way in, so its form is the dialog.
             const form = pluginBrowserSignIn(HAPPY_AGENT_PLUGIN_GITHUB)
                 ? undefined
                 : pluginFormFor(HAPPY_AGENT_PLUGIN_GITHUB);
-            publish(
-                {
-                    ...snapshot,
-                    pluginDialog: { kind: "github", waiting: false, ...(form ? { form } : {}) },
-                },
-                true,
-            );
+            publish({
+                ...snapshot,
+                pluginDialog: { kind: "github", waiting: false, ...(form ? { form } : {}) },
+            });
         },
         pluginDialogClose() {
             if (!snapshot.pluginDialog) return;
             const { pluginDialog: _closed, ...rest } = snapshot;
-            publish(rest, true);
-            const active = controller;
-            if (active && !disposed) void reconcile(active.signal).catch(() => undefined);
+            publish(rest);
+            refresh();
         },
         pluginDialogBack() {
             const dialog = snapshot.pluginDialog;
             if (!dialog?.form) return;
             if (dialog.kind === "github" && !pluginBrowserSignIn(HAPPY_AGENT_PLUGIN_GITHUB)) return;
             const { form: _left, ...rest } = dialog;
-            publish({ ...snapshot, pluginDialog: rest }, true);
+            publish({ ...snapshot, pluginDialog: rest });
         },
         pluginFormOpen(pluginId) {
             const dialog = snapshot.pluginDialog;
             const form = pluginFormFor(pluginId);
             if (!dialog || !form) return;
-            publish({ ...snapshot, pluginDialog: { ...dialog, form } }, true);
+            publish({ ...snapshot, pluginDialog: { ...dialog, form } });
         },
         pluginFormMethodSelect(methodId) {
             const dialog = snapshot.pluginDialog;
             if (!dialog?.form || dialog.form.methodId === methodId) return;
             const form = pluginFormFor(dialog.form.pluginId, methodId);
-            if (form) publish({ ...snapshot, pluginDialog: { ...dialog, form } }, true);
+            if (form) publish({ ...snapshot, pluginDialog: { ...dialog, form } });
         },
         pluginFormValueUpdate(key, value) {
             const dialog = snapshot.pluginDialog;
             if (!dialog?.form) return;
             const { refusal: _cleared, ...form } = dialog.form;
-            publish(
-                {
-                    ...snapshot,
-                    pluginDialog: {
-                        ...dialog,
-                        form: { ...form, values: new Map(form.values).set(key, value) },
-                    },
+            publish({
+                ...snapshot,
+                pluginDialog: {
+                    ...dialog,
+                    form: { ...form, values: new Map(form.values).set(key, value) },
                 },
-                true,
-            );
+            });
         },
         pluginFormSubmit() {
             const dialog = snapshot.pluginDialog;
             const form = dialog?.form;
             if (!dialog || !form || snapshot.pluginConnecting !== undefined || disposed) return;
             const { refusal: _cleared, ...sent } = form;
-            publish(
-                {
-                    ...snapshot,
-                    pluginConnecting: form.pluginId,
-                    pluginDialog: { ...dialog, form: sent },
-                },
-                true,
-            );
+            publish({
+                ...snapshot,
+                pluginConnecting: form.pluginId,
+                pluginDialog: { ...dialog, form: sent },
+            });
             /** The form is still the one sent, so what the server said is said on it. */
             const onForm = (): HappyAgentOnboardingPluginDialog | undefined => {
                 const current = snapshot.pluginDialog;
@@ -1155,9 +913,8 @@ export function happyAgentOnboardingStoreCreate(
                 .finally(() => {
                     if (disposed) return;
                     const { pluginConnecting: _done, ...rest } = snapshot;
-                    publish(rest, true);
-                    const active = controller;
-                    if (active) void reconcile(active.signal).catch(() => undefined);
+                    publish(rest);
+                    refresh();
                 });
         },
         pluginSignInOpen(pluginId, target) {
@@ -1169,7 +926,7 @@ export function happyAgentOnboardingStoreCreate(
                 const { error: _cleared, ...github } = dialog;
                 snapshot = { ...snapshot, pluginDialog: github };
             }
-            publish({ ...snapshot, pluginConnecting: pluginId }, true);
+            publish({ ...snapshot, pluginConnecting: pluginId });
             void (async () => {
                 const plugins = pluginsOf();
                 const method = pluginBrowserSignIn(pluginId);
@@ -1202,12 +959,11 @@ export function happyAgentOnboardingStoreCreate(
                 .finally(() => {
                     if (disposed) return;
                     const { pluginConnecting: _done, ...rest } = snapshot;
-                    publish(rest, true);
+                    publish(rest);
                 });
         },
         onboardingRead() {
-            const active = controller;
-            if (active && !disposed) void reconcile(active.signal).catch(() => undefined);
+            refresh();
         },
         subscribe(listener) {
             listeners.add(listener);

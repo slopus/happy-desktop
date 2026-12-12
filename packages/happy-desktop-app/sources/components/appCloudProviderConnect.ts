@@ -152,13 +152,18 @@ export function appCloudProviderRows(
         row("claude"),
         row("xai"),
         ...(providers?.teamAllowed ? [row("bedrock")] : []),
-        verified
-            ? customRowVerified(custom, customCreate, verified)
-            : {
-                  id: "custom",
-                  accounts: (custom?.providers ?? []).filter((provider) => provider.custom).length,
-                  ...(customCreate ? { onOpen: customCreate } : {}),
-              },
+        ...(verified
+            ? providers?.teamAllowed
+                ? [customRowVerified(custom, customCreate, verified)]
+                : []
+            : [
+                  {
+                      id: "custom" as const,
+                      accounts: (custom?.providers ?? []).filter((provider) => provider.custom)
+                          .length,
+                      ...(customCreate ? { onOpen: customCreate } : {}),
+                  },
+              ]),
     ];
 }
 

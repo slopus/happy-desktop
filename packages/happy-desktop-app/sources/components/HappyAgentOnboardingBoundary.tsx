@@ -16,6 +16,7 @@ import {
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
+    SetupPage,
     WelcomeScreen,
     type LocalOnboardingView,
 } from "happy-desktop-ui";
@@ -86,6 +87,12 @@ export function HappyAgentOnboardingBoundary(props: {
     // Cloud member is in once their profile is saved; the server's own setup,
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
+    if (!snapshot.flow?.current && (snapshot.covered || snapshot.flow))
+        return (
+            <SetupCover>
+                <SetupPage title="Finishing setup…" status={{ label: "", busy: true }} />
+            </SetupCover>
+        );
     if (snapshot.flow) {
         // Setup takes the whole window, the connection rail included, and
         // gives it back when the reader finishes.

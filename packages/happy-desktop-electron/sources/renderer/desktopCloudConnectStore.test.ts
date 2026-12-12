@@ -501,7 +501,7 @@ it("creates a server, connects it, and opens it once it is entered", async () =>
     entering.answer({ ok: true });
     await settle();
     expect(w.store.get()).toBeUndefined();
-    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
     expect(w.keep.waiting).toEqual([]);
 });
 
@@ -531,7 +531,7 @@ it("shows You're on the waitlist only once the sign-in is saved, asks again ever
     await settle();
     w.enter.next().answer({ ok: true });
     await settle();
-    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
     // Asked again with the sign-in it kept: one token only.
     expect(w.token.waiting).toEqual([]);
 });
@@ -549,7 +549,7 @@ it("enters a server tapped in the list, told as joined", async () => {
     expect(entering.args).toEqual(["cloud-acme", undefined]);
     entering.answer({ ok: true });
     await settle();
-    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
     expect(w.reports).toEqual([{ kind: "serverJoined", connectionId: "cloud-acme" }]);
 });
 
@@ -586,7 +586,7 @@ it("fails an ask that never answers at its limit, and Try again asks again", asy
     await settle();
     w.enter.next().answer({ ok: true });
     await settle();
-    expect(w.open.mock.calls).toEqual([["cloud-acme"]]);
+    expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
 });
 
 it("shows a kept server whose own sign-in ended as itself, to sign in again, signing nobody out", async () => {

@@ -239,7 +239,7 @@ export interface HappyAgentDirectorySnapshot {
 export interface HappyAgentDirectoryStore {
     get(): HappyAgentDirectorySnapshot;
     subscribe(listener: () => void): () => void;
-    happyAgentActivate(id: string): void;
+    happyAgentActivate(id: string, joined?: boolean): void;
     happyAgentReorder(id: string, afterId: string | null): void;
     /**
      * Drops everything this window holds for one Happy Agent — its sessions,
@@ -745,7 +745,11 @@ export function happyAgentDirectoryStoreCreate(
         directoryPick: () => bridge.directoryPick(),
     };
 
+    let joining: string | undefined;
     const publish = (): void => {
+        const previous = snapshot.happyAgents.find(
+            (entry) => entry.id === snapshot.activeHappyAgentId,
+        )?.setup?.onboarding;
         const membership = roster?.get();
         const orderedRemotes =
             membership?.items.flatMap((item) => {
@@ -775,6 +779,16 @@ export function happyAgentDirectoryStoreCreate(
                 ? { error: roster.get().error }
                 : {}),
         };
+        const selected = snapshot.happyAgents.find(
+            (entry) => entry.id === snapshot.activeHappyAgentId,
+        );
+        const current = selected?.setup?.onboarding;
+        if (previous !== current) previous?.onboardingShow(false);
+        if (selected?.happyCloud && current && (current !== previous || joining === selected.id)) {
+            const joined = joining === selected.id;
+            if (joined) joining = undefined;
+            current.onboardingShow(true, joined);
+        }
         for (const listener of listeners) listener();
         for (const waiter of publishWaiters) waiter();
     };
@@ -787,11 +801,13 @@ export function happyAgentDirectoryStoreCreate(
     const cloudLanded = (id: string): boolean => {
         const entry = remotes.get(id)?.entry;
         if (!entry) return false;
+        const setup = entry.setup?.onboarding.get();
         return (
             entry.signIn !== undefined ||
             entry.access !== undefined ||
             entry.session !== undefined ||
-            (entry.setup !== undefined && happyAgentOnboardingCovers(entry.setup.onboarding.get()))
+            (setup !== undefined &&
+                (setup.flow?.offered === true || happyAgentOnboardingCovers(setup)))
         );
     };
 
@@ -1910,7 +1926,16 @@ export function happyAgentDirectoryStoreCreate(
                 snapshot = { happyAgents: [] };
             };
         },
-        happyAgentActivate(id) {
+        happyAgentActivate(id, joined) {
+            if (joined) joining = id;
+            if (snapshot.activeHappyAgentId === id) {
+                const current = snapshot.happyAgents.find((entry) => entry.id === id)?.setup
+                    ?.onboarding;
+                if (current && (joined || current.get().flow?.screen === "leaving")) {
+                    joining = undefined;
+                    current.onboardingShow(true, joined);
+                }
+            }
             roster?.connectionSelect(id);
         },
         pictureFailureDismiss(id) {
@@ -2010,6 +2035,7 @@ export function happyAgentDirectoryStoreCreate(
                                 // shell's word was awaited: the server is in
                                 // the list, and the screen is left as it is.
                                 if (wanted && !wanted()) return { ok: true, selected: false };
+                                joining = item.id;
                                 roster?.connectionSelect(item.id);
                                 if (created?.picture && remote) {
                                     remote.picturePending = created.picture;

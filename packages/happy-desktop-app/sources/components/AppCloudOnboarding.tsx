@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from "react";
 import {
-    type HappyAgentInferenceDiscoverySnapshot,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
@@ -99,8 +98,12 @@ export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
 
 const noopSubscribe = () => () => undefined;
 const noSnapshot = () => undefined;
-const noThisComputer = (): HappyAgentThisComputerSnapshot | undefined => undefined;
-const noDiscovery = (): HappyAgentInferenceDiscoverySnapshot | undefined => undefined;
+function useStepStore<T>(
+    store: { subscribe(listener: () => void): () => void; get(): T } | undefined,
+) {
+    const get = store?.get ?? noSnapshot;
+    return useSyncExternalStore<T | undefined>(store?.subscribe ?? noopSubscribe, get, get);
+}
 
 /** Why the plugins step's Continue waits: the required plugins still to connect, by name. */
 function pluginsFootnote(
@@ -235,61 +238,32 @@ export function AppCloudOnboarding(props: {
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
-    const finishing = flow.finishing === true;
+    const finishing = flow.screen === "finishing";
     const gateError = finishing ? undefined : flow.error;
     const providersStore = gate.kind === "inference" ? props.cloudProviders?.() : undefined;
-    const providers = useSyncExternalStore(
-        providersStore?.subscribe ?? noopSubscribe,
-        providersStore?.get ?? noSnapshot,
-        providersStore?.get ?? noSnapshot,
-    );
+    const providers = useStepStore(providersStore);
     // The team's own providers, for the Custom tile, where the reader may add one.
-    const customStore = providersStore ? props.providers?.() : undefined;
-    const custom = useSyncExternalStore(
-        customStore?.subscribe ?? noopSubscribe,
-        customStore?.get ?? noSnapshot,
-        customStore?.get ?? noSnapshot,
-    );
-    const customCreate =
-        customStore && custom?.customProvidersManageable
-            ? () => {
-                  providersStore?.addClose();
-                  customStore.customProviderCreateOpen();
-              }
-            : undefined;
+    const customStore = providers?.teamAllowed ? props.providers?.() : undefined;
+    const custom = useStepStore(customStore);
+    const customCreate = customStore
+        ? () => {
+              providersStore?.addClose();
+              customStore.customProviderCreateOpen();
+          }
+        : undefined;
     const pluginsStore = gate.kind === "plugins" ? props.plugins?.() : undefined;
-    const plugins = useSyncExternalStore(
-        pluginsStore?.subscribe ?? noopSubscribe,
-        pluginsStore?.get ?? noSnapshot,
-        pluginsStore?.get ?? noSnapshot,
-    );
+    const plugins = useStepStore(pluginsStore);
     const paymentsStore =
         gate.kind === "paymentMethod" || gate.kind === "payment" ? props.payments?.() : undefined;
-    const payments = useSyncExternalStore(
-        paymentsStore?.subscribe ?? noopSubscribe,
-        paymentsStore?.get ?? noSnapshot,
-        paymentsStore?.get ?? noSnapshot,
-    );
+    const payments = useStepStore(paymentsStore);
     // The AI step imports from this computer, as the computer step left it.
     const computerStore =
         gate.kind === "computer" || gate.kind === "inference" ? props.store.computer : undefined;
-    const computer = useSyncExternalStore(
-        computerStore?.subscribe ?? noopSubscribe,
-        computerStore?.get ?? noSnapshot,
-        computerStore?.get ?? noSnapshot,
-    );
+    const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
-    const thisComputer = useSyncExternalStore(
-        thisComputerStore?.subscribe ?? noopSubscribe,
-        thisComputerStore?.get ?? noThisComputer,
-        thisComputerStore?.get ?? noThisComputer,
-    );
+    const thisComputer = useStepStore(thisComputerStore);
     const discoveryStore = thisComputerStore?.discovery;
-    const discovery = useSyncExternalStore(
-        discoveryStore?.subscribe ?? noopSubscribe,
-        discoveryStore?.get ?? noDiscovery,
-        discoveryStore?.get ?? noDiscovery,
-    );
+    const discovery = useStepStore(discoveryStore);
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
     const done = !gate.blocking && (gate.status === "done" || gate.status === "skipped");
@@ -474,13 +448,12 @@ export function AppCloudOnboarding(props: {
                             undefined,
                             {
                                 signedIn: gate.signedIn,
-                                customEdit:
-                                    customStore && custom?.customProvidersManageable
-                                        ? (providerId) => {
-                                              providersStore?.addClose();
-                                              customStore.customProviderEditOpen(providerId);
-                                          }
-                                        : undefined,
+                                customEdit: customStore
+                                    ? (providerId) => {
+                                          providersStore?.addClose();
+                                          customStore.customProviderEditOpen(providerId);
+                                      }
+                                    : undefined,
                             },
                         ),
                         ...(manualNote ? { manualNote } : {}),
@@ -678,6 +651,12 @@ export function AppCloudOnboarding(props: {
         }
     })();
     const exit = props.onSetupExit ?? props.onServersShow;
+    const navigate = (action: () => boolean) => ({
+        disabled: pending,
+        onSelect: () => {
+            if (action()) exit?.();
+        },
+    });
     return (
         <>
             <CloudOnboardingScreen
@@ -703,50 +682,20 @@ export function AppCloudOnboarding(props: {
                 ]}
                 {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                 {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
-                {...(!finishing && flow.previous !== undefined
-                    ? {
-                          back: {
-                              disabled: flow.pending !== undefined,
-                              onSelect: store.gateBack,
-                          },
-                      }
-                    : // Back from the first step leaves setup, as Save and exit
-                      // does, rather than for the account's servers, whose own
-                      // Back led straight back here.
-                      !finishing && exit
-                      ? {
-                            back: {
-                                disabled: flow.pending !== undefined,
-                                onSelect: exit,
-                            },
-                        }
-                      : {})}
                 {...screen}
                 {...(finishing
                     ? {
-                          action: {
-                              label: flow.error ? "Try again" : "Continue",
-                              busy: !flow.error,
-                              onSelect: () => store.gateContinue(gate.id),
-                          },
+                          action: { ...proceed, busy: true },
                           skip: undefined,
-                          completionStatus: flow.error ?? "Opening your conversation…",
-                          ...(flow.canFinishWithoutChat
-                              ? {
-                                    completionExit: {
-                                        label: "Continue without chat",
-                                        onSelect: store.onboardingFinishWithoutChat,
-                                    },
-                                }
-                              : {}),
+                          alternative: undefined,
+                          completionStatus: "Finishing setup…",
                       }
-                    : {})}
-                // The server keeps every step done or skipped, and is closed
-                // until setup finishes: Save and exit is on every step, the
-                // last one's wait included, so setup never holds the window.
-                // Leaving goes to the server last opened that is ready, and
-                // coming back resumes at the step left.
-                {...(exit ? { exit: { onSelect: exit } } : {})}
+                    : {
+                          ...(flow.previous || exit || !flow.blocked
+                              ? { back: navigate(store.gateBack) }
+                              : {}),
+                          ...(exit || !flow.blocked ? { exit: navigate(store.gateExit) } : {}),
+                      })}
             />
             {tools
                 ? cloudOnboardingToolsDialog({

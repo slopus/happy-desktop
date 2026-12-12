@@ -138,7 +138,7 @@ export interface DesktopCloudConnectServers {
         created?: { readonly picture?: HappyAgentAvatarImage },
     ): Promise<Done>;
     /** `open`: shows the server, which is in this app and connected. */
-    open(connectionId: string): void;
+    open(connectionId: string, joined?: boolean): void;
     /** A kept server whose own sign-in ended: shown as itself, with its "Sign in again". */
     signInShow?(connectionId: string): void;
 }
@@ -648,9 +648,11 @@ export function desktopCloudConnectStoreCreate(input: {
             case "enter":
             case "keep":
                 return ticketed(effect.ticket, LIMIT_MS[effect.type], () => serverLand(effect));
-            case "open":
+            case "open": {
+                const joined = fresh.has(effect.server) || made?.server === effect.server;
                 joinedReport(effect.server);
-                return input.servers.open(happyCloudConnectionId(effect.server));
+                return input.servers.open(happyCloudConnectionId(effect.server), joined);
+            }
             case "signOut": {
                 made = undefined;
                 known.clear();

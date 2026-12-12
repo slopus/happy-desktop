@@ -1,0 +1,40 @@
+# Happy Cloud onboarding on Desktop
+
+Desktop follows `happy/docs/onboarding-flow.md`. The [traces](onboarding-flow/vectors.json)
+are a byte-for-byte copy of `happy/docs/onboarding-flow/vectors.json` at
+`f8e2e142322b89c9330217103d634e7f0bcccd07`. To update them from a sibling
+`happy` checkout, copy the file, record its revision here and replay the suite.
+
+```sh
+cp ../happy/docs/onboarding-flow/vectors.json docs/onboarding-flow/
+git -C ../happy rev-parse HEAD
+pnpm --dir packages/happy-desktop-state test happyAgentOnboarding
+```
+
+`happyAgentOnboardingFlow.ts` owns the transitions. `happyAgentOnboardingStore.ts`
+drives one instance per signed-in connection. It serializes gate reads and skips,
+keeps the last answer offline and answers each Complete ticket within ten seconds.
+Only a matching Finishing ticket can route to the Chief. `firstCompletion` is for
+analytics. A refusal or timeout returns home and triggers a fresh read.
+
+- **Away** leaves the workspace available. Selecting a connection sends Opened
+  and Shown(home). Creation, fresh joins and invite entry signal a join. Desktop
+  saves profiles inside the walk, so only the replay uses Opened(profiled).
+- **Walking** replaces the workspace with `SetupCover`. Desktop has no separate
+  walk route to restore. Its selected workspace stays home in the reducer even
+  under the cover. Switching away sends Shown(other). A background connection
+  can report that a step is ready without presenting it.
+- **Finishing** holds the last step. A join without steps holds the setup cover
+  while awaiting Complete. The initial cover settles with the first answer or
+  after three seconds offline.
+- **Landing** waits for selection and opens the addressed conversation under the
+  cover. Landed releases it. A failed handoff returns to the workspace.
+- **Leaving** sends a blocked reader to the most recently used ready connection,
+  another ready one or the start screen. Reopening clears the old pin. Exiting
+  an optional walk defers it on this connection until a blocker appears.
+
+Desktop keeps its computer step, moving it ahead of AI when the shell can find
+local sign-ins. The existing parser filters retired avatar and both payment IDs
+while payment collection is disabled. The inference gate decides access via
+`canComplete`. Live permissions select private or team storage and the team-only
+Bedrock and Custom rows.

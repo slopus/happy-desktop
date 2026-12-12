@@ -581,10 +581,12 @@ export function happyAgentCloudProvidersStoreCreate(
         );
     };
 
-    const capabilitiesRead = (): void => {
+    let permissionsRequest = 0;
+    const permissionsRead = (): void => {
+        const ticket = ++permissionsRequest;
         void deps.api.permissionsRead().then(
             (granted) => {
-                if (disposed) return;
+                if (disposed || ticket !== permissionsRequest) return;
                 store.setState(
                     {
                         privateAllowed: granted.has("providers.own"),
@@ -598,6 +600,9 @@ export function happyAgentCloudProvidersStoreCreate(
             },
             () => undefined,
         );
+    };
+    const capabilitiesRead = (): void => {
+        permissionsRead();
         void deps.api.signInsRead().then(
             (signIns) => {
                 if (disposed) return;
@@ -707,6 +712,10 @@ export function happyAgentCloudProvidersStoreCreate(
         const to = scopeOf(asked, flow);
         const destination = destinationOf(add.destination, flow, to);
         if (flow === add.flow && to === add.to && destination === add.destination) return;
+        if (add.to !== to || flow !== add.flow) {
+            signInAbandon();
+            add = addFresh(add);
+        }
         addSet({ ...add, flow, to, destination });
     };
 
@@ -719,7 +728,7 @@ export function happyAgentCloudProvidersStoreCreate(
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated"],
+                events: ["config.updated", "member.updated", "member.removed"],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -727,6 +736,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 if (input.kind === "update" && input.update.kind === "connected") continue;
                 // The first read was sent after this subscription was installed.
                 if (greeting && input.kind !== "update") continue;
+                if (input.kind !== "update" || input.update.kind === "event") permissionsRead();
                 listRead();
             }
         })().catch(() => undefined);

@@ -2465,7 +2465,7 @@ if (mediaPreviewBridge) {
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
         // How long the window may take to hear that a server's sign-in ended.
         const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
-        const cloudServerOpen = (connectionId: string): void => {
+        const cloudServerOpen = (connectionId: string, joined?: boolean): void => {
             const entry = happyAgents
                 .get()
                 .happyAgents.find((candidate) => candidate.remoteId === connectionId);
@@ -2476,7 +2476,7 @@ if (mediaPreviewBridge) {
                 desktopBootSkip();
                 welcome.welcomeAcknowledge();
             }
-            happyAgents.happyAgentActivate(entry.id);
+            happyAgents.happyAgentActivate(entry.id, joined);
         };
         /**
          * Opens a Happy Cloud server in this app, by its connection ID, as the
@@ -2522,6 +2522,7 @@ if (mediaPreviewBridge) {
                 return (
                     entry.access === undefined &&
                     entry.signIn === undefined &&
+                    !entry.setup?.onboarding.get().flow?.offered &&
                     !(entry.setup && happyAgentOnboardingCovers(entry.setup.onboarding.get()))
                 );
             };

@@ -285,23 +285,6 @@ const screens: readonly Screen[] = [
         },
     },
     {
-        id: "opening-conversation-failed",
-        label: "Phone · couldn’t open conversation",
-        props: {
-            currentStep: "mobileApp",
-            serverLabel: "Acme",
-            action: { label: "Try again", onSelect: noop },
-            completionStatus: "Happy couldn’t open your conversation.",
-            completionExit: { label: "Continue without chat", onSelect: noop },
-            view: {
-                kind: "mobileApp",
-                appStoreUrl: APP_STORE,
-                playStoreUrl: PLAY_STORE,
-                registered: true,
-            },
-        },
-    },
-    {
         id: "payment-method",
         label: "Payment method",
         props: {

@@ -312,8 +312,7 @@ export interface HappyAgentOnboardingLanding {
 /** What `POST /v0/onboarding/complete` answered. */
 export interface HappyAgentOnboardingCompletion {
     /**
-     * This call finished the reader's onboarding: the only one that opens its
-     * landing. `undefined` from a server that predates the field.
+     * For completion analytics only. `undefined` from a server that predates the field.
      */
     readonly first: boolean | undefined;
     readonly landing?: HappyAgentOnboardingLanding;
@@ -395,8 +394,9 @@ export interface HappyAgentOnboardingFlow {
     readonly previous?: string;
     /** A required step is still open, so the server refuses work until it is done. */
     readonly blocked: boolean;
-    /** How many steps still ask something of the reader. */
-    readonly remaining: number;
+    readonly screen: import("./happyAgentOnboardingFlow.js").OnboardingFlow["screen"]["kind"];
+    /** A detached server has a step to present when selected. */
+    readonly offered: boolean;
     readonly stance?: HappyAgentOnboardingGateStance;
     /** The owners' names, for a reader waiting on one of them. */
     readonly owners: readonly string[];
@@ -405,68 +405,8 @@ export interface HappyAgentOnboardingFlow {
      * with that step.
      */
     readonly creator?: true;
-    /** Whether Continue may leave the current gate: it is done, or it is optional. */
-    readonly continuable: boolean;
     /** The gate whose skip, rename or continue the server has not answered yet. */
     readonly pending?: string;
-    /** The final gate stays visible while the server's destination opens. */
-    readonly finishing?: true;
-    /** Completion is durable; a failed conversation handoff can be skipped. */
-    readonly canFinishWithoutChat?: true;
     /** Why the last action on the current gate was refused. */
     readonly error?: string;
-}
-
-/**
- * Where the flow stands. The gate on screen stays there after it turns done,
- * until the reader continues, so a step that finishes in the background still
- * says so before it goes.
- */
-export function happyAgentOnboardingFlowDerive(input: {
-    readonly gates: readonly HappyAgentOnboardingGate[];
-    /** The server's `finished`; absent from one that predates it, where the gates decide. */
-    readonly finished?: boolean;
-    readonly owners?: readonly string[];
-    readonly pinned: string | undefined;
-    readonly passed: ReadonlySet<string>;
-    readonly pending?: string;
-    readonly error?: { readonly gate: string; readonly message: string };
-}): HappyAgentOnboardingFlow {
-    const { gates } = input;
-    const pinned = gates.find((gate) => gate.id === input.pinned);
-    const blocker = gates.find((gate) => gate.blocking);
-    // A server that says nothing is left shows nothing new unless a gate
-    // still blocks; the gate on screen stays until the reader leaves it.
-    const current =
-        pinned ??
-        (input.finished === true
-            ? blocker
-            : (gates.find(
-                  (gate) => happyAgentOnboardingGateShown(gate) && !input.passed.has(gate.id),
-              ) ??
-              // A gate that blocks is shown whether or not it was passed: the server
-              // decides, and passing it here was only this client's guess.
-              blocker));
-    // The gate on screen is always a step, even one the server stopped offering under it.
-    const sequence = gates
-        .filter((gate) => happyAgentOnboardingGateStop(gate) || gate.id === current?.id)
-        .map((gate) => gate.id);
-    const previous = current ? sequence[sequence.indexOf(current.id) - 1] : undefined;
-    return {
-        gates,
-        sequence,
-        owners: input.owners ?? [],
-        blocked: blocker !== undefined,
-        remaining: gates.filter(happyAgentOnboardingGateShown).length,
-        ...(current
-            ? {
-                  current,
-                  stance: happyAgentOnboardingGateStance(current),
-                  continuable: !current.blocking,
-              }
-            : { continuable: false }),
-        ...(previous === undefined ? {} : { previous }),
-        ...(input.pending === undefined ? {} : { pending: input.pending }),
-        ...(input.error && input.error.gate === current?.id ? { error: input.error.message } : {}),
-    };
 }
