@@ -347,6 +347,7 @@ import {
     type MediaWindowOpener,
     Button,
     CommandPalette,
+    localAgoTime,
     CommandPaletteResults,
     type CommandPaletteResultsRow,
     type CommandPaletteResultsSection,
@@ -5574,6 +5575,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? { action: props.update.action, version: props.update.version }
                 : undefined,
         workspace: active?.session?.workspace,
+        ...(active?.session?.clock ? { clock: active.session.clock } : {}),
         surfaceCatalog: surfaceCatalogStore,
         messaging,
         onMessagingChannelOpen: messagingChannelOpen,
@@ -6604,6 +6606,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
  * can do from there.
  */
 interface HappyAgentPaletteSubject {
+    /** The machine's clock, which tells how long ago each visited row was visited. */
+    clock?: HappyAgentClockStore;
     happyCloud: boolean;
     happyAgentId: string;
     projects: readonly HappyAgentProjectGroup[];
@@ -6840,6 +6844,12 @@ function paletteContext(
  * live snapshots on every render, so a session that finishes or a setting
  * changed from its own row moves under the reader without being asked to.
  */
+/** A window with no machine has no clock, and its rows say no time. */
+const PALETTE_CLOCK_NONE: Pick<HappyAgentClockStore, "get" | "subscribe"> = {
+    get: () => 0,
+    subscribe: () => () => {},
+};
+
 /** How many of the visited artifacts the palette reads titles for: as many as its Recent shows. */
 const PALETTE_RECENT_ARTIFACTS_READ = 50;
 
@@ -6896,6 +6906,15 @@ function HappyAgentCommandPalette(
         .slice(0, PALETTE_RECENT_ARTIFACTS_READ)
         .filter((artifactId) => !artifactTitles.has(artifactId));
     if (unreadArtifacts.length > 0) titlesStore.request(unreadArtifacts);
+    // The clock ticks every second while subscribed, but the times it feeds
+    // read in minutes, so only the minute is taken: the palette repaints when
+    // a label could change and not otherwise.
+    const clock = props.clock ?? PALETTE_CLOCK_NONE;
+    const now = useSyncExternalStore(
+        clock.subscribe,
+        () => Math.floor(clock.get() / 60_000) * 60_000,
+        () => Math.floor(clock.get() / 60_000) * 60_000,
+    );
     const results = commandPaletteResults({
         ...paletteContext(props, props.facts),
         artifactTitles,
@@ -6926,7 +6945,7 @@ function HappyAgentCommandPalette(
         (section): CommandPaletteResultsSection => ({
             caption: section.label,
             id: section.id,
-            rows: section.rows.map((row) => paletteResultsRow(row, props)),
+            rows: section.rows.map((row) => paletteResultsRow(row, props, now)),
         }),
     );
     // The list's own flat order, so the index the reader arrows through and the
@@ -7016,6 +7035,7 @@ function HappyAgentCommandPalette(
 function paletteResultsRow(
     row: CommandPaletteRow,
     actions: HappyAgentPaletteActions,
+    now: number,
 ): CommandPaletteResultsRow {
     if (row.kind === "setting")
         return {
@@ -7057,6 +7077,9 @@ function paletteResultsRow(
                             : { placeholderSeed: row.glyph.placeholderSeed }),
                     },
                 }),
+        ...(row.visitedAt === undefined || now === 0
+            ? {}
+            : { time: localAgoTime(row.visitedAt, now) }),
         ...(row.shortcut ? { shortcut: row.shortcut } : {}),
     };
 }

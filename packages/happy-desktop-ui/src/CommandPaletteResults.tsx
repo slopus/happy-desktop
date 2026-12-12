@@ -53,6 +53,11 @@ export type CommandPaletteCommandRow = {
     imageMark?: ImageMark;
     /** The product's own mark for this row's kind of news; it wins the lane. */
     emphasis?: CommandPaletteRowEmphasis;
+    /**
+     * A short time at the trailing edge, before the cap, as a messenger list
+     * tells it: "now", "5m", "Tue", "12/3".
+     */
+    time?: string;
     /** Trailing cap. The chord is announced on the row and drawn decoratively. */
     shortcut?: KeyboardShortcut;
 };
@@ -188,6 +193,14 @@ function commandRowContent(row: CommandPaletteCommandRow) {
                     </span>
                 ) : null}
             </span>
+            {row.time ? (
+                <span
+                    className="happy-command-palette-results__time"
+                    data-happy-desktop-ui="command-palette-results-time"
+                >
+                    {row.time}
+                </span>
+            ) : null}
             {row.shortcut ? (
                 <KeyCap
                     className="happy-command-palette-results__caps"

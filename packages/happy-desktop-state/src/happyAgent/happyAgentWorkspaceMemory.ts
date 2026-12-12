@@ -21,8 +21,12 @@ export interface HappyAgentFileTabMemory {
     readonly preview?: boolean;
 }
 
-/** One restorable tab destination in the reader's local most-recently-visited list. */
-export type HappyAgentRecentTabMemory =
+/**
+ * One restorable tab destination in the reader's local most-recently-visited list.
+ * `visitedAt` is when it was last visited, in epoch milliseconds; a visit recorded
+ * before it was kept has none.
+ */
+export type HappyAgentRecentTabMemory = { readonly visitedAt?: number } & (
     | {
           readonly type: "session";
           readonly groupId: HappyAgentGroupId;
@@ -39,7 +43,8 @@ export type HappyAgentRecentTabMemory =
     | {
           readonly type: "artifact";
           readonly artifactId: HappyAgentArtifactId;
-      };
+      }
+);
 
 /** One browser tab remembered for a group's panel, by where it was left. */
 export type HappyAgentPanelBrowserMemory = HappyAgentPanelBrowserMemoryBase &
@@ -243,6 +248,8 @@ const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document"
 /** Per-group budgets keep one busy workspace from erasing every other workspace's history. */
 const RECENT_SESSION_LIMIT_PER_GROUP = 200;
 const RECENT_FILE_LIMIT_PER_GROUP = 80;
+/** How stale the top visit's time may grow before visiting it again moves it. */
+const RECENT_VISIT_REFRESH_MS = 60_000;
 /** Artifacts have no group, so they share one budget. */
 const RECENT_ARTIFACT_LIMIT = 200;
 /** Surfaces remembered with their chat open, or widened; the oldest is forgotten first. */
@@ -294,6 +301,15 @@ function fileTabParse(value: unknown): HappyAgentFileTabMemory | undefined {
 }
 
 function recentTabParse(value: unknown): HappyAgentRecentTabMemory | undefined {
+    const tab = recentTabDestinationParse(value);
+    if (tab === undefined) return undefined;
+    const visitedAt = (value as Record<string, unknown>).visitedAt;
+    return typeof visitedAt === "number" && Number.isFinite(visitedAt)
+        ? { ...tab, visitedAt }
+        : tab;
+}
+
+function recentTabDestinationParse(value: unknown): HappyAgentRecentTabMemory | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const record = value as Record<string, unknown>;
     const { groupId, type } = record;
@@ -656,10 +672,20 @@ export function happyAgentWorkspaceMemoryStoreCreate(
         recentTabsRead: () => recentTabs,
         recentTabRemember(tab) {
             const key = recentTabKey(tab);
-            if (recentTabs[0] && recentTabSame(recentTabs[0], tab)) return;
+            const visitedAt = Date.now();
+            const latest = recentTabs[0];
+            // Coming back to the tab already on top only moves its time, and
+            // only once a minute: the address is re-applied far more often than
+            // anyone could read the difference.
+            if (
+                latest &&
+                recentTabSame(latest, tab) &&
+                visitedAt - (latest.visitedAt ?? 0) < RECENT_VISIT_REFRESH_MS
+            )
+                return;
             recentTabsPublish(
                 recentTabsBound([
-                    tab,
+                    { ...tab, visitedAt },
                     ...recentTabs.filter((entry) => recentTabKey(entry) !== key),
                 ]),
             );

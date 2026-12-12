@@ -150,6 +150,8 @@ export interface CommandPaletteCommandRow {
     readonly glyph: CommandPaletteGlyph;
     /** The chord that does the same thing outside the palette, shown as a cap. */
     readonly shortcut?: CommandShortcut;
+    /** When the reader last visited it, in epoch milliseconds, for a row of what they visited. */
+    readonly visitedAt?: number;
     readonly command: CommandPaletteCommand;
 }
 
@@ -1517,7 +1519,11 @@ function recentRows(context: CommandPaletteContext): CommandPaletteCommandRow[] 
             const offer = bySession.get(visit.sessionId);
             if (offer === undefined || placed.has(offer.key) || workHere(offer, context)) continue;
             placed.add(offer.key);
-            rows.push(offer.row);
+            rows.push(
+                visit.visitedAt === undefined
+                    ? offer.row
+                    : { ...offer.row, visitedAt: visit.visitedAt },
+            );
             continue;
         }
         if (visit.type !== "artifact") continue;
@@ -1534,6 +1540,7 @@ function recentRows(context: CommandPaletteContext): CommandPaletteCommandRow[] 
             title: title?.type === "ready" ? title.title : "Artifact",
             meta: title?.type === "ready" ? happyAgentArtifactTypeLabel(type) : "Artifact",
             glyph: { kind: "icon", name: artifactGlyph(type) },
+            ...(visit.visitedAt === undefined ? {} : { visitedAt: visit.visitedAt }),
             command: {
                 kind: "artifactOpen",
                 happyAgentId: context.happyAgentId,

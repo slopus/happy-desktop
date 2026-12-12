@@ -204,6 +204,17 @@
     direction: rtl;
 }
 
+/* When a visited row was last visited: small, muted, and never giving way,
+   with tabular digits so "5m" and "12m" end on one edge down the list. */
+.happy-command-palette-results__time {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    line-height: 20px;
+    white-space: nowrap;
+}
+
 .happy-command-palette-results__caps {
     flex: none;
 }
