@@ -5,8 +5,9 @@
  * in the column, so the numbers, the chips and the months share one axis.
  * The months stack only when each would be narrower than 180px.
  *
- * Shades are the link color mixed over nothing at 25/45/70/100%, so the same
- * five levels read in light and dark alike; level 0 is the selected surface.
+ * Shades are the link color mixed over nothing: 25/45/70/100% in light, and
+ * 35/60/82/100% in dark, where the low steps would otherwise sink into the
+ * surface together. Level 0 is the selected surface.
  * Layout is flexbox throughout; colors and type come only from theme roles.
  */
 
@@ -263,11 +264,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Another month's day in a week this one shares: its own shade, muted. */
-.happy-team-activity__day[data-outside] {
-    opacity: 0.4;
-}
-
 /* Still to come: an outline with its date, nothing in it yet. */
 .happy-team-activity__day[data-future] {
     background-color: transparent;
@@ -281,15 +277,24 @@
 }
 
 .happy-team-activity__day[data-level="1"] {
-    background-color: color-mix(in srgb, var(--text-link) 25%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 25%, transparent),
+        color-mix(in srgb, var(--text-link) 35%, transparent)
+    );
 }
 
 .happy-team-activity__day[data-level="2"] {
-    background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 45%, transparent),
+        color-mix(in srgb, var(--text-link) 60%, transparent)
+    );
 }
 
 .happy-team-activity__day[data-level="3"] {
-    background-color: color-mix(in srgb, var(--text-link) 70%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 70%, transparent),
+        color-mix(in srgb, var(--text-link) 82%, transparent)
+    );
 }
 
 .happy-team-activity__day[data-level="4"] {
@@ -325,15 +330,24 @@
 }
 
 .happy-team-activity__legend-swatch[data-level="1"] {
-    background-color: color-mix(in srgb, var(--text-link) 25%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 25%, transparent),
+        color-mix(in srgb, var(--text-link) 35%, transparent)
+    );
 }
 
 .happy-team-activity__legend-swatch[data-level="2"] {
-    background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 45%, transparent),
+        color-mix(in srgb, var(--text-link) 60%, transparent)
+    );
 }
 
 .happy-team-activity__legend-swatch[data-level="3"] {
-    background-color: color-mix(in srgb, var(--text-link) 70%, transparent);
+    background-color: light-dark(
+        color-mix(in srgb, var(--text-link) 70%, transparent),
+        color-mix(in srgb, var(--text-link) 82%, transparent)
+    );
 }
 
 .happy-team-activity__legend-swatch[data-level="4"] {

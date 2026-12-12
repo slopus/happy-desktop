@@ -80,8 +80,9 @@ const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "
  * them what is counted (messages or tokens) and which provider. Then
  * the two months: weeks as rows from Monday, each day a square with its date
  * and a shade for what it came to. A week that crosses into this month is
- * drawn once, as this month's first row, with last month's days in it muted;
- * this month's last row runs on into next month the same way. Today is
+ * drawn once, as this month's first row, its days of last month drawn like
+ * any other; this month's last row runs on into next month the same way, so
+ * each month is a full rectangle. Today is
  * ringed; the days still to come are only outlined. Hovering a day tells
  * its date and what it came to, split by provider when it went to more than
  * one; under the months, a key of the five shades says what each stands for.
@@ -325,7 +326,7 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
  * One month as a calendar: a row a week from Monday, a square a day. Its first
  * row starts on that week's Monday, and its last row ends on `last` or, absent,
  * on the Sunday after the month ends; a day of another month in either is
- * drawn muted, with its own shade.
+ * drawn like any other day, and only the month's total leaves it out.
  */
 function Month(props: {
     readonly first: string;
@@ -367,7 +368,7 @@ function Month(props: {
                     </span>
                 ))}
             </div>
-            {weeks.map((week) => (
+            {weeks.map((week, row) => (
                 <div className="happy-team-activity__week" key={week[0]}>
                     {week.map((date, column) => {
                         const future = date > props.today;
@@ -377,7 +378,6 @@ function Month(props: {
                                 className="happy-team-activity__day"
                                 data-future={future ? "" : undefined}
                                 data-level={future ? undefined : props.level(value)}
-                                data-outside={date.slice(0, 7) === month ? undefined : ""}
                                 data-today={date === props.today ? "" : undefined}
                                 key={date}
                             >
@@ -402,6 +402,8 @@ function Month(props: {
                                 key={date}
                                 label={tip.label}
                                 open={date === props.tooltipOpenDate}
+                                // Under the first row, so the month's name stays in view.
+                                placement={row === 0 ? "bottom" : "top"}
                                 {...(tip.detail === undefined ? {} : { detail: tip.detail })}
                             >
                                 {day}
@@ -499,13 +501,15 @@ interface Shades {
 const BUCKET_LEVELS: readonly (readonly number[])[] = [[4], [2, 4], [2, 3, 4], [1, 2, 3, 4]];
 
 /**
- * Buckets for the days shown, from how they spread: the quartiles of the days
- * that had anything, each snapped to the nearest round number (1, 2, 2.5 or 5
- * times a power of ten, whole for messages), so the key reads in round
- * numbers and the cells are shaded by exactly those. A bucket runs from its
- * lower bound up to, not including, the next. Bounds that snap together, or
- * that would leave a bucket no day falls in, are dropped, so a few distinct
- * amounts get fewer shades and the key never repeats a range.
+ * Buckets for the days shown, after every filter, as a ladder of round
+ * numbers (1, 2, 2.5 or 5 times a power of ten, whole for messages). The top
+ * bucket starts at the round number nearest the 90th percentile of the days
+ * that had anything; each edge below it is the largest round number at most
+ * half the one above, so the buckets roughly halve: 10 · 25 · 50 · 100. At
+ * most four buckets, and an edge that would leave a bucket no day falls in is
+ * dropped, so a few distinct amounts get fewer shades. A bucket runs from its
+ * lower edge up to, not including, the next; the cells are shaded by exactly
+ * these and the key says them.
  */
 function shadesOf(
     values: readonly number[],
@@ -516,10 +520,17 @@ function shadesOf(
     if (used.length === 0) return { level: () => 0, steps: [] };
     const least = used[0]!;
     const most = used.at(-1)!;
-    const at = (share: number) => used[Math.min(used.length - 1, Math.floor(share * used.length))]!;
-    const cuts = [
-        ...new Set([0.25, 0.5, 0.75].map((share) => roundNumber(at(share), whole))),
-    ].filter((cut) => cut > least && cut <= most);
+    const top = roundNearest(
+        used[Math.min(used.length - 1, Math.floor(0.9 * used.length))]!,
+        whole,
+    );
+    const ladder = [top];
+    while (ladder.length < 3) {
+        const below = roundAtMost(ladder[0]! / 2, whole);
+        if (below === undefined || below <= least) break;
+        ladder.unshift(below);
+    }
+    const cuts = ladder.filter((cut) => cut > least && cut <= most);
     const levels = BUCKET_LEVELS[cuts.length]!;
     const bucketOf = (value: number) => cuts.filter((cut) => value >= cut).length;
     const label = (index: number): string => {
@@ -543,15 +554,27 @@ function shadesOf(
     };
 }
 
-/** The 1, 2, 2.5 or 5 times a power of ten nearest `value`, on a log scale; whole when asked. */
-function roundNumber(value: number, whole: boolean): number {
+/** The round numbers around `value`: 1, 2, 2.5 and 5 times its power of ten and the ones beside. */
+function roundNumbers(value: number, whole: boolean): number[] {
     const power = 10 ** Math.floor(Math.log10(value));
-    const candidates = [1, 2, 2.5, 5, 10]
-        .map((step) => step * power)
-        .filter((candidate) => !whole || Number.isInteger(candidate));
-    return candidates.reduce((best, candidate) =>
+    return [power / 10, power, power * 10]
+        .flatMap((scale) => [1, 2, 2.5, 5].map((step) => step * scale))
+        .filter((candidate) => !whole || (Number.isInteger(candidate) && candidate >= 1));
+}
+
+/** The round number nearest `value` on a log scale. */
+function roundNearest(value: number, whole: boolean): number {
+    return roundNumbers(value, whole).reduce((best, candidate) =>
         Math.abs(Math.log(candidate / value)) < Math.abs(Math.log(best / value)) ? candidate : best,
     );
+}
+
+/** The largest round number no more than `value`; none below the smallest there is. */
+function roundAtMost(value: number, whole: boolean): number | undefined {
+    if (whole && value < 1) return undefined;
+    return roundNumbers(value, whole)
+        .filter((candidate) => candidate <= value)
+        .at(-1);
 }
 
 /** "Today", "Yesterday", or the day, for the local day someone last sent a message. */
