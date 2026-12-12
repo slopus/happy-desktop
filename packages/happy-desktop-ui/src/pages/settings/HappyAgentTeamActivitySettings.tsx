@@ -1,31 +1,19 @@
 import { useState, type ReactNode } from "react";
+import {
+    HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR,
+    type HappyAgentMemberActivity,
+    type HappyAgentMemberActivityDay,
+} from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { EmptyState } from "../../EmptyState";
 
-/** What one day, or one provider's part of it, came to. */
-export interface HappyAgentTeamActivityCounts {
-    readonly messages: number;
-    readonly tokens: number;
-}
-
-/** One local day a person was active, in all and per provider. */
-export interface HappyAgentTeamActivityDay extends HappyAgentTeamActivityCounts {
-    /** The local day, `YYYY-MM-DD`. */
-    readonly date: string;
-    /** The day split by the provider it went to, keyed by `HappyAgentTeamActivityVendor.id`. */
-    readonly byVendor: ReadonlyMap<string, HappyAgentTeamActivityCounts>;
-}
-
-/** One person and the days they were active. */
-export interface HappyAgentTeamActivityMember {
-    readonly id: string;
+/** One person's activity as the server read it, with who they are. */
+export interface HappyAgentTeamActivityMember extends HappyAgentMemberActivity {
     readonly name: string;
     readonly imageUrl?: string;
-    /** Only the days they sent anything, oldest first; a day not listed had nothing. */
-    readonly daily: readonly HappyAgentTeamActivityDay[];
 }
 
-/** A provider the days can be split by, as its filter names it. */
+/** A provider the activity can be split by, as its filter names it. */
 export interface HappyAgentTeamActivityVendor {
     readonly id: string;
     readonly name: string;
@@ -42,7 +30,10 @@ export interface HappyAgentTeamActivitySettingsProps {
     readonly scope: "team" | "self";
     /** Everyone shown, in the order their filters read. */
     readonly members: readonly HappyAgentTeamActivityMember[];
-    /** Every provider known by name; only those the days actually name get a filter. */
+    /**
+     * Providers by name, in the order their filters read. Only the providers
+     * someone's totals name get a filter; one not listed here is named by its ID.
+     */
     readonly vendors: readonly HappyAgentTeamActivityVendor[];
     /** The local day it is, `YYYY-MM-DD`; its month is the last one shown. */
     readonly today: string;
@@ -81,8 +72,9 @@ const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "
  * Settings › Usage: what the team did with agents, day by day, laid out as a
  * calendar of last month and this one, side by side and centred.
  *
- * Four numbers for today and this week, then the filters: the people, and
- * under them what is counted (messages or tokens) and which provider. Then
+ * Four numbers for today and this week, then the filters: the people, in
+ * one line that scrolls sideways when it is wider than the months, and under
+ * them what is counted (messages or tokens) and which provider. Then
  * the two months: weeks as rows from Monday, each day a square with its date
  * and a shade for what it came to. A week that crosses into this month is
  * drawn once, as this month's first row, with last month's days in it muted;
@@ -100,7 +92,7 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     );
     const [vendorId, setVendorId] = useState(props.defaultVendorId);
     const members = props.members;
-    if (!members.some((member) => member.daily.some((day) => day.messages > 0)))
+    if (!members.some((member) => member.daily.some((day) => day.messages > 0 || day.tokens > 0)))
         return (
             <EmptyState
                 animation={props.loading ? "snail" : undefined}
@@ -113,16 +105,29 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                 title={props.loading ? "Loading activity…" : "No activity yet"}
             />
         );
+    // What was spent on an unknown provider counts under All and has no filter.
     const used = new Set(
-        members.flatMap((member) => member.daily.flatMap((day) => [...day.byVendor.keys()])),
+        members.flatMap((member) =>
+            [...member.totals.byVendor.keys()].filter(
+                (id) => id !== HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR,
+            ),
+        ),
     );
-    const vendors = props.vendors.filter((vendor) => used.has(vendor.id));
+    const vendors = [
+        ...props.vendors.filter((vendor) => used.has(vendor.id)),
+        ...[...used]
+            .filter((id) => !props.vendors.some((vendor) => vendor.id === id))
+            .sort()
+            .map((id) => ({ id, name: id })),
+    ];
     const vendor = vendors.find((entry) => entry.id === vendorId)?.id;
-    const valueOf = (day: HappyAgentTeamActivityDay): number =>
+    const valueOf = (day: HappyAgentMemberActivityDay): number =>
         vendor === undefined ? day[metric] : (day.byVendor.get(vendor)?.[metric] ?? 0);
     const today = props.today;
     const selected =
-        props.scope === "self" ? members[0] : members.find((member) => member.id === selectedId);
+        props.scope === "self"
+            ? members[0]
+            : members.find((member) => member.userId === selectedId);
     const values = valuesOf(selected ? [selected] : members, valueOf);
     const value = (date: string) => values.get(date) ?? 0;
     const format = (amount: number) =>
@@ -145,7 +150,19 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
             value: `${NUMBER.format(monthSoFar.filter((date) => value(date) > 0).length)} of ${NUMBER.format(monthSoFar.length)}`,
         },
         selected
-            ? { label: "Last active", value: lastActiveText(selected, valueOf, today) }
+            ? {
+                  label: "Last active",
+                  value: lastActiveText(
+                      vendor === undefined
+                          ? selected.lastActiveAt === null
+                              ? undefined
+                              : localDate(selected.lastActiveAt)
+                          : selected.daily
+                                .filter((day) => (day.byVendor.get(vendor)?.messages ?? 0) > 0)
+                                .at(-1)?.date,
+                      today,
+                  ),
+              }
             : {
                   label: "Active this week",
                   value: `${NUMBER.format(
@@ -171,33 +188,36 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
             </dl>
             <div className="happy-team-activity__filters">
                 {props.scope === "team" ? (
-                    <div
-                        aria-label="Show activity for"
-                        className="happy-team-activity__chips"
-                        role="group"
-                    >
-                        <Chip
-                            label="Everyone"
-                            onSelect={() => setSelectedId(undefined)}
-                            selected={selected === undefined}
+                    <div className="happy-team-activity__people">
+                        <div
+                            aria-label="Show activity for"
+                            className="happy-team-activity__chips"
+                            data-row="people"
+                            role="group"
                         >
-                            <Avatar icon="users" initials="" size="xs" />
-                        </Chip>
-                        {members.map((member) => (
                             <Chip
-                                key={member.id}
-                                label={member.name}
-                                onSelect={() => setSelectedId(member.id)}
-                                selected={member.id === selected?.id}
+                                label="Everyone"
+                                onSelect={() => setSelectedId(undefined)}
+                                selected={selected === undefined}
                             >
-                                <Avatar
-                                    initials={member.name.slice(0, 1).toUpperCase()}
-                                    placeholderSeed={member.id}
-                                    size="xs"
-                                    {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
-                                />
+                                <Avatar icon="users" initials="" size="xs" />
                             </Chip>
-                        ))}
+                            {members.map((member) => (
+                                <Chip
+                                    key={member.userId}
+                                    label={member.name}
+                                    onSelect={() => setSelectedId(member.userId)}
+                                    selected={member.userId === selected?.userId}
+                                >
+                                    <Avatar
+                                        initials={member.name.slice(0, 1).toUpperCase()}
+                                        placeholderSeed={member.userId}
+                                        size="xs"
+                                        {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
+                                    />
+                                </Chip>
+                            ))}
+                        </div>
                     </div>
                 ) : null}
                 <div className="happy-team-activity__chip-groups">
@@ -349,7 +369,7 @@ function Chip(props: {
 /** Each day's value, summed over the people shown. */
 function valuesOf(
     members: readonly HappyAgentTeamActivityMember[],
-    valueOf: (day: HappyAgentTeamActivityDay) => number,
+    valueOf: (day: HappyAgentMemberActivityDay) => number,
 ): ReadonlyMap<string, number> {
     const values = new Map<string, number>();
     for (const member of members)
@@ -376,16 +396,19 @@ function levelsOf(values: readonly number[]): (value: number) => number {
     };
 }
 
-function lastActiveText(
-    member: HappyAgentTeamActivityMember,
-    valueOf: (day: HappyAgentTeamActivityDay) => number,
-    today: string,
-): string {
-    const last = member.daily.filter((day) => valueOf(day) > 0).at(-1)?.date;
+/** "Today", "Yesterday", or the day, for the local day someone last sent a message. */
+function lastActiveText(last: string | undefined, today: string): string {
     if (last === undefined) return "Not yet";
     if (last === today) return "Today";
     if (last === dateAdd(today, -1)) return "Yesterday";
     return SHORT_DAY_TEXT.format(dayOf(last));
+}
+
+/** The local day a moment falls on, `YYYY-MM-DD`. */
+function localDate(ms: number): string {
+    const date = new Date(ms);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 /** Every day from `from` to `to`, both included. */

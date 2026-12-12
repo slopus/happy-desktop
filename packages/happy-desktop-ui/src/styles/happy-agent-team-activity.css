@@ -80,6 +80,66 @@
     gap: 8px;
 }
 
+/*
+ * The people stay on one line as wide as the months and scroll sideways past
+ * that. The scrollport is full-bleed; the row inside carries the room for the
+ * chips' focus rings, and centres itself while it fits. Past either end the
+ * chips fade out over 24px: the fades follow the scroll position, so the
+ * start fades only once scrolled and the end only while more is left.
+ */
+@property --happy-team-activity-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --happy-team-activity-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@keyframes happy-team-activity-people-fade {
+    0% {
+        --happy-team-activity-fade-start: 0px;
+        --happy-team-activity-fade-end: 24px;
+    }
+
+    10%,
+    90% {
+        --happy-team-activity-fade-start: 24px;
+        --happy-team-activity-fade-end: 24px;
+    }
+
+    100% {
+        --happy-team-activity-fade-start: 24px;
+        --happy-team-activity-fade-end: 0px;
+    }
+}
+
+.happy-team-activity__people {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        var(--text) var(--happy-team-activity-fade-start),
+        var(--text) calc(100% - var(--happy-team-activity-fade-end)),
+        transparent
+    );
+    animation: happy-team-activity-people-fade linear both;
+    animation-timeline: scroll(self inline);
+}
+
+.happy-team-activity__chips[data-row="people"] {
+    flex: none;
+    flex-wrap: nowrap;
+    margin-inline: auto;
+    padding: 4px;
+}
+
 /* A pill; with a face, the face sits 3px inside its 1px ring, 4px from every edge. */
 .happy-team-activity__chip {
     box-sizing: border-box;

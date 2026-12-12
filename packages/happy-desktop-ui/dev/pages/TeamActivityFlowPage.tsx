@@ -1,8 +1,8 @@
+import { happyAgentMemberActivityRead } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import {
     HappyAgentSettingsShell,
     HappyAgentTeamActivitySettings,
-    type HappyAgentTeamActivityDay,
     type HappyAgentTeamActivityMember,
     type HappyAgentTeamActivityVendor,
 } from "../../src";
@@ -41,18 +41,34 @@ function dateAdd(date: string, days: number): string {
     return day.toISOString().slice(0, 10);
 }
 
-/** The providers the server names; the page offers only those the days use. */
+/** The providers the server names; the page offers only those someone's totals use. */
 const vendors: readonly HappyAgentTeamActivityVendor[] = [
     { id: "claude-code", name: "Claude Code" },
     { id: "codex", name: "Codex" },
     { id: "gemini", name: "Gemini" },
 ];
 
+/** What `GET /v0/usage/members` answers for its counts, as JSON. */
+interface WireCounts {
+    messages: number;
+    tokens: number;
+}
+
+interface WireDay extends WireCounts {
+    date: string;
+    byVendor: Record<string, WireCounts>;
+}
+
+/** Before November the history was backfilled, and which provider it went to is unknown. */
+const BACKFILLED_BEFORE = "2026-11-01";
+
 /**
- * A person's year: from `start` days ago to `end` days ago, active on a
- * weekday with chance `weekday` and on a weekend with `weekend`, sending up to
- * `peak` messages on a day. `claude` of each day goes to Claude Code and the
- * rest to Codex; a message spends between 8k and 60k tokens.
+ * A person's year as the server lists it: from `start` days ago to `end` days
+ * ago, active on a weekday with chance `weekday` and on a weekend with
+ * `weekend`, sending up to `peak` messages on a day. `claude` of each day
+ * goes to Claude Code and the rest to Codex; a message spends between 8k and
+ * 60k tokens. Now and then a weekend has tokens and no messages: an agent
+ * kept working on its own.
  */
 function daily(options: {
     readonly seed: number;
@@ -62,84 +78,127 @@ function daily(options: {
     readonly weekend: number;
     readonly peak: number;
     readonly claude: number;
-}): HappyAgentTeamActivityDay[] {
+}): WireDay[] {
     const next = random(options.seed);
-    const days: HappyAgentTeamActivityDay[] = [];
+    const days: WireDay[] = [];
     for (let back = options.start; back >= (options.end ?? 0); back -= 1) {
         const date = dateAdd(TODAY, -back);
         const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-        const chance = weekday === 0 || weekday === 6 ? options.weekend : options.weekday;
+        const weekend = weekday === 0 || weekday === 6;
+        const chance = weekend ? options.weekend : options.weekday;
         // Busier the closer to today: the team took to agents over the year.
         const ramp = 0.35 + 0.65 * (1 - back / 364);
-        if (next() >= chance * (0.6 + 0.4 * ramp)) continue;
+        if (next() >= chance * (0.6 + 0.4 * ramp)) {
+            if (weekend && next() < 0.25) {
+                const tokens = Math.round(20_000 + next() * 200_000);
+                const vendor = date < BACKFILLED_BEFORE ? "unknown" : "codex";
+                days.push({
+                    date,
+                    messages: 0,
+                    tokens,
+                    byVendor: { [vendor]: { messages: 0, tokens } },
+                });
+            }
+            continue;
+        }
         const messages = Math.max(1, Math.round(next() * options.peak * ramp));
         const claude = Math.round(messages * options.claude);
-        const split = [
-            ["claude-code", claude],
-            ["codex", messages - claude],
-        ] as const;
-        const byVendor = new Map(
-            split
-                .filter(([, count]) => count > 0)
-                .map(([id, count]) => [
-                    id,
-                    { messages: count, tokens: count * Math.round(8_000 + next() * 52_000) },
-                ]),
-        );
-        const tokens = [...byVendor.values()].reduce((sum, counts) => sum + counts.tokens, 0);
+        const split: [string, number][] =
+            date < BACKFILLED_BEFORE
+                ? [["unknown", messages]]
+                : [
+                      ["claude-code", claude],
+                      ["codex", messages - claude],
+                  ];
+        const byVendor: Record<string, WireCounts> = {};
+        for (const [id, count] of split)
+            if (count > 0)
+                byVendor[id] = {
+                    messages: count,
+                    tokens: count * Math.round(8_000 + next() * 52_000),
+                };
+        const tokens = Object.values(byVendor).reduce((sum, counts) => sum + counts.tokens, 0);
         days.push({ date, messages, tokens, byVendor });
     }
     return days;
 }
 
-function member(
-    id: string,
-    name: string,
-    days: readonly HappyAgentTeamActivityDay[],
-    imageUrl?: string,
-): HappyAgentTeamActivityMember {
-    return { id, name, ...(imageUrl ? { imageUrl } : {}), daily: days };
+/** One entry of the answer, its totals summed from its days as the server sums them. */
+function entry(userId: string, days: readonly WireDay[]) {
+    const byVendor: Record<string, WireCounts> = {};
+    for (const day of days)
+        for (const [id, counts] of Object.entries(day.byVendor)) {
+            const total = (byVendor[id] ??= { messages: 0, tokens: 0 });
+            total.messages += counts.messages;
+            total.tokens += counts.tokens;
+        }
+    const messages = days.reduce((sum, day) => sum + day.messages, 0);
+    const last = days.filter((day) => day.messages > 0).at(-1)?.date;
+    return {
+        userId,
+        daily: days,
+        totals: {
+            messages,
+            tokens: days.reduce((sum, day) => sum + day.tokens, 0),
+            chats: Math.round(messages / 7),
+            byVendor,
+        },
+        activeDays: days.filter((day) => day.messages > 0).length,
+        lastActiveAt: last === undefined ? null : new Date(`${last}T15:00:00`).getTime(),
+    };
 }
 
-const members: readonly HappyAgentTeamActivityMember[] = [
-    member(
-        "a-ana",
-        "Ana Lima",
-        daily({ seed: 7, start: 150, weekday: 0.7, weekend: 0.05, peak: 30, claude: 0.9 }),
-    ),
-    member(
-        "a-kirill",
-        "Kirill",
-        daily({ seed: 3, start: 364, weekday: 0.9, weekend: 0.5, peak: 60, claude: 0.6 }),
-    ),
-    member(
-        "a-mia",
-        "Mia Chen",
-        daily({ seed: 11, start: 38, weekday: 0.85, weekend: 0.2, peak: 24, claude: 0.5 }),
-    ),
-    member(
-        "a-priya",
-        "Priya Shah",
-        daily({ seed: 19, start: 300, weekday: 0.3, weekend: 0.1, peak: 16, claude: 1 }),
-    ),
-    member(
-        "a-steve",
-        "Steve Korshakov",
-        daily({ seed: 5, start: 364, weekday: 0.85, weekend: 0.35, peak: 50, claude: 0.3 }),
-        STEVE_PHOTO,
-    ),
-    member(
-        "a-tom",
-        "Tom Becker",
-        daily({ seed: 23, start: 240, end: 16, weekday: 0.6, weekend: 0, peak: 20, claude: 0 }),
-    ),
-];
+/** The answer of `GET /v0/usage/members?days=62`, read the way the app reads it. */
+function membersRead(answer: unknown): readonly HappyAgentTeamActivityMember[] {
+    const people: Readonly<Record<string, { name: string; imageUrl?: string }>> = {
+        "u-ana": { name: "Ana Lima" },
+        "u-kirill": { name: "Kirill" },
+        "u-mia": { name: "Mia Chen" },
+        "u-priya": { name: "Priya Shah" },
+        "u-steve": { name: "Steve Korshakov", imageUrl: STEVE_PHOTO },
+        "u-tom": { name: "Tom Becker" },
+    };
+    return (happyAgentMemberActivityRead(answer) ?? []).map((activity) => ({
+        ...activity,
+        ...people[activity.userId]!,
+    }));
+}
+
+const members = membersRead({
+    members: [
+        entry(
+            "u-ana",
+            daily({ seed: 7, start: 150, weekday: 0.7, weekend: 0.05, peak: 30, claude: 0.9 }),
+        ),
+        entry(
+            "u-kirill",
+            daily({ seed: 3, start: 364, weekday: 0.9, weekend: 0.5, peak: 60, claude: 0.6 }),
+        ),
+        entry(
+            "u-mia",
+            daily({ seed: 11, start: 38, weekday: 0.85, weekend: 0.2, peak: 24, claude: 0.5 }),
+        ),
+        entry(
+            "u-priya",
+            daily({ seed: 19, start: 300, weekday: 0.3, weekend: 0.1, peak: 16, claude: 1 }),
+        ),
+        entry(
+            "u-steve",
+            daily({ seed: 5, start: 364, weekday: 0.85, weekend: 0.35, peak: 50, claude: 0.3 }),
+        ),
+        entry(
+            "u-tom",
+            daily({ seed: 23, start: 240, end: 16, weekday: 0.6, weekend: 0, peak: 20, claude: 0 }),
+        ),
+    ],
+});
 
 /** Nobody has sent anything yet: a new server. */
-const quiet: readonly HappyAgentTeamActivityMember[] = members.map((entry) => ({
-    ...entry,
-    daily: [],
-}));
+const quiet = membersRead({
+    members: ["u-ana", "u-kirill", "u-mia", "u-priya", "u-steve", "u-tom"].map((userId) =>
+        entry(userId, []),
+    ),
+});
 
 function Screen(props: {
     readonly number: string;
@@ -189,7 +248,7 @@ export function TeamActivityFlowPage() {
             </Screen>
             <Screen detail="one person picked" number="02" screen="02-person">
                 <HappyAgentTeamActivitySettings
-                    defaultMemberId="a-steve"
+                    defaultMemberId="u-steve"
                     members={members}
                     scope="team"
                     today={TODAY}
@@ -228,7 +287,7 @@ export function TeamActivityFlowPage() {
                 screen="06-self"
             >
                 <HappyAgentTeamActivitySettings
-                    members={members.filter((entry) => entry.id === "a-mia")}
+                    members={members.filter((member) => member.userId === "u-mia")}
                     scope="self"
                     today={TODAY}
                     vendors={vendors}
