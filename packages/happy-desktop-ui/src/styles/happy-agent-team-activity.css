@@ -1,8 +1,8 @@
 /*
  * Settings › Usage as a calendar of the team's days: four numbers, the people
- * who filter it, then last month and this one side by side, each a row a week
- * from Monday and a square a day with its date. A month is at most 320px
- * wide, about 42px a day, and the two stack only below 180px each.
+ * who filter it, then last month above this one, each a row a week from
+ * Monday and a square a day with its date. A month is at most 320px wide,
+ * about 42px a day, at every window width.
  *
  * Shades are the link color mixed over nothing at 25/45/70/100%, so the same
  * five levels read in light and dark alike; level 0 is the selected surface.
@@ -107,16 +107,16 @@
 
 .happy-team-activity__months {
     display: flex;
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 24px;
 }
 
 .happy-team-activity__month {
     display: flex;
-    flex: 1 1 180px;
+    flex: none;
     flex-direction: column;
     gap: 4px;
-    min-width: 0;
+    width: 100%;
     max-width: 320px;
 }
 
