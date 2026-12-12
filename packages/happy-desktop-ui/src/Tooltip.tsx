@@ -17,6 +17,8 @@ export interface TooltipProps {
     readonly children: ReactNode;
     readonly className?: string;
     readonly "data-testid"?: string;
+    /** A second, quieter line under the label, for detail that qualifies it. */
+    readonly detail?: string;
     /** Bubble text. With none, the trigger renders bare and nothing wraps it. */
     readonly label?: string;
     /**
@@ -53,6 +55,7 @@ export function Tooltip(props: TooltipProps) {
         "children",
         "className",
         "data-testid",
+        "detail",
         "label",
         "open",
         "placement",
@@ -75,11 +78,19 @@ export function Tooltip(props: TooltipProps) {
                 className="happy-tooltip__bubble"
                 data-happy-desktop-ui="tooltip-bubble"
                 data-align={local.align === "center" ? undefined : local.align}
+                data-detail={local.detail === undefined ? undefined : ""}
                 data-placement={local.placement ?? "top"}
                 id={bubbleId}
                 role="tooltip"
             >
-                {local.label}
+                {local.detail === undefined ? (
+                    local.label
+                ) : (
+                    <>
+                        <span>{local.label}</span>
+                        <span className="happy-tooltip__detail">{local.detail}</span>
+                    </>
+                )}
                 {local.shortcut ? (
                     <KeyCap
                         className="happy-tooltip__shortcut"

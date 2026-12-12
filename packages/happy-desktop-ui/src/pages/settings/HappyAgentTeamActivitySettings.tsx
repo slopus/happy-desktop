@@ -6,6 +6,7 @@ import {
 } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
 import { EmptyState } from "../../EmptyState";
+import { Tooltip, type TooltipAlign } from "../../Tooltip";
 
 /** One person's activity as the server read it, with who they are. */
 export interface HappyAgentTeamActivityMember extends HappyAgentMemberActivity {
@@ -45,6 +46,8 @@ export interface HappyAgentTeamActivitySettingsProps {
     readonly defaultMetric?: HappyAgentTeamActivityMetric;
     /** The provider shown first; absent, all of them. */
     readonly defaultVendorId?: string;
+    /** Holds this day's tooltip open, so a fixture can show it without a pointer. */
+    readonly tooltipOpenDate?: string;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
@@ -79,7 +82,9 @@ const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "
  * and a shade for what it came to. A week that crosses into this month is
  * drawn once, as this month's first row, with last month's days in it muted;
  * this month's last row runs on into next month the same way. Today is
- * ringed; the days still to come are only outlined.
+ * ringed; the days still to come are only outlined. Hovering a day tells
+ * its date and what it came to, split by provider when it went to more than
+ * one; under the months, a key of the five shades says what each stands for.
  *
  * Nothing moves when a filter changes; only the numbers, the shades and the
  * picked chips do. The filters are this page's own state and are forgotten
@@ -128,8 +133,19 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
         props.scope === "self"
             ? members[0]
             : members.find((member) => member.userId === selectedId);
-    const values = valuesOf(selected ? [selected] : members, valueOf);
+    const shown = selected ? [selected] : members;
+    const values = valuesOf(shown, valueOf);
     const value = (date: string) => values.get(date) ?? 0;
+    // With every provider shown, each day's split between them, for its tooltip.
+    const splits = new Map<string, Map<string, number>>();
+    if (vendor === undefined)
+        for (const member of shown)
+            for (const day of member.daily)
+                for (const [id, counts] of day.byVendor) {
+                    const split = splits.get(day.date) ?? new Map<string, number>();
+                    split.set(id, (split.get(id) ?? 0) + counts[metric]);
+                    splits.set(day.date, split);
+                }
     const format = (amount: number) =>
         metric === "tokens" ? COMPACT.format(amount) : NUMBER.format(amount);
     const unit = (amount: number) =>
@@ -138,7 +154,32 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     const lastMonth = `${dateAdd(thisMonth, -1).slice(0, 8)}01`;
     const monday = dateAdd(today, -weekdayOf(today));
     const monthSoFar = daysBetween(thisMonth, today);
-    const level = levelsOf(daysBetween(mondayOf(lastMonth), today).map(value));
+    const shades = shadesOf(
+        daysBetween(mondayOf(lastMonth), today).map(value),
+        metric === "messages",
+        format,
+    );
+    const level = shades.level;
+    const tip = (date: string): DayTip => {
+        const amount = value(date);
+        const label = `${DAY_TEXT.format(dayOf(date))} · ${amount > 0 ? unit(amount) : "No activity"}`;
+        const parts = [
+            ...vendors.map((entry) => ({
+                name: entry.name,
+                amount: splits.get(date)?.get(entry.id) ?? 0,
+            })),
+            {
+                name: "Other",
+                amount: splits.get(date)?.get(HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR) ?? 0,
+            },
+        ].filter((part) => part.amount > 0);
+        return parts.length > 1
+            ? {
+                  label,
+                  detail: parts.map((part) => `${part.name} ${format(part.amount)}`).join(" · "),
+              }
+            : { label };
+    };
     const stats = [
         { label: "Today", value: format(value(today)) },
         {
@@ -259,12 +300,23 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     first={lastMonth}
                     last={dateAdd(mondayOf(thisMonth), -1)}
                     level={level}
+                    tip={tip}
                     today={today}
                     unit={unit}
                     value={value}
+                    {...(props.tooltipOpenDate ? { tooltipOpenDate: props.tooltipOpenDate } : {})}
                 />
-                <Month first={thisMonth} level={level} today={today} unit={unit} value={value} />
+                <Month
+                    first={thisMonth}
+                    level={level}
+                    tip={tip}
+                    today={today}
+                    unit={unit}
+                    value={value}
+                    {...(props.tooltipOpenDate ? { tooltipOpenDate: props.tooltipOpenDate } : {})}
+                />
             </div>
+            {shades.steps.length > 0 ? <Legend steps={shades.steps} /> : null}
         </div>
     );
 }
@@ -282,6 +334,8 @@ function Month(props: {
     readonly value: (date: string) => number;
     readonly level: (value: number) => number;
     readonly unit: (value: number) => string;
+    readonly tip: (date: string) => DayTip;
+    readonly tooltipOpenDate?: string;
 }) {
     const first = props.first;
     const month = first.slice(0, 7);
@@ -315,10 +369,10 @@ function Month(props: {
             </div>
             {weeks.map((week) => (
                 <div className="happy-team-activity__week" key={week[0]}>
-                    {week.map((date) => {
+                    {week.map((date, column) => {
                         const future = date > props.today;
                         const value = future ? 0 : props.value(date);
-                        return (
+                        const day = (
                             <span
                                 className="happy-team-activity__day"
                                 data-future={future ? "" : undefined}
@@ -326,21 +380,55 @@ function Month(props: {
                                 data-outside={date.slice(0, 7) === month ? undefined : ""}
                                 data-today={date === props.today ? "" : undefined}
                                 key={date}
-                                title={
-                                    future
-                                        ? DAY_TEXT.format(dayOf(date))
-                                        : `${DAY_TEXT.format(dayOf(date))}: ${props.unit(value)}`
-                                }
                             >
                                 <span className="happy-team-activity__date">
                                     {Number(date.slice(8))}
                                 </span>
                             </span>
                         );
+                        // A day still to come has nothing to tell, but sits in the
+                        // same kind of slot, so every column is the same width.
+                        if (future)
+                            return (
+                                <span className="happy-team-activity__tip" key={date}>
+                                    {day}
+                                </span>
+                            );
+                        const tip = props.tip(date);
+                        return (
+                            <Tooltip
+                                align={COLUMN_ALIGN[column]}
+                                className="happy-team-activity__tip"
+                                key={date}
+                                label={tip.label}
+                                open={date === props.tooltipOpenDate}
+                                {...(tip.detail === undefined ? {} : { detail: tip.detail })}
+                            >
+                                {day}
+                            </Tooltip>
+                        );
                     })}
                 </div>
             ))}
         </section>
+    );
+}
+
+/** The key under the months: each shade the days use, and the amounts it stands for. */
+function Legend(props: { readonly steps: readonly ShadeStep[] }) {
+    return (
+        <div
+            aria-hidden="true"
+            className="happy-team-activity__legend"
+            data-happy-desktop-ui="happy-agent-team-activity-legend"
+        >
+            {props.steps.map((step) => (
+                <span className="happy-team-activity__legend-step" key={step.level}>
+                    <span className="happy-team-activity__legend-swatch" data-level={step.level} />
+                    <span>{step.label}</span>
+                </span>
+            ))}
+        </div>
     );
 }
 
@@ -378,22 +466,92 @@ function valuesOf(
     return values;
 }
 
+/** What a day's tooltip says: its date and amount, then its provider split. */
+interface DayTip {
+    readonly label: string;
+    readonly detail?: string;
+}
+
+/** Where a day's tooltip starts, by weekday: the edge columns keep it over the month. */
+const COLUMN_ALIGN: readonly TooltipAlign[] = [
+    "start",
+    "start",
+    "center",
+    "center",
+    "center",
+    "end",
+    "end",
+];
+
+/** One shade in the key: which it is and the amounts it stands for. */
+interface ShadeStep {
+    readonly level: number;
+    readonly label: string;
+}
+
+/** How the days shown are shaded, and the key that says so; no steps with nothing shown. */
+interface Shades {
+    readonly level: (value: number) => number;
+    readonly steps: readonly ShadeStep[];
+}
+
+/** The shades used for one, two, three or four buckets of days that had anything. */
+const BUCKET_LEVELS: readonly (readonly number[])[] = [[4], [2, 4], [2, 3, 4], [1, 2, 3, 4]];
+
 /**
- * Five shades: none, then the quartiles of the days that had anything, so one
- * enormous day does not wash every other one out to the palest.
+ * Buckets for the days shown, from how they spread: the quartiles of the days
+ * that had anything, each snapped to the nearest round number (1, 2, 2.5 or 5
+ * times a power of ten, whole for messages), so the key reads in round
+ * numbers and the cells are shaded by exactly those. A bucket runs from its
+ * lower bound up to, not including, the next. Bounds that snap together, or
+ * that would leave a bucket no day falls in, are dropped, so a few distinct
+ * amounts get fewer shades and the key never repeats a range.
  */
-function levelsOf(values: readonly number[]): (value: number) => number {
+function shadesOf(
+    values: readonly number[],
+    whole: boolean,
+    format: (amount: number) => string,
+): Shades {
     const used = values.filter((value) => value > 0).sort((left, right) => left - right);
-    if (used.length === 0) return () => 0;
+    if (used.length === 0) return { level: () => 0, steps: [] };
+    const least = used[0]!;
+    const most = used.at(-1)!;
     const at = (share: number) => used[Math.min(used.length - 1, Math.floor(share * used.length))]!;
-    const cuts = [at(0.25), at(0.5), at(0.75)] as const;
-    return (value) => {
-        if (value <= 0) return 0;
-        if (value <= cuts[0]) return 1;
-        if (value <= cuts[1]) return 2;
-        if (value <= cuts[2]) return 3;
-        return 4;
+    const cuts = [
+        ...new Set([0.25, 0.5, 0.75].map((share) => roundNumber(at(share), whole))),
+    ].filter((cut) => cut > least && cut <= most);
+    const levels = BUCKET_LEVELS[cuts.length]!;
+    const bucketOf = (value: number) => cuts.filter((cut) => value >= cut).length;
+    const label = (index: number): string => {
+        const from = index === 0 ? undefined : cuts[index - 1]!;
+        const to = cuts[index];
+        if (to === undefined) {
+            if (from !== undefined) return `${format(from)}+`;
+            // One bucket: every day shown came to about the same.
+            return least === most ? format(least) : `${format(least)}–${format(most)}`;
+        }
+        if (!whole) return from === undefined ? `<${format(to)}` : `${format(from)}–${format(to)}`;
+        const low = from ?? 1;
+        return low === to - 1 ? format(low) : `${format(low)}–${format(to - 1)}`;
     };
+    return {
+        level: (value) => (value <= 0 ? 0 : levels[bucketOf(value)]!),
+        steps: [
+            { level: 0, label: "0" },
+            ...levels.map((level, index) => ({ level, label: label(index) })),
+        ],
+    };
+}
+
+/** The 1, 2, 2.5 or 5 times a power of ten nearest `value`, on a log scale; whole when asked. */
+function roundNumber(value: number, whole: boolean): number {
+    const power = 10 ** Math.floor(Math.log10(value));
+    const candidates = [1, 2, 2.5, 5, 10]
+        .map((step) => step * power)
+        .filter((candidate) => !whole || Number.isInteger(candidate));
+    return candidates.reduce((best, candidate) =>
+        Math.abs(Math.log(candidate / value)) < Math.abs(Math.log(best / value)) ? candidate : best,
+    );
 }
 
 /** "Today", "Yesterday", or the day, for the local day someone last sent a message. */
