@@ -204,7 +204,18 @@ function messageSchemaOf<
     ]);
     const messageBlockSchema = Type.Union([
         Type.Object({ type: Type.Literal("text"), text: Type.String() }),
-        Type.Object({ type: Type.Literal("image"), mimeType: Type.String(), data: Type.String() }),
+        Type.Object({
+            type: Type.Literal("image"),
+            mimeType: Type.String(),
+            data: Type.String(),
+            blob: Type.Optional(Type.Never()),
+        }),
+        Type.Object({
+            type: Type.Literal("image"),
+            mimeType: Type.Literal("image/png"),
+            blob: Type.String({ pattern: "^[0-9a-f]{64}$" }),
+            data: Type.Optional(Type.Never()),
+        }),
         fileBlockSchema,
         toolCallRequestBlockSchema,
         Type.Object({ type: Type.Literal("reasoning"), text: Type.String() }),

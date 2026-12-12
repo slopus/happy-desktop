@@ -9,6 +9,7 @@ import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsSto
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
 import { mediaLayoutProject, mediaScaleProject } from "./mediaLayoutProject.js";
+import { endpointUrl } from "@slopus/happy-agent-client";
 import type {
     Agent,
     AgentCompute,
@@ -488,6 +489,7 @@ function projectQuestionElement(question: Question): Extract<ChatElement, { kind
 
 export function projectElements(input: SessionProjectionInput): readonly ChatElement[] {
     const reader: TranscriptReader = {
+        endpoint: input.endpoint,
         mediaUrl: input.mediaUrl,
         agentId: input.agent.id,
         userProfiles: input.userProfiles,
@@ -1768,6 +1770,7 @@ interface MessageElements {
  * below.
  */
 interface TranscriptReader {
+    readonly endpoint: string;
     /** Stable for the connection's life, so it takes no part in the memory below. */
     readonly mediaUrl: SessionProjectionInput["mediaUrl"];
     readonly userProfiles?: ReadonlyMap<string, UserProfile>;
@@ -1793,6 +1796,7 @@ function projectMessage(
         cached.own === own &&
         cached.runId === runId &&
         cached.runStatus === runStatus &&
+        cached.reader.endpoint === reader.endpoint &&
         cached.reader.agentId === reader.agentId
     )
         return cached.elements;
@@ -1910,7 +1914,18 @@ function messageElementsProject(
                         (block): block is Extract<MessageBlock, { type: "image" }> =>
                             block.type === "image",
                     )
-                    .map((block) => ({ data: block.data, mediaType: block.mimeType })),
+                    .map((block) => {
+                        if ("data" in block) return { data: block.data, mediaType: block.mimeType };
+                        // As for tool media, the renderer proxy adds authentication
+                        // when a lazy image or the gallery requests the bytes.
+                        return {
+                            mediaType: block.mimeType,
+                            url: endpointUrl(
+                                reader.endpoint,
+                                `v0/agents/${encodeURIComponent(reader.agentId)}/messages/${encodeURIComponent(message.id)}/images/${block.blob}`,
+                            ),
+                        };
+                    }),
             },
         ];
     }

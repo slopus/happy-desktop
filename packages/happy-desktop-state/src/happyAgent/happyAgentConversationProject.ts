@@ -1,4 +1,8 @@
-import type { ChatElement, ToolPresentation } from "../happyAgentConnection/index.js";
+import type {
+    ChatElement,
+    ToolPresentation,
+    UserMessageImage,
+} from "../happyAgentConnection/index.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import {
     entryAgentOwned,
@@ -130,8 +134,8 @@ export interface HappyAgentConversationInput {
      * Images this window sent, by message identity. A message is shown from the
      * prediction made when it was submitted, and that prediction is text alone,
      * so what was attached to it is known only to the sender until the whole
-     * transcript is read again. These fill that gap and are ignored for any
-     * message that arrived carrying its own.
+     * transcript is read again. These fill that gap and supply the dimensions
+     * when the server echoes a reference without the bytes.
      */
     readonly sentImages?: ReadonlyMap<
         string,
@@ -560,7 +564,7 @@ function userInputPresentationProject(
 function userMessageAttachments(
     element: Extract<ChatElement, { kind: "user_message" }>,
     input: HappyAgentConversationInput,
-): readonly { readonly mediaType: string; readonly data: string }[] {
+): readonly UserMessageImage[] {
     return element.attachments ?? input.sentImages?.get(element.messageId) ?? [];
 }
 
@@ -700,13 +704,27 @@ function happyAgentConnectGroupProject(
                         author: profileAuthor(element.profile, element.identity),
                         attachments: [
                             ...userMessageAttachments(element, input).map(
-                                (attachment, index): ConversationAttachment => ({
-                                    kind: "inlineImage",
-                                    id: `${element.id}:image:${String(index)}`,
-                                    mediaType: attachment.mediaType,
-                                    data: attachment.data,
-                                    ...inlineImageSize(attachment.data),
-                                }),
+                                (attachment, index): ConversationAttachment => {
+                                    const id = `${element.id}:image:${String(index)}`;
+                                    if ("data" in attachment)
+                                        return {
+                                            kind: "inlineImage",
+                                            id,
+                                            ...attachment,
+                                            ...inlineImageSize(attachment.data),
+                                        };
+                                    const sent = input.sentImages?.get(element.messageId)?.[index];
+                                    return {
+                                        kind: "linked",
+                                        id,
+                                        attachmentKind: "image",
+                                        name: "image.png",
+                                        source: attachment.url,
+                                        openUrl: attachment.url,
+                                        mediaType: attachment.mediaType,
+                                        ...(sent && inlineImageSize(sent.data)),
+                                    };
+                                },
                             ),
                             // A Happy Cloud file shows as its card: name and size.
                             ...(element.files ?? []).map(

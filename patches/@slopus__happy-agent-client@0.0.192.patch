@@ -253,7 +253,7 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..53b9f262fd06651dd12c499a9f8467e06e758e64 100644
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..f8d693cc5ff7eae704589a781f37727e328958d7 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
 @@ -1225,6 +1225,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
@@ -272,6 +272,25 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..53b9f262fd06651dd12c499a9f8467e0
  }>, import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"artifact">;
      artifactId: import("@sinclair/typebox").TString;
+@@ -2276,7 +2285,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
+     type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"ui">, import("@sinclair/typebox").TLiteral<"action">, import("@sinclair/typebox").TLiteral<"quick_replies">]>;
+ }>, import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TUnknown>]>;
+ /** What is in a message, in order. */
+-export type MessageBlock = TextBlock | ImageBlock | FileBlock | ToolCallRequestBlock | ReasoningBlock | ToolCallBlock | ConfigurationBlock | CompactionBlock | Static<typeof legacyMessageBlockSchema>;
++export type MessageBlock = SendMessageBlock | { type: "image"; mimeType: "image/png"; blob: string };
++type SendMessageBlock = TextBlock | ImageBlock | FileBlock | ToolCallRequestBlock | ReasoningBlock | ToolCallBlock | ConfigurationBlock | CompactionBlock | Static<typeof legacyMessageBlockSchema>;
+ /** Plain text. */
+ export interface TextBlock {
+     type: "text";
+@@ -2519,7 +2529,7 @@ export interface SendMessageRequest {
+      * Optional rich blocks accompanying the text. Image bytes travel inline; a `file` block names
+      * an attachment uploaded beforehand, to a daemon reporting `capabilities.attachments`.
+      */
+-    content?: MessageBlock[];
++    content?: SendMessageBlock[];
+     /** Retired compatibility field, accepted and ignored by current daemons. */
+     quickReply?: unknown;
+     /** Defaults to `"queue"`. On an idle agent the two are identical. */
 diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
 index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
 --- a/dist/protocol/projects.d.ts

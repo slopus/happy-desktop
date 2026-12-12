@@ -177,6 +177,11 @@ export interface UserMessageFile {
     readonly size?: number;
 }
 
+/** Inline bytes or a picture served by the message's authenticated connection. */
+export type UserMessageImage =
+    | { readonly data: string; readonly mediaType: string }
+    | { readonly url: string; readonly mediaType: "image/png" };
+
 export interface UserMessageElement extends BaseChatElement {
     kind: "user_message";
     messageId: string;
@@ -188,7 +193,7 @@ export interface UserMessageElement extends BaseChatElement {
     profile?: UserProfile;
     delivery: "pending_steering" | "sent";
     text: string;
-    attachments?: readonly { data: string; mediaType: string }[];
+    attachments?: readonly UserMessageImage[];
     /** Files uploaded to Happy Cloud and named by this message, by attachment ID. */
     files?: readonly UserMessageFile[];
     source?: "notification";
