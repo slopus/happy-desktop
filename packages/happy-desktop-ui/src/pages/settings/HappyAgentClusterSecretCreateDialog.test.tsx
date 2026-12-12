@@ -83,7 +83,7 @@ it("submits a pasted private key unchanged after showing and hiding it", async (
                     initialDraft={{
                         ...draft,
                         name: "Bastion",
-                        shape: { type: "ssh_key", hosts: "bastion.acme.dev" },
+                        shape: { type: "ssh_key", hosts: "bastion.acme.dev", knownHosts: "" },
                     }}
                     onClose={noop}
                     onSubmit={(input) => {

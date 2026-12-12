@@ -313,7 +313,7 @@ const gitDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "te
 
 const sshDraft = filled(happyAgentClusterSecretDraftCreate("ssh_key", "me"), {
     name: "Bastion",
-    shape: { type: "ssh_key", hosts: "bastion.acme.dev, *.prod.acme.dev" },
+    shape: { type: "ssh_key", hosts: "bastion.acme.dev, *.prod.acme.dev", knownHosts: "" },
     value: {
         kind: "key",
         privateKey:

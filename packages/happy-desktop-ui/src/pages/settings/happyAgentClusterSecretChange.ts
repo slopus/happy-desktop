@@ -3,9 +3,10 @@ import {
     endpointHeaders,
     gitValueDraft,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
-    type HappyAgentClusterGitOperation,
     type HappyAgentClusterGitPublicChange,
     type HappyAgentClusterSecretDetails,
+    type HappyAgentClusterSecretShapeDraft,
+    type HappyAgentClusterSecretTargetDraft,
     type HappyAgentClusterSecretUse,
     type HappyAgentClusterSecretValueDraft,
 } from "./happyAgentClusterSecretDraft";
@@ -41,19 +42,6 @@ export interface HappyAgentClusterSecretProposal {
     readonly public: HappyAgentClusterSecretPublicDraft;
     readonly uses: readonly HappyAgentClusterSecretUse[];
 }
-
-/** The fields the edit form lets a person change while the value stays, as typed. */
-export type HappyAgentClusterSecretMetadataDraft =
-    | { readonly type: "endpoint"; readonly mcp: boolean }
-    | { readonly type: "ssh_key"; readonly knownHosts: string }
-    | {
-          readonly type: "git_credential";
-          readonly repos: string;
-          readonly operations: readonly HappyAgentClusterGitOperation[];
-          /** Only for an SSH key: pinned host keys, one `known_hosts` line each. */
-          readonly knownHosts: string;
-      }
-    | { readonly type: "environment"; readonly mcp: boolean };
 
 /** The stored public metadata of `secret`, as a draft. */
 export function happyAgentClusterSecretPublicOf(
@@ -159,67 +147,146 @@ export function happyAgentClusterSecretProposalOf(
     return { ...common, public: stored };
 }
 
-/** The form's editable fields, opened on `current`. */
-export function happyAgentClusterSecretMetadataDraftOf(
+/**
+ * The fields of the add form, opened on a stored secret's metadata, so a
+ * secret is changed in the same form it was added in. Target rows start at
+ * `firstId`.
+ */
+export function happyAgentClusterSecretShapeDraftOf(
     current: HappyAgentClusterSecretPublicDraft,
     uses: readonly HappyAgentClusterSecretUse[],
-): HappyAgentClusterSecretMetadataDraft {
+    firstId: number,
+): HappyAgentClusterSecretShapeDraft {
     switch (current.type) {
         case "endpoint":
-        case "environment":
-            return { type: current.type, mcp: uses.includes("mcp") };
+            return {
+                type: "endpoint",
+                targets: current.public.targets.map((target, index) => ({
+                    id: firstId + index,
+                    host: target.host,
+                    path: target.pathPrefixes?.[0] ?? "",
+                    kept: target,
+                })),
+                mcp: uses.includes("mcp"),
+            };
         case "ssh_key":
-            return { type: "ssh_key", knownHosts: (current.public.knownHosts ?? []).join("\n") };
+            return {
+                type: "ssh_key",
+                hosts: current.public.hosts.join(", "),
+                knownHosts: (current.public.knownHosts ?? []).join("\n"),
+                ...(current.public.ports ? { ports: current.public.ports } : {}),
+            };
         case "git_credential": {
-            const method = current.public.method;
+            const { method, port, expiresAt } = current.public;
             return {
                 type: "git_credential",
+                server: current.public.server,
+                ...(port === undefined ? {} : { port }),
+                ...(expiresAt === undefined ? {} : { expiresAt }),
+                method: method.kind,
+                username: method.kind === "ssh_key" ? "" : (method.username ?? ""),
                 repos: (current.public.repos ?? []).join(", "),
                 operations: current.public.operations,
                 knownHosts: method.kind === "ssh_key" ? (method.knownHosts ?? []).join("\n") : "",
             };
         }
+        case "environment":
+            return { type: "environment", mcp: uses.includes("mcp") };
     }
 }
 
-/** `base` with the form's fields laid over it. */
-export function happyAgentClusterSecretPublicWith(
+/**
+ * The metadata the form's fields and value leave, over `base`, the metadata
+ * the form opened on: what the form has no field for stays as `base` has it.
+ * An environment's variable names are in its value while one is typed.
+ */
+export function happyAgentClusterSecretPublicFrom(
+    shape: HappyAgentClusterSecretShapeDraft,
+    value: HappyAgentClusterSecretValueDraft | undefined,
     base: HappyAgentClusterSecretPublicDraft,
-    draft: HappyAgentClusterSecretMetadataDraft,
 ): HappyAgentClusterSecretPublicDraft {
-    if (base.type === "ssh_key" && draft.type === "ssh_key")
-        return {
-            type: "ssh_key",
-            public: { ...base.public, ...knownHostsField(linesOf(draft.knownHosts)) },
-        };
-    if (base.type === "git_credential" && draft.type === "git_credential") {
-        const { repos: _repos, ...rest } = base.public;
-        const repos = listOf(draft.repos);
-        const method = base.public.method;
-        return {
-            type: "git_credential",
-            public: {
-                ...rest,
-                ...(repos.length === 0 ? {} : { repos }),
-                operations: draft.operations,
-                method:
-                    method.kind === "ssh_key"
-                        ? { kind: "ssh_key", ...knownHostsField(linesOf(draft.knownHosts)) }
-                        : method,
-            },
-        };
+    switch (shape.type) {
+        case "endpoint":
+            return base.type === "endpoint"
+                ? {
+                      type: "endpoint",
+                      public: { ...base.public, targets: shape.targets.map(endpointTargetOf) },
+                  }
+                : base;
+        case "ssh_key": {
+            if (base.type !== "ssh_key") return base;
+            const { knownHosts: _knownHosts, ports: _ports, ...rest } = base.public;
+            return {
+                type: "ssh_key",
+                public: {
+                    ...rest,
+                    hosts: listOf(shape.hosts),
+                    ...(shape.ports?.length ? { ports: shape.ports } : {}),
+                    ...knownHostsField(linesOf(shape.knownHosts)),
+                },
+            };
+        }
+        case "git_credential": {
+            const repos = listOf(shape.repos);
+            const username = shape.username.trim();
+            return {
+                type: "git_credential",
+                public: {
+                    server: shape.server.trim(),
+                    ...(shape.port === undefined ? {} : { port: shape.port }),
+                    method:
+                        shape.method === "ssh_key"
+                            ? { kind: "ssh_key", ...knownHostsField(linesOf(shape.knownHosts)) }
+                            : shape.method === "password"
+                              ? { kind: "password", username }
+                              : username === ""
+                                ? { kind: "token" }
+                                : { kind: "token", username },
+                    ...(repos.length === 0 ? {} : { repos }),
+                    operations: shape.operations,
+                    ...(shape.expiresAt === undefined ? {} : { expiresAt: shape.expiresAt }),
+                },
+            };
+        }
+        case "environment":
+            return {
+                type: "environment",
+                public: {
+                    variables:
+                        value?.kind === "variables"
+                            ? value.variables.map((variable) => variable.name.trim())
+                            : base.type === "environment"
+                              ? base.public.variables
+                              : [],
+                },
+            };
     }
-    return base;
+}
+
+/** A target row as the cluster stores it: as it opened when its host and path are unchanged. */
+function endpointTargetOf(
+    row: HappyAgentClusterSecretTargetDraft,
+): EndpointPublic["targets"][number] {
+    const host = row.host.trim();
+    const path = row.path.trim();
+    const kept = row.kept;
+    if (kept && kept.host === host && (kept.pathPrefixes?.[0] ?? "") === path) return kept;
+    return {
+        host,
+        ...(kept?.ports ? { ports: kept.ports } : {}),
+        ...(kept?.methods ? { methods: kept.methods } : {}),
+        ...(path === "" ? {} : { pathPrefixes: [path] }),
+    };
 }
 
 /** The uses `base` takes with the form's MCP choice. */
-export function happyAgentClusterSecretUsesWith(
+export function happyAgentClusterSecretUsesFrom(
     base: readonly HappyAgentClusterSecretUse[],
-    draft: HappyAgentClusterSecretMetadataDraft,
+    shape: HappyAgentClusterSecretShapeDraft,
 ): readonly HappyAgentClusterSecretUse[] {
-    if (draft.type !== "endpoint" && draft.type !== "environment") return base;
+    if (shape.type !== "endpoint" && shape.type !== "environment") return base;
     const without = base.filter((use) => use !== "mcp");
-    return draft.mcp ? [...without, "mcp"] : without;
+    return shape.mcp ? [...without, "mcp"] : without;
 }
 
 /** The field of `next` that would send the stored value somewhere new; none for metadata alone. */
@@ -371,12 +438,7 @@ function publicRows(
     }
     if (a.type === "ssh_key" && b.type === "ssh_key")
         return [
-            ["Hosts", list(a.public.hosts), list(b.public.hosts)],
-            [
-                "Ports",
-                list((a.public.ports ?? []).map(String)),
-                list((b.public.ports ?? []).map(String)),
-            ],
+            ["Hosts", hosts(a.public), hosts(b.public)],
             ["Known hosts", list(a.public.knownHosts ?? []), list(b.public.knownHosts ?? [])],
         ];
     if (a.type === "git_credential" && b.type === "git_credential") {
@@ -385,8 +447,7 @@ function publicRows(
         const username = (p: HappyAgentClusterGitPublicChange) =>
             text(p.method.kind === "ssh_key" ? "" : (p.method.username ?? ""));
         return [
-            ["Server", text(a.public.server), text(b.public.server)],
-            ["Port", text(String(a.public.port ?? "")), text(String(b.public.port ?? ""))],
+            ["Server", server(a.public), server(b.public)],
             ["Method", text(a.public.method.kind), text(b.public.method.kind)],
             ["Username", username(a.public), username(b.public)],
             [
@@ -401,6 +462,16 @@ function publicRows(
     if (a.type === "environment" && b.type === "environment")
         return [["Variables", list(a.public.variables), list(b.public.variables)]];
     return [];
+}
+
+/** SSH hosts as Markdown, with the ports they are reached on. */
+function hosts(p: SshPublic): string {
+    return list([...p.hosts, ...(p.ports ?? []).map((port) => `port ${String(port)}`)]);
+}
+
+/** A git server as Markdown, with its port when it has one. */
+function server(p: HappyAgentClusterGitPublicChange): string {
+    return text(p.port === undefined ? p.server : `${p.server}:${String(p.port)}`);
 }
 
 /** One value as Markdown: inline code, or a note when empty. */

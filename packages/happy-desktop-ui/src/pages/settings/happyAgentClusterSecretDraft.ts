@@ -102,7 +102,7 @@ export type HappyAgentClusterSecretCreateInput = {
       }
     | {
           readonly type: "ssh_key";
-          readonly public: { hosts: string[] };
+          readonly public: { hosts: string[]; knownHosts?: string[] };
           readonly uses: "ssh"[];
           readonly material: { privateKey: string; passphrase?: string };
       }
@@ -184,10 +184,18 @@ export interface HappyAgentClusterSecretUpdateInput {
     readonly material?: HappyAgentClusterSecretMaterial;
 }
 
+/** One host an endpoint sends its headers to, as stored. */
+export type HappyAgentClusterSecretEndpointTarget = Extract<
+    HappyAgentClusterSecretDetails,
+    { type: "endpoint" }
+>["public"]["targets"][number];
+
 export interface HappyAgentClusterSecretTargetDraft {
     readonly id: number;
     readonly host: string;
     readonly path: string;
+    /** The stored target this row opened on, whose ports and methods it keeps. */
+    readonly kept?: HappyAgentClusterSecretEndpointTarget;
 }
 
 export interface HappyAgentClusterSecretHeaderDraft {
@@ -223,10 +231,20 @@ export type HappyAgentClusterSecretShapeDraft =
           readonly targets: readonly HappyAgentClusterSecretTargetDraft[];
           readonly mcp: boolean;
       }
-    | { readonly type: "ssh_key"; readonly hosts: string }
+    | {
+          readonly type: "ssh_key";
+          readonly hosts: string;
+          /** Pinned host keys, one `known_hosts` line each. */
+          readonly knownHosts: string;
+          /** Kept as stored; the form has no field for them. */
+          readonly ports?: readonly number[];
+      }
     | {
           readonly type: "git_credential";
           readonly server: string;
+          /** Kept as stored; the form has no field for it. */
+          readonly port?: number;
+          readonly expiresAt?: number;
           readonly method: HappyAgentClusterGitMethod;
           readonly username: string;
           readonly repos: string;
@@ -326,7 +344,7 @@ export function happyAgentClusterSecretDraftCreate(
         case "ssh_key":
             return {
                 ...common,
-                shape: { type, hosts: "" },
+                shape: { type, hosts: "", knownHosts: "" },
                 value: { kind: "key", privateKey: "", passphrase: "" },
             };
         case "git_credential":
@@ -608,7 +626,12 @@ export function happyAgentClusterSecretCreateInput(
             return {
                 ...common,
                 type: "ssh_key",
-                public: { hosts: listOf(shape.hosts) },
+                public: {
+                    hosts: listOf(shape.hosts),
+                    ...(linesOf(shape.knownHosts).length === 0
+                        ? {}
+                        : { knownHosts: linesOf(shape.knownHosts) }),
+                },
                 uses: ["ssh"],
                 material: keyMaterial(value),
             };
@@ -798,7 +821,11 @@ export function happyAgentClusterSecretDraftFromPrefill(
         case "ssh_key":
             return {
                 ...common,
-                shape: { type: "ssh_key", hosts: (prefill.public?.hosts ?? []).join(", ") },
+                shape: {
+                    type: "ssh_key",
+                    hosts: (prefill.public?.hosts ?? []).join(", "),
+                    knownHosts: (prefill.public?.knownHosts ?? []).join("\n"),
+                },
             };
         case "git_credential": {
             const method = prefill.public?.method;
