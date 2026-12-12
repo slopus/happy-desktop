@@ -1,69 +1,18 @@
 /*
- * Settings › Usage as the team's activity: the people who filter it, four
- * plain numbers, and the year of days. Nothing here is framed, so the year
- * reads on the page's own surface the way the rest of the column does.
+ * Settings › Usage as the team's pulse: four numbers for the week, one bar a
+ * week, and one row a person with a cell a week. The bars, the month labels
+ * and every row are the same line: a fixed label column, then the weeks as
+ * equal flex columns, so a week reads straight down the page.
  *
+ * Shades are the link color mixed over nothing at 25/45/70/100%, so the same
+ * five levels read in light and dark alike; level 0 is the selected surface.
  * Layout is flexbox throughout; colors and type come only from theme roles.
  */
 
 .happy-team-activity {
     display: flex;
     flex-direction: column;
-    gap: 24px;
-}
-
-.happy-team-activity__people {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-}
-
-/* A pill: the face 3px inside its 1px ring, so it sits 4px from every edge. */
-.happy-team-activity__person {
-    box-sizing: border-box;
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: 6px;
-    max-width: 200px;
-    height: 28px;
-    margin: 0;
-    padding: 0 12px 0 3px;
-    border: 1px solid var(--divider);
-    border-radius: var(--happy-radius-pill);
-    background: transparent;
-    color: var(--text-secondary);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 20px;
-    appearance: none;
-    cursor: pointer;
-    transition:
-        background-color 120ms ease,
-        border-color 120ms ease,
-        color 120ms ease;
-}
-
-.happy-team-activity__person:hover {
-    background: var(--surface-selected);
-    color: var(--text);
-}
-
-.happy-team-activity__person[aria-pressed="true"] {
-    border-color: var(--text-secondary);
-    background: var(--surface-selected);
-    color: var(--text);
-}
-
-.happy-team-activity__person:focus-visible {
-    outline: 2px solid var(--radio-active);
-    outline-offset: 2px;
-}
-
-.happy-team-activity__person-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    gap: 32px;
 }
 
 /* Four equal columns, so a number changing length never moves its neighbours. */
@@ -102,15 +51,161 @@
     white-space: nowrap;
 }
 
-.happy-team-activity__year {
+.happy-team-activity__weeks {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 4px;
 }
 
-.happy-team-activity__caption {
-    margin: 0;
+/* The bars, the months and each row: 4px in, the label, then the weeks. */
+.happy-team-activity__line {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    padding: 4px;
+}
+
+.happy-team-activity__label {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 8px;
+    width: 144px;
+    min-width: 0;
+}
+
+/* The bars' scale in the label column: the busiest week at the top, 0 at the baseline. */
+.happy-team-activity__scale {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: space-between;
+    align-self: stretch;
+    width: 144px;
     color: var(--text-secondary);
-    font-size: 12px;
+    font-size: 11px;
+    line-height: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-team-activity__name {
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-team-activity__bars,
+.happy-team-activity__cells {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-team-activity__bars {
+    align-items: flex-end;
+    height: 96px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-team-activity__bar-slot {
+    display: flex;
+    flex: 1 1 0;
+    align-items: flex-end;
+    min-width: 0;
+    height: 100%;
+}
+
+.happy-team-activity__bar {
+    width: 100%;
+    border-radius: 2px 2px 0 0;
+    background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+    transition: height 160ms ease;
+}
+
+/* This week, still going, in the full color. */
+.happy-team-activity__bar[data-current] {
+    background-color: var(--text-link);
+}
+
+.happy-team-activity__month {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: visible;
+    color: var(--text-secondary);
+    font-size: 11px;
     line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-team-activity__rows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* A row is the picker for its person: the face 4px from every edge of its fill. */
+.happy-team-activity__row {
+    margin: 0;
+    border: 0;
+    border-radius: var(--happy-radius-md);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    text-align: start;
+    appearance: none;
+    cursor: pointer;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.happy-team-activity__row:hover {
+    background: color-mix(in srgb, var(--surface-selected) 50%, transparent);
+    color: var(--text);
+}
+
+.happy-team-activity__row[aria-pressed="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-team-activity__row:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-team-activity__cell {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 16px;
+    border-radius: 3px;
+    background-color: var(--surface-selected);
+}
+
+.happy-team-activity__row[aria-pressed="true"] .happy-team-activity__cell[data-level="0"] {
+    background-color: var(--surface);
+}
+
+.happy-team-activity__cell[data-level="1"] {
+    background-color: color-mix(in srgb, var(--text-link) 25%, transparent);
+}
+
+.happy-team-activity__cell[data-level="2"] {
+    background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+}
+
+.happy-team-activity__cell[data-level="3"] {
+    background-color: color-mix(in srgb, var(--text-link) 70%, transparent);
+}
+
+.happy-team-activity__cell[data-level="4"] {
+    background-color: var(--text-link);
 }
