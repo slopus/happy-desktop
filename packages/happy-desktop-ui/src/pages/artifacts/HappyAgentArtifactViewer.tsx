@@ -1522,14 +1522,13 @@ function ArtifactFileList(props: {
                         </span>
                         <Button
                             aria-label={`Download ${artifactFileName(link.file.path)}`}
+                            icon="download"
                             iconOnly
                             onClick={() => props.onFileDownload(link)}
                             size="small"
                             title="Download"
                             variant="ghost"
-                        >
-                            <Ionicon name="download-outline" size={14} />
-                        </Button>
+                        />
                     </li>
                 ))}
             </ul>

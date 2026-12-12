@@ -213,7 +213,12 @@ const glyphs: Record<IconName, IconGlyph> = {
     send: { set: "ionicons", name: "paper-plane-outline" },
     check: { set: "ionicons", name: "checkmark-outline" },
     "check-circle": { set: "ionicons", name: "checkmark-circle-outline" },
-    copy: { set: "ionicons", name: "copy-outline" },
+    // Two stacked sheets, drawn edge to edge on the 14px live area: twice the
+    // outline of a framed shape, so it read a size larger than the tray and the
+    // cross beside it in every header. Set at 14/16, its outer extent lands
+    // where Lucide's copy sits against its download (20 to 18 of 24 wide), and
+    // its ink matches the tray's beside it.
+    copy: { set: "ionicons", name: "copy-outline", opticalScale: 14 / 16 },
     "chevron-down": { set: "ionicons", name: "chevron-down-outline" },
     "chevron-left": { set: "ionicons", name: "chevron-back-outline" },
     "chevron-right": { set: "ionicons", name: "chevron-forward-outline" },
