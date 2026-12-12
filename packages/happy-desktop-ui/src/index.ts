@@ -1685,7 +1685,6 @@ export {
     UsageActivityGrid,
     type UsageActivityDay,
     type UsageActivityGridProps,
-    type UsageActivityUnit,
 } from "./UsageActivityGrid";
 export { providerAccountName } from "./pages/settings/providerAccountName";
 export { ConnectionShell, type ConnectionShellItem } from "./ConnectionShell";

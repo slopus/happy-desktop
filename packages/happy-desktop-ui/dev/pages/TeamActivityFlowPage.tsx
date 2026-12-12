@@ -73,14 +73,7 @@ function member(
     days: readonly HappyAgentTeamActivityDay[],
     imageUrl?: string,
 ): HappyAgentTeamActivityMember {
-    const messages = days.reduce((sum, day) => sum + day.count, 0);
-    return {
-        id,
-        name,
-        ...(imageUrl ? { imageUrl } : {}),
-        daily: days,
-        totals: { messages, chats: Math.round(messages / 7) },
-    };
+    return { id, name, ...(imageUrl ? { imageUrl } : {}), daily: days };
 }
 
 const members: readonly HappyAgentTeamActivityMember[] = [
@@ -121,7 +114,6 @@ const members: readonly HappyAgentTeamActivityMember[] = [
 const quiet: readonly HappyAgentTeamActivityMember[] = members.map((entry) => ({
     ...entry,
     daily: [],
-    totals: { messages: 0, chats: 0 },
 }));
 
 function Screen(props: {
@@ -158,11 +150,11 @@ export function TeamActivityFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Usage as the team's activity: a GitHub-style year of the days people talked to agents, filtered by person, with four plain numbers for whoever is shown. No models, no costs."
+            summary="Settings › Usage as the team's pulse, week by week: four numbers for the week, a bar a week, and a row a person with a cell a week. Picking a row shows that person. No models, no costs."
             title="Team activity"
             width={WINDOWS[0].width + 96}
         >
-            <Screen detail="the whole team's year" number="01" screen="01-team">
+            <Screen detail="the whole team, week by week" number="01" screen="01-team">
                 <HappyAgentTeamActivitySettings members={members} today={TODAY} />
             </Screen>
             <Screen detail="one person picked" number="02" screen="02-person">

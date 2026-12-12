@@ -43,8 +43,6 @@ const TOKEN_WINDOWS = [
     { key: "month", label: "month" },
 ] as const;
 
-const TOKEN_UNIT = { one: "token", other: "tokens" } as const;
-
 const TOKENS = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /**
@@ -103,7 +101,7 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
             (provider.usage?.models ?? []).some(modelUsed) ||
             (accountTokens.get(provider.providerId) ?? 0) > 0,
     );
-    const yearTokens = year.reduce((sum, day) => sum + day.count, 0);
+    const yearTokens = year.reduce((sum, day) => sum + day.tokens, 0);
     if (props.forbidden)
         return (
             <EmptyState
@@ -120,11 +118,7 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                     title="Activity"
                 >
                     <div className="happy-agent-usage-settings__activity">
-                        <UsageActivityGrid
-                            aria-label="Tokens used each day"
-                            days={year}
-                            unit={TOKEN_UNIT}
-                        />
+                        <UsageActivityGrid aria-label="Tokens used each day" days={year} />
                     </div>
                 </HappyAgentSettingsSection>
             ) : null}
@@ -176,11 +170,10 @@ export function HappyAgentUsageSettings(props: HappyAgentUsageSettingsProps) {
                                             </span>
                                         ) : null}
                                     </header>
-                                    {month.some((day) => day.count > 0) ? (
+                                    {month.some((day) => day.tokens > 0) ? (
                                         <UsageActivityGrid
                                             aria-label={`Tokens ${providerAccountName(provider.providerId, provider.name)} used each day`}
                                             days={month}
-                                            unit={TOKEN_UNIT}
                                             variant="strip"
                                         />
                                     ) : null}
@@ -301,7 +294,7 @@ function activityDays(
             .map(([modelId, tokens]) => ({ modelId, tokens }));
         days.push({
             date,
-            count: ranked.reduce((sum, model) => sum + model.tokens, 0),
+            tokens: ranked.reduce((sum, model) => sum + model.tokens, 0),
             models: ranked,
         });
     }
