@@ -86,6 +86,25 @@
     color: var(--qr-code-module);
 }
 
+/* A measured wait, such as a download, in the card: how far it got, in the
+   code's own ink on a tint of it. */
+.happy-mobile-pairing__placeholder-track {
+    display: flex;
+    flex: none;
+    width: 96px;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--qr-code-module) 16%, transparent);
+}
+
+.happy-mobile-pairing__placeholder-fill {
+    flex: none;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--qr-code-module);
+}
+
 .happy-mobile-pairing__note,
 .happy-mobile-pairing__result {
     display: flex;
@@ -618,9 +637,9 @@
 }
 
 /*
- * One method's code on a setup page stands alone on the axis, like the
- * download code before it: a flat white card with its copy link and countdown
- * centred under it, never hanging off one side.
+ * One method's code on a setup page stands alone on the axis: a flat white
+ * card with its copy link and countdown centred under it, never hanging off
+ * one side.
  */
 .happy-mobile-pairing-options[data-layout="setup"][data-method] .happy-mobile-pairing__code {
     flex-direction: column;

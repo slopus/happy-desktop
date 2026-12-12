@@ -893,9 +893,16 @@ export {
 export {
     desktopMobilePairingOptionsCopy,
     type DesktopMobilePairingOptions,
+    type DesktopMobileSetupPreparing,
+    type DesktopMobileSetupPrerequisite,
     type DesktopMobileSetupProps,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
+export {
+    cloudPhoneSignInPage,
+    type CloudPhoneSignInProps,
+    type CloudPhoneSignInState,
+} from "./CloudPhoneSignIn";
 export {
     AgentUpdateCard,
     type AgentUpdateCardAgent,
@@ -913,7 +920,7 @@ export {
     type WelcomeScreenWay,
 } from "./WelcomeScreen";
 export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
-export { OnboardingMore } from "./OnboardingHelp";
+export { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {
     WelcomeDeck,

@@ -6,11 +6,14 @@
  * edge, so nothing moves while the code is made, scanned, verified or finished.
  *
  * `--happy-mobile-link-code` is the code's edge: 224px, or less where setup
- * has to fit a short window.
+ * has to fit a short window. `--happy-mobile-link-room` is the room kept under
+ * the code's own lines for a warning: 88px, or less where setup's footer has
+ * to stay in a short window.
  */
 
 .happy-mobile-link-codes {
     --happy-mobile-link-code: 224px;
+    --happy-mobile-link-room: 88px;
     --happy-qr-code-size: var(--happy-mobile-link-code);
     /* An 8% quiet zone, the tile's border included. */
     --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
@@ -19,8 +22,8 @@
     flex: none;
     align-items: flex-start;
     justify-content: center;
-    /* Padding, heading, gap, and the code's room (see the step body). */
-    height: calc(var(--happy-mobile-link-code) + 232px);
+    /* Padding, heading, gap (8 + 60 + 16), and the code's room (see the step body). */
+    height: calc(var(--happy-mobile-link-code) + 144px + var(--happy-mobile-link-room));
     padding-top: 8px;
 }
 
@@ -76,7 +79,29 @@
     align-items: center;
     gap: 12px;
     width: 100%;
-    height: calc(var(--happy-mobile-link-code) + 148px);
+    height: calc(var(--happy-mobile-link-code) + 60px + var(--happy-mobile-link-room));
+}
+
+/* A code drawn straight in its room, with no pairing panel round it: the code
+   or its placeholder, flat on the page, and its one line under it, where the
+   pairing code's copy link stands. */
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__code {
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+}
+
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__code .happy-qr-code,
+.happy-mobile-link-codes__step-body
+    > .happy-mobile-pairing__code
+    .happy-mobile-pairing__placeholder {
+    box-shadow: none;
+}
+
+.happy-mobile-link-codes__step-body .happy-mobile-pairing__code-footer {
+    text-align: center;
 }
 
 .happy-mobile-link-codes__detail {
@@ -114,7 +139,9 @@
 /* Every note or result that stands in for the code takes the code's own
    square, centred in it. */
 .happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__result,
-.happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__note {
+.happy-mobile-link-codes .happy-mobile-direct-pairing > .happy-mobile-pairing__note,
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__result,
+.happy-mobile-link-codes__step-body > .happy-mobile-pairing__note {
     box-sizing: border-box;
     flex: none;
     justify-content: center;

@@ -1,6 +1,7 @@
 import type {
     LocalOnboardingAccountAdd,
     LocalOnboardingAccountType,
+    LocalOnboardingAgentSetupPhase,
     LocalOnboardingAssistant,
     LocalOnboardingAssistantConnect,
     LocalOnboardingAssistantOperation,
@@ -13,7 +14,7 @@ import type {
 import {
     HappyAgentApiError,
     HappyAgentClient,
-    happyAgentMobileConnectorStoreNoop,
+    happyAgentMobileConnectorStoreUnfollowed,
     type HappyAgentMobileConnectorStore,
     type HappyAgentWorkspaceStore,
     type HappyMobileOnboardingSnapshot,
@@ -123,6 +124,19 @@ export interface LocalOnboardingViewSnapshot {
     readonly failure?: LocalOnboardingFailure;
     /** The optional mobile steps, materialized only until setup completes. */
     readonly happyMobile?: HappyMobileOnboardingSnapshot;
+    /**
+     * Setup was entered by choosing Local in this window: the phone's code is
+     * the very next screen, standing while this computer's Happy Agent is set
+     * up. Never set on a launch that resumes setup, which keeps its own screens.
+     */
+    readonly phoneFirst?: boolean;
+    /**
+     * Subscriptions is in front of the phone's page: Happy Agent would not
+     * start without one, or it was asked for from the phone's page. It stays
+     * until the person continues from it, so the code never takes the screen
+     * from under a sign-in.
+     */
+    readonly subscriptionsFirst?: boolean;
     readonly chiefOfStaffReady: boolean;
     /**
      * Happy Agent's own install and sign-in for each assistant, read while
@@ -147,8 +161,12 @@ export interface LocalOnboardingStore {
     connectRetry(): void;
     /** Installs the newer Happy Agent a newer-data refusal is waiting for. */
     agentUpdate(): void;
-    /** Enters machine setup and allows its automatic download and launch to begin. */
-    agentSetupBegin(): void;
+    /**
+     * Enters machine setup and allows its automatic download and launch to
+     * begin. `phoneFirst`: Local was just chosen, so the phone's code is the
+     * next screen, standing while this computer is set up.
+     */
+    agentSetupBegin(options?: { readonly phoneFirst?: boolean }): void;
     chiefOfStaffSetup(): void;
     assistantsContinue(): void;
     stepBack(step: LocalOnboardingStepBack): void;
@@ -184,6 +202,12 @@ export interface LocalOnboardingStore {
     readonly sandboxSkip?: () => void;
     happyMobileConnect(): void;
     happyMobileSkip(): void;
+    /**
+     * Happy Agent will not start until an AI subscription is connected:
+     * Subscriptions in place of the phone's page, which comes back once Happy
+     * Agent answers.
+     */
+    happyMobileProvidersFirst(): void;
     /** The direct connector whose code the mobile steps offer. */
     happyMobileDirect(): HappyAgentMobileConnectorStore;
 }
@@ -210,6 +234,11 @@ export interface LocalOnboardingStoreOptions {
         get(): boolean;
         subscribe(listener: () => void): () => void;
     };
+    /**
+     * The phone's step is already behind the person on this computer: skipped,
+     * or a phone paired and Continue pressed, on an earlier launch.
+     */
+    readonly happyMobileDecided?: boolean;
     /** True when the welcome was acknowledged before this window opened. */
     readonly agentSetupActive?: boolean;
     /** Opens a vendor's sign-in page in the person's browser. */
@@ -262,6 +291,7 @@ export function localOnboardingStoreCreate(
         chiefOfStaffReady: false,
         pending: false,
         providerAuthentication: { complete: false },
+        ...(options.happyMobileDecided ? { happyMobile: HAPPY_MOBILE_SKIPPED } : {}),
     };
     let bridgeUnsubscribe: (() => void) | undefined;
     let daemonUnsubscribe: (() => void) | undefined;
@@ -312,8 +342,13 @@ export function localOnboardingStoreCreate(
     let happyMobileStore: HappyMobileOnboardingStore | undefined;
     let happyMobileUnsubscribe: (() => void) | undefined;
     let happyMobileSourceUnsubscribe: (() => void) | undefined;
-    /** Skipped before the local connection offered the step; applied once it does. */
-    let happyMobileSkipped = false;
+    /**
+     * The phone's step is behind the person: decided on an earlier launch,
+     * skipped before the local connection offered it, or decided on it since.
+     * It holds while no connection offers the step and is applied to one that
+     * offers it again, so the step never comes back in front of a later one.
+     */
+    let happyMobileSkipped = options.happyMobileDecided === true;
     let chiefOfStaffWorkspace: HappyAgentWorkspaceStore | undefined;
     let chiefOfStaffUnsubscribe: (() => void) | undefined;
     let chiefOfStaffSourceUnsubscribe: (() => void) | undefined;
@@ -327,7 +362,16 @@ export function localOnboardingStoreCreate(
     let agentSetupActive = options.agentSetupActive === true;
 
     const publish = (next: LocalOnboardingViewSnapshot) => {
-        snapshot = next;
+        // A Happy Agent that refused to start without a subscription put
+        // Subscriptions on screen. Chosen Local in this window, the phone's
+        // page says so first and asks.
+        snapshot =
+            !next.subscriptionsFirst &&
+            !next.phoneFirst &&
+            providersRefused(next) &&
+            next.runtime?.phase === "error"
+                ? { ...next, subscriptionsFirst: true }
+                : next;
         for (const listener of listeners) listener();
     };
     const onboardingSet = (next: LocalOnboardingSnapshot) => {
@@ -632,15 +676,19 @@ export function localOnboardingStoreCreate(
         happyMobileStop();
         if (!store) return;
         happyMobileStore = store;
-        happyMobileUnsubscribe = store.subscribe(() => {
-            if (happyMobileStore !== store) return;
-            publish({ ...snapshot, happyMobile: store.get() });
+        const adopt = () => {
+            const mobile = store.get();
+            if (mobile.status === "skipped" || mobile.status === "configured")
+                happyMobileSkipped = true;
+            publish({ ...snapshot, happyMobile: mobile });
             chiefOfStaffSetupAutomatically();
+        };
+        happyMobileUnsubscribe = store.subscribe(() => {
+            if (happyMobileStore === store) adopt();
         });
         // The store records the skip, so a later launch remembers it too.
         if (happyMobileSkipped) store.happyMobileSkip();
-        publish({ ...snapshot, happyMobile: store.get() });
-        chiefOfStaffSetupAutomatically();
+        adopt();
     }
 
     /** The subscription report's own surface, while it is the one on screen. */
@@ -1490,7 +1538,13 @@ export function localOnboardingStoreCreate(
         agentUpdate() {
             attempt(bridge.daemonUpgrade(), "Happy could not update Happy Agent.");
         },
-        agentSetupBegin() {
+        agentSetupBegin(begin) {
+            if (begin?.phoneFirst && !snapshot.phoneFirst) {
+                // Chosen now, the phone's page comes first even where Happy
+                // Agent had already refused to start without a subscription.
+                const { subscriptionsFirst: _held, ...rest } = snapshot;
+                publish({ ...rest, phoneFirst: true });
+            }
             // A computer that has never run Happy Agent starts it only when
             // asked here; everything after that is setup's own sequence.
             // The welcome asks before anything here is watched, so the runtime
@@ -1658,8 +1712,12 @@ export function localOnboardingStoreCreate(
             publish({ ...snapshot, happyMobile: HAPPY_MOBILE_SKIPPED });
             chiefOfStaffSetupAutomatically();
         },
+        happyMobileProvidersFirst() {
+            if (!snapshot.subscriptionsFirst) publish({ ...snapshot, subscriptionsFirst: true });
+        },
         happyMobileDirect() {
-            return happyMobileStore?.direct ?? happyAgentMobileConnectorStoreNoop;
+            // Until Happy Agent answers, its code is not known yet rather than off.
+            return happyMobileStore?.direct ?? happyAgentMobileConnectorStoreUnfollowed;
         },
     };
 }
@@ -1679,18 +1737,40 @@ export function localOnboardingView(
     // if it were the other.
     const message = onboarding.message ?? snapshot.failure?.message;
     const busy = onboarding.busy || snapshot.pending;
-    // The phone comes first once the agent answers: its one code is the next
+    // The phone comes first once the agent answers: its page is the next
     // screen after this computer is set up, ahead of Subscriptions and the
     // sandbox, which follow it whether a phone was paired or not. The code
     // needs the agent running, so the machine's own setup and its failures
-    // still come before it.
+    // still come before it. The page holds that place from the moment the
+    // agent answers, whichever of its steps is owed and before they arrive:
+    // it never comes up later, in front of a step that was already showing.
     const phone = snapshot.happyMobile;
-    if (
-        phone?.status === "desktop" &&
-        phone.step.kind === "link" &&
-        PHONE_FIRST_STAGES.has(onboarding.stage)
-    )
-        return { kind: "happy-mobile-desktop", step: phone.step };
+    // The one exception is a Subscriptions that had to come first. It keeps
+    // the screen until the person continues from it, and the phone follows.
+    const subscriptionsHeld =
+        snapshot.subscriptionsFirst === true && onboarding.stage !== "sandbox";
+    if (PHONE_FIRST_STAGES.has(onboarding.stage) && !subscriptionsHeld) {
+        if (phone?.status === "desktop") return { kind: "happy-mobile-desktop", step: phone.step };
+        if (
+            phone === undefined &&
+            snapshot.runtime?.phase === "ready" &&
+            snapshot.runtime.mode === "local"
+        )
+            return { kind: "happy-mobile-desktop", step: { kind: "link" } };
+    }
+    // Local was just chosen: the code's page is the very next screen. It
+    // stands while this computer's Happy Agent downloads and starts, with how
+    // far that got in the code's place. Going on without a phone leaves it for
+    // setup's own screens, and a failure keeps its own screen too.
+    if (snapshot.phoneFirst && phone === undefined) {
+        const standing = phoneStanding(snapshot, message);
+        if (standing)
+            return { kind: "happy-mobile-desktop", step: { kind: "link" }, preparing: standing };
+        // A Happy Agent that will not start until an AI subscription is
+        // connected says so in the code's place, one press from Subscriptions.
+        if (providersRefused(snapshot) && !snapshot.subscriptionsFirst)
+            return { kind: "happy-mobile-desktop", step: { kind: "link" }, providersFirst: true };
+    }
     switch (onboarding.stage) {
         case "inactive":
             return undefined;
@@ -1788,6 +1868,34 @@ export function localOnboardingView(
             return undefined;
     }
     return undefined;
+}
+
+/**
+ * What the phone's page says while it stands in front of this computer's
+ * setup: how far setup got. Nothing where setup has a screen of its own to
+ * show: a failure, a refusal, or Happy Agent answering.
+ */
+function phoneStanding(
+    snapshot: LocalOnboardingViewSnapshot,
+    message: string | undefined,
+): LocalOnboardingAgentSetupPhase | undefined {
+    const onboarding = snapshot.onboarding;
+    switch (onboarding?.stage) {
+        case "checking":
+            // A read that failed says so on setup's own screen.
+            return message === undefined ? { kind: "preparing" } : undefined;
+        case "daemonDownload": {
+            if (snapshot.daemon?.error && snapshot.daemon.errorCode === "data_newer")
+                return undefined;
+            const setup = agentSetupProject(snapshot.daemon, snapshot.agentStarting, message);
+            return setup.kind === "agent-setup" ? setup.phase : undefined;
+        }
+        case "daemonStarting":
+        case "connecting":
+            return { kind: "starting" };
+        default:
+            return undefined;
+    }
 }
 
 /** The stages, after the agent answers, that the phone's code goes in front of. */

@@ -60,6 +60,7 @@ const REDEEM_URL = new URL("v1/desktop-signin/redeem", HAPPY_CLOUD_API_URL);
 const UNREACHABLE = "Happy Cloud isn't reachable right now.";
 const REFUSED = "Happy Cloud couldn't make a sign-in code. Try again.";
 const UNREADABLE = "The server's sign-in couldn't be read.";
+const NOT_SIGNED_IN = "Happy Cloud couldn't sign this computer in. Try again.";
 
 interface Attempt {
     readonly id: string;
@@ -152,13 +153,17 @@ export function happyCloudPhoneSignInCreate(input: {
             }
             const json = await jsonRead(response);
             const now = Date.now();
-            const expiresAt =
+            // How long the code lasts is measured on Happy Cloud's clock, the
+            // one its expiry was written by, where the answer says what that
+            // clock read: this computer's own may be minutes off.
+            const lifetime =
                 response.status === 201 &&
                 typeof json?.expiresAt === "number" &&
-                Number.isFinite(json.expiresAt) &&
-                json.expiresAt > now
-                    ? Math.min(json.expiresAt, now + LIFETIME_LONGEST_MS)
-                    : undefined;
+                Number.isFinite(json.expiresAt)
+                    ? json.expiresAt - (dateRead(response.headers.get("date")) ?? now)
+                    : 0;
+            const expiresAt =
+                lifetime > 0 ? now + Math.min(lifetime, LIFETIME_LONGEST_MS) : undefined;
             if (ended)
                 return { ok: false, message: "Signing in was cancelled.", code: "cancelled" };
             if (expiresAt === undefined) {
@@ -213,12 +218,12 @@ export function happyCloudPhoneSignInCreate(input: {
                         default:
                             void answer.body?.cancel().catch(() => undefined);
                             if (answer.status >= 500) return pollSlower();
-                            return attempt.end({
-                                kind: "failed",
-                                message: "Happy Cloud couldn't sign this computer in. Try again.",
-                            });
+                            return attempt.end({ kind: "failed", message: NOT_SIGNED_IN });
                     }
-                })();
+                })().catch(() => {
+                    // Whatever went wrong, the window waiting on this code is told.
+                    attempt.end({ kind: "failed", message: NOT_SIGNED_IN });
+                });
             };
             pollAfter(POLL_MS);
 
@@ -305,6 +310,12 @@ function labelRead(value: unknown, length: number): string | undefined {
 /** This computer's name as Happy Cloud takes it: 1 to 100 characters, none of them unprintable. */
 function computerNameRead(name: string): string {
     return labelRead(name, 100) ?? "This computer";
+}
+
+/** What Happy Cloud's clock read when it answered (`Date`), in epoch ms, or nothing. */
+function dateRead(header: string | null): number | undefined {
+    const read = header === null ? Number.NaN : Date.parse(header);
+    return Number.isNaN(read) ? undefined : read;
 }
 
 /** Milliseconds Happy Cloud asked to wait (`Retry-After`, in seconds), or none. */

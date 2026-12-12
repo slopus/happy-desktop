@@ -700,6 +700,21 @@ function desktopDaemonSenderRequire(sender: WebContents): void {
         throw new Error("This window cannot control Happy Agent.");
 }
 
+/**
+ * Whether `url` is Happy's own page: the address its window loads and the
+ * only one its navigation guard lets it stay on.
+ */
+function localRendererUrlIs(url: string): boolean {
+    if (desktopFlavor.kind === "local-web")
+        return localWebNavigationAllowed(url, desktopFlavor.rendererOrigin);
+    const developmentUrl = process.env.VITE_DEV_SERVER_URL;
+    return rendererNavigationAllowed(
+        url,
+        developmentUrl ?? pathToFileURL(join(dirname, "renderer", "index.html")).toString(),
+        developmentUrl !== undefined,
+    );
+}
+
 function desktopDebugSenderRequire(sender: WebContents): void {
     const presenting = windowLifecycle.get();
     if (!presenting || presenting.webContents !== sender)
@@ -2331,8 +2346,8 @@ void app
             });
             // Signing in from a phone. Only Happy's own page, in the window's
             // main frame, may start, wait on or stop a code, and only its own.
-            // The secrets stay here; a window that closes or loads another
-            // page stops the code it started.
+            // The secrets stay here; a window that closes, crashes or loads
+            // another page stops the code it started.
             const phoneSignIn = happyCloudPhoneSignInCreate({
                 fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
                 cloud,
@@ -2341,7 +2356,8 @@ void app
             const phoneSignInWatched = new Set<number>();
             const phoneSignInOwner = (event: Electron.IpcMainInvokeEvent): number => {
                 desktopDaemonSenderRequire(event.sender);
-                if (event.senderFrame !== event.sender.mainFrame)
+                const frame = event.senderFrame;
+                if (!frame || frame !== event.sender.mainFrame || !localRendererUrlIs(frame.url))
                     throw new Error("Only Happy can sign this computer in.");
                 return event.sender.id;
             };
@@ -2356,6 +2372,7 @@ void app
                     phoneSignInWatched.add(owner);
                     const gone = () => phoneSignIn.ownerGone(owner);
                     event.sender.on("did-navigate", gone);
+                    event.sender.on("render-process-gone", gone);
                     event.sender.once("destroyed", () => {
                         phoneSignInWatched.delete(owner);
                         gone();
