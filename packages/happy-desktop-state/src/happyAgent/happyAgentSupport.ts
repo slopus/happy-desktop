@@ -123,8 +123,15 @@ export function happyAgentThinkingLevelRead(value: unknown): HappyAgentThinkingL
     return isThinkingLevel(value) ? value : undefined;
 }
 
+/**
+ * The catalog can offer a level newer than this client. It still gets a name,
+ * so its row and the pill never go blank when it is chosen.
+ */
 export function happyAgentThinkingLabel(level: HappyAgentThinkingLevel): string {
-    return THINKING_LABELS[level];
+    const name: string = level;
+    return isThinkingLevel(name)
+        ? THINKING_LABELS[name]
+        : `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 }
 
 const PERMISSION_LABELS: Record<HappyAgentPermissionMode, string> = {
