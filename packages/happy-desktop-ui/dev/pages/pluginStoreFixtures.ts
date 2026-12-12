@@ -544,66 +544,84 @@ export const storeGithubReady: HappyAgentPluginsSnapshot = {
 
 /*
  * GitHub Custom App once Happy's GitHub App is installed in the browser: the
- * installation asks which account to connect, as the plugin's screen, one
- * button per account keyed `account-<GitHub installation ID>` whose `tool`
- * action the server reads back from the stored screen. Compiled the way the
- * server compiles the plugin's card.
+ * installation asks which account to connect, as the plugin's screen. A plain
+ * stack, no card: a heading, a line of text, then one row per account, a
+ * `press` keyed `account-<GitHub installation ID>` whose `tool` action the
+ * server reads back from the stored screen. Compiled the way the server
+ * compiles the plugin's `raw` rows.
  */
 
-const accountButton = (id: number, login: string, organization: boolean) =>
-    [
-        `account-${String(id)}`,
-        {
-            type: "button",
-            props: {
-                label: login,
-                icon: organization ? "users" : "user",
-                variant: "secondary",
-                action: {
-                    type: "tool",
-                    name: "github_pick_installation",
-                    input: { githubInstallationId: id },
+const accountRow = (id: number, login: string, organization: boolean) => {
+    const key = `account-${String(id)}`;
+    return [
+        [
+            key,
+            {
+                type: "press",
+                props: {
+                    role: "item",
+                    action: {
+                        type: "tool",
+                        name: "github_pick_installation",
+                        input: { githubInstallationId: id },
+                    },
                 },
+                children: [`${key}.1`],
             },
-        },
+        ],
+        [
+            `${key}.1`,
+            {
+                type: "box",
+                props: {
+                    role: "item",
+                    direction: "row",
+                    gap: "inline",
+                    align: "center",
+                    leading: "icon",
+                },
+                children: [`${key}.2`, `${key}.3`, `${key}.5`],
+            },
+        ],
+        [
+            `${key}.2`,
+            { type: "icon", props: { name: organization ? "users" : "user", role: "leading" } },
+        ],
+        [`${key}.3`, { type: "box", props: { grow: true }, children: [`${key}.4`] }],
+        [
+            `${key}.4`,
+            {
+                type: "text",
+                props: { role: "item", overflow: "truncate", spans: [{ text: login }] },
+            },
+        ],
+        [
+            `${key}.5`,
+            { type: "icon", props: { name: "chevron-right", role: "inline", tone: "muted" } },
+        ],
     ] as const;
+};
 
 const GITHUB_ACCOUNTS = [
-    accountButton(48213, "acme-corp", true),
-    accountButton(48377, "acme-labs", true),
-    accountButton(51904, "octo-steve", false),
+    accountRow(48213, "acme-corp", true),
+    accountRow(48377, "acme-labs", true),
+    accountRow(51904, "octo-steve", false),
 ] as const;
 
 export const githubPickScreen: NonNullable<HappyAgentPluginConfiguration["screen"]> = {
     genuiRender: 1,
     compiler: "1.0.0",
     fallback: "Pick the GitHub organization or account to connect.",
-    root: "card",
+    root: "stack",
     elements: {
-        card: {
+        stack: {
             type: "box",
-            props: { role: "card", gap: "blocks" },
-            children: ["card.header", "text", ...GITHUB_ACCOUNTS.map(([key]) => key)],
+            props: { gap: "blocks" },
+            children: ["title", "text", ...GITHUB_ACCOUNTS.map((rows) => rows[0][0])],
         },
-        "card.header": {
-            type: "box",
-            props: {
-                role: "header",
-                direction: "row",
-                gap: "inline",
-                align: "start",
-                justify: "between",
-            },
-            children: ["card.heading"],
-        },
-        "card.heading": {
-            type: "box",
-            props: { gap: "tight", grow: true },
-            children: ["card.title"],
-        },
-        "card.title": {
+        title: {
             type: "text",
-            props: { spans: [{ text: "Choose what to connect" }], role: "title" },
+            props: { spans: [{ text: "Choose what to connect" }], role: "heading" },
         },
         text: {
             type: "text",
@@ -616,7 +634,7 @@ export const githubPickScreen: NonNullable<HappyAgentPluginConfiguration["screen
                 role: "body",
             },
         },
-        ...Object.fromEntries(GITHUB_ACCOUNTS),
+        ...Object.fromEntries(GITHUB_ACCOUNTS.flat()),
     },
 };
 

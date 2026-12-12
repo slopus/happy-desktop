@@ -824,6 +824,7 @@ export function happyAgentPluginsStoreCreate(deps: {
         const id = textOrNull(entry?.id);
         const pluginId = textOrNull(entry?.plugin);
         if (!entry || id === null || pluginId === null) return undefined;
+        const status = statusRead(entry.status, entry.reason);
         return {
             id,
             pluginId,
@@ -831,9 +832,11 @@ export function happyAgentPluginsStoreCreate(deps: {
             name: textOrNull(entry.pluginName) ?? pluginId,
             ordinal: typeof entry.ordinal === "number" ? entry.ordinal : 1,
             label: textOrNull(entry.label),
-            status: statusRead(entry.status, entry.reason),
+            status,
             error: null,
-            configuration: null,
+            configuration: happyAgentPluginInstallationConfiguring(status)
+                ? configurationRead(entry.configuration)
+                : null,
             authMethod: textOrNull(entry.authMethod),
             toolPrefix: textOrNull(entry.toolPrefix),
             image: imageRead(entry.image),
@@ -843,29 +846,6 @@ export function happyAgentPluginsStoreCreate(deps: {
             defaultToolGroups: toolGroupStatesRead(recordOf(entry.defaults)?.groups),
             ...happyAgentPolicyStatusField(entry.policy),
         };
-    };
-
-    /**
-     * An installation with its configuration, read on its own while it is
-     * configuring; that read also repairs an answer that runs nowhere. One that
-     * fails keeps what was shown before.
-     */
-    const configurationAttach = async (
-        listed: HappyAgentPluginInstallation,
-    ): Promise<HappyAgentPluginInstallation> => {
-        if (!happyAgentPluginInstallationConfiguring(listed.status)) return listed;
-        try {
-            const answer = recordOf(await deps.request("GET", installation(listed.id)));
-            const read = installationRead(answer?.installation);
-            return {
-                ...listed,
-                ...(read ? { status: read.status } : {}),
-                configuration: configurationRead(answer?.configuration),
-            };
-        } catch {
-            const shown = store.getState().installations.find((entry) => entry.id === listed.id);
-            return { ...listed, configuration: shown?.configuration ?? null };
-        }
     };
 
     /** Takes one installation the server answered a change with into the list. */
@@ -897,13 +877,10 @@ export function happyAgentPluginsStoreCreate(deps: {
         ]);
         const manage = recordOf(installed)?.canManage === true;
         if (disposed) return;
-        const listed = listOf(recordOf(installed)?.installations).flatMap((entry) => {
+        const installations = listOf(recordOf(installed)?.installations).flatMap((entry) => {
             const read = installationRead(entry);
             return read ? [read] : [];
         });
-        // The list names no screens: each configuring installation is read on its own.
-        const installations = await Promise.all(listed.map(configurationAttach));
-        if (disposed) return;
         const current = store.getState();
         const { error: _cleared, ...rest } = current;
         store.setState(

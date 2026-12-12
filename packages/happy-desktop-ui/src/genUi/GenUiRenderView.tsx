@@ -12,6 +12,7 @@ import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
 import { Lightbox } from "../Lightbox";
 import { ModalOverlay } from "../ModalOverlay";
+import { Spinner } from "../Spinner";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
 import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./genUiGridColumns";
 import { GenUiIcon } from "./GenUiIcon";
@@ -146,8 +147,9 @@ const HostContext = createContext<Host>({
 /**
  * Whether the tappable row being drawn has run its action or is its group's
  * pick: its chevron is then drawn as a check, the mark a button leads with.
+ * While its action is carried out the chevron is a spinner instead.
  */
-const PressMarkContext = createContext(false);
+const PressMarkContext = createContext<"none" | "done" | "working">("none");
 
 /** Whether a box is inside a card, so a nested card drops its frame. */
 const InCardContext = createContext(false);
@@ -695,15 +697,17 @@ function PressView(props: { node: GenUiPress }) {
 
 function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure } = useActivation(
+    const { press, run, disabled, chosen, supported, result, failure, working } = useActivation(
         node.key,
         props.action,
         node.group,
     );
     /* The same done mark a button has: for a moment after the action ran, and for good once chosen. */
     const marked = press === "done" || chosen || result?.type === "success";
+    const busy = press === "pending" || working;
     return (
         <button
+            aria-busy={busy ? true : undefined}
             aria-pressed={node.group === undefined ? undefined : chosen}
             className="gen-ui-press"
             data-gen-ui-key={node.key}
@@ -716,7 +720,7 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
             title={supported ? failure?.message : NOT_SUPPORTED}
             type="button"
         >
-            <PressMarkContext value={marked}>
+            <PressMarkContext value={busy ? "working" : marked ? "done" : "none"}>
                 {node.children.map((child) => (
                     <Node key={child.key} node={child} />
                 ))}
@@ -807,7 +811,18 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
         case "icon": {
             /* A tappable row's chevron is its affordance, so it carries the row's done
                mark in the same box: a check in the text's ink, where a button draws its own. */
-            const mark = pressMarked && node.role === "inline" && node.name === "chevron-right";
+            const affordance = node.role === "inline" && node.name === "chevron-right";
+            const mark = pressMarked === "done" && affordance;
+            if (pressMarked === "working" && affordance)
+                return (
+                    <span
+                        className="gen-ui-icon"
+                        data-happy-desktop-ui="gen-ui-icon"
+                        data-role={node.role}
+                    >
+                        <Spinner frame={host.still ? 0 : undefined} size={14} />
+                    </span>
+                );
             return (
                 <span
                     className="gen-ui-icon"
