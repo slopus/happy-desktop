@@ -210,7 +210,24 @@ export function happyAgentClusterSecretPublicFrom(
             return base.type === "endpoint"
                 ? {
                       type: "endpoint",
-                      public: { ...base.public, targets: shape.targets.map(endpointTargetOf) },
+                      public: {
+                          ...base.public,
+                          targets: shape.targets.map(endpointTargetOf),
+                          /* Headers are typed with the value, so a typed value names them. */
+                          ...(value?.kind === "headers" && base.public.algorithm.kind === "headers"
+                              ? {
+                                    algorithm: {
+                                        kind: "headers",
+                                        headers: value.headers.map((header) => ({
+                                            name: header.name.trim(),
+                                            ...(header.prefix === ""
+                                                ? {}
+                                                : { prefix: header.prefix }),
+                                        })),
+                                    },
+                                }
+                              : {}),
+                      },
                   }
                 : base;
         case "ssh_key": {
@@ -271,11 +288,13 @@ function endpointTargetOf(
     const path = row.path.trim();
     const kept = row.kept;
     if (kept && kept.host === host && (kept.pathPrefixes?.[0] ?? "") === path) return kept;
+    /* The row edits the first path; the others it has no field for stay. */
+    const prefixes = [...(path === "" ? [] : [path]), ...(kept?.pathPrefixes?.slice(1) ?? [])];
     return {
         host,
         ...(kept?.ports ? { ports: kept.ports } : {}),
         ...(kept?.methods ? { methods: kept.methods } : {}),
-        ...(path === "" ? {} : { pathPrefixes: [path] }),
+        ...(prefixes.length === 0 ? {} : { pathPrefixes: prefixes }),
     };
 }
 

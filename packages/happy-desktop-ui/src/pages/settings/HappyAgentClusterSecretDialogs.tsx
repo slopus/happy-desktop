@@ -425,7 +425,9 @@ function ShapeFields(props: ShapeFieldsProps) {
     const { draft, disabled } = props;
     const shape = draft.shape;
     const error = (key: string) => (props.attempted ? props.errors.get(key) : undefined);
-    const aside = (label: string) => <Modified change={props.change?.(label)} />;
+    /* Only a form changing a secret marks fields; adding one has nothing to compare. */
+    const aside = (label: string) =>
+        props.change ? <Modified change={props.change(label)} /> : null;
     const diff = (label: string) => <FieldChange change={props.change?.(label)} />;
     const fixedTargets = disabled || props.fixedTargets === true;
     const value = (next: HappyAgentClusterSecretValueDraft, nextId = draft.nextId) =>
@@ -819,15 +821,21 @@ function FieldChange(props: { readonly change: HappyAgentClusterSecretFieldChang
     );
 }
 
-/** Marks a field that saving would change. */
+/**
+ * Marks a field that saving would change. It holds its place while hidden, so
+ * a label line is as tall with it as without and nothing moves when it comes
+ * or goes.
+ */
 function Modified(props: { readonly change: HappyAgentClusterSecretFieldChange | undefined }) {
-    if (props.change === undefined) return null;
+    const shown = props.change !== undefined;
     return (
-        <Badge
+        <span
+            aria-hidden={shown ? undefined : true}
             className="happy-agent-cluster-secret-form__modified"
-            label="Modified"
-            variant="warning"
-        />
+            data-shown={shown}
+        >
+            <Badge label="Modified" variant="warning" />
+        </span>
     );
 }
 
@@ -1246,6 +1254,11 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         value: happyAgentClusterSecretValueDraftFor(opened.public),
         nextId: 1_000,
     }));
+    /*
+     * What the fields the form has no input for are laid over: the agent's
+     * proposal, until the person keeps the stored value.
+     */
+    const [keptBase, setKeptBase] = useState(opened.public);
     /* The person chose to type the value again; a change that moves it asks for it anyway. */
     const [replacing, setReplacing] = useState(props.initialReplacing ?? false);
     const [attempted, setAttempted] = useState(false);
@@ -1269,11 +1282,11 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
         const kept = happyAgentClusterSecretPublicFrom(
             draft.shape,
             replacing ? draft.value : undefined,
-            opened.public,
+            keptBase,
         );
         const typing = replacing || happyAgentClusterSecretNeedsValue(stored, kept) !== undefined;
         const next = typing
-            ? happyAgentClusterSecretPublicFrom(draft.shape, draft.value, opened.public)
+            ? happyAgentClusterSecretPublicFrom(draft.shape, draft.value, keptBase)
             : kept;
         return {
             typing,
@@ -1484,7 +1497,6 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                 attempted={attempted}
                                                 disabled={disabled}
                                                 errors={errors}
-                                                fixedHeaders
                                                 nextId={form.nextId}
                                                 onChange={(value, nextId) =>
                                                     edit({
@@ -1501,7 +1513,17 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                                 <Box className="happy-agent-cluster-secret-form__add">
                                                     <Button
                                                         disabled={saving}
-                                                        onClick={() => setReplacing(false)}
+                                                        onClick={() => {
+                                                            /* The stored value, as it is stored: nothing typed is kept. */
+                                                            setKeptBase(stored);
+                                                            setReplacing(false);
+                                                            edit({
+                                                                ...form,
+                                                                value: happyAgentClusterSecretValueDraftFor(
+                                                                    stored,
+                                                                ),
+                                                            });
+                                                        }}
                                                         size="small"
                                                         variant="ghost"
                                                     >
