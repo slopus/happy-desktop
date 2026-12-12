@@ -732,18 +732,27 @@ function happyAgentConnectGroupProject(
                                     };
                                 },
                             ),
-                            // A Happy Cloud file shows as its card: name and size.
+                            // A Happy Cloud file shows as its card: name and size;
+                            // a picture shows as the picture, as an inline image does.
                             ...(element.files ?? []).map(
                                 (file, index): ConversationAttachment => ({
                                     kind: "linked",
                                     id: `${element.id}:file:${String(index)}`,
-                                    attachmentKind: "file",
+                                    attachmentKind: file.image === undefined ? "file" : "image",
                                     name: file.name,
                                     source: file.attachment,
                                     ...(file.mimeType === undefined
                                         ? {}
                                         : { mediaType: file.mimeType }),
                                     ...(file.size === undefined ? {} : { bytes: file.size }),
+                                    ...(file.image === undefined
+                                        ? {}
+                                        : {
+                                              openUrl: file.image.url,
+                                              width: file.image.width,
+                                              height: file.image.height,
+                                              thumbhash: file.image.thumbhash,
+                                          }),
                                 }),
                             ),
                         ],

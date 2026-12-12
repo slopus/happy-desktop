@@ -26,19 +26,50 @@ const CHUNK = 8 * MIB;
 type ByteRange = readonly [start: number, end: number];
 
 /** The attachment a finished upload answers, or the ranges an unfinished one holds. */
+/** A stored attachment as the upload answers it; a picture says so with what drawing it needs. */
+interface UploadedAttachment {
+    readonly id: string;
+    readonly name?: string;
+    readonly image?: {
+        readonly width: number;
+        readonly height: number;
+        readonly thumbhash: string;
+    };
+}
+
 type UploadAnswer =
-    | { readonly attachment: { readonly id: string; readonly name?: string } }
+    | { readonly attachment: UploadedAttachment }
     | { readonly received: readonly ByteRange[] };
 
 function uploadAnswerRead(value: unknown): UploadAnswer {
     const answer = value as {
-        readonly attachment?: { readonly id?: unknown; readonly name?: unknown };
+        readonly attachment?: {
+            readonly id?: unknown;
+            readonly name?: unknown;
+            readonly kind?: unknown;
+            readonly width?: unknown;
+            readonly height?: unknown;
+            readonly thumbhash?: unknown;
+        };
         readonly upload?: { readonly received?: unknown };
     } | null;
-    const id = answer?.attachment?.id;
+    const attachment = answer?.attachment;
+    const id = attachment?.id;
     if (typeof id === "string" && id.length > 0) {
-        const name = answer?.attachment?.name;
-        return { attachment: { id, ...(typeof name === "string" ? { name } : {}) } };
+        const name = attachment?.name;
+        const { kind, width, height, thumbhash } = attachment ?? {};
+        return {
+            attachment: {
+                id,
+                ...(typeof name === "string" ? { name } : {}),
+                ...(kind === "image" &&
+                typeof width === "number" &&
+                typeof height === "number" &&
+                typeof thumbhash === "string"
+                    ? { image: { width, height, thumbhash } }
+                    : {}),
+            },
+        };
     }
     const received = answer?.upload?.received;
     if (!Array.isArray(received))
@@ -63,7 +94,7 @@ function chunkNext(received: readonly ByteRange[], total: number): ByteRange | u
 }
 
 function attachmentBlock(
-    attachment: { readonly id: string; readonly name?: string },
+    attachment: UploadedAttachment,
     fallbackName: string,
 ): HappyCloudFileBlock {
     const name = attachment.name;
@@ -71,6 +102,7 @@ function attachmentBlock(
         type: "file",
         attachment: attachment.id,
         name: name !== undefined && name.length > 0 ? name : fallbackName,
+        ...(attachment.image === undefined ? {} : { kind: "image", ...attachment.image }),
     };
 }
 

@@ -1235,6 +1235,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             connection: groupsStore.getState().connection,
             endpoint,
             mediaUrl: toolCallMediaUrl,
+            attachmentUrl: (agentId, attachment) => client.attachmentUrl(agentId, attachment),
             hasMore: entry.hasMore,
             messages: [...entry.messages.values()],
             invalidMessages: [...entry.invalidMessages.values()],

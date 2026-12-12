@@ -93,6 +93,8 @@ export interface SessionProjectionInput {
      * presented, on the same authenticated origin as every other image it names.
      */
     mediaUrl: (agentId: string, toolCallId: string, index: number) => string;
+    /** Where this connection serves the bytes of a file sent to an agent, on the same origin. */
+    attachmentUrl: (agentId: string, attachment: string) => string;
     hasMore: boolean;
     messages: readonly TranscriptMessage[];
     invalidMessages?: readonly TranscriptInvalidMessage[];
@@ -491,6 +493,7 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
     const reader: TranscriptReader = {
         endpoint: input.endpoint,
         mediaUrl: input.mediaUrl,
+        attachmentUrl: input.attachmentUrl,
         agentId: input.agent.id,
         userProfiles: input.userProfiles,
         currentUserId: input.currentUserId,
@@ -1773,6 +1776,7 @@ interface TranscriptReader {
     readonly endpoint: string;
     /** Stable for the connection's life, so it takes no part in the memory below. */
     readonly mediaUrl: SessionProjectionInput["mediaUrl"];
+    readonly attachmentUrl: SessionProjectionInput["attachmentUrl"];
     readonly userProfiles?: ReadonlyMap<string, UserProfile>;
     readonly currentUserId?: string;
     readonly agentId: string;
@@ -1824,17 +1828,33 @@ function messageText(message: Message): string {
  * The Happy Cloud files one message names. The block is Happy Cloud's addition
  * to the send contract, so the daemon's block type does not list it.
  */
-function userMessageFiles(message: Message): readonly UserMessageFile[] {
+function userMessageFiles(message: Message, reader: TranscriptReader): readonly UserMessageFile[] {
     const files: UserMessageFile[] = [];
     for (const block of message.content as readonly { readonly type: string }[]) {
         if (block.type !== "file") continue;
-        const file = block as Partial<Record<keyof UserMessageFile, unknown>>;
+        const file = block as Partial<
+            Record<keyof UserMessageFile | "kind" | "width" | "height" | "thumbhash", unknown>
+        >;
         if (typeof file.attachment !== "string" || typeof file.name !== "string") continue;
         files.push({
             attachment: file.attachment,
             name: file.name,
             ...(typeof file.mimeType === "string" ? { mimeType: file.mimeType } : {}),
             ...(typeof file.size === "number" ? { size: file.size } : {}),
+            // The server says a file is a picture only once it has decoded it.
+            ...(file.kind === "image" &&
+            typeof file.width === "number" &&
+            typeof file.height === "number" &&
+            typeof file.thumbhash === "string"
+                ? {
+                      image: {
+                          url: reader.attachmentUrl(reader.agentId, file.attachment),
+                          width: file.width,
+                          height: file.height,
+                          thumbhash: file.thumbhash,
+                      },
+                  }
+                : {}),
         });
     }
     return files;
@@ -1872,7 +1892,7 @@ function messageElementsProject(
     const base = { groupId: runId, runId, createdAt: message.createdAt };
     if (message.role === "user") {
         const senderAgent = senderAgentOf(message, reader);
-        const files = userMessageFiles(message);
+        const files = userMessageFiles(message, reader);
         const text = messageText(message);
         // The server's own metadata, read once here into its typed shape.
         const genUiAction = happyAgentGenUiActionResultRead(
