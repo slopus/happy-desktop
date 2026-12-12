@@ -3484,7 +3484,7 @@ function happyAgentTasksSection(
                 ? {}
                 : { taskVisiting: happyAgent.taskVisiting }),
         })
-            .filter((task) => pinned?.has(task.id) !== true)
+            .filter((task) => task === happyAgent.taskVisiting || pinned?.has(task.id) !== true)
             .flatMap((task) =>
                 taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown),
             )
@@ -3517,6 +3517,7 @@ function happyAgentTasksSection(
  */
 function happyAgentTasksSupported(happyAgent: AppHappyAgentEntry): boolean {
     return (
+        happyAgent.taskVisiting !== undefined ||
         (happyAgent.tasks?.length ?? 0) > 0 ||
         happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASKS_VERSION)
     );
@@ -4391,26 +4392,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     const happyAgentOf = (happyAgentId: string) =>
         directory.happyAgents.find((happyAgent) => happyAgent.id === happyAgentId);
-    /**
-     * Opens a task named outside the sidebar, such as from the feed or a
-     * profile: a task the reader has joined opens at once, and one they are
-     * not in is joined, and then opened.
-     */
+    /** Open immediately. The workspace owns joining and restoring the addressed task. */
     const taskOpen = (taskId: HappyAgentTaskId): void => {
-        const session = active?.session;
-        if (!active || !session) return;
-        const open = (task: HappyAgentTask) =>
-            props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
-        const task = active.tasks?.find((entry) => entry.id === taskId);
-        if (task) {
-            open(task);
-            return;
-        }
-        if (!activeHappyAgentOnline()) return;
-        void session.workspace
-            .taskJoin(taskId)
-            .then(() => taskJoinedThen(session.workspace, taskId, open))
-            .catch(() => undefined);
+        if (!active?.session) return;
+        const list = active.session.workspace.get().list;
+        const task =
+            list.tasks.find((entry) => entry.id === taskId) ??
+            list.taskDirectory.find((entry) => entry.id === taskId) ??
+            list.tasksArchived.find((entry) => entry.id === taskId);
+        if (task) props.onChatSelect(active.id, task.workspaceId, task.conversation.id);
     };
     /**
      * Opens a live artifact's page from the Artifacts page as a browser tab
@@ -4549,30 +4539,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         surfaceSupportStore.get,
         surfaceSupportStore.get,
     );
-    /**
-     * Opens what an artifact, bot, or task Surface points at, where it always
-     * opens: the artifact viewer, or the bot's or task's own chat. Answers
-     * whether it could — not for one the reader cannot see, nor for a task
-     * they are not in.
-     */
-    const surfaceTargetOpen = (
-        happyAgent: AppHappyAgentEntry,
-        surface: HappyAgentSurface,
-    ): boolean => {
+    /** Open a Surface's target just as a link to it would. */
+    const surfaceTargetOpen = (surface: HappyAgentSurface): void => {
         const target = surface.target;
-        if (target?.state !== "available") return false;
-        if (target.kind === "artifact") {
-            if (artifactOpen === undefined) return false;
-            artifactOpen(happyAgent.id, target.id);
-            return true;
+        if (!active || target?.state !== "available") return;
+        if (target.kind === "artifact") artifactOpen?.(active.id, target.id);
+        else if (target.kind === "task") taskOpen(target.id);
+        else {
+            const bot = active.bots.find((entry) => entry.id === target.id);
+            if (bot) props.onChatSelect(active.id, bot.workspaceId, bot.conversation.id);
         }
-        const place =
-            target.kind === "bot"
-                ? happyAgent.bots.find((bot) => bot.id === target.id)
-                : happyAgent.tasks?.find((task) => task.id === target.id);
-        if (place === undefined) return false;
-        props.onChatSelect(happyAgent.id, place.workspaceId, place.conversation.id);
-        return true;
     };
     const desktop = props.platform === "desktop";
     // Happy's own update wins the row. Restarting the app is the larger event of
@@ -5981,25 +5957,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 : { groupId: location.groupId, chatId: location.sessionId },
                         )
                     }
-                    onTargetOpen={(surface) => {
-                        if (surfaceTargetOpen(active, surface)) return;
-                        // A task the reader is not in is joined, and then opened.
-                        const target = surface.target;
-                        if (target?.state !== "available" || target.kind !== "task") return;
-                        if (!activeHappyAgentOnline()) return;
-                        void workspace
-                            .taskJoin(target.id)
-                            .then(() =>
-                                taskJoinedThen(workspace, target.id, (task) =>
-                                    props.onChatSelect(
-                                        active.id,
-                                        task.workspaceId,
-                                        task.conversation.id,
-                                    ),
-                                ),
-                            )
-                            .catch(() => undefined);
-                    }}
+                    onTargetOpen={surfaceTargetOpen}
                     clock={session.clock}
                     places={surfacePlacesOf(active)}
                     {...(activeAvailability?.refusal === undefined
@@ -7895,28 +7853,6 @@ function HappyAgentSurfaceChat(props: {
 }
 
 const SURFACE_CHAT_LOADING = { type: "loading" } as const;
-
-/**
- * Hands the task to `open` once the reader's join of it has landed, and
- * never if the host refuses it. Joining answers as soon as it is asked, so
- * the task is among the reader's Tasks only once the host has answered.
- */
-function taskJoinedThen(
-    workspace: HappyAgentWorkspaceStore,
-    taskId: HappyAgentTaskId,
-    open: (task: HappyAgentTask) => void,
-): void {
-    const settled = (): boolean => {
-        const list = workspace.get().list;
-        const task = list.tasks.find((entry) => entry.id === taskId);
-        if (task !== undefined) open(task);
-        return task !== undefined || !list.tasksJoining.has(taskId);
-    };
-    if (settled()) return;
-    const unsubscribe = workspace.subscribe(() => {
-        if (settled()) unsubscribe();
-    });
-}
 
 /** What a reference Surface's page says about what it points at. */
 function surfaceReferenceView(

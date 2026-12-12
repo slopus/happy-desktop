@@ -1214,7 +1214,8 @@ export function happyAgentSessionListStoreCreate(
                 });
                 continue;
             }
-            if (!task.canArchive) {
+            // A new archive after we started joining is a separate decision.
+            if (!task.canArchive || restore.joinAsked) {
                 taskRestores.delete(taskId);
                 continue;
             }
@@ -1223,7 +1224,17 @@ export function happyAgentSessionListStoreCreate(
             restore[phase] = true;
             queueMicrotask(() => {
                 if (disposed || taskRestores.get(taskId) !== restore) return;
+                const current = internal
+                    .getState()
+                    .catalog.tasks.find((entry) => entry.id === taskId);
+                if (!current?.archived || current.archiving !== task.archiving) return;
                 taskFailureWithdraw(taskId);
+                // Stopping an archive is best effort. Its refusal, even a late
+                // one, cannot cancel the request against the finished archive.
+                if (current.archiving) {
+                    deps.connectActions.unarchiveTask(taskId);
+                    return;
+                }
                 const mutationId = connectMutationTrack(deps.connectActions.unarchiveTask(taskId));
                 taskMutations.set(mutationId, { taskId, action: "unarchive" });
                 restore.mutationIds.add(mutationId);
@@ -1799,12 +1810,13 @@ export function happyAgentSessionListStoreCreate(
         entries: readonly T[],
         order: readonly string[],
     ): readonly T[] => {
+        const held = new Set(order);
         const arranged = orderByIds(
-            entries.filter((entry) => order.includes(entry.id)),
+            entries.filter((entry) => held.has(entry.id)),
             order,
         );
         let next = 0;
-        return entries.map((entry) => (order.includes(entry.id) ? arranged[next++]! : entry));
+        return entries.map((entry) => (held.has(entry.id) ? arranged[next++]! : entry));
     };
 
     const optimisticOrderApply = (
@@ -2947,7 +2959,14 @@ export function happyAgentSessionListStoreCreate(
             if (expired) {
                 pendingMutationIds.delete(expired);
                 subtaskMutations.delete(expired);
-                taskMutations.delete(expired);
+                const expiredTask = taskMutations.get(expired);
+                if (expiredTask !== undefined) {
+                    const { taskId } = expiredTask;
+                    if (taskJoins.get(taskId) === expired) taskJoins.delete(taskId);
+                    if (taskRestores.get(taskId)?.mutationIds.has(expired))
+                        taskRestores.delete(taskId);
+                    taskMutations.delete(expired);
+                }
                 const sessionId = sessionArchiveMutationIds.get(expired);
                 sessionArchiveMutationIds.delete(expired);
                 if (sessionId && sessionArchiveIntents.get(sessionId)?.mutationId === expired)

@@ -2924,8 +2924,9 @@ export function happyAgentWorkspaceStoreCreate(
      * archived.
      */
     let taskVisit:
-        | { readonly groupId: HappyAgentGroupId; readonly taskId: HappyAgentTaskId }
-        | undefined; // A changed document opens as the rendered change; every other file, having
+        | { readonly groupId: HappyAgentGroupId; readonly visitingId?: HappyAgentTaskId }
+        | undefined;
+    // A changed document opens as the rendered change; every other file, having
     // no rendering, opens on the unified diff it falls back to.
     let fileViewMode: HappyAgentFileViewMode = "rendered";
     let fileViewWrap = false;
@@ -3700,7 +3701,7 @@ export function happyAgentWorkspaceStoreCreate(
             openGroupReadRefusal(),
         );
         const archiveStatus = openGroupArchiveStatus();
-        const visitedId = taskVisit?.taskId;
+        const visitedId = taskVisit?.visitingId;
         const taskVisiting =
             visitedId === undefined || listSnapshot.tasks.some((task) => task.id === visitedId)
                 ? undefined
@@ -6719,19 +6720,31 @@ export function happyAgentWorkspaceStoreCreate(
     const taskVisitApply = (): void => {
         const groupId = addressedGroupId;
         if (taskVisit !== undefined && taskVisit.groupId !== groupId) taskVisit = undefined;
-        if (groupId === undefined || taskVisit !== undefined) return;
+        if (groupId === undefined) return;
         const listSnapshot = list.get();
-        const listed = taskOfGroup(listSnapshot.tasks, groupId);
-        if (listed !== undefined) {
-            taskVisit = { groupId, taskId: listed.id };
+        if (taskVisit !== undefined) {
+            // Once joined, a later leave must never resurrect the temporary row.
+            const id = taskVisit.visitingId;
+            if (id !== undefined && listSnapshot.tasks.some((task) => task.id === id))
+                taskVisit = { groupId };
+            return;
+        }
+        if (taskOfGroup(listSnapshot.tasks, groupId) !== undefined) {
+            taskVisit = { groupId };
             return;
         }
         const unlisted =
             taskOfGroup(listSnapshot.taskDirectory, groupId) ??
             taskOfGroup(listSnapshot.tasksArchived, groupId);
         if (unlisted === undefined) return;
-        taskVisit = { groupId, taskId: unlisted.id };
-        if (tasksArchivedHere.has(unlisted.id)) return;
+        if (
+            tasksArchivedHere.has(unlisted.id) ||
+            (!unlisted.archived && unlisted.membership !== undefined)
+        ) {
+            taskVisit = { groupId };
+            return;
+        }
+        taskVisit = { groupId, visitingId: unlisted.id };
         if (unlisted.archived && !unlisted.canArchive) return;
         list.taskRestore(unlisted.id);
     };
@@ -8152,6 +8165,13 @@ export function happyAgentWorkspaceStoreCreate(
         // A joined task is addressed the same way; leaving one moves the reader
         // off it the way archiving a bot does.
         for (const task of listSnapshot.tasks) listedIds.add(task.workspaceId);
+        // Unarchive and join arrive separately. Keep the address through the
+        // active, unjoined read between them instead of reporting a removal.
+        const visitingId = taskVisit?.visitingId;
+        if (visitingId !== undefined) {
+            const visiting = listSnapshot.taskDirectory.find((task) => task.id === visitingId);
+            if (visiting) listedIds.add(visiting.workspaceId);
+        }
         // An archived task stays addressable: its row leaves the sidebar, but a
         // reader with it open keeps reading it. One they archived themselves
         // from here is closed, the way leaving one is.
@@ -9538,9 +9558,8 @@ export function happyAgentWorkspaceStoreCreate(
             return groupCloseRun(
                 list.get().tasks.find((task) => task.id === taskId)?.workspaceId,
                 () => list.taskArchive(taskId),
-            ).then((taken) => {
-                if (!taken) tasksArchivedHere.delete(taskId);
-                return taken;
+            ).finally(() => {
+                tasksArchivedHere.delete(taskId);
             });
         },
         taskBrowseOpen() {

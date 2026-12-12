@@ -1178,6 +1178,7 @@ export function happyAgentDirectoryStoreCreate(
             taskFailures: NO_TASK_FAILURES,
             taskPins: undefined,
             taskPinFailure: undefined,
+            taskVisiting: undefined,
             session: undefined,
             setup: undefined,
         };
