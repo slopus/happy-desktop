@@ -11024,11 +11024,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     : peekArtifact(reference.id as HappyAgentArtifactId, reference.version);
             if (reference.kind !== "agent") return undefined;
             const agentId = reference.id as HappyAgentSessionId;
-            // A delegated child the session list does not name is a chat of
-            // the open group, as the card that names it opens it today.
+            // An agent no listing holds, such as an archived subtask, is where
+            // its read by id puts it; a delegated child nothing names is a chat
+            // of the open group, as the card that names it opens it today.
+            const read = agentTitles.get(agentId);
             const groupId =
                 (peekEntities.agents.get(agentId)?.groupId as HappyAgentGroupId | undefined) ??
                 taskSubtasks.find((subtask) => subtask.conversation.id === agentId)?.workspaceId ??
+                (read?.type === "ready" ? (read.workspaceId as HappyAgentGroupId) : undefined) ??
                 openGroup?.id;
             return groupId === undefined ? undefined : { kind: "chat", groupId, agentId };
         }
@@ -11063,11 +11066,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ...selection(link.selection),
         };
     };
-    /** Whether this workspace has a side pane for the thing. */
-    const peekSplitOffered = (target: HappyAgentPeekTarget): boolean =>
-        target.kind !== "chat" ||
-        taskPanes === undefined ||
-        taskSubtasks.some((subtask) => subtask.conversation.id === target.agentId);
+    /**
+     * Whether this workspace has a side pane for the thing. A chat never goes
+     * there: every chat opens in the main view, wherever it is opened from
+     * (Kirill: "for now all chats in the main view only").
+     */
+    const peekSplitOffered = (target: HappyAgentPeekTarget): boolean => target.kind !== "chat";
     /** Whether a shared tab shows the thing. */
     const peekTabShows = (
         tab: HappyAgentTaskLayoutTab | undefined,
@@ -11117,9 +11121,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 });
             return;
         }
+        // A chat opens in the main view, never in a side pane.
         if (target.kind === "chat") {
-            if (taskPanes !== undefined) taskTabOpen({ kind: "chat", agentId: target.agentId });
-            else props.workspace.panel.chatTabOpen(target.agentId, peekLabel(target));
+            peekMain(target);
             return;
         }
         if (taskFileShow(target.groupId, target.path, target.view, target.selection)) return;
@@ -11190,6 +11194,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 placeStore.focusUpdate("main");
             else if (
                 placeStore.get().peek === undefined &&
+                target.kind !== "chat" &&
                 taskSideShown &&
                 peekTabShows(taskSideFront, target)
             )
