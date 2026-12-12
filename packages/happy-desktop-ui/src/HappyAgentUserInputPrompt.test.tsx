@@ -181,7 +181,7 @@ it("shimmers on Submit without moving the button, choices, or following content"
         ]);
         expect(getComputedStyle(submit).opacity).toBe("1");
         expect(submit.disabled).toBe(true);
-        expect(checkbox.disabled).toBe(true);
+        expect(checkbox.disabled, "options stay clickable while a submission is in flight").toBe(false);
         expect(checkbox.checked).toBe(true);
         expect(root.querySelector('[data-action="submit"]')).toBe(submit);
         expect(root.querySelector('input[type="checkbox"]')).toBe(checkbox);

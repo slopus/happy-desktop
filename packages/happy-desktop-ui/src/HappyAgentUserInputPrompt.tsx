@@ -31,7 +31,7 @@ export type HappyAgentUserInputPromptProps = {
     selection?: Readonly<Record<string, readonly string[]>>;
     /** Reports the whole selection after each tick, for an owner that keeps it. */
     onSelectionChange?: (requestId: string, answers: HappyAgentUserInputAnswerMap) => void;
-    /** Disables the controls while a prior submission is in flight. */
+    /** Holds Submit while a prior submission is in flight; the options stay clickable. */
     pending?: boolean;
     /** Disables only submission while keeping local option selection editable. */
     submitDisabled?: boolean;
@@ -102,8 +102,10 @@ export function HappyAgentUserInputPrompt(props: HappyAgentUserInputPromptProps)
         props.onSelectionChange?.(request.requestId, next);
     };
 
-    /* Settled or in flight, the options stay where they are and cannot change. */
-    const frozen = resolved || props.pending === true;
+    /* Only a settled question's options stay where they are and cannot change.
+       While it is open they are always clickable, a submission in flight and a
+       free-form question beside them included. */
+    const frozen = resolved;
     const complete = request.questions.every(
         (question) => !question.required || (answers[question.id]?.length ?? 0) > 0,
     );

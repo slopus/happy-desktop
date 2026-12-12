@@ -197,8 +197,6 @@ export type ConversationRowContext = {
      * single line, live or ended, whatever the run holds.
      */
     readonly toolSection?: boolean;
-    /** Group tool calls: an answered question is one line rather than its card. */
-    readonly questionLine?: boolean;
     /** The transcript is among people; see `ConversationPeople`. */
     readonly people?: ConversationBubbles;
     /**
@@ -1999,20 +1997,6 @@ export function conversationRowHeight(
             entry.request.kind === "userInput" &&
             context.surface === "conversation" &&
             conversationAgentRowStartsGroup(entries, index);
-        /* `AnsweredQuestionLine` is the line a tool section is. */
-        if (
-            context.questionLine &&
-            entry.request.kind === "userInput" &&
-            entry.request.status === "answered"
-        )
-            return rowHeightCached(
-                cache,
-                entry,
-                `question-line:${lead ? "lead" : "plain"}`,
-                () =>
-                    (lead ? ACTIVITY_LEAD_CHROME + ACTIVITY_LEAD_RUN_SEPARATION : 0) +
-                    ACTIVITY_HEIGHT.tool,
-            );
         return rowHeightCached(
             cache,
             entry,

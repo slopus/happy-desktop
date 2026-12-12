@@ -1670,15 +1670,23 @@ export function happyAgentChatStoreCreate(
                                 return;
                             // Failure belongs to the card's existing Retry action,
                             // not the composer: its message has already been sent.
+                            // What the person ticked on the card goes with the
+                            // reply; a question with nothing ticked points at it.
+                            const ticked = requestSelections.get(pendingQuestion.requestId);
                             void answerInputRun({
                                 requestId: pendingQuestion.requestId,
                                 answers: Object.fromEntries(
-                                    pendingQuestion.questions.map((question) => [
-                                        question.id,
-                                        [
-                                            "Replied in chat. Read the user's message and attachments.",
-                                        ],
-                                    ]),
+                                    pendingQuestion.questions.map((question) => {
+                                        const selected = ticked?.[question.id] ?? [];
+                                        return [
+                                            question.id,
+                                            selected.length > 0
+                                                ? [...selected]
+                                                : [
+                                                      "Replied in chat. Read the user's message and attachments.",
+                                                  ],
+                                        ];
+                                    }),
                                 ),
                             }).catch(() => undefined);
                         },
