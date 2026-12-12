@@ -865,7 +865,8 @@ const LIFT_MS = 120;
 const SETTLE_MS = 160;
 /** How far outside the scrollport a stopped spinner starts turning again: about three rows. */
 const SPINNER_SIGHT_MARGIN = 96;
-const SETTLE_EASING = "cubic-bezier(0.22, 1, 0.36, 1)";
+// Keep a small final slope so WebKit does not pause before the last subpixel of a drop.
+const SETTLE_EASING = "cubic-bezier(0.22, 1, 0.36, 0.95)";
 /**
  * How long the body takes to scroll an active row into view: a quarter of a
  * millisecond for each pixel on top of `REVEAL_MIN_MS`, up to `REVEAL_MAX_MS`,
