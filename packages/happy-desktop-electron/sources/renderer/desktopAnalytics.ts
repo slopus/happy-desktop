@@ -1,4 +1,5 @@
 import {
+    ANALYTICS_EFFORTS,
     ANALYTICS_INSTALL_ID_PATTERN,
     analyticsAccountProperties,
     analyticsClientCreate,
@@ -1364,7 +1365,8 @@ export function desktopAnalyticsCreate(options: {
     const modelOf = (model: HappyAgentActivityModel): AnalyticsModelProperties => ({
         model_family: analyticsModelFamily(model.modelId),
         model_provider_kind: analyticsProviderKind(model.providerType),
-        effort: model.effort ?? null,
+        // The shared analytics catalog can lag the levels a model offers.
+        effort: ANALYTICS_EFFORTS.find((level) => level === model.effort) ?? null,
     });
 
     const errorThrottle = analyticsErrorThrottleCreate();

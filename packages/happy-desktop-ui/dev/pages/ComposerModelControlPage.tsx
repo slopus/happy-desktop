@@ -24,6 +24,7 @@ const EFFORT_LABELS = {
     high: "High",
     xhigh: "Extra High",
     max: "Maximum",
+    persistent: "Persistent",
 } as const;
 
 function efforts(...ids: (keyof typeof EFFORT_LABELS)[]): readonly ComposerModelEffort[] {
@@ -36,10 +37,10 @@ function efforts(...ids: (keyof typeof EFFORT_LABELS)[]): readonly ComposerModel
 
 const CODEX_MODELS: readonly ComposerModelChoice[] = [
     {
-        id: "gpt-6-astra",
-        label: "GPT-6 Astra",
-        efforts: efforts("low", "medium", "high", "xhigh", "max"),
-        effort: "medium",
+        id: "openai/gpt-6.3-astra",
+        label: "GPT-6.3 Astra",
+        efforts: efforts("low", "medium", "high", "xhigh", "max", "persistent"),
+        effort: "high",
     },
     {
         id: "gpt-6-sol",
@@ -121,8 +122,8 @@ const SERVICES: readonly ComposerModelService[] = [
 const ASTRA: ComposerModelSelection = {
     service: "codex",
     account: "codex",
-    model: "gpt-6-astra",
-    effort: "xhigh",
+    model: "openai/gpt-6.3-astra",
+    effort: "persistent",
 };
 
 /** The moment the fixtures' ages are told from: 3:00 PM today, wherever the page is open. */
@@ -814,7 +815,7 @@ export function ComposerModelControlPage() {
             <Specimen
                 number="14"
                 label="Header focus above a hovered row"
-                detail="Keyboard focus on Codex's header above a hovered, selected GPT-6 Astra, in the composer. Nothing touches."
+                detail="Keyboard focus on Codex's header above a hovered, selected GPT-6.3 Astra, in the composer. Nothing touches."
                 stage="surface"
             >
                 <div
@@ -835,7 +836,10 @@ export function ComposerModelControlPage() {
                             <Picker
                                 preview={{
                                     panel: "model",
-                                    activeModel: { service: "codex", model: "gpt-6-astra" },
+                                    activeModel: {
+                                        service: "codex",
+                                        model: "openai/gpt-6.3-astra",
+                                    },
                                     accountFocus: "codex",
                                 }}
                             />

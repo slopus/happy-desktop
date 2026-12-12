@@ -11,6 +11,7 @@ const EFFORT_LABELS: Readonly<Record<string, string>> = {
     xhigh: "Extra high",
     max: "Maximum",
     ultra: "Ultra",
+    persistent: "Persistent",
 };
 
 /**

@@ -6,7 +6,7 @@ import type {
     HappyAgentModelPreferencePersistence,
     HappyAgentNewSessionStart,
 } from "./happyAgentModelStore.js";
-import { deepEqual } from "./happyAgentSupport.js";
+import { deepEqual, happyAgentThinkingLevelRead } from "./happyAgentSupport.js";
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     type HappyAgentThinkingLevel,
@@ -39,22 +39,6 @@ function object(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : undefined;
-}
-function effortParse(value: unknown): HappyAgentThinkingLevel | undefined {
-    switch (value) {
-        case "off":
-        case "on":
-        case "minimal":
-        case "low":
-        case "medium":
-        case "high":
-        case "xhigh":
-        case "max":
-        case "ultra":
-            return value;
-        default:
-            return undefined;
-    }
 }
 function accessParse(value: unknown): HappyAgentPermissionMode | undefined {
     switch (value) {
@@ -98,8 +82,8 @@ function documentParse(value: unknown): HappyAgentModelPreferenceDocument {
     // Legacy defaults embedded an effort in the model. Move that choice into
     // the separate effort field before import, where an existing daemon key wins.
     const defaultEffort =
-        effortParse(object(entry["defaultSelection"])?.["effort"]) ??
-        effortParse(entry["defaultEffort"]);
+        happyAgentThinkingLevelRead(object(entry["defaultSelection"])?.["effort"]) ??
+        happyAgentThinkingLevelRead(entry["defaultEffort"]);
     const defaultPermissionMode = accessParse(entry["defaultPermissionMode"]);
     const newSessionStart = startParse(entry["newSessionStart"]);
     const preferences: Record<string, Record<string, HappyAgentModelPreference>> = Object.create(
@@ -110,7 +94,7 @@ function documentParse(value: unknown): HappyAgentModelPreferenceDocument {
         for (const [modelId, raw] of Object.entries(object(models) ?? {})) {
             const preference = object(raw);
             if (!preference) continue;
-            const effort = effortParse(preference["effort"]);
+            const effort = happyAgentThinkingLevelRead(preference["effort"]);
             const tier = preference["serviceTier"];
             provider[modelId] = {
                 ...(effort ? { effort } : preference["effort"] === null ? { effort: null } : {}),

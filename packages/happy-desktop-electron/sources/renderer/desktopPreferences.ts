@@ -11,6 +11,7 @@ import type {
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     happyAgentPermissionModeRead,
+    happyAgentThinkingLevelRead,
 } from "happy-desktop-state";
 import type {
     DesktopAppearanceMode,
@@ -20,18 +21,6 @@ import type {
     DesktopScrollbarVisibility,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
-
-const THINKING_LEVELS: ReadonlySet<string> = new Set([
-    "off",
-    "on",
-    "minimal",
-    "low",
-    "medium",
-    "high",
-    "xhigh",
-    "max",
-    "ultra",
-]);
 
 export interface DesktopPreferences {
     readonly initialAppearance: DesktopAppearanceMode;
@@ -161,8 +150,8 @@ function settingsDesktop(config: DesktopConfig): HappyAgentSettingsDesktop {
 
 function settingsInitial(config: DesktopConfig): HappyAgentSettingsInitial {
     const effort =
-        thinkingLevel(config.defaultEffort) ??
-        thinkingLevel(config.defaultModel?.effort) ??
+        happyAgentThinkingLevelRead(config.defaultEffort) ??
+        happyAgentThinkingLevelRead(config.defaultModel?.effort) ??
         HAPPY_AGENT_DEFAULT_THINKING_LEVEL;
     return {
         ...(config.defaultModel ? { defaultModelId: config.defaultModel.modelId } : {}),
@@ -184,15 +173,15 @@ function preferenceDocument(config: DesktopConfig): HappyAgentModelPreferenceDoc
     for (const preference of config.modelPreferences) {
         const provider = preferences[preference.providerId] ?? {};
         provider[preference.modelId] = {
-            effort: thinkingLevel(preference.lastEffort) ?? null,
+            effort: happyAgentThinkingLevelRead(preference.lastEffort) ?? null,
             serviceTier: preference.lastSpeed,
         };
         preferences[preference.providerId] = provider;
     }
     return {
         defaultEffort:
-            thinkingLevel(config.defaultEffort) ??
-            thinkingLevel(config.defaultModel?.effort) ??
+            happyAgentThinkingLevelRead(config.defaultEffort) ??
+            happyAgentThinkingLevelRead(config.defaultModel?.effort) ??
             HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
         ...(config.defaultModel ? { defaultModelId: config.defaultModel.modelId } : {}),
         ...(config.lastPickedModel
@@ -269,8 +258,4 @@ function configFromPreferenceDocument(
         version: 1,
         ...(current.windowsSandbox === undefined ? {} : { windowsSandbox: current.windowsSandbox }),
     };
-}
-
-function thinkingLevel(value: string | undefined): HappyAgentThinkingLevel | undefined {
-    return value && THINKING_LEVELS.has(value) ? (value as HappyAgentThinkingLevel) : undefined;
 }

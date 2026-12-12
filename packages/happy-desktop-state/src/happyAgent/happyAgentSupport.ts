@@ -111,7 +111,17 @@ const THINKING_LABELS: Record<HappyAgentThinkingLevel, string> = {
     xhigh: "Extra High",
     max: "Maximum",
     ultra: "Ultra",
+    persistent: "Persistent",
 };
+
+function isThinkingLevel(value: unknown): value is HappyAgentThinkingLevel {
+    return typeof value === "string" && Object.hasOwn(THINKING_LABELS, value);
+}
+
+/** A session or saved preference can name a level this client does not know. */
+export function happyAgentThinkingLevelRead(value: unknown): HappyAgentThinkingLevel | undefined {
+    return isThinkingLevel(value) ? value : undefined;
+}
 
 export function happyAgentThinkingLabel(level: HappyAgentThinkingLevel): string {
     return THINKING_LABELS[level];

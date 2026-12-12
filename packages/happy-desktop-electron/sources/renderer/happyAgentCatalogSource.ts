@@ -31,7 +31,7 @@ import {
     type HappyAgentTaskPinGroupId,
     type HappyAgentTaskPins,
     happyAgentTaskPinGlyphRead,
-    type HappyAgentThinkingLevel,
+    happyAgentThinkingLevelRead,
     type HappyAgentWorktree,
     type HappyAgentWorktreeId,
 } from "happy-desktop-state";
@@ -780,7 +780,7 @@ function sessionProject(
  * a second reading of the same fields that could drift from it.
  */
 function conversationProject(session: GroupSession): HappyAgentConversationSummaryInput {
-    const effort = thinkingLevel(session.effort);
+    const effort = happyAgentThinkingLevelRead(session.effort);
     const serviceTier = session.serviceTier;
     return {
         id: session.id as HappyAgentSessionId,
@@ -817,21 +817,4 @@ function conversationProject(session: GroupSession): HappyAgentConversationSumma
         ...(session.lastMessageAt === undefined ? {} : { lastMessageAt: session.lastMessageAt }),
         ...(session.lastActivityAt === undefined ? {} : { lastActivityAt: session.lastActivityAt }),
     };
-}
-
-export function thinkingLevel(value: string | undefined): HappyAgentThinkingLevel | undefined {
-    if (
-        value === "off" ||
-        value === "on" ||
-        value === "minimal" ||
-        value === "low" ||
-        value === "medium" ||
-        value === "high" ||
-        value === "xhigh" ||
-        value === "max" ||
-        value === "ultra"
-    ) {
-        return value;
-    }
-    return undefined;
 }

@@ -304,7 +304,8 @@ export type HappyAgentThinkingLevel =
     | "high"
     | "xhigh"
     | "max"
-    | "ultra";
+    | "ultra"
+    | "persistent";
 
 /** Happy's default reasoning level when the selected model offers it. */
 export const HAPPY_AGENT_DEFAULT_THINKING_LEVEL: HappyAgentThinkingLevel = "medium";
