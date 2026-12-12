@@ -75,6 +75,7 @@ import {
     type ConversationPeople,
 } from "./conversationMessageGrouped";
 import {
+    agentContentWidth,
     contentWidth,
     conversationMessagePeople,
     conversationReferencesSignature,
@@ -1267,7 +1268,7 @@ export function ConversationView(props: ConversationViewProps) {
                                     : "";
                             return frames === "" ? placed : `${placed}|${frames}`;
                         })}
-                        estimateRowWidth={contentWidth}
+                        estimateRowWidth={props.people ? contentWidth : agentContentWidth}
                         estimateVersion={textLayoutGeneration}
                         footer={workingStatusRow}
                         footerBefore={transcript.length}

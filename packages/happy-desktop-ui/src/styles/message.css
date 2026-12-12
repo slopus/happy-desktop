@@ -615,13 +615,27 @@
     padding-left: 20px;
 }
 
-/* In an agent's conversation someone else's bubble has no face lane, and its
-   words start on the agent's 30px text line: the bubble stands 1px further
-   out, and its right edge 1px further in, so the measure is unchanged. */
+/* In an agent's conversation every row stands 29px further in
+   (`AGENT_FACE_LANE`), and someone else's bubble keeps no lane of its own: its
+   words start on the agent's 30px text line, the bubble standing 1px further
+   out and its right edge 1px further in, so the measure is unchanged. The face
+   closing their run stands in the column's lane, on the composer's 12px edge,
+   8px off the bubble. */
+.happy-conversation[data-people="agent"] .happy-message-list__content {
+    box-sizing: border-box;
+    padding-left: 29px;
+}
+
 .happy-conversation[data-people="agent"]
     .happy-message[data-peer]:not([data-agent]):not([data-own]) {
     padding-right: 33px;
     padding-left: 19px;
+}
+
+.happy-conversation[data-people="agent"]
+    .happy-message[data-peer]:not([data-agent]):not([data-own])
+    .happy-message__gutter {
+    left: -17px;
 }
 
 .happy-message[data-peer][data-peer-lane][data-own]:not([data-agent]) {

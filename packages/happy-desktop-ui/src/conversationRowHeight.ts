@@ -437,6 +437,13 @@ const PEOPLE_INCOMING_INSET = INCOMING_INSET + 2;
  * 48px in: the row's 48px padding in place of the 20px it has without one.
  */
 export const PEOPLE_FACE_LANE = 28;
+/**
+ * `.happy-conversation[data-people="agent"] .happy-message-list__content`: in
+ * an agent's conversation every row stands 29px further in, so the face that
+ * closes a teammate's run fits on its left, 8px off their bubble, while the
+ * agent's words and the bubble's share one start line.
+ */
+const AGENT_FACE_LANE = 29;
 /** `.happy-message__peer-name`: the 18px name line under the 2px that lowers it. */
 const PEOPLE_NAME_HEIGHT = 20;
 /**
@@ -592,6 +599,10 @@ const COMPUTE_DETAIL_TOP = 4;
 /** The list's content measure, after the shared readable maximum. */
 export function contentWidth(width: number): number {
     return Math.min(width, CONTENT_MEASURE);
+}
+/** The width rows occupy in an agent's conversation, inside its face lane. */
+export function agentContentWidth(width: number): number {
+    return contentWidth(width) - AGENT_FACE_LANE;
 }
 /**
  * Painted height of a message's photos: at most four, in justified rows at
@@ -1097,6 +1108,8 @@ export type ConversationMessagePeople = ConversationPeopleRun & {
     readonly named: boolean;
     /** The row keeps the face lane clear: on its left, or on its right when the reader's own. */
     readonly lane: boolean;
+    /** Someone else's bubble that closes their run, with their face beside it. */
+    readonly face: boolean;
     /** Opens a run under a row that is not a person's bubble, in an agent's conversation. */
     readonly leads: boolean;
 };
@@ -1123,6 +1136,7 @@ export function conversationMessagePeople(
             (run.closes ? 2 : 0) |
             (others && run.opens ? 4 : 0) |
             (group ? 8 : 0) |
+            (others && run.closes ? 32 : 0) |
             (beside &&
             run.opens &&
             index > 0 &&
@@ -1133,12 +1147,13 @@ export function conversationMessagePeople(
 }
 /* Every value a row among people can take, made once: a memoized row is
    handed the same object for the same standing on every render. */
-const PEOPLE_ROWS: readonly ConversationMessagePeople[] = Array.from({ length: 32 }, (_, bits) => ({
+const PEOPLE_ROWS: readonly ConversationMessagePeople[] = Array.from({ length: 64 }, (_, bits) => ({
     opens: (bits & 1) !== 0,
     closes: (bits & 2) !== 0,
     named: (bits & 4) !== 0,
     lane: (bits & 8) !== 0,
     leads: (bits & 16) !== 0,
+    face: (bits & 32) !== 0,
 }));
 
 /** Whether the transcript draws this attachment among the message's photos. */
