@@ -238,8 +238,13 @@ export function TeamActivityFlowPage() {
             title="Team activity"
             width={WINDOWS[0].width + 96}
         >
-            <Screen detail="the whole team, last month and this one" number="01" screen="01-team">
+            <Screen
+                detail="the whole team, last month and this one, with a day's tooltip open"
+                number="01"
+                screen="01-team"
+            >
                 <HappyAgentTeamActivitySettings
+                    tooltipOpenDate="2026-12-02"
                     members={members}
                     scope="team"
                     today={TODAY}
@@ -248,6 +253,7 @@ export function TeamActivityFlowPage() {
             </Screen>
             <Screen detail="one person picked" number="02" screen="02-person">
                 <HappyAgentTeamActivitySettings
+                    tooltipOpenDate="2026-12-02"
                     defaultMemberId="u-steve"
                     members={members}
                     scope="team"
@@ -257,6 +263,7 @@ export function TeamActivityFlowPage() {
             </Screen>
             <Screen detail="counting tokens instead of messages" number="03" screen="03-tokens">
                 <HappyAgentTeamActivitySettings
+                    tooltipOpenDate="2026-12-02"
                     defaultMetric="tokens"
                     members={members}
                     scope="team"

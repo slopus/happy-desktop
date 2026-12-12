@@ -109,6 +109,27 @@ export function TooltipPage() {
                     <DimensionRule label="bubble starts at the trigger's leading edge · 4 px clear below it" />
                 </div>
             </Specimen>
+
+            <Specimen
+                detail="A second, quieter line under the label qualifies it, as a calendar day's provider split does under its count."
+                label="Detail line"
+                number="05"
+                stage="surface"
+            >
+                <div style={{ display: "flex", flexDirection: "column", gap: "64px" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "64px" }}>
+                        <Tooltip
+                            detail="Claude Code 60 · Codex 24"
+                            label="Tue, Dec 2 · 84 messages"
+                            open
+                            placement="bottom"
+                        >
+                            <span style={label}>Day</span>
+                        </Tooltip>
+                    </div>
+                    <DimensionRule label="label over detail · 40 px high · secondary color" />
+                </div>
+            </Specimen>
         </ComponentPage>
     );
 }

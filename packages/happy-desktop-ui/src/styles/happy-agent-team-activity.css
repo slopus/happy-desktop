@@ -296,3 +296,58 @@
     background-color: var(--text-link);
     color: var(--text-inverse);
 }
+
+/* The key under the months, centred: each shade and the amounts it stands for. */
+.happy-team-activity__legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 12px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-team-activity__legend-step {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.happy-team-activity__legend-swatch {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    background-color: var(--surface-selected);
+}
+
+.happy-team-activity__legend-swatch[data-level="1"] {
+    background-color: color-mix(in srgb, var(--text-link) 25%, transparent);
+}
+
+.happy-team-activity__legend-swatch[data-level="2"] {
+    background-color: color-mix(in srgb, var(--text-link) 45%, transparent);
+}
+
+.happy-team-activity__legend-swatch[data-level="3"] {
+    background-color: color-mix(in srgb, var(--text-link) 70%, transparent);
+}
+
+.happy-team-activity__legend-swatch[data-level="4"] {
+    background-color: var(--text-link);
+}
+
+/* Each day sits in a slot, its tooltip's anchor where it has one: the slots
+   are the week row's seven equal columns, and the day fills its slot. */
+.happy-team-activity__week > .happy-team-activity__tip {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.happy-team-activity__tip > .happy-team-activity__day {
+    width: 100%;
+}

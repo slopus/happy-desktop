@@ -162,6 +162,17 @@
     }
 }
 
+/* With a detail line, the label and the detail stack, the detail in the
+   secondary color; each is still one 16px line, so the bubble grows by 16px. */
+.happy-tooltip__bubble[data-detail] {
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.happy-tooltip__detail {
+    color: var(--text-secondary);
+}
+
 /* The chord after the text. The cap is 2px taller than the line, so it hangs
    1px into the padding above and below and the bubble stays 24px. */
 .happy-tooltip__shortcut {
