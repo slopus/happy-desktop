@@ -5,6 +5,7 @@ import {
     type HappyAgentMemberActivityDay,
 } from "happy-desktop-state";
 import { Avatar } from "../../Avatar";
+import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
 import { Tooltip, type TooltipAlign } from "../../Tooltip";
 
@@ -40,6 +41,8 @@ export interface HappyAgentTeamActivitySettingsProps {
     readonly today: string;
     /** True before the first reading arrives, so "no activity" is not claimed early. */
     readonly loading?: boolean;
+    /** Why the last reading failed; what was read before stays on screen under it. */
+    readonly error?: string;
     /** The person shown first; absent, the whole team. */
     readonly defaultMemberId?: string;
     /** What the days count first; absent, messages. */
@@ -98,18 +101,25 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     );
     const [vendorId, setVendorId] = useState(props.defaultVendorId);
     const members = props.members;
+    const error = props.error ? (
+        <Banner tone="danger" title="Usage unavailable">
+            {props.error}
+        </Banner>
+    ) : null;
     if (!members.some((member) => member.daily.some((day) => day.messages > 0 || day.tokens > 0)))
         return (
-            <EmptyState
-                animation={props.loading ? "snail" : undefined}
-                description={
-                    props.loading
-                        ? "Reading what the team has been doing."
-                        : "Each day someone on the team talks to an agent fills in here."
-                }
-                icon={props.loading ? "clock" : "pulse"}
-                title={props.loading ? "Loading activity…" : "No activity yet"}
-            />
+            error ?? (
+                <EmptyState
+                    animation={props.loading ? "snail" : undefined}
+                    description={
+                        props.loading
+                            ? "Reading what the team has been doing."
+                            : "Each day someone on the team talks to an agent fills in here."
+                    }
+                    icon={props.loading ? "clock" : "pulse"}
+                    title={props.loading ? "Loading activity…" : "No activity yet"}
+                />
+            )
         );
     // What was spent on an unknown provider counts under All and has no filter.
     const used = new Set(
@@ -216,6 +226,7 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
     ];
     return (
         <div className="happy-team-activity" data-happy-desktop-ui="happy-agent-team-activity">
+            {error}
             <dl className="happy-team-activity__stats">
                 {stats.map((stat, index) => (
                     <div

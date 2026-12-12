@@ -300,6 +300,28 @@ export function TeamActivityFlowPage() {
                     vendors={vendors}
                 />
             </Screen>
+            <Screen detail="before the first reading arrives" number="07" screen="07-loading">
+                <HappyAgentTeamActivitySettings
+                    loading
+                    members={[]}
+                    scope="team"
+                    today={TODAY}
+                    vendors={vendors}
+                />
+            </Screen>
+            <Screen
+                detail="the server could not be read, and nothing was read before"
+                number="08"
+                screen="08-error"
+            >
+                <HappyAgentTeamActivitySettings
+                    error="The Happy Cloud server could not be reached."
+                    members={[]}
+                    scope="team"
+                    today={TODAY}
+                    vendors={vendors}
+                />
+            </Screen>
         </ComponentPage>
     );
 }

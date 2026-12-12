@@ -1,3 +1,9 @@
+import { createStore } from "zustand/vanilla";
+import type { UserError } from "../types.js";
+import { happyAgentCloudTeamUsageAllowed } from "./happyAgentCloudTeamUsage.js";
+import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import { happyAgentUserError } from "./happyAgentSupport.js";
+
 /** What a day, a person's whole window, or one provider's part of either came to. */
 export interface HappyAgentMemberActivityCounts {
     readonly messages: number;
@@ -114,3 +120,125 @@ export function happyAgentMemberActivityRead(
         return member ? [member] : [];
     });
 }
+
+/**
+ * How many days back Settings › Usage asks for: last month and this one, and
+ * the days of the week last month starts in.
+ */
+export const HAPPY_AGENT_MEMBER_ACTIVITY_DAYS = 70;
+
+export interface HappyAgentMemberActivitySnapshot {
+    /** True until the first answer, so "no activity" is never claimed early. */
+    readonly loading: boolean;
+    /**
+     * `team` when the reader holds `usage.view_server` and `members` is
+     * everyone with activity; `self` when it is only the reader.
+     */
+    readonly scope: "team" | "self";
+    /** Everyone with activity in the window, as the server listed them. */
+    readonly members: readonly HappyAgentMemberActivity[];
+    /** Why the last read failed; what was read before stays. */
+    readonly error?: UserError;
+}
+
+/**
+ * Settings › Usage on a Happy Cloud server that says `memberActivity`: what
+ * each person did with agents, per day. It has no realtime channel, so it is
+ * read when first followed and again every few seconds while followed, and
+ * not at all otherwise.
+ */
+export interface HappyAgentMemberActivityStore {
+    get(): HappyAgentMemberActivitySnapshot;
+    subscribe(listener: () => void): () => void;
+    [Symbol.dispose](): void;
+}
+
+const POLL_INTERVAL_MS = 10_000;
+
+const LOADING: HappyAgentMemberActivitySnapshot = { loading: true, scope: "self", members: [] };
+
+export function happyAgentMemberActivityStoreCreate(deps: {
+    readonly request: HappyCloudRequest;
+}): HappyAgentMemberActivityStore {
+    const store = createStore<HappyAgentMemberActivitySnapshot>()(() => LOADING);
+    const listeners = new Set<() => void>();
+    let disposed = false;
+    let reading = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const schedule = (): void => {
+        if (disposed || listeners.size === 0 || timer !== undefined) return;
+        timer = setTimeout(() => {
+            timer = undefined;
+            load();
+        }, POLL_INTERVAL_MS);
+    };
+
+    const read = async (): Promise<HappyAgentMemberActivitySnapshot> => {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const [answer, team] = await Promise.all([
+            deps.request(
+                "GET",
+                `v0/usage/members?days=${String(HAPPY_AGENT_MEMBER_ACTIVITY_DAYS)}&tz=${encodeURIComponent(tz)}`,
+            ),
+            happyAgentCloudTeamUsageAllowed(deps.request),
+        ]);
+        const members = happyAgentMemberActivityRead(answer);
+        if (members === undefined) throw new Error("The server's usage answer could not be read.");
+        return { loading: false, scope: team ? "team" : "self", members };
+    };
+
+    function load(): void {
+        if (disposed || reading || listeners.size === 0) return;
+        reading = true;
+        void read().then(
+            (snapshot) => {
+                reading = false;
+                if (disposed) return;
+                store.setState(snapshot, true);
+                schedule();
+            },
+            (error: unknown) => {
+                reading = false;
+                if (disposed) return;
+                store.setState({ loading: false, error: happyAgentUserError(error) });
+                schedule();
+            },
+        );
+    }
+
+    return {
+        get: () => store.getState(),
+        subscribe(listener) {
+            if (disposed) return () => undefined;
+            listeners.add(listener);
+            const unsubscribe = store.subscribe(listener);
+            // Subscribing during React's commit never publishes synchronously.
+            if (listeners.size === 1) queueMicrotask(load);
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                unsubscribe();
+                listeners.delete(listener);
+                if (listeners.size === 0 && timer !== undefined) {
+                    clearTimeout(timer);
+                    timer = undefined;
+                }
+            };
+        },
+        [Symbol.dispose]() {
+            disposed = true;
+            if (timer !== undefined) clearTimeout(timer);
+            timer = undefined;
+            listeners.clear();
+        },
+    };
+}
+
+/** Where member activity cannot be read: it shows nothing and never changes. */
+export const happyAgentMemberActivityStoreNoop: HappyAgentMemberActivityStore = {
+    get: () => LOADING,
+    subscribe: () => () => undefined,
+    [Symbol.dispose]: () => undefined,
+};

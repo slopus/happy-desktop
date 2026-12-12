@@ -221,6 +221,10 @@ import {
     type HappyAgentDailyUsageStore,
 } from "./happyAgentDailyUsageStore.js";
 import {
+    happyAgentMemberActivityStoreCreate,
+    type HappyAgentMemberActivityStore,
+} from "./happyAgentMemberActivity.js";
+import {
     happyAgentMembersStoreCreate,
     type HappyAgentMembersStore,
 } from "./happyAgentMembersStore.js";
@@ -463,6 +467,11 @@ export interface HappyAgentWorkspaceClient {
     linkPreviews(): LinkPreviewsStore | undefined;
     /** Settings › Usage's year of daily token totals; undefined where it cannot be read. */
     dailyUsage(): HappyAgentDailyUsageStore | undefined;
+    /**
+     * Settings › Usage's per-person activity on a Happy Cloud server; undefined
+     * anywhere else, and while the server's health does not say `memberActivity`.
+     */
+    memberActivity(): HappyAgentMemberActivityStore | undefined;
     /**
      * Settings › Members: who is on a Happy Cloud server, their teams and
      * invites. Undefined anywhere but a Happy Cloud server.
@@ -1089,6 +1098,7 @@ export function happyAgentWorkspaceClientCreate(
     let linkPreviewsStore: LinkPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
+    let memberActivityStore: HappyAgentMemberActivityStore | undefined;
     let messaging:
         | { readonly store: HappyMessagingStore; readonly writer: HappyMessagingStoreWriter }
         | undefined;
@@ -1871,6 +1881,15 @@ export function happyAgentWorkspaceClientCreate(
             dailyUsageStore ??= happyAgentDailyUsageStoreCreate({ read });
             return dailyUsageStore;
         },
+        memberActivity() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "memberActivity"))
+                return undefined;
+            memberActivityStore ??= happyAgentMemberActivityStoreCreate({ request });
+            return memberActivityStore;
+        },
         members() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const cloud = deps.cloudServer;
@@ -2255,6 +2274,8 @@ export function happyAgentWorkspaceClientCreate(
             dailyUsageStore = undefined;
             membersStore?.[Symbol.dispose]();
             membersStore = undefined;
+            memberActivityStore?.[Symbol.dispose]();
+            memberActivityStore = undefined;
             messaging?.store[Symbol.dispose]();
             messaging = undefined;
             for (const store of messagingChannelStores.values()) store[Symbol.dispose]();

@@ -76,6 +76,9 @@ import {
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
     happyAgentDailyUsageStoreNoop,
+    happyAgentMemberActivityStoreNoop,
+    HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR,
+    type HappyAgentMemberActivitySnapshot,
     happyAgentCloudProviderAddFlows,
     happyAgentCloudProviderAddLabelDefault,
     happyAgentCloudProviderAddNewAllowed,
@@ -159,6 +162,8 @@ import {
     GptLiveSettings,
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
+    HappyAgentTeamActivitySettings,
+    type HappyAgentTeamActivitySettingsProps,
     happyAgentCloudColumns,
     providerAccountName,
     type HappyAgentProviderRow,
@@ -1124,20 +1129,30 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // and the clock ticks the time left until each reset, only while that
     // category is the one on screen.
     const usageOpen = section === "usage";
+    // A Happy Cloud server that says `memberActivity` shows each person's
+    // activity in Usage instead, and the provider accounts' reads are not started.
+    const memberActivityStore = usageOpen ? host?.session?.memberActivity?.() : undefined;
+    const memberActivity = useSyncExternalStore(
+        (memberActivityStore ?? happyAgentMemberActivityStoreNoop).subscribe,
+        (memberActivityStore ?? happyAgentMemberActivityStoreNoop).get,
+        (memberActivityStore ?? happyAgentMemberActivityStoreNoop).get,
+    );
+    const providerUsageOpen = usageOpen && memberActivityStore === undefined;
     // Inference reads the same entries for when each account was last used and
     // how its login refreshes, without the token counts Usage follows.
     const usageStore =
-        (usageOpen || stateOpen || section === "providers"
+        (providerUsageOpen || stateOpen || section === "providers"
             ? host?.session?.providerUsage
             : undefined) ?? happyAgentProviderUsageStoreNoop;
     const usage = useSyncExternalStore(
-        usageOpen ? usageOpenSubscribe(usageStore) : usageStore.subscribe,
+        providerUsageOpen ? usageOpenSubscribe(usageStore) : usageStore.subscribe,
         usageStore.get,
         usageStore.get,
     );
     // The year of daily totals behind the activity grid, read only while Usage is on screen.
     const dailyUsageStore =
-        (usageOpen ? host?.session?.dailyUsage?.() : undefined) ?? happyAgentDailyUsageStoreNoop;
+        (providerUsageOpen ? host?.session?.dailyUsage?.() : undefined) ??
+        happyAgentDailyUsageStoreNoop;
     const dailyUsage = useSyncExternalStore(
         dailyUsageStore.subscribe,
         dailyUsageStore.get,
@@ -2193,6 +2208,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     secrets={secretRows(secrets.secrets)}
                     {...(secrets.error ? { error: secrets.error.message } : {})}
                     {...(unavailable === undefined ? {} : { unavailable })}
+                />
+            ) : section === "usage" && memberActivityStore ? (
+                <HappyAgentTeamActivitySettings
+                    {...teamActivityProps(memberActivity, members, currentTime)}
                 />
             ) : section === "usage" ? (
                 <HappyAgentUsageSettings
@@ -3626,6 +3645,57 @@ function providerTypeName(provider: HappyAgentProviderEntry): { typeName?: strin
 }
 
 /** "Owner · Design, Finance", or "Member" for an invite into no team of the server's own. */
+/**
+ * Settings › Usage's per-person activity, each person named and pictured as
+ * Members lists them, in that order. Someone no longer on the server keeps
+ * their activity under a plain name. Until both have been read nothing is
+ * shown, so no one appears unnamed for a moment.
+ */
+function teamActivityProps(
+    activity: HappyAgentMemberActivitySnapshot,
+    roster: HappyAgentMembersSnapshot,
+    now: number,
+): HappyAgentTeamActivitySettingsProps {
+    const order = new Map(
+        roster.members.flatMap((member, index) =>
+            member.userId === null ? [] : [[member.userId, { member, index }] as const],
+        ),
+    );
+    const members = roster.loading
+        ? []
+        : activity.members
+              .map((entry) => {
+                  const person = order.get(entry.userId)?.member;
+                  return {
+                      ...entry,
+                      name: person?.name ?? "Former member",
+                      ...(person?.photo ? { imageUrl: person.photo.url } : {}),
+                  };
+              })
+              .sort(
+                  (left, right) =>
+                      (order.get(left.userId)?.index ?? Infinity) -
+                      (order.get(right.userId)?.index ?? Infinity),
+              );
+    const vendorIds = new Set(
+        members.flatMap((member) =>
+            [...member.totals.byVendor.keys()].filter(
+                (id) => id !== HAPPY_AGENT_MEMBER_ACTIVITY_UNKNOWN_VENDOR,
+            ),
+        ),
+    );
+    const today = new Date(now);
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return {
+        scope: activity.scope,
+        members,
+        vendors: [...vendorIds].sort().map((id) => ({ id, name: happyAgentServiceName(id) })),
+        today: `${String(today.getFullYear())}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`,
+        loading: activity.loading || roster.loading,
+        ...(activity.error ? { error: activity.error.message } : {}),
+    };
+}
+
 function grantText(members: HappyAgentMembersSnapshot, grant: HappyAgentInviteGrant): string {
     const names = grant.teams.map((id) => members.teams.find((team) => team.id === id)?.name ?? id);
     return [

@@ -1080,6 +1080,13 @@ export interface AppHappyAgentSession {
     /** Settings › Usage's daily token history; absent or undefined where it cannot be read. */
     readonly dailyUsage?: () => import("happy-desktop-state").HappyAgentDailyUsageStore | undefined;
     /**
+     * Settings › Usage's per-person activity, on a Happy Cloud server that says
+     * `memberActivity`; absent or undefined elsewhere.
+     */
+    readonly memberActivity?: () =>
+        | import("happy-desktop-state").HappyAgentMemberActivityStore
+        | undefined;
+    /**
      * Settings › Inference, on a Happy Cloud server in the desktop or on
      * the web; absent or undefined elsewhere.
      */

@@ -214,6 +214,9 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentGenUiActionResultsStore
         | undefined;
     readonly dailyUsage: () => import("happy-desktop-state").HappyAgentDailyUsageStore | undefined;
+    readonly memberActivity: () =>
+        | import("happy-desktop-state").HappyAgentMemberActivityStore
+        | undefined;
     readonly cloudProviders: () =>
         | import("happy-desktop-state").HappyAgentCloudProvidersStore
         | undefined;
@@ -914,6 +917,7 @@ export function happyAgentConnectionOpen(input: {
                     genUiActions: () => client.genUiActions(),
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
+                    memberActivity: () => client.memberActivity(),
                     members: membersOf,
                     messaging: () => client.messaging(),
                     messagingChannel: (channelId) => client.messagingChannel(channelId),
