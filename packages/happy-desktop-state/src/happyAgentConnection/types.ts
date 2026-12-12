@@ -860,7 +860,13 @@ export interface TaskGroup {
     shortName?: string;
     path: string;
     createdAt: number;
+    /** Archived, or still being archived: either way it takes nothing new. */
     archived: boolean;
+    /**
+     * Present while the host is still archiving it (`status: "archiving"`): it
+     * is `archived` already, and cannot be brought back until that finishes.
+     */
+    archiving?: true;
     /**
      * Whether the caller may archive and unarchive it. False when the host has
      * not said: a task only known from `task.created` carries no answer until

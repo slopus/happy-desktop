@@ -185,7 +185,13 @@ export interface HappyAgentTask {
     readonly path: string;
     readonly displayPath: string;
     readonly createdAt: number;
+    /** Archived, or still being archived: either way it takes nothing new. */
     readonly archived: boolean;
+    /**
+     * Present while the host is still archiving it: its agent cleans up after
+     * itself, and it cannot be brought back until that finishes.
+     */
+    readonly archiving?: true;
     /** Whether the reader may archive and unarchive it. */
     readonly canArchive: boolean;
     /**

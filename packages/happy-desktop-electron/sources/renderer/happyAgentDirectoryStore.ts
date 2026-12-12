@@ -37,6 +37,7 @@ import type {
     HappyAgentProjectAddSnapshot,
     HappyAgentProjectGroup,
     HappyAgentSessionListSnapshot,
+    HappyAgentTask,
     HappyAgentTaskRepositoriesSnapshot,
     HappyAgentSessionLocation,
     HappyAgentViewersActivity,
@@ -212,6 +213,8 @@ export interface HappyAgentDirectoryEntry {
     readonly taskPins?: HappyAgentSessionListSnapshot["taskPins"];
     /** Why the last pin change did not go through. */
     readonly taskPinFailure?: HappyAgentSessionListSnapshot["taskPinFailure"];
+    /** The task open in the window while it is not in the reader's list; see the workspace's. */
+    readonly taskVisiting?: HappyAgentTask;
     readonly session?: HappyAgentSession;
     readonly setup?: HappyAgentConnectionHandle["setup"];
     /** The server refused this window's sign-in; absent while it holds. */
@@ -528,6 +531,7 @@ function projectsRead(
     | "taskFailures"
     | "taskPins"
     | "taskPinFailure"
+    | "taskVisiting"
 > {
     const workspace = session.workspace.get();
     const projects = workspace.list.projects;
@@ -544,6 +548,7 @@ function projectsRead(
         taskFailures: workspace.list.taskFailures,
         taskPins: workspace.list.taskPins,
         taskPinFailure: workspace.list.taskPinFailure,
+        taskVisiting: workspace.taskVisiting,
     };
 }
 
@@ -562,6 +567,7 @@ function projectsMatch(
         | "taskFailures"
         | "taskPins"
         | "taskPinFailure"
+        | "taskVisiting"
     >,
 ): boolean {
     return (
@@ -575,7 +581,8 @@ function projectsMatch(
         entry.tasks === next.tasks &&
         entry.taskFailures === next.taskFailures &&
         entry.taskPins === next.taskPins &&
-        entry.taskPinFailure === next.taskPinFailure
+        entry.taskPinFailure === next.taskPinFailure &&
+        entry.taskVisiting === next.taskVisiting
     );
 }
 

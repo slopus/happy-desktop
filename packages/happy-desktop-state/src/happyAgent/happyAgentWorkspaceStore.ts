@@ -132,6 +132,7 @@ import {
     happyAgentGroupAccessOf,
     happyAgentGroupAccessRefused,
     HAPPY_AGENT_GROUP_UNLISTED_REFUSAL,
+    type HappyAgentArchiveStatus,
     type HappyAgentGroupAccess,
 } from "./happyAgentGroupAccess.js";
 import {
@@ -787,6 +788,20 @@ export interface HappyAgentWorkspaceSnapshot {
      * refused always give the same reason.
      */
     readonly groupAccess: HappyAgentGroupAccess;
+    /**
+     * Where the addressed task or agent stands in being archived, absent while
+     * it is active: on its way back after the reader opened it, still being
+     * archived, or archived for good as far as this reader can say.
+     */
+    readonly archiveStatus?: HappyAgentArchiveStatus;
+    /**
+     * The task open here while it is not in the reader's own list: one they
+     * had not joined, or had left, or an archived one. Opening it joins them
+     * to it (bringing it back first when it is archived and they may), and
+     * the sidebar stands it at the top of Recent, where a task they join
+     * lands, until it is in their list or they move off it.
+     */
+    readonly taskVisiting?: HappyAgentTask;
     /**
      * Whether the addressed conversation belongs to another session rather than
      * to the addressed group's list. A delegated chat is readable but its runner
@@ -2901,7 +2916,16 @@ export function happyAgentWorkspaceStoreCreate(
      * readable where it is.
      */
     const tasksArchivedHere = new Set<HappyAgentTaskId>();
-    // A changed document opens as the rendered change; every other file, having
+    /**
+     * The task the addressed group belongs to, and whether this visit to it
+     * has acted for the reader yet. Decided once per visit, the first time the
+     * list holds the task, so a task the reader leaves while on it is not
+     * joined again under them, and one archived while they are on it stays
+     * archived.
+     */
+    let taskVisit:
+        | { readonly groupId: HappyAgentGroupId; readonly taskId: HappyAgentTaskId }
+        | undefined; // A changed document opens as the rendered change; every other file, having
     // no rendering, opens on the unified diff it falls back to.
     let fileViewMode: HappyAgentFileViewMode = "rendered";
     let fileViewWrap = false;
@@ -3675,6 +3699,13 @@ export function happyAgentWorkspaceStoreCreate(
             openGroupConversationRefusal(),
             openGroupReadRefusal(),
         );
+        const archiveStatus = openGroupArchiveStatus();
+        const visitedId = taskVisit?.taskId;
+        const taskVisiting =
+            visitedId === undefined || listSnapshot.tasks.some((task) => task.id === visitedId)
+                ? undefined
+                : (listSnapshot.taskDirectory.find((task) => task.id === visitedId) ??
+                  listSnapshot.tasksArchived.find((task) => task.id === visitedId));
         const terminalRefusal = client.happyCloud
             ? HAPPY_CLOUD_NO_TERMINALS
             : groupAccess.writeRefusal;
@@ -3700,6 +3731,8 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.groupAccess.writeRefusal === groupAccess.writeRefusal &&
                 snapshot.groupAccess.conversationRefusal === groupAccess.conversationRefusal &&
                 snapshot.groupAccess.readRefusal === groupAccess.readRefusal &&
+                snapshot.archiveStatus === archiveStatus &&
+                snapshot.taskVisiting === taskVisiting &&
                 snapshot.list === listSnapshot &&
                 snapshot.conversationDelegated === conversationDelegated &&
                 snapshot.layoutOwner === layoutOwner &&
@@ -3749,6 +3782,8 @@ export function happyAgentWorkspaceStoreCreate(
                           conversationDelegated,
                           ...(layoutOwner === undefined ? {} : { layoutOwner }),
                           groupAccess,
+                          ...(archiveStatus === undefined ? {} : { archiveStatus }),
+                          ...(taskVisiting === undefined ? {} : { taskVisiting }),
                           fileTabs,
                           recentTabs,
                           tabOrder,
@@ -6654,6 +6689,53 @@ export function happyAgentWorkspaceStoreCreate(
             openId,
         );
 
+    /** Where the open task or agent stands in being archived, absent while it is active. */
+    const openGroupArchiveStatus = (): HappyAgentArchiveStatus | undefined => {
+        const groupId = (addressedGroupId ?? openGroupId) as HappyAgentGroupId | undefined;
+        return groupId === undefined ? undefined : list.groupArchiveStatus(groupId, openId);
+    };
+
+    /**
+     * The task a group belongs to, by its own workspace or one of its
+     * subtasks', among `tasks`.
+     */
+    const taskOfGroup = (
+        tasks: readonly HappyAgentTask[],
+        groupId: HappyAgentGroupId,
+    ): HappyAgentTask | undefined =>
+        tasks.find(
+            (task) =>
+                task.workspaceId === groupId ||
+                happyAgentBotSubtasks([task]).some((subtask) => subtask.workspaceId === groupId),
+        );
+
+    /**
+     * Follows the reader onto the task the address is on. A task they are not
+     * in, reached by any route — a link, a search, the feed, an address — is
+     * joined, so it goes back into their list, and an archived one they may
+     * bring back is brought back and joined; a subtask's root task is joined
+     * for it. A task they archived from this window is closed, not reopened.
+     */
+    const taskVisitApply = (): void => {
+        const groupId = addressedGroupId;
+        if (taskVisit !== undefined && taskVisit.groupId !== groupId) taskVisit = undefined;
+        if (groupId === undefined || taskVisit !== undefined) return;
+        const listSnapshot = list.get();
+        const listed = taskOfGroup(listSnapshot.tasks, groupId);
+        if (listed !== undefined) {
+            taskVisit = { groupId, taskId: listed.id };
+            return;
+        }
+        const unlisted =
+            taskOfGroup(listSnapshot.taskDirectory, groupId) ??
+            taskOfGroup(listSnapshot.tasksArchived, groupId);
+        if (unlisted === undefined) return;
+        taskVisit = { groupId, taskId: unlisted.id };
+        if (tasksArchivedHere.has(unlisted.id)) return;
+        if (unlisted.archived && !unlisted.canArchive) return;
+        list.taskRestore(unlisted.id);
+    };
+
     /**
      * Why the open conversation may not be read at all. Such a conversation is
      * never acquired: the reason stands in for it instead of a transcript.
@@ -8223,6 +8305,7 @@ export function happyAgentWorkspaceStoreCreate(
             catalogAuthoritativeApply();
             subtasksRemovedApply();
             retainedListApply();
+            taskVisitApply();
             recompute();
         });
         // The tree already listed is where removals are counted from.
@@ -8822,6 +8905,7 @@ export function happyAgentWorkspaceStoreCreate(
                     sessionId: conversationId,
                 });
                 addressedGroupId = groupId;
+                taskVisitApply();
                 // After the address, so the folders this checkout left open
                 // are the ones its listing is read for.
                 if (fileScopeOf(groupId) === "all") workspaceFilesEnsure(groupId);
@@ -8855,6 +8939,7 @@ export function happyAgentWorkspaceStoreCreate(
             // The panel belongs to this group, so it learns the address before
             // the conversation is released rather than after.
             addressedGroupId = groupId;
+            taskVisitApply();
             openConversation(undefined);
             groupRestore(groupId);
             // The scope belongs to this checkout, so a group left listing every
@@ -8990,6 +9075,7 @@ export function happyAgentWorkspaceStoreCreate(
             // Addressing the Happy Agent's list addresses no group.
             fileCommentsSwitch(addressedGroupId, undefined);
             addressedGroupId = undefined;
+            taskVisitApply();
             displayedMainViewId = undefined;
             fileTreeExpansionLoad(undefined);
             fileSearchReset();
