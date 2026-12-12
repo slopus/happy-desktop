@@ -548,6 +548,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     {...(props.failure?.clock ? { clock: props.failure.clock } : {})}
                     current={props.failure?.current ?? false}
                     data-testid={props["data-testid"]}
+                    {...(props.rowExpanded === undefined ? {} : { detailsOpen: props.rowExpanded })}
+                    {...(props.onRowExpandedChange
+                        ? { onDetailsOpenChange: props.onRowExpandedChange }
+                        : {})}
                     failure={entry.failure}
                     onAssistanceRequest={
                         props.onErrorAssistanceRequest

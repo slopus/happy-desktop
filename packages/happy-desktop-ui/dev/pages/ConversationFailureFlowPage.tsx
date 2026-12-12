@@ -227,6 +227,17 @@ const noAccountMembers = failed({
     ],
 });
 
+/* River AI's own endpoint, sent the model name as typed, answers that it has
+   no such model: the server's sentence, and what Happy sent. */
+const riverModelNotFound = failed({
+    kind: "provider_error",
+    status: 404,
+    code: "model_not_found",
+    request: { url: "https://api.river.ai/v1/responses", model: "Kimi-K3.1-Pro" },
+    message:
+        'The endpoint has no model named "Kimi-K3.1-Pro" (HTTP 404, model_not_found). Check the model name in the provider\'s settings.',
+});
+
 type Screen = {
     readonly id: string;
     readonly label: string;
@@ -241,7 +252,11 @@ type Screen = {
     readonly chiefOwn?: boolean;
     /** The composer's model picker, seeded open beside the card. */
     readonly picker?: ComposerModelControlPreview;
-    readonly preview?: { readonly target?: string; readonly menu?: { readonly active?: string } };
+    readonly preview?: {
+        readonly target?: string;
+        readonly menu?: { readonly active?: string };
+        readonly details?: boolean;
+    };
 };
 
 const screens: readonly Screen[] = [
@@ -334,6 +349,19 @@ const screens: readonly Screen[] = [
         entries: [...before, ...noAccount],
         source: SOURCE_CLAUDE_SPENT,
         preview: { menu: {} },
+    },
+    {
+        id: "provider-error",
+        label: "Endpoint error · a team's own endpoint has no such model, Details shut",
+        entries: [...before, ...riverModelNotFound],
+        source: SOURCE_ALONE,
+    },
+    {
+        id: "provider-error-details",
+        label: "Endpoint error · Details open: what Happy sent and what came back, with Copy",
+        entries: [...before, ...riverModelNotFound],
+        source: SOURCE_ALONE,
+        preview: { details: true },
     },
     {
         id: "retrying",

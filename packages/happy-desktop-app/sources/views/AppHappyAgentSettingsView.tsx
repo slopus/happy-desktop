@@ -16,6 +16,7 @@ import type {
     HappyAgentSecret,
     HappyAgentModelKey,
     HappyAgentCustomProviderEditor,
+    HappyAgentCustomProviderPrefill,
     HappyAgentProvidersSnapshot,
     HappyAgentProvidersStore,
     HappyAgentCloudConnection,
@@ -1056,7 +1057,20 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (cloudProvidersStore ?? happyAgentCloudProvidersStoreNoop).get,
     );
     const cloudProviderDialogs = cloudProvidersStore
-        ? providerDialogsProps(cloudProviders, cloudProvidersStore, props.externalLinkOpen)
+        ? providerDialogsProps(
+              cloudProviders,
+              cloudProvidersStore,
+              props.externalLinkOpen,
+              providers.customProvidersManageable
+                  ? (prefill) => {
+                        if (!happyAgentOnline()) return;
+                        // The provider's own dialog takes the key form's place.
+                        cloudProvidersStore.addClose();
+                        cloudProvidersStore.detailClose();
+                        providersStore.customProviderCreateOpen(prefill);
+                    }
+                  : undefined,
+          )
         : undefined;
     // How much of each provider's accounts is used, read while Providers is on screen.
     const cloudUsageStore = section === "providers" ? host?.session?.cloudUsage?.() : undefined;
@@ -2966,6 +2980,7 @@ function providerRow(
             isDefault: provider.id === selection?.providerId && model.id === selection.modelId,
             modelId: model.id,
             name: model.name,
+            ...(model.wire === undefined ? {} : { wire: model.wire }),
         })),
         name: providerAccountName(provider.id, provider.name),
         ...providerTypeName(provider),
@@ -3544,6 +3559,7 @@ function providerDialogsProps(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     externalLinkOpen: ((url: string) => void) | undefined,
+    customProviderOpen: ((prefill: HappyAgentCustomProviderPrefill) => void) | undefined,
 ): HappyAgentAiProviderDialogsProps | undefined {
     const detail = snapshot.detail;
     const connection = detail
@@ -3575,7 +3591,12 @@ function providerDialogsProps(
                       ...(add.anchor?.credentialId === undefined
                           ? {}
                           : { credentialId: add.anchor.credentialId }),
-                      form: providerAddFormProps(snapshot, store, externalLinkOpen),
+                      form: providerAddFormProps(
+                          snapshot,
+                          store,
+                          externalLinkOpen,
+                          customProviderOpen,
+                      ),
                       onClose: () => {
                           store.addClose();
                           store.detailClose();
@@ -3599,9 +3620,12 @@ function providerAddFormProps(
     snapshot: HappyAgentCloudProvidersSnapshot,
     store: HappyAgentCloudProvidersStore,
     externalLinkOpen: ((url: string) => void) | undefined,
+    customProviderOpen: ((prefill: HappyAgentCustomProviderPrefill) => void) | undefined,
 ): HappyAgentProviderAddFormProps {
     const add = snapshot.add!;
     const labelPlaceholder = happyAgentCloudProviderAddLabelDefault(add.flow);
+    // A key whose endpoint serves other models is offered as a provider of its own.
+    const offer = customProviderOpen ? add.error?.customProvider : undefined;
     return {
         flows: happyAgentCloudProviderAddFlows(snapshot),
         flow: add.flow,
@@ -3609,7 +3633,18 @@ function providerAddFormProps(
         ...(labelPlaceholder === undefined ? {} : { labelPlaceholder }),
         phase: add.phase,
         ...(add.signIn ? { signIn: add.signIn } : {}),
-        ...(add.error ? { error: add.error } : {}),
+        ...(add.error
+            ? {
+                  error: {
+                      title: add.error.title,
+                      message: add.error.message,
+                      ...(offer ? { customProviderOffer: true } : {}),
+                  },
+              }
+            : {}),
+        ...(offer && customProviderOpen
+            ? { onCustomProviderOffer: () => customProviderOpen(offer) }
+            : {}),
         teamRoutingEditable: snapshot.teamAllowed,
         endpoints: snapshot.endpoints,
         endpoint: add.endpoint,
@@ -3641,6 +3676,9 @@ export function AppCustomProviderDialog(props: {
         <HappyAgentCustomProviderDialog
             {...customProviderDialogValues(providers.customProviderEditor)}
             onClose={() => providersStore.customProviderEditorClose()}
+            onModelsLoad={(baseUrl, apiKey) =>
+                providersStore.customProviderModelsLoad(baseUrl, apiKey)
+            }
             onSave={(values) =>
                 providersStore.customProviderSave(values.providerId, {
                     name: values.name,
@@ -3680,6 +3718,8 @@ function customProviderDialogValues(
         removing: editor.removing,
         ...(editor.providerId === undefined ? {} : { providerId: editor.providerId }),
         ...(editor.error ? { error: editor.error.message } : {}),
+        ...(editor.prefill ? { prefill: editor.prefill } : {}),
+        ...(editor.modelList ? { endpointModels: editor.modelList } : {}),
         ...(definition
             ? {
                   values: {

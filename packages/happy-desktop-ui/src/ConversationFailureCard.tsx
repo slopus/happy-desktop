@@ -1,14 +1,18 @@
-import { type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { ConversationErrorAssistance, ConversationFailure } from "happy-desktop-state";
 import { Button } from "./Button";
 import { CopyButton } from "./CopyButton";
 import { ConversationSwitchButton } from "./ConversationSwitchButton";
 import {
     conversationFailureCardLayout,
+    conversationFailureDetails,
+    conversationFailureDetailsText,
     conversationFailureLineAction,
     conversationFailureMessage,
     type ConversationFailureClock,
 } from "./conversationFailureText";
+import { Icon } from "./Icon";
+import { useMessageListDisclosureAnchor } from "./messageListDisclosureAnchor";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 
@@ -50,6 +54,12 @@ export interface ConversationFailureCardProps extends ConversationFailureActions
     readonly onAssistanceRequest?: () => void;
     /** Seeds the switch list open, and the row drawn as hovered, for a blueprint or test. */
     readonly previewMenu?: { readonly active?: string };
+    /**
+     * Whether the request's details are open, for an owner that keeps it, as
+     * a transcript does to size the row. The card keeps its own when absent.
+     */
+    readonly detailsOpen?: boolean;
+    readonly onDetailsOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -74,6 +84,10 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
         ...(props.assistance ? { assistance: props.assistance } : {}),
     });
     const lineAction = conversationFailureLineAction(props.failure);
+    const details = conversationFailureDetails(props.failure);
+    const [ownDetailsOpen, setOwnDetailsOpen] = useState(false);
+    const disclosureAnchor = useMessageListDisclosureAnchor();
+    const detailsOpen = props.detailsOpen ?? ownDetailsOpen;
     return (
         <div
             className={[
@@ -139,6 +153,62 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                             <span className="happy-conversation-failure-card__detail">
                                 {layout.assistance.detail}
                             </span>
+                        ) : null}
+                        {details ? (
+                            <div
+                                className="happy-conversation-failure-card__request"
+                                data-happy-desktop-ui="conversation-failure-request"
+                                data-open={detailsOpen ? "" : undefined}
+                            >
+                                <div className="happy-conversation-failure-card__request-bar">
+                                    <button
+                                        aria-expanded={detailsOpen}
+                                        className="happy-conversation-failure-card__request-toggle"
+                                        onClick={(event) => {
+                                            disclosureAnchor?.(event.currentTarget);
+                                            if (props.detailsOpen === undefined)
+                                                setOwnDetailsOpen(!detailsOpen);
+                                            props.onDetailsOpenChange?.(!detailsOpen);
+                                        }}
+                                        type="button"
+                                    >
+                                        <span>Details</span>
+                                        <Icon
+                                            name={detailsOpen ? "chevron-down" : "chevron-right"}
+                                            size={12}
+                                        />
+                                    </button>
+                                    {detailsOpen ? (
+                                        <CopyButton
+                                            caption="Copy"
+                                            className="happy-conversation-failure-card__request-copy"
+                                            copiedCaption="Copied"
+                                            label="Copy details"
+                                            text={conversationFailureDetailsText(details)}
+                                        />
+                                    ) : null}
+                                </div>
+                                {detailsOpen ? (
+                                    <dl
+                                        className="happy-conversation-failure-card__request-list"
+                                        data-happy-desktop-ui="conversation-failure-request-list"
+                                    >
+                                        {details.map((detail) => (
+                                            <div
+                                                className="happy-conversation-failure-card__request-row"
+                                                key={detail.label}
+                                            >
+                                                <dt className="happy-conversation-failure-card__request-label">
+                                                    {detail.label}
+                                                </dt>
+                                                <dd className="happy-conversation-failure-card__request-value">
+                                                    {detail.value}
+                                                </dd>
+                                            </div>
+                                        ))}
+                                    </dl>
+                                ) : null}
+                            </div>
                         ) : null}
                     </div>
                 </div>

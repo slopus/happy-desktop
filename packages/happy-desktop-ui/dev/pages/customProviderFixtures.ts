@@ -2,6 +2,11 @@ import type {
     LocalOnboardingAssistant,
     LocalOnboardingCustomProvider,
 } from "../../src/LocalOnboardingScreen";
+import type {
+    HappyAgentCustomProviderEndpointModels,
+    HappyAgentCustomProviderValues,
+} from "../../src/pages/settings/HappyAgentCustomProviderDialog";
+import type { HappyAgentProviderRow } from "../../src/pages/settings/HappyAgentProviderSettings";
 
 /**
  * A corporate machine: no CLI signed in, and its model access configured in
@@ -79,3 +84,84 @@ export const customProvidersChecking: readonly LocalOnboardingCustomProvider[] =
                   type: provider.type,
               },
     );
+
+/*
+ * River AI's own OpenAI-compatible endpoint, as its `GET /models` really
+ * answers: nine models, sorted, no context sizes.
+ */
+export const riverBaseUrl = "https://api.river.ai/v1";
+
+export const riverModels: HappyAgentCustomProviderEndpointModels = {
+    status: "loaded",
+    models: [
+        { id: "GLM-5.3" },
+        { id: "Qwen/Qwen3.5-9B" },
+        { id: "Qwen/Qwen3.8-27B-FP8" },
+        { id: "deepseek-ai/DeepSeek-V4.1-Flash" },
+        { id: "deepseek-ai/DeepSeek-V4.1-Flash-1017" },
+        { id: "moonshotai/Kimi-K3" },
+        { id: "moonshotai/Kimi-K3.1-Pro" },
+        { id: "nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4" },
+        { id: "zai-org/GLM-5.3-Flash" },
+    ],
+};
+
+/** The endpoint answered 404 at `/models`: the server's sentence, and typing them in. */
+export const riverModelsNotFound: HappyAgentCustomProviderEndpointModels = {
+    status: "failed",
+    message: "The endpoint has no model list at /models (HTTP 404).",
+};
+
+/** River saved with two of its models picked from the list. */
+export const riverProviderValues: HappyAgentCustomProviderValues = {
+    providerId: "river",
+    name: "River AI",
+    baseUrl: riverBaseUrl,
+    protocol: "openai_responses",
+    promptCacheKey: false,
+    models: [
+        {
+            id: "moonshotai/Kimi-K3.1-Pro",
+            name: "Kimi K3.1 Pro",
+            contextWindow: 128000,
+            images: false,
+        },
+        { id: "GLM-5.3", name: "GLM-5.3", contextWindow: null, images: false },
+    ],
+};
+
+/** River's card: each model with the exact name Happy sends it. */
+export const riverProviderRow: HappyAgentProviderRow = {
+    custom: { protocol: "openai_responses" },
+    enabled: true,
+    id: "river",
+    keys: {
+        addable: true,
+        source: "tenant",
+        list: [{ enabled: true, id: "default", label: "River key", state: "ready" }],
+    },
+    models: [
+        {
+            contextWindow: 128000,
+            efforts: [],
+            enabled: true,
+            id: "river:river/moonshotai/Kimi-K3.1-Pro",
+            isDefault: false,
+            modelId: "river/moonshotai/Kimi-K3.1-Pro",
+            name: "Kimi K3.1 Pro",
+            wire: "moonshotai/Kimi-K3.1-Pro",
+        },
+        {
+            efforts: [],
+            enabled: true,
+            id: "river:river/GLM-5.3",
+            isDefault: false,
+            modelId: "river/GLM-5.3",
+            name: "GLM-5.3",
+            wire: "GLM-5.3",
+        },
+    ],
+    name: "River AI",
+    serviceTiers: [],
+    status: "ready",
+};

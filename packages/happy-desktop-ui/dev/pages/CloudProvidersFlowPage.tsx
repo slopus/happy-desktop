@@ -333,6 +333,7 @@ function formProps(
         onFlowSelect: (flow) => set({ flow, phase: "idle" }),
         onLabelChange: (label) => set({ ...form, label }),
         onApiKeySubmit: noop,
+        onCustomProviderOffer: noop,
         onAwsKeysSubmit: noop,
         onSetupTokenSubmit: noop,
         onSignInStart: () =>
@@ -780,6 +781,29 @@ export function CloudProvidersFlowPage() {
                             label: "Gateway",
                             endpoint: "https://llm-gateway.acme.dev/anthropic",
                             auth: "bearer",
+                        }}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="The key works, but the endpoint serves its own models, not OpenAI's: the banner offers adding it as an OpenAI-compatible provider, with the endpoint and key typed"
+                label="Add: an endpoint with models of its own"
+                step="18b-add-endpoint-models"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        add={{
+                            flow: { kind: "apiKey", vendor: "openai" },
+                            phase: "idle",
+                            label: "River",
+                            endpoint: "https://api.river.ai/v1",
+                            auth: "bearer",
+                            error: {
+                                title: "Couldn't add the key",
+                                message:
+                                    "The key works, but this endpoint doesn't serve OpenAI's models. Add it as an OpenAI-compatible provider instead.",
+                                customProviderOffer: true,
+                            },
                         }}
                     />
                 )}

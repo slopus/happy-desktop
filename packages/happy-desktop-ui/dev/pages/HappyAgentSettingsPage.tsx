@@ -26,6 +26,13 @@ import {
     type HappyAgentUsageProviderRow,
 } from "../../src";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
+import {
+    riverBaseUrl,
+    riverModels,
+    riverModelsNotFound,
+    riverProviderRow,
+    riverProviderValues,
+} from "./customProviderFixtures";
 import { settingsDefaultModel, settingsMenus } from "./happyAgentSettingsFixtures";
 import { direct } from "./mobilePairingFixtures";
 import {
@@ -1414,9 +1421,183 @@ export function HappyAgentSettingsBlueprintPage() {
                         <HappyAgentCustomProviderDialog
                             loading={false}
                             onClose={noop}
+                            onModelsLoad={noop}
                             onSave={noop}
                             removing={false}
                             saving={false}
+                        />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The base URL and key typed: the endpoint is asked for its models"
+                label="Happy Agent settings — add a provider, reading its models"
+                number="03h"
+                screen="providers-custom-river-loading"
+            >
+                <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="providers"
+                        categories={categories}
+                        description="Every model provider this server knows about"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Inference"
+                    >
+                        <HappyAgentProviderSettings
+                            currentTime={PROVIDERS_NOW}
+                            onCustomProviderCreate={noop}
+                            onCustomProviderEdit={noop}
+                            onModelEnabledChange={noop}
+                            onProviderEnabledChange={noop}
+                            providers={[riverProviderRow, ...customProviders]}
+                        />
+                        <HappyAgentCustomProviderDialog
+                            endpointModels={{ status: "loading" }}
+                            prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
+                            loading={false}
+                            onClose={noop}
+                            onModelsLoad={noop}
+                            onSave={noop}
+                            removing={false}
+                            saving={false}
+                        />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="River's nine models to pick from, with a filter and Add all"
+                label="Happy Agent settings — add a provider, its models listed"
+                number="03i"
+                screen="providers-custom-river-loaded"
+            >
+                <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="providers"
+                        categories={categories}
+                        description="Every model provider this server knows about"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Inference"
+                    >
+                        <HappyAgentProviderSettings
+                            currentTime={PROVIDERS_NOW}
+                            onCustomProviderCreate={noop}
+                            onCustomProviderEdit={noop}
+                            onModelEnabledChange={noop}
+                            onProviderEnabledChange={noop}
+                            providers={[riverProviderRow, ...customProviders]}
+                        />
+                        <HappyAgentCustomProviderDialog
+                            endpointModels={riverModels}
+                            prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
+                            loading={false}
+                            onClose={noop}
+                            onModelsLoad={noop}
+                            onSave={noop}
+                            removing={false}
+                            saving={false}
+                        />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Two of River's models picked: each row's name is sent exactly as written"
+                label="Happy Agent settings — edit a provider, two models picked"
+                number="03j"
+                screen="providers-custom-river-picked"
+            >
+                <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="providers"
+                        categories={categories}
+                        description="Every model provider this server knows about"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Inference"
+                    >
+                        <HappyAgentProviderSettings
+                            currentTime={PROVIDERS_NOW}
+                            onCustomProviderCreate={noop}
+                            onCustomProviderEdit={noop}
+                            onModelEnabledChange={noop}
+                            onProviderEnabledChange={noop}
+                            providers={[riverProviderRow, ...customProviders]}
+                        />
+                        <HappyAgentCustomProviderDialog
+                            endpointModels={riverModels}
+                            onRemove={noop}
+                            providerId="river"
+                            values={riverProviderValues}
+                            loading={false}
+                            onClose={noop}
+                            onModelsLoad={noop}
+                            onSave={noop}
+                            removing={false}
+                            saving={false}
+                        />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The endpoint has no /models: the server's sentence, and the names typed by hand"
+                label="Happy Agent settings — add a provider, no model list"
+                number="03k"
+                screen="providers-custom-river-not-found"
+            >
+                <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="providers"
+                        categories={categories}
+                        description="Every model provider this server knows about"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Inference"
+                    >
+                        <HappyAgentProviderSettings
+                            currentTime={PROVIDERS_NOW}
+                            onCustomProviderCreate={noop}
+                            onCustomProviderEdit={noop}
+                            onModelEnabledChange={noop}
+                            onProviderEnabledChange={noop}
+                            providers={[riverProviderRow, ...customProviders]}
+                        />
+                        <HappyAgentCustomProviderDialog
+                            endpointModels={riverModelsNotFound}
+                            prefill={{ baseUrl: riverBaseUrl, apiKey: "sk-river-demo" }}
+                            loading={false}
+                            onClose={noop}
+                            onModelsLoad={noop}
+                            onSave={noop}
+                            removing={false}
+                            saving={false}
+                        />
+                    </HappyAgentSettingsShell>
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="River's card: each model says the exact name Happy sends it"
+                label="Happy Agent settings — a team endpoint's models"
+                number="03l"
+                screen="providers-custom-sent-as"
+            >
+                <div style={{ display: "flex", transform: "translateZ(0)" }}>
+                    <HappyAgentSettingsShell
+                        activeCategoryId="providers"
+                        categories={categories}
+                        description="Every model provider this server knows about"
+                        onCategorySelect={noop}
+                        onClose={noop}
+                        title="Inference"
+                    >
+                        <HappyAgentProviderSettings
+                            currentTime={PROVIDERS_NOW}
+                            detail="river"
+                            onCustomProviderCreate={noop}
+                            onCustomProviderEdit={noop}
+                            onModelEnabledChange={noop}
+                            onProviderEnabledChange={noop}
+                            providers={[riverProviderRow, ...customProviders]}
                         />
                     </HappyAgentSettingsShell>
                 </div>

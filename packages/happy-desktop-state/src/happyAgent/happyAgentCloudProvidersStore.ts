@@ -20,6 +20,7 @@ import {
     happyAgentCloudCredentialEndpointVendor,
     happyAgentCloudCredentialReplaceable,
 } from "./happyAgentCloudProviders.js";
+import { happyCloudCredentialCheckOf } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** What is being added, and how. */
@@ -84,7 +85,19 @@ export interface HappyAgentCloudProviderAdd {
     /** What was added, such as "ChatGPT connected". */
     readonly done?: string;
     /** Why the last attempt failed, worded for the dialog. */
-    readonly error?: { readonly title: string; readonly message: string };
+    readonly error?: HappyAgentCloudProviderAddError;
+}
+
+/** Why adding failed, worded for the dialog. */
+export interface HappyAgentCloudProviderAddError {
+    readonly title: string;
+    readonly message: string;
+    /**
+     * The key works but its endpoint doesn't serve the vendor's models: the
+     * endpoint and key typed, held in memory only, to add it as a provider
+     * of the team's own instead.
+     */
+    readonly customProvider?: { readonly baseUrl: string; readonly apiKey: string };
 }
 
 /**
@@ -830,8 +843,19 @@ export function happyAgentCloudProvidersStoreCreate(
         listRead();
     };
 
-    const addFailed = (title: string, error: unknown): void => {
-        addUpdate({ phase: "idle", error: { title, message: happyAgentUserError(error).message } });
+    const addFailed = (
+        title: string,
+        error: unknown,
+        customProvider?: HappyAgentCloudProviderAddError["customProvider"],
+    ): void => {
+        addUpdate({
+            phase: "idle",
+            error: {
+                title,
+                message: happyAgentUserError(error).message,
+                ...(customProvider ? { customProvider } : {}),
+            },
+        });
     };
 
     /**
@@ -898,8 +922,17 @@ export function happyAgentCloudProvidersStoreCreate(
                     if (!disposed && open) addDone(open, duplicate ? "Already added" : done);
                 },
                 (error: unknown) => {
-                    if (!disposed)
-                        addFailed(creating ? "Couldn't create the provider" : failed, error);
+                    if (disposed) return;
+                    addFailed(
+                        creating ? "Couldn't create the provider" : failed,
+                        error,
+                        endpoint !== "" && happyCloudCredentialCheckOf(error) === "endpoint_models"
+                            ? {
+                                  baseUrl: endpoint,
+                                  apiKey: auth === "none" ? "" : secret.trim(),
+                              }
+                            : undefined,
+                    );
                 },
             );
     };

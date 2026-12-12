@@ -120,6 +120,86 @@
     line-height: 20px;
 }
 
+/* What Happy sent to a team's own endpoint: a Details line that opens the
+   request's lines, with Copy at its end while open. */
+.happy-conversation-failure-card__request {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-conversation-failure-card__request-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 28px;
+}
+
+.happy-conversation-failure-card__request-toggle {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.happy-conversation-failure-card__request-toggle:hover {
+    color: var(--text);
+}
+
+.happy-conversation-failure-card__request-toggle:focus-visible {
+    border-radius: var(--happy-radius-sm);
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-conversation-failure-card__request-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+}
+
+.happy-conversation-failure-card__request-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-conversation-failure-card__request-label {
+    flex: none;
+    width: 96px;
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 18px;
+}
+
+.happy-conversation-failure-card__request-value {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+    line-height: 18px;
+}
+
 .happy-conversation-failure-card__resolution {
     display: flex;
     align-items: flex-start;

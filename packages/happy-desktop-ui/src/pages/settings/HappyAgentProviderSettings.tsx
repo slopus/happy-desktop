@@ -45,6 +45,11 @@ export interface HappyAgentProviderModelRow {
     readonly name: string;
     /** The model's own identifier, shown as the machine-readable subtitle. */
     readonly modelId: string;
+    /**
+     * The exact model name sent to a team's own endpoint, shown in place of
+     * `modelId`. Absent on built-in models.
+     */
+    readonly wire?: string;
     readonly enabled: boolean;
     /** The workspace default; it is offered even when the rest are switched off. */
     readonly isDefault: boolean;
@@ -879,7 +884,7 @@ function providerMeta(provider: HappyAgentProviderRow): string {
 }
 
 function modelMeta(model: HappyAgentProviderModelRow): string {
-    const parts = [model.modelId];
+    const parts = [model.wire === undefined ? model.modelId : `Sent as ${model.wire}`];
     if (model.contextWindow !== undefined)
         parts.push(`${Math.round(model.contextWindow / 1000)}K context`);
     if (model.efforts.length > 0) parts.push(model.efforts.join(" · "));

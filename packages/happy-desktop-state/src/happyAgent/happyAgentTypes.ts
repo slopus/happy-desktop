@@ -348,6 +348,11 @@ export interface HappyAgentModel {
      * window. Absent when the daemon predates the field or the model has no curated threshold.
      */
     readonly autoCompactWindow?: number;
+    /**
+     * The exact model name Happy Cloud sends to a team's own endpoint, from
+     * the configuration's `wire`. Absent on built-in models.
+     */
+    readonly wire?: string;
 }
 
 export interface HappyAgentModelProvider {

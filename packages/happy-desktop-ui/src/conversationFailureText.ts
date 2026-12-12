@@ -129,9 +129,43 @@ export function conversationFailureMessage(
             ];
         case "internal":
             return [text(`Something went wrong: ${failure.detail}`)];
+        // The server writes this sentence from what the endpoint answered.
+        case "provider_error":
         case "unknown":
             return [text(failure.message)];
     }
+}
+
+/** One line of a failure's details. */
+export interface ConversationFailureDetail {
+    readonly label: string;
+    readonly value: string;
+}
+
+/**
+ * What a failure card's Details opens: the request a team's own endpoint
+ * refused and what it answered. Absent when the failure carries no request.
+ * Never a key: the server never sends one.
+ */
+export function conversationFailureDetails(
+    failure: ConversationFailure,
+): readonly ConversationFailureDetail[] | undefined {
+    if (failure.kind !== "provider_error" || failure.request === undefined) return undefined;
+    return [
+        { label: "Endpoint URL", value: failure.request.url },
+        { label: "Model sent", value: failure.request.model },
+        ...(failure.status === null
+            ? []
+            : [{ label: "HTTP status", value: String(failure.status) }]),
+        ...(failure.code === null ? [] : [{ label: "Error code", value: failure.code }]),
+    ];
+}
+
+/** The details as the plain text Copy puts on the clipboard. */
+export function conversationFailureDetailsText(
+    details: readonly ConversationFailureDetail[],
+): string {
+    return details.map((detail) => `${detail.label}: ${detail.value}`).join("\n");
 }
 
 /** The action on the message line: New chat once a reset has already failed, otherwise Retry. */

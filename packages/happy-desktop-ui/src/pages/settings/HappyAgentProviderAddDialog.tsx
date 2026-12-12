@@ -63,7 +63,17 @@ export interface HappyAgentProviderAddFormProps {
         readonly userCode?: string;
         readonly acceptsCode: boolean;
     };
-    readonly error?: { readonly title: string; readonly message: string };
+    readonly error?: {
+        readonly title: string;
+        readonly message: string;
+        /**
+         * The key works but its endpoint doesn't serve the vendor's models,
+         * so the banner offers `onCustomProviderOffer`.
+         */
+        readonly customProviderOffer?: boolean;
+    };
+    /** Adds the endpoint and key typed as an OpenAI-compatible provider of the team's own. */
+    onCustomProviderOffer?: () => void;
     /** Whether the reader may set team routing, such as Bedrock's region. */
     readonly teamRoutingEditable: boolean;
     /**
@@ -653,9 +663,17 @@ function useProviderAddForm(
     return { chooser, name, credential, ...(primary ? { primary } : {}) };
 }
 
-function errorBanner(error: HappyAgentProviderAddFormProps["error"]) {
+function errorBanner(props: HappyAgentProviderAddFormProps) {
+    const error = props.error;
+    const offer = error?.customProviderOffer ? props.onCustomProviderOffer : undefined;
     return error ? (
-        <Banner tone="danger" title={error.title}>
+        <Banner
+            tone="danger"
+            title={error.title}
+            {...(offer
+                ? { action: { label: "Add as OpenAI-compatible provider", onClick: offer } }
+                : {})}
+        >
             {error.message}
         </Banner>
     ) : null;
@@ -718,7 +736,7 @@ export function HappyAgentProviderAddDialog(props: HappyAgentProviderAddDialogPr
                         </Box>
                     ) : (
                         <>
-                            {errorBanner(props.error)}
+                            {errorBanner(props)}
                             {form.chooser}
                             {form.credential}
                             <Box className="happy-agent-provider-add__divider" />
@@ -847,7 +865,7 @@ export function HappyAgentProviderTokenDialog(props: HappyAgentProviderTokenDial
                             : "happy-agent-provider-token-add"
                     }
                 >
-                    {errorBanner(props.error)}
+                    {errorBanner(props)}
                     {form.chooser}
                     {form.credential}
                     {form.name}

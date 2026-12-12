@@ -6,6 +6,7 @@ import {
     happyAgentProviderCredentialsProject,
     type HappyAgentCustomProviderDefinition,
     type HappyAgentCustomProviderInput,
+    type HappyAgentCustomProviderListedModel,
     type HappyAgentCustomProviderProtocol,
     type HappyAgentProviderCredentialInput,
     type HappyAgentProviderCredentials,
@@ -47,7 +48,32 @@ export interface HappyAgentCustomProviderEditor {
     readonly removing: boolean;
     /** Why reading, saving, or removing was refused. Cleared by the next attempt. */
     readonly error?: UserError;
+    /** The models the endpoint listed when last asked; absent until asked. */
+    readonly modelList?: HappyAgentCustomProviderModelList;
+    /**
+     * What a new provider's form starts with, such as the endpoint and key
+     * typed for a vendor's API key. Held in memory only, until it closes.
+     */
+    readonly prefill?: HappyAgentCustomProviderPrefill;
 }
+
+/** What a new provider's form starts with. */
+export interface HappyAgentCustomProviderPrefill {
+    readonly baseUrl: string;
+    readonly apiKey: string;
+}
+
+/**
+ * The model list of the endpoint in the open dialog: being read, read, or
+ * refused with the server's own sentence, which leaves typing them in.
+ */
+export type HappyAgentCustomProviderModelList =
+    | { readonly status: "loading" }
+    | {
+          readonly status: "loaded";
+          readonly models: readonly HappyAgentCustomProviderListedModel[];
+      }
+    | { readonly status: "failed"; readonly message: string };
 
 export interface HappyAgentProvidersSnapshot {
     /** Every provider the daemon knows about, in the order it reports them. */
@@ -100,8 +126,11 @@ export interface HappyAgentProvidersStore {
     credentialEnabledUpdate(providerId: string, credentialId: string, enabled: boolean): void;
     /** Removes one team key; a refusal lands in `saveError`. */
     credentialRemove(providerId: string, credentialId: string): void;
-    /** Opens the dialog that adds a provider of the team's own. */
-    customProviderCreateOpen(): void;
+    /**
+     * Opens the dialog that adds a provider of the team's own, starting from
+     * `prefill` when given, whose models are then read at once.
+     */
+    customProviderCreateOpen(prefill?: HappyAgentCustomProviderPrefill): void;
     /** Opens the dialog for one of the team's own providers and reads what it stores. */
     customProviderEditOpen(providerId: string): void;
     customProviderEditorClose(): void;
@@ -109,6 +138,12 @@ export interface HappyAgentProvidersStore {
     customProviderSave(providerId: string, input: HappyAgentCustomProviderInput): void;
     /** Removes the provider being edited; the dialog closes once the server accepts. */
     customProviderRemove(providerId: string): void;
+    /**
+     * Reads the models the open dialog's endpoint serves, with the key typed
+     * there. Editing, an empty key uses the one the provider has. A newer read
+     * replaces an older one.
+     */
+    customProviderModelsLoad(baseUrl: string, apiKey: string): void;
     [Symbol.dispose](): void;
 }
 
@@ -367,6 +402,44 @@ export function happyAgentProvidersStoreCreate(
         return { ...rest, ...change };
     };
 
+    /** Reads the open dialog's model list; a newer read wins. */
+    let modelsAttempt = 0;
+    const modelsLoad = (
+        providerId: string | undefined,
+        baseUrl: string | undefined,
+        apiKey: string,
+    ): void => {
+        const api = deps.credentials;
+        if (disposed || !api || !store.getState().customProviderEditor) return;
+        const attempt = ++modelsAttempt;
+        const settled = (modelList: HappyAgentCustomProviderModelList): void => {
+            if (attempt !== modelsAttempt) return;
+            editorUpdate(providerId, (editor) => ({ ...editor, modelList }));
+        };
+        settled({ status: "loading" });
+        const key = apiKey.trim();
+        void api
+            .customProviderModelsRead(
+                providerId === undefined
+                    ? { baseUrl: baseUrl ?? "", ...(key ? { apiKey: key } : {}) }
+                    : {
+                          providerId,
+                          ...(baseUrl === undefined ? {} : { baseUrl }),
+                          ...(key ? { apiKey: key } : {}),
+                      },
+            )
+            .then(
+                (answer) =>
+                    settled(
+                        answer.ok
+                            ? { status: "loaded", models: answer.models }
+                            : { status: "failed", message: answer.message },
+                    ),
+                (error: unknown) =>
+                    settled({ status: "failed", message: happyAgentUserError(error).message }),
+            );
+    };
+
     return {
         get: () => store.getState(),
         subscribe(listener) {
@@ -445,22 +518,26 @@ export function happyAgentProvidersStoreCreate(
             const { providerDetail: _closed, ...rest } = store.getState();
             store.setState(rest, true);
         },
-        customProviderCreateOpen() {
+        customProviderCreateOpen(prefill) {
             if (disposed || !deps.credentials) return;
+            modelsAttempt += 1;
             store.setState(
                 {
                     customProviderEditor: {
                         loading: false,
                         saving: false,
                         removing: false,
+                        ...(prefill ? { prefill } : {}),
                     },
                 },
                 false,
             );
+            if (prefill) modelsLoad(undefined, prefill.baseUrl.trim(), prefill.apiKey);
         },
         customProviderEditOpen(providerId) {
             const api = deps.credentials;
             if (disposed || !api) return;
+            modelsAttempt += 1;
             store.setState(
                 {
                     customProviderEditor: {
@@ -473,10 +550,14 @@ export function happyAgentProvidersStoreCreate(
                 false,
             );
             void api.customProviderRead(providerId).then(
-                (definition) =>
+                (definition) => {
                     editorUpdate(providerId, (editor) =>
                         editorClean(editor, { definition, loading: false }),
-                    ),
+                    );
+                    // Its stored endpoint and key say what it serves, to pick more from.
+                    if (store.getState().customProviderEditor?.providerId === providerId)
+                        modelsLoad(providerId, undefined, "");
+                },
                 (error: unknown) =>
                     editorUpdate(providerId, (editor) => ({
                         ...editor,
@@ -488,6 +569,7 @@ export function happyAgentProvidersStoreCreate(
         customProviderEditorClose() {
             const editor = store.getState().customProviderEditor;
             if (disposed || !editor || editor.saving || editor.removing) return;
+            modelsAttempt += 1;
             const { customProviderEditor: _closed, ...rest } = store.getState();
             store.setState(rest, true);
         },
@@ -531,6 +613,11 @@ export function happyAgentProvidersStoreCreate(
                     })),
             );
         },
+        customProviderModelsLoad(baseUrl, apiKey) {
+            const editor = store.getState().customProviderEditor;
+            if (disposed || !editor || editor.loading || editor.saving || editor.removing) return;
+            modelsLoad(editor.providerId, baseUrl.trim(), apiKey);
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -568,5 +655,6 @@ export const happyAgentProvidersStoreNoop: HappyAgentProvidersStore = {
     customProviderEditorClose: () => undefined,
     customProviderSave: () => undefined,
     customProviderRemove: () => undefined,
+    customProviderModelsLoad: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

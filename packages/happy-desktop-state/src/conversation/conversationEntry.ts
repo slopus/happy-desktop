@@ -906,8 +906,28 @@ export type ConversationFailure = ConversationFailureBase &
               /** One sanitized sentence. */
               readonly detail: string;
           }
+        | {
+              /**
+               * An endpoint answered with an error. Its `message` is the
+               * server's own sentence, such as that the endpoint has no model
+               * by the name sent.
+               */
+              readonly kind: "provider_error";
+              /** The endpoint's HTTP status, when it answered one. */
+              readonly status: number | null;
+              /** The endpoint's own error code, such as `model_not_found`. */
+              readonly code: string | null;
+              /** What Happy sent, for a team's own endpoint. Never a key. */
+              readonly request?: ConversationFailureRequest;
+          }
         | { readonly kind: "unknown" }
     );
+
+/** The request a team's own endpoint refused: where it went and the model name sent. */
+export interface ConversationFailureRequest {
+    readonly url: string;
+    readonly model: string;
+}
 
 export type ConversationFailureKind = ConversationFailure["kind"];
 

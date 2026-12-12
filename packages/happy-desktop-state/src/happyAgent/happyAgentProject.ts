@@ -20,6 +20,7 @@ function modelProject(
 ): HappyAgentModel | undefined {
     const definition = config.models[modelId];
     if (definition === undefined) return undefined;
+    const wire = wireOf(reference) ?? wireOf(definition);
     return {
         id: modelId,
         name: reference?.name ?? definition.name,
@@ -37,7 +38,17 @@ function modelProject(
         ...(definition.autoCompactWindow === undefined || definition.autoCompactWindow === null
             ? {}
             : { autoCompactWindow: definition.autoCompactWindow }),
+        ...(wire === undefined ? {} : { wire }),
     };
+}
+
+/**
+ * The name a team's own endpoint is sent, which Happy Cloud adds to its
+ * models in `/v0/config` beyond the daemon's schema.
+ */
+function wireOf(model: object | undefined): string | undefined {
+    const wire = (model as { readonly wire?: unknown } | undefined)?.wire;
+    return typeof wire === "string" && wire !== "" ? wire : undefined;
 }
 
 /** Projects Happy Agent's `/v0/config` model catalog into the product model vocabulary. */

@@ -81,6 +81,7 @@ import { conversationErrorAssistanceText } from "./conversationErrorAssistanceTe
 import { conversationErrorDetails } from "./conversationErrorDetails";
 import {
     conversationFailureCardLayout,
+    conversationFailureDetails,
     conversationFailureMessage,
     type ConversationFailureClock,
 } from "./conversationFailureText";
@@ -543,6 +544,12 @@ const FAILURE_SECTION_GAP = 12;
 const FAILURE_RESOLUTION_GAP = 6;
 /** `.happy-conversation-failure-card__actions` padding under its buttons. */
 const FAILURE_ACTIONS_FOOT = 4;
+/** Failure card Details: its line, the gap to its rows, and the gap between them. */
+const FAILURE_REQUEST_BAR = 28;
+const FAILURE_REQUEST_GAP = 8;
+const FAILURE_REQUEST_ROW_GAP = 4;
+/** Failure card Details: the label column and its gap to the value. */
+const FAILURE_REQUEST_LABEL = 96 + 12;
 /** A command box: 5px padding per side, the 2px gap and the 20px copy button. */
 const FAILURE_CODE_EXTRA = 32;
 /** Small Button: 28px tall, 10px padding and a 1px border per side, 12/700 at 0.01em. */
@@ -1856,6 +1863,8 @@ export function conversationRowHeight(
                 ...(context.errorAssistance ? { assistance: context.errorAssistance } : {}),
             });
             const segments = conversationFailureMessage(failure, options.clock ?? {});
+            const details = conversationFailureDetails(failure);
+            const detailsOpen = details !== undefined && context.expanded === true;
             return rowHeightCached(
                 cache,
                 entry,
@@ -1867,6 +1876,9 @@ export function conversationRowHeight(
                     layout.lineAction || layout.switchTargets || layout.assistance ? "actions" : "",
                     layout.assistance?.detail ?? "",
                     layout.resolution ?? "",
+                    details === undefined
+                        ? ""
+                        : `${detailsOpen ? "open" : "shut"}:${details.map((detail) => detail.value).join("\u0000")}`,
                 ].join(":"),
                 () => {
                     let height =
@@ -1882,6 +1894,23 @@ export function conversationRowHeight(
                             measure,
                             cache?.text,
                         );
+                    if (details !== undefined) {
+                        height += FAILURE_SECTION_GAP + FAILURE_REQUEST_BAR;
+                        if (detailsOpen)
+                            height +=
+                                FAILURE_REQUEST_GAP +
+                                (details.length - 1) * FAILURE_REQUEST_ROW_GAP +
+                                details.reduce(
+                                    (total, detail) =>
+                                        total +
+                                        monoOutputTextHeight(
+                                            detail.value,
+                                            measure - FAILURE_REQUEST_LABEL,
+                                            cache?.text,
+                                        ),
+                                    0,
+                                );
+                    }
                     if (layout.resolution !== undefined)
                         return (
                             height +

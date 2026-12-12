@@ -352,6 +352,14 @@ function noticeFailureEqual(
             );
         case "internal":
             return right.kind === left.kind && left.detail === right.detail;
+        case "provider_error":
+            return (
+                right.kind === left.kind &&
+                left.status === right.status &&
+                left.code === right.code &&
+                left.request?.url === right.request?.url &&
+                left.request?.model === right.request?.model
+            );
         case "unknown":
             return true;
     }

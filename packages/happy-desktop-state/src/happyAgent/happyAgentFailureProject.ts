@@ -98,6 +98,7 @@ export function happyAgentFailureProject(
             ? {}
             : { resolution: resolutionProject(failure.resolution, catalog) }),
     };
+    if (failure.kind === "provider_error") return { ...base, ...providerErrorProject(failure) };
     /* The client checks every field the kind requires, so a malformed known
        kind, such as a `usage_limit` without `resetsAt`, is `unknown` and shows
        `message` rather than reading as a failure with no reset time. */
@@ -145,6 +146,33 @@ export function happyAgentFailureProject(
         case "internal":
             return { ...base, kind: failure.kind, detail: failure.detail };
     }
+}
+
+/**
+ * A `provider_error`, which this protocol version reads as an open kind: its
+ * fields are checked here one by one, and one that is malformed is left out.
+ */
+function providerErrorProject(
+    failure: MessageFailure,
+): Extract<ConversationFailure, { kind: "provider_error" }> {
+    const fields = failure as {
+        readonly status?: unknown;
+        readonly code?: unknown;
+        readonly request?: unknown;
+    };
+    const request = (fields.request ?? {}) as { readonly url?: unknown; readonly model?: unknown };
+    return {
+        message: failure.message,
+        kind: "provider_error",
+        status:
+            typeof fields.status === "number" && Number.isInteger(fields.status)
+                ? fields.status
+                : null,
+        code: isString(fields.code) && fields.code !== "" ? fields.code : null,
+        ...(isString(request.url) && isString(request.model)
+            ? { request: { url: request.url, model: request.model } }
+            : {}),
+    };
 }
 
 /** The live recovery on a turn; absent when none is running. */

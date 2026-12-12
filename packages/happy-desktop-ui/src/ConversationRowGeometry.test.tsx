@@ -866,8 +866,7 @@ it("keeps modeled rich-message and output-row heights exact at every container w
             }
         }
     }
-}, // The 1,301-width sweep checks every specimen after idle mounting.
-180_000);
+}, 180_000); // The 1,301-width sweep checks every specimen after idle mounting.
 
 it("keeps modeled heights exact for real chat messages at conversation widths", async () => {
     /* Conversation measure is 880. Narrower widths still share that

@@ -1792,7 +1792,25 @@ button.happy-agent-members__row:focus-visible {
 .happy-agent-custom-provider__models {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+}
+
+.happy-agent-custom-provider__models-head {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.happy-agent-custom-provider__models-head > .happy-button {
+    flex: none;
+}
+
+.happy-agent-custom-provider__models-heading {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
 }
 
 .happy-agent-custom-provider__models-title {
@@ -1802,25 +1820,125 @@ button.happy-agent-members__row:focus-visible {
     line-height: 18px;
 }
 
-.happy-agent-custom-provider__model {
+.happy-agent-custom-provider__models-note,
+.happy-agent-custom-provider__listing-note {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-custom-provider__listing-pending {
     display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* The endpoint's list: an unfilled frame, no card inside the card. */
+.happy-agent-custom-provider__listing {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+}
+
+.happy-agent-custom-provider__listing-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.happy-agent-custom-provider__listing-bar > .happy-text-field {
+    flex: 0 1 220px;
+    min-width: 0;
+}
+
+.happy-agent-custom-provider__listing-bar > .happy-button {
+    flex: none;
+}
+
+.happy-agent-custom-provider__listing-count {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-custom-provider__listing-scroll {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    max-height: 224px;
+    min-height: 0;
+}
+
+.happy-agent-custom-provider__listing-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px;
+}
+
+.happy-agent-custom-provider__listing-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 24px;
+}
+
+.happy-agent-custom-provider__listing-row > .happy-checkbox {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-agent-custom-provider__listing-meta {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-custom-provider__listing-empty {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* The models the provider keeps: a table whose labels head their columns. */
+.happy-agent-custom-provider__table {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- A table: the column labels share each model row's column tracks, which separate flex rows cannot. */
+    display: grid;
+    grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.5fr) minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 8px;
 }
 
-.happy-agent-custom-provider__model > :nth-child(1),
-.happy-agent-custom-provider__model > :nth-child(2) {
-    flex: 2 1 0%;
+/* Each row's cells sit in the table's tracks. */
+.happy-agent-custom-provider__model {
+    display: contents;
+}
+
+/* Every row starts its own line, whatever the row before it held. */
+.happy-agent-custom-provider__model > :first-child {
+    grid-column: 1;
+}
+
+/* A cell keeps to its track rather than its field's own width. */
+.happy-agent-custom-provider__model > * {
     min-width: 0;
 }
 
-.happy-agent-custom-provider__model > :nth-child(3) {
-    flex: 1 1 0%;
-    min-width: 0;
-}
-
-.happy-agent-custom-provider__model > :nth-child(4) {
-    flex: none;
+.happy-agent-custom-provider__model--head > span {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
 }
 
 .happy-agent-custom-provider__models-add {

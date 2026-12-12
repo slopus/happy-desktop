@@ -191,7 +191,12 @@ export type ConversationViewProps = {
      * blueprint or test can show them without a pointer. Each only seeds local
      * state: the picked target, and the switch list open with a row hovered.
      */
-    failurePreview?: { readonly target?: string; readonly menu?: { readonly active?: string } };
+    failurePreview?: {
+        readonly target?: string;
+        readonly menu?: { readonly active?: string };
+        /** Seeds a failure card's Details open. */
+        readonly details?: boolean;
+    };
     /**
      * How many agents this conversation delegated to are still working. A turn
      * can hand work to a child and end before the child does, and the reader is
@@ -678,7 +683,11 @@ export function ConversationView(props: ConversationViewProps) {
         `${conversationCacheKey}:${entryKey(entry)}`;
     const rowExpanded = (entry: ConversationEntry) =>
         rowExpansion.get(rowExpansionKey(entry)) ??
-        (entry.kind === "agentActivity" && entry.activity.kind === "shell");
+        ((entry.kind === "agentActivity" && entry.activity.kind === "shell") ||
+            (entry.kind === "notice" &&
+                "failure" in entry &&
+                entry.failure !== undefined &&
+                props.failurePreview?.details === true));
     const rowExpandedChange = (entry: ConversationEntry, expanded: boolean) => {
         const key = rowExpansionKey(entry);
         setRowExpansion((current) => {

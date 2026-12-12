@@ -82,6 +82,41 @@ export type HappyAgentCustomProviderInput = Omit<
     readonly apiKey?: string;
 };
 
+/** One model an endpoint lists at `GET /models`, as Happy Cloud reports it. */
+export interface HappyAgentCustomProviderListedModel {
+    /** The exact name the endpoint knows it by, which is what Happy sends. */
+    readonly id: string;
+    /** Tokens, when the endpoint says. */
+    readonly contextWindow?: number;
+}
+
+/** Why an endpoint's model list could not be read. */
+export type HappyAgentCustomProviderModelsFailureKind =
+    | "unauthorized"
+    | "not_found"
+    | "unreachable"
+    | "invalid";
+
+/**
+ * What an endpoint answered when asked for its models: the list, sorted, or
+ * why not, with the server's own fixed sentence to show.
+ */
+export type HappyAgentCustomProviderModelsAnswer =
+    | { readonly ok: true; readonly models: readonly HappyAgentCustomProviderListedModel[] }
+    | {
+          readonly ok: false;
+          readonly kind: HappyAgentCustomProviderModelsFailureKind;
+          readonly message: string;
+      };
+
+/**
+ * Where to ask for a model list: a form not saved yet names the base URL and
+ * key, while a saved provider fills in what is left out from what it stores.
+ */
+export type HappyAgentCustomProviderModelsQuery =
+    | { readonly baseUrl: string; readonly apiKey?: string }
+    | { readonly providerId: string; readonly baseUrl?: string; readonly apiKey?: string };
+
 /**
  * The Happy Cloud routes for a provider's team keys. The transport is the
  * connection's own, already authenticated; nothing here holds a token.
@@ -109,6 +144,10 @@ export interface HappyAgentProviderCredentialsApi {
      * one that passes counts as connected; the server says nothing more.
      */
     customProviderVerify(providerId: string): Promise<boolean>;
+    /** Asks an endpoint for the models it serves, through Happy Cloud. */
+    customProviderModelsRead(
+        query: HappyAgentCustomProviderModelsQuery,
+    ): Promise<HappyAgentCustomProviderModelsAnswer>;
 }
 
 /**
@@ -243,6 +282,48 @@ function customProviderRead(value: unknown): HappyAgentCustomProviderDefinition 
     };
 }
 
+const MODELS_FAILURE_KINDS: ReadonlySet<string> = new Set([
+    "unauthorized",
+    "not_found",
+    "unreachable",
+    "invalid",
+]);
+
+function customProviderModelsAnswerRead(value: unknown): HappyAgentCustomProviderModelsAnswer {
+    const answer = (value ?? {}) as Record<string, unknown>;
+    if (answer.ok === true && Array.isArray(answer.models))
+        return {
+            ok: true,
+            models: answer.models.flatMap((entry: unknown) => {
+                const model = (entry ?? {}) as Record<string, unknown>;
+                if (typeof model.id !== "string" || model.id === "") return [];
+                return [
+                    {
+                        id: model.id,
+                        ...(typeof model.contextWindow === "number" &&
+                        Number.isInteger(model.contextWindow) &&
+                        model.contextWindow > 0
+                            ? { contextWindow: model.contextWindow }
+                            : {}),
+                    },
+                ];
+            }),
+        };
+    const error = (answer.error ?? {}) as Record<string, unknown>;
+    if (
+        answer.ok === false &&
+        typeof error.kind === "string" &&
+        MODELS_FAILURE_KINDS.has(error.kind) &&
+        typeof error.message === "string"
+    )
+        return {
+            ok: false,
+            kind: error.kind as HappyAgentCustomProviderModelsFailureKind,
+            message: error.message,
+        };
+    throw new UserError("The server answered with no model list.");
+}
+
 /**
  * One request to a Happy Cloud route over a connection's own HTTP transport:
  * the endpoint its client uses, with the same bearer. Answers the parsed body,
@@ -267,6 +348,43 @@ export class HappyCloudRequestRefusal extends UserError {
         super(message, code);
         this.name = "HappyCloudRequestRefusal";
     }
+}
+
+/** What a credential's check found when Happy Cloud refused to store it. */
+export type HappyCloudCredentialCheck =
+    | "unauthorized"
+    | "forbidden"
+    | "endpoint_models"
+    | "rate_limited"
+    | "unreachable"
+    | "unsupported"
+    | "invalid";
+
+const CREDENTIAL_CHECKS: ReadonlySet<string> = new Set([
+    "unauthorized",
+    "forbidden",
+    "endpoint_models",
+    "rate_limited",
+    "unreachable",
+    "unsupported",
+    "invalid",
+]);
+
+/**
+ * Why Happy Cloud refused a credential after checking it, from the typed
+ * `check` of a `422 credential_check_failed`; absent for any other refusal.
+ */
+export function happyCloudCredentialCheckOf(error: unknown): HappyCloudCredentialCheck | undefined {
+    if (
+        !(error instanceof HappyCloudRequestRefusal) ||
+        error.status !== 422 ||
+        error.code !== "credential_check_failed"
+    )
+        return undefined;
+    const check = (error.body as { readonly check?: unknown } | undefined)?.check;
+    return typeof check === "string" && CREDENTIAL_CHECKS.has(check)
+        ? (check as HappyCloudCredentialCheck)
+        : undefined;
 }
 
 export function happyCloudRequestCreate(options: {
@@ -391,6 +509,14 @@ export function happyAgentProviderCredentialsApiCreate(options: {
             })) as { readonly status?: unknown } | undefined;
             return answer?.status === "passed";
         },
+        customProviderModelsRead: async (query) =>
+            customProviderModelsAnswerRead(
+                await send("POST", "v0/providers/models", {
+                    ...("providerId" in query ? { providerId: query.providerId } : {}),
+                    ...(query.baseUrl === undefined ? {} : { baseUrl: query.baseUrl }),
+                    ...(query.apiKey === undefined ? {} : { apiKey: query.apiKey }),
+                }),
+            ),
         permissionsRead: async () => {
             const answer = (await send("GET", "v0/permissions")) as
                 | { readonly granted?: unknown }
