@@ -69,14 +69,24 @@ export function desktopConnectionUiCreate(input: {
             },
         });
     const router = input.main?.router ?? happyAgentRouterCreate(history);
-    let entry = input.directory.get().happyAgents.find((item) => item.id === id);
+    const initialDirectory = input.directory.get();
+    let entry = initialDirectory.happyAgents.find((item) => item.id === id);
+    // Keep the scoped address stable, but invalidate a pending link even if
+    // the reader leaves this connection and comes back before the read ends.
+    let windowSelection = initialDirectory.activeHappyAgentId;
+    let windowSelectionGeneration = 0;
     let snapshot: HappyAgentDirectorySnapshot = {
         activeHappyAgentId: id,
         happyAgents: entry ? [entry] : [],
     };
     const listeners = new Set<() => void>();
     const unsubscribe = input.directory.subscribe(() => {
-        const next = input.directory.get().happyAgents.find((item) => item.id === id);
+        const directory = input.directory.get();
+        if (directory.activeHappyAgentId !== windowSelection) {
+            windowSelection = directory.activeHappyAgentId;
+            windowSelectionGeneration += 1;
+        }
+        const next = directory.happyAgents.find((item) => item.id === id);
         if (next === entry) return;
         const materialized = next?.session !== entry?.session;
         entry = next;
@@ -142,6 +152,7 @@ export function desktopConnectionUiCreate(input: {
         sidebarVisibility: input.sidebarVisibility,
         directory: {
             get: () => snapshot,
+            windowSelectionGeneration: () => windowSelectionGeneration,
             subscribe(listener) {
                 listeners.add(listener);
                 return () => listeners.delete(listener);
@@ -163,6 +174,7 @@ export function desktopConnectionUiCreate(input: {
                 : {}),
         },
         dispose() {
+            windowSelectionGeneration += 1;
             unsubscribe();
             unsubscribeSettings?.();
             unsubscribePreferences?.();

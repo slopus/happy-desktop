@@ -236,6 +236,8 @@ export interface HappyAgentDirectorySnapshot {
 export interface HappyAgentDirectoryStore {
     get(): HappyAgentDirectorySnapshot;
     subscribe(listener: () => void): () => void;
+    /** Present on a connection-scoped directory that observes the window's selection. */
+    windowSelectionGeneration?(): number;
     happyAgentActivate(id: string): void;
     happyAgentReorder(id: string, afterId: string | null): void;
     /**

@@ -1133,6 +1133,8 @@ export interface AppHappyAgentDirectorySnapshot {
 export interface AppHappyAgentDirectoryStore {
     get(): AppHappyAgentDirectorySnapshot;
     subscribe(listener: () => void): () => void;
+    /** Lets a scoped router detect a newer window selection without changing its own address. */
+    windowSelectionGeneration?(): number;
     /**
      * Records which Happy Agent the window is addressing. The URL decides it; the store
      * is told so that window-level events with no Happy Agent of their own — a URL handed
