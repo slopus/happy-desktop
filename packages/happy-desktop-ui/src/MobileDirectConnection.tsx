@@ -91,7 +91,7 @@ export interface MobileDirectRemoval {
 /**
  * Whether a phone has connected directly and its step should lead: while it
  * verifies and once it has paired. A pairing that ended any other way hands the
- * surface back to both codes.
+ * surface back to the code.
  */
 export function mobileDirectPairingEngaged(state: MobileDirectConnectorState): boolean {
     if (state.kind !== "ready") return false;

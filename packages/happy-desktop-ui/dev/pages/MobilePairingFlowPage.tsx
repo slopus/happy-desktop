@@ -171,7 +171,7 @@ const settingsScreens: readonly {
     },
     {
         id: "link-direct",
-        label: "Link a phone · both codes",
+        label: "Link a phone · one code",
         render: () =>
             mobileLinkSpecimen({
                 categories,

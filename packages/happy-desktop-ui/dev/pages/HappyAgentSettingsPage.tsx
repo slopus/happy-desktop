@@ -953,7 +953,7 @@ export function HappyAgentSettingsBlueprintPage() {
                 </HappyAgentSettingsShell>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Remote Agents pair in place with both codes; local Desktop opens the shared mobile setup instead."
+                detail="Remote Agents pair in place with the pairing code; local Desktop opens the shared mobile setup instead."
                 label="Happy Agent settings — Remote Mobile Access pairing"
                 number="01f"
             >
@@ -1005,7 +1005,7 @@ export function HappyAgentSettingsBlueprintPage() {
                 </FullScreenSpecimen>
             ))}
             <FullScreenSpecimen
-                detail="Settings shows the download code beside the pairing code, in a dialog over Mobile Access."
+                detail="Settings shows one code that gets the app and pairs it, in a dialog over Mobile Access."
                 label="Happy Mobile — link a phone"
                 number="01f-setup"
             >

@@ -595,13 +595,13 @@ const screens: readonly {
     },
     {
         id: "connect-phone",
-        label: "Get Mobile App · both codes",
+        label: "Get Mobile App · one code",
         render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "link" } }),
     },
     {
         appearance: "light",
         id: "connect-phone-light",
-        label: "Get Mobile App · both codes · light appearance",
+        label: "Get Mobile App · one code · light appearance",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },

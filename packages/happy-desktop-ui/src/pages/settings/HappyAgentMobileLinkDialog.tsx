@@ -16,7 +16,7 @@ export interface HappyAgentMobileLinkDialogProps {
 
 /**
  * Linking a phone from Settings › Mobile Access, in a dialog over the page:
- * both codes at once (MobileLinkCodes), flat on the dialog. Once linked, one
+ * one code (MobileLinkCodes), flat on the dialog. Once linked, one
  * result takes the whole dialog, at the same size.
  */
 export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProps) {
@@ -32,7 +32,7 @@ export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProp
                 title={linked ? "Mobile app linked" : "Link mobile app"}
             >
                 <MobileLinkCodes
-                    pairing={pairingOptions.view}
+                    code={pairingOptions.view}
                     {...(linked
                         ? {
                               result: (

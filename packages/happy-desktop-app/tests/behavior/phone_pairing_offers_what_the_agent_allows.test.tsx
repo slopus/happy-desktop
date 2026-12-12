@@ -40,7 +40,7 @@ const directWaiting = connectorWith({
         pairing: {
             id: "pairing",
             status: "waiting",
-            qr: "happy://direct?code",
+            qr: "https://link.happy.page/#1/direct?code",
             expiresAt: 300_000,
             device: null,
             emoji: null,

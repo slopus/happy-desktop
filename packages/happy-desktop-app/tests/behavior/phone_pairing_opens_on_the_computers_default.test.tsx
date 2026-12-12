@@ -26,7 +26,7 @@ const clock: HappyAgentClockStore = {
     subscribe: () => () => undefined,
 } as unknown as HappyAgentClockStore;
 
-/** A direct code waiting on the phone, as the daemon reports one. */
+/** A direct code waiting on the phone, as the store holds one. */
 const waiting: HappyAgentMobileConnectorSnapshot = {
     connector: {
         kind: "ready",
@@ -35,7 +35,7 @@ const waiting: HappyAgentMobileConnectorSnapshot = {
             pairing: {
                 id: "pairing",
                 status: "waiting",
-                qr: "happy://direct?code",
+                qr: "https://link.happy.page/#1/direct?code",
                 expiresAt: 300_000,
                 device: null,
                 emoji: null,
