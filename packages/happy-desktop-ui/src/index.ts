@@ -1551,7 +1551,6 @@ export {
 export {
     HappyAgentAiProviders,
     type HappyAgentAiProviderGroup,
-    type HappyAgentAiProviderPool,
     type HappyAgentAiProvidersProps,
 } from "./pages/settings/HappyAgentAiProviders";
 export {

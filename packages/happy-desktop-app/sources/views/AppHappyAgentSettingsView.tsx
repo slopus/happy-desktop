@@ -136,7 +136,6 @@ import {
     type HappyAgentAiProviderCredentialRow,
     type HappyAgentAiProviderGroup,
     type HappyAgentCloudSection,
-    type HappyAgentAiProviderPool,
     type HappyAgentAiProviderDialogsProps,
     type HappyAgentCloudAccount,
     type HappyAgentCloudAccountAuth,
@@ -161,7 +160,6 @@ import {
     HappyAgentStateSettings,
     HappyAgentUsageSettings,
     happyAgentCloudColumns,
-    happyAgentCloudPoolSummary,
     providerAccountName,
     type HappyAgentProviderRow,
     type HappyAgentProviderSignInDialogProps,
@@ -1745,7 +1743,6 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                 <>
                     {cloudProvidersStore ? (
                         <HappyAgentAiProviders
-                            pools={cloudUsagePools(cloudProviders, cloudUsage)}
                             groups={cloudGroups(
                                 cloudProviders,
                                 cloudProvidersStore,
@@ -3143,40 +3140,6 @@ function cloudAccount(
 }
 
 /**
- * Each Happy Cloud provider with accounts as Inference's head sums it up, the
- * team's first: what its tightest window has left, as its table's Average row
- * reads it, or that none of its accounts has a reading yet.
- */
-function cloudUsagePools(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-    usage: HappyAgentCloudUsageSnapshot,
-): readonly HappyAgentAiProviderPool[] {
-    return cloudConnectionsOrdered(snapshot).flatMap((connection) => {
-        if (connection.credentialCount === 0) return [];
-        const pool = usage.readings.get(connection.id)?.usage?.pool;
-        return [
-            {
-                id: connection.id,
-                name: connection.name,
-                tile: cloudConnectionTile(connection),
-                ...(pool
-                    ? happyAgentCloudPoolSummary(pool)
-                    : { detail: accountsText(connection.credentialCount) }),
-            },
-        ];
-    });
-}
-
-/** The connections as Inference lists them: the team's first, then the reader's own. */
-function cloudConnectionsOrdered(
-    snapshot: HappyAgentCloudProvidersSnapshot,
-): readonly HappyAgentCloudConnection[] {
-    return [...snapshot.connections].sort(
-        (a, b) => (a.scope === "team" ? 0 : 1) - (b.scope === "team" ? 0 : 1),
-    );
-}
-
-/**
  * Inference's two groups of accounts: the team's (every team connection,
  * each vendor's own first) and the reader's own; then, for a manager on a
  * server that moves accounts, every other member's own. Each holds one table
@@ -3227,7 +3190,6 @@ function cloudGroups(
             tile: { ionicon: "layers-outline", tone: "indigo" },
             meta: cloudGroupMeta("Every agent on the team uses these", team),
             now: sampled,
-            ...cloudGroupLeft(sections),
             sections,
             empty: "No team accounts yet",
             ...(snapshot.teamAllowed ? { addTo: "team" as const } : {}),
@@ -3241,7 +3203,6 @@ function cloudGroups(
             tile: { ionicon: "person-outline", tone: "blue" },
             meta: cloudGroupMeta("Only your agents use these", own),
             now: own[0] ? now(own[0]) : sampled,
-            ...cloudGroupLeft(sections),
             sections,
             empty: "You don't have any personal-only accounts set up",
             ...(snapshot.privateAllowed ? { addTo: "private" as const } : {}),
@@ -3266,7 +3227,6 @@ function cloudGroups(
             tile: { ionicon: "person-outline", tone: "gray" },
             meta: cloudGroupMeta(`Only ${name}'s agents use these`, member.connections),
             now: member.connections[0] ? now(member.connections[0]) : sampled,
-            ...cloudGroupLeft(sections),
             sections,
             empty: `${name} has no accounts here yet`,
             persistent: true,
@@ -3324,14 +3284,6 @@ function cloudGroupMeta(whose: string, connections: readonly HappyAgentCloudConn
         ...(signedOut > 0 ? [`${String(signedOut)} signed out`] : []),
         ...(paused > 0 ? [`${String(paused)} paused`] : []),
     ].join(" · ");
-}
-
-/** What a group's tightest window has left: the least any of its vendors' averages has. */
-function cloudGroupLeft(sections: readonly HappyAgentCloudSection[]): { left?: number } {
-    const lefts = sections.flatMap((section) =>
-        section.pool ? [happyAgentCloudPoolSummary(section.pool).left] : [],
-    );
-    return lefts.length > 0 ? { left: Math.min(...lefts) } : {};
 }
 
 function cloudConnectionEditable(

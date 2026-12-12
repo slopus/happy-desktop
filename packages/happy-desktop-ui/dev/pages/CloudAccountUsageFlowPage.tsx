@@ -5,11 +5,9 @@ import {
     HappyAgentSettingsShell,
     happyAgentCloudColumns,
     happyAgentCloudPoolDetail,
-    happyAgentCloudPoolSummary,
     type ComposerModelSelection,
     type ComposerModelService,
     type HappyAgentAiProviderGroup,
-    type HappyAgentAiProviderPool,
     type HappyAgentCloudSection,
     type HappyAgentCloudWindowId,
     type CloudOnboardingProviderDialogProps,
@@ -119,9 +117,6 @@ function groupOf(
     sections: readonly HappyAgentCloudSection[],
     extra: Partial<HappyAgentAiProviderGroup> = {},
 ): HappyAgentAiProviderGroup {
-    const lefts = sections.flatMap((section) =>
-        section.pool ? [happyAgentCloudPoolSummary(section.pool).left] : [],
-    );
     return {
         id,
         name,
@@ -129,7 +124,6 @@ function groupOf(
         meta: metaOf(whose, sections),
         now: claudeTokens.now,
         zone: ZONE,
-        ...(lefts.length > 0 ? { left: Math.min(...lefts) } : {}),
         sections,
         ...extra,
     };
@@ -269,8 +263,6 @@ function Shell(props: {
 
 function Inference(props: {
     readonly groups: readonly HappyAgentAiProviderGroup[];
-    /** Every pool at the page's head; left out where a screen is about the groups alone. */
-    readonly pools?: readonly HappyAgentAiProviderPool[];
     /** "Add account" shown open: on its provider list, or on one provider's form. */
     readonly connect?: "rows" | CloudOnboardingProviderDialogProps;
 }) {
@@ -331,7 +323,6 @@ function Inference(props: {
                 connect={{ rows: () => CONNECT }}
                 defaultConnectOpen={props.connect !== undefined}
                 groups={groups}
-                pools={props.pools ?? []}
                 {...(props.connect !== undefined && props.connect !== "rows"
                     ? { provider: props.connect }
                     : {})}
@@ -340,7 +331,7 @@ function Inference(props: {
     );
 }
 
-/** A pool as the picker's header and Inference's head read it. */
+/** A pool as the picker's header reads it. */
 function poolRow(id: string, name: string, tile: IconTileProps, scenario: Scenario) {
     return { id, name, tile, pool: scenario.pool! };
 }
@@ -350,13 +341,6 @@ const POOLS = [
     poolRow("claude", "Claude Code", CLAUDE, teamClaude),
     poolRow("personal", "Personal", PERSONAL_TILE, steve),
 ];
-
-const HEAD_POOLS: readonly HappyAgentAiProviderPool[] = POOLS.map((row) => ({
-    id: row.id,
-    name: row.name,
-    tile: row.tile,
-    ...happyAgentCloudPoolSummary(row.pool),
-}));
 
 const MODELS = {
     codex: [
@@ -441,9 +425,9 @@ function Screens(props: {
 }
 
 /**
- * Happy Cloud's accounts in Settings › Inference: what each pool has left at
- * the head, then the two groups — the team's and the reader's own — each with
- * a dial for its tightest window and a table per vendor, rows dragged into an
+ * Happy Cloud's accounts in Settings › Inference: the two groups — the
+ * team's and the reader's own — each with a dial per vendor for its tightest
+ * window and a table per vendor, rows dragged into an
  * order and moved to the other group from their right-click menu; a manager's
  * view of a member's own; the empty states; then the same dial in the model
  * picker, and Add account as onboarding connects AI.
@@ -453,12 +437,12 @@ export function CloudAccountUsageFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud accounts in two groups, the team's and the reader's own, each with a dial for what its tightest window has left and a table per vendor. Every account is listed with what each quota window has left and when it resets; a hovered row shows its edit button and a drag handle, rows are dragged into an order the server keeps, and a right-click moves one to the other group."
+            summary="Happy Cloud accounts in two groups, the team's and the reader's own, each with a dial per vendor, marked with its logo, for what that vendor's tightest window has left, and a table per vendor. Every account is listed with what each quota window has left and when it resets; a hovered row shows its edit button and a drag handle, rows are dragged into an order the server keeps, and a right-click moves one to the other group."
             title="Cloud account usage"
             width={WINDOWS[0].width + 96}
         >
             <Screens
-                detail="Each pool at the head by what its tightest window has left; then the team's group with Claude Code and Codex, and the reader's own, each with its dial between its mark and its name"
+                detail="The team's group with Claude Code and Codex, and the reader's own, each with a dial per vendor between its mark and its name"
                 label="Groups"
                 step="01-groups"
                 windows={[
@@ -466,7 +450,7 @@ export function CloudAccountUsageFlowPage() {
                     { width: 760, height: 2100 },
                 ]}
             >
-                {() => <Inference groups={[teamGroup(), personalGroup()]} pools={HEAD_POOLS} />}
+                {() => <Inference groups={[teamGroup(), personalGroup()]} />}
             </Screens>
             <Screens
                 detail="A row hovered, dragged within its table, or right-clicked: its edit button and drag handle over its right edge, and Move to Personal"
@@ -526,7 +510,7 @@ export function CloudAccountUsageFlowPage() {
                 {() => <Inference connect="rows" groups={[teamGroup()]} />}
             </Screens>
             <Screens
-                detail="Before the cluster reads any Claude token: Usage still lists Claude Code, with no usage yet; no average, every row says it has no usage yet"
+                detail="Before the cluster reads any Claude token: Claude Code has no dial and no average, and every row says it has no usage yet"
                 label="No readings"
                 step="12-no-readings"
                 windows={[
@@ -534,20 +518,7 @@ export function CloudAccountUsageFlowPage() {
                     { width: 760, height: 1700 },
                 ]}
             >
-                {() => (
-                    <Inference
-                        groups={[teamGroup(claudeTokensUnread)]}
-                        pools={[
-                            HEAD_POOLS.find((pool) => pool.id === "codex")!,
-                            {
-                                id: "claude",
-                                name: "Claude Code",
-                                tile: CLAUDE,
-                                detail: "7 accounts",
-                            },
-                        ]}
-                    />
-                )}
+                {() => <Inference groups={[teamGroup(claudeTokensUnread)]} />}
             </Screens>
             <Screens
                 detail="Add account, on Claude's setup token: the same card as the provider list, its title where it was; back returns to the list"

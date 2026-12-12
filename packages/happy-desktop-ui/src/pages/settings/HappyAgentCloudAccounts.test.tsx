@@ -127,10 +127,10 @@ it("says the pool's accounts and windows, and what each has left, in table order
     ).toEqual(["weekly", "fiveHour", "fableWeekly", "monthly"]);
 });
 
-it("lists every account, dials what the group has left, and adds from one row", async () => {
+it("lists every account, dials what each vendor has left, and adds from one row", async () => {
     const view = createRenderer();
     const added: string[] = [];
-    view.render(() => block({ left: 35, onAccountAdd: () => added.push("add") }), {
+    view.render(() => block({ onAccountAdd: () => added.push("add") }), {
         width: 1000,
         height: 900,
         padding: 16,
@@ -139,8 +139,10 @@ it("lists every account, dials what the group has left, and adds from one row", 
 
     expect(ui(view.container, "happy-agent-cloud-account")).toHaveLength(9);
     expect(ui(view.container, "happy-agent-cloud-accounts-more")).toHaveLength(0);
-    const dial = ui(view.container, "pool-dial")[0]!;
-    expect([dial.getAttribute("aria-label"), dial.dataset.tone]).toEqual(["35% left", "ample"]);
+    const dials = ui(view.container, "pool-dial");
+    expect(dials.map((dial) => [dial.getAttribute("aria-label"), dial.dataset.tone])).toEqual([
+        ["Codex · 35% left", "ample"],
+    ]);
 
     ui(view.container, "happy-agent-cloud-accounts-add")[0]!.click();
     expect(added).toEqual(["add"]);
