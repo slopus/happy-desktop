@@ -50,17 +50,20 @@ function mediaPreviewUrl(file: File): string | undefined {
 /**
  * Creates one picked, dropped, or pasted draft attachment without reading its
  * bytes. Selection is synchronous, so an immediate Enter cannot overtake an
- * attachment that is still being prepared. A small image is marked to travel
- * inline with the turn; everything else becomes a copy written into the
- * session's working directory when the draft is submitted.
+ * attachment that is still being prepared. Where `inlineImages` holds, a small
+ * image is marked to travel inline with the turn; everything else becomes a
+ * file placed for the session when the draft is submitted. A route that
+ * uploads files (Happy Cloud) takes every image as a file, however it arrived,
+ * so the agent gets it saved under a path as well as shown.
  */
 export function happyAgentComposerAttachmentCreate(
     id: string,
     file: File,
-    sourcePath?: string,
+    sourcePath: string | undefined,
+    inlineImages: boolean,
 ): ComposerAttachment {
     const previewUrl = mediaPreviewUrl(file);
-    if (file.type.startsWith("image/") && file.size <= INLINE_IMAGE_MAX_BYTES) {
+    if (inlineImages && file.type.startsWith("image/") && file.size <= INLINE_IMAGE_MAX_BYTES) {
         return {
             kind: "inlineImage",
             id,

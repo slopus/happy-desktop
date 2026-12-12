@@ -1,4 +1,7 @@
-import { HAPPY_CLOUD_ATTACHMENT_MAX_BYTES } from "./happyAgentAttachmentPlacement.js";
+import {
+    HAPPY_CLOUD_ATTACHMENT_MAX_BYTES,
+    HAPPY_CLOUD_MESSAGE_MAX_FILES,
+} from "./happyAgentAttachmentPlacement.js";
 import {
     happyAgentAttachmentCompressionsCreate,
     happyAgentAttachmentCompressionsNone,
@@ -5860,6 +5863,14 @@ export function happyAgentWorkspaceStoreCreate(
             // A Happy Cloud conversation keeps its files itself: each goes to
             // the server and the message names it, so nothing is copied into a
             // checkout and the text stays as it was written.
+            const count = attachments.filter(
+                (attachment) => attachment.kind === "workspaceFile",
+            ).length;
+            if (count > HAPPY_CLOUD_MESSAGE_MAX_FILES)
+                throw new UserError(
+                    `A message can carry at most ${String(HAPPY_CLOUD_MESSAGE_MAX_FILES)} files and images.`,
+                    "attachment_unsupported",
+                );
             const files: HappyCloudFileBlock[] = [];
             for (const attachment of attachments) {
                 if (attachment.kind !== "workspaceFile") continue;
@@ -5960,7 +5971,12 @@ export function happyAgentWorkspaceStoreCreate(
             // can answer about, and kept with the draft: the send that needs
             // it may be minutes later and in another surface.
             const sourcePath = client.attachmentSourcePath(file);
-            const attachment = happyAgentComposerAttachmentCreate(id, file, sourcePath);
+            const attachment = happyAgentComposerAttachmentCreate(
+                id,
+                file,
+                sourcePath,
+                client.attachmentUpload === undefined,
+            );
             target.getState().attachmentAdd(compressions?.attach(attachment) ?? attachment);
         }
     };
@@ -6915,7 +6931,12 @@ export function happyAgentWorkspaceStoreCreate(
             // Transfer failures belong to the draft that initiated the send.
             // Finish transfers before creating or navigating to a conversation,
             // so a failed video upload leaves that draft and its error visible.
-            const { text: placed } = await attachmentsPlace(groupId, undefined, text, attachments);
+            // A Happy Cloud upload belongs to its conversation, so it goes once
+            // that exists.
+            const uploads = client.attachmentUpload !== undefined;
+            const placedFirst = uploads
+                ? undefined
+                : await attachmentsPlace(groupId, undefined, text, attachments);
             const started = start.worktreeId
                 ? Promise.resolve(list.worktreeSessionStart(start.worktreeId, create))
                 : list.sessionCreate(create);
@@ -6928,7 +6949,11 @@ export function happyAgentWorkspaceStoreCreate(
                 output({ type: "conversationOpenRequested", location });
                 const acquired = await client.chat(location.sessionId);
                 try {
-                    if (skill === undefined) await acquired.store.messageSend(placed, images);
+                    const { text: placed, files } =
+                        placedFirst ??
+                        (await attachmentsPlace(groupId, location.sessionId, text, attachments));
+                    if (skill === undefined)
+                        await acquired.store.messageSend(placed, images, undefined, files);
                     else await skillFirstRun(acquired.store, location.sessionId, skill, placed);
                 } finally {
                     acquired[Symbol.dispose]();

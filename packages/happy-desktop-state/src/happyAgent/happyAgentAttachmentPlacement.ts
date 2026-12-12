@@ -14,6 +14,9 @@ const MIB = 1024 * 1024;
  */
 export const HAPPY_CLOUD_ATTACHMENT_MAX_BYTES = 500 * MIB;
 
+/** The most files and images one Happy Cloud message carries, as the server allows. */
+export const HAPPY_CLOUD_MESSAGE_MAX_FILES = 32;
+
 /** The largest image it takes as a file. */
 const HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES = 50 * MIB;
 
