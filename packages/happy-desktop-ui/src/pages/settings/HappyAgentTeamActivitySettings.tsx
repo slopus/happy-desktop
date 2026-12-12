@@ -19,7 +19,13 @@ export interface HappyAgentTeamActivityMember {
 }
 
 export interface HappyAgentTeamActivitySettingsProps {
-    /** Everyone on the server, in the order their filters read. */
+    /**
+     * `team` when the reader may see everyone's activity: the people filter
+     * it. `self` when they may see only their own: `members` is just them,
+     * and there is nothing to filter.
+     */
+    readonly scope: "team" | "self";
+    /** Everyone shown, in the order their filters read. */
     readonly members: readonly HappyAgentTeamActivityMember[];
     /** The local day it is, `YYYY-MM-DD`; its month is the last one shown. */
     readonly today: string;
@@ -50,9 +56,10 @@ const MONTH_TEXT = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "
  * calendar of last month and this one.
  *
  * Four numbers for today and this week, the people who filter it, then the
- * two months: weeks as rows from Monday, each day a square with its date and
- * a shade for the messages sent that day. Today is ringed; the days still to
- * come this month are only outlined.
+ * two months, last month above this one: weeks as rows from Monday, each day
+ * a square with its date and a shade for the messages sent that day. Today is
+ * ringed; the days still to come this month are only outlined. A reader who
+ * may see only their own activity gets their calendar alone, with no filter.
  *
  * Nothing moves when someone is picked; only the numbers, the shades and the
  * picked filter change. Who is picked is this page's own state and is
@@ -75,7 +82,8 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
             />
         );
     const today = props.today;
-    const selected = members.find((member) => member.id === selectedId);
+    const selected =
+        props.scope === "self" ? members[0] : members.find((member) => member.id === selectedId);
     const counts = countsOf(selected ? [selected] : members);
     const count = (date: string) => counts.get(date) ?? 0;
     const thisMonth = `${today.slice(0, 8)}01`;
@@ -119,34 +127,36 @@ export function HappyAgentTeamActivitySettings(props: HappyAgentTeamActivitySett
                     </div>
                 ))}
             </dl>
-            <div
-                aria-label="Show activity for"
-                className="happy-team-activity__people"
-                role="group"
-            >
-                <PersonFilter
-                    label="Everyone"
-                    onSelect={() => setSelectedId(undefined)}
-                    selected={selected === undefined}
+            {props.scope === "team" ? (
+                <div
+                    aria-label="Show activity for"
+                    className="happy-team-activity__people"
+                    role="group"
                 >
-                    <Avatar icon="users" initials="" size="xs" />
-                </PersonFilter>
-                {members.map((member) => (
                     <PersonFilter
-                        key={member.id}
-                        label={member.name}
-                        onSelect={() => setSelectedId(member.id)}
-                        selected={member.id === selected?.id}
+                        label="Everyone"
+                        onSelect={() => setSelectedId(undefined)}
+                        selected={selected === undefined}
                     >
-                        <Avatar
-                            initials={member.name.slice(0, 1).toUpperCase()}
-                            placeholderSeed={member.id}
-                            size="xs"
-                            {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
-                        />
+                        <Avatar icon="users" initials="" size="xs" />
                     </PersonFilter>
-                ))}
-            </div>
+                    {members.map((member) => (
+                        <PersonFilter
+                            key={member.id}
+                            label={member.name}
+                            onSelect={() => setSelectedId(member.id)}
+                            selected={member.id === selected?.id}
+                        >
+                            <Avatar
+                                initials={member.name.slice(0, 1).toUpperCase()}
+                                placeholderSeed={member.id}
+                                size="xs"
+                                {...(member.imageUrl ? { imageUrl: member.imageUrl } : {})}
+                            />
+                        </PersonFilter>
+                    ))}
+                </div>
+            ) : null}
             <div className="happy-team-activity__months">
                 {[lastMonth, thisMonth].map((first) => (
                     <Month count={count} first={first} key={first} level={level} today={today} />

@@ -150,22 +150,34 @@ export function TeamActivityFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Usage as a calendar of the team's days: last month and this one, weeks from Monday, each day a square with its date and a shade for the messages sent. Four numbers on top, and the people who filter it. No models, no costs."
+            summary="Settings › Usage as a calendar of the team's days: last month above this one, weeks from Monday, each day a square with its date and a shade for the messages sent. Four numbers on top, and the people who filter it; a reader who may see only their own gets no filter. No models, no costs."
             title="Team activity"
             width={WINDOWS[0].width + 96}
         >
             <Screen detail="the whole team, last month and this one" number="01" screen="01-team">
-                <HappyAgentTeamActivitySettings members={members} today={TODAY} />
+                <HappyAgentTeamActivitySettings scope="team" members={members} today={TODAY} />
             </Screen>
             <Screen detail="one person picked" number="02" screen="02-person">
                 <HappyAgentTeamActivitySettings
+                    scope="team"
                     defaultMemberId="a-steve"
                     members={members}
                     today={TODAY}
                 />
             </Screen>
             <Screen detail="nobody has sent anything yet" number="03" screen="03-empty">
-                <HappyAgentTeamActivitySettings members={quiet} today={TODAY} />
+                <HappyAgentTeamActivitySettings scope="team" members={quiet} today={TODAY} />
+            </Screen>
+            <Screen
+                detail="a reader who may see only their own activity: no filter"
+                number="04"
+                screen="04-self"
+            >
+                <HappyAgentTeamActivitySettings
+                    members={members.filter((entry) => entry.id === "a-mia")}
+                    scope="self"
+                    today={TODAY}
+                />
             </Screen>
         </ComponentPage>
     );
