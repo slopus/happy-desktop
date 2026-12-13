@@ -774,7 +774,7 @@ export function happyAgentCloudProvidersStoreCreate(
         }
         const authorization = operation.authorization;
         addSet({
-            ...add,
+            ...addFresh(add),
             phase: authorization ? "waiting" : "busy",
             ...(authorization
                 ? {
@@ -795,13 +795,14 @@ export function happyAgentCloudProvidersStoreCreate(
         if (disposed || signInTimer !== undefined) return;
         signInTimer = setTimeout(() => {
             signInTimer = undefined;
-            if (disposed || signIn?.cli !== cli) return;
+            const started = signIn;
+            if (disposed || started?.cli !== cli) return;
             void deps.api.signInRead(cli).then(
                 (operation) => {
-                    if (!disposed) signInSettle(cli, operation);
+                    if (!disposed && signIn === started) signInSettle(cli, operation);
                 },
                 () => {
-                    if (!disposed && signIn?.cli === cli) signInPoll(cli);
+                    if (!disposed && signIn === started) signInPoll(cli);
                 },
             );
         }, SIGN_IN_POLL_INTERVAL_MS);

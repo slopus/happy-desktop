@@ -133,7 +133,7 @@ const SHOTS: readonly {
         label: "ChatGPT · Another account",
         accounts: ONE,
         light: true,
-        dialog: { ...CHATGPT_PLAN, phase: "idle", signIn: undefined, saveTo: "computer" },
+        dialog: { ...CHATGPT_PLAN, phase: "idle", signIn: undefined, saveTo: "private" },
         member: true,
     },
     {

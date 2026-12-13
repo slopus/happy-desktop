@@ -164,10 +164,10 @@ export interface LocalOnboardingStore {
     chiefOfStaffSetup(): void;
     assistantsContinue(): void;
     stepBack(step: LocalOnboardingStepBack): void;
-    /** Runs Codex's or Grok's own sign-in through Happy Agent, opening its page. */
-    assistantSignIn(id: LocalProviderCliId): void;
+    /** Runs Grok’s own sign-in through Happy Agent. */
+    assistantSignIn(id: "grok"): void;
     /** Installs a missing assistant from its vendor through Happy Agent. */
-    assistantInstall(id: LocalProviderCliId): void;
+    assistantInstall(id: "grok" | "claude"): void;
     /** Stops the install or sign-in going on for one assistant. */
     assistantConnectCancel(id: LocalProviderCliId): void;
     /** Hands a pasted Claude setup token to Happy Agent. Never kept here. */
@@ -178,8 +178,8 @@ export interface LocalOnboardingStore {
     accountKeyAdd(type: "claude" | "codex" | "grok", apiKey: string): void;
     /** Adds a Bedrock account from its region and AWS keys or Bedrock API key. */
     accountBedrockAdd(bedrock: LocalOnboardingBedrock): void;
-    /** Adds a Codex or Grok account and runs its own sign-in, opening the vendor's page. */
-    accountSignInAdd(type: "codex" | "grok"): void;
+    /** Adds a Grok account and runs its own sign-in, opening the vendor's page. */
+    accountSignInAdd(type: "grok"): void;
     /** Adds a Claude account from a pasted setup token. Never kept here. */
     accountTokenAdd(token: string): void;
     /**
@@ -1159,8 +1159,8 @@ export function localOnboardingStoreCreate(
             installRequested.delete(cli.id) &&
             operation.status === "succeeded" &&
             cli.installed &&
-            // Claude setup continues with a user-pasted setup token, never auth login.
-            cli.id !== "claude"
+            // Claude continues with a setup token. Only Grok signs in locally.
+            cli.id === "grok"
         )
             signInStart(cli.id);
         // A sign-in that just worked is checked at once, not after a backoff
@@ -1241,7 +1241,7 @@ export function localOnboardingStoreCreate(
     }
 
     /** One install, sign-in, or cancel; a refusal still carries the object as it is. */
-    function signInStart(id: LocalProviderCliId) {
+    function signInStart(id: "grok") {
         signInRequested.add(id);
         providerCliAttempt(
             (api) => api.signIn(id, crypto.randomUUID()),
@@ -1427,11 +1427,7 @@ export function localOnboardingStoreCreate(
      * An added account's sign-in as Happy Agent reports it. It reports on its
      * event stream, which setup does not hold, so this polls while it runs.
      */
-    function accountSignInAdopt(
-        adding: AccountAdding,
-        type: "codex" | "grok",
-        signIn: ProviderSignIn,
-    ) {
+    function accountSignInAdopt(adding: AccountAdding, type: "grok", signIn: ProviderSignIn) {
         if (accountAdding !== adding) return;
         const operation = signIn.operation;
         if (operation?.status === "succeeded") {
@@ -1451,11 +1447,7 @@ export function localOnboardingStoreCreate(
         const authorization = operation?.authorization;
         if (operation?.status === "waiting" && authorization) {
             // The vendor's page opens once, unless its own program opened it.
-            if (
-                !adding.opened &&
-                !authorization.openedByProgram &&
-                !(type === "codex" && authorization.userCode)
-            )
+            if (!adding.opened && !authorization.openedByProgram)
                 options.externalOpen?.(authorization.url);
             adding.opened = true;
             accountAddPublish({

@@ -42,13 +42,6 @@ export interface CloudOnboardingProviderDialogProps {
     readonly phase: "idle" | "busy" | "waiting" | "done";
     /** The sign-in the plan way started, once the server has its page. */
     readonly signIn?: { readonly url: string; readonly userCode?: string };
-    /**
-     * How the plan's sign-in finishes: `browser` is the vendor's page in the
-     * browser handing back by itself, with no code to copy, as a vendor's own
-     * program signs in on this computer. Absent, the provider's own way on a
-     * server: ChatGPT's code, Claude's code pasted back.
-     */
-    readonly planSignIn?: "browser";
     /** Only on a computer where Happy Agent can install Claude Code itself. */
     readonly claudeInstall?: { readonly busy: boolean; readonly error?: string; onStart(): void };
     /** What the plan's wait says while something before the sign-in runs, such as an install. */
@@ -422,7 +415,7 @@ function providerForm(
                 </span>
             </div>
         );
-    else if (way === "plan" && props.planSignIn === "browser") {
+    else if (way === "plan" && props.provider === "xai") {
         const code = props.signIn?.userCode;
         const signIn = props.signIn;
         body = (
@@ -492,14 +485,11 @@ function providerForm(
                 <Step n={2} title="Enter it at OpenAI">
                     <div className="happy-cloud-provider-line">
                         <Button
-                            disabled={!props.signIn}
+                            disabled={!code}
                             loading={busy && !props.signIn}
                             onClick={() => {
-                                if (!props.signIn) return;
-                                if (code)
-                                    void navigator.clipboard
-                                        ?.writeText(code)
-                                        .catch(() => undefined);
+                                if (!props.signIn || !code) return;
+                                void navigator.clipboard?.writeText(code).catch(() => undefined);
                                 open(props.signIn.url);
                             }}
                             size="small"

@@ -277,10 +277,10 @@ export interface LocalOnboardingScreenProps {
     onHappyMobileDownload?(): void;
     /** Legacy flow: Continue from Get Happy Mobile App to Link This Computer. */
     onHappyMobileGetAppContinue?(): void;
-    /** Asks Happy Agent to run Codex's or Grok's own sign-in. */
-    onAssistantSignIn?(assistant: LocalOnboardingAssistantId): void;
+    /** Asks Happy Agent to run Grok’s own sign-in. */
+    onAssistantSignIn?(assistant: "grok"): void;
     /** Asks Happy Agent to install a missing assistant from its vendor. */
-    onAssistantInstall?(assistant: LocalOnboardingAssistantId): void;
+    onAssistantInstall?(assistant: "claude" | "grok"): void;
     /** Stops the install or sign-in going on for one assistant. */
     onAssistantConnectCancel?(assistant: LocalOnboardingAssistantId): void;
     /** A pasted Claude setup token, for Happy Agent to keep. */
@@ -290,8 +290,8 @@ export interface LocalOnboardingScreenProps {
     /** Adds an account with an API key; Happy Agent checks it with the vendor first. */
     onAccountKeyAdd?(type: "claude" | "codex" | "grok", apiKey: string): void;
     onAccountBedrockAdd?(bedrock: LocalOnboardingBedrock): void;
-    /** Adds another Codex or Grok account and signs it in in the browser. */
-    onAccountSignInAdd?(type: "codex" | "grok"): void;
+    /** Adds another Grok account and signs it in in the browser. */
+    onAccountSignInAdd?(type: "grok"): void;
     /** Adds another Claude account with a setup token. */
     onAccountTokenAdd?(token: string): void;
     /** Stops an add on its way, or forgets how the last one went, as its dialog closes. */
@@ -364,8 +364,6 @@ const ASSISTANTS: Record<
         name: string;
         /** What the vendor's own install page says to run, when the machine has not got it. */
         install: Record<LocalOnboardingInstallShell, string>;
-        /** What signs you in, taken from each vendor's own documentation. */
-        signIn: string;
     }
 > = {
     claude: {
@@ -377,7 +375,6 @@ const ASSISTANTS: Record<
         },
         mark: "claude",
         name: "Claude Code",
-        signIn: "claude auth login",
     },
     codex: {
         command: "codex",
@@ -390,7 +387,6 @@ const ASSISTANTS: Record<
         },
         mark: "openai",
         name: "Codex",
-        signIn: "codex login",
     },
     grok: {
         command: "grok",
@@ -401,7 +397,6 @@ const ASSISTANTS: Record<
         },
         mark: "grok",
         name: "Grok",
-        signIn: "grok login",
     },
 };
 

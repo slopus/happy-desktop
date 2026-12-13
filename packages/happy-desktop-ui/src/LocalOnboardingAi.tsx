@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { ChatGptDeviceSetup, chatGptDeviceSetupShown } from "./ChatGptDeviceSetup";
 import { CopyButton } from "./CopyButton";
 import {
     CloudOnboardingProviderDialog,
@@ -50,14 +49,14 @@ export interface LocalOnboardingAiProps {
     readonly prompt: string;
     /** A dialog open with the page, for the Blueprint. */
     readonly initialDialog?: LocalOnboardingAiDialog;
-    onSignIn?(assistant: LocalOnboardingAssistantId): void;
-    onInstall?(assistant: LocalOnboardingAssistantId): void;
+    onSignIn?(assistant: "grok"): void;
+    onInstall?(assistant: "claude" | "grok"): void;
     onCancel?(assistant: LocalOnboardingAssistantId): void;
     onClaudeTokenSubmit?(token: string): void;
     onClaudeTokenReset?(): void;
     onAccountKeyAdd?(type: "claude" | "codex" | "grok", apiKey: string): void;
     onAccountBedrockAdd?(bedrock: LocalOnboardingBedrock): void;
-    onAccountSignInAdd?(type: "codex" | "grok"): void;
+    onAccountSignInAdd?(type: "grok"): void;
     onAccountTokenAdd?(token: string): void;
     onAccountAddClose?(): void;
     onCommandCopy?(copy: LocalOnboardingCommandCopy): void;
@@ -90,7 +89,8 @@ const PROGRAM: Readonly<
 const WAYS: Readonly<
     Record<CloudOnboardingProviderDialogProvider, readonly CloudOnboardingProviderWay[]>
 > = {
-    chatgpt: ["plan", "key"],
+    // ChatGPT plan authorization belongs to Happy Cloud, which standalone setup lacks.
+    chatgpt: ["key"],
     claude: ["token", "key"],
     xai: ["plan", "key"],
     bedrock: ["key"],
@@ -98,12 +98,13 @@ const WAYS: Readonly<
 
 /** What a row offers here where it differs from Happy Cloud's: Grok signs in with its plan too. */
 const OFFER: Readonly<Partial<Record<CloudOnboardingProviderDialogProvider, string>>> = {
+    chatgpt: "OpenAI API key",
     xai: "Your Grok plan, or an xAI API key",
 };
 
 /** What a row offers where Happy Agent cannot add accounts of its own: no API keys. */
 const OFFER_PROGRAM: Readonly<Record<CloudOnboardingProviderDialogProvider, string>> = {
-    chatgpt: "Your ChatGPT plan",
+    chatgpt: "Connect a ChatGPT plan in Happy Cloud",
     claude: "Your Claude plan",
     xai: "Your Grok plan",
     bedrock: "AWS keys, set up by your coding agent",
@@ -149,11 +150,9 @@ interface DialogState {
 /**
  * Local setup's "Connect your AI", drawn with Happy Cloud's: one row per
  * provider, and the provider's dialog over them, adding as many accounts as
- * the person has. A provider's first plan account is its program's own
- * sign-in on this computer (Codex and Grok in the browser, Claude with a setup
- * token), installed first when it is missing; every other account, and every
- * API key, is an account Happy Agent keeps for itself. A custom endpoint is
- * set up by the coding agent already on the machine, from one prompt.
+ * the person has. Standalone Happy Agent can use existing OpenAI connections
+ * and add API keys. Only Happy Cloud starts a ChatGPT plan sign-in. Grok can
+ * sign in locally and Claude uses a setup token.
  */
 export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
     const addable = props.accountsAddable === true;
@@ -234,7 +233,9 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
             // a row opens only while its program's sign-in is still to do,
             // or, for Bedrock, the coding agent's setup.
             const opens =
-                addable || connected.length === 0 || first(provider) || !PROGRAM[provider];
+                addable ||
+                (provider !== "chatgpt" &&
+                    (connected.length === 0 || first(provider) || !PROGRAM[provider]));
             return {
                 id: provider,
                 accounts: connected,
@@ -261,7 +262,7 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
         const attemptNow =
             attempt ??
             (own &&
-            provider !== "claude" &&
+            provider === "xai" &&
             first(provider) &&
             (status === "running" || status === "waiting")
                 ? "program"
@@ -293,21 +294,17 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 : { phase: "idle" };
         const signInStart = () => {
             refusalSet(undefined);
-            if (type !== "codex" && type !== "grok") return;
+            if (type !== "grok") return;
             if (own && first(provider)) {
                 attemptSet("program");
-                if (own.connect.installed) props.onSignIn?.(own.id);
-                else if (own.connect.installable) props.onInstall?.(own.id);
+                if (own.connect.installed) props.onSignIn?.(type);
+                else if (own.connect.installable) props.onInstall?.(type);
                 else refusalSet(`Happy can't install ${PROGRAM[provider]!.name} on this computer.`);
                 return;
             }
             attemptSet("account");
             props.onAccountSignInAdd?.(type);
         };
-        const device =
-            provider === "chatgpt" &&
-            way === "plan" &&
-            (attemptNow === "account" || (!attemptNow && !first(provider)));
         const install = own?.connect.operation;
         const installError =
             install?.kind === "install" && install.status === "failed"
@@ -379,7 +376,6 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                 reset();
                 waySet(next);
             },
-            ...(device ? {} : { planSignIn: "browser" as const }),
             provider,
             regionEditable: true,
             saveTo: "computer",
@@ -410,18 +406,6 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
                   ? 0.25
                   : 0.1;
     const page = { ...props.page, steps: props.steps(progress) };
-    if (dialog && chatGptDeviceSetupShown(dialog))
-        return (
-            <ChatGptDeviceSetup
-                dialog={dialog}
-                page={{
-                    backdrop: page.backdrop,
-                    steps: page.steps,
-                    help: page.help,
-                    identity: page.identity,
-                }}
-            />
-        );
     return (
         <>
             <SetupPage {...page}>
