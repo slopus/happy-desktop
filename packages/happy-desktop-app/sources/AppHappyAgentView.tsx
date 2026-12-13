@@ -72,6 +72,7 @@ import {
     happyAgentSubtaskTree,
     happyExternalLinkFormat,
     happyShareLinkFormat,
+    happyCloudWebLinkFormat,
     isHappyUrl,
     happyAgentComputerMonitorLinkParse,
     happyAgentClockStoreCreate,
@@ -781,6 +782,11 @@ export interface AppHappyAgentEntry {
      * of Staff, so nothing here offers to.
      */
     readonly happyCloud?: true;
+    /**
+     * A Happy Cloud server's web app, `https://<name>.happybases.com`: its
+     * links leave the app as plain links into it rather than share links.
+     */
+    readonly webOrigin?: string;
     /** This Happy Agent runs no workspaces, so it has no projects to offer. */
     readonly workspacesUnavailable?: true;
     readonly projects: readonly HappyAgentProjectGroup[];
@@ -1948,28 +1954,29 @@ const MENU_AGENT_LINK_COPY = "agent-link-copy";
  */
 const TASK_HEADER_PILL: HeaderPillAppearance = "capsule";
 
-/**
- * The link someone with access to the same thing is given to open it: the
- * instance link `happy://<instanceId>/agents/<agentId>`, carried by a
- * link.happy.page share link that
- * says what an agent is. A daemon that reports no instance has no link that
- * leaves the app, so it is offered nothing.
- */
-function shareLink(
-    instanceId: string | undefined,
-    internal: string,
-    as?: AgentNoun,
-): string | undefined {
-    if (instanceId === undefined) return undefined;
-    return happyShareLinkFormat(happyExternalLinkFormat(instanceId, internal), as);
+/** Where a Happy Agent's links go when they leave the app. */
+interface LinkHome {
+    readonly instanceId?: string | undefined;
+    readonly webOrigin?: string | undefined;
 }
 
-function agentLink(
-    instanceId: string | undefined,
-    agentId: string,
-    noun: AgentNoun,
-): string | undefined {
-    return shareLink(instanceId, `happy://agents/${agentId}`, noun);
+/**
+ * The link someone with access to the same thing is given to open it. On a
+ * Happy Cloud server, a plain link into its web app,
+ * `https://<name>.happybases.com/agents/<agentId>`. Anywhere else, the
+ * instance link `happy://<instanceId>/agents/<agentId>`, carried by a
+ * link.happy.page share link that says what an agent is. A daemon that
+ * reports no instance has no link that leaves the app, so it is offered
+ * nothing.
+ */
+function shareLink(home: LinkHome, internal: string, as?: AgentNoun): string | undefined {
+    if (home.webOrigin !== undefined) return happyCloudWebLinkFormat(home.webOrigin, internal);
+    if (home.instanceId === undefined) return undefined;
+    return happyShareLinkFormat(happyExternalLinkFormat(home.instanceId, internal), as);
+}
+
+function agentLink(home: LinkHome, agentId: string, noun: AgentNoun): string | undefined {
+    return shareLink(home, `happy://agents/${agentId}`, noun);
 }
 
 /**
@@ -3660,7 +3667,7 @@ function rowAgentLinkMenuItems(
     const lead: MenuItem[] =
         agentId !== undefined &&
         noun !== undefined &&
-        agentLink(happyAgent.instanceId, agentId, noun) !== undefined
+        agentLink(happyAgent, agentId, noun) !== undefined
             ? [agentLinkCopyMenuItem(noun)]
             : [];
     if (lead.length === 0) return items;
@@ -5155,7 +5162,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         agentId === undefined
                             ? undefined
                             : agentLink(
-                                  happyAgent.instanceId,
+                                  happyAgent,
                                   agentId,
                                   agentNounOf(happyAgent.bots, tasks, agentId, false),
                               );
@@ -5758,6 +5765,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   ...(active.instanceId === undefined
                                       ? {}
                                       : { instanceId: active.instanceId }),
+                                  ...(active.webOrigin === undefined
+                                      ? {}
+                                      : { webOrigin: active.webOrigin }),
                               },
                           }
                         : {})}
@@ -5867,6 +5877,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         {...(active.instanceId === undefined
                             ? {}
                             : { instanceId: active.instanceId })}
+                        {...(active.webOrigin === undefined ? {} : { webOrigin: active.webOrigin })}
                         onArtifactClose={() => props.onArtifactClose?.(active.id)}
                         onArtifactOpen={(artifactId) =>
                             props.onArtifactOpen?.(active.id, artifactId)
@@ -5977,6 +5988,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     chatConversation={(chat, surfaceName) => (
                         <HappyAgentSurfaceChat
                             instanceId={active.instanceId}
+                            webOrigin={active.webOrigin}
                             {...(invalidMessageReport
                                 ? { onInvalidMessageReport: invalidMessageReport }
                                 : {})}
@@ -6057,6 +6069,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentWorkspaceSurface
                     place={workspacePlace}
                     instanceId={active.instanceId}
+                    webOrigin={active.webOrigin}
                     {...(invalidMessageReport
                         ? { onInvalidMessageReport: invalidMessageReport }
                         : {})}
@@ -6258,9 +6271,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // A Happy link copied out of the window is its share link, which names the
     // server it is on, so it opens there and nowhere else; a server with no
     // instance has no such link. Anything else is copied as it is.
-    const instanceId = active?.instanceId;
+    const linkHome: LinkHome = { instanceId: active?.instanceId, webOrigin: active?.webOrigin };
     const linkCopy = (href: string): string | undefined =>
-        isHappyUrl(href) ? shareLink(instanceId, href) : href;
+        isHappyUrl(href) ? shareLink(linkHome, href) : href;
     // A message's settings link opens that page here, and only navigates;
     // the import page is Providers with its import dialog showing.
     const onSettingsSectionOpen = props.onSettingsSectionOpen;
@@ -7506,6 +7519,8 @@ function HappyAgentArtifactsSurface(props: {
     artifactId?: HappyAgentArtifactId;
     /** The instance this machine's health named, which a link naming an instance must match. */
     instanceId?: string;
+    /** A Happy Cloud server's web origin, whose web links name what is here. */
+    webOrigin?: string;
     places: HappyAgentArtifactPlaces;
     onArtifactOpen(artifactId: string): void;
     onArtifactClose(): void;
@@ -7544,6 +7559,9 @@ function HappyAgentArtifactsSurface(props: {
                               {...(props.instanceId === undefined
                                   ? {}
                                   : { instanceId: props.instanceId })}
+                              {...(props.webOrigin === undefined
+                                  ? {}
+                                  : { webOrigin: props.webOrigin })}
                               labels={labels}
                               onArtifactOpen={props.onArtifactOpen}
                               onClose={props.onArtifactClose}
@@ -7639,6 +7657,8 @@ function HappyAgentArtifactViewerSurface(props: {
     labels: HappyAgentArtifactLabels;
     /** The instance this machine's health named, which a link naming an instance must match. */
     instanceId?: string;
+    /** A Happy Cloud server's web origin, whose web links name what is here. */
+    webOrigin?: string;
     /** Opens another artifact a Markdown version links to, as a step Back returns from. */
     onArtifactOpen(artifactId: string): void;
     onClose(): void;
@@ -7651,6 +7671,7 @@ function HappyAgentArtifactViewerSurface(props: {
     const entities = messageReferencesCreate({
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
+        webOrigin: props.webOrigin,
         titles,
         titlesStore,
         people: props.artifacts.people(),
@@ -7914,6 +7935,8 @@ function HappyAgentSurfaceChat(props: {
      * instance must match to resolve here; absent while it has not said.
      */
     instanceId: string | undefined;
+    /** A Happy Cloud server's web origin: its links leave the app as links into it. */
+    webOrigin: string | undefined;
     workspace: HappyAgentWorkspaceStore;
     groupId: string;
     chatId: string;
@@ -7972,6 +7995,7 @@ function HappyAgentSurfaceChat(props: {
         <HappyAgentConversationBody
             activitySelected={false}
             instanceId={props.instanceId}
+            webOrigin={props.webOrigin}
             {...(props.artifacts ? { artifacts: props.artifacts } : {})}
             referenceEntities={messageReferenceEntities(workspace.list)}
             {...chiefOfStaffNameProps(workspace.list.bots)}
@@ -8887,6 +8911,8 @@ interface HappyAgentWorkspaceSurfaceProps {
      * instance must match to resolve here; absent while it has not said.
      */
     instanceId: string | undefined;
+    /** A Happy Cloud server's web origin: its links leave the app as links into it. */
+    webOrigin: string | undefined;
     /** The Surfaces the transcript's references can name, and where one opens. */
     referenceSurfaces?: MessageReferenceSurfaces;
     /** The handbook pages links in the transcript can name, and where one opens. */
@@ -10292,7 +10318,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const tabAgentLink = (tabId: string): string | undefined =>
         tabId === detachedConversationId ||
         openGroup?.conversations.some((summary) => summary.id === tabId)
-            ? agentLink(props.instanceId, tabId, tabAgentNoun(tabId))
+            ? agentLink(props, tabId, tabAgentNoun(tabId))
             : undefined;
     const previewTool = previewToolFind(conversation, panel.previewEntryId);
     const previewMedia = previewMediaFind(conversation, previewTool, panel.previewMediaIndex);
@@ -10335,6 +10361,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const documentEntities = messageReferencesCreate({
         onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
+        webOrigin: props.webOrigin,
         titles: artifactTitles,
         titlesStore: artifactTitlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
@@ -10624,6 +10651,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         ) : (
             <HappyAgentConversationBody
                 instanceId={props.instanceId}
+                webOrigin={props.webOrigin}
                 {...(taskArtifactBeside ? { onArtifactBeside: taskArtifactBeside } : {})}
                 {...(props.onInvalidMessageReport === undefined
                     ? {}
@@ -11542,7 +11570,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const taskShareLink =
         taskOwnAgentId === undefined || taskShareNoun === undefined
             ? undefined
-            : agentLink(props.instanceId, taskOwnAgentId, taskShareNoun);
+            : agentLink(props, taskOwnAgentId, taskShareNoun);
     // A task with nothing said in it yet has nothing to share: its link
     // comes with its first message.
     const taskChatEmpty = conversation.type === "ready" && conversation.value.entries.length === 0;
@@ -13233,6 +13261,8 @@ function HappyAgentConversationBody(props: {
      * instance must match to resolve here; absent while it has not said.
      */
     instanceId: string | undefined;
+    /** A Happy Cloud server's web origin: its links leave the app as links into it. */
+    webOrigin: string | undefined;
     activitySelected: boolean;
     /** The machine's artifacts, which the transcript's references name. */
     artifacts?: HappyAgentArtifacts;
@@ -13315,6 +13345,7 @@ function HappyAgentConversationBody(props: {
         return (
             <HappyAgentConversationSurface
                 instanceId={props.instanceId}
+                webOrigin={props.webOrigin}
                 activitySelected={props.activitySelected}
                 {...(props.artifacts ? { artifacts: props.artifacts } : {})}
                 {...(props.onArtifactBeside ? { onArtifactBeside: props.onArtifactBeside } : {})}
@@ -14094,6 +14125,8 @@ function HappyAgentConversationSurface(props: {
      * instance must match to resolve here; absent while it has not said.
      */
     instanceId: string | undefined;
+    /** A Happy Cloud server's web origin: its links leave the app as links into it. */
+    webOrigin: string | undefined;
     activitySelected: boolean;
     /** The machine's artifacts, which the transcript's references name. */
     artifacts?: HappyAgentArtifacts;
@@ -14289,6 +14322,7 @@ function HappyAgentConversationSurface(props: {
     const references = messageReferencesCreate({
         onSpaceOpen: spaceOpen,
         instanceId: props.instanceId,
+        webOrigin: props.webOrigin,
         titles,
         titlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),

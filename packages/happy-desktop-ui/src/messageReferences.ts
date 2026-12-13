@@ -18,6 +18,9 @@ import {
     happyAgentSpaceLinkParse,
     happyExternalLinkFormat,
     happyShareLinkFormat,
+    happyCloudWebLinkFormat,
+    happyCloudWebLinkParse,
+    happyCloudWebLinksRewrite,
     replaceHappyLinks,
     type HappyAgentArtifactType,
     type HappyAgentFileLink,
@@ -125,6 +128,12 @@ export interface MessageReferences {
      * stores do not hold: it reads as its words and opens nothing.
      */
     readonly instanceId?: string;
+    /**
+     * The web origin of the Happy Cloud server whose stores these references
+     * read, `https://<name>.happybases.com`. A web link into it reads as the
+     * `happy://` link it carries, and a link that leaves from here is one.
+     */
+    readonly webOrigin?: string;
     view(reference: HappyReference): MessageReferenceView;
     open(reference: HappyReference): void;
     /** Handbook pages; absent, a link to one reads as written. */
@@ -299,8 +308,21 @@ function linkWords(
 }
 
 /**
- * Where a Happy link nothing here can name still goes: its share link, which
- * the app routes to the server it names; a share or web link is itself.
+ * Markdown with every web link into this Happy Cloud server written as the
+ * `happy://` link it carries, so it reads and opens as one; unchanged where
+ * these references are not a Happy Cloud server's.
+ */
+function webLinksHere(text: string, references: MessageReferences | undefined): string {
+    const webOrigin = references?.webOrigin;
+    return webOrigin === undefined
+        ? text
+        : happyCloudWebLinksRewrite(text, (origin) => origin === webOrigin);
+}
+
+/**
+ * Where a Happy link nothing here can name still goes: on a Happy Cloud
+ * server, its web link; elsewhere its share link, which the app routes to the
+ * server it names; a share or web link is itself.
  * Nothing for a `happy://` address that names no server and is read where
  * there is none, or that no share link can carry.
  */
@@ -309,6 +331,9 @@ function fallbackHref(
     references: MessageReferences | undefined,
 ): string | undefined {
     if (href === undefined || !isHappyUrl(href)) return href;
+    const webOrigin = references?.webOrigin;
+    const web = webOrigin === undefined ? undefined : happyCloudWebLinkFormat(webOrigin, href);
+    if (web !== undefined) return web;
     const instanceId = parseHappyUrl(href)?.instanceId ?? references?.instanceId;
     return instanceId === undefined
         ? undefined
@@ -346,13 +371,17 @@ export function messageReferenceShown(view: MessageReferenceView | undefined): b
 
 /**
  * A link's destination as these references read it: a share link naming
- * their instance is the `happy://` link it carries; anything else is itself.
+ * their instance, or a web link into their Happy Cloud server, is the
+ * `happy://` link it carries; anything else is itself.
  */
 export function messageHrefHere(
     href: string | undefined,
     references: MessageReferences | undefined,
 ): string | undefined {
-    if (href === undefined || references?.instanceId === undefined) return href;
+    if (href === undefined) return href;
+    const web = references?.webOrigin === undefined ? undefined : happyCloudWebLinkParse(href);
+    if (web !== undefined && web.webOrigin === references?.webOrigin) return web.url;
+    if (references?.instanceId === undefined) return href;
     const share = happyShareLinkParse(href);
     return share?.instanceId === references.instanceId ? share.url : href;
 }
@@ -531,7 +560,9 @@ export function messageReferencesResolve(
     streaming: boolean,
 ): string {
     const resolved = replaceHappyLinks(
-        happyShareLinksRelabel(text, (url, written) => shareLinkLabel(url, written, references)),
+        happyShareLinksRelabel(webLinksHere(text, references), (url, written) =>
+            shareLinkLabel(url, written, references),
+        ),
         (match) => {
             const link = match.link;
             if (link === undefined) {
@@ -708,7 +739,7 @@ export function messagePlainTextSegments(
         }
         proseAdd(words.slice(cursor));
     };
-    for (const segment of parseHappyLinks(text)) {
+    for (const segment of parseHappyLinks(webLinksHere(text, references))) {
         if (segment.type === "text") {
             textAdd(segment.text);
             continue;
@@ -736,15 +767,18 @@ export function messagePlainTextSegments(
  * holding the same body can keep this and skip the parse next time.
  */
 export function messageReferencesNamed(text: string): readonly MessageNamed[] {
-    // Any server's share link is named, as any server's `happy://` link is.
-    return parseHappyLinks(happyShareLinksRewrite(text, () => true)).flatMap(
-        (segment): MessageNamed[] => {
-            if (segment.type !== "link") return [];
-            if (segment.link?.type === "reference") return [segment.link.reference];
-            const handbook = handbookNamed(segment);
-            return handbook === undefined ? [] : [handbook];
-        },
-    );
+    // Any server's share or web link is named, as any server's `happy://` link is.
+    return parseHappyLinks(
+        happyCloudWebLinksRewrite(
+            happyShareLinksRewrite(text, () => true),
+            () => true,
+        ),
+    ).flatMap((segment): MessageNamed[] => {
+        if (segment.type !== "link") return [];
+        if (segment.link?.type === "reference") return [segment.link.reference];
+        const handbook = handbookNamed(segment);
+        return handbook === undefined ? [] : [handbook];
+    });
 }
 
 /** The handbook page a link the grammar could not read names, if it names one. */
@@ -798,13 +832,13 @@ export function messageArtifactReference(
     references: MessageReferences | undefined,
 ): HappyReference | undefined {
     if (references?.artifactPreview === undefined || !/happy/iu.test(text)) return undefined;
-    const key = `${references.instanceId ?? ""}\u0000${text}`;
+    const key = `${references.instanceId ?? ""}\u0000${references.webOrigin ?? ""}\u0000${text}`;
     const held = artifactLinks.get(key);
     if (held !== undefined) return held ?? undefined;
     const instanceId = references.instanceId;
     let found: HappyReference | undefined;
     for (const segment of parseHappyLinks(
-        happyShareLinksRewrite(text, (id) => id === instanceId),
+        happyShareLinksRewrite(webLinksHere(text, references), (id) => id === instanceId),
     )) {
         if (
             segment.type === "link" &&

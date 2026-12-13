@@ -1,3 +1,4 @@
+import { happyCloudWebPathParse, type HappyCloudWebLinkTarget } from "happy-desktop-state";
 import { CLOUD_WEB_PICKER_URL, cloudWebLogoutNext } from "./cloudWebLogout";
 import { cloudWebOrigins } from "./cloudWebOrigins";
 import { cloudWebLocked, cloudWebRefreshCreate, cloudWebStorageErase } from "./cloudWebRefresh";
@@ -21,9 +22,33 @@ const SESSION_PATH = "/auth/session";
 const LOGOUT_PATH = "/auth/logout";
 const PASSWORD_PATH = "/auth/password";
 
-/** Sends the page to sign in, coming back to where it is now. */
+/**
+ * The link this page was opened at, when it was a link to something on this
+ * server, `https://<name>.happybases.com/artifacts/<id>` and the like: taken
+ * off the address once, before the window's router reads it, and opened in
+ * the window like any Happy link.
+ */
+let linkOpened: (HappyCloudWebLinkTarget & { readonly path: string }) | undefined;
+
+/**
+ * Takes the link this page was opened at, when its path is a Happy link on
+ * the server `serverName`, and leaves the address at the app's root, where
+ * the window's router starts. Nothing for any other address, which stays.
+ */
+export function cloudWebLinkTake(serverName: string): HappyCloudWebLinkTarget | undefined {
+    const path = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const target = happyCloudWebPathParse(serverName, path);
+    if (target === undefined) return undefined;
+    linkOpened = { ...target, path };
+    window.history.replaceState(window.history.state, "", "/");
+    return target;
+}
+
+/** Sends the page to sign in, coming back to where it is now, or to the link it was opened at. */
 export function cloudWebSignIn(): void {
-    const back = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    // Signed out before the window went anywhere, the link is still where it is going.
+    const back = linkOpened !== undefined && here === "/" ? linkOpened.path : here;
     window.location.assign(`${LOGIN_PATH}?return=${encodeURIComponent(back)}`);
 }
 

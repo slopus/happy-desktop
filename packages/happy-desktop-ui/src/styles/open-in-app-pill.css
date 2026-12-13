@@ -1,0 +1,35 @@
+/*
+ * C-399 OpenInAppPill — the web app's offer to open a shared link in the
+ * installed app. A 32px capsule: two 28px small buttons with 2px all round
+ * them and between them, 16px in from the window's bottom and end edges, on
+ * the surface a step above the page with a floating shadow.
+ */
+
+.happy-open-in-app-pill {
+    position: fixed;
+    z-index: 20;
+    inset-block-end: 16px;
+    inset-inline-end: 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    height: 32px;
+    padding: 2px;
+    border-radius: var(--happy-radius-pill);
+
+    background-color: var(--surface-high);
+    box-shadow: 0 8px 24px var(--shadow-floating);
+}
+
+/* Capsules 2px inside the 32px capsule, so each end's curve is parallel to
+   the pill's own (16px outer, 14px inner); the close button is a circle. */
+.happy-open-in-app-pill > .happy-button {
+    height: 28px;
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-open-in-app-pill > .happy-button:last-child {
+    width: 28px;
+}

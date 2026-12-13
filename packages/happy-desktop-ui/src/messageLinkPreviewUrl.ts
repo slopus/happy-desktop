@@ -1,4 +1,4 @@
-import { happyShareLinkParse } from "happy-desktop-state";
+import { happyCloudWebLinkParse, happyShareLinkParse } from "happy-desktop-state";
 import { messageMarkdownParse, type MessageMarkdownAst } from "./messageMarkdownAst";
 
 type MarkdownNode = MessageMarkdownAst | MessageMarkdownAst["children"][number];
@@ -9,8 +9,13 @@ const URLS_LIMIT = 2_000;
 
 function linkFirst(node: MarkdownNode): string | undefined {
     if (node.type === "link") {
-        // A share link is Happy's own address, which the transcript opens itself.
-        if (/^https?:\/\//iu.test(node.url) && happyShareLinkParse(node.url) === undefined)
+        // A share link, or a link into a Happy Cloud server, is Happy's own
+        // address, which the transcript opens itself.
+        if (
+            /^https?:\/\//iu.test(node.url) &&
+            happyShareLinkParse(node.url) === undefined &&
+            happyCloudWebLinkParse(node.url) === undefined
+        )
             return node.url;
         return undefined;
     }

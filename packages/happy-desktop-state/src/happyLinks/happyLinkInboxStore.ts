@@ -35,6 +35,16 @@ export interface HappyLinkInboxStore {
 export interface HappyLinkInboxStoreDeps {
     /** Which connection, if any, holds the instance; read on every resolution. */
     resolve(instanceId: string): HappyLinkTarget;
+    /**
+     * Which connection, if any, is the Happy Cloud server `serverName`; read
+     * on every resolution. Absent, a server's web link is unsupported here.
+     */
+    resolveCloudServer?(serverName: string): HappyLinkTarget;
+    /**
+     * Opens a Happy Cloud server's web link in the browser, for a server this
+     * window does not hold. Absent, such a link is said to be unknown.
+     */
+    webOpen?(url: string): void;
     /** Opens the internal link `url` on the live connection `happyAgentId`. */
     open(happyAgentId: string, url: string): void;
     /** How long a link waits for its server; a minute by default. */
@@ -46,17 +56,20 @@ const PENDING_MAX = 8;
 const WAIT_MS = 60_000;
 
 interface Pending {
-    readonly instanceId: string;
+    /** Where the link's server stands now. */
+    readonly resolve: () => HappyLinkTarget;
+    /** A Happy Cloud web link, as written: where the link goes when no connection is its server. */
+    readonly webUrl?: string;
     readonly url: string;
     readonly timer: ReturnType<typeof setTimeout>;
 }
 
 /**
  * Links that reached the window from outside, held until the server each one
- * names is live. A link opens only on the connection whose instance matches
- * it exactly; it never falls back to another one. The constructor opens
- * nothing: a link's wait is started by its arrival and ended by its opening,
- * its expiry, or disposal.
+ * names is live. A link opens only on the connection whose instance, or whose
+ * Happy Cloud server, matches it exactly; it never falls back to another one.
+ * The constructor opens nothing: a link's wait is started by its arrival and
+ * ended by its opening, its expiry, or disposal.
  */
 export function happyLinkInboxStoreCreate(deps: HappyLinkInboxStoreDeps): HappyLinkInboxStore {
     const listeners = new Set<() => void>();
@@ -74,30 +87,35 @@ export function happyLinkInboxStoreCreate(deps: HappyLinkInboxStoreDeps): HappyL
         clearTimeout(entry.timer);
         pending = pending.filter((candidate) => candidate !== entry);
     };
+    /** A link no connection holds: a web link goes to the browser, where that can open one. */
+    const unknown = (entry: Pending): void => {
+        if (entry.webUrl !== undefined && deps.webOpen) deps.webOpen(entry.webUrl);
+        else noticeShow({ kind: "unknownServer" });
+    };
     /** Opens or refuses each held link its server now decides; keeps the rest waiting. */
     const settle = (): void => {
         // `remove` replaces the array, so this walks the links held when it began;
         // one an opening already settled, through a nested change, is skipped.
         for (const entry of pending) {
             if (!pending.includes(entry)) continue;
-            const target = deps.resolve(entry.instanceId);
+            const target = entry.resolve();
             if (target.kind === "live") {
                 remove(entry);
                 deps.open(target.happyAgentId, entry.url);
             } else if (target.kind === "unknown") {
                 remove(entry);
-                noticeShow({ kind: "unknownServer" });
+                unknown(entry);
             }
         }
     };
     const expire = (entry: Pending): void => {
         if (disposed || !pending.includes(entry)) return;
         remove(entry);
-        const target = deps.resolve(entry.instanceId);
+        const target = entry.resolve();
         if (target.kind === "live") deps.open(target.happyAgentId, entry.url);
         else if (target.kind === "waiting")
             noticeShow({ kind: "unreachable", label: target.label });
-        else noticeShow({ kind: "unknownServer" });
+        else unknown(entry);
     };
 
     return {
@@ -111,15 +129,21 @@ export function happyLinkInboxStoreCreate(deps: HappyLinkInboxStoreDeps): HappyL
         linkReceive(url) {
             if (disposed) return;
             const link = happyExternalLinkParse(url);
+            const resolveCloudServer = deps.resolveCloudServer;
+            let resolve: (() => HappyLinkTarget) | undefined;
+            if (link.kind === "instance") resolve = () => deps.resolve(link.instanceId);
+            else if (link.kind === "cloudWeb" && resolveCloudServer)
+                resolve = () => resolveCloudServer(link.serverName);
             // The Cloud servers link is the window's to show, not a server's to open.
-            if (link.kind !== "instance") {
+            if (resolve === undefined || (link.kind !== "instance" && link.kind !== "cloudWeb")) {
                 noticeShow({ kind: "unsupported" });
                 return;
             }
             const oldest = pending.length >= PENDING_MAX ? pending[0] : undefined;
             if (oldest) remove(oldest);
             const entry: Pending = {
-                instanceId: link.instanceId,
+                resolve,
+                ...(link.kind === "cloudWeb" ? { webUrl: url } : {}),
                 url: link.url,
                 timer: setTimeout(() => expire(entry), waitMs),
             };

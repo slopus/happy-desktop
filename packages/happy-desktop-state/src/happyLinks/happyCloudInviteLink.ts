@@ -1,17 +1,19 @@
 /*
  * Happy Cloud invite links. An invitation is one secret token, carried only in
- * the fragment of one of two addresses:
+ * the fragment of one of these addresses:
  *
- *     https://happybases.com/join#<token>    the link people are sent
- *     happy://cloud/join#<token>             what the web join page opens
+ *     https://join.happy.engineering/#<token>    the link people are sent
+ *     https://happybases.com/join#<token>        the link people used to be sent
+ *     happy://cloud/join#<token>                 what the web join page opens
  *
  * One grammar reads both, wherever the app meets a link: from the system, in
  * a message, in the app's own browser, in a page the app shows.
  *
  *   - The scheme and host are compared in any letter case. The path is `/join`
- *     exactly, as written: `/join/`, `/JOIN` and a percent-encoded spelling are
- *     other paths. Userinfo, a port, another host or another path is not an
- *     invite at all.
+ *     exactly, as written, or on join.happy.engineering its root (`/` or
+ *     nothing): `/join/`, `/JOIN` and a percent-encoded spelling are other
+ *     paths. Userinfo, a port, another host or another path is not an invite
+ *     at all.
  *   - The token is read from the fragment and nowhere else. A query is
  *     ignored, because links pick up decorations like `?utm_source=` on their
  *     way to people; a token in the query alone is no token.
@@ -26,11 +28,15 @@
 /** What an invite token looks like: 43 URL-safe characters, and nothing else. */
 const TOKEN = /^[A-Za-z0-9_-]{43}$/u;
 
-/** Where an invite lives, scheme and host, in lower case. */
-const ORIGINS = ["happy://cloud", "https://happybases.com"] as const;
-
-/** The one path an invite is at, compared as written. */
-const PATH = "/join";
+/**
+ * Where an invite lives: scheme and host, in lower case, and the paths it is
+ * at there, compared as written, longest first.
+ */
+const ADDRESSES = [
+    { origin: "https://join.happy.engineering", paths: ["/", ""] },
+    { origin: "happy://cloud", paths: ["/join"] },
+    { origin: "https://happybases.com", paths: ["/join"] },
+] as const;
 
 /** The longest link read at all: the app's cap on any Happy address. */
 const LENGTH_MAX = 4096;
@@ -61,12 +67,14 @@ function asciiLower(text: string): string {
  * both. Nothing is answered for an address that is not an invite's.
  */
 function inviteRest(url: string): string | undefined {
-    for (const origin of ORIGINS) {
+    for (const { origin, paths } of ADDRESSES) {
         if (asciiLower(url.slice(0, origin.length)) !== origin) continue;
-        if (!url.startsWith(PATH, origin.length)) continue;
-        const rest = url.slice(origin.length + PATH.length);
-        // `/join/x` and `/joins` are other paths, not this one with a bad token.
-        if (rest === "" || rest.startsWith("#") || rest.startsWith("?")) return rest;
+        for (const path of paths) {
+            if (!url.startsWith(path, origin.length)) continue;
+            const rest = url.slice(origin.length + path.length);
+            // `/join/x` and `/joins` are other paths, not this one with a bad token.
+            if (rest === "" || rest.startsWith("#") || rest.startsWith("?")) return rest;
+        }
     }
     return undefined;
 }

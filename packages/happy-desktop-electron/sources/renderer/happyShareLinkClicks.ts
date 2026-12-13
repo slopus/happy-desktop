@@ -1,6 +1,7 @@
 import {
     happyCloudInviteLinkParse,
     happyCloudServerLinkParse,
+    happyCloudWebLinkParse,
     happyShareLinkParse,
 } from "happy-desktop-state";
 
@@ -12,12 +13,17 @@ import {
  * artifact's alike. With `invites`, a Happy Cloud invite link is taken the
  * same way, so an invitation pressed inside the app is shown by the app and
  * never leaves for the browser, and so is a Happy Cloud server's own link,
- * which opens that server. Returns the way to stop.
+ * which opens that server. A Happy Cloud server's web link is taken when
+ * `cloudWebHeld` says this window holds that server, by its web origin; any
+ * other stays a web page. Returns the way to stop.
  */
 export function happyShareLinkClicksRoute(
     root: Document,
     receive: (url: string) => void,
-    options: { readonly invites?: boolean } = {},
+    options: {
+        readonly invites?: boolean;
+        readonly cloudWebHeld?: (webOrigin: string) => boolean;
+    } = {},
 ): () => void {
     const click = (event: MouseEvent): void => {
         if (event.defaultPrevented) return;
@@ -25,8 +31,10 @@ export function happyShareLinkClicksRoute(
         const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
         const href = anchor?.getAttribute("href");
         if (!href) return;
+        const web = happyCloudWebLinkParse(href);
         const taken =
             happyShareLinkParse(href) !== undefined ||
+            (web !== undefined && options.cloudWebHeld?.(web.webOrigin) === true) ||
             (options.invites === true &&
                 (happyCloudInviteLinkParse(href) !== undefined ||
                     happyCloudServerLinkParse(href) !== undefined));

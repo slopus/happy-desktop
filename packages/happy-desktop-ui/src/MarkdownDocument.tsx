@@ -18,6 +18,7 @@ import Markdown, {
 import remarkGfm from "remark-gfm";
 import {
     happyAgentSpaceLinkParse,
+    happyCloudWebLinkParse,
     happyShareLinkParse,
     isHappyUrl,
     type HappyReference,
@@ -340,7 +341,10 @@ function DocumentEntityLink(props: {
                 )}
             </button>
         );
-    if (happyShareLinkParse(props.href) !== undefined)
+    if (
+        happyShareLinkParse(props.href) !== undefined ||
+        happyCloudWebLinkParse(props.href) !== undefined
+    )
         return (
             <a
                 className="happy-markdown-document__link"

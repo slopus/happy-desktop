@@ -8,7 +8,7 @@ import {
 import { happyExternalLinkParse } from "./happyInstanceLink.js";
 
 /*
- * An invitation is one token in the fragment of one of two addresses. Nothing
+ * An invitation is one token in the fragment of one of a few addresses. Nothing
  * else is an invite, and an invite address that does not carry exactly that
  * is invalid without Happy Cloud being asked. The same grammar reads a link
  * from the system, a message, the app's own browser and a page the app shows.
@@ -17,9 +17,15 @@ import { happyExternalLinkParse } from "./happyInstanceLink.js";
 const TOKEN = "q3T9vYk2mLx8RfA0pWn4cZs7HbE1uJd6GoV5iNy_-Xt";
 const INVALID = { kind: "invalid" } as const;
 
-it("reads both addresses an invitation is at", () => {
+it("reads every address an invitation is at", () => {
     expect(TOKEN).toHaveLength(43);
-    for (const address of ["happy://cloud/join", "https://happybases.com/join"]) {
+    for (const address of [
+        "https://join.happy.engineering/",
+        "https://join.happy.engineering",
+        "HTTPS://JOIN.Happy.Engineering/",
+        "happy://cloud/join",
+        "https://happybases.com/join",
+    ]) {
         expect(happyCloudInviteLinkParse(`${address}#${TOKEN}`)).toEqual({
             kind: "invite",
             token: TOKEN,
@@ -63,7 +69,12 @@ it("leaves every other path, host and scheme to whatever else reads links", () =
         `https://happyba\u017fes.com/join#${TOKEN}`,
         `https://acme.happybases.com/join#${TOKEN}`,
         `https://join.happybases.com/#${TOKEN}`,
-        `https://join.happy.engineering/#${TOKEN}`,
+        `https://join.happy.engineering/join#${TOKEN}`,
+        `https://join.happy.engineering//#${TOKEN}`,
+        `https://join.happy.engineering:443/#${TOKEN}`,
+        `https://join.happy.engineering.example.com/#${TOKEN}`,
+        `https://user@join.happy.engineering/#${TOKEN}`,
+        `http://join.happy.engineering/#${TOKEN}`,
         `https://happybases.com.example.com/join#${TOKEN}`,
         `https://happybases.computer/join#${TOKEN}`,
         `http://happybases.com/join#${TOKEN}`,

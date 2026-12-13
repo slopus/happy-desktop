@@ -1,5 +1,6 @@
 import { formatHappyUrl, parseHappyUrl, type HappyLink } from "@slopus/happy-agent-client";
 import { happyCloudInviteLinkParse, type HappyCloudInviteLink } from "./happyCloudInviteLink.js";
+import { happyCloudWebLinkParse } from "./happyCloudWebLink.js";
 import { happyShareLinkParse } from "./happyShareLink.js";
 
 /*
@@ -15,6 +16,18 @@ export type HappyExternalLink =
     | {
           readonly kind: "instance";
           readonly instanceId: string;
+          readonly url: string;
+          readonly link: HappyLink;
+      }
+    /**
+     * `https://<name>.happybases.com/<link>`: something on the Happy Cloud
+     * server `serverName`, which opens on that server where this app is
+     * signed in to it; `url` is the internal form its views open.
+     */
+    | {
+          readonly kind: "cloudWeb";
+          readonly serverName: string;
+          readonly webOrigin: string;
           readonly url: string;
           readonly link: HappyLink;
       }
@@ -69,8 +82,9 @@ export function happyCloudServerLinkParse(url: string): string | undefined {
 }
 
 /**
- * Reads a `happy://` URL, or a link.happy.page share link that carries one,
- * that reached the window from the system or a page. Only an instance link
+ * Reads a `happy://` URL, a link.happy.page share link that carries one, or
+ * a Happy Cloud server's web link, that reached the window from the system or
+ * a page. Only an instance link
  * can be opened on a server; a link with no instance never is, so it can never
  * be opened on the wrong server. The Cloud servers link and an invite name no
  * server of this app's.
@@ -81,6 +95,8 @@ export function happyExternalLinkParse(url: string): HappyExternalLink {
     if (server !== undefined) return { kind: "cloudServer", name: server };
     const invite = happyCloudInviteLinkParse(url);
     if (invite !== undefined) return { kind: "cloudInvite", invite };
+    const web = happyCloudWebLinkParse(url);
+    if (web !== undefined) return { kind: "cloudWeb", ...web };
     const parsed = parseHappyUrl(happyShareLinkParse(url)?.url ?? url);
     if (parsed?.instanceId === undefined) return { kind: "unsupported" };
     const { instanceId, ...link } = parsed;
