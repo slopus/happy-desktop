@@ -1341,11 +1341,6 @@ export interface HappyAgentTeamRoster {
 }
 
 export interface HappyAgentConnection {
-    /** The person's own Cloud landing conversation only. Never a workspace default. */
-    onboardingRouteSelect(
-        agentId: string,
-        route: { readonly providerId: string; readonly modelId: string },
-    ): void;
     /** Shared authoritative transport input for this connection's feature stores. */
     readonly sync: HappyAgentSync;
     /**

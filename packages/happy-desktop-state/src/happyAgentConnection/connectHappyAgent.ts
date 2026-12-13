@@ -553,16 +553,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     };
     const groupSubscribers = new Set<GroupsSubscriber>();
     const intendedModes = new Map<string, MessageMode>();
-    // A server greeting may arrive before the user's first turn. Hold their
-    // explicit choice just like a composer selection, scoped to this one chat.
-    let onboardingRoute: { agentId: string; providerId: string; modelId: string } | undefined;
-    function onboardingRouteApply(agentId: string) {
-        if (!config || onboardingRoute?.agentId !== agentId) return;
-        const { providerId, modelId } = onboardingRoute;
-        onboardingRoute = undefined;
-        const current = modeOf(config, agentDrafts.get(agentId), agentModes.get(agentId));
-        intendedModes.set(agentId, { ...current, providerId, modelId });
-    }
     const agentDrafts = new RevisedMap<string, AgentDraftSnapshot>();
     const agentModes = new RevisedMap<string, MessageMode | null>();
     const modeRevisions = new Map<string, number>();
@@ -1239,7 +1229,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     const projectionOf = (entry: SessionEntry): SessionProjectionInput | undefined => {
         if (entry.agent === undefined || config === undefined) return undefined;
-        onboardingRouteApply(entry.id);
         return {
             agent: entry.agent,
             config,
@@ -5638,12 +5627,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }),
         config: () => (configReloads === 0 ? config : undefined),
         sync: sync.source,
-        onboardingRouteSelect(agentId, { providerId, modelId }) {
-            onboardingRoute = { agentId, providerId, modelId };
-            onboardingRouteApply(agentId);
-            const entry = sessions.get(agentId);
-            if (entry) publishSession(entry);
-        },
         retry: retryUpdates,
         environmentCheck: environmentReport,
         connectGroups(subscription) {
@@ -6126,7 +6109,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 return mutationId;
             }
             const input = typeof message === "string" ? { text: message } : message;
-            onboardingRouteApply(sessionId);
             const mode = modeOf(
                 config,
                 agentDrafts.get(sessionId),

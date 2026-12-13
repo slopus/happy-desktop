@@ -29,7 +29,6 @@ import {
 import { SegmentedProgress } from "./SegmentedProgress";
 import {
     CloudOnboardingProviderRows,
-    CloudOnboardingProviderMark,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import {
@@ -92,14 +91,6 @@ export type CloudOnboardingView =
           readonly kind: "inference";
           /** One row per provider, plans first. */
           readonly rows: readonly CloudOnboardingProviderRow[];
-          readonly privateChoice?: {
-              readonly checking: boolean;
-              readonly offline: boolean;
-              readonly providers: readonly ("codex" | "openai")[];
-              readonly selected: "codex" | "openai" | undefined;
-              readonly busy: boolean;
-              onSelect(provider: "codex" | "openai"): void;
-          };
           readonly error?: string;
           readonly importing?: boolean;
           readonly dialog?: CloudOnboardingProviderDialogProps;
@@ -283,71 +274,7 @@ function page(
                 art: <ProfileSetupPhoto {...view} side={CLOUD_ONBOARDING_PICTURE_SIDE} />,
                 body: <ProfileSetupFields {...view} />,
             };
-        case "inference": {
-            const choice = view.privateChoice;
-            if (choice)
-                return {
-                    title: "Use AI through this computer",
-                    copy: choice.checking
-                        ? "Checking what this computer supports…"
-                        : choice.offline
-                          ? "Reconnect this computer or choose another way to connect."
-                          : "Try Happy Cloud without adding another account.",
-                    body: (
-                        <div
-                            className="happy-cloud-private"
-                            data-happy-desktop-ui="cloud-onboarding-private"
-                        >
-                            {choice.checking ? <Spinner size={22} /> : null}
-                            {choice.providers.map((provider) => {
-                                const content = (
-                                    <>
-                                        <CloudOnboardingProviderMark
-                                            provider={provider === "codex" ? "chatgpt" : "custom"}
-                                            size={24}
-                                        />
-                                        <span className="happy-cloud-private__label">
-                                            <strong>
-                                                {provider === "codex"
-                                                    ? "ChatGPT through Codex"
-                                                    : "Local OpenAI endpoint"}
-                                            </strong>
-                                            <span>
-                                                {provider === "codex"
-                                                    ? "Make sure you’re signed in to Codex on this computer."
-                                                    : "Uses the Responses endpoint you configured here."}
-                                            </span>
-                                        </span>
-                                    </>
-                                );
-                                return choice.providers.length === 1 ? (
-                                    <div key={provider} className="happy-cloud-private__option">
-                                        {content}
-                                    </div>
-                                ) : (
-                                    <button
-                                        key={provider}
-                                        type="button"
-                                        className="happy-cloud-private__option"
-                                        aria-pressed={choice.selected === provider}
-                                        disabled={choice.busy || choice.offline}
-                                        onClick={() => choice.onSelect(provider)}
-                                    >
-                                        {content}
-                                    </button>
-                                );
-                            })}
-                            {choice.selected ? (
-                                <p>
-                                    Your sign-in stays here. Keep this computer online to pass
-                                    prompts, tool descriptions and replies between Happy Cloud and
-                                    your provider. Only your private chats can use it.
-                                </p>
-                            ) : null}
-                            {view.error ? <Hint text={view.error} /> : null}
-                        </div>
-                    ),
-                };
+        case "inference":
             return {
                 title: "Connect your AI",
                 copy: view.importing
@@ -364,7 +291,6 @@ function page(
                     </>
                 ),
             };
-        }
         case "plugins":
             return {
                 title: "Connect your tools",
@@ -812,14 +738,9 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
             ? undefined
             : dialog?.phase === "done"
               ? 1
-              : ai.importing ||
-                  ai.privateChoice?.busy ||
-                  dialog?.phase === "waiting" ||
-                  dialog?.phase === "busy"
+              : ai.importing || dialog?.phase === "waiting" || dialog?.phase === "busy"
                 ? 0.75
-                : dialog ||
-                    ai.privateChoice?.selected ||
-                    ai.rows.some((row) => row.accounts.length > 0)
+                : dialog || ai.rows.some((row) => row.accounts.length > 0)
                   ? 0.5
                   : 0.25,
     );

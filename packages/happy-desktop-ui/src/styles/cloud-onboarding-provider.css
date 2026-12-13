@@ -7,59 +7,6 @@
  * on the card and take the card's.
  */
 
-.happy-cloud-private {
-    display: flex;
-    flex-direction: column;
-    width: min(100%, 460px);
-    align-self: center;
-    gap: 10px;
-    align-items: center;
-    color: var(--onboarding-foreground);
-}
-
-.happy-cloud-private__option {
-    display: flex;
-    box-sizing: border-box;
-    width: 100%;
-    align-items: center;
-    gap: 14px;
-    padding: 16px;
-    text-align: start;
-    border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-    border-radius: 12px;
-    background: color-mix(in srgb, currentColor 6%, transparent);
-    font: inherit;
-    color: inherit;
-}
-
-button.happy-cloud-private__option:enabled {
-    cursor: pointer;
-}
-.happy-cloud-private__option[aria-pressed="true"] {
-    border-color: currentColor;
-}
-.happy-cloud-private__option:enabled:hover {
-    background: color-mix(in srgb, currentColor 12%, transparent);
-}
-.happy-cloud-private__label {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    font-size: 15px;
-    line-height: 20px;
-}
-.happy-cloud-private__label > span,
-.happy-cloud-private > p {
-    font-size: 13px;
-    line-height: 19px;
-    color: color-mix(in srgb, var(--onboarding-foreground) 80%, transparent);
-}
-.happy-cloud-private > p {
-    text-align: center;
-    margin: 6px 0 0;
-    text-wrap: balance;
-}
-
 /* ---- The rows ---------------------------------------------------------------- */
 
 .happy-cloud-provider-rows {

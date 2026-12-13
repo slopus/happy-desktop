@@ -307,7 +307,6 @@ export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
  */
 export interface HappyAgentOnboardingLanding {
     readonly agentId: string;
-    readonly privateRoute?: import("./happyAgentPrivateInference.js").HappyAgentPrivateRoute;
 }
 
 /** What `POST /v0/onboarding/complete` answered. */
