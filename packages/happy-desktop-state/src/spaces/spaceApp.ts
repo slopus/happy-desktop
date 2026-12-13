@@ -1,6 +1,8 @@
-export type SpaceResponse = (path: string, init: RequestInit) => Promise<Response>;
+import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { UserError } from "../types.js";
 import { spacePath, type SpaceVersion } from "./spaceRead.js";
+
+export type SpaceResponse = (path: string, init: RequestInit) => Promise<Response>;
 
 export interface SpaceAppFile {
     readonly bytes: Uint8Array;
@@ -50,6 +52,7 @@ const REQUEST_HEADERS = [
     "range",
 ];
 const RESPONSE_HEADERS = [
+    "accept-ranges",
     "cache-control",
     "content-length",
     "content-type",
@@ -134,7 +137,12 @@ export function spaceAppCreate(response: SpaceResponse, id: string, preview: boo
                         referrerPolicy: "no-referrer",
                     });
                     if (!answer.ok)
-                        throw new UserError(`Could not load ${file.path} from this Space.`);
+                        throw new HappyCloudRequestRefusal(
+                            `Could not load ${file.path} from this Space.`,
+                            undefined,
+                            answer.status,
+                            undefined,
+                        );
                     const bytes = new Uint8Array(await answer.arrayBuffer());
                     if (file.size !== undefined && file.size !== bytes.byteLength)
                         throw new UserError(`The file ${file.path} is incomplete.`);

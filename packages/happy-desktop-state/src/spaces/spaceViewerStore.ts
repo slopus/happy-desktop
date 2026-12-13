@@ -151,12 +151,10 @@ export function spaceViewerStoreCreate(
             const revoked =
                 error instanceof HappyCloudRequestRefusal &&
                 [401, 403, 404, 410].includes(error.status);
-            state.setState({
-                ...(revoked ? initial : {}),
-                ...(revoked ? { space: undefined, page: undefined, dialog: undefined } : {}),
-                loading: false,
-                error,
-            });
+            if (revoked) {
+                lifetime++;
+                state.setState({ ...initial, loading: false, error }, true);
+            } else state.setState({ loading: false, error });
         },
     );
     const shareUpdate = (

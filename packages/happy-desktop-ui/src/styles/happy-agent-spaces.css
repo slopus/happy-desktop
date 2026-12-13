@@ -61,14 +61,8 @@
     height: 200px;
 }
 
-.happy-space-dialog__members {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 4px;
-}
-
 .happy-space-dialog__member {
+    padding-inline: 4px;
     display: flex;
     align-items: center;
     gap: 8px;

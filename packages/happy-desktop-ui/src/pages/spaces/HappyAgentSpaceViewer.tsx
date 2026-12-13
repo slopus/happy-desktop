@@ -1,4 +1,5 @@
-import { type ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HappyAgentTeamRoster, SpaceDialog, SpaceViewerSnapshot } from "happy-desktop-state";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
@@ -191,6 +192,70 @@ function Actions(props: HappyAgentSpaceViewerProps) {
     );
 }
 
+function SharingPeople({
+    people,
+    dialog,
+    busy,
+    onToggle,
+}: {
+    readonly people: HappyAgentTeamRoster["members"];
+    readonly dialog: Extract<SpaceDialog, { kind: "share" }>;
+    readonly busy: boolean;
+    readonly onToggle: (id: string) => void;
+}) {
+    const viewport = useRef<HTMLDivElement>(null);
+    // The viewport is local to the people list. Searching starts at the first match.
+    // eslint-disable-next-line react-hooks/incompatible-library
+    const virtualizer = useVirtualizer({
+        count: people.length,
+        estimateSize: () => 36,
+        getItemKey: (index) => people[index]!.id,
+        getScrollElement: () => viewport.current,
+        initialRect: { width: 0, height: 200 },
+        overscan: 6,
+        useFlushSync: false,
+    });
+    const rows = virtualizer.getVirtualItems();
+    return (
+        <div ref={viewport} className="happy-space-dialog__people">
+            {people.length ? (
+                <div className="happy-spaces__list" style={{ height: virtualizer.getTotalSize() }}>
+                    <div
+                        className="happy-spaces__range"
+                        style={{ transform: `translateY(${rows[0]?.start ?? 0}px)` }}
+                    >
+                        {rows.map((row) => {
+                            const person = people[row.index]!;
+                            return (
+                                <div
+                                    key={person.id}
+                                    className="happy-space-dialog__member"
+                                    style={{ height: row.size }}
+                                >
+                                    <Avatar
+                                        size="sm"
+                                        initials=""
+                                        placeholderSeed={person.id}
+                                        imageUrl={person.imageUrl}
+                                    />
+                                    <Checkbox
+                                        label={person.name}
+                                        checked={dialog.userIds.includes(person.id)}
+                                        disabled={busy}
+                                        onChange={() => onToggle(person.id)}
+                                    />
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            ) : (
+                <span>{dialog.query.trim() ? "No matching people" : "No other members yet"}</span>
+            )}
+        </div>
+    );
+}
+
 const dialogs = {
     fork: { title: "Fork Space", action: "Create fork", icon: "branch" },
     share: { title: "Share Space", action: "Save changes", icon: "users" },
@@ -291,38 +356,13 @@ export function SpaceManagementDialog(
                                     shortcutHint={false}
                                     onChange={props.onSharingQueryChange}
                                 />
-                                <div className="happy-space-dialog__people">
-                                    <div className="happy-space-dialog__members">
-                                        {people.map((person) => (
-                                            <div
-                                                key={person.id}
-                                                className="happy-space-dialog__member"
-                                            >
-                                                <Avatar
-                                                    size="sm"
-                                                    initials=""
-                                                    placeholderSeed={person.id}
-                                                    imageUrl={person.imageUrl}
-                                                />
-                                                <Checkbox
-                                                    label={person.name}
-                                                    checked={dialog.userIds.includes(person.id)}
-                                                    disabled={busy}
-                                                    onChange={() =>
-                                                        props.onSharingUserToggle(person.id)
-                                                    }
-                                                />
-                                            </div>
-                                        ))}
-                                        {!people.length && (
-                                            <span>
-                                                {query
-                                                    ? "No matching people"
-                                                    : "No other members yet"}
-                                            </span>
-                                        )}
-                                    </div>
-                                </div>
+                                <SharingPeople
+                                    key={query}
+                                    people={people}
+                                    dialog={dialog}
+                                    busy={busy}
+                                    onToggle={props.onSharingUserToggle}
+                                />
                             </>
                         )}
                     </>

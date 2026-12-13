@@ -1,4 +1,11 @@
-import type { HappyAgentClient, SearchResult } from "@slopus/happy-agent-client";
+import { Type, type Static } from "@sinclair/typebox";
+import { Value } from "@sinclair/typebox/value";
+import {
+    searchResultSchema,
+    type HappyAgentClient,
+    type SearchResult,
+} from "@slopus/happy-agent-client";
+import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
@@ -36,6 +43,7 @@ export interface HappyAgentSearchStore {
 
 export interface HappyAgentSearchDeps {
     readonly client: Pick<HappyAgentClient, "search">;
+    readonly spaceRequest?: HappyCloudRequest;
     readonly sync: Pick<HappyAgentSync, "health">;
     /** The team as the connection holds it, whose photos a person found wears. */
     readonly team?: () => HappyAgentTeamRoster;
@@ -75,19 +83,49 @@ function conversationFields(result: SearchResult): {
     };
 }
 
+const spaceHit = Type.Object({
+    type: Type.Literal("space"),
+    key: Type.String({ minLength: 1, maxLength: 256 }),
+    rank: Type.Integer({ minimum: 1 }),
+    spaceType: Type.Literal("html"),
+    spaceId: Type.String(),
+    title: Type.String(),
+    joined: Type.Boolean(),
+    publishedVersion: Type.Union([Type.Null(), Type.Integer({ minimum: 1 })]),
+});
+type SpaceHit = Static<typeof spaceHit>;
+const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial: Type.Boolean() });
+
+/** The installed protocol client filters out unknown hits. Extend its validator at the
+ * wire boundary on servers advertising Spaces, retaining the server's single ranked list. */
+async function search(
+    deps: HappyAgentSearchDeps,
+    query: string,
+    signal: AbortSignal,
+): Promise<{
+    results: readonly (SearchResult | SpaceHit)[];
+    partial: boolean;
+}> {
+    const body = { q: query, limit: LIMIT };
+    if (!deps.spaceRequest || !happyAgentHealthCapability(deps.sync.health(), "spaces")) {
+        return deps.client.search(body, { signal });
+    }
+    const answer = await deps.spaceRequest("POST", "v0/search", body, undefined, signal);
+    if (!Value.Check(searchAnswer, answer)) throw new Error("Invalid search response");
+    return {
+        results: answer.results.filter(
+            (hit): hit is SearchResult | SpaceHit =>
+                Value.Check(searchResultSchema, hit) || Value.Check(spaceHit, hit),
+        ),
+        partial: answer.partial,
+    };
+}
+
 /** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
-function resultShown(result: SearchResult | SpaceHit, spaces: boolean): boolean {
+function resultShown(result: SearchResult | SpaceHit): boolean {
     switch (result.type) {
         case "space":
-            return (
-                spaces &&
-                result.spaceType === "html" &&
-                typeof result.spaceId === "string" &&
-                happyAgentSpaceIdValid(result.spaceId) &&
-                typeof result.title === "string" &&
-                typeof result.joined === "boolean" &&
-                (result.publishedVersion === null || Number.isSafeInteger(result.publishedVersion))
-            );
+            return happyAgentSpaceIdValid(result.spaceId);
         case "vault_file":
         case "vault_folder":
             return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
@@ -97,9 +135,6 @@ function resultShown(result: SearchResult | SpaceHit, spaces: boolean): boolean 
             return true;
     }
 }
-
-// The server's search union ships independently of the published protocol package.
-type SpaceHit = Extract<HappyAgentSearchHit, { type: "space" }> & { readonly spaceType: "html" };
 
 /** One wire result as its product variant; a person takes their photo from the team. */
 function hitProject(
@@ -284,7 +319,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
         timer = undefined;
         const own = new AbortController();
         request = own;
-        deps.client.search({ q: query, limit: LIMIT }, { signal: own.signal }).then(
+        search(deps, query, own.signal).then(
             (response) => {
                 if (own.signal.aborted) return;
                 request = undefined;
@@ -295,12 +330,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                     status: "ready",
                     query,
                     hits: response.results
-                        .filter((result) =>
-                            resultShown(
-                                result,
-                                happyAgentHealthCapability(deps.sync.health(), "spaces"),
-                            ),
-                        )
+                        .filter(resultShown)
                         .map((result) => hitProject(result, photos)),
                     partial: response.partial,
                 });
