@@ -584,8 +584,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                         label: "Continue",
                         onSelect: props.onAssistantsContinue,
                     },
-                    // Happy Cloud's AI step, in its frame: the words near the
-                    // top, the rows hanging under them.
+                    // The same centred provider list as Happy Cloud’s AI step.
                     className:
                         "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",
                     copy:
@@ -593,7 +592,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                             ? AI_COPY
                             : AI_COPY_PLANS,
                     "data-testid": "local-onboarding-screen",
-                    placement: "top",
+                    placement: "stack",
                     title: AI_TITLE,
                 }}
                 {...(view.kind === "provider-authentication"

@@ -281,6 +281,29 @@
     padding-top: 0;
 }
 
+/* A compact setup step centres the whole reading group between the steps
+   and the primary action. Auto margins give up their space first. The body
+   then scrolls inside the same frame, keeping the title and footer visible. */
+.happy-setup-page[data-stack] .happy-setup-page__body {
+    flex: 0 0 100%;
+    min-height: 0;
+    padding-top: calc(var(--happy-window-controls-height) + 72px);
+}
+
+.happy-setup-page[data-stack] .happy-setup-page__header {
+    margin-top: auto;
+    padding-top: 0;
+}
+
+.happy-setup-page[data-stack] .happy-setup-page__core {
+    flex: 0 1 auto;
+    margin-bottom: auto;
+}
+
+.happy-setup-page[data-stack] .happy-setup-page__core-content {
+    min-height: auto;
+}
+
 /* Content fades out through 16px at each end of the scrollport rather than
    being cut by an edge the sky does not have, and is gone 8px short of the
    action under it. The content's own padding keeps a body at rest clear of

@@ -527,7 +527,7 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
     const importing = status === "importing";
     return {
         action: {
-            label: imported || status === "empty" ? "Continue" : "Import selected",
+            label: "Continue",
             busy: importing,
             disabled: status === "empty",
             onSelect: noop,
@@ -536,7 +536,12 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
             kind: "inference",
             importing,
             rows: MANUAL_ROWS.map((row) => {
-                if (status === "empty" || (row.id !== "claude" && row.id !== "chatgpt")) return row;
+                if (
+                    status === "empty" ||
+                    (status === "some" && row.id === "claude") ||
+                    (row.id !== "claude" && row.id !== "chatgpt")
+                )
+                    return row;
                 const label =
                     row.id === "claude"
                         ? "Happy Agent work · Setup token · •••• 7C2A"
@@ -544,15 +549,22 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
                 return {
                     ...row,
                     accounts: imported
-                        ? [{ id: row.id, label, detail: "Personal" }]
+                        ? [
+                              {
+                                  id: row.id,
+                                  label,
+                                  detail: "Personal",
+                                  removal: { kind: "personal" as const, onRemove: noop },
+                              },
+                          ]
                         : [
                               {
                                   id: row.id,
                                   label,
-                                  selection: {
-                                      checked: status !== "some" || row.id !== "claude",
+                                  removal: {
+                                      kind: "suggestion" as const,
                                       disabled: importing,
-                                      onChange: noop,
+                                      onRemove: noop,
                                   },
                               },
                           ],
@@ -634,7 +646,7 @@ const journeyShots: readonly Shot[] = [
     },
     {
         id: "j06b-journey-ai-found-member",
-        label: "Journey · AI · One import unchecked",
+        label: "Journey · AI · One import dismissed",
         light: true,
         render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("some")} />,
     },

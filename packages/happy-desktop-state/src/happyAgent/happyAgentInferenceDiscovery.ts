@@ -501,6 +501,10 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             for (const item of items) {
                 const kept = picks.get(item.id);
                 const fresh = pickFresh(item, scopes);
+                if (deps.happyAgentOnly && touched.has(item.id)) {
+                    next.set(item.id, { ...fresh, selected: false });
+                    continue;
+                }
                 next.set(
                     item.id,
                     kept && touched.has(item.id) && scopes[kept.scope]
@@ -585,7 +589,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const search = (): void => {
         searched = true;
         searchWanted = false;
-        touched = new Set();
+        if (!deps.happyAgentOnly) touched = new Set();
         set({ manual: false });
         post("search", {});
     };
@@ -618,6 +622,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             else search();
         },
         itemSelectedUpdate(itemId, value) {
+            // In onboarding a dismissed suggestion stays out of this setup.
+            if (deps.happyAgentOnly && value) return;
             const pick = snapshot.picks.get(itemId);
             const item = snapshot.items.find((entry) => entry.id === itemId);
             if (!pick || !item || pick.selected === value || snapshot.sending === "import") return;

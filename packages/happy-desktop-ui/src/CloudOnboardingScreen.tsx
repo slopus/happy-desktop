@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { ConfirmPopover } from "./ConfirmPopover";
+import { ModalOverlay } from "./ModalOverlay";
 import useThisComputerPicture from "./assets/onboarding/use-this-computer.webp?inline";
 import {
     CloudOnboardingComputerBody,
@@ -247,6 +249,7 @@ export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
 function page(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
+    onConfirm: (id: string) => void,
 ): {
     readonly title: string;
     readonly copy: ReactNode;
@@ -276,12 +279,14 @@ function page(
                 title: "Connect your AI",
                 copy: view.importing
                     ? "Importing your Happy Agent connections…"
-                    : view.rows.some((row) => row.accounts.some((account) => account.selection))
-                      ? "Only checked Happy Agent connections will be imported, just for you."
+                    : view.rows.some((row) =>
+                            row.accounts.some((account) => account.removal?.kind === "suggestion"),
+                        )
+                      ? "Continue to import the Happy Agent accounts shown here, just for you."
                       : "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
-                        <CloudOnboardingProviderRows rows={view.rows} />
+                        <CloudOnboardingProviderRows rows={view.rows} onConfirm={onConfirm} />
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
                 ),
@@ -717,9 +722,15 @@ export function cloudOnboardingStepsBar(
  * this component only draws what it decided.
  */
 export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
-    const current = page(props.view, props.serverLabel);
+    const [removing, setRemoving] = useState<string>();
+    const current = page(props.view, props.serverLabel, setRemoving);
     const ai = props.view.kind === "inference" ? props.view : undefined;
     const dialog = ai?.dialog;
+    const account = removing
+        ? ai?.rows.flatMap((row) => row.accounts).find((item) => item.id === removing)
+        : undefined;
+    const removal = account?.removal;
+    const cancel = () => setRemoving(undefined);
     const steps = cloudOnboardingStepsBar(
         props.steps,
         props.currentStep,
@@ -769,9 +780,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 copy={current.copy}
                 data-testid="cloud-onboarding-screen"
                 help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-                // A gate's body varies in height and changes while it is open, so
-                // the words hold one line and the body hangs under them.
-                placement="top"
+                placement={ai ? "stack" : "top"}
                 steps={steps}
                 title={current.title}
                 transitionKey={props.currentStep}
@@ -779,6 +788,29 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {current.body}
             </SetupPage>
             {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
+            {account && removal && removal.kind !== "suggestion" && !dialog ? (
+                <ModalOverlay onDismiss={cancel}>
+                    <ConfirmPopover
+                        tone="danger"
+                        title={
+                            removal.kind === "team"
+                                ? "Remove this team account?"
+                                : "Remove this account?"
+                        }
+                        message={
+                            removal.kind === "team"
+                                ? `Everyone on the team will lose access to ${account.label} in Happy.`
+                                : `Happy Cloud will remove ${account.label}. Your provider account stays intact.`
+                        }
+                        confirmLabel="Remove"
+                        onCancel={cancel}
+                        onConfirm={() => {
+                            cancel();
+                            if (!removal.disabled) removal.onRemove();
+                        }}
+                    />
+                </ModalOverlay>
+            ) : null}
         </>
     );
 }

@@ -77,7 +77,7 @@ export function ChatGptDeviceSetup(props: {
         ...page,
         back: { label: "Back", onSelect: dialog.onClose },
         className: "happy-cloud-onboarding happy-cloud-onboarding--wide",
-        placement: "top" as const,
+        placement: "stack" as const,
     };
     const openSettings = { label: "Open ChatGPT settings", onSelect: settings };
     const providers = { label: "Back to providers", onSelect: dialog.onClose };

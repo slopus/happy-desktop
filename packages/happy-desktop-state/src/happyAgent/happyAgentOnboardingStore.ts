@@ -203,7 +203,7 @@ export interface HappyAgentOnboardingStore {
     onboardingCompleteOwed(owed: boolean): void;
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
-    gateContinue(gateId: string): void;
+    gateContinue(gateId: string, importFromHappyAgent?: boolean): void;
     /** True when a blocked walk asks the host to switch connections. */
     gateBack(): boolean;
     gateExit(): boolean;
@@ -346,6 +346,7 @@ export function happyAgentOnboardingStoreCreate(
     });
     let walk = initialFlow;
     let gatePending: string | undefined;
+    let importUnsubscribe: (() => void) | undefined;
     let gateError: { gate: string; message: string } | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
     let coverTimer: ReturnType<typeof setTimeout> | undefined;
@@ -423,6 +424,16 @@ export function happyAgentOnboardingStoreCreate(
             computer.usedTake()
         ) {
             queueMicrotask(() => gateContinue(gate.id));
+        }
+        if (
+            importUnsubscribe &&
+            (gate?.kind !== "inference" ||
+                walk.top === "other" ||
+                flow?.screen !== "walking" ||
+                computer.get().remote)
+        ) {
+            importUnsubscribe();
+            importUnsubscribe = undefined;
         }
         // The provider list is usable immediately. Only Happy Agent may be
         // checked automatically, and only on the computer this person chose.
@@ -598,9 +609,82 @@ export function happyAgentOnboardingStoreCreate(
         publish(snapshot);
         return snapshot.flow?.screen === "leaving";
     }
-    function gateContinue(gateId: string) {
-        if (gatePending || walk.screen.kind !== "walking" || walk.pinned !== gateId || !controller)
+    function gateContinue(gateId: string, importFromHappyAgent = false) {
+        if (
+            gatePending ||
+            importUnsubscribe ||
+            walk.screen.kind !== "walking" ||
+            walk.pinned !== gateId ||
+            !controller
+        )
             return;
+        if (importFromHappyAgent) {
+            const imports = computer.thisComputer?.happyAgentImports;
+            if (!imports || computer.get().remote || snapshot.flow?.current?.kind !== "inference")
+                return;
+            const before = imports.get();
+            if (before.status !== "done" || before.mode !== "search" || before.sending) return;
+            const chosen = before.items.filter(
+                (item) => item.result.kind === "works" && before.picks.get(item.id)?.selected,
+            );
+            if (!chosen.length || chosen.length > 32) return;
+            imports.importStart();
+            if (imports.get().sending !== "import") return;
+            importUnsubscribe = imports.subscribe(() => {
+                const current = imports.get();
+                if (
+                    current.sending === "import" ||
+                    (current.mode === "import" &&
+                        (current.status === "waiting" || current.status === "running"))
+                )
+                    return;
+                importUnsubscribe?.();
+                importUnsubscribe = undefined;
+                if (
+                    current.mode !== "import" ||
+                    current.status !== "done" ||
+                    current.error ||
+                    current.missing.length
+                )
+                    return;
+                if (
+                    !chosen.every(({ id }) =>
+                        current.items.some(
+                            (item) =>
+                                item.id === id &&
+                                (item.result.kind === "imported" ||
+                                    item.result.kind === "duplicate"),
+                        ),
+                    )
+                )
+                    return;
+                // Only the server can confirm the AI gate. Never skip an optional
+                // gate just because the user asked to import a connection.
+                enqueue(async (signal) => {
+                    try {
+                        const state = await client.getOnboarding({ signal });
+                        if (signal.aborted || walk.pinned !== gateId) return;
+                        receive(state);
+                        const confirmed = snapshot.flow?.current;
+                        if (
+                            confirmed?.id === gateId &&
+                            !confirmed.blocking &&
+                            confirmed.status === "done"
+                        )
+                            gateContinue(gateId);
+                    } catch (error) {
+                        if (!signal.aborted) {
+                            gateError = {
+                                gate: gateId,
+                                message: happyAgentUserError(error).message,
+                            };
+                            publish(snapshot);
+                        }
+                    }
+                });
+            });
+            return;
+        }
         gatePending = gateId;
         gateError = undefined;
         publish(snapshot);
@@ -830,6 +914,8 @@ export function happyAgentOnboardingStoreCreate(
         reads = Promise.resolve();
         queued = false;
         gatePending = undefined;
+        importUnsubscribe?.();
+        importUnsubscribe = undefined;
         landing?.abort();
         landing = undefined;
         clearTimeout(coverTimer);

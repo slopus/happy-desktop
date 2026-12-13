@@ -386,6 +386,7 @@ export function AppCloudOnboarding(props: {
                     providers?.privateAllowed ? "private" : undefined,
                     {
                         signedIn: gate.signedIn,
+                        importing,
                         ...(discovery && discoveryStore && providers?.privateAllowed
                             ? { imports: { snapshot: discovery, store: discoveryStore } }
                             : {}),
@@ -399,7 +400,7 @@ export function AppCloudOnboarding(props: {
                 );
                 const selected = rows
                     .flatMap((row) => row.accounts)
-                    .filter((account) => account.selection?.checked).length;
+                    .filter((account) => account.removal?.kind === "suggestion").length;
                 const failed =
                     discovery?.mode === "import" &&
                     (discovery.status === "failed" ||
@@ -410,6 +411,7 @@ export function AppCloudOnboarding(props: {
                         ));
                 const error =
                     gateError ??
+                    providers?.saveError?.message ??
                     providers?.error?.message ??
                     (failed
                         ? "Some Happy Agent connections couldn’t be imported. Add them with their provider."
@@ -427,19 +429,23 @@ export function AppCloudOnboarding(props: {
                     action:
                         discoveryStore && (selected || importing)
                             ? {
-                                  label: "Import selected",
-                                  busy: importing,
+                                  label: "Continue",
+                                  busy: importing || pending,
                                   disabled:
+                                      !!providers?.credentialsSaving.size ||
                                       selected > 32 ||
                                       discovery?.items.some(
                                           (item) => item.result.kind === "checking",
                                       ) === true,
-                                  onSelect: discoveryStore.importStart,
+                                  onSelect: () => store.gateContinue(gate.id, true),
                               }
-                            : proceed,
-                    ...(skip && !importing ? { skip } : {}),
+                            : {
+                                  ...proceed,
+                                  disabled: proceed.disabled || !!providers?.credentialsSaving.size,
+                              },
+                    ...(skip && !importing && !selected ? { skip } : {}),
                     ...(selected > 32
-                        ? { footnote: "Select up to 32 connections at a time." }
+                        ? { footnote: "Remove some accounts to import up to 32 at once." }
                         : !done && !selected && !importing && gate.requirement === "required"
                           ? { footnote: "Connect one to continue." }
                           : {}),

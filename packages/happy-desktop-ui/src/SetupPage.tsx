@@ -151,9 +151,11 @@ export interface SetupPageProps {
      * scene square, the title on one line near the top of the window, the
      * subtitle's one line reserved under it, and the content hanging from
      * there in a scrollport of its own that ends at the footer. Nothing a body
-     * does can move the words above it or the action below it.
+     * does can move the words above it or the action below it. `stack` centres
+     * the title and body together, retaining the same bounded scroll area
+     * and fixed actions when the content grows.
      */
-    readonly placement?: "line" | "centered" | "top";
+    readonly placement?: "line" | "centered" | "top" | "stack";
     readonly title: string;
     /** One short line under the title; may carry an inline link. Reserved when absent. */
     readonly copy?: ReactNode;
@@ -261,7 +263,7 @@ export function SetupPage(props: SetupPageProps) {
         "steps",
     ]);
     const centered = local.placement === "centered";
-    const top = local.placement === "top";
+    const top = local.placement === "top" || local.placement === "stack";
     const captionTrailing = useWindowCaptionTrailing();
     // The subtitle keeps its line when a page has none, so the status and
     // content below start at one height. A centred or top page carries it in
@@ -308,7 +310,8 @@ export function SetupPage(props: SetupPageProps) {
             data-testid={local["data-testid"]}
             data-steps={local.steps ? "true" : undefined}
             data-identity={local.identity ? "true" : undefined}
-            data-placement={headed ? local.placement : undefined}
+            data-placement={top ? "top" : centered ? "centered" : undefined}
+            data-stack={local.placement === "stack" ? "" : undefined}
             data-art={topArt ? "" : undefined}
             data-caption={captionTrailing ? "trailing" : undefined}
             style={local.style}
@@ -346,7 +349,7 @@ export function SetupPage(props: SetupPageProps) {
                             </div>
                         ) : null}
                         {headed ? null : (
-                            /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- a hidden, pointer-only gesture by design */
+                            /* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- a hidden, pointer-only gesture by design */
                             <span
                                 className="happy-setup-page__stage"
                                 data-happy-desktop-ui="setup-page-stage"
@@ -458,7 +461,6 @@ export function SetupPage(props: SetupPageProps) {
                                           />
                                       ) : (
                                           <Button
-                                              // eslint-disable-next-line jsx-a11y/no-autofocus -- a page that asks one thing starts the keyboard there
                                               autoFocus={action.autoFocus}
                                               disabled={action.disabled}
                                               loading={action.busy}

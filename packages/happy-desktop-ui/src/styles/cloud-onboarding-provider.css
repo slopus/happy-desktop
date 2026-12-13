@@ -83,9 +83,39 @@
     line-height: 20px;
 }
 
+.happy-cloud-provider-account__name {
+    min-width: 0;
+    flex: 1;
+}
+
+.happy-cloud-provider-account__remove {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border: none;
+    padding: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    background: transparent;
+    border-radius: var(--happy-radius-pill);
+    cursor: pointer;
+}
+
+.happy-cloud-provider-account__remove:enabled:hover,
+.happy-cloud-provider-account__remove:focus-visible {
+    background: color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-provider-account__remove:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
 .happy-cloud-provider-row__line,
 .happy-cloud-provider-account__name,
-.happy-cloud-provider-account .happy-checkbox__label,
 .happy-cloud-provider-account__detail {
     overflow: hidden;
     white-space: nowrap;
@@ -114,10 +144,10 @@
 }
 
 /* The branch starts on the provider mark's centre and ends one gap before
-   the label column. The check and the chevron share a centre at the right. */
+   the label column. The × and the chevron share a centre at the right. */
 .happy-cloud-provider-account {
     gap: 10px;
-    padding: 0 15px 0 30px;
+    padding: 0 11px 0 30px;
     height: 30px;
 }
 
@@ -131,35 +161,6 @@
     border-bottom: 1px solid;
     border-end-start-radius: 8px;
     color: color-mix(in srgb, currentColor 36%, transparent);
-}
-
-.happy-cloud-provider-account__name,
-.happy-cloud-provider-account .happy-checkbox {
-    min-width: 0;
-    flex: 1;
-}
-
-.happy-cloud-provider-account .happy-checkbox {
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    color: inherit;
-    --button-primary-tint: var(--onboarding-action-label);
-    --radio-active: var(--onboarding-foreground);
-    --radio-inactive: color-mix(in srgb, var(--onboarding-foreground) 68%, transparent);
-    --input-background: transparent;
-}
-
-.happy-cloud-provider-account .happy-checkbox__label {
-    color: inherit;
-    font-weight: 400;
-}
-
-.happy-cloud-provider-account .happy-checkbox__control {
-    inset: auto 0 auto auto;
-}
-
-.happy-cloud-provider-account:has(.happy-checkbox) {
-    padding-inline-end: 14px;
 }
 
 .happy-cloud-provider-account__detail {

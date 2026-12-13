@@ -1,6 +1,5 @@
 import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
-import { Checkbox } from "./Checkbox";
 import { Icon } from "./Icon";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -12,10 +11,10 @@ export interface CloudOnboardingProviderAccount {
     readonly id: string;
     readonly label: string;
     readonly detail?: string;
-    readonly selection?: {
-        readonly checked: boolean;
+    readonly removal?: {
+        readonly kind: "suggestion" | "personal" | "team";
         readonly disabled?: boolean;
-        onChange(checked: boolean): void;
+        onRemove(): void;
     };
 }
 
@@ -63,38 +62,50 @@ export function CloudOnboardingProviderMark(props: {
     }
 }
 
-function Account(props: { readonly account: CloudOnboardingProviderAccount }) {
-    const { label, detail, selection } = props.account;
+function Account(props: {
+    readonly account: CloudOnboardingProviderAccount;
+    onConfirm?: (id: string) => void;
+}) {
+    const { label, detail, removal } = props.account;
+    const suggestion = removal?.kind === "suggestion";
+    const action = suggestion
+        ? `Skip importing ${label}`
+        : `Remove ${label} from ${removal?.kind === "team" ? "the team" : "Happy Cloud"}`;
     return (
         <div
             className="happy-cloud-provider-account"
             data-happy-desktop-ui="cloud-onboarding-provider-account"
         >
             <span aria-hidden className="happy-cloud-provider-account__branch" />
-            {selection ? (
-                <Checkbox
-                    aria-label={`Import ${label}${detail ? `, ${detail}` : ""}`}
-                    checked={selection.checked}
-                    disabled={selection.disabled === true}
-                    label={label}
-                    onChange={selection.onChange}
-                />
-            ) : (
-                <span className="happy-cloud-provider-account__name" title={label}>
-                    {label}
-                </span>
-            )}
+            <span className="happy-cloud-provider-account__name" title={label}>
+                {label}
+            </span>
             {detail ? <span className="happy-cloud-provider-account__detail">{detail}</span> : null}
-            {selection ? null : <Icon name="check" size={16} />}
+            {removal ? (
+                <button
+                    type="button"
+                    disabled={removal.disabled}
+                    className="happy-cloud-provider-account__remove"
+                    aria-label={action}
+                    title={action}
+                    onClick={() => {
+                        if (suggestion) removal.onRemove();
+                        else props.onConfirm?.(props.account.id);
+                    }}
+                >
+                    <Icon name="close" size={14} />
+                </button>
+            ) : null}
         </div>
     );
 }
 
-/** C-371 — The provider button and its accounts are siblings, so choosing an import
+/** C-371 — The provider button and its accounts are siblings, so removing an account
  * can never open sign-in. Settings uses the compact provider picker inside a card. */
 export function CloudOnboardingProviderRows(props: {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly layout?: "cards" | "list";
+    onConfirm?: (id: string) => void;
 }) {
     const list = props.layout === "list";
     const descriptionPrefix = useId();
@@ -106,7 +117,9 @@ export function CloudOnboardingProviderRows(props: {
         >
             {props.rows.map((row) => {
                 const known = ROWS[row.id];
-                const count = row.accounts.filter((account) => !account.selection).length;
+                const count = row.accounts.filter(
+                    (account) => account.removal?.kind !== "suggestion",
+                ).length;
                 const connected = count > 0;
                 const descriptionId = `${descriptionPrefix}-${row.id}`;
                 const action = connected
@@ -180,7 +193,11 @@ export function CloudOnboardingProviderRows(props: {
                         {list
                             ? null
                             : row.accounts.map((account) => (
-                                  <Account account={account} key={account.id} />
+                                  <Account
+                                      account={account}
+                                      key={account.id}
+                                      onConfirm={props.onConfirm}
+                                  />
                               ))}
                     </div>
                 );

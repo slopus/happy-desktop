@@ -135,6 +135,7 @@ export function appCloudProviderRows(
      */
     verified?: {
         readonly signedIn: readonly string[];
+        readonly importing?: boolean;
         readonly imports?: {
             readonly snapshot: HappyAgentInferenceDiscoverySnapshot;
             readonly store: HappyAgentInferenceDiscoveryStore;
@@ -169,6 +170,26 @@ export function appCloudProviderRows(
                     id: `${connection.id}/${credential.id}`,
                     label: credential.label || label,
                     detail,
+                    ...(verified &&
+                    store &&
+                    providers &&
+                    (connection.scope === "private"
+                        ? providers.privateAllowed
+                        : providers.teamAllowed)
+                        ? {
+                              removal: {
+                                  kind:
+                                      connection.scope === "private"
+                                          ? ("personal" as const)
+                                          : ("team" as const),
+                                  disabled:
+                                      providers.credentialsSaving.has(credential.id) ||
+                                      verified.importing === true,
+                                  onRemove: () =>
+                                      store.credentialRemove(connection.id, credential.id),
+                              },
+                          }
+                        : {}),
                 });
             }
         }
@@ -177,17 +198,17 @@ export function appCloudProviderRows(
             for (const item of imports.snapshot.items) {
                 if (item.result.kind !== "works" || !vendors.includes(item.provider)) continue;
                 const pick = imports.snapshot.picks.get(item.id);
-                if (!pick) continue;
+                if (!pick?.selected) continue;
                 const kind = item.kind === "oauth_token" ? "Setup token" : "API key";
                 accounts.push({
                     id: `import/${item.id}`,
                     label: [item.label, kind, item.last4 && `•••• ${item.last4}`]
                         .filter(Boolean)
                         .join(" · "),
-                    selection: {
-                        checked: pick.selected,
+                    removal: {
+                        kind: "suggestion",
                         disabled: imports.snapshot.sending !== null,
-                        onChange: (checked) => imports.store.itemSelectedUpdate(item.id, checked),
+                        onRemove: () => imports.store.itemSelectedUpdate(item.id, false),
                     },
                 });
             }
