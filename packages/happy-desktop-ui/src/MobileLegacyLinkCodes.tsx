@@ -34,7 +34,9 @@ export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
                         size={224}
                     />
                     <p className="happy-mobile-legacy-get-app__detail">
-                        Scan with your phone’s camera, or open{" "}
+                        Scan with your phone’s camera,
+                        <br />
+                        or open{" "}
                         <span className="happy-mobile-legacy-get-app__raw-url">
                             {DOWNLOAD_LINK_TEXT}
                         </span>

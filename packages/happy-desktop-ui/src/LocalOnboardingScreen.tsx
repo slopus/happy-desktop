@@ -275,7 +275,7 @@ export interface LocalOnboardingScreenProps {
     onHappyMobileHaveApp?(): void;
     /** Legacy flow: "Download Happy mobile app". */
     onHappyMobileDownload?(): void;
-    /** Legacy flow: Continue from Get the App to Link This Computer. */
+    /** Legacy flow: Continue from Get Happy Mobile App to Link This Computer. */
     onHappyMobileGetAppContinue?(): void;
     /** Asks Happy Agent to run Codex's or Grok's own sign-in. */
     onAssistantSignIn?(assistant: LocalOnboardingAssistantId): void;

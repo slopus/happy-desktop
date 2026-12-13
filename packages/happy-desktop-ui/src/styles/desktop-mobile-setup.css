@@ -38,7 +38,7 @@
  * code's line and the room held over the code take 500px of the window.
  */
 .happy-desktop-mobile-setup--get-app .happy-mobile-legacy-get-app {
-    --happy-mobile-legacy-download-code: clamp(144px, 100cqh - 500px, 224px);
+    --happy-mobile-legacy-download-code: clamp(144px, 100cqh - 516px, 240px);
 }
 
 /*

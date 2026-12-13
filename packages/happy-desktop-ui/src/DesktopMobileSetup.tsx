@@ -198,7 +198,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             copy: <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />,
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
             placement: "centered",
-            title: "Get the App",
+            title: "Get Happy Mobile App",
         };
 
     // One screen gets the app and links it: one code, straight on the
