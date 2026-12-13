@@ -62,8 +62,6 @@ interface ConversationGroupCache {
     readonly elements: readonly ChatElement[];
     /** Where the turn began, since a row's sequence is its place in the whole. */
     readonly startIndex: number;
-    /** The lookahead this turn's footer depended on. */
-    readonly nextOpensOmitted: boolean;
     readonly entries: readonly ConversationEntry[];
 }
 
@@ -225,22 +223,7 @@ export function happyAgentConversationProject(
     // which a session snapshot can still carry the same request as pending.
     for (const request of input.answeredUserInputs)
         userInputs.set(request.requestId, { state: "answered", request });
-    // One pass over the transcript settles both things the turn loop below needs
-    // to know up front: where each turn begins, and which user rows are
-    // collaboration transport rather than dialogue — which a turn's footer has
-    // to know about the turn *after* it.
-    const starts: number[] = [];
-    const omittedInboundMessageIds = new Set<string>();
-    let openGroupId: string | undefined;
-    for (let index = 0; index < input.elements.length; index += 1) {
-        const element = input.elements[index]!;
-        if (index === 0 || element.groupId !== openGroupId) {
-            starts.push(index);
-            openGroupId = element.groupId;
-        }
-        if (element.kind === "user_message" && userMessageOmit(element, input))
-            omittedInboundMessageIds.add(element.id);
-    }
+    const { starts, omittedInboundMessageIds } = turnStartsOf(input.elements, input);
     // A session with no children has no row to place one on, so the whole
     // placement pass — and the scan of every element that feeds it — is skipped.
     const delegatedChildByRow =
@@ -260,23 +243,17 @@ export function happyAgentConversationProject(
        where the turn sits: its sequence numbers are its place in the finished
        transcript. A turn that keeps its place keeps its key. */
     const groups = new Map<number, ConversationGroupCache>();
-    /* Every run opens its own author line, a run transport steered on from
-       the last too: that line is where its traces control lives from the
-       start, so the control never has to bring a header in when it ends. */
+    /* Every turn opens its own author line: that line is where its traces
+       control lives from the start, so the control never has to bring a
+       header in when it ends. */
     for (let group = 0; group < starts.length; group += 1) {
         const start = starts[group]!;
         const end = starts[group + 1] ?? input.elements.length;
-        const nextOpensOmitted = groupOpensWithOnlyOmittedUserMessages(
-            input.elements,
-            end,
-            omittedInboundMessageIds,
-        );
         const startIndex = entries.length;
         const cached = contextStands ? cache?.groups.get(group) : undefined;
         if (
             cached !== undefined &&
             cached.startIndex === startIndex &&
-            cached.nextOpensOmitted === nextOpensOmitted &&
             sameElements(cached.elements, input.elements, start, end)
         ) {
             for (const entry of cached.entries) entries.push(entry);
@@ -290,7 +267,6 @@ export function happyAgentConversationProject(
             userInputs,
             omittedInboundMessageIds,
             delegatedChildByRow,
-            nextOpensOmitted,
         );
         const projected = replyOpened(turn);
         // A row's sequence is its place in the finished transcript, so it is
@@ -301,7 +277,6 @@ export function happyAgentConversationProject(
         groups.set(group, {
             elements,
             startIndex,
-            nextOpensOmitted,
             entries: sequenced,
         });
     }
@@ -569,7 +544,7 @@ export function messageImageNameOf(mediaType: string): string {
 /** The images one user message shows, from the element or this window's own send. */
 function userMessageAttachments(
     element: Extract<ChatElement, { kind: "user_message" }>,
-    input: HappyAgentConversationInput,
+    input: Pick<HappyAgentConversationInput, "sentImages">,
 ): readonly UserMessageImage[] {
     return element.attachments ?? input.sentImages?.get(element.messageId) ?? [];
 }
@@ -581,7 +556,7 @@ function userMessageAttachments(
  */
 function userMessageOmit(
     element: Extract<ChatElement, { kind: "user_message" }>,
-    input: HappyAgentConversationInput,
+    input: Pick<HappyAgentConversationInput, "sentImages">,
 ): boolean {
     return happyAgentInboundMessageOmit({
         notification: element.source === "notification",
@@ -593,28 +568,98 @@ function userMessageOmit(
 }
 
 /**
- * A model-facing collaboration update can end one inference group and open the
- * next without producing reader-visible dialogue. Its paired "Steered" footer
- * would otherwise become an orphan above the continuing Happy output.
- *
- * The omission set was classified once before grouping, so this lookahead
- * never reclassifies the following messages merely to decide about a footer.
+ * One pass over the transcript settles both things the turn loop needs to know
+ * up front: where each turn begins, and which user rows are collaboration
+ * transport rather than dialogue. A run that only agents or transport steered
+ * on continues the turn before it: the reader sees one reply under one header,
+ * closed by one footer.
  */
-function groupOpensWithOnlyOmittedUserMessages(
+function turnStartsOf(
     elements: readonly ChatElement[],
+    input: Pick<HappyAgentConversationInput, "sentImages">,
+): { readonly starts: readonly number[]; readonly omittedInboundMessageIds: ReadonlySet<string> } {
+    const runStarts: number[] = [];
+    const omittedInboundMessageIds = new Set<string>();
+    let openGroupId: string | undefined;
+    for (let index = 0; index < elements.length; index += 1) {
+        const element = elements[index]!;
+        if (index === 0 || element.groupId !== openGroupId) {
+            runStarts.push(index);
+            openGroupId = element.groupId;
+        }
+        if (element.kind === "user_message" && userMessageOmit(element, input))
+            omittedInboundMessageIds.add(element.id);
+    }
+    const starts = runStarts.filter(
+        (start, run) =>
+            run === 0 ||
+            !runContinuesTurn(elements, runStarts[run - 1]!, start, omittedInboundMessageIds),
+    );
+    return { starts, omittedInboundMessageIds };
+}
+
+/**
+ * When the turn the running run belongs to began: the run's own start, or the
+ * start of the first run it continues, so the live clock counts the whole turn
+ * the way its footer will.
+ */
+export function happyAgentTurnStartedAt(
+    elements: readonly ChatElement[],
+    run: { readonly runId: string; readonly startedAt: number },
+    input: Pick<HappyAgentConversationInput, "sentImages">,
+): number {
+    const runStartedAt = run.startedAt;
+    if (elements[elements.length - 1]?.groupId !== run.runId) return runStartedAt;
+    const { starts } = turnStartsOf(elements, input);
+    let startedAt = runStartedAt;
+    for (
+        let index = starts[starts.length - 1] ?? elements.length;
+        index < elements.length;
+        index += 1
+    ) {
+        const element = elements[index]!;
+        if (element.kind === "group_end") startedAt = Math.min(startedAt, element.startedAt);
+    }
+    return startedAt;
+}
+
+/**
+ * Whether the run starting at `start` continues the turn of the run before it.
+ * It does when the earlier run was steered (or ended without a footer of its
+ * own) and the new run opens with nothing the reader said: only messages from
+ * agents and collaboration transport. A run that opens with no message at all,
+ * such as a compaction, starts a turn of its own. The omission set was classified once
+ * before grouping, so this never reclassifies a message.
+ */
+function runContinuesTurn(
+    elements: readonly ChatElement[],
+    previousStart: number,
     start: number,
     omittedInboundMessageIds: ReadonlySet<string>,
 ): boolean {
-    const groupId = elements[start]?.groupId;
-    if (groupId === undefined) return false;
-    let found = false;
+    let previousEnd: Extract<ChatElement, { kind: "group_end" }> | undefined;
+    for (let index = start - 1; index >= previousStart; index -= 1) {
+        const element = elements[index]!;
+        if (element.kind === "group_end") {
+            previousEnd = element;
+            break;
+        }
+    }
+    if (previousEnd !== undefined) {
+        if (previousEnd.turnKind === "compaction") return false;
+        const footless = previousEnd.reason === "completed" && !previousEnd.modelTurn;
+        if (previousEnd.reason !== "steering" && !footless) return false;
+    }
+    const groupId = elements[start]!.groupId;
+    let opened = false;
     for (let index = start; index < elements.length; index += 1) {
         const element = elements[index]!;
         if (element.groupId !== groupId || element.kind !== "user_message") break;
-        found = true;
-        if (!omittedInboundMessageIds.has(element.id)) return false;
+        if (element.senderAgent === undefined && !omittedInboundMessageIds.has(element.id))
+            return false;
+        opened = true;
     }
-    return found;
+    return opened;
 }
 
 /**
@@ -636,8 +681,6 @@ function happyAgentConnectGroupProject(
     userInputs: ReadonlyMap<string, ProjectableUserInput>,
     omittedInboundMessageIds: ReadonlySet<string>,
     delegatedChildByRow: ReadonlyMap<string, PlaceableSubagent>,
-    /** The next group opens with omitted transport, so a "Steered" footer here would orphan. */
-    nextGroupOpensOmitted: boolean,
 ): readonly ConversationEntry[] {
     const entries: ConversationEntry[] = [];
     /*
@@ -647,6 +690,18 @@ function happyAgentConnectGroupProject(
      * no `parentToolCallId` cannot be placed and is left to the Activity surface.
      */
     let groupEnd: Extract<ChatElement, { kind: "group_end" }> | undefined;
+    /* A turn may span several runs, each steered on from the last by an agent
+       or by transport. Only the last run's end closes the turn; while that run
+       is still going, the turn is still going. */
+    const lastGroupId = elements[elements.length - 1]?.groupId;
+    const runEnds = elements.filter(
+        (element): element is Extract<ChatElement, { kind: "group_end" }> =>
+            element.kind === "group_end",
+    );
+    const turnStartedAt = Math.min(...runEnds.map((element) => element.startedAt));
+    const turnUsedTokens = runEnds.some((element) => element.usedTokens !== undefined)
+        ? runEnds.reduce((total, element) => total + (element.usedTokens ?? 0), 0)
+        : undefined;
     const groupSteered = elements.some(
         (element) => element.kind === "group_end" && element.reason === "steering",
     );
@@ -1122,7 +1177,6 @@ function happyAgentConnectGroupProject(
                 });
                 break;
             case "group_end": {
-                groupEnd = element;
                 if (element.errorMessage && !hasTerminalFailure)
                     entries.push({
                         kind: "notice",
@@ -1134,10 +1188,9 @@ function happyAgentConnectGroupProject(
                         text: happyAgentConversationFailureText(element.errorMessage),
                         sequence,
                     });
-                /* Steering that produced no visible message has no visible
-                   cause, so its footer would read as the reader interrupting a
-                   turn they never touched. */
-                if (element.reason === "steering" && nextGroupOpensOmitted) break;
+                /* A run the turn continued past ends nothing the reader sees. */
+                if (element.groupId !== lastGroupId) break;
+                groupEnd = element;
                 /* A run that finished without a model turn — a note the Happy
                    Agent wrote itself — took no time worth reading, so it ends
                    without "Completed in 0s"; its own row says what happened. */
@@ -1154,9 +1207,9 @@ function happyAgentConnectGroupProject(
                               ? "failed"
                               : "complete",
                     reason: element.reason,
-                    durationMs: element.elapsedMs,
+                    durationMs: Math.max(0, element.endedAt - turnStartedAt),
                     endedAt: element.endedAt,
-                    ...(element.usedTokens === undefined ? {} : { usedTokens: element.usedTokens }),
+                    ...(turnUsedTokens === undefined ? {} : { usedTokens: turnUsedTokens }),
                     ...(element.finalContextTokens === undefined
                         ? {}
                         : { finalContextTokens: element.finalContextTokens }),
@@ -1185,10 +1238,9 @@ function happyAgentConnectGroupProject(
     // completion rows. Generic tool-only collapsing would fabricate an empty
     // agent reply and trace control around them.
     if (!groupEnd) {
-        const groupId = elements[0]?.groupId;
-        return groupId === undefined
+        return lastGroupId === undefined
             ? entries
-            : entries.map((entry) => ({ ...entry, traceFoldTargetId: groupId }));
+            : entries.map((entry) => ({ ...entry, traceFoldTargetId: lastGroupId }));
     }
     if (groupEnd.turnKind === "compaction") return entries;
     let finalAgentIndex = -1;
@@ -1276,7 +1328,7 @@ function happyAgentConnectGroupProject(
         turnId: groupEnd.groupId,
         agentUserId: agentAuthor.id,
         status: groupEnd.reason === "error" || groupEnd.reason === "abort" ? "failed" : "complete",
-        startedAt: new Date(groupEnd.startedAt).toISOString(),
+        startedAt: new Date(turnStartedAt).toISOString(),
         completedAt: new Date(groupEnd.endedAt).toISOString(),
         entryCount: hiddenCount,
         toolCallCount: elements.filter((element) => element.kind === "tool_call").length,

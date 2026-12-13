@@ -22,6 +22,7 @@ import { UserError } from "../types.js";
 import {
     happyAgentConversationCacheCreate,
     happyAgentConversationProject,
+    happyAgentTurnStartedAt,
     messageImageNameOf,
 } from "./happyAgentConversationProject.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
@@ -1370,7 +1371,10 @@ export function happyAgentChatStoreCreate(
                 );
                 runStatus = transcriptSessionBusy(connected) ? "running" : "idle";
                 runId = connected.activeTurn?.runId;
-                runStartedAt = connected.activeTurn?.startedAt;
+                runStartedAt =
+                    connected.activeTurn === undefined
+                        ? undefined
+                        : happyAgentTurnStartedAt(elements, connected.activeTurn, { sentImages });
                 turnElapsedMs = undefined;
                 if (connected.activeTurn === undefined)
                     for (let index = elements.length - 1; index >= 0; index -= 1) {
