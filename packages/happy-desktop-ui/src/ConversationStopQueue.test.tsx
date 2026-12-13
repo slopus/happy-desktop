@@ -40,6 +40,7 @@ const composer: ComposerSnapshot = {
 };
 const question = {
     requestId: "stop-question",
+    toolCallId: "stop-question",
     questions: [
         {
             id: "choice",

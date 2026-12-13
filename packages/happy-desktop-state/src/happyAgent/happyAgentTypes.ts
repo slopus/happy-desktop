@@ -475,7 +475,14 @@ export interface HappyAgentUserInputQuestion {
 }
 
 export interface HappyAgentUserInputRequest {
+    /** The question's own ID, which an answer names. */
     readonly requestId: string;
+    /**
+     * The `request_user_input` call that asked it, whose transcript row is the
+     * question's row. A question from a daemon that predates it, or that no call
+     * asked, has no row and carries its own ID here.
+     */
+    readonly toolCallId: string;
     /** Shared Markdown background the agent gave for the questions; absent when it gave none. */
     readonly context?: string;
     readonly questions: readonly HappyAgentUserInputQuestion[];
@@ -1270,6 +1277,8 @@ export interface HappyAgentUserInputAnswers {
  */
 export interface HappyAgentAnsweredUserInput {
     readonly requestId: string;
+    /** The call that asked it; see `HappyAgentUserInputRequest.toolCallId`. */
+    readonly toolCallId: string;
     /** Shared Markdown background the agent gave for the questions; absent when it gave none. */
     readonly context?: string;
     readonly questions: readonly HappyAgentUserInputQuestion[];

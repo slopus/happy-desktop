@@ -314,10 +314,22 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..b2219a91767cacb6cd8a2869b16d29ef4d4947f1 100644
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b225ea45c3e 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
-@@ -1225,6 +1225,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+@@ -907,6 +907,11 @@ export type UserInputPresentationQuestion = Static<typeof userInputPresentationQ
+  */
+ export declare const userInputPresentationSchema: import("@sinclair/typebox").TObject<{
+     type: import("@sinclair/typebox").TLiteral<"user_input">;
++    /**
++     * The shared Markdown background the question gave for all its prompts, 1–100,000 characters.
++     * Absent when it gave none, and from daemons that predate it.
++     */
++    context: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     questions: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         id: import("@sinclair/typebox").TString;
+         header: import("@sinclair/typebox").TString;
+@@ -1225,6 +1230,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
              slots: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>>;
          }>>;
      }>;
@@ -333,7 +345,19 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..b2219a91767cacb6cd8a2869b16d29ef
  }>, import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"artifact">;
      artifactId: import("@sinclair/typebox").TString;
-@@ -2276,7 +2285,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
+@@ -1242,6 +1256,11 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+     display: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"inline_compact">, import("@sinclair/typebox").TLiteral<"inline_expanded">, import("@sinclair/typebox").TLiteral<"side">]>, import("@sinclair/typebox").TNull]>;
+ }>, import("@sinclair/typebox").TObject<{
+     type: import("@sinclair/typebox").TLiteral<"user_input">;
++    /**
++     * The shared Markdown background the question gave for all its prompts, 1–100,000 characters.
++     * Absent when it gave none, and from daemons that predate it.
++     */
++    context: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     questions: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         id: import("@sinclair/typebox").TString;
+         header: import("@sinclair/typebox").TString;
+@@ -2276,7 +2295,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
      type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"ui">, import("@sinclair/typebox").TLiteral<"action">, import("@sinclair/typebox").TLiteral<"quick_replies">]>;
  }>, import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TUnknown>]>;
  /** What is in a message, in order. */
@@ -343,7 +367,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..b2219a91767cacb6cd8a2869b16d29ef
  /** Plain text. */
  export interface TextBlock {
      type: "text";
-@@ -2519,7 +2529,7 @@ export interface SendMessageRequest {
+@@ -2519,7 +2539,7 @@ export interface SendMessageRequest {
       * Optional rich blocks accompanying the text. Image bytes travel inline; a `file` block names
       * an attachment uploaded beforehand, to a daemon reporting `capabilities.attachments`.
       */
@@ -352,6 +376,22 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..b2219a91767cacb6cd8a2869b16d29ef
      /** Retired compatibility field, accepted and ignored by current daemons. */
      quickReply?: unknown;
      /** Defaults to `"queue"`. On an idle agent the two are identical. */
+diff --git a/dist/protocol/messages.js b/dist/protocol/messages.js
+index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..afb603b9a68ce058d8997372f3d9f9fdf6764fbb 100644
+--- a/dist/protocol/messages.js
++++ b/dist/protocol/messages.js
+@@ -284,6 +284,11 @@ export const userInputPresentationQuestionSchema = Type.Object({
+  */
+ export const userInputPresentationSchema = Type.Object({
+     type: Type.Literal("user_input"),
++    /**
++     * The shared Markdown background the question gave for all its prompts, 1–100,000 characters.
++     * Absent when it gave none, and from daemons that predate it.
++     */
++    context: Type.Optional(Type.String({ minLength: 1, maxLength: 100_000 })),
+     questions: Type.Array(userInputPresentationQuestionSchema, { minItems: 1, maxItems: 4 }),
+     /**
+      * Each question ID mapped to the person's values, in the shape a question's `answers` take:
 diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
 index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
 --- a/dist/protocol/projects.d.ts
@@ -388,6 +428,23 @@ index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd7
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
+diff --git a/dist/protocol/questions.d.ts b/dist/protocol/questions.d.ts
+index 7ad829e2bdb60b64e433c8ee95199b037b398591..6f25d27f599abba40b0fb73a7ce0524f61e89091 100644
+--- a/dist/protocol/questions.d.ts
++++ b/dist/protocol/questions.d.ts
+@@ -63,6 +63,12 @@ export interface Question {
+     agentId: Cuid2;
+     /** Whose run is waiting. */
+     runId: Cuid2;
++    /**
++     * The `request_user_input` tool call that asked it, so its transcript row is
++     * the question's row. Absent from daemons that predate it, and on questions
++     * no tool call asked.
++     */
++    toolCallId?: string;
+     /** `"canceled"` means the run stopped needing the answer. */
+     status: "pending" | "answered" | "canceled";
+     /**
 diff --git a/dist/protocol/surfaces.d.ts b/dist/protocol/surfaces.d.ts
 index 5ff8a77f9192af075987f297053c67b331e1d3f6..ff45ff51cc7e65cab8884806beb5cd8cb66f536b 100644
 --- a/dist/protocol/surfaces.d.ts

@@ -155,6 +155,8 @@ export type ToolPresentation =
     | {
           /** What an answered question asked, and the values the person gave. */
           kind: "user_input";
+          /** Shared Markdown background the question gave; absent when it gave none. */
+          context?: string;
           questions: readonly {
               id: string;
               header: string;
@@ -493,6 +495,8 @@ export type ChatElement =
 
 export interface UserInputRequest {
     requestId: string;
+    /** The call that asked it; see `HappyAgentUserInputRequest.toolCallId`. */
+    toolCallId: string;
     /** Shared Markdown background for the questions; absent when the agent gave none. */
     context?: string;
     questions: readonly {
