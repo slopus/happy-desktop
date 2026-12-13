@@ -15,12 +15,16 @@ const WINDOW_NAMES: Record<HappyAgentCloudAccountWindow, string> = {
 
 /**
  * An account by its own name. A private account's label never reaches a chat,
- * so it is only said to be private.
+ * so it is only said to be private; one that names nothing beyond its service
+ * is unlabeled. `start` capitalizes those for the start of a clause.
  */
-function accountName(account: HappyAgentCloudChatAccount) {
-    return account.label === null
-        ? "a private account"
-        : (happyAgentCloudAccountName(account.label, account.vendor) ?? account.label);
+function accountName(account: HappyAgentCloudChatAccount, start = false) {
+    if (account.label !== null) {
+        const name = happyAgentCloudAccountName(account.label, account.vendor);
+        if (name !== undefined) return name;
+    }
+    const said = account.label === null ? "a private account" : "an unlabeled account";
+    return start ? `${said[0]!.toUpperCase()}${said.slice(1)}` : said;
 }
 
 /** What kept the account from serving, its reset told from when it happened. */
@@ -60,5 +64,5 @@ export function happyAgentCloudAccountNoticeText(notice: HappyAgentCloudAccountN
     const reason = reasonText(notice);
     if (reason === undefined) return lead;
     // The account that refused starts its clause, so "a private account" does too, capitalized.
-    return `${lead} · ${subject.label === null ? "A private account" : accountName(subject)} ${reason}`;
+    return `${lead} · ${accountName(subject, true)} ${reason}`;
 }

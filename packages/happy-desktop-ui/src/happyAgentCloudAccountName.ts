@@ -32,10 +32,10 @@ const KINDS = new Set([
 
 const SEPARATORS = /^[\s·:–—-]+/;
 
-/** What a credential is, said after its name when no plan is known. */
+/** What a credential is, said after its name when no plan is known: only a key is said. */
 const KIND_NAMES: Record<HappyAgentCloudCredentialKind, string | undefined> = {
     oauth: undefined,
-    oauth_token: "Setup token",
+    oauth_token: undefined,
     api_key: "API key",
     aws_keys: "AWS keys",
 };
@@ -77,8 +77,8 @@ export function happyAgentCloudAccountName(label: string, vendor: string): strin
 
 /**
  * What an account is, said after its name: the plan its vendor reported
- * ("Max"), else a setup token, an API key or AWS keys; nothing for a
- * subscription whose plan is not read yet.
+ * ("Max"), else that it is an API key or AWS keys; nothing for a sign-in or
+ * setup token whose plan is not read yet.
  */
 export function happyAgentCloudAccountKind(
     kind: HappyAgentCloudCredentialKind,

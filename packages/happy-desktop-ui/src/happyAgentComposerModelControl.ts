@@ -531,15 +531,18 @@ export function happyAgentComposerModelCloudProject(
         members.set(
             connection.id,
             credentials.map((credential) => {
-                // "Steve · Max": the account's own name, then what it is.
-                const name = happyAgentCloudAccountName(credential.label, credential.vendor);
+                // "Steve · Max": the account's own name, then its plan or that it is a key.
                 const kind = happyAgentCloudAccountKind(
                     credential.kind,
                     reads.get(credential.id)?.plan,
                 );
-                return name === undefined
-                    ? { id: credential.id, label: kind ?? credential.label }
-                    : { id: credential.id, label: name, ...(kind ? { kind } : {}) };
+                return {
+                    id: credential.id,
+                    label:
+                        happyAgentCloudAccountName(credential.label, credential.vendor) ??
+                        "Unlabeled",
+                    ...(kind ? { kind } : {}),
+                };
             }),
         );
         for (const credential of credentials) {
