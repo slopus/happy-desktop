@@ -11,6 +11,7 @@ import {
     type SidebarItem,
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
+    SpaceManagement,
 } from "happy-desktop-ui";
 
 export function spaceRowId(id: string): string {
@@ -43,43 +44,98 @@ export interface SpacesProps {
     readonly onSpaceOpen: (id: string, preview: boolean) => void;
     readonly onCatalogOpen: () => void;
     readonly onLibraryOpen: () => void;
-    readonly onFullPageOpen?: () => void;
+    readonly onBack: () => void;
+    readonly desktop?: boolean;
+    readonly trafficLights?: boolean;
     readonly onAsk: (request: HappyAgentChiefOfStaffRequest) => void;
 }
 
 export function HappyAgentSpacesSurface(props: SpacesProps) {
     if (!props.spaceId) return <SpaceCatalog {...props} />;
-    return (
-        <SpaceViewer
-            {...props}
-            store={props.spaces.viewer(props.spaceId, props.preview, !!props.onFullPageOpen)}
-        />
-    );
+    return <SpaceViewer {...props} store={props.spaces.viewer(props.spaceId, props.preview)} />;
 }
 
 function SpaceCatalog(props: SpacesProps) {
     const store = props.spaces.catalog();
     const catalog = useSyncExternalStore(store.subscribe, store.get, store.get);
     return (
-        <HappyAgentSpacesPage
-            catalog={catalog}
-            onLibraryOpen={props.onLibraryOpen}
+        <>
+            <HappyAgentSpacesPage
+                catalog={catalog}
+                onManage={store.managementOpen}
+                onLibraryOpen={props.onLibraryOpen}
+                team={props.team}
+                time={props.time}
+                online={props.online}
+                onQueryChange={store.queryUpdate}
+                onFilterChange={store.filterUpdate}
+                onOpen={props.onSpaceOpen}
+                onMembershipChange={store.membershipUpdate}
+                onLoadMore={store.spacesMore}
+                onErrorDismiss={store.errorDismiss}
+                onCreate={() => props.onAsk({ kind: "spaceCreate" })}
+                onHelp={() =>
+                    props.onAsk({
+                        kind: "spaceIssue",
+                        message: catalog.error?.message ?? "Cannot open Spaces.",
+                    })
+                }
+            />
+            {catalog.management && (
+                <Management
+                    {...props}
+                    {...catalog.management}
+                    store={props.spaces.viewer(
+                        catalog.management.spaceId,
+                        catalog.management.preview,
+                        true,
+                    )}
+                    onClose={store.managementClose}
+                    onScopeChange={(preview) =>
+                        store.managementOpen(catalog.management!.spaceId, preview)
+                    }
+                />
+            )}
+        </>
+    );
+}
+
+function Management(
+    props: SpacesProps & {
+        store: HappyAgentSpaceViewerStore;
+        onClose: () => void;
+        onScopeChange: (preview: boolean) => void;
+    },
+) {
+    const { store } = props;
+    const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    return (
+        <SpaceManagement
+            viewer={viewer}
             team={props.team}
-            time={props.time}
             online={props.online}
-            onQueryChange={store.queryUpdate}
-            onFilterChange={store.filterUpdate}
-            onOpen={props.onSpaceOpen}
-            onMembershipChange={store.membershipUpdate}
-            onLoadMore={store.spacesMore}
+            onClose={props.onClose}
+            onScopeChange={props.onScopeChange}
+            onOpen={(id, preview) => {
+                props.onClose();
+                props.onSpaceOpen(id, preview);
+            }}
+            onDialogOpen={store.dialogOpen}
+            onDialogClose={store.dialogClose}
+            onDialogSubmit={() => {
+                void store.dialogSubmit().then((target) => {
+                    if (!target) return;
+                    props.onClose();
+                    if (target !== "catalog") props.onSpaceOpen(target.spaceId, target.preview);
+                });
+            }}
+            onSharingAudienceChange={store.sharingAudienceUpdate}
+            onSharingQueryChange={store.sharingQueryUpdate}
+            onSharingUserToggle={store.sharingUserToggle}
+            onForkTitleChange={store.forkTitleUpdate}
+            onMemoryPromptChange={store.memoryPromptUpdate}
+            onMemoryAccessChange={store.memoryAccessUpdate}
             onErrorDismiss={store.errorDismiss}
-            onCreate={() => props.onAsk({ kind: "spaceCreate" })}
-            onHelp={() =>
-                props.onAsk({
-                    kind: "spaceIssue",
-                    message: catalog.error?.message ?? "Cannot open Spaces.",
-                })
-            }
         />
     );
 }
@@ -90,34 +146,9 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
     return (
         <HappyAgentSpaceViewer
             viewer={viewer}
-            onFullPageOpen={props.onFullPageOpen}
-            team={props.team}
-            online={props.online}
-            onOpen={props.onSpaceOpen}
-            onCatalogOpen={props.onCatalogOpen}
-            onMembershipChange={store.membershipUpdate}
-            onDialogOpen={store.dialogOpen}
-            onDialogClose={store.dialogClose}
-            onDialogSubmit={() => {
-                void store.dialogSubmit().then((target) => {
-                    if (target === "catalog") props.onCatalogOpen();
-                    else if (target) props.onSpaceOpen(target.spaceId, target.preview);
-                });
-            }}
-            onSharingAudienceChange={store.sharingAudienceUpdate}
-            onSharingQueryChange={store.sharingQueryUpdate}
-            onSharingUserToggle={store.sharingUserToggle}
-            onForkTitleChange={store.forkTitleUpdate}
-            onMemoryPromptChange={store.memoryPromptUpdate}
-            onMemoryAccessChange={store.memoryAccessUpdate}
-            onErrorDismiss={store.errorDismiss}
-            onHelp={() =>
-                props.onAsk({
-                    kind: "spaceIssue",
-                    spaceId: props.spaceId,
-                    message: viewer.error?.message ?? "Cannot open this Space.",
-                })
-            }
+            desktop={props.desktop}
+            trafficLights={props.trafficLights}
+            onBack={props.onBack}
         >
             {viewer.page && (
                 <HappyAgentSpaceFrame

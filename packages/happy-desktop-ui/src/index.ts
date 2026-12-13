@@ -1776,5 +1776,7 @@ export {
 } from "./pages/spaces/HappyAgentSpacesPage";
 export {
     HappyAgentSpaceViewer,
+    SpaceManagement,
+    type SpaceManagementProps,
     type HappyAgentSpaceViewerProps,
 } from "./pages/spaces/HappyAgentSpaceViewer";

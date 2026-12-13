@@ -1,7 +1,6 @@
 import { type ReactNode, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HappyAgentTeamRoster, SpaceDialog, SpaceViewerSnapshot } from "happy-desktop-state";
-import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
@@ -10,9 +9,6 @@ import { Checkbox } from "../../Checkbox";
 import { CopyButton } from "../../CopyButton";
 import { EmptyState } from "../../EmptyState";
 import { Icon } from "../../Icon";
-import { IconTile } from "../../IconTile";
-import type { MenuItem } from "../../Menu";
-import { MenuButton } from "../../MenuButton";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
 import { SegmentedControl } from "../../SegmentedControl";
@@ -20,16 +16,13 @@ import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
 import { SearchField } from "../../TitleBar";
 
-export interface HappyAgentSpaceViewerProps {
+export interface SpaceManagementProps {
     readonly viewer: SpaceViewerSnapshot;
     readonly team: HappyAgentTeamRoster;
     readonly online: boolean;
-    readonly children?: ReactNode;
-    /** The conversation panel already has a tab strip. */
-    readonly onFullPageOpen?: () => void;
+    readonly onClose: () => void;
+    readonly onScopeChange: (preview: boolean) => void;
     readonly onOpen: (id: string, preview: boolean) => void;
-    readonly onCatalogOpen: () => void;
-    readonly onMembershipChange: (joined: boolean) => void;
     readonly onDialogOpen: (kind: SpaceDialog["kind"]) => void;
     readonly onDialogClose: () => void;
     readonly onDialogSubmit: () => void;
@@ -40,162 +33,6 @@ export interface HappyAgentSpaceViewerProps {
     readonly onMemoryPromptChange: (open: boolean) => void;
     readonly onMemoryAccessChange: (access: "write" | null) => void;
     readonly onErrorDismiss: () => void;
-    readonly onHelp: () => void;
-}
-
-function Actions(props: HappyAgentSpaceViewerProps) {
-    const { space, page, preview, action, memory } = props.viewer;
-    if (!space) return null;
-    const busy = action !== undefined || !props.online;
-    const menu: MenuItem[] = [];
-    const alternate = preview
-        ? space.publishedVersion !== null
-        : space.draftVersion !== null && space.sharing !== undefined;
-    if (props.onFullPageOpen)
-        menu.push({ kind: "item", id: "full", icon: "width-expand", label: "Open in Artifacts" });
-    if (alternate)
-        menu.push({
-            kind: "item",
-            id: "switch",
-            icon: "eye",
-            label: preview ? "Open published version" : "Preview draft",
-        });
-    if (space.joined !== undefined)
-        menu.push({
-            kind: "item",
-            id: "membership",
-            icon: space.joined ? "check" : "plus",
-            label: space.joined ? "Leave Space" : "Join Space",
-            disabled: busy,
-        });
-    if (page)
-        menu.push({
-            kind: "item",
-            id: "fork",
-            icon: "branch",
-            label: "Fork Space…",
-            disabled: busy,
-        });
-    if (memory.phase === "ready")
-        menu.push({
-            kind: "item",
-            id: "memory",
-            icon: "spark",
-            label: memory.grant?.access === "write" ? "Revoke memory edits" : "Allow memory edits…",
-            disabled: busy || memory.saving,
-        });
-    if (space.sharing) {
-        menu.push(
-            { kind: "separator" },
-            { kind: "item", id: "share", label: "Manage access…", icon: "users", disabled: busy },
-        );
-        if (space.draftVersion !== null) {
-            menu.push({
-                kind: "item",
-                id: "publish",
-                label: "Publish draft…",
-                icon: "arrow-up",
-                disabled: busy,
-            });
-            if (space.publishedVersion !== null)
-                menu.push({
-                    kind: "item",
-                    id: "discard",
-                    label: "Discard draft…",
-                    icon: "trash",
-                    danger: true,
-                    disabled: busy,
-                });
-        }
-        menu.push({
-            kind: "item",
-            id: "delete",
-            label: "Delete Space…",
-            icon: "trash",
-            danger: true,
-            disabled: busy,
-        });
-    }
-    return (
-        <>
-            {preview && space.sharing && space.draftVersion !== null ? (
-                <Button size="small" disabled={busy} onClick={() => props.onDialogOpen("publish")}>
-                    Publish
-                </Button>
-            ) : alternate && !preview ? (
-                <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() => props.onOpen(space.id, true)}
-                >
-                    Preview draft
-                </Button>
-            ) : space.joined === false ? (
-                <Button
-                    size="small"
-                    variant="secondary"
-                    icon="plus"
-                    disabled={busy}
-                    loading={action === "membership"}
-                    onClick={() => props.onMembershipChange(true)}
-                >
-                    Join
-                </Button>
-            ) : null}
-            {space.sharing && (
-                <Button
-                    aria-label="Share Space"
-                    title="Share Space"
-                    icon="users"
-                    iconOnly
-                    size="small"
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => props.onDialogOpen("share")}
-                />
-            )}
-            <CopyButton
-                label={preview ? "Copy preview link" : "Copy Space link"}
-                text={`happy://spaces/${space.id}${preview ? "?preview=true" : ""}`}
-                glyph={(copied) => <Icon name={copied ? "check" : "link"} size={16} />}
-            />
-            {!!menu.length && (
-                <MenuButton
-                    label="Space options"
-                    size="small"
-                    icon="more"
-                    variant="ghost"
-                    align="end"
-                    items={menu}
-                    onSelect={(id) => {
-                        switch (id) {
-                            case "full":
-                                props.onFullPageOpen?.();
-                                break;
-                            case "switch":
-                                props.onOpen(space.id, !preview);
-                                break;
-                            case "membership":
-                                props.onMembershipChange(!space.joined);
-                                break;
-                            case "memory":
-                                if (memory.phase === "ready" && memory.grant?.access === "write")
-                                    props.onMemoryAccessChange(null);
-                                else props.onMemoryPromptChange(true);
-                                break;
-                            case "fork":
-                            case "share":
-                            case "publish":
-                            case "discard":
-                            case "delete":
-                                props.onDialogOpen(id);
-                                break;
-                        }
-                    }}
-                />
-            )}
-        </>
-    );
 }
 
 function SharingPeople({
@@ -272,7 +109,7 @@ const dialogs = {
 
 /** A controlled, independently renderable dialog, also used in Blueprint without an overlay. */
 export function SpaceManagementDialog(
-    props: HappyAgentSpaceViewerProps & { readonly dialog: SpaceDialog },
+    props: SpaceManagementProps & { readonly dialog: SpaceDialog },
 ) {
     const { dialog, viewer, team } = props;
     const { kind, space } = dialog;
@@ -420,92 +257,245 @@ export function SpaceManagementDialog(
     );
 }
 
-/** Only the content slot belongs to the app. All actions and grants stay outside its frame. */
-export function HappyAgentSpaceViewer(props: HappyAgentSpaceViewerProps) {
-    const { viewer } = props;
-    const { page, space, dialog, memory, preview, loading } = viewer;
-    const failure = viewer.error ?? (!dialog && viewer.actionError);
-    const alternate =
-        space &&
-        (preview ? space.publishedVersion !== null : space.draftVersion !== null && space.sharing);
+/** Management lives in the catalog. A Space never renders inside its permission dialog. */
+export function SpaceManagement(props: SpaceManagementProps) {
+    const { viewer, onClose } = props;
+    const { dialog, space, preview, memory, error, loading } = viewer;
+    const busy = viewer.action !== undefined || (memory.phase === "ready" && memory.saving);
+    const disabled = busy || !props.online;
+    const close = busy ? undefined : dialog ? props.onDialogClose : onClose;
+    const version = preview ? space?.draftVersion : space?.publishedVersion;
     return (
-        <div className="happy-agent-artifact-viewer" data-happy-desktop-ui="space-viewer">
-            <ArtifactHeader
-                className="happy-agent-artifact-viewer__header"
-                compact={!!props.onFullPageOpen}
-                mark={<IconTile icon="space" tone="indigo" size="small" />}
-                title={page?.title ?? space?.title ?? "Space"}
-                subtitle={page ? `${preview ? "Draft preview · " : ""}v${page.number}` : undefined}
-                trailing={<Actions {...props} />}
-            />
-            {(!props.online || (failure && page)) && (
-                <div className="happy-agent-artifact-viewer__note">
-                    <Banner
-                        tone={props.online ? "danger" : "warning"}
-                        onDismiss={viewer.actionError ? props.onErrorDismiss : undefined}
-                    >
-                        {!props.online
-                            ? "You’re offline. Changes will be available when you reconnect."
-                            : failure && failure.message}
-                    </Banner>
-                </div>
-            )}
-            <div className="happy-agent-artifact-viewer__body">
-                {page ? (
-                    props.children
-                ) : loading ? (
-                    <div className="happy-space-viewer__loading">
-                        <Spinner label="Opening Space" />
+        <ModalOverlay onDismiss={close}>
+            {dialog ? (
+                <SpaceManagementDialog {...props} dialog={dialog} />
+            ) : (
+                <Modal
+                    frame="anchored"
+                    size="medium"
+                    anchorHeight={480}
+                    icon="space"
+                    title={space?.title || "Space options"}
+                    busy={busy}
+                    onClose={onClose}
+                    footer={
+                        space && version ? (
+                            <>
+                                <CopyButton
+                                    label={preview ? "Copy preview link" : "Copy Space link"}
+                                    text={`happy://spaces/${space.id}${preview ? "?preview=true" : ""}`}
+                                    glyph={(copied) => (
+                                        <Icon name={copied ? "check" : "link"} size={16} />
+                                    )}
+                                />
+                                <Button
+                                    disabled={disabled}
+                                    onClick={() => props.onOpen(space.id, preview)}
+                                >
+                                    {preview ? "Preview draft" : "Open Space"}
+                                </Button>
+                            </>
+                        ) : undefined
+                    }
+                >
+                    <div className="happy-space-dialog" data-happy-desktop-ui="space-options">
+                        {loading && <Spinner label="Opening Space options" />}
+                        {error && <Banner tone="danger">{error.message}</Banner>}
+                        {viewer.actionError && (
+                            <Banner tone="danger" onDismiss={props.onErrorDismiss}>
+                                {viewer.actionError.message}
+                            </Banner>
+                        )}
+                        {space && (
+                            <>
+                                {space.sharing &&
+                                space.draftVersion !== null &&
+                                space.publishedVersion !== null ? (
+                                    <SegmentedControl
+                                        aria-label="Version"
+                                        fullWidth
+                                        value={preview ? "preview" : "live"}
+                                        disabled={busy}
+                                        segments={[
+                                            {
+                                                value: "live",
+                                                label: `Published · v${space.publishedVersion}`,
+                                            },
+                                            {
+                                                value: "preview",
+                                                label: `Draft · v${space.draftVersion}`,
+                                            },
+                                        ]}
+                                        onChange={(value) =>
+                                            props.onScopeChange(value === "preview")
+                                        }
+                                    />
+                                ) : (
+                                    <span>
+                                        {preview ? "Draft preview" : "Published"}
+                                        {version ? ` · v${version}` : ""}
+                                    </span>
+                                )}
+                                {memory.phase === "ready" && (
+                                    <div className="happy-space-dialog__memory">
+                                        <div className="happy-space-dialog__line">
+                                            <span>Memory</span>
+                                            <Button
+                                                variant="secondary"
+                                                size="small"
+                                                disabled={disabled || memory.prompt}
+                                                loading={memory.saving}
+                                                onClick={() =>
+                                                    memory.grant?.access === "write"
+                                                        ? props.onMemoryAccessChange(null)
+                                                        : props.onMemoryPromptChange(true)
+                                                }
+                                            >
+                                                {memory.grant?.access === "write"
+                                                    ? "Revoke memory edits"
+                                                    : "Allow memory edits…"}
+                                            </Button>
+                                        </div>
+                                        <ArtifactMemoryPrompt
+                                            access={memory}
+                                            title={
+                                                preview
+                                                    ? "Let this preview edit Memory as you?"
+                                                    : "Let this Space edit Memory as you?"
+                                            }
+                                            description={
+                                                preview
+                                                    ? "Preview edits change your team’s real Memory in your name. This permission applies to all draft previews of this Space."
+                                                    : "This Space can already read what you can see. Allow it to edit your team’s Memory in your name across published versions."
+                                            }
+                                            onAllow={() => props.onMemoryAccessChange("write")}
+                                            onDecline={() => props.onMemoryPromptChange(false)}
+                                            onErrorDismiss={props.onErrorDismiss}
+                                        />
+                                    </div>
+                                )}
+                                <div className="happy-space-dialog__tools">
+                                    {space.sharing && (
+                                        <Button
+                                            size="small"
+                                            icon="users"
+                                            variant="secondary"
+                                            disabled={disabled}
+                                            onClick={() => props.onDialogOpen("share")}
+                                        >
+                                            Share Space
+                                        </Button>
+                                    )}
+                                    {version && (
+                                        <Button
+                                            size="small"
+                                            icon="branch"
+                                            variant="secondary"
+                                            disabled={disabled}
+                                            onClick={() => props.onDialogOpen("fork")}
+                                        >
+                                            Fork Space
+                                        </Button>
+                                    )}
+                                    {space.sharing && space.draftVersion !== null && (
+                                        <>
+                                            <Button
+                                                size="small"
+                                                icon="arrow-up"
+                                                variant="secondary"
+                                                disabled={disabled}
+                                                onClick={() => props.onDialogOpen("publish")}
+                                            >
+                                                Publish draft
+                                            </Button>
+                                            {space.publishedVersion !== null && (
+                                                <Button
+                                                    size="small"
+                                                    variant="secondary"
+                                                    disabled={disabled}
+                                                    onClick={() => props.onDialogOpen("discard")}
+                                                >
+                                                    Discard draft
+                                                </Button>
+                                            )}
+                                        </>
+                                    )}
+                                    {space.sharing && (
+                                        <Button
+                                            size="small"
+                                            icon="trash"
+                                            variant="ghost"
+                                            disabled={disabled}
+                                            onClick={() => props.onDialogOpen("delete")}
+                                        >
+                                            Delete Space
+                                        </Button>
+                                    )}
+                                </div>
+                            </>
+                        )}
                     </div>
-                ) : (
-                    <EmptyState
-                        icon="space"
-                        title={
-                            failure
-                                ? "Couldn’t open this Space"
-                                : preview
-                                  ? "No draft to preview"
-                                  : "Not published yet"
-                        }
-                        description={failure ? failure.message : undefined}
-                        action={
-                            alternate && space
-                                ? {
-                                      label: preview ? "Open published version" : "Preview draft",
-                                      onClick: () => props.onOpen(space.id, !preview),
-                                  }
-                                : { label: "Browse Spaces", onClick: props.onCatalogOpen }
-                        }
-                        secondaryAction={
-                            failure
-                                ? { label: "Ask Chief of Staff", onClick: props.onHelp }
-                                : undefined
-                        }
-                    />
-                )}
-                {memory.phase === "ready" && props.online && (
-                    <ArtifactMemoryPrompt
-                        access={memory}
-                        title={
-                            preview
-                                ? "Let this preview edit Memory as you?"
-                                : "Let this Space edit Memory as you?"
-                        }
-                        description={
-                            preview
-                                ? "Preview edits change your team’s real Memory in your name. This permission applies to all draft previews of this Space."
-                                : "This Space can already read what you can see. Allow it to edit your team’s Memory in your name across published versions."
-                        }
-                        onAllow={() => props.onMemoryAccessChange("write")}
-                        onDecline={() => props.onMemoryPromptChange(false)}
-                        onErrorDismiss={props.onErrorDismiss}
-                    />
-                )}
+                </Modal>
+            )}
+        </ModalOverlay>
+    );
+}
+
+export interface HappyAgentSpaceViewerProps {
+    readonly viewer: SpaceViewerSnapshot;
+    readonly children?: ReactNode;
+    readonly desktop?: boolean;
+    readonly trafficLights?: boolean;
+    readonly onBack: () => void;
+}
+
+/** The frame fills the window underneath the one host-owned control. */
+export function HappyAgentSpaceViewer({
+    viewer,
+    children,
+    onBack,
+    desktop,
+    trafficLights,
+}: HappyAgentSpaceViewerProps) {
+    return (
+        <div
+            className="happy-space-window"
+            data-happy-desktop-ui="space-viewer"
+            data-desktop={desktop || undefined}
+            data-traffic-lights={trafficLights || undefined}
+        >
+            <div className="happy-space-window__safe" data-space-safe="">
+                <div className="happy-space-window__controls" data-space-controls="">
+                    <Button
+                        icon="chevron-left"
+                        variant="secondary"
+                        aria-label="Back"
+                        onClick={onBack}
+                    >
+                        Back
+                    </Button>
+                </div>
             </div>
-            {dialog && (
-                <ModalOverlay onDismiss={props.onDialogClose}>
-                    <SpaceManagementDialog {...props} dialog={dialog} />
-                </ModalOverlay>
+            {viewer.page ? (
+                children
+            ) : (
+                <div className="happy-space-viewer__loading">
+                    {viewer.loading ? (
+                        <Spinner label="Opening Space" />
+                    ) : (
+                        <EmptyState
+                            icon="space"
+                            title={
+                                viewer.error
+                                    ? "Couldn’t open this Space"
+                                    : viewer.preview
+                                      ? "No draft to preview"
+                                      : "Not published yet"
+                            }
+                            description={viewer.error?.message}
+                        />
+                    )}
+                </div>
             )}
         </div>
     );

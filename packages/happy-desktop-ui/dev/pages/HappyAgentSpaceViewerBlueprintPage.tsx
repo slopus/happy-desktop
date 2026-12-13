@@ -2,7 +2,7 @@ import type { SpaceDialog } from "happy-desktop-state";
 import {
     HappyAgentSpaceViewer,
     SpaceManagementDialog,
-    type HappyAgentSpaceViewerProps,
+    type SpaceManagementProps,
 } from "../../src/pages/spaces/HappyAgentSpaceViewer";
 import { ComponentPage, Specimen } from "../kit";
 import { spaceCatalog, team } from "./spaceFixtures";
@@ -10,7 +10,7 @@ import { spaceCatalog, team } from "./spaceFixtures";
 export const componentNumber = "P-068";
 const noop = () => undefined;
 const space = spaceCatalog.spaces[3]!;
-const props: HappyAgentSpaceViewerProps = {
+const props: SpaceManagementProps = {
     team,
     online: true,
     viewer: {
@@ -28,8 +28,8 @@ const props: HappyAgentSpaceViewerProps = {
         },
     },
     onOpen: noop,
-    onCatalogOpen: noop,
-    onMembershipChange: noop,
+    onClose: noop,
+    onScopeChange: noop,
     onDialogOpen: noop,
     onDialogClose: noop,
     onDialogSubmit: noop,
@@ -40,7 +40,6 @@ const props: HappyAgentSpaceViewerProps = {
     onMemoryPromptChange: noop,
     onMemoryAccessChange: noop,
     onErrorDismiss: noop,
-    onHelp: noop,
 };
 const dialogs: SpaceDialog[] = [
     { kind: "share", space, audience: "users", userIds: ["mina", "ella"], query: "" },
@@ -56,22 +55,22 @@ export function HappyAgentSpaceViewerBlueprintPage() {
             contract="Props only"
             number={componentNumber}
             title="Space viewer"
-            summary="The running app occupies the whole lane. Permission prompts and management controls stay in Happy."
+            summary="The running app occupies the window under Back. Management and Memory consent live in Artifacts."
         >
             <Specimen
                 number="01"
-                label="Preview and memory consent"
+                label="Full-window Space with Back"
                 detail="820 × 320 px · draft v4"
                 stage="surface"
             >
                 <div style={{ display: "flex", width: 820, height: 320 }}>
-                    <HappyAgentSpaceViewer {...props} />
+                    <HappyAgentSpaceViewer viewer={props.viewer} onBack={noop} />
                 </div>
             </Specimen>
             <Specimen number="02" label="No longer published" detail="600 × 320 px" stage="surface">
                 <div style={{ display: "flex", width: 600, height: 320 }}>
                     <HappyAgentSpaceViewer
-                        {...props}
+                        onBack={noop}
                         viewer={{
                             preview: false,
                             loading: false,

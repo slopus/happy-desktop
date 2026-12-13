@@ -25,7 +25,7 @@ export interface HappyAgentSpaces {
     subscribe(listener: () => void): () => void;
     spaceClose(id: string): void;
     catalog(): HappyAgentSpaceCatalogStore;
-    viewer(id: string, preview: boolean, panel?: boolean): HappyAgentSpaceViewerStore;
+    viewer(id: string, preview: boolean, management?: boolean): HappyAgentSpaceViewerStore;
     [Symbol.dispose](): void;
 }
 
@@ -89,19 +89,21 @@ export function happyAgentSpacesCreate(
         subscribe: (listener) => follow.subscribe(state.subscribe(listener)),
         spaceClose,
         catalog: () => (catalog ??= spaceCatalogStoreCreate(transport.request, sync)),
-        viewer(id, preview, panel = false) {
-            const key = `${panel}:${id}:${preview}`;
+        viewer(id, preview, management = false) {
+            const key = `${management}:${id}:${preview}`;
             const held = viewers.get(key);
             if (held) return held;
             const store = spaceViewerStoreCreate(
                 {
                     ...transport,
                     sync,
+                    management,
                     titleRead(title) {
+                        if (management) return;
                         const { opened, titles } = state.getState();
                         const found = opened.find((item) => item.spaceId === id);
                         const relabel = titles.get(id) !== title;
-                        const address = !panel && found?.preview !== preview;
+                        const address = !management && found?.preview !== preview;
                         if (!address && !relabel) return;
                         const item = { spaceId: id, preview };
                         state.setState({
