@@ -311,6 +311,41 @@ it("sends app_opened once, as soon as the Happy Agent's version and instance are
     analytics.dispose();
 });
 
+it("asks for its flags at start with the fields its events carry", async () => {
+    const asked: { keys: readonly string[]; properties?: Readonly<Record<string, unknown>> }[] = [];
+    const client: AnalyticsClient = {
+        ...clientCreate(),
+        async flagsAsk(keys, properties) {
+            asked.push({ keys, ...(properties ? { properties } : {}) });
+            return new Set(["desktop-local-one-qr"]);
+        },
+    };
+    const instanceId = "h7j3k9m2n5p8q1r4s6t0v3w5";
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directoryCreate([
+            { id: "local", status: "connected", version: "1.4.0", instanceId, bots: [] },
+        ]),
+        client,
+    });
+    await Promise.resolve();
+
+    expect(asked).toEqual([
+        {
+            keys: ["desktop-local-one-qr", "desktop-cloud-qr-signin"],
+            properties: expect.objectContaining({
+                client: "desktop",
+                app_version: "0.0.0",
+                os: expect.stringMatching(/^(mac|win|linux)$/),
+                happy_agent_version: "1.4.0",
+                connection_hash: "ae1a514e954a010911c973b46fc98173",
+            }),
+        },
+    ]);
+    expect(analytics.featureFlags.get()).toEqual({ localOneQr: true, cloudQrSignIn: false });
+    analytics.dispose();
+});
+
 it("sends app_opened without a version once the wait runs out", () => {
     vi.useFakeTimers();
     const client = clientCreate();

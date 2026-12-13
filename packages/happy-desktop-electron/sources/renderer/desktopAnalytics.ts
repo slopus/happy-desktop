@@ -1267,8 +1267,9 @@ export function desktopAnalyticsCreate(options: {
     const offResets = new Set<() => void>();
     /**
      * PostHog's last answer for the flags, kept for the session. Asked at
-     * start and again when analytics is turned back on; off meanwhile, and
-     * off the moment analytics is turned off.
+     * start and again when analytics is turned back on, with the active
+     * account's common event fields; off meanwhile, and off the moment
+     * analytics is turned off.
      */
     let flags = FEATURE_FLAGS_OFF;
     let flagsGeneration = 0;
@@ -1283,7 +1284,9 @@ export function desktopAnalyticsCreate(options: {
         const generation = ++flagsGeneration;
         if (!client.flagsAsk || !reporting()) return;
         void client
-            .flagsAsk([FEATURE_FLAG_LOCAL_ONE_QR, FEATURE_FLAG_CLOUD_QR_SIGN_IN])
+            .flagsAsk([FEATURE_FLAG_LOCAL_ONE_QR, FEATURE_FLAG_CLOUD_QR_SIGN_IN], {
+                ...common(activeId()),
+            })
             .then((on) => {
                 if (generation !== flagsGeneration || !reporting()) return;
                 flagsSet({
@@ -1319,7 +1322,6 @@ export function desktopAnalyticsCreate(options: {
     };
     const preferenceUnsubscribe = preference.subscribe(preferenceChanged);
     analyticsStateMark(reporting());
-    flagsAsk();
     const os = desktopOs();
 
     /**
@@ -1460,6 +1462,8 @@ export function desktopAnalyticsCreate(options: {
     const outages = analyticsOutageTrackerCreate();
     const activeId = (): string =>
         options.happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID;
+    // Once what the flags are asked with exists.
+    flagsAsk();
     /** The Happy Agent an open outage is on, so its end is reported there. */
     let outageAgent = LOCAL_HAPPY_AGENT_ID;
     // An outage that began while analytics was off is never reported.

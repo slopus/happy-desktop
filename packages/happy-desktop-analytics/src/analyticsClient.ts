@@ -42,10 +42,15 @@ export interface AnalyticsClient {
         options?: AnalyticsTrackOptions,
     ): void;
     /**
-     * Asks PostHog which of `keys` are on for this installation. Absent on a
-     * client that cannot ask, such as a test's.
+     * Asks PostHog which of `keys` are on for this installation, describing it
+     * with `properties`, the common fields its events carry (see
+     * `analyticsFlagProperties`). Absent on a client that cannot ask, such as
+     * a test's.
      */
-    flagsAsk?(keys: readonly string[]): Promise<ReadonlySet<string>>;
+    flagsAsk?(
+        keys: readonly string[],
+        properties?: Readonly<Record<string, unknown>>,
+    ): Promise<ReadonlySet<string>>;
 }
 
 export interface AnalyticsClientOptions {
@@ -197,6 +202,37 @@ export function analyticsEnvelope(
 }
 
 /**
+ * The person properties a `/flags` request carries: the common fields every
+ * event carries (platform, version, account and server hashes), under the
+ * same names and rules, so a flag can be released to some of them without a
+ * new build. PostHog matches them on that request alone and keeps no profile.
+ * A null field is left out, and a null `happy_identity` becomes the install
+ * ID as on events. Undefined when they would not pass as an event's: the
+ * flags are then asked without them.
+ */
+export function analyticsFlagProperties(
+    properties: Readonly<Record<string, unknown>>,
+    distinctId: string,
+): Record<string, unknown> | undefined {
+    const identified =
+        properties.happy_identity === null
+            ? { ...properties, happy_identity: distinctId }
+            : properties;
+    if (
+        !requiredPresent(ANALYTICS_COMMON_RULES, identified) ||
+        !identityConsistent(identified, distinctId)
+    )
+        return undefined;
+    const allowed: Record<string, unknown> = {};
+    for (const [name, rule] of Object.entries(ANALYTICS_COMMON_RULES)) {
+        const value = identified[name];
+        if (value !== null && value !== undefined && analyticsValueAllowed(rule, value))
+            allowed[name] = value;
+    }
+    return allowed;
+}
+
+/**
  * Sends catalog events to PostHog from this renderer, one request per event,
  * without an SDK. A request that fails is dropped, never kept or sent again,
  * so nothing is sent after analytics is turned off. No cookie or referrer
@@ -240,18 +276,27 @@ export function analyticsClientCreate(options: AnalyticsClientOptions): Analytic
          * PostHog's `/flags` for `keys` under the same key and install ID as
          * events: the keys whose `enabled` is true. A key it leaves out, any
          * failure, and analytics being off all answer off, and nothing is
-         * asked while analytics is off.
+         * asked while analytics is off. `properties` go as person properties,
+         * only what `analyticsFlagProperties` lets through.
          */
-        async flagsAsk(keys) {
+        async flagsAsk(keys, properties) {
             const apiKey = sendable();
             if (apiKey === undefined) return new Set();
+            const distinctId = options.distinctId();
+            const personProperties =
+                properties === undefined
+                    ? undefined
+                    : analyticsFlagProperties(properties, distinctId);
             try {
                 const response = await fetch(`${host}/flags?v=2`, {
                     ...REQUEST,
                     body: JSON.stringify({
                         api_key: apiKey,
-                        distinct_id: options.distinctId(),
+                        distinct_id: distinctId,
                         flag_keys_to_evaluate: keys,
+                        ...(personProperties === undefined
+                            ? {}
+                            : { person_properties: personProperties }),
                     }),
                 });
                 if (!response.ok) return new Set();

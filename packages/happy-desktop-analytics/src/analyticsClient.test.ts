@@ -4,6 +4,7 @@ import {
     ANALYTICS_ENVELOPE_PROPERTY_NAMES,
     analyticsClientCreate,
     analyticsEnvelope,
+    analyticsFlagProperties,
 } from "./analyticsClient";
 
 const INSTALL_ID = "00000000-0000-4000-8000-000000000000";
@@ -189,4 +190,83 @@ it("sends no event that misses a required property or whose identity is not one 
             analyticsEnvelope("app_opened", valid, { ...envelope, distinctId }),
             distinctId,
         ).toBeUndefined();
+});
+
+it("asks for flags with the common event fields as person properties, nothing else", async () => {
+    const fetch = vi.fn(
+        async (_url: string, _init: RequestInit) =>
+            new Response(JSON.stringify({ flags: { "flag-a": { enabled: true } } })),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const client = analyticsClientCreate({
+        apiKey: "phc_test",
+        distinctId: () => INSTALL_ID,
+        enabled: () => true,
+    });
+
+    const on = await client.flagsAsk!(["flag-a", "flag-b"], appOpened);
+
+    expect([...on]).toEqual(["flag-a"]);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe("https://us.i.posthog.com/flags?v=2");
+    expect(JSON.parse(init.body as string)).toEqual({
+        api_key: "phc_test",
+        distinct_id: INSTALL_ID,
+        flag_keys_to_evaluate: ["flag-a", "flag-b"],
+        // Null fields are left out; the install's own identity stands for no account.
+        person_properties: {
+            client: "desktop",
+            device_class: "desktop",
+            app_version: "1.2.3",
+            flavor: "standard",
+            os: "mac",
+            os_version: "15.6",
+            arch: "arm64",
+            happy_identity: INSTALL_ID,
+            account_kind: "none",
+        },
+    });
+});
+
+it("asks for flags with a Happy Cloud server's hashes under the events' names", () => {
+    const hash = "a".repeat(32);
+    expect(
+        analyticsFlagProperties(
+            {
+                ...(appOpened as object),
+                os: "win",
+                account_kind: "happy_cloud",
+                happy_identity: hash,
+                connection_hash: hash,
+                member_role: "owner",
+            },
+            INSTALL_ID,
+        ),
+    ).toMatchObject({
+        os: "win",
+        happy_identity: hash,
+        connection_hash: hash,
+        member_role: "owner",
+    });
+});
+
+it("asks for flags without person properties that would not pass as an event's", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    const client = analyticsClientCreate({
+        apiKey: "phc_test",
+        distinctId: () => INSTALL_ID,
+        enabled: () => true,
+    });
+
+    // A team server never carries a server hash.
+    await client.flagsAsk!(["flag-a"], {
+        ...(appOpened as object),
+        account_kind: "team_server",
+        connection_hash: "a".repeat(32),
+    });
+    await client.flagsAsk!(["flag-a"]);
+
+    for (const [, init] of fetch.mock.calls)
+        expect(JSON.parse(init.body as string)).not.toHaveProperty("person_properties");
 });
