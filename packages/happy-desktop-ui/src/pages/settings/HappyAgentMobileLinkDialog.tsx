@@ -1,5 +1,10 @@
 import { Button } from "../../Button";
-import type { DesktopMobilePairingOptions, DesktopMobileSetupStep } from "../../DesktopMobileSetup";
+import type {
+    DesktopMobileLinkCodes,
+    DesktopMobilePairingOptions,
+    DesktopMobileSetupStep,
+} from "../../DesktopMobileSetup";
+import { MobileLegacyLinkCodes } from "../../MobileLegacyLinkCodes";
 import { MobileLinkCodes } from "../../MobileLinkCodes";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
@@ -9,6 +14,8 @@ export interface HappyAgentMobileLinkDialogProps {
     readonly step: DesktopMobileSetupStep;
     /** The direct pairing code: MobilePairingOptions in its `dialog` layout. */
     readonly pairingOptions: DesktopMobilePairingOptions;
+    /** How the dialog draws its codes (`DesktopMobileLinkCodes`); `one-code` by default. */
+    readonly linkCodes?: DesktopMobileLinkCodes;
     readonly onContinue: () => void;
     /** Closes the dialog, by its close button, the dim, or Escape. */
     readonly onClose: () => void;
@@ -16,12 +23,33 @@ export interface HappyAgentMobileLinkDialogProps {
 
 /**
  * Linking a phone from Settings › Mobile Access, in a dialog over the page:
- * one code (MobileLinkCodes), flat on the dialog. Once linked, one
- * result takes the whole dialog, at the same size.
+ * one code (MobileLinkCodes), or the legacy two steps (MobileLegacyLinkCodes),
+ * flat on the dialog. Once linked, one result takes the whole dialog, at the
+ * same size.
  */
 export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProps) {
     const { step, pairingOptions } = props;
     const linked = step.kind === "connected" || pairingOptions.completed;
+    const result = linked ? (
+        <PairingResult
+            detail={
+                step.kind !== "connected"
+                    ? "Your phone can now reach this computer directly."
+                    : step.online
+                      ? "Happy Mobile can now reach this computer."
+                      : (step.message ?? "Remote control resumes when your computer is online.")
+            }
+            icon="checkmark-circle"
+            title="Mobile app linked"
+            tone="success"
+        >
+            <PairingActions>
+                <Button onClick={props.onContinue} variant="primary">
+                    Done
+                </Button>
+            </PairingActions>
+        </PairingResult>
+    ) : undefined;
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
@@ -31,35 +59,19 @@ export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProp
                 size="large"
                 title={linked ? "Mobile app linked" : "Link mobile app"}
             >
-                <MobileLinkCodes
-                    code={pairingOptions.view}
-                    scanned={pairingOptions.verifying}
-                    {...(linked
-                        ? {
-                              result: (
-                                  <PairingResult
-                                      detail={
-                                          step.kind !== "connected"
-                                              ? "Your phone can now reach this computer directly."
-                                              : step.online
-                                                ? "Happy Mobile can now reach this computer."
-                                                : (step.message ??
-                                                  "Remote control resumes when your computer is online.")
-                                      }
-                                      icon="checkmark-circle"
-                                      title="Mobile app linked"
-                                      tone="success"
-                                  >
-                                      <PairingActions>
-                                          <Button onClick={props.onContinue} variant="primary">
-                                              Done
-                                          </Button>
-                                      </PairingActions>
-                                  </PairingResult>
-                              ),
-                          }
-                        : {})}
-                />
+                {props.linkCodes === "legacy-two-codes" ? (
+                    <MobileLegacyLinkCodes
+                        pairing={pairingOptions.view}
+                        scanned={pairingOptions.verifying}
+                        {...(result ? { result } : {})}
+                    />
+                ) : (
+                    <MobileLinkCodes
+                        code={pairingOptions.view}
+                        scanned={pairingOptions.verifying}
+                        {...(result ? { result } : {})}
+                    />
+                )}
             </Modal>
         </ModalOverlay>
     );

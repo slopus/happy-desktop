@@ -898,6 +898,7 @@ export {
 } from "./ProfileSetupScreen";
 export {
     desktopMobilePairingOptionsCopy,
+    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type DesktopMobileSetupProps,
     type DesktopMobileSetupStep,
@@ -1332,6 +1333,7 @@ export {
     type MobilePairingOptionsProps,
 } from "./MobilePairingOptions";
 export { MobileLinkCodes, type MobileLinkCodesProps } from "./MobileLinkCodes";
+export { MobileLegacyLinkCodes, type MobileLegacyLinkCodesProps } from "./MobileLegacyLinkCodes";
 export {
     MobileAccessConfirmation,
     type MobileAccessConfirmationProps,

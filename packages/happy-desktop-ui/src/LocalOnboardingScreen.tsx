@@ -3,6 +3,7 @@ import {
     desktopMobileSetupPage,
     MobileAppCopy,
     desktopMobilePairingOptionsCopy,
+    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
@@ -268,6 +269,12 @@ export interface LocalOnboardingScreenProps {
     onHappyMobileSkip(): void;
     /** The direct pairing code, shown while linking. */
     readonly happyMobilePairingOptions: DesktopMobilePairingOptions;
+    /** How the link step draws its codes (`DesktopMobileLinkCodes`); `one-code` by default. */
+    readonly happyMobileLinkCodes?: DesktopMobileLinkCodes;
+    /** Legacy flow: the person said whether the phone has Happy. */
+    onHappyMobileHasAppChange?(hasApp: boolean): void;
+    /** Legacy flow: Continue from Get the App to Link This Computer. */
+    onHappyMobileGetAppContinue?(): void;
     /** Asks Happy Agent to run Codex's or Grok's own sign-in. */
     onAssistantSignIn?(assistant: LocalOnboardingAssistantId): void;
     /** Asks Happy Agent to install a missing assistant from its vendor. */
@@ -495,6 +502,15 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     onSkip: props.onHappyMobileSkip,
                     ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
                     pairingOptions: props.happyMobilePairingOptions,
+                    ...(props.happyMobileLinkCodes
+                        ? { linkCodes: props.happyMobileLinkCodes }
+                        : {}),
+                    ...(props.onHappyMobileHasAppChange
+                        ? { onHasAppChange: props.onHappyMobileHasAppChange }
+                        : {}),
+                    ...(props.onHappyMobileGetAppContinue
+                        ? { onGetAppContinue: props.onHappyMobileGetAppContinue }
+                        : {}),
                 })}
             />
         );
