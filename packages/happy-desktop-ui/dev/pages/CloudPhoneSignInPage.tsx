@@ -25,8 +25,9 @@ const link =
 const now = 1_755_400_000_000;
 
 /**
- * The pages in the order they are met: the introduction, the code, then
- * signing in here instead; then the same over the app, from the sidebar's "+".
+ * The pages in the order they are met: the introduction with its two ways to
+ * sign in, the code, then signing in on this computer; then the same over the
+ * app, from the sidebar's "+".
  */
 const screens: readonly {
     readonly appearance?: ThemeMode;
@@ -38,10 +39,16 @@ const screens: readonly {
 }[] = [
     {
         id: "intro",
-        label: "Happy Cloud introduces itself · no code is made yet",
+        label: "Happy Cloud introduces itself over the two ways to sign in · no code is made yet",
         state: "intro",
     },
-    { id: "making", label: "Continue · code on its way", state: { kind: "making" } },
+    {
+        appearance: "light",
+        id: "intro-light",
+        label: "The two ways to sign in · light appearance",
+        state: "intro",
+    },
+    { id: "making", label: "Show QR code · code on its way", state: { kind: "making" } },
     {
         id: "code",
         label: "Code on screen",
@@ -92,12 +99,12 @@ const screens: readonly {
     },
     {
         id: "desktop-only",
-        label: "Sign in on this desktop only · the ways to sign in, not introduced again",
+        label: "Sign in on this computer · the ways to sign in, not introduced again",
         state: "desktop-only",
     },
     {
         id: "add-intro",
-        label: "From the sidebar’s “+” · the same introduction over the app, with Close",
+        label: "From the sidebar’s “+” · the same introduction and two ways over the app, with Close",
         overApp: true,
         state: "intro",
     },
@@ -115,7 +122,7 @@ const screens: readonly {
     },
     {
         id: "add-desktop-only",
-        label: "From the sidebar’s “+” · sign in on this desktop only, with Close",
+        label: "From the sidebar’s “+” · sign in on this computer, with Close",
         overApp: true,
         state: "desktop-only",
     },
@@ -134,7 +141,7 @@ export function CloudPhoneSignInPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides, with Continue); the code is made only once that is left. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this desktop only always under it, which opens C-336's ways to sign in over the code's page without the introduction again. From the sidebar's “+” the same screens stand over the app, with a close button at every step. Each viewport is named for `pnpm blueprint:screens`."
+            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides) over two ways to sign in that weigh the same: Show QR code, and Sign in on this computer. A code is made only when Show QR code is pressed. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this computer instead always under it. Either way to this computer opens C-336's ways to sign in without the introduction again, and Back from them returns to the two ways with no code made. From the sidebar's “+” the same screens stand over the app, with a close button at every step. Each viewport is named for `pnpm blueprint:screens`."
             title="Cloud phone sign-in"
         >
             {windows.flatMap((window) =>
@@ -191,7 +198,7 @@ export function CloudPhoneSignInPage() {
                                             onBack={noop}
                                             onContinue={noop}
                                             onDesktopOnly={noop}
-                                            onIntroContinue={noop}
+                                            onCodeShow={noop}
                                             onRetry={noop}
                                             {...(screen.overApp ? { onClose: noop } : {})}
                                             view={

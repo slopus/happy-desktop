@@ -46,7 +46,7 @@ export interface CloudPhoneSignInProps {
     readonly state: CloudPhoneSignInState;
     /** Pinned bottom-right, the way the rest of setup carries it. */
     readonly help?: ReactNode;
-    /** Back to Happy Cloud's introduction, which this page follows. */
+    /** Back to Happy Cloud's introduction and its two ways to sign in, which this page follows. */
     onBack(): void;
     /** Signing in on this computer instead, with no phone. */
     onDesktopOnly(): void;
@@ -149,15 +149,16 @@ function code(props: CloudPhoneSignInProps): ReactNode {
 /**
  * C-397 CloudPhoneSignIn — signing this computer in to Happy Cloud from a
  * phone that is already signed in, as the props of one `SetupPage` on the
- * onboarding sky. It follows Happy Cloud's introduction (`CloudIntroScreen`),
- * so it explains nothing about Happy Cloud again: only how to sign in.
+ * onboarding sky. It follows Show QR code on Happy Cloud's introduction
+ * (`CloudIntroScreen`), so it explains nothing about Happy Cloud again: only
+ * how to sign in.
  *
  * One code stands in one fixed room (`MobileLinkCodes`), and everything the
  * sign-in goes through happens in the code's own place: on its way, on screen
  * with its countdown, expired, failed. Approved, the server and who approved
  * it stand centred in the same room and the page offers Continue. Until then
  * the way to sign in on this computer instead stays under the code, and Back
- * returns to the introduction.
+ * returns to the introduction and its two ways.
  *
  * Props only: the code is opaque, and whoever makes it owns what it carries.
  */
@@ -181,14 +182,15 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
             : {
                   back: { label: "Back", onSelect: props.onBack },
                   secondary: {
-                      label: "Sign in on this desktop only",
+                      label: "Sign in on this computer instead",
                       onSelect: props.onDesktopOnly,
                   },
               }),
         children: (
             <MobileLinkCodes
                 code={code(props)}
-                detail="Open it on a phone signed in to Happy Cloud, and approve this computer there."
+                detail="Then approve this computer there."
+                title="Scan with Happy on your phone"
                 {...(signedIn
                     ? {
                           result: (
@@ -218,7 +220,10 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
 
 export interface CloudPhoneSignInScreenProps {
     readonly appearance: ThemeMode;
-    /** Happy Cloud's introduction, which comes first, or where the sign-in stands. */
+    /**
+     * Happy Cloud's introduction with the two ways to sign in, which comes
+     * first and makes no code, or where the phone's sign-in stands.
+     */
     readonly view: { readonly kind: "intro" } | CloudPhoneSignInState;
     /** Pinned bottom-right on the code's page, the way the rest of setup carries it. */
     readonly help?: ReactNode;
@@ -230,9 +235,12 @@ export interface CloudPhoneSignInScreenProps {
     readonly covered?: boolean;
     /** From the code's page to the introduction; from the introduction, out. */
     onBack(): void;
-    /** Continue on the introduction: on to the code. */
-    onIntroContinue(): void;
-    /** Signing in on this computer instead, with no phone. */
+    /** Show QR code on the introduction: on to the code, which is made only then. */
+    onCodeShow(): void;
+    /**
+     * Signing in on this computer, with no phone: from the introduction, or
+     * instead of the code from its page.
+     */
     onDesktopOnly(): void;
     /** A new code, after one expired or failed. */
     onRetry(): void;
@@ -248,7 +256,8 @@ export interface CloudPhoneSignInScreenProps {
 
 /**
  * C-397 CloudPhoneSignInScreen — signing in to Happy Cloud from a phone, full
- * window: Happy Cloud's introduction, then the code's page, in the same
+ * window: Happy Cloud's introduction over the two ways to sign in, the
+ * phone's code or this computer, then the code's page once asked for, in the same
  * window as the Cloud's own screens (C-336) and dissolving in as they do in
  * a page's place. It is one screen for both ways in: in the start page's
  * place, and over the app from the sidebar's "+", where `onClose` adds the
@@ -288,7 +297,8 @@ export function CloudPhoneSignInScreen(props: CloudPhoneSignInScreenProps) {
                 <CloudIntroScreen
                     appearance={props.appearance}
                     onBack={props.onBack}
-                    onContinue={props.onIntroContinue}
+                    onCodeShow={props.onCodeShow}
+                    onDesktopOnly={props.onDesktopOnly}
                 />
             ) : (
                 <SetupPage

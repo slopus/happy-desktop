@@ -8,13 +8,13 @@ import {
 import type { HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
 
 /**
- * Signing in to Happy Cloud from a phone: Happy Cloud's introduction, then the
- * code's page, and where its ways out lead. One flow for both ways in: the
- * start page, and the sidebar's "+" over the app.
+ * Signing in to Happy Cloud: Happy Cloud's introduction over two ways to sign
+ * in, the phone's code or this computer, and where their ways out lead. One
+ * flow for both ways in: the start page, and the sidebar's "+" over the app.
  */
 export interface DesktopCloudPhoneSignIn {
     readonly store: DesktopCloudPhoneSignInStore;
-    /** Opens on Happy Cloud's introduction; a code is made only once that is left. */
+    /** Opens on Happy Cloud's introduction; a code is made only by Show QR code. */
     open(origin: DesktopCloudPhoneSignInOrigin): void;
     /**
      * Back: from the code's page to the introduction, and from the
@@ -23,19 +23,20 @@ export interface DesktopCloudPhoneSignIn {
      */
     back(): void;
     /**
-     * Signing in on this computer instead: the Cloud's own ways to sign in
-     * over the code's page, without the introduction again.
+     * Signing in on this computer, from the introduction or instead of the
+     * code: the Cloud's own ways to sign in over these pages, without the
+     * introduction again. Any code waiting is stopped.
      */
     desktopOnly(): void;
     /**
-     * Back from the first of the Cloud's own screens. Opened from the code's
-     * page, that is the code's page again, with a new code; otherwise it
-     * closes them.
+     * Back from the first of the Cloud's own screens. Opened from these
+     * pages, that is the introduction and its two ways again, with no code
+     * made; otherwise it closes them.
      */
     cloudStartBack(): void;
     /**
-     * Those screens are closing over the code's page: the page goes at once,
-     * so they leave for what is behind both.
+     * Those screens are closing over these pages: the pages go at once, so
+     * they leave for what is behind both.
      */
     cloudCloseStart(): void;
     /** Into the server a phone signed this computer in to, as its access allows. */
@@ -69,9 +70,9 @@ export function desktopCloudPhoneSignInCreate(input: {
     // The servers in this app when the page opened: one signed in to that was
     // not among them is new here.
     let inAppBefore: ReadonlySet<string> = new Set();
-    // The Cloud's own screens over the code's page are gone, as when one of
-    // their servers opens: the page under them goes too. Back from them has
-    // asked for the code again by then, and it stays.
+    // The Cloud's own screens over these pages are gone, as when one of
+    // their servers opens: the pages under them go too. Back from them has
+    // put the introduction back by then, and it stays.
     const cloudUnsubscribe = cloudConnect.subscribe(() => {
         if (cloudConnect.get() === undefined && store.get().kind === "desktopOnly") store.close();
     });
@@ -95,14 +96,15 @@ export function desktopCloudPhoneSignInCreate(input: {
                 explained: true,
                 closable: from.origin === "add",
             });
-            // The code is stopped once those screens are over its page, and
+            // A code is stopped once those screens are over these pages, and
             // only then.
             if (cloudConnect.get() !== undefined) store.desktopOnlyOpen();
         },
         cloudStartBack() {
-            // The code first, so the page is not taken for one left behind
-            // when the screens over it go.
-            store.codeOpen();
+            // The introduction first, so the pages are not taken for ones
+            // left behind when the screens over them go. No code is asked for:
+            // the person chooses again.
+            store.introOpen();
             cloudConnect.connectCancel();
         },
         cloudCloseStart() {

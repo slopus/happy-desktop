@@ -27,10 +27,10 @@ export function desktopCloudPhoneSignInBridge(
 export type DesktopCloudPhoneSignInOrigin = "start" | "add";
 
 /**
- * A page on show: Happy Cloud's introduction, which asks the shell for
- * nothing, where the sign-in stands, or `desktopOnly` while signing in on
- * this computer instead stands over the code's page, which then asks the
- * shell for nothing either.
+ * A page on show: Happy Cloud's introduction over the two ways to sign in,
+ * which asks the shell for nothing, where the phone's sign-in stands, or
+ * `desktopOnly` while signing in on this computer stands over the
+ * introduction, which then asks the shell for nothing either.
  */
 export type DesktopCloudPhoneSignInPage =
     | { readonly kind: "intro" }
@@ -52,28 +52,33 @@ export interface DesktopCloudPhoneSignedIn {
  * Signing this computer in to Happy Cloud from a phone, as the window holds
  * it: the page's state and nothing else. The shell makes the code, asks Happy
  * Cloud about it and holds what comes back; this store is told the code's
- * link and expiry, then how it ended. No code is asked for while Happy Cloud
- * is still introducing itself, and a code is stopped at the shell the moment
- * its page closes, goes back, asks for another, or the window goes away.
+ * link and expiry, then how it ended. A code is asked for only when Show QR
+ * code is pressed, never by opening or leaving any other page, and it is
+ * stopped at the shell the moment its page closes, goes back, gives way to
+ * signing in on this computer, asks for another, or the window goes away.
  */
 export interface DesktopCloudPhoneSignInStore {
     get(): DesktopCloudPhoneSignInSnapshot;
     subscribe(listener: () => void): () => void;
-    /** Opens on Happy Cloud's introduction. Nothing is asked of the shell yet. */
+    /** Opens on Happy Cloud's introduction. Nothing is asked of the shell. */
     open(origin: DesktopCloudPhoneSignInOrigin): void;
-    /** Continue on the introduction: the code's page, and a code asked of the shell. */
-    introContinue(): void;
     /**
-     * Signing in on this computer instead was chosen: a code still waiting is
-     * stopped, and the page stays under the screen that takes over, asking
-     * for nothing, until `codeOpen` or `close`.
+     * Show QR code on the introduction: the code's page, and a code asked of
+     * the shell. The one way a code is ever first asked for.
+     */
+    codeShow(): void;
+    /**
+     * Signing in on this computer was chosen, on the introduction or instead
+     * of the code: a code still waiting is stopped, and the pages stay under
+     * the screen that takes over, asking for nothing, until `introOpen` or
+     * `close`.
      */
     desktopOnlyOpen(): void;
     /**
-     * The code's page with a new code: the way back from signing in on this
-     * computer instead.
+     * The introduction and its two ways again, asking for nothing: the way
+     * back from signing in on this computer.
      */
-    codeOpen(): void;
+    introOpen(): void;
     /**
      * Back: from the introduction, closed; from the code's page, the
      * introduction again, and a code still waiting is stopped.
@@ -204,11 +209,12 @@ export function desktopCloudPhoneSignInStoreCreate(
             origin = from;
             publish(INTRO);
         },
-        introContinue() {
+        codeShow() {
             if (snapshot.kind === "intro") begin();
         },
         desktopOnlyOpen() {
             switch (snapshot.kind) {
+                case "intro":
                 case "making":
                 case "code":
                 case "expired":
@@ -219,8 +225,8 @@ export function desktopCloudPhoneSignInStoreCreate(
                     return;
             }
         },
-        codeOpen() {
-            if (snapshot.kind === "desktopOnly") begin();
+        introOpen() {
+            if (snapshot.kind === "desktopOnly") publish(INTRO);
         },
         back() {
             switch (snapshot.kind) {
