@@ -904,7 +904,9 @@ export {
 } from "./DesktopMobileSetup";
 export {
     cloudPhoneSignInPage,
+    CloudPhoneSignInScreen,
     type CloudPhoneSignInProps,
+    type CloudPhoneSignInScreenProps,
     type CloudPhoneSignInState,
 } from "./CloudPhoneSignIn";
 export {

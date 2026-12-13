@@ -116,7 +116,7 @@ import {
     SetupPage,
     ThemeScope,
     CloudWebSignInScreen,
-    cloudPhoneSignInPage,
+    CloudPhoneSignInScreen,
     OnboardingHelp,
     OnboardingMore,
     WelcomeScreen,
@@ -124,7 +124,6 @@ import {
     ZoomIndicator,
     ConnectionShell,
     CloudConnectScreen,
-    CloudIntroScreen,
     CloudInviteScreen,
     imageCropOpen,
     CloudSignInNoticeDialog,
@@ -207,10 +206,10 @@ import {
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
 import {
-    desktopCloudPhoneSignInBridge,
-    desktopCloudPhoneSignInStoreCreate,
-    type DesktopCloudPhoneSignInStore,
-} from "./desktopCloudPhoneSignInStore";
+    desktopCloudPhoneSignInCreate,
+    type DesktopCloudPhoneSignIn,
+} from "./desktopCloudPhoneSignIn";
+import { desktopCloudPhoneSignInBridge } from "./desktopCloudPhoneSignInStore";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
@@ -977,28 +976,6 @@ interface DesktopLocalHappy {
     open(): void;
 }
 
-/** The subscription of a store this window does not have: nothing ever changes. */
-const desktopSubscribeNone = () => () => undefined;
-
-/**
- * Signing in to Happy Cloud from a phone: Happy Cloud's introduction, then the
- * code's page, and where its ways out lead.
- */
-interface DesktopCloudPhoneSignIn {
-    readonly store: DesktopCloudPhoneSignInStore;
-    /** Opens on Happy Cloud's introduction; a code is made only once that is left. */
-    open(): void;
-    /**
-     * Signing in on this computer instead: the Cloud's own ways to sign in,
-     * in the page's place, without the introduction again.
-     */
-    desktopOnly(): void;
-    /** Back from those ways to sign in: the code's page again, with a new code. */
-    desktopOnlyBack(): void;
-    /** Into the server a phone signed this computer in to, as its access allows. */
-    continue(): void;
-}
-
 interface DesktopRendererProps {
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
     analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
@@ -1026,11 +1003,12 @@ interface DesktopRendererProps {
     cloudConnect?: DesktopCloudConnectStore;
     /**
      * Signing in to Happy Cloud from a phone: after choosing Happy Cloud on
-     * the start page, its introduction and then the code. Absent on a shell
-     * that cannot, where that choice opens the Cloud's own sign-in, which
-     * introduces it too.
+     * the start page, its introduction and then the code, drawn over this
+     * tree by `DesktopCloudPhoneSignInScreen`. Absent on a shell that cannot,
+     * where that choice opens the Cloud's own sign-in, which introduces it
+     * too.
      */
-    cloudPhoneSignIn?: DesktopCloudPhoneSignIn;
+    cloudPhoneSignIn?: Pick<DesktopCloudPhoneSignIn, "open">;
     /** The sidebar's "+": the welcome's ways over the app. */
     ways: DesktopWaysStore;
     localHappy: DesktopLocalHappy;
@@ -1109,49 +1087,6 @@ function DesktopRenderer(props: DesktopRendererProps) {
     const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const cloudConnect = props.cloudConnect;
     const cloudPhoneSignIn = props.cloudPhoneSignIn;
-    const phoneSignIn = useSyncExternalStore(
-        cloudPhoneSignIn?.store.subscribe ?? desktopSubscribeNone,
-        () => cloudPhoneSignIn?.store.get(),
-        () => cloudPhoneSignIn?.store.get(),
-    );
-    // Choosing Happy Cloud opens its introduction, the one the Cloud's own
-    // sign-in opens on, with Continue where the ways to sign in are. Nothing
-    // is asked of the shell while it shows.
-    if (cloudPhoneSignIn && phoneSignIn?.kind === "intro")
-        return (
-            <CloudIntroScreen
-                appearance={appearance.mode}
-                onBack={cloudPhoneSignIn.store.back}
-                onContinue={cloudPhoneSignIn.store.introContinue}
-            />
-        );
-    // Signing in from a phone is the page after it. It stands until it is
-    // left, whatever the window has to work in by then: a phone's approval
-    // lists the server before Continue is pressed.
-    if (
-        cloudPhoneSignIn &&
-        phoneSignIn &&
-        phoneSignIn.kind !== "closed" &&
-        phoneSignIn.kind !== "intro"
-    ) {
-        const externalOpen =
-            props.platform === "desktop"
-                ? desktopExternalLinkOpen(props.bridge)
-                : (url: string) => window.open(url, "_blank", "noopener,noreferrer");
-        return (
-            <SetupPage
-                {...cloudPhoneSignInPage({
-                    appearance: appearance.mode,
-                    help: <OnboardingHelp onExternalOpen={externalOpen} />,
-                    onBack: cloudPhoneSignIn.store.back,
-                    onContinue: cloudPhoneSignIn.continue,
-                    onDesktopOnly: cloudPhoneSignIn.desktopOnly,
-                    onRetry: cloudPhoneSignIn.store.retry,
-                    state: phoneSignIn,
-                })}
-            />
-        );
-    }
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
@@ -1210,7 +1145,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                           // Happy Cloud's introduction, then the phone's
                                           // code; a shell that cannot make one signs in
                                           // on the Cloud's own screen, which introduces it.
-                                          else if (cloudPhoneSignIn) cloudPhoneSignIn.open();
+                                          else if (cloudPhoneSignIn) cloudPhoneSignIn.open("start");
                                           else cloudConnect.welcomeConnectOpen();
                                       },
                                   },
@@ -1894,6 +1829,8 @@ function DesktopWays(props: {
     runtime: DesktopRuntimeStore;
     happyAgents: HappyAgentDirectoryStore;
     cloudConnect: DesktopCloudConnectStore;
+    /** Signing in from a phone; absent on a shell that cannot, where the Cloud's own screens open. */
+    cloudPhoneSignIn?: Pick<DesktopCloudPhoneSignIn, "open">;
     onboarding: LocalOnboardingStore;
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
@@ -1942,7 +1879,12 @@ function DesktopWays(props: {
                         onAction: () => {
                             props.analytics.wayChosen("happy_cloud", "add");
                             props.ways.waysClose();
-                            props.cloudConnect.connectOpen();
+                            // The same way in as the start page's: Happy
+                            // Cloud's introduction, then the phone's code,
+                            // here over the app. A shell that cannot make a
+                            // code opens the Cloud's own screens.
+                            if (props.cloudPhoneSignIn) props.cloudPhoneSignIn.open("add");
+                            else props.cloudConnect.connectOpen();
                         },
                     },
                 ],
@@ -1950,6 +1892,44 @@ function DesktopWays(props: {
         />
     );
 }
+/**
+ * Signing in to Happy Cloud from a phone, full window over everything under
+ * it: the start page, or, from the sidebar's "+", the app, which stays as it
+ * is behind it. Over the app it can be closed at every step.
+ */
+function DesktopCloudPhoneSignInScreen(props: {
+    signIn: DesktopCloudPhoneSignIn;
+    appearance: AppearanceStore;
+    externalOpen: (url: string) => void;
+}): ReactNode {
+    const { store } = props.signIn;
+    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const appearance = useSyncExternalStore(
+        props.appearance.subscribe,
+        props.appearance.get,
+        props.appearance.get,
+    );
+    if (snapshot.kind === "closed") return null;
+    // Under the Cloud's own sign-in the page holds its place, asking for no
+    // code, so going there and coming back changes only the words.
+    const covered = snapshot.kind === "desktopOnly";
+    return (
+        <CloudPhoneSignInScreen
+            appearance={appearance.mode}
+            covered={covered}
+            help={<OnboardingHelp onExternalOpen={props.externalOpen} />}
+            onBack={props.signIn.back}
+            onContinue={props.signIn.continue}
+            onDesktopOnly={props.signIn.desktopOnly}
+            onIntroContinue={store.introContinue}
+            onRetry={store.retry}
+            {...(snapshot.origin === "add" ? { onClose: store.close } : {})}
+            view={covered ? CLOUD_PHONE_SIGN_IN_COVERED : snapshot}
+        />
+    );
+}
+/** What the code's page shows under the Cloud's own sign-in: its room, with no code in it. */
+const CLOUD_PHONE_SIGN_IN_COVERED = { kind: "making" } as const;
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
 /** Happy Cloud's screens, full window over everything else. */
@@ -1961,10 +1941,12 @@ function DesktopCloudConnect(props: {
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
     /**
-     * Back from the ways to sign in that follow Happy Cloud's introduction
-     * and the phone's code: the page they were opened from.
+     * Back from the first screen opened in a page's place: the phone's code
+     * again where it was opened from that page, else closed.
      */
-    onExplainedBack?: () => void;
+    onStartBack?: () => void;
+    /** Closing has begun; `store.connectCancel` follows once the screen is gone. */
+    onCloseStart?: () => void;
 }): ReactNode {
     const view = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     // A reservation offers setting Happy up on this computer only while there
@@ -2013,13 +1995,9 @@ function DesktopCloudConnect(props: {
                   }
                 : {})}
             onBack={props.store.back}
-            onClose={() => {
-                // The ways to sign in after the introduction lead back to
-                // the phone's code, the page they were chosen on.
-                const explained = view.kind === "welcome" && view.explained === true;
-                props.store.connectCancel();
-                if (explained) props.onExplainedBack?.();
-            }}
+            onClose={props.store.connectCancel}
+            {...(props.onStartBack ? { onStartBack: props.onStartBack } : {})}
+            {...(props.onCloseStart ? { onCloseStart: props.onCloseStart } : {})}
             onContinue={props.store.connectConfirm}
             onSignIn={props.store.signInStart}
             onCreate={props.store.serverCreate}
@@ -2686,9 +2664,7 @@ if (mediaPreviewBridge) {
                 : undefined;
         // Signing in from a phone, where the shell can: Happy Cloud's
         // introduction and then the code, after Happy Cloud is chosen on the
-        // start page. The shell holds the sign-in; what
-        // follows is the Cloud's own rules for a server, asked of the server
-        // itself: let in, kept waiting its turn, or refused.
+        // start page or behind the sidebar's "+".
         const cloudPhoneBridge = desktopCloudPhoneSignInBridge(desktopBridge.happyCloud);
         const cloudPhoneSignIn: DesktopCloudPhoneSignIn | undefined =
             cloudConnect &&
@@ -2696,81 +2672,24 @@ if (mediaPreviewBridge) {
             happyAgentCloudAsk &&
             happyAgentCloudKeep &&
             happyAgentCloudEnter
-                ? (() => {
-                      const store = desktopCloudPhoneSignInStoreCreate(cloudPhoneBridge);
-                      appDisposers.push(() => store[Symbol.dispose]());
-                      // The servers in this app when the page opened: one signed
-                      // in to that was not among them is new here.
-                      let inAppBefore: ReadonlySet<string> = new Set();
-                      return {
-                          store,
-                          open() {
-                              inAppBefore = new Set(
-                                  happyAgents
-                                      .get()
-                                      .happyAgents.flatMap((entry) =>
-                                          entry.remoteId === undefined ? [] : [entry.remoteId],
-                                      ),
-                              );
-                              store.open();
-                          },
-                          desktopOnly() {
-                              store.close();
-                              cloudConnect.welcomeConnectOpen({ explained: true });
-                          },
-                          desktopOnlyBack: () => store.codeOpen(),
-                          continue() {
-                              const server = store.continueBegin();
-                              if (!server) return;
-                              const { connectionId, serverName } = server;
-                              // The page stays, saying it is opening, until the
-                              // server's own screen is ready behind it.
-                              void (async () => {
-                                  const asked = await happyAgentCloudAsk(connectionId);
-                                  if (store.signedIn() !== server) return;
-                                  if (!asked.ok) return store.continueFailed(server, asked.message);
-                                  switch (asked.access) {
-                                      case undefined:
-                                          return store.continueFailed(
-                                              server,
-                                              "Happy Cloud isn't reachable right now. Try again.",
-                                          );
-                                      case "active": {
-                                          const entered = await happyAgentCloudEnter(connectionId);
-                                          if (store.signedIn() !== server) return;
-                                          if (!entered.ok)
-                                              return store.continueFailed(server, entered.message);
-                                          store.close();
-                                          return cloudServerOpen(
-                                              connectionId,
-                                              !inAppBefore.has(connectionId),
-                                          );
-                                      }
-                                      case "waitlisted": {
-                                          // Remembered as waiting its turn, then its
-                                          // reservation, which asks again as it does.
-                                          const kept = await happyAgentCloudKeep(connectionId);
-                                          if (store.signedIn() !== server) return;
-                                          if (!kept.ok)
-                                              return store.continueFailed(server, kept.message);
-                                          store.close();
-                                          return cloudConnect.waitlistShow(serverName);
-                                      }
-                                      case "banned":
-                                          // The Cloud's own screen says so.
-                                          store.close();
-                                          return cloudConnect.waitlistShow(serverName);
-                                  }
-                              })().catch(() =>
-                                  store.continueFailed(
-                                      server,
-                                      "Happy couldn't open this server. Try again.",
-                                  ),
-                              );
-                          },
-                      };
-                  })()
+                ? desktopCloudPhoneSignInCreate({
+                      bridge: cloudPhoneBridge,
+                      cloudConnect,
+                      ask: happyAgentCloudAsk,
+                      keep: happyAgentCloudKeep,
+                      enter: happyAgentCloudEnter,
+                      serversInApp: () =>
+                          happyAgents
+                              .get()
+                              .happyAgents.flatMap((entry) =>
+                                  entry.remoteId === undefined ? [] : [entry.remoteId],
+                              ),
+                      // Declared further down; a way is only ever taken later.
+                      waysOpen: () => ways.waysOpen(),
+                      serverOpen: cloudServerOpen,
+                  })
                 : undefined;
+        if (cloudPhoneSignIn) appDisposers.push(() => cloudPhoneSignIn[Symbol.dispose]());
         // An invitation opened from its link: shown over whatever the window
         // holds, the Cloud's own screens included, and finished here.
         const cloudInviteConnect = cloudConnectAction
@@ -3295,6 +3214,7 @@ if (mediaPreviewBridge) {
                             analytics={analytics}
                             appearance={appearance}
                             cloudConnect={cloudConnect}
+                            {...(cloudPhoneSignIn ? { cloudPhoneSignIn } : {})}
                             onboarding={onboarding}
                             happyAgents={happyAgents}
                             localHappy={localHappy}
@@ -3305,6 +3225,19 @@ if (mediaPreviewBridge) {
                                 : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
                         />
                     ) : null}
+                    {/* Under the Cloud's own screens, which signing in on this
+                    desktop only opens over the code's page. */}
+                    {cloudPhoneSignIn ? (
+                        <DesktopCloudPhoneSignInScreen
+                            appearance={appearance}
+                            externalOpen={
+                                browserLocal
+                                    ? (url) => window.open(url, "_blank", "noopener,noreferrer")
+                                    : desktopExternalLinkOpen(desktopBridge)
+                            }
+                            signIn={cloudPhoneSignIn}
+                        />
+                    ) : null}
                     {cloudConnect ? (
                         <DesktopCloudConnect
                             appearance={appearance}
@@ -3313,7 +3246,10 @@ if (mediaPreviewBridge) {
                             runtime={runtimeStore}
                             store={cloudConnect}
                             {...(cloudPhoneSignIn
-                                ? { onExplainedBack: cloudPhoneSignIn.desktopOnlyBack }
+                                ? {
+                                      onStartBack: cloudPhoneSignIn.cloudStartBack,
+                                      onCloseStart: cloudPhoneSignIn.cloudCloseStart,
+                                  }
                                 : {})}
                             {...(browserLocal
                                 ? {}
