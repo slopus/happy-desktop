@@ -68,10 +68,11 @@
     height: var(--happy-mobile-link-heading);
 }
 
-/* Scanned: the title has done its job and steps aside, keeping its room so
-   the emoji stand where the code stood. */
-.happy-mobile-link-codes__step-heading[data-scanned] {
-    visibility: hidden;
+/* Scanned: the step's name, between the page's subtitle and its title in
+   size, on the same baseline room so nothing under it moves. */
+.happy-mobile-link-codes__step-heading[data-scanned] .happy-mobile-link-codes__step-title {
+    font-size: 20px;
+    line-height: 20px;
 }
 
 .happy-mobile-link-codes__step-title {

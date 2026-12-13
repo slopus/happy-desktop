@@ -104,12 +104,6 @@ export function mobileDirectPairingEngaged(state: MobileDirectConnectorState): b
     );
 }
 
-const PLATFORM_NAMES: Record<MobileDirectPlatform, string> = {
-    ios: "an iPhone",
-    android: "an Android phone",
-    other: "a phone",
-};
-
 const PLATFORM_LABELS: Record<MobileDirectPlatform, string> = {
     ios: "iPhone",
     android: "Android",
@@ -694,7 +688,7 @@ function MobileDirectEmojiPending(props: { readonly size: 48 | 64 }) {
     );
 }
 
-/** The phone's own name and platform, presented as what it says about itself. */
+/** The phone's own name beside its platform's mark. */
 function DeviceClaim(props: { readonly device: MobileDirectDeviceClaim }) {
     return (
         <Box
@@ -706,10 +700,7 @@ function DeviceClaim(props: { readonly device: MobileDirectDeviceClaim }) {
             </span>
             <span className="happy-mobile-direct-pairing__device-text">
                 <span className="happy-mobile-direct-pairing__device-name">
-                    “{props.device.name}”
-                </span>
-                <span className="happy-mobile-direct-pairing__device-claim">
-                    says it is {PLATFORM_NAMES[props.device.platform]}
+                    {props.device.name}
                 </span>
             </span>
         </Box>

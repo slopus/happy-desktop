@@ -260,11 +260,6 @@
     white-space: nowrap;
 }
 
-.happy-mobile-direct-pairing__device-claim {
-    flex: none;
-    color: var(--text-secondary);
-}
-
 .happy-mobile-direct-pairing__progress {
     display: flex;
     flex-wrap: wrap;
