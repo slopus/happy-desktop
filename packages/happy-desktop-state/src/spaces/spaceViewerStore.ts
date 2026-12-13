@@ -1,3 +1,5 @@
+import { Type } from "@sinclair/typebox";
+import { Value } from "@sinclair/typebox/value";
 import { createStore } from "zustand/vanilla";
 import {
     happyAgentArtifactMemoryGrantRead,
@@ -22,6 +24,29 @@ import { spaceFollowCreate } from "./spaceFollow.js";
 import type { HappyAgentSpaceLink } from "./spaceLink.js";
 import { spacePath, spaceRead, spaceVersionRead, type HappyAgentSpace } from "./spaceRead.js";
 
+// Only the scoped API reflects installation and policy. The grant management endpoint
+// alone returns a null grant even when Memory isn't installed.
+const accessLevel = Type.Union([Type.Literal("read"), Type.Literal("write")]);
+const memoryStatus = Type.Object({
+    access: accessLevel,
+    maySeekWrite: Type.Boolean(),
+    grant: Type.Union([Type.Null(), Type.Object({ access: accessLevel })]),
+});
+
+function memoryStatusRead(value: unknown) {
+    if (!Value.Check(memoryStatus, value)) return undefined;
+    const grant = happyAgentArtifactMemoryGrantRead(value);
+    // A reader can still revoke a previous grant if policy has since changed.
+    if (!value.maySeekWrite && grant?.access !== "write") return undefined;
+    return { grant, canWrite: value.access === "write" && grant?.access === "write" };
+}
+
+type SpaceMemory =
+    | Exclude<HappyAgentArtifactMemoryAccess, { phase: "ready" }>
+    | (Extract<HappyAgentArtifactMemoryAccess, { phase: "ready" }> & {
+          readonly canWrite: boolean;
+      });
+
 /** Keep the revision the person saw, including while another editor is saving. */
 export type SpaceDialog = { readonly space: HappyAgentSpace } & (
     | {
@@ -37,7 +62,7 @@ export interface SpaceViewerSnapshot {
     readonly preview: boolean;
     readonly space?: HappyAgentSpace;
     readonly page?: { readonly number: number; readonly title: string; readonly files: SpaceFiles };
-    readonly memory: HappyAgentArtifactMemoryAccess;
+    readonly memory: SpaceMemory;
     readonly dialog?: SpaceDialog;
     readonly action?: SpaceDialog["kind"] | "membership";
     readonly loading: boolean;
@@ -57,7 +82,8 @@ export interface HappyAgentSpaceViewerStore {
     sharingQueryUpdate(query: string): void;
     sharingUserToggle(id: string): void;
     forkTitleUpdate(title: string): void;
-    memoryAccessUpdate(access: "write" | "read" | null): void;
+    memoryPromptUpdate(open: boolean): void;
+    memoryAccessUpdate(access: "write" | null): void;
     errorDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -73,7 +99,8 @@ export function spaceViewerStoreCreate(
 ): HappyAgentSpaceViewerStore {
     const { request } = deps;
     const path = spacePath(id);
-    const memoryPath = `${path}${preview ? "/preview" : ""}/memory-access`;
+    const scope = `${path}${preview ? "/preview" : ""}`;
+    const memoryPath = `${scope}/memory-access`;
     const app = spaceAppCreate(deps.response, id, preview);
     const initial: SpaceViewerSnapshot = { preview, loading: true, memory: { phase: "none" } };
     const state = createStore<SpaceViewerSnapshot>()(() => initial);
@@ -101,10 +128,13 @@ export function spaceViewerStoreCreate(
             const shown = state.getState().page;
             const changed = shown?.number !== number;
             const revision = memoryRevision;
-            const permission = request("GET", memoryPath, undefined, undefined, signal).then(
-                happyAgentArtifactMemoryGrantRead,
-                () => undefined,
-            );
+            const permission = request(
+                "GET",
+                `${scope}/api/v1/memory/access`,
+                undefined,
+                undefined,
+                signal,
+            ).then(memoryStatusRead, () => undefined);
             let page: NonNullable<SpaceViewerSnapshot["page"]>;
             let space = info;
             if (!shown || changed) {
@@ -124,7 +154,7 @@ export function spaceViewerStoreCreate(
                 page = { number: answer.version.number, title: answer.version.title, files };
                 space = answer.space;
             } else page = shown;
-            const grant = await permission;
+            const status = await permission;
             if (signal.aborted) return;
             const held = state.getState().memory;
             const requested =
@@ -133,16 +163,19 @@ export function spaceViewerStoreCreate(
                           new TextDecoder().decode(page.files.get("index.html")!.bytes),
                       ) === "write"
                     : held.requested;
-            const memory: HappyAgentArtifactMemoryAccess =
+            const memory: SpaceMemory =
                 revision !== memoryRevision || (held.phase === "ready" && held.saving)
                     ? held
-                    : grant === undefined
+                    : status === undefined
                       ? { phase: "none" }
                       : {
                             phase: "ready",
                             requested,
-                            grant,
-                            prompt: requested && !grant && !promptDismissed,
+                            ...status,
+                            prompt:
+                                status.grant?.access !== "write" &&
+                                ((held.phase === "ready" && held.prompt) ||
+                                    (requested && !status.grant && !promptDismissed)),
                             saving: false,
                         };
             state.setState({ space, page, memory, loading: false, error: undefined });
@@ -189,7 +222,7 @@ export function spaceViewerStoreCreate(
                 disposed ||
                 (input.method === "POST" &&
                     input.path.startsWith("/api/v1/memory/") &&
-                    (memory.phase !== "ready" || memory.grant?.access !== "write"))
+                    (memory.phase !== "ready" || !memory.canWrite || memory.saving))
             )
                 return Promise.resolve(new Response(null, { status: 403 }));
             return app.request(input);
@@ -321,10 +354,23 @@ export function spaceViewerStoreCreate(
                 if (current === lifetime) actionFailed(error);
             }
         },
+        memoryPromptUpdate(open) {
+            const { memory } = state.getState();
+            if (
+                disposed ||
+                memory.phase !== "ready" ||
+                memory.saving ||
+                memory.grant?.access === "write"
+            )
+                return;
+            promptDismissed = !open;
+            state.setState({ memory: { ...memory, prompt: open, error: undefined } });
+        },
         memoryAccessUpdate(access) {
             const current = lifetime;
             const { memory } = state.getState();
             if (disposed || memory.phase !== "ready" || memory.saving) return;
+            if (access === "write" ? !memory.prompt : memory.grant?.access !== "write") return;
             memoryRevision++;
             state.setState({ memory: { ...memory, saving: true, error: undefined } });
             const save =
@@ -344,6 +390,7 @@ export function spaceViewerStoreCreate(
                         memory: {
                             ...memory,
                             grant,
+                            canWrite: grant?.access === "write",
                             saving: false,
                             prompt: false,
                             error: undefined,

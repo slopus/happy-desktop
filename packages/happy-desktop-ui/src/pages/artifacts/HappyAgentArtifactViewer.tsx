@@ -827,6 +827,8 @@ function ArtifactLinkAndMore(props: {
  * refusal of the answer is said here too, in the server's words.
  */
 export function ArtifactMemoryPrompt(props: {
+    readonly title?: string;
+    readonly description?: string;
     readonly access: Extract<HappyAgentArtifactMemoryAccess, { readonly phase: "ready" }>;
     readonly onAllow: () => void;
     readonly onDecline: () => void;
@@ -859,11 +861,11 @@ export function ArtifactMemoryPrompt(props: {
                 </span>
                 <div className="happy-agent-artifact-viewer__memory-text">
                     <span className="happy-agent-artifact-viewer__memory-title">
-                        Let this app change memory as you?
+                        {props.title ?? "Let this app change memory as you?"}
                     </span>
                     <span className="happy-agent-artifact-viewer__memory-message">
-                        It already reads what you can see. Allowed, it can add and change the team’s
-                        memory in your name, credited to you through this app.
+                        {props.description ??
+                            "It already reads what you can see. Allowed, it can add and change the team’s memory in your name, credited to you through this app."}
                     </span>
                     {error ? (
                         <span
