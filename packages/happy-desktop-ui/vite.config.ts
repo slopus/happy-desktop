@@ -36,6 +36,19 @@ export default defineConfig({
         babel({ presets: [reactCompilerPreset()] }),
         lottieLocalWasmPlugin(),
         {
+            name: "gen-ui-pending-image-fixture",
+            apply: "serve",
+            configureServer(server) {
+                if (!process.env.VITEST) return;
+                // Keep the image loading until its test page goes away, even
+                // when the host rejects outbound requests immediately.
+                server.middlewares.use("/__test__/pending.jpg", (_request, response) => {
+                    response.writeHead(200, { "Content-Type": "image/jpeg" });
+                    response.flushHeaders();
+                });
+            },
+        },
+        {
             // Standalone Blueprint has no Cluster API. Mirror the public,
             // data-free viewer handshake so specimens use the real renderer.
             name: "blueprint-artifact-viewer",
