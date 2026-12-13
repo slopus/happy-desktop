@@ -13,10 +13,11 @@ import type { ThemeMode } from "./ThemeScope";
 
 export type DesktopMobileSetupStep =
     /**
-     * The legacy flow's first step: whether the phone has Happy yet, with the
-     * download code once it hasn't. Continue leads to `link`.
+     * The legacy flow's first step: "I have Happy mobile app already" leads
+     * straight to `link`; "Download Happy mobile app" shows the download code
+     * (`downloading`), and its Continue leads to `link`.
      */
-    | { readonly kind: "get-app"; readonly hasApp?: boolean }
+    | { readonly kind: "get-app"; readonly downloading?: boolean }
     /** The one code that gets the app and pairs it; its own panel shows how far it got. */
     | { readonly kind: "link" }
     | { readonly kind: "connected"; readonly online: boolean; readonly message?: string };
@@ -84,9 +85,11 @@ export interface DesktopMobileSetupProps {
      * pairing code alone.
      */
     readonly linkCodes?: DesktopMobileLinkCodes;
-    /** On `get-app`: the person said whether the phone has Happy. */
-    onHasAppChange?(hasApp: boolean): void;
-    /** On `get-app`: Continue, to `link`. */
+    /** On `get-app`: "I have Happy mobile app already", straight to `link`. */
+    onHaveApp?(): void;
+    /** On `get-app`: "Download Happy mobile app", to the download code. */
+    onDownload?(): void;
+    /** On `get-app` with the download code: Continue, to `link`. */
     onGetAppContinue?(): void;
 }
 
@@ -175,16 +178,20 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     if (step.kind === "get-app")
         return {
             ...frame,
-            action: {
-                disabled: step.hasApp === undefined,
-                label: "Continue",
-                onSelect: () => props.onGetAppContinue?.(),
-            },
+            ...(step.downloading
+                ? {
+                      action: {
+                          label: "Continue",
+                          onSelect: () => props.onGetAppContinue?.(),
+                      },
+                  }
+                : {}),
             secondary: skip,
             children: (
                 <MobileLegacyGetApp
-                    {...(step.hasApp === undefined ? {} : { hasApp: step.hasApp })}
-                    onHasAppChange={(hasApp) => props.onHasAppChange?.(hasApp)}
+                    {...(step.downloading ? { downloading: true } : {})}
+                    onDownload={() => props.onDownload?.()}
+                    onHaveApp={() => props.onHaveApp?.()}
                 />
             ),
             className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--get-app",
@@ -228,7 +235,11 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             ),
             className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
             copy: legacy ? (
-                "In Happy, tap Connect › Local Happy, then scan this code."
+                props.pairingOptions.verifying ? (
+                    desktopMobilePairingOptionsCopy(props.pairingOptions)
+                ) : (
+                    "In Happy, tap Connect › Local Happy, then scan this code."
+                )
             ) : (
                 <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />
             ),

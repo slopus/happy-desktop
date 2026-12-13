@@ -67,6 +67,7 @@ function desktopPairingOptions(
     return {
         view: pairingOptionsSpecimen(layout, variant, closable),
         verifying: mobileDirectPairingEngaged(variant.direct),
+        ...(variant.directPhoneConfirmsAlone ? { phoneConfirmsAlone: true } : {}),
         completed:
             variant.direct.kind === "ready" &&
             variant.direct.connector.pairing?.status === "completed",
