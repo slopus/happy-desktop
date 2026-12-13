@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HappyAgentTeamRoster, SpaceDialog, SpaceViewerSnapshot } from "happy-desktop-state";
+import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 import { ArtifactMemoryPrompt } from "../artifacts/HappyAgentArtifactViewer";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
@@ -444,38 +445,27 @@ export function SpaceManagement(props: SpaceManagementProps) {
 export interface HappyAgentSpaceViewerProps {
     readonly viewer: SpaceViewerSnapshot;
     readonly children?: ReactNode;
-    readonly desktop?: boolean;
-    readonly trafficLights?: boolean;
-    readonly onBack: () => void;
 }
 
-/** The frame fills the window underneath the one host-owned control. */
-export function HappyAgentSpaceViewer({
-    viewer,
-    children,
-    onBack,
-    desktop,
-    trafficLights,
-}: HappyAgentSpaceViewerProps) {
+/**
+ * A running Space is a page like any other: the shell's sidebar and its toggle
+ * stay, the header names the Space, and the app fills everything under it.
+ */
+export function HappyAgentSpaceViewer({ viewer, children }: HappyAgentSpaceViewerProps) {
+    const version = viewer.page?.number;
     return (
         <div
-            className="happy-space-window"
+            className="happy-agent-artifacts happy-space-window"
             data-happy-desktop-ui="space-viewer"
-            data-desktop={desktop || undefined}
-            data-traffic-lights={trafficLights || undefined}
         >
-            <div className="happy-space-window__safe" data-space-safe="">
-                <div className="happy-space-window__controls" data-space-controls="">
-                    <Button
-                        icon="chevron-left"
-                        variant="secondary"
-                        aria-label="Back"
-                        onClick={onBack}
-                    >
-                        Back
-                    </Button>
-                </div>
-            </div>
+            <ArtifactHeader
+                className="happy-space-window__header"
+                mark={<Icon name="space" size={16} />}
+                title={viewer.space?.title || viewer.page?.title || "Space"}
+                {...(viewer.preview
+                    ? { subtitle: version ? `Draft preview · v${version}` : "Draft preview" }
+                    : {})}
+            />
             {viewer.page ? (
                 children
             ) : (

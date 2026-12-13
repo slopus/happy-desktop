@@ -58,9 +58,6 @@ export interface SpacesProps {
     readonly onSpaceOpen: (id: string, preview: boolean) => void;
     readonly onCatalogOpen: () => void;
     readonly onLibraryOpen: () => void;
-    readonly onBack: () => void;
-    readonly desktop?: boolean;
-    readonly trafficLights?: boolean;
     readonly onAsk: (request: HappyAgentChiefOfStaffRequest) => void;
 }
 
@@ -158,12 +155,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
     const { store } = props;
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
     return (
-        <HappyAgentSpaceViewer
-            viewer={viewer}
-            desktop={props.desktop}
-            trafficLights={props.trafficLights}
-            onBack={props.onBack}
-        >
+        <HappyAgentSpaceViewer viewer={viewer}>
             {viewer.page && (
                 <HappyAgentSpaceFrame
                     key={`${props.serverUrl}:${props.spaceId}:${props.preview}:${viewer.page.number}`}

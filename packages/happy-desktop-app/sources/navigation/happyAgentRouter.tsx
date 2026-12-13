@@ -1068,15 +1068,6 @@ function HappyAgentWorkspaceLayout() {
             onSpacesOpen={(happyAgentId) =>
                 void navigate({ to: "/spaces/$happyAgentId", params: { happyAgentId } })
             }
-            onSpaceBack={(happyAgentId) => {
-                if (router.history.canGoBack()) router.history.back();
-                else
-                    void navigate({
-                        to: "/spaces/$happyAgentId",
-                        params: { happyAgentId },
-                        replace: true,
-                    });
-            }}
             onSpaceOpen={(happyAgentId, spaceId, preview) =>
                 happyAgentRouterSpaceOpen(router, happyAgentId, spaceId, preview)
             }

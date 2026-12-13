@@ -15,20 +15,9 @@ export interface HappyAgentSpaceFrameProps {
     readonly request: (input: SpaceRequest) => Promise<Response>;
 }
 
-// All measurements stay on the host. The opaque document receives four numbers,
-// never a DOM reference, host location or device information.
-function insetsRead(frame: HTMLIFrameElement, controls: HTMLElement | null) {
-    if (!controls) return { top: 0, right: 0, bottom: 0, left: 0 };
-    const area = controls.parentElement!.getBoundingClientRect();
-    const bounds = frame.getBoundingClientRect();
-    const edge = (value: number) => Math.max(0, Math.ceil(value) || 0);
-    return {
-        top: edge(controls.getBoundingClientRect().bottom - bounds.top),
-        right: edge(bounds.right - area.right),
-        bottom: edge(bounds.bottom - area.bottom),
-        left: edge(area.left - bounds.left),
-    };
-}
+// The host draws nothing over the app: its header sits above the frame. The
+// inset contract stays for apps that read it, at zero on every edge.
+const insets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 function appStart(
     frame: HTMLIFrameElement,
@@ -38,35 +27,10 @@ function appStart(
 ) {
     const disconnect = spaceFrameBridge(port, request);
     const style = () => artifactPageHostStyle(frame, "panel");
-    const controls =
-        frame.parentElement?.querySelector<HTMLElement>("[data-space-controls]") ?? null;
-    let insets = insetsRead(frame, controls);
-    const update = () => {
-        const next = insetsRead(frame, controls);
-        if (
-            next.top === insets.top &&
-            next.left === insets.left &&
-            next.bottom === insets.bottom &&
-            next.right === insets.right
-        )
-            return;
-        insets = next;
-        port.postMessage({ insets });
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(frame);
-    if (controls) {
-        observer.observe(controls, { box: "border-box" });
-        observer.observe(controls.parentElement!);
-    }
-    window.addEventListener("resize", update);
     const unobserve = artifactPageHostObserve(frame, () => {
         port.postMessage({ style: style() });
-        update();
     });
     const stop = () => {
-        window.removeEventListener("resize", update);
-        observer.disconnect();
         unobserve();
         disconnect();
     };

@@ -1446,7 +1446,6 @@ export interface AppHappyAgentViewProps {
     spaceId?: string;
     spacePreview?: boolean;
     onSpacesOpen?(happyAgentId: string): void;
-    onSpaceBack?(happyAgentId: string): void;
     onSpaceOpen?(happyAgentId: string, spaceId: string, preview: boolean): void;
     /** The artifact the URL opens in the viewer, within those artifacts. */
     artifactId?: string;
@@ -4499,7 +4498,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   team: active.session.team?.() ?? { members: [] },
                   online: active.status === "connected",
                   onSpaceOpen: (id, preview) => props.onSpaceOpen?.(active.id, id, preview),
-                  onBack: () => props.onSpaceBack?.(active.id),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
                   onAsk: (request) => active.session?.workspace.chiefOfStaffDraftAppend(request),
@@ -5822,8 +5820,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 </CreationTabbedPane>
             );
 
-        if (props.spacesOpen && spaceSurface && !props.spaceId)
-            return <HappyAgentSpacesSurface {...spaceSurface} />;
+        if (props.spacesOpen && spaceSurface)
+            return (
+                <HappyAgentSpacesSurface
+                    {...spaceSurface}
+                    {...(props.spaceId
+                        ? {
+                              spaceId: props.spaceId,
+                              serverUrl: active?.serverUrl,
+                              preview: props.spacePreview === true,
+                          }
+                        : {})}
+                />
+            );
 
         // The artifacts belong to the addressed machine, like its inbox. A
         // machine that keeps none says so here rather than showing an empty
@@ -6318,18 +6327,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         active?.happyCloud && props.onUserProfileOpen
             ? (userId: string) => props.onUserProfileOpen?.(active.id, userId)
             : undefined;
-    // A running Space owns the whole renderer. The only host control on it is Back.
-    if (props.spacesOpen && props.spaceId && spaceSurface)
-        return (
-            <HappyAgentSpacesSurface
-                {...spaceSurface}
-                spaceId={props.spaceId}
-                serverUrl={active?.serverUrl}
-                preview={props.spacePreview === true}
-                desktop={desktop}
-                trafficLights={windowState.trafficLights && !windowState.fullScreen}
-            />
-        );
     return (
         <PersonOpenContext value={personOpenPage}>
             <HappyAgentVersionProvider lastKnownVersion={active?.version}>

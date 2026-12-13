@@ -55,22 +55,21 @@ export function HappyAgentSpaceViewerBlueprintPage() {
             contract="Props only"
             number={componentNumber}
             title="Space viewer"
-            summary="The running app occupies the window under Back. Management and Memory consent live in Artifacts."
+            summary="The running app fills the page under a header that names the Space. Management and Memory consent live in Artifacts."
         >
             <Specimen
                 number="01"
-                label="Full-window Space with Back"
+                label="Space under its header"
                 detail="820 × 320 px · draft v4"
                 stage="surface"
             >
                 <div style={{ display: "flex", width: 820, height: 320 }}>
-                    <HappyAgentSpaceViewer viewer={props.viewer} onBack={noop} />
+                    <HappyAgentSpaceViewer viewer={props.viewer} />
                 </div>
             </Specimen>
             <Specimen number="02" label="No longer published" detail="600 × 320 px" stage="surface">
                 <div style={{ display: "flex", width: 600, height: 320 }}>
                     <HappyAgentSpaceViewer
-                        onBack={noop}
                         viewer={{
                             preview: false,
                             loading: false,
