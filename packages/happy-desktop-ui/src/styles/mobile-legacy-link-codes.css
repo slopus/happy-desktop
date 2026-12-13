@@ -13,8 +13,9 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    /* The code, its gap and its line (code + 12 + 28). */
-    height: calc(var(--happy-qr-code-size) + 40px);
+    /* The code with its gap and line (12 + 28) under it, and the same 40px
+       held over it, so the code's centre is the room's, where the cards' is. */
+    height: calc(var(--happy-qr-code-size) + 80px);
 }
 
 .happy-mobile-legacy-get-app__choices {
@@ -24,12 +25,40 @@
     gap: 16px;
 }
 
-.happy-mobile-legacy-get-app__choice {
+/* A choice as a card, as Happy Cloud's sign-in offers its two ways: a
+   quiet fill and hairline, the glyph over the words, all centred. */
+.happy-mobile-legacy-get-app__card {
+    box-sizing: border-box;
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    justify-content: center;
+    gap: 8px;
+    width: 256px;
+    height: 128px;
+    padding: 16px;
+    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-mobile-legacy-get-app__card:hover {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.happy-mobile-legacy-get-app__card:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-mobile-legacy-get-app__card-title {
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
 }
 
 .happy-mobile-legacy-get-app__caption {
@@ -39,6 +68,7 @@
 }
 
 .happy-mobile-legacy-get-app__download {
+    padding-top: 40px;
     display: flex;
     flex: none;
     flex-direction: column;

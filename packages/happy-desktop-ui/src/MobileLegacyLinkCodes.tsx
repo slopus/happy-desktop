@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Box } from "./Box";
-import { Button } from "./Button";
 import { QRCode } from "./QRCode";
+import { Ionicon, type IoniconName } from "./vectorIcons/VectorIcon";
 
 /** One address for every phone: it sends each one on to its own store. */
 const DOWNLOAD_URL = "https://link.happy.engineering/download";
@@ -42,37 +42,42 @@ export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
                 </Box>
             ) : (
                 <Box className="happy-mobile-legacy-get-app__choices">
-                    <Box className="happy-mobile-legacy-get-app__choice">
-                        <Button
-                            icon="mobile"
-                            onClick={props.onHaveApp}
-                            size="large"
-                            variant="secondary"
-                            width={256}
-                        >
-                            I have Happy mobile app already
-                        </Button>
-                        <span className="happy-mobile-legacy-get-app__caption">
-                            Go straight to linking.
-                        </span>
-                    </Box>
-                    <Box className="happy-mobile-legacy-get-app__choice">
-                        <Button
-                            icon="download"
-                            onClick={props.onDownload}
-                            size="large"
-                            variant="secondary"
-                            width={256}
-                        >
-                            Download Happy mobile app
-                        </Button>
-                        <span className="happy-mobile-legacy-get-app__caption">
-                            Scan a code with your phone.
-                        </span>
-                    </Box>
+                    <ChoiceCard
+                        caption="Go straight to linking."
+                        icon="phone-portrait-outline"
+                        onClick={props.onHaveApp}
+                        title="I have Happy mobile app already"
+                    />
+                    <ChoiceCard
+                        caption="Scan with your phone’s camera."
+                        icon="qr-code-outline"
+                        onClick={props.onDownload}
+                        title="Download Happy mobile app"
+                    />
                 </Box>
             )}
         </Box>
+    );
+}
+
+/** One choice as a card: its glyph, its words, and a line under them, all one button. */
+function ChoiceCard(props: {
+    readonly icon: IoniconName;
+    readonly title: string;
+    readonly caption: string;
+    onClick(): void;
+}) {
+    return (
+        <button
+            className="happy-mobile-legacy-get-app__card"
+            data-happy-desktop-ui="mobile-legacy-get-app-card"
+            onClick={props.onClick}
+            type="button"
+        >
+            <Ionicon name={props.icon} size={24} />
+            <span className="happy-mobile-legacy-get-app__card-title">{props.title}</span>
+            <span className="happy-mobile-legacy-get-app__caption">{props.caption}</span>
+        </button>
     );
 }
 
