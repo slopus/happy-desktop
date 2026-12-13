@@ -324,6 +324,8 @@ export function HappyMessagingView(props: {
         readonly titles: HappyAgentArtifactTitlesStore;
         readonly open: (artifactId: string) => void;
         readonly instanceId?: string;
+        /** The Happy Cloud server's web origin, whose web links name its artifacts too. */
+        readonly webOrigin?: string;
     };
     mediaSource?: (
         digest: HappyMessagingFileDigest,
@@ -370,6 +372,7 @@ export function HappyMessagingView(props: {
                   ...(artifacts?.instanceId === undefined
                       ? {}
                       : { instanceId: artifacts.instanceId }),
+                  ...(artifacts?.webOrigin === undefined ? {} : { webOrigin: artifacts.webOrigin }),
                   titles,
                   titlesStore: artifacts?.titles ?? artifactTitlesStoreNoop,
                   entities: ENTITIES_NONE,

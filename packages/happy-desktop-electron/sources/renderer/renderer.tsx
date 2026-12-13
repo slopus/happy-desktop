@@ -3,6 +3,7 @@
 import {
     CLOUD_WEB_PICKER_URL,
     cloudWeb,
+    cloudWebLinkTake,
     cloudWebPaymentsReturn,
     cloudWebSessionEndSubscribe,
     cloudWebSignIn,
@@ -74,6 +75,9 @@ import {
     happyAgentAttentionStoreOwnedCreate,
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
+    happyCloudWebLinkFormat,
+    happyCloudWebOrigin,
+    type HappyCloudWebLinkTarget,
     parseHappyUrl,
     serverSessionsStoreCreate,
     serverSourceHostCreate,
@@ -130,6 +134,7 @@ import {
     HappyLinkNoticeDialog,
     ConnectionSurface,
     happyAgentSurfaceBackdropsPreload,
+    OpenInAppPill,
     RenderErrorBoundary,
     themeFontsLoad,
     ViewErrorFallback,
@@ -178,7 +183,15 @@ import {
     type HappyAgentDirectoryStore,
 } from "./happyAgentDirectoryStore";
 import { desktopWaysStoreCreate, type DesktopWaysStore } from "./desktopWaysStore";
-import { happyAgentDirectoryLinkTarget } from "./happyAgentDirectoryLinkTarget";
+import {
+    happyAgentDirectoryCloudLinkTarget,
+    happyAgentDirectoryLinkTarget,
+} from "./happyAgentDirectoryLinkTarget";
+import {
+    cloudWebOpenInAppHref,
+    cloudWebOpenInAppStoreCreate,
+    type CloudWebOpenInAppStore,
+} from "./cloudWebOpenInApp";
 import { happyShareLinkClicksRoute } from "./happyShareLinkClicks";
 import { startupValuesStoreCreate, type StartupValuesStore } from "./startupValuesStore";
 import { browserDevBridgeCreate } from "./browserDevBridge";
@@ -1802,6 +1815,14 @@ const cloudWebSession = cloudWeb
           onSignOut: () => void cloudWebSignOut(),
       }
     : undefined;
+/**
+ * The cloud web app's own server's link it was opened at, taken off the
+ * address before any router reads it; opened in the window once its server
+ * is live, with an offer to open it in the installed app instead.
+ */
+const cloudWebLinkOpened = cloudWebSession
+    ? cloudWebLinkTake(cloudWebSession.serverName)
+    : undefined;
 const bridge =
     window.happyDesktop ??
     (cloudWeb ? cloudWebBridgeCreate() : browserLocal ? browserDevBridgeCreate() : undefined);
@@ -2102,6 +2123,35 @@ function DesktopCloudInvite(props: {
             onSignIn={props.store.inviteSignIn}
             onSignInCancel={props.store.inviteSignInCancel}
             view={view}
+        />
+    );
+}
+/**
+ * The cloud web app's offer to open the link it was opened at in the installed
+ * app, until dismissed; on a computer, once this server has said which
+ * instance it is.
+ */
+function CloudWebOpenInApp(props: {
+    happyAgents: HappyAgentDirectoryStore;
+    store: CloudWebOpenInAppStore;
+    target: HappyCloudWebLinkTarget;
+}): ReactNode {
+    const dismissed = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const directory = useSyncExternalStore(
+        props.happyAgents.subscribe,
+        props.happyAgents.get,
+        props.happyAgents.get,
+    );
+    if (dismissed) return null;
+    const instanceId = directory.happyAgents.find(
+        (entry) => entry.webOrigin === props.target.webOrigin,
+    )?.instanceId;
+    const href = cloudWebOpenInAppHref(props.target, instanceId, navigator.userAgent);
+    if (href === undefined) return null;
+    return (
+        <OpenInAppPill
+            onDismiss={props.store.dismiss}
+            onOpen={() => window.location.assign(href)}
         />
     );
 }
@@ -2477,7 +2527,11 @@ if (mediaPreviewBridge) {
         const happyAgents = happyAgentDirectoryStoreCreate(desktopBridge, runtimeStore, {
             cloudHostFor: auth.hostFor,
             ...(cloudWebSession
-                ? { localHappyCloud: true, localLabel: cloudWebSession.serverName }
+                ? {
+                      localHappyCloud: true,
+                      localLabel: cloudWebSession.serverName,
+                      localWebOrigin: happyCloudWebOrigin(cloudWebSession.serverName),
+                  }
                 : {}),
             // Asked for only after the window is up, by when the inbox is.
             happyLinkReceive: (url) => happyLinkInbox.linkReceive(url),
@@ -3035,6 +3089,10 @@ if (mediaPreviewBridge) {
         // never falls back to the one on screen.
         const happyLinkInbox = happyLinkInboxStoreCreate({
             resolve: (instanceId) => happyAgentDirectoryLinkTarget(happyAgents.get(), instanceId),
+            resolveCloudServer: (serverName) =>
+                happyAgentDirectoryCloudLinkTarget(happyAgents.get(), serverName),
+            // A web link to a server this window does not hold is a web page.
+            ...(browserLocal ? {} : { webOpen: desktopExternalLinkOpen(desktopBridge) }),
             open(id, url) {
                 happyAgents.happyAgentActivate(id);
                 happyAgentRouterHappyLinkOpen(
@@ -3046,6 +3104,14 @@ if (mediaPreviewBridge) {
         });
         appDisposers.push(() => happyLinkInbox[Symbol.dispose]());
         appDisposers.push(happyAgents.subscribe(happyLinkInbox.targetsChange));
+        if (cloudWebLinkOpened) {
+            const webUrl = happyCloudWebLinkFormat(
+                cloudWebLinkOpened.webOrigin,
+                cloudWebLinkOpened.url,
+            );
+            if (webUrl !== undefined) happyLinkInbox.linkReceive(webUrl);
+        }
+        const cloudWebOpenInApp = cloudWebLinkOpened ? cloudWebOpenInAppStoreCreate() : undefined;
         // The cloud web app's tab wears its server's picture.
         if (cloudWeb) appDisposers.push(cloudWebTabFollow(happyAgents));
         // A Happy link the reader followed in an artifact or HTML preview page
@@ -3096,6 +3162,8 @@ if (mediaPreviewBridge) {
         appDisposers.push(
             happyShareLinkClicksRoute(document, externalLinkReceive, {
                 invites: cloudInvite !== undefined,
+                cloudWebHeld: (webOrigin) =>
+                    happyAgents.get().happyAgents.some((entry) => entry.webOrigin === webOrigin),
             }),
         );
         const happyLinksTake = async (): Promise<void> => {
@@ -3214,6 +3282,13 @@ if (mediaPreviewBridge) {
                     <DesktopZoomIndicator />
                     <DesktopCloudSignInNotice store={notices} />
                     <DesktopHappyLinkNotice store={happyLinkInbox} />
+                    {cloudWebLinkOpened && cloudWebOpenInApp ? (
+                        <CloudWebOpenInApp
+                            happyAgents={happyAgents}
+                            store={cloudWebOpenInApp}
+                            target={cloudWebLinkOpened}
+                        />
+                    ) : null}
                     <RenderErrorBoundary fallback={windowFailed}>
                         <CodeHighlightWorkers>
                             <DesktopWindowZoom reported={!browserLocal}>

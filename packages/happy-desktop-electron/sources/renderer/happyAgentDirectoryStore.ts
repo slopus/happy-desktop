@@ -3,6 +3,8 @@ import {
     happyAgentConnectionsDirectStoreCreate,
     happyAgentConnectionsStoreCreate,
     happyShareLinkParse,
+    happyCloudWebLinkParse,
+    happyCloudWebOrigin,
     happyAgentNodeStoreCreate,
     happyAgentOnboardingCovers,
     happyAgentUserError,
@@ -182,6 +184,11 @@ export interface HappyAgentDirectoryEntry {
      * of Staff, so nothing offers to.
      */
     readonly happyCloud?: true;
+    /**
+     * A Happy Cloud server's web app, `https://<name>.happybases.com`: what
+     * its links are shared as, and which of those links open here.
+     */
+    readonly webOrigin?: string;
     /** This Happy Agent runs no workspaces, so it has no projects to offer. */
     readonly workspacesUnavailable?: true;
     /**
@@ -390,6 +397,8 @@ export interface HappyAgentDirectoryDeps {
     readonly cloud?: boolean;
     /** The cloud web app, where this window's own Happy Agent is a Happy Cloud server. */
     readonly localHappyCloud?: boolean;
+    /** The cloud web app's own server's web origin, which its links are shared as. */
+    readonly localWebOrigin?: string;
     /** What this window's own Happy Agent is called, where it is not "This Mac". */
     readonly localLabel?: string;
     readonly conversationOpen: (
@@ -675,6 +684,7 @@ export function happyAgentDirectoryStoreCreate(
             id: LOCAL_HAPPY_AGENT_ID,
             label: deps.localLabel ?? "This Mac",
             ...(deps.localHappyCloud ? { happyCloud: true as const } : {}),
+            ...(deps.localWebOrigin === undefined ? {} : { webOrigin: deps.localWebOrigin }),
             bots: [],
             botsCreating: [],
             projects: [],
@@ -1795,6 +1805,7 @@ export function happyAgentDirectoryStoreCreate(
                 if (!item.remoteId) continue;
                 let remote = remotes.get(item.id);
                 if (!remote) {
+                    const cloudServerName = happyCloudServerNameOf(item.remoteId);
                     remote = {
                         entry: {
                             id: item.id,
@@ -1809,9 +1820,12 @@ export function happyAgentDirectoryStoreCreate(
                                 ? {}
                                 : { instanceId: item.instanceId }),
                             ...(item.url === undefined ? {} : { serverUrl: item.url }),
-                            ...(happyCloudServerNameOf(item.remoteId) === undefined
+                            ...(cloudServerName === undefined
                                 ? {}
-                                : { happyCloud: true as const }),
+                                : {
+                                      happyCloud: true as const,
+                                      webOrigin: happyCloudWebOrigin(cloudServerName),
+                                  }),
                             label: item.name,
                             bots: [],
                             botsCreating: [],
@@ -1893,7 +1907,17 @@ export function happyAgentDirectoryStoreCreate(
                 sessionsUnsubscribe = deps.serverSessions?.subscribe(sessionsReconcile);
                 browserOpenUnsubscribe = bridge.browserOpenSubscribe((url) => {
                     if (deps.appLinkTake?.(url)) return;
-                    if (deps.happyLinkReceive && happyShareLinkParse(url) !== undefined) {
+                    // A share link, or a web link to a Happy Cloud server
+                    // this window holds, opens there rather than as a page.
+                    const web = happyCloudWebLinkParse(url);
+                    if (
+                        deps.happyLinkReceive &&
+                        (happyShareLinkParse(url) !== undefined ||
+                            (web !== undefined &&
+                                snapshot.happyAgents.some(
+                                    (entry) => entry.webOrigin === web.webOrigin,
+                                )))
+                    ) {
                         deps.happyLinkReceive(url);
                         return;
                     }

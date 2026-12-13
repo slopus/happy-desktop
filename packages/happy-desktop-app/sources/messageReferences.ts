@@ -350,6 +350,8 @@ function entityOf(
 export function messageReferencesCreate(input: {
     /** The instance references resolve against; a link naming another resolves to nothing. */
     readonly instanceId?: string | undefined;
+    /** The Happy Cloud server's web origin, whose web links resolve here like its `happy://` links. */
+    readonly webOrigin?: string | undefined;
     readonly titles: HappyAgentArtifactTitlesSnapshot;
     readonly titlesStore: HappyAgentArtifactTitlesStore;
     readonly entities: MessageReferenceEntities;
@@ -382,6 +384,7 @@ export function messageReferencesCreate(input: {
     const agentTitles = input.agentTitles?.get();
     return {
         ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
+        ...(input.webOrigin === undefined ? {} : { webOrigin: input.webOrigin }),
         ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
         ...(input.onSpaceOpen ? { spaceOpen: input.onSpaceOpen } : {}),
         ...(input.onArtifactOpen === undefined
