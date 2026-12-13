@@ -5,6 +5,7 @@ import { spaceCatalog, spaceTime, team } from "./spaceFixtures";
 export const componentNumber = "P-067";
 const noop = () => undefined;
 const actions = {
+    onLibraryOpen: noop,
     onQueryChange: noop,
     onFilterChange: noop,
     onLoadMore: noop,

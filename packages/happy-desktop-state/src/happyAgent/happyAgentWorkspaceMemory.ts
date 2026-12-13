@@ -1,3 +1,4 @@
+import { happyAgentSpaceIdValid, type HappyAgentSpaceLink } from "../spaces/spaceLink.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentFileTabKind } from "./happyAgentWorkspaceStore.js";
 import type {
@@ -96,7 +97,7 @@ export interface HappyAgentPanelMemory {
     /** Pages the group's browser visited, most recent first. */
     readonly recent?: readonly HappyAgentBrowserRecent[];
     /** What the panel's artifact tab was showing, when it was open. */
-    readonly artifactView?: HappyAgentPanelArtifactMemory;
+    readonly artifactView?: HappyAgentPanelArtifactMemory | HappyAgentSpaceLink;
     /** Artifacts the reader moved into the main content, as tabs of their own, in strip order. */
     readonly artifactTabs?: readonly HappyAgentPanelArtifactMemory[];
 }
@@ -370,7 +371,8 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
                 : {}),
         });
     }
-    const artifactView = panelArtifactParse(record.artifactView);
+    const artifactView =
+        panelSpaceParse(record.artifactView) ?? panelArtifactParse(record.artifactView);
     const artifactTabs = (Array.isArray(record.artifactTabs) ? record.artifactTabs : []).flatMap(
         (entry) => {
             const artifact = panelArtifactParse(entry);
@@ -405,6 +407,16 @@ function panelParse(value: unknown): HappyAgentPanelMemory | undefined {
         ...(artifactTabs.length === 0 ? {} : { artifactTabs }),
     };
     return panelMemoryEmpty(panel) ? undefined : panel;
+}
+
+function panelSpaceParse(value: unknown): HappyAgentSpaceLink | undefined {
+    if (!value || typeof value !== "object" || !("spaceId" in value) || !("preview" in value))
+        return undefined;
+    return typeof value.spaceId === "string" &&
+        happyAgentSpaceIdValid(value.spaceId) &&
+        typeof value.preview === "boolean"
+        ? { spaceId: value.spaceId, preview: value.preview }
+        : undefined;
 }
 
 function panelArtifactParse(value: unknown): HappyAgentPanelArtifactMemory | undefined {

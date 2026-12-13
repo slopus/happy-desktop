@@ -26,6 +26,7 @@ import { HappyAgentArtifactRow } from "./HappyAgentArtifactRow";
 type KnownType = Exclude<HappyAgentArtifactType, "unknown">;
 
 export interface HappyAgentArtifactsPageProps {
+    onSpacesOpen?: () => void;
     /** The catalog as its store holds it: the list, the filter, and how reading it is going. */
     catalog: HappyAgentArtifactCatalogSnapshot;
     labels: HappyAgentArtifactLabels;
@@ -124,6 +125,11 @@ export function HappyAgentArtifactsPage(props: HappyAgentArtifactsPageProps) {
                         : `${String(count)}${catalog.hasMore ? "+" : ""} ${count === 1 && !catalog.hasMore ? "artifact" : "artifacts"}`
                 }
                 title="Artifacts"
+                collection={
+                    props.onSpacesOpen
+                        ? { value: "library", onSwitch: props.onSpacesOpen }
+                        : undefined
+                }
                 {...(props.create
                     ? {
                           trailing: (

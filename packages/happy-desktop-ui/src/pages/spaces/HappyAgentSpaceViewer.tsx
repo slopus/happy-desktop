@@ -25,6 +25,8 @@ export interface HappyAgentSpaceViewerProps {
     readonly team: HappyAgentTeamRoster;
     readonly online: boolean;
     readonly children?: ReactNode;
+    /** The conversation panel already has a tab strip. */
+    readonly onFullPageOpen?: () => void;
     readonly onOpen: (id: string, preview: boolean) => void;
     readonly onCatalogOpen: () => void;
     readonly onMembershipChange: (joined: boolean) => void;
@@ -49,6 +51,8 @@ function Actions(props: HappyAgentSpaceViewerProps) {
     const alternate = preview
         ? space.publishedVersion !== null
         : space.draftVersion !== null && space.sharing !== undefined;
+    if (props.onFullPageOpen)
+        menu.push({ kind: "item", id: "full", icon: "width-expand", label: "Open in Artifacts" });
     if (alternate)
         menu.push({
             kind: "item",
@@ -165,6 +169,9 @@ function Actions(props: HappyAgentSpaceViewerProps) {
                     items={menu}
                     onSelect={(id) => {
                         switch (id) {
+                            case "full":
+                                props.onFullPageOpen?.();
+                                break;
                             case "switch":
                                 props.onOpen(space.id, !preview);
                                 break;
@@ -425,6 +432,7 @@ export function HappyAgentSpaceViewer(props: HappyAgentSpaceViewerProps) {
         <div className="happy-agent-artifact-viewer" data-happy-desktop-ui="space-viewer">
             <ArtifactHeader
                 className="happy-agent-artifact-viewer__header"
+                compact={!!props.onFullPageOpen}
                 mark={<IconTile icon="space" tone="indigo" size="small" />}
                 title={page?.title ?? space?.title ?? "Space"}
                 subtitle={page ? `${preview ? "Draft preview · " : ""}v${page.number}` : undefined}

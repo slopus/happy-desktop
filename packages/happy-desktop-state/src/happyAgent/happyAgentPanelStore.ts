@@ -1,3 +1,4 @@
+import type { HappyAgentSpaceLink } from "../spaces/spaceLink.js";
 import type {
     HappyAgentTerminalHandle,
     HappyAgentTerminalStore,
@@ -207,7 +208,7 @@ export interface HappyAgentPanelSnapshot {
      * The artifact a conversation link opened in the transient artifact tab,
      * and the version it named when it named one. Absent, the tab is closed.
      */
-    readonly artifactView?: HappyAgentPanelArtifactView;
+    readonly artifactView?: HappyAgentPanelArtifactView | HappyAgentSpaceLink;
     /**
      * Why a new terminal cannot be opened here, or absent when one can. A shell
      * runs in the checkout, so a checkout that is not there cannot host one; the
@@ -325,6 +326,8 @@ export interface HappyAgentPanelStore {
      * replaceable tab: the next artifact link opened lands in it.
      */
     artifactViewOpen(artifactId: HappyAgentArtifactId, version?: number): void;
+    /** A Space occupies the same replaceable tab as another artifact. */
+    spaceViewOpen(spaceId: string, preview: boolean): void;
     /** Closes the artifact tab and returns to Files. */
     artifactViewClose(): void;
     /**
@@ -434,7 +437,9 @@ export interface HappyAgentPanelStore {
      * What one group's artifact tab shows, whether or not that group is the
      * one addressed; absent while its artifact tab is closed.
      */
-    artifactViewOf(group: HappyAgentGroupId): HappyAgentPanelArtifactView | undefined;
+    artifactViewOf(
+        group: HappyAgentGroupId,
+    ): HappyAgentPanelArtifactView | HappyAgentSpaceLink | undefined;
     /**
      * Moves one tab to the other strip. Nothing behind it is touched — the shell
      * keeps running, the page keeps its address — because the tab is not being
@@ -555,7 +560,7 @@ interface Tab {
  */
 interface PanelGroupViews {
     readonly activeViewId: HappyAgentPanelSnapshot["activeViewId"];
-    readonly artifactView?: HappyAgentPanelArtifactView;
+    readonly artifactView?: HappyAgentPanelArtifactView | HappyAgentSpaceLink;
     readonly activityViewShown: boolean;
     readonly devicesViewShown: boolean;
     readonly filesViewShown: boolean;
@@ -713,7 +718,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
     let changeConversationId: HappyAgentSessionId | undefined;
     let fileViewShown = false;
     let filesViewShown = true;
-    let artifactView: HappyAgentPanelArtifactView | undefined;
+    let artifactView: HappyAgentPanelArtifactView | HappyAgentSpaceLink | undefined;
     /** A group whose Files tab is shown when it is next addressed. */
     let filesArrivalGroupId: HappyAgentGroupId | undefined;
     let nextTabNumber = 1;
@@ -1452,8 +1457,27 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         },
         artifactViewOpen(artifactId, version) {
             if (disposed) return;
-            if (artifactView?.artifactId !== artifactId || artifactView.version !== version)
+            if (
+                !artifactView ||
+                "spaceId" in artifactView ||
+                artifactView.artifactId !== artifactId ||
+                artifactView.version !== version
+            )
                 artifactView = version === undefined ? { artifactId } : { artifactId, version };
+            activeViewId = "artifact";
+            localShow();
+            remember();
+            recompute();
+        },
+        spaceViewOpen(spaceId, preview) {
+            if (disposed) return;
+            if (
+                !artifactView ||
+                !("spaceId" in artifactView) ||
+                artifactView.spaceId !== spaceId ||
+                artifactView.preview !== preview
+            )
+                artifactView = { spaceId, preview };
             activeViewId = "artifact";
             localShow();
             remember();
@@ -1485,7 +1509,8 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             return id;
         },
         artifactViewDetach(version) {
-            if (disposed || !groupId || artifactView === undefined) return undefined;
+            if (disposed || !groupId || artifactView === undefined || "spaceId" in artifactView)
+                return undefined;
             const id = `tab_${nextTabNumber}` as HappyAgentPanelTabId;
             nextTabNumber += 1;
             tabs.push({
@@ -1524,7 +1549,12 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
         artifactVersionUpdate(viewId, version) {
             if (disposed) return;
             if (viewId === "artifact") {
-                if (artifactView === undefined || artifactView.version === version) return;
+                if (
+                    artifactView === undefined ||
+                    "spaceId" in artifactView ||
+                    artifactView.version === version
+                )
+                    return;
                 artifactView =
                     version === undefined
                         ? { artifactId: artifactView.artifactId }

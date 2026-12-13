@@ -563,7 +563,12 @@ import {
     type HappyAgentPreviewMedia,
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
-import { HappyAgentSpacesSurface } from "./views/HappyAgentSpacesSurface";
+import {
+    HappyAgentSpacesSurface,
+    openedSpaceRows,
+    spaceRowId,
+    type SpacesProps,
+} from "./views/HappyAgentSpacesSurface";
 import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
 import { useFeatureAvailable } from "./featureAvailable";
 import {
@@ -1445,7 +1450,8 @@ export interface AppHappyAgentViewProps {
     spacesOpen?: boolean;
     spaceId?: string;
     spacePreview?: boolean;
-    onSpacesOpen?(happyAgentId: string): void;
+    onSpacesOpen?(happyAgentId: string, replace?: boolean): void;
+    onSpaceLinkOpen?(happyAgentId: string, spaceId: string, preview: boolean): void;
     onSpaceOpen?(happyAgentId: string, spaceId: string, preview: boolean): void;
     /** The artifact the URL opens in the viewer, within those artifacts. */
     artifactId?: string;
@@ -3695,6 +3701,7 @@ function happyAgentTopSection(
     catalog: HappyAgentSurfaceCatalogSnapshot,
     feedUnread: number,
     pipelinesAvailable: boolean,
+    navigation: import("happy-desktop-state").SpaceNavigation,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -3711,7 +3718,7 @@ function happyAgentTopSection(
         items: [
             { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
             ARTIFACTS_SIDEBAR_ITEM,
-            ...(happyAgent?.session?.spaces?.() ? [SPACES_SIDEBAR_ITEM] : []),
+            ...openedSpaceRows(navigation),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
@@ -4091,7 +4098,6 @@ const ARTIFACTS_ITEM = "artifacts";
  * server runs pipelines.
  */
 const PIPELINES_ITEM = "pipelines";
-const SPACES_ITEM = "spaces";
 
 /**
  * The row that opens the reader's feed on the addressed Happy Agent: what
@@ -4232,15 +4238,6 @@ const ARTIFACTS_SIDEBAR_ITEM: SidebarItem = {
     id: ARTIFACTS_ITEM,
     kind: "project",
     label: "Artifacts",
-    reorderable: false,
-};
-
-const SPACES_SIDEBAR_ITEM: SidebarItem = {
-    icon: "space",
-    tint: "indigo",
-    id: SPACES_ITEM,
-    kind: "project",
-    label: "Spaces",
     reorderable: false,
 };
 
@@ -4509,10 +4506,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // them, wherever they do; the router leaves an open one.
     const pipelinesAvailable = useFeatureAvailable(active, "pipelines");
     const spaces = active?.session?.spaces?.();
+    const navigation = useSyncExternalStore(
+        spaces?.subscribe ?? spaceSubscribeNone,
+        spaces?.get ?? spaceNavigationNone,
+        spaces?.get ?? spaceNavigationNone,
+    );
+    const spaceSurface: SpacesProps | undefined =
+        spaces && active?.session && props.onSpaceOpen
+            ? {
+                  spaces,
+                  time: artifactTime,
+                  preview: false,
+                  team: active.session.team?.() ?? { members: [] },
+                  online: active.status === "connected",
+                  onSpaceOpen: (id, preview) => props.onSpaceOpen?.(active.id, id, preview),
+                  onCatalogOpen: () => props.onSpacesOpen?.(active.id),
+                  onLibraryOpen: () => props.onArtifactsOpen?.(),
+                  onAsk: (request) => active.session?.workspace.chiefOfStaffDraftAppend(request),
+              }
+            : undefined;
     const spaceOpen =
-        spaces && active && props.onSpaceOpen
+        spaceSurface && active
             ? (spaceId: string, preview: boolean) =>
-                  props.onSpaceOpen?.(active.id, spaceId, preview)
+                  (props.onSpaceLinkOpen ?? props.onSpaceOpen)?.(active.id, spaceId, preview)
             : undefined;
     // Whether the addressed Happy Agent keeps artifacts at all. The catalog is
     // read whether or not it is on screen, because the panel beside every chat
@@ -5004,7 +5020,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     : experimental.inbox && props.inboxOpen
                       ? INBOX_ITEM
                       : props.spacesOpen && spaces
-                        ? SPACES_ITEM
+                        ? props.spaceId
+                            ? spaceRowId(props.spaceId)
+                            : ARTIFACTS_ITEM
                         : props.artifactsOpen
                           ? ARTIFACTS_ITEM
                           : props.pipelinesOpen && pipelinesAvailable
@@ -5331,8 +5349,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     props.onInboxOpen?.();
                     return;
                 }
-                if (id === SPACES_ITEM && spaces && active) {
-                    props.onSpacesOpen?.(active.id);
+                const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
+                if (opened && spaceSurface) {
+                    spaceSurface.onSpaceOpen(opened.spaceId, opened.preview);
                     return;
                 }
                 if (id === ARTIFACTS_ITEM) {
@@ -5387,6 +5406,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
             }}
             onItemAction={(id) => {
+                const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
+                if (opened && spaces && active) {
+                    spaces.spaceClose(opened.spaceId);
+                    if (props.spaceId === opened.spaceId) props.onSpacesOpen?.(active.id, true);
+                    return;
+                }
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5568,6 +5593,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     surfaceCatalog,
                     feedUnread,
                     pipelinesAvailable,
+                    navigation,
                 ),
                 ...messagingSections(messaging),
                 ...sectionsVoiceFocused(
@@ -5863,22 +5889,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 </CreationTabbedPane>
             );
 
-        if (props.spacesOpen && spaces && active?.session && spaceOpen) {
-            const session = active.session;
+        if (props.spacesOpen && spaceSurface)
             return (
                 <HappyAgentSpacesSurface
-                    spaces={spaces}
+                    {...spaceSurface}
                     spaceId={props.spaceId}
                     preview={props.spacePreview === true}
-                    time={artifactTime}
-                    team={session.team?.() ?? { members: [] }}
-                    online={active.status === "connected"}
-                    onSpaceOpen={spaceOpen}
-                    onCatalogOpen={() => props.onSpacesOpen?.(active.id)}
-                    onAsk={(request) => session.workspace.chiefOfStaffDraftAppend(request)}
                 />
             );
-        }
 
         // The artifacts belong to the addressed machine, like its inbox. A
         // machine that keeps none says so here rather than showing an empty
@@ -6382,7 +6400,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             <MessageSettingsLinksContext.Provider value={settingsLinks}>
                                 <AccountsManageContext value={accountsManage}>
                                     <LinkCopyContext.Provider value={linkCopy}>
-                                        <SpaceOpenContext value={spaceOpen}>
+                                        <SpaceOpenContext
+                                            value={
+                                                spaceSurface && spaceOpen
+                                                    ? {
+                                                          surface: spaceSurface,
+                                                          navigation,
+                                                          openInChat: spaceOpen,
+                                                      }
+                                                    : undefined
+                                            }
+                                        >
                                             <WindowSearchContext value={windowSearch}>
                                                 {/* Window chrome has one lifetime. Happy Agent workspaces keep their own
                 keyed lifetimes inside its content region, so changing machines
@@ -7556,6 +7584,7 @@ function HappyAgentArtifactCatalogSurface(props: {
     places: HappyAgentArtifactPlaces;
     onArtifactOpen(artifactId: string): void;
 }) {
+    const spaceUi = use(SpaceOpenContext);
     const store = props.artifacts.catalog();
     const catalog = useSyncExternalStore(store.subscribe, store.get, store.get);
     const creationStore = props.artifacts.creation();
@@ -7578,6 +7607,7 @@ function HappyAgentArtifactCatalogSurface(props: {
     return (
         <>
             <HappyAgentArtifactsPage
+                onSpacesOpen={spaceUi?.surface.onCatalogOpen}
                 catalog={catalog}
                 create={{
                     types: HAPPY_AGENT_COLLABORATIVE_ARTIFACT_TYPES,
@@ -7638,7 +7668,7 @@ function HappyAgentArtifactViewerSurface(props: {
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
     // Only links to artifacts open from here; every other reference is named.
     const entities = messageReferencesCreate({
-        onSpaceOpen: use(SpaceOpenContext),
+        onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         titles,
         titlesStore,
@@ -8251,10 +8281,22 @@ interface GenUiMachineHost {
 }
 const GenUiMachineContext = createContext<GenUiMachineHost>({});
 
+const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
+    opened: [],
+    titles: new Map(),
+};
+const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
+const spaceSubscribeNone = () => () => undefined;
+const SpaceOpenContext = createContext<
+    | {
+          readonly surface: SpacesProps;
+          readonly navigation: import("happy-desktop-state").SpaceNavigation;
+          readonly openInChat: (spaceId: string, preview: boolean) => void;
+      }
+    | undefined
+>(undefined);
+
 /** Searches the window's work for words typed into a new tab, as ⌘K does. */
-const SpaceOpenContext = createContext<((spaceId: string, preview: boolean) => void) | undefined>(
-    undefined,
-);
 const WindowSearchContext = createContext<((query: string) => void) | undefined>(undefined);
 
 /**
@@ -8505,6 +8547,7 @@ function HappyMessagingSidePane(props: {
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
+    const spaceUi = use(SpaceOpenContext);
     const activityShown = side.open && side.activeId === "activity";
     const unread = props.items.flatMap((item) =>
         item.kind === "artifact" && !titles.has(item.artifactId) ? [item.artifactId] : [],
@@ -8534,26 +8577,33 @@ function HappyMessagingSidePane(props: {
             (tab): TabItem =>
                 tab.kind === "page"
                     ? { closable: true, icon: "globe", id: tab.id, label: tab.label }
-                    : tab.kind === "artifact"
+                    : tab.kind === "space"
                       ? {
                             closable: true,
-                            icon: "package",
+                            icon: "space",
                             id: tab.id,
-                            label: artifactTabLabelOf(titles, titlesStore, tab.artifactId),
+                            label: spaceUi?.navigation.titles.get(tab.spaceId) ?? "Space",
                         }
-                      : tab.kind === "person"
+                      : tab.kind === "artifact"
                         ? {
                               closable: true,
-                              icon: "users",
+                              icon: "package",
                               id: tab.id,
-                              label: props.people.get(tab.userId)?.name ?? "Profile",
+                              label: artifactTabLabelOf(titles, titlesStore, tab.artifactId),
                           }
-                        : {
-                              closable: true,
-                              icon: tab.file.kind === "photo" ? "image" : "play",
-                              id: tab.id,
-                              label: tab.file.name,
-                          },
+                        : tab.kind === "person"
+                          ? {
+                                closable: true,
+                                icon: "users",
+                                id: tab.id,
+                                label: props.people.get(tab.userId)?.name ?? "Profile",
+                            }
+                          : {
+                                closable: true,
+                                icon: tab.file.kind === "photo" ? "image" : "play",
+                                id: tab.id,
+                                label: tab.file.name,
+                            },
         ),
     ];
     const personTab = active?.kind === "person" ? active : undefined;
@@ -8632,6 +8682,20 @@ function HappyMessagingSidePane(props: {
                     placement="panel"
                     subagents={[]}
                     tasks={[]}
+                />
+            ) : active?.kind === "space" && spaceUi ? (
+                <HappyAgentSpacesSurface
+                    {...spaceUi.surface}
+                    spaceId={active.spaceId}
+                    preview={active.preview}
+                    onSpaceOpen={store.spaceOpen}
+                    onFullPageOpen={() =>
+                        spaceUi.surface.onSpaceOpen(active.spaceId, active.preview)
+                    }
+                    onCatalogOpen={() => {
+                        store.tabClose(active.id);
+                        spaceUi.surface.onCatalogOpen();
+                    }}
                 />
             ) : artifactTab && props.artifacts ? (
                 artifactReady ? (
@@ -10310,7 +10374,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // The `happy://` links a document names read and open the way a message's
     // do, from the same snapshots this surface already holds.
     const documentEntities = messageReferencesCreate({
-        onSpaceOpen: use(SpaceOpenContext),
+        onSpaceOpen: use(SpaceOpenContext)?.openInChat,
         instanceId: props.instanceId,
         titles: artifactTitles,
         titlesStore: artifactTitlesStore,
@@ -11771,7 +11835,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             onViewTransfer={(viewId) => {
                                 if (viewId === "artifact") {
                                     const view = panel.artifactView;
-                                    if (!view || !props.artifacts || !openGroup) return;
+                                    if (
+                                        !view ||
+                                        "spaceId" in view ||
+                                        !props.artifacts ||
+                                        !openGroup
+                                    )
+                                        return;
                                     props.workspace.artifactPlacementUpdate(
                                         viewId,
                                         "main",
@@ -14259,7 +14329,7 @@ function HappyAgentConversationSurface(props: {
               },
           })
         : undefined;
-    const spaceOpen = use(SpaceOpenContext);
+    const spaceOpen = use(SpaceOpenContext)?.openInChat;
     const references = messageReferencesCreate({
         onSpaceOpen: spaceOpen,
         instanceId: props.instanceId,
@@ -15992,7 +16062,15 @@ function HappyAgentPanelBody(
             ? { ...repository, openable: true }
             : repository,
     );
-    const artifactView = props.panel.artifactView;
+    const spaceUi = use(SpaceOpenContext);
+    const spaceView =
+        props.panel.artifactView && "spaceId" in props.panel.artifactView
+            ? props.panel.artifactView
+            : undefined;
+    const artifactView =
+        props.panel.artifactView && "artifactId" in props.panel.artifactView
+            ? props.panel.artifactView
+            : undefined;
     const artifactTabLabel =
         artifactView === undefined
             ? "Artifact"
@@ -16036,13 +16114,15 @@ function HappyAgentPanelBody(
                   } satisfies TabItem,
               ]
             : []),
-        ...(props.panel.artifactView && props.artifacts
+        ...((artifactView && props.artifacts) || (spaceUi && spaceView)
             ? [
                   {
                       closable: true,
-                      icon: "package" as const,
+                      icon: spaceView ? "space" : "package",
                       id: "artifact",
-                      label: artifactTabLabel,
+                      label: spaceView
+                          ? (spaceUi?.navigation.titles.get(spaceView.spaceId) ?? "Space")
+                          : artifactTabLabel,
                       // Like the file viewer, it holds whatever the transcript
                       // last pointed at, so it is the replaceable tab it is.
                       preview: true,
@@ -16169,14 +16249,21 @@ function HappyAgentPanelBody(
                             props.store.changeViewOpen(props.panel.changeViewPath);
                         else if (tabId === HAPPY_AGENT_PANEL_FILE_VIEW_ID)
                             props.store.fileViewOpen();
-                        else if (tabId === "artifact" && props.panel.artifactView)
+                        else if (tabId === "artifact" && spaceView)
+                            props.store.spaceViewOpen(spaceView.spaceId, spaceView.preview);
+                        else if (tabId === "artifact" && artifactView)
                             props.store.artifactViewOpen(
-                                props.panel.artifactView.artifactId,
-                                props.panel.artifactView.version,
+                                artifactView.artifactId,
+                                artifactView.version,
                             );
                         else props.store.tabSelect(tabId as HappyAgentPanelTabId);
                     }}
-                    onTransfer={props.onViewTransfer}
+                    onTransfer={(id) => {
+                        if (id === "artifact" && spaceView && spaceUi) {
+                            spaceUi.surface.onSpaceOpen(spaceView.spaceId, spaceView.preview);
+                            props.store.artifactViewClose();
+                        } else props.onViewTransfer(id);
+                    }}
                     tabMenuItems={(tab) =>
                         shared && sharedHas(tab.id)
                             ? shared.menuItems(tab.id)
@@ -16230,11 +16317,11 @@ function HappyAgentPanelBody(
                     ) : null}
                     <HappyAgentPanelToolViews
                         activeId={activeViewId}
-                        {...(props.artifacts && props.panel.artifactView && props.groupId
+                        {...(props.artifacts && artifactView && props.groupId
                             ? {
                                   artifact: {
                                       groupId: props.groupId,
-                                      view: props.panel.artifactView,
+                                      view: artifactView,
                                       artifacts: props.artifacts.artifacts,
                                       content: (
                                           <HappyAgentArtifactPanelViewerSurface
@@ -16277,7 +16364,7 @@ function HappyAgentPanelBody(
                                                       version,
                                                   )
                                               }
-                                              view={props.panel.artifactView}
+                                              view={artifactView}
                                               viewerId={panelArtifactViewId(props.groupId)}
                                           />
                                       ),
@@ -16371,7 +16458,23 @@ function HappyAgentPanelBody(
                             />
                         )
                     ) : activeViewId === "artifact" ? (
-                        props.artifacts && props.panel.artifactView ? null : (
+                        spaceUi && spaceView ? (
+                            <HappyAgentSpacesSurface
+                                {...spaceUi.surface}
+                                {...spaceView}
+                                onSpaceOpen={props.store.spaceViewOpen}
+                                onFullPageOpen={() =>
+                                    spaceUi.surface.onSpaceOpen(
+                                        spaceView.spaceId,
+                                        spaceView.preview,
+                                    )
+                                }
+                                onCatalogOpen={() => {
+                                    props.store.artifactViewClose();
+                                    spaceUi.surface.onCatalogOpen();
+                                }}
+                            />
+                        ) : props.artifacts && artifactView ? null : (
                             <EmptyState
                                 description="The artifact this conversation pointed at is no longer open."
                                 icon="package"
@@ -16575,7 +16678,7 @@ function HappyAgentPanelChatSurface(props: {
     readonly previewContext: ConversationPreviewContext;
 }) {
     const chat = props.chat ?? happyAgentPanelChatNone;
-    const spaceOpen = use(SpaceOpenContext);
+    const spaceOpen = use(SpaceOpenContext)?.openInChat;
     const snapshot = useSyncExternalStore(chat.subscribe, chat.get, chat.get);
     const chatSnapshot = snapshot.type === "ready" ? snapshot.chat : undefined;
     const previewBindings = useConversationPreviews({
