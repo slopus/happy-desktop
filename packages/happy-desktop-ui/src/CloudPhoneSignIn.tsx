@@ -112,7 +112,6 @@ function code(props: CloudPhoneSignInProps): ReactNode {
                         data={state.link}
                         data-testid="cloud-phone-sign-in-qr"
                         label="Sign-in code for your phone"
-                        mark="link"
                         size={CODE_SIZE}
                     />
                     <Box className="happy-mobile-pairing__code-footer">
