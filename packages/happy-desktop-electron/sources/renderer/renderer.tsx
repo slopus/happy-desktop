@@ -3,6 +3,8 @@
 import {
     CLOUD_WEB_PICKER_URL,
     cloudWeb,
+    cloudWebLinkRead,
+    cloudWebLinkRestore,
     cloudWebLinkTake,
     cloudWebPaymentsReturn,
     cloudWebSessionEndSubscribe,
@@ -75,7 +77,9 @@ import {
     happyAgentAttentionStoreOwnedCreate,
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
+    happyCloudWebAppLinkFormat,
     happyCloudWebLinkFormat,
+    happyCloudWebLinkNoun,
     happyCloudWebOrigin,
     type HappyCloudWebLinkTarget,
     parseHappyUrl,
@@ -119,6 +123,7 @@ import {
     SetupHandoff,
     SetupPage,
     ThemeScope,
+    CloudWebServerPage,
     CloudWebSignInScreen,
     CloudPhoneSignInScreen,
     OnboardingHelp,
@@ -188,6 +193,7 @@ import {
     happyAgentDirectoryLinkTarget,
 } from "./happyAgentDirectoryLinkTarget";
 import {
+    cloudWebDevice,
     cloudWebOpenInAppHref,
     cloudWebOpenInAppStoreCreate,
     type CloudWebOpenInAppStore,
@@ -1821,8 +1827,13 @@ const cloudWebSession = cloudWeb
  * is live, with an offer to open it in the installed app instead.
  */
 const cloudWebLinkOpened = cloudWebSession
-    ? cloudWebLinkTake(cloudWebSession.serverName)
+    ? cloudWebLinkRead(cloudWebSession.serverName)
     : undefined;
+/** The device the cloud web app runs on; a phone has no web app, only its link page. */
+const cloudWebDeviceIs = cloudWebDevice(navigator);
+/** A phone opened a link: the page that hands it to the app is all there is. */
+const cloudWebLinkPageOnly = cloudWebLinkOpened !== undefined && cloudWebDeviceIs !== "computer";
+if (cloudWebLinkOpened && !cloudWebLinkPageOnly) cloudWebLinkTake(cloudWebLinkOpened);
 const bridge =
     window.happyDesktop ??
     (cloudWeb ? cloudWebBridgeCreate() : browserLocal ? browserDevBridgeCreate() : undefined);
@@ -1842,13 +1853,22 @@ const root = createRoot(rootElement);
 if (cloudWeb) {
     cloudWebPaymentsReturn();
     const signIn = cloudWebSignInStoreCreate();
-    cloudWebSessionEndSubscribe(() =>
+    // Signed out with a link the page was opened at, the link's own page
+    // stands in for the sign-in, at the link's address; a session that ends
+    // mid-work asks to sign in again, saying what was waiting.
+    cloudWebSessionEndSubscribe((when) => {
+        const linkPage = cloudWebLinkOpened !== undefined && when === "start";
+        if (linkPage) cloudWebLinkRestore();
         root.render(
             <DesktopAppearance appearance={appearanceStoreCreate()}>
-                <CloudWebSignedOut store={signIn} />
+                {linkPage && cloudWebLinkOpened ? (
+                    <CloudWebLinkPage target={cloudWebLinkOpened} />
+                ) : (
+                    <CloudWebSignedOut store={signIn} />
+                )}
             </DesktopAppearance>,
-        ),
-    );
+        );
+    });
 }
 // A todo list is laid over a picture; fetching and decoding both of them now
 // means opening a list paints its background with it instead of a frame later.
@@ -2146,7 +2166,7 @@ function CloudWebOpenInApp(props: {
     const instanceId = directory.happyAgents.find(
         (entry) => entry.webOrigin === props.target.webOrigin,
     )?.instanceId;
-    const href = cloudWebOpenInAppHref(props.target, instanceId, navigator.userAgent);
+    const href = cloudWebOpenInAppHref(props.target, instanceId, cloudWebDeviceIs);
     if (href === undefined) return null;
     return (
         <OpenInAppPill
@@ -2237,7 +2257,13 @@ const mediaPreviewBridge =
     new URLSearchParams(location.search).get(mediaPreviewView.key) === mediaPreviewView.value
         ? window.happyMediaPreview
         : undefined;
-if (mediaPreviewBridge) {
+if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
+    root.render(
+        <DesktopAppearance appearance={appearanceStoreCreate()}>
+            <CloudWebLinkPage target={cloudWebLinkOpened} />
+        </DesktopAppearance>,
+    );
+} else if (mediaPreviewBridge) {
     const previewBridge = mediaPreviewBridge;
     desktopMediaPreviewEscapeBind(previewBridge);
     root.render(
@@ -3427,11 +3453,38 @@ if (mediaPreviewBridge) {
     });
 }
 
+/**
+ * What a link to something on this server shows a browser that cannot open it
+ * here, signed out or on a phone: what was shared, by its kind, and the way
+ * to it in the app, or to sign in on a computer.
+ */
+function CloudWebLinkPage(props: { readonly target: HappyCloudWebLinkTarget }) {
+    return (
+        <CloudWebServerPage
+            appearance="system"
+            copy={
+                cloudWebDeviceIs === "computer"
+                    ? "Open it in the Happy app, or sign in to see it here."
+                    : "Open it in the Happy app."
+            }
+            device={cloudWebDeviceIs}
+            onSignIn={cloudWebSignIn}
+            openHref={happyCloudWebAppLinkFormat(props.target)}
+            server={props.target.serverName}
+            title={`Someone shared ${happyCloudWebLinkNoun(props.target)} with you`}
+        />
+    );
+}
+
 /** The cloud web app's page while it has no sign-in. */
 function CloudWebSignedOut(props: { readonly store: CloudWebSignInStore }) {
     const { test } = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
     return (
         <CloudWebSignInScreen
+            appearance="system"
+            device={cloudWebDeviceIs}
+            server={cloudWebSession?.serverName ?? window.location.hostname}
+            {...(cloudWebLinkOpened ? { waiting: happyCloudWebLinkNoun(cloudWebLinkOpened) } : {})}
             onScreenPress={props.store.screenPress}
             onSignIn={cloudWebSignIn}
             onTestLoginChange={props.store.testLoginUpdate}

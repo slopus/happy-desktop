@@ -56,7 +56,7 @@ export function cloudWebBridgeCreate(): HappyDesktopBridge {
         desktopConfigUpdate: async (_previous, next) => configWrite(next),
         runtimeGet: async () => {
             if (!(await cloudWebSessionRead())) {
-                cloudWebSessionEnd();
+                cloudWebSessionEnd("start");
                 // The page shows only Sign in now; nothing here is ever ready.
                 return new Promise<never>(() => undefined);
             }

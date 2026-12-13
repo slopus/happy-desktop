@@ -486,7 +486,10 @@ export function CloudConnectScreenPage() {
                     >
                         {frame(
                             <CloudWebSignInScreen
+                                appearance="system"
+                                device="computer"
                                 onScreenPress={noop}
+                                server="acme"
                                 onSignIn={noop}
                                 onTestLoginChange={noop}
                                 onTestPasswordChange={noop}

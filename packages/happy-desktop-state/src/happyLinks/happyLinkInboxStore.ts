@@ -143,7 +143,9 @@ export function happyLinkInboxStoreCreate(deps: HappyLinkInboxStoreDeps): HappyL
             if (oldest) remove(oldest);
             const entry: Pending = {
                 resolve,
-                ...(link.kind === "cloudWeb" ? { webUrl: url } : {}),
+                ...(link.kind === "cloudWeb"
+                    ? { webUrl: `${link.webOrigin}/${link.url.slice("happy://".length)}` }
+                    : {}),
                 url: link.url,
                 timer: setTimeout(() => expire(entry), waitMs),
             };

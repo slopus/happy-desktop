@@ -31,17 +31,32 @@ const PASSWORD_PATH = "/auth/password";
 let linkOpened: (HappyCloudWebLinkTarget & { readonly path: string }) | undefined;
 
 /**
- * Takes the link this page was opened at, when its path is a Happy link on
- * the server `serverName`, and leaves the address at the app's root, where
- * the window's router starts. Nothing for any other address, which stays.
+ * The link this page was opened at, when its path is a Happy link on the
+ * server `serverName`; nothing for any other address. The address is left
+ * as it is.
  */
-export function cloudWebLinkTake(serverName: string): HappyCloudWebLinkTarget | undefined {
+export function cloudWebLinkRead(serverName: string): HappyCloudWebLinkTarget | undefined {
     const path = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    const target = happyCloudWebPathParse(serverName, path);
-    if (target === undefined) return undefined;
-    linkOpened = { ...target, path };
+    return happyCloudWebPathParse(serverName, path);
+}
+
+/**
+ * Takes `target`, the link this page was opened at, off the address before
+ * the window's router reads it, leaving the app's root, where the router
+ * starts; the window opens it like any Happy link.
+ */
+export function cloudWebLinkTake(target: HappyCloudWebLinkTarget): void {
+    linkOpened = {
+        ...target,
+        path: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    };
     window.history.replaceState(window.history.state, "", "/");
-    return target;
+}
+
+/** Puts the link this page was opened at back on the address, for a page that shows it. */
+export function cloudWebLinkRestore(): void {
+    if (linkOpened === undefined) return;
+    window.history.replaceState(window.history.state, "", linkOpened.path);
 }
 
 /** Sends the page to sign in, coming back to where it is now, or to the link it was opened at. */
@@ -143,7 +158,10 @@ const refresh = cloudWebRefreshCreate({
 });
 
 let sessionEnded = false;
-const sessionEndListeners = new Set<() => void>();
+/** When a session ended: before the window started (no sign-in at all), or during work. */
+export type CloudWebSessionEnd = "start" | "work";
+
+const sessionEndListeners = new Set<(when: CloudWebSessionEnd) => void>();
 
 /** Whether this page's session ended; it then shows only the way to sign in. */
 export function cloudWebSessionEnded(): boolean {
@@ -151,7 +169,9 @@ export function cloudWebSessionEnded(): boolean {
 }
 
 /** Calls `listener` once when this page's session ends. */
-export function cloudWebSessionEndSubscribe(listener: () => void): () => void {
+export function cloudWebSessionEndSubscribe(
+    listener: (when: CloudWebSessionEnd) => void,
+): () => void {
     sessionEndListeners.add(listener);
     return () => sessionEndListeners.delete(listener);
 }
@@ -160,11 +180,11 @@ export function cloudWebSessionEndSubscribe(listener: () => void): () => void {
  * Ends this page's session: everything the origin stored for this server is
  * erased, and the page shows nothing but a Sign in button.
  */
-export function cloudWebSessionEnd(): void {
+export function cloudWebSessionEnd(when: CloudWebSessionEnd = "work"): void {
     if (sessionEnded) return;
     sessionEnded = true;
     void cloudWebStorageErase();
-    for (const listener of sessionEndListeners) listener();
+    for (const listener of sessionEndListeners) listener(when);
 }
 
 function sameOriginApi(input: RequestInfo | URL): boolean {

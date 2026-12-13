@@ -1,4 +1,5 @@
 import { formatHappyUrl, parseHappyUrl, type HappyLink } from "@slopus/happy-agent-client";
+import { happyAgentSpaceLinkParse } from "../spaces/spaceLink.js";
 import { markdownOutsideCodeMap } from "./markdownOutsideCode.js";
 
 /*
@@ -40,7 +41,8 @@ export interface HappyCloudWebLinkTarget {
     readonly webOrigin: string;
     /** The internal link it carries, `happy://…`, as the server's views open it. */
     readonly url: string;
-    readonly link: HappyLink;
+    /** What the link names; absent for a Space, which the link grammar does not read yet. */
+    readonly link?: HappyLink;
 }
 
 /** Whether a server name is one Happy Cloud could have issued. */
@@ -103,6 +105,10 @@ export function happyCloudWebPathParse(
     if (!SERVER_NAME.test(serverName) || !path.startsWith("/") || path.length > LENGTH_MAX)
         return undefined;
     const candidate = `${HAPPY_PREFIX}${path.slice(1)}`;
+    const webOrigin = happyCloudWebOrigin(serverName);
+    // A Space's link is read by its own strict parser, which takes only its canonical forms.
+    if (happyAgentSpaceLinkParse(candidate) !== undefined)
+        return { serverName, webOrigin, url: candidate };
     const link = parseHappyUrl(candidate);
     if (link === undefined || link.instanceId !== undefined) return undefined;
     try {
@@ -110,7 +116,66 @@ export function happyCloudWebPathParse(
     } catch {
         return undefined;
     }
-    return { serverName, webOrigin: happyCloudWebOrigin(serverName), url: candidate, link };
+    return { serverName, webOrigin, url: candidate, link };
+}
+
+/** Where the apps' own form of a server's web link lives, scheme and host and path, in lower case. */
+const APP_PREFIX = "happy://cloud/servers/";
+
+/**
+ * The apps' own form of a Happy Cloud server's web link, which a page can
+ * hand to an installed app where an https link would only reload the page:
+ *
+ *     https://<name>.happybases.com/<rest>  ⇄  happy://cloud/servers/<name>/<rest>
+ */
+export function happyCloudWebAppLinkFormat(target: HappyCloudWebLinkTarget): string {
+    return `${APP_PREFIX}${target.serverName}/${target.url.slice(HAPPY_PREFIX.length)}`;
+}
+
+/**
+ * What the apps' own form of a server's web link opens, read as strictly as
+ * the web link itself; undefined for anything else, `happy://cloud/servers/<name>`
+ * alone included (the server's own link).
+ */
+export function happyCloudWebAppLinkParse(url: string): HappyCloudWebLinkTarget | undefined {
+    if (url.length > LENGTH_MAX) return undefined;
+    const prefix = url
+        .slice(0, APP_PREFIX.length)
+        .replace(/[A-Z]/gu, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32));
+    if (prefix !== APP_PREFIX) return undefined;
+    const rest = url.slice(APP_PREFIX.length);
+    const slash = rest.indexOf("/");
+    if (slash <= 0) return undefined;
+    return happyCloudWebPathParse(rest.slice(0, slash), rest.slice(slash));
+}
+
+/** What each kind of thing is called to a person, with its article. */
+const NOUNS = {
+    agent: "an agent",
+    artifact: "an artifact",
+    workspace: "a workspace",
+    project: "a project",
+    service: "a service",
+    surface: "a Surface",
+    user: "a profile",
+} as const;
+
+/**
+ * What a server's web link names, as a person would say it, with its article:
+ * "an artifact", "a file". Read from the link alone, so it says the kind and
+ * never the thing's name.
+ */
+export function happyCloudWebLinkNoun(target: HappyCloudWebLinkTarget): string {
+    const link = target.link;
+    if (link === undefined) return "a Space";
+    switch (link.type) {
+        case "reference":
+            return NOUNS[link.reference.kind];
+        case "file":
+            return "a file";
+        case "settings":
+            return "a settings page";
+    }
 }
 
 // A web link as Markdown can hold it: never whitespace, brackets, parentheses, or quotes.

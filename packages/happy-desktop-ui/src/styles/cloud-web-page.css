@@ -1,0 +1,209 @@
+/*
+ * C-400 CloudWebServerPage — a Happy Cloud server's web address for a browser
+ * that cannot show its work, in link.happy.page's look: the onboarding sky,
+ * IBM Plex Sans, the server's letter and name, and one frosted card.
+ */
+
+/* IBM Plex Sans, as happy.engineering and link.happy.page set their words.
+   SIL Open Font License 1.1, in assets/fonts/ibm-plex-sans/OFL.txt. */
+@font-face {
+    font-family: "happy IBM Plex Sans";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans/ibm-plex-sans-latin-ext-ae1d854f.woff2") format("woff2");
+    unicode-range:
+        U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+        U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113,
+        U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+    font-family: "happy IBM Plex Sans";
+    font-style: normal;
+    font-weight: 400 700;
+    font-display: swap;
+    src: url("../assets/fonts/ibm-plex-sans/ibm-plex-sans-latin-056e4e24.woff2") format("woff2");
+    unicode-range:
+        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+        U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+.happy-cloud-web-page {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100%;
+    overflow: auto;
+    color: var(--onboarding-foreground);
+    background-color: var(--onboarding-grain-back);
+    font-family:
+        "happy IBM Plex Sans",
+        ui-sans-serif,
+        -apple-system,
+        BlinkMacSystemFont,
+        "Segoe UI",
+        sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.happy-cloud-web-page__sky {
+    position: fixed;
+}
+
+.happy-cloud-web-page__stage {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: max(40px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+        max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+
+.happy-cloud-web-page .happy-cloud-web-page__server-art {
+    width: 72px;
+    height: 72px;
+    border-radius: 20px;
+    font-size: 32px;
+}
+
+/* The server's name, as link.happy.page sets "Happy". */
+.happy-cloud-web-page__server {
+    max-width: 100%;
+    margin: 16px 0 28px;
+    font-size: clamp(2.5rem, 5.6vw, 4rem);
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+    text-align: center;
+}
+
+.happy-cloud-web-page__card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    max-width: 420px;
+    padding: 32px 28px 28px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: 28px;
+    background-color: var(--onboarding-panel);
+    box-shadow: 0 30px 80px -30px var(--onboarding-panel-shadow);
+    text-align: center;
+    backdrop-filter: blur(28px) saturate(1.4);
+}
+
+.happy-cloud-web-page__title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 650;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.happy-cloud-web-page__copy {
+    margin: 10px 0 0;
+    color: var(--onboarding-muted);
+    font-size: 16px;
+    text-wrap: pretty;
+}
+
+.happy-cloud-web-page__actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.happy-cloud-web-page__button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 50px;
+    margin: 0;
+    padding: 0 24px;
+    border: none;
+    border-radius: var(--happy-radius-pill);
+    background-color: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+    font: inherit;
+    font-weight: 650;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.happy-cloud-web-page__button[data-variant="quiet"] {
+    background-color: transparent;
+    color: var(--onboarding-foreground);
+    box-shadow: inset 0 0 0 1px var(--onboarding-panel-edge);
+}
+
+.happy-cloud-web-page__button:hover {
+    opacity: 0.9;
+}
+
+.happy-cloud-web-page__button:focus-visible,
+.happy-cloud-web-page__badge:focus-visible,
+.happy-cloud-web-page__note a:focus-visible {
+    outline: 2px solid var(--onboarding-positive);
+    outline-offset: 3px;
+}
+
+.happy-cloud-web-page__store {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.happy-cloud-web-page__note {
+    margin: 14px 0 0;
+    color: var(--onboarding-muted);
+    font-size: 14px;
+    text-wrap: pretty;
+}
+
+.happy-cloud-web-page__store .happy-cloud-web-page__note {
+    margin: 0;
+}
+
+.happy-cloud-web-page__note a {
+    color: var(--onboarding-foreground);
+    font-weight: 600;
+}
+
+/* The official badge, framed as happy.engineering frames it. */
+.happy-cloud-web-page__badge {
+    display: block;
+    width: 200px;
+    height: 60px;
+    overflow: hidden;
+    border-radius: 12px;
+    background-color: var(--onboarding-badge-back);
+    box-shadow: 0 0 0 1px var(--onboarding-badge-edge);
+}
+
+.happy-cloud-web-page__badge img {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+/* A test sign-in, revealed under the buttons. */
+.happy-cloud-web-page__card .happy-cloud-web-sign-in__test {
+    width: 100%;
+    margin-top: 20px;
+}

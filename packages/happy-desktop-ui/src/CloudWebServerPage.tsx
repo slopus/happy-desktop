@@ -1,0 +1,155 @@
+import { useRef, useState, type ReactNode } from "react";
+import { Avatar } from "./Avatar";
+import { Box } from "./Box";
+import { OnboardingSky } from "./OnboardingSky";
+import type { ThemeMode } from "./ThemeScope";
+
+const appStoreBadgeUrl = new URL("./assets/stores/app-store.svg", import.meta.url).href;
+const googlePlayBadgeUrl = new URL("./assets/stores/google-play.svg", import.meta.url).href;
+
+/** Where a phone gets Happy: fixed addresses, which learn nothing from the link. */
+const STORES = {
+    ios: {
+        href: "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505",
+        badge: appStoreBadgeUrl,
+        label: "Download on the App Store",
+    },
+    android: {
+        href: "https://play.google.com/store/apps/details?id=com.ex3ndr.happy",
+        badge: googlePlayBadgeUrl,
+        label: "Get it on Google Play",
+    },
+} as const;
+
+/** Where a computer gets Happy. */
+const GET_HAPPY_HREF = "https://link.happy.engineering/download";
+
+/** How long to wait for the app to take focus before saying it may not be installed. */
+const OPEN_TIMEOUT_MS = 2500;
+
+export type CloudWebServerPageDevice = "ios" | "android" | "computer";
+
+export interface CloudWebServerPageProps {
+    readonly appearance: ThemeMode;
+    /** The Happy Cloud server, by its name: shown big, with its letter. */
+    readonly server: string;
+    /** The one sentence the page is: "Someone shared a task with you". */
+    readonly title: string;
+    /** What to do about it, in a line. */
+    readonly copy: string;
+    readonly device: CloudWebServerPageDevice;
+    /** The app's own link to what was shared: Open in Happy, the main button. */
+    readonly openHref?: string;
+    /** Signing in here: the main button without `openHref`, else the second, on computers only. */
+    readonly onSignIn?: () => void;
+    /** A press anywhere but a control. */
+    readonly onScreenPress?: () => void;
+    /** Anything under the buttons, such as a test sign-in. */
+    readonly children?: ReactNode;
+}
+
+/**
+ * C-400 CloudWebServerPage — a Happy Cloud server's web address, for a
+ * browser that cannot show its work: signed out, or a phone, which has no web
+ * app. link.happy.page's sky and typeface, the server's letter and name big,
+ * one sentence of what is here, one line of what to do, and the buttons:
+ * Open in Happy when a link was shared, Sign in on a computer, and the
+ * store's badge on a phone. It says nothing technical: no IDs, no paths.
+ */
+export function CloudWebServerPage(props: CloudWebServerPageProps) {
+    const [hint, setHint] = useState(false);
+    const waiting = useRef<number | undefined>(undefined);
+    const phone = props.device !== "computer";
+    const store = props.device === "computer" ? undefined : STORES[props.device];
+    // On a phone a shared link opens in the app, which has its own sign-in.
+    const signIn = phone && props.openHref !== undefined ? undefined : props.onSignIn;
+    const watchForApp = () => {
+        setHint(false);
+        if (waiting.current !== undefined) window.clearTimeout(waiting.current);
+        let left = false;
+        const leave = () => {
+            left = true;
+        };
+        window.addEventListener("blur", leave, { once: true });
+        document.addEventListener("visibilitychange", leave, { once: true });
+        waiting.current = window.setTimeout(() => {
+            waiting.current = undefined;
+            window.removeEventListener("blur", leave);
+            document.removeEventListener("visibilitychange", leave);
+            if (!left) setHint(true);
+        }, OPEN_TIMEOUT_MS);
+    };
+    return (
+        <Box
+            className="happy-cloud-web-page"
+            data-appearance={props.appearance}
+            data-backdrop="sky"
+            data-happy-desktop-ui="cloud-web-server-page"
+            onClick={(event) => {
+                if (!(event.target as Element).closest("a, button, input")) props.onScreenPress?.();
+            }}
+        >
+            <OnboardingSky appearance={props.appearance} className="happy-cloud-web-page__sky" />
+            <main className="happy-cloud-web-page__stage">
+                <Avatar
+                    className="happy-cloud-web-page__server-art"
+                    initials={props.server.slice(0, 1).toUpperCase()}
+                    size="lg"
+                    type="agent"
+                />
+                <p className="happy-cloud-web-page__server">{props.server}</p>
+                <section
+                    className="happy-cloud-web-page__card"
+                    data-happy-desktop-ui="cloud-web-server-card"
+                >
+                    <h1 className="happy-cloud-web-page__title">{props.title}</h1>
+                    <p className="happy-cloud-web-page__copy">{props.copy}</p>
+                    <div className="happy-cloud-web-page__actions">
+                        {props.openHref === undefined ? null : (
+                            <a
+                                className="happy-cloud-web-page__button"
+                                data-variant="primary"
+                                href={props.openHref}
+                                onClick={watchForApp}
+                                rel="noreferrer"
+                            >
+                                Open in Happy
+                            </a>
+                        )}
+                        {signIn ? (
+                            <button
+                                className="happy-cloud-web-page__button"
+                                data-variant={props.openHref === undefined ? "primary" : "quiet"}
+                                onClick={signIn}
+                                type="button"
+                            >
+                                Sign in
+                            </button>
+                        ) : null}
+                    </div>
+                    {store && props.openHref !== undefined ? (
+                        <div className="happy-cloud-web-page__store">
+                            <p className="happy-cloud-web-page__note">Don’t have Happy yet?</p>
+                            <a
+                                className="happy-cloud-web-page__badge"
+                                href={store.href}
+                                rel="noreferrer"
+                            >
+                                <img alt={store.label} height={60} src={store.badge} width={200} />
+                            </a>
+                        </div>
+                    ) : null}
+                    {hint && !phone ? (
+                        <p className="happy-cloud-web-page__note">
+                            Nothing happened? Happy may not be installed.{" "}
+                            <a href={GET_HAPPY_HREF} rel="noreferrer">
+                                Get Happy
+                            </a>
+                        </p>
+                    ) : null}
+                    {props.children}
+                </section>
+            </main>
+        </Box>
+    );
+}

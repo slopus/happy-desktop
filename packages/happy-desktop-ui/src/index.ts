@@ -1746,6 +1746,11 @@ export {
 } from "./localTime";
 
 export { CloudWebSignInScreen, type CloudWebSignInScreenProps } from "./CloudWebSignInScreen";
+export {
+    CloudWebServerPage,
+    type CloudWebServerPageDevice,
+    type CloudWebServerPageProps,
+} from "./CloudWebServerPage";
 export { OpenInAppPill, type OpenInAppPillProps } from "./OpenInAppPill";
 export {
     GenUiArtifact,

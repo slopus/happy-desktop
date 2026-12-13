@@ -1,6 +1,6 @@
 import { formatHappyUrl, parseHappyUrl, type HappyLink } from "@slopus/happy-agent-client";
 import { happyCloudInviteLinkParse, type HappyCloudInviteLink } from "./happyCloudInviteLink.js";
-import { happyCloudWebLinkParse } from "./happyCloudWebLink.js";
+import { happyCloudWebAppLinkParse, happyCloudWebLinkParse } from "./happyCloudWebLink.js";
 import { happyShareLinkParse } from "./happyShareLink.js";
 
 /*
@@ -20,7 +20,8 @@ export type HappyExternalLink =
           readonly link: HappyLink;
       }
     /**
-     * `https://<name>.happybases.com/<link>`: something on the Happy Cloud
+     * `https://<name>.happybases.com/<link>`, or the apps' own form of it,
+     * `happy://cloud/servers/<name>/<link>`: something on the Happy Cloud
      * server `serverName`, which opens on that server where this app is
      * signed in to it; `url` is the internal form its views open.
      */
@@ -29,7 +30,7 @@ export type HappyExternalLink =
           readonly serverName: string;
           readonly webOrigin: string;
           readonly url: string;
-          readonly link: HappyLink;
+          readonly link?: HappyLink;
       }
     /**
      * `happy://cloud/servers`: the Happy Cloud account's servers, read afresh.
@@ -95,7 +96,7 @@ export function happyExternalLinkParse(url: string): HappyExternalLink {
     if (server !== undefined) return { kind: "cloudServer", name: server };
     const invite = happyCloudInviteLinkParse(url);
     if (invite !== undefined) return { kind: "cloudInvite", invite };
-    const web = happyCloudWebLinkParse(url);
+    const web = happyCloudWebLinkParse(url) ?? happyCloudWebAppLinkParse(url);
     if (web !== undefined) return { kind: "cloudWeb", ...web };
     const parsed = parseHappyUrl(happyShareLinkParse(url)?.url ?? url);
     if (parsed?.instanceId === undefined) return { kind: "unsupported" };

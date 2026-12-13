@@ -1159,6 +1159,14 @@
     /* The welcome toggle's Beta tag, the phones' in both appearances. */
     --onboarding-tag: #7c3aed;
     --onboarding-tag-label: #ffffff;
+    /* link.happy.page's card on the sky, for a Happy Cloud server's web page. */
+    --onboarding-panel: rgb(255 255 255 / 0.74);
+    --onboarding-panel-edge: rgb(255 255 255 / 0.9);
+    --onboarding-muted: rgb(20 17 46 / 0.62);
+    --onboarding-panel-shadow: rgb(40 30 120 / 0.45);
+    /* The store badges' own frame, as happy.engineering draws it. */
+    --onboarding-badge-back: #000000;
+    --onboarding-badge-edge: #a2a2a1;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1179,6 +1187,10 @@
         --onboarding-action-label: #14112e;
         --onboarding-positive: #c4b5fd;
         --onboarding-problem: #f0a3bc;
+        --onboarding-panel: rgb(10 8 28 / 0.62);
+        --onboarding-panel-edge: rgb(255 255 255 / 0.12);
+        --onboarding-muted: rgb(255 255 255 / 0.64);
+        --onboarding-panel-shadow: rgb(0 0 0 / 0.8);
     }
 }
 
@@ -1202,6 +1214,10 @@
     --onboarding-action-label: #14112e;
     --onboarding-positive: #c4b5fd;
     --onboarding-problem: #f0a3bc;
+    --onboarding-panel: rgb(10 8 28 / 0.62);
+    --onboarding-panel-edge: rgb(255 255 255 / 0.12);
+    --onboarding-muted: rgb(255 255 255 / 0.64);
+    --onboarding-panel-shadow: rgb(0 0 0 / 0.8);
 }
 
 /* ThemeScope intentionally has no layout box. */
