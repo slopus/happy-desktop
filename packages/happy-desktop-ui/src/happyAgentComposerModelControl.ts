@@ -35,6 +35,7 @@ import type {
     ComposerModelUsageWatch,
     ComposerModelUsageWindow,
 } from "./ComposerModelControl";
+import { happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 
@@ -213,7 +214,10 @@ export function happyAgentComposerModelControlProps(
                     : {
                           members: option.poolMembers.map((member) => ({
                               id: member.providerId,
-                              label: member.providerName ?? member.providerId,
+                              label: happyAgentCloudAccountName(
+                                  member.providerName ?? member.providerId,
+                                  option.providerType,
+                              ),
                           })),
                       }),
             };
@@ -456,21 +460,6 @@ function cloudCounted(
     return read !== undefined && read.active && read.metered && credential.state !== "invalid";
 }
 
-/**
- * A credential's name as the picker lists it, under a provider that already
- * says its service: "Claude Code Steve" is "Steve", "Claude Code (ann@x.com)"
- * is "ann@x.com". A label that is the service's name alone stays as it is.
- */
-function cloudAccountName(credential: HappyAgentCloudCredential): string {
-    const service = happyAgentServiceName(credential.vendor);
-    const label = credential.label.trim();
-    if (!label.toLowerCase().startsWith(service.toLowerCase())) return label;
-    const rest = label.slice(service.length);
-    if (!/^[\s·:–—-]/.test(rest)) return label;
-    const name = rest.replace(/^[\s·:–—-]+/, "").replace(/^\((.*)\)$/, "$1").trim();
-    return name === "" ? label : name;
-}
-
 /** One credential as the picker lists it under its provider. */
 function cloudAccountUsage(
     credential: HappyAgentCloudCredential,
@@ -538,7 +527,7 @@ export function happyAgentComposerModelCloudProject(
             connection.id,
             credentials.map((credential) => ({
                 id: credential.id,
-                label: cloudAccountName(credential),
+                label: happyAgentCloudAccountName(credential.label, credential.vendor),
             })),
         );
         const reading = usage.readings.get(connection.id)?.usage;

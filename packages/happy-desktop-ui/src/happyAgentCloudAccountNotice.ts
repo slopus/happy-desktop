@@ -3,6 +3,7 @@ import type {
     HappyAgentCloudAccountWindow,
     HappyAgentCloudChatAccount,
 } from "happy-desktop-state";
+import { happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 
 const WINDOW_NAMES: Record<HappyAgentCloudAccountWindow, string> = {
@@ -13,11 +14,13 @@ const WINDOW_NAMES: Record<HappyAgentCloudAccountWindow, string> = {
 };
 
 /**
- * An account by its label. A private account's label never reaches a chat, so
- * it is only said to be private.
+ * An account by its own name. A private account's label never reaches a chat,
+ * so it is only said to be private.
  */
 function accountName(account: HappyAgentCloudChatAccount) {
-    return account.label ?? "a private account";
+    return account.label === null
+        ? "a private account"
+        : happyAgentCloudAccountName(account.label, account.vendor);
 }
 
 /** What kept the account from serving, its reset told from when it happened. */
@@ -57,5 +60,5 @@ export function happyAgentCloudAccountNoticeText(notice: HappyAgentCloudAccountN
     const reason = reasonText(notice);
     if (reason === undefined) return lead;
     // The account that refused starts its clause, so "a private account" does too, capitalized.
-    return `${lead} · ${subject.label ?? "A private account"} ${reason}`;
+    return `${lead} · ${subject.label === null ? "A private account" : accountName(subject)} ${reason}`;
 }
