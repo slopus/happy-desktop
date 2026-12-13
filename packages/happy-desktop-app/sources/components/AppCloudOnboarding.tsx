@@ -383,7 +383,8 @@ export function AppCloudOnboarding(props: {
                     providersStore,
                     custom,
                     customCreate,
-                    providers?.privateAllowed ? "private" : undefined,
+                    // New sign-ins go to the team when the reader may add for it.
+                    undefined,
                     {
                         signedIn: gate.signedIn,
                         importing,
