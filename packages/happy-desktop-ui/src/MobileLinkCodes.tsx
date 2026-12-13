@@ -13,8 +13,8 @@ export interface MobileLinkCodesProps {
     /** One line, at most two, under the title; none by default. */
     readonly detail?: string;
     /**
-     * A phone has scanned the code: the title steps aside, keeping its
-     * room, so the step that replaces the code stays where the code was.
+     * A phone has scanned the code: the title asks to check the emoji, in
+     * the same room, so the step that replaces the code stays where it was.
      */
     readonly scanned?: boolean;
     /** Once linked, what takes the code's place, centred in the same room. */
@@ -22,6 +22,7 @@ export interface MobileLinkCodesProps {
 }
 
 const TITLE = "Scan with your phone’s camera";
+const SCANNED_TITLE = "Check they match";
 
 /**
  * Linking a phone with one code, flat on whatever surface holds it: what to
@@ -31,7 +32,8 @@ const TITLE = "Scan with your phone’s camera";
  * so nothing moves while the code is made, scanned, verified or finished.
  */
 export function MobileLinkCodes(props: MobileLinkCodesProps) {
-    const title = props.title ?? TITLE;
+    const scanned = props.scanned === true;
+    const title = scanned ? SCANNED_TITLE : (props.title ?? TITLE);
     return (
         <Box
             className="happy-mobile-link-codes"
@@ -41,9 +43,8 @@ export function MobileLinkCodes(props: MobileLinkCodesProps) {
             {props.result ?? (
                 <section aria-label={title} className="happy-mobile-link-codes__step">
                     <Box
-                        aria-hidden={props.scanned === true ? true : undefined}
                         className="happy-mobile-link-codes__step-heading"
-                        data-scanned={props.scanned === true ? "" : undefined}
+                        data-scanned={scanned ? "" : undefined}
                     >
                         <h3 className="happy-mobile-link-codes__step-title">{title}</h3>
                         {props.detail === undefined ? null : (
