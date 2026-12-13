@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { partitionComponentProps } from "./componentProps";
 import { reducedMotionGet, reducedMotionSubscribe } from "./lottie/dotLottieRuntime";
+import { gpuAccelerated } from "./webglAcceleration";
 
 export type NightSkyShaderMotion = "auto" | "still";
 
@@ -188,8 +189,9 @@ function programCreate(gl: WebGLRenderingContext): WebGLProgram | undefined {
  *
  * It renders only while visible and the document is in front. Reduced motion,
  * or an explicit `still` fixture, draws one deterministic frame and starts no
- * animation loop. WebGL is decorative here: if a browser cannot create a
- * context, the transparent canvas leaves the host's ordinary surface intact.
+ * animation loop. WebGL is decorative here: without GPU acceleration, or if a
+ * browser cannot create a context, no shader runs and the transparent canvas
+ * leaves the host's ordinary surface intact.
  */
 export function NightSkyShader(props: NightSkyShaderProps) {
     const [local] = partitionComponentProps(props, [
@@ -217,7 +219,7 @@ export function NightSkyShader(props: NightSkyShaderProps) {
     // eslint-disable-next-line happy-react/no-layout-effect -- a committed canvas owns an imperative WebGL renderer, ResizeObserver, IntersectionObserver, visibility listener, and animation frame that must be created and released together
     useLayoutEffect(() => {
         const element = canvas.current;
-        if (element === null) return;
+        if (element === null || !gpuAccelerated()) return;
         const document = element.ownerDocument;
         const view = document.defaultView;
         if (view === null) return;

@@ -46,6 +46,16 @@
     }
 }
 
+/*
+ * Without a GPU the scenes only fade in and then hold still: the software
+ * compositor snaps a moving layer to whole pixels, so the wander climbed a
+ * 1px staircase instead of gliding.
+ */
+.happy-setup-drift[data-motion="still"] .happy-setup-drift__item {
+    will-change: opacity;
+    animation: happy-setup-drift-in 1.6s ease-out var(--happy-setup-drift-delay) forwards;
+}
+
 /* A narrow window has no sides to spare beside the centred column. */
 @container (max-width: 899px) {
     .happy-setup-drift {

@@ -33,8 +33,8 @@ interface OnboardingSkyProps {
 /**
  * The native iOS/Android Grain Gradient behind first-run onboarding.
  * Its palette and procedural grain match native, with corner fields at 70% of
- * native's inward reach. It moves at a third of native's speed, and not at all
- * without GPU acceleration.
+ * native's inward reach. It moves at a third of native's speed; without GPU
+ * acceleration no shader runs and the baked frame below is the sky.
  * Where the caption buttons sit top-right, the gradient is mirrored so its
  * dense corners are top-left and bottom-right, clear of them.
  * It draws its first frame before the window first paints, so it never fades

@@ -1,5 +1,5 @@
 import { liquidMetalFragmentShader, liquidMetalVertexShader } from "./liquidMetalShader";
-import { webglContextGet } from "./webglAcceleration";
+import { gpuAccelerated, webglContextGet } from "./webglAcceleration";
 
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
     const shader = gl.createShader(type);
@@ -23,8 +23,8 @@ const contextAttributes: WebGLContextAttributes = {
 /**
  * Draws a Liquid Metal mark into `canvas`, filling its square. `field` is the
  * mark's baked field (red the edge, green the alpha); until it has loaded,
- * and where WebGL 2 is missing or lost, nothing is drawn and the caller's
- * still underneath shows. It moves at the display's rate while `moving`, on a
+ * where WebGL 2 is missing or lost, and without GPU acceleration, nothing is
+ * drawn and the caller's still underneath shows. It moves at the display's rate while `moving`, on a
  * GPU, on screen and the document visible; otherwise it holds the frame it
  * was on (frame 0 when it never moved). Returns the release of everything
  * it made, and `onReady` hears when the first frame is up.
@@ -36,6 +36,7 @@ export function liquidMetalRenderer(
     clock: { seconds: number },
     onReady: (ready: boolean) => void,
 ) {
+    if (!gpuAccelerated()) return;
     const document = canvas.ownerDocument;
     const view = document.defaultView;
     if (view === null) return;

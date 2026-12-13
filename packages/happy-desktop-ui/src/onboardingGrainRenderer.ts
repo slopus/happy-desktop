@@ -1,5 +1,5 @@
 import { onboardingGrainFieldShader, onboardingGrainFragmentShader } from "./onboardingGrainShader";
-import { webglContextGet } from "./webglAcceleration";
+import { gpuAccelerated, webglContextGet } from "./webglAcceleration";
 
 const vertexSource = `
 attribute vec2 a_position;
@@ -56,10 +56,11 @@ const clocks = new WeakMap<Window, GrainClock>();
 
 /**
  * One canvas owns all GPU resources and observers; disposing it releases all of
- * them. Without GPU acceleration the gradient is drawn once and holds still: a
- * software rasterizer spends the whole main thread on it and still stutters.
+ * them. Without GPU acceleration no shader runs at all: the canvas stays empty
+ * and the sky's baked frame 0 underneath shows instead.
  */
 export function onboardingGrainRenderer(canvas: HTMLCanvasElement, moving: boolean) {
+    if (!gpuAccelerated()) return;
     const document = canvas.ownerDocument;
     const view = document.defaultView;
     if (view === null) return;

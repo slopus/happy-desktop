@@ -15,12 +15,30 @@ function softwareRendered(gl: WebGLRenderingContext | WebGL2RenderingContext): b
     );
 }
 
+let acceleratedAnswer: boolean | undefined;
+
 /**
- * The one rule for whether onboarding art may move: only on a GPU. A context
- * Chromium flags with a major performance caveat, or one a software driver
- * draws, still draws the first frame and holds it, because a CPU rasterizer
- * spends the whole main thread on every later frame and still stutters.
- * `create` is the canvas's own `getContext` for the kind it draws with.
+ * The one rule for whether onboarding art may move or run a shader at all:
+ * only on a GPU. Without one (a VM, a blocklisted driver) Chromium rasterizes
+ * WebGL on the CPU, which spends the whole main thread and still stutters, and
+ * it composites in software, which snaps moving layers to whole pixels so slow
+ * motion climbs a staircase. Asked once per process with a throwaway context;
+ * false wherever WebGL cannot be asked.
+ */
+export function gpuAccelerated(): boolean {
+    if (acceleratedAnswer !== undefined) return acceleratedAnswer;
+    const gl =
+        globalThis.document
+            ?.createElement("canvas")
+            .getContext("webgl", { failIfMajorPerformanceCaveat: true }) ?? null;
+    acceleratedAnswer = gl !== null && !softwareRendered(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return acceleratedAnswer;
+}
+
+/**
+ * The canvas's own context for the kind it draws with, and whether it is
+ * drawn on a GPU. `create` is the canvas's own `getContext`.
  */
 export function webglContextGet<Context extends WebGLRenderingContext | WebGL2RenderingContext>(
     create: (attributes: WebGLContextAttributes) => Context | null,

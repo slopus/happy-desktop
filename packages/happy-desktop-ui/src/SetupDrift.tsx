@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { LottieScene, type LottieSceneName } from "./LottieScene";
+import { gpuAccelerated } from "./webglAcceleration";
 
 export interface SetupDriftProps {
     /** The scenes to scatter, half down each side of the window. */
@@ -57,11 +58,20 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
  * never takes a pointer or focus, and holds still under reduced motion.
  *
  * Placement is drawn once per mount; a page that stays up keeps its layout.
+ * Without GPU acceleration the scenes neither wander nor play: they fade in
+ * on their resting frame and stay there.
  */
 export function SetupDrift(props: SetupDriftProps) {
     const [placements] = useState(() => driftPlace(props.scenes));
+    const moving = gpuAccelerated();
     return (
-        <div aria-hidden className="happy-setup-drift" data-happy-desktop-ui="setup-drift" inert>
+        <div
+            aria-hidden
+            className="happy-setup-drift"
+            data-happy-desktop-ui="setup-drift"
+            data-motion={moving ? "full" : "still"}
+            inert
+        >
             {placements.map((placement) => (
                 <span
                     className="happy-setup-drift__item"
@@ -71,6 +81,9 @@ export function SetupDrift(props: SetupDriftProps) {
                     <LottieScene
                         delay={placement.playDelay}
                         name={placement.name}
+                        // The layer is inert, so nothing can ask for an
+                        // on-demand play: the scene keeps its resting frame.
+                        play={moving ? "on-appear" : "on-demand"}
                         replayLabel=""
                         size={Number(placement.style.width)}
                     />
