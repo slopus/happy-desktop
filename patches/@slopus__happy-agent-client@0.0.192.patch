@@ -314,10 +314,23 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b225ea45c3e 100644
+index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5f185ec4ad820ad0ae79826872e433af09a2b4f6 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
-@@ -907,6 +907,11 @@ export type UserInputPresentationQuestion = Static<typeof userInputPresentationQ
+@@ -696,6 +696,12 @@ export declare const mediaPresentationSchema: import("@sinclair/typebox").TObjec
+         /** Sent only on picture items; tolerate and ignore it on other kinds. */
+         animated: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TLiteral<true>>;
+     }>]>>;
++    /**
++     * The agent read these to look at them: the chat keeps them with the call's trace, folded
++     * away with the rest of the work, rather than as a result. Absent for generated and
++     * presented files, and from daemons that predate it.
++     */
++    read: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TLiteral<true>>;
+     /** How to arrange the items; absent on older daemons and for the automatic layout. */
+     layout: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+         type: import("@sinclair/typebox").TLiteral<"columns">;
+@@ -907,6 +913,11 @@ export type UserInputPresentationQuestion = Static<typeof userInputPresentationQ
   */
  export declare const userInputPresentationSchema: import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"user_input">;
@@ -329,7 +342,20 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
      questions: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
          id: import("@sinclair/typebox").TString;
          header: import("@sinclair/typebox").TString;
-@@ -1225,6 +1230,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+@@ -1059,6 +1070,12 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+         /** Sent only on picture items; tolerate and ignore it on other kinds. */
+         animated: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TLiteral<true>>;
+     }>]>>;
++    /**
++     * The agent read these to look at them: the chat keeps them with the call's trace, folded
++     * away with the rest of the work, rather than as a result. Absent for generated and
++     * presented files, and from daemons that predate it.
++     */
++    read: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TLiteral<true>>;
+     /** How to arrange the items; absent on older daemons and for the automatic layout. */
+     layout: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
+         type: import("@sinclair/typebox").TLiteral<"columns">;
+@@ -1225,6 +1242,15 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
              slots: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TArray<import("@sinclair/typebox").TString>>>;
          }>>;
      }>;
@@ -345,7 +371,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
  }>, import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"artifact">;
      artifactId: import("@sinclair/typebox").TString;
-@@ -1242,6 +1256,11 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
+@@ -1242,6 +1268,11 @@ export declare const toolPresentationSchema: import("@sinclair/typebox").TUnion<
      display: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"inline_compact">, import("@sinclair/typebox").TLiteral<"inline_expanded">, import("@sinclair/typebox").TLiteral<"side">]>, import("@sinclair/typebox").TNull]>;
  }>, import("@sinclair/typebox").TObject<{
      type: import("@sinclair/typebox").TLiteral<"user_input">;
@@ -357,7 +383,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
      questions: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
          id: import("@sinclair/typebox").TString;
          header: import("@sinclair/typebox").TString;
-@@ -2276,7 +2295,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
+@@ -2276,7 +2307,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
      type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"ui">, import("@sinclair/typebox").TLiteral<"action">, import("@sinclair/typebox").TLiteral<"quick_replies">]>;
  }>, import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TUnknown>]>;
  /** What is in a message, in order. */
@@ -367,7 +393,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
  /** Plain text. */
  export interface TextBlock {
      type: "text";
-@@ -2519,7 +2539,7 @@ export interface SendMessageRequest {
+@@ -2519,7 +2551,7 @@ export interface SendMessageRequest {
       * Optional rich blocks accompanying the text. Image bytes travel inline; a `file` block names
       * an attachment uploaded beforehand, to a daemon reporting `capabilities.attachments`.
       */
@@ -377,10 +403,23 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
      quickReply?: unknown;
      /** Defaults to `"queue"`. On an idle agent the two are identical. */
 diff --git a/dist/protocol/messages.js b/dist/protocol/messages.js
-index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..afb603b9a68ce058d8997372f3d9f9fdf6764fbb 100644
+index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..3e49674e55e246d97d2fbe72339d31643ee24f66 100644
 --- a/dist/protocol/messages.js
 +++ b/dist/protocol/messages.js
-@@ -284,6 +284,11 @@ export const userInputPresentationQuestionSchema = Type.Object({
+@@ -230,6 +230,12 @@ export const mediaPresentationSchema = Type.Object({
+     type: Type.Literal("media"),
+     /** One to ten items, in the order presented; the position is the item's media index. */
+     items: Type.Array(mediaItemSchema, { minItems: 1, maxItems: 10 }),
++    /**
++     * The agent read these to look at them: the chat keeps them with the call's trace, folded
++     * away with the rest of the work, rather than as a result. Absent for generated and
++     * presented files, and from daemons that predate it.
++     */
++    read: Type.Optional(Type.Literal(true)),
+     /** How to arrange the items; absent on older daemons and for the automatic layout. */
+     layout: Type.Optional(mediaLayoutSchema),
+ });
+@@ -284,6 +290,11 @@ export const userInputPresentationQuestionSchema = Type.Object({
   */
  export const userInputPresentationSchema = Type.Object({
      type: Type.Literal("user_input"),

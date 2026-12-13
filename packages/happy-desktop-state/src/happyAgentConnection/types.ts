@@ -129,6 +129,8 @@ export type ToolPresentation =
               url: string;
           }[];
           layout?: ConversationMediaLayout;
+          /** The agent read these to look at them; see `ConversationActivityPresentation`. */
+          read?: true;
       }
     | {
           kind: "artifact";
