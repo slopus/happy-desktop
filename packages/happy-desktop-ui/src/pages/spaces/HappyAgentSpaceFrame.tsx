@@ -19,6 +19,21 @@ export interface HappyAgentSpaceFrameProps {
 // inner srcdoc. Even the first parse of index.html happens in the opaque guest.
 const bootstrap = `<!doctype html><meta name="referrer" content="no-referrer"><meta http-equiv="x-dns-prefetch-control" content="off"><script>${guest}</script>`;
 
+// All measurements stay on the host. The opaque document receives four numbers,
+// never a DOM reference, host location or device information.
+function insetsRead(frame: HTMLIFrameElement, controls: HTMLElement | null) {
+    if (!controls) return { top: 0, right: 0, bottom: 0, left: 0 };
+    const area = controls.parentElement!.getBoundingClientRect();
+    const bounds = frame.getBoundingClientRect();
+    const edge = (value: number) => Math.max(0, Math.ceil(value) || 0);
+    return {
+        top: edge(controls.getBoundingClientRect().bottom - bounds.top),
+        right: edge(bounds.right - area.right),
+        bottom: edge(bounds.bottom - area.bottom),
+        left: edge(area.left - bounds.left),
+    };
+}
+
 function launch(
     frame: HTMLIFrameElement,
     files: HappyAgentSpaceFrameProps["files"],
@@ -49,8 +64,35 @@ function launch(
             const port = ports[0];
             const disconnect = spaceFrameBridge(port, request);
             const style = () => artifactPageHostStyle(frame, "panel");
-            const unobserve = artifactPageHostObserve(frame, () => port.postMessage(style()));
+            const controls =
+                frame.parentElement?.querySelector<HTMLElement>("[data-space-controls]") ?? null;
+            let insets = insetsRead(frame, controls);
+            const update = () => {
+                const next = insetsRead(frame, controls);
+                if (
+                    next.top === insets.top &&
+                    next.left === insets.left &&
+                    next.bottom === insets.bottom &&
+                    next.right === insets.right
+                )
+                    return;
+                insets = next;
+                port.postMessage({ insets });
+            };
+            const observer = new ResizeObserver(update);
+            observer.observe(frame);
+            if (controls) {
+                observer.observe(controls, { box: "border-box" });
+                observer.observe(controls.parentElement!);
+            }
+            window.addEventListener("resize", update);
+            const unobserve = artifactPageHostObserve(frame, () => {
+                port.postMessage({ style: style() });
+                update();
+            });
             stop = () => {
+                window.removeEventListener("resize", update);
+                observer.disconnect();
                 unobserve();
                 disconnect();
             };
@@ -63,7 +105,7 @@ function launch(
                 buffers.push(bytes.buffer);
                 bundle.set(path, { bytes, mimeType: file.mimeType });
             }
-            port.postMessage({ files: bundle, style: style(), lexer }, buffers);
+            port.postMessage({ files: bundle, style: style(), lexer, insets }, buffers);
         };
         relay.postMessage({ bootstrap, title: frame.title });
     };

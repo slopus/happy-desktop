@@ -11,6 +11,7 @@ const actions = {
     onLoadMore: noop,
     onCreate: noop,
     onOpen: noop,
+    onManage: noop,
     onMembershipChange: noop,
     onErrorDismiss: noop,
 };

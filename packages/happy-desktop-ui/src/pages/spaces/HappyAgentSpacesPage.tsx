@@ -17,6 +17,7 @@ import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 
 export interface HappyAgentSpacesPageProps {
     readonly onLibraryOpen: () => void;
+    readonly onManage: (id: string, preview: boolean) => void;
     readonly catalog: SpaceCatalogSnapshot;
     readonly team: HappyAgentTeamRoster;
     readonly time: (value: number) => string;
@@ -222,6 +223,15 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                     {space.joined ? "Joined" : "Join"}
                                                 </Button>
                                             )}
+                                            <Button
+                                                size="small"
+                                                variant="ghost"
+                                                icon="more"
+                                                iconOnly
+                                                aria-label={`Manage ${space.title}`}
+                                                title="Space options"
+                                                onClick={() => props.onManage(space.id, preview)}
+                                            />
                                         </div>
                                     );
                                 })}

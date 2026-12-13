@@ -88,11 +88,25 @@
     }
 
     const blob = (bytes, type) => URL.createObjectURL(new Blob([bytes], { type }));
-    host.onmessage = async ({ data: { files, style, lexer } }) => {
+    host.onmessage = async ({ data: { files, style, lexer, insets } }) => {
         let liveTheme;
+        const applyInsets = (root) => {
+            for (const edge of ["top", "right", "bottom", "left"])
+                root.style.setProperty(`--happy-inset-${edge}`, `${insets[edge]}px`);
+        };
         host.onmessage = ({ data }) => {
-            style = data;
-            if (liveTheme) liveTheme.textContent = style;
+            if (data.insets) {
+                insets = data.insets;
+                if (liveTheme) {
+                    applyInsets(document.documentElement);
+                    window.dispatchEvent(
+                        new CustomEvent("happy:insetschange", { detail: { ...insets } }),
+                    );
+                }
+            } else {
+                style = data.style;
+                if (liveTheme) liveTheme.textContent = style;
+            }
         };
         const decoder = new TextDecoder();
         const text = (path) => decoder.decode(files.get(path).bytes);
@@ -259,6 +273,8 @@
                 },
             });
         }
+        // Serialize the root properties with the HTML, before even a first inline script.
+        applyInsets(page.documentElement);
         document.write("<!doctype html>" + page.documentElement.outerHTML);
         document.close();
         liveTheme = document.head.querySelector("style[data-happy-space-theme]");

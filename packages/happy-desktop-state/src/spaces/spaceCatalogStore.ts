@@ -1,3 +1,4 @@
+import type { HappyAgentSpaceLink } from "./spaceLink.js";
 import { createStore } from "zustand/vanilla";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
@@ -14,6 +15,7 @@ import {
 
 export type SpaceFilter = "all" | "joined" | "available";
 export interface SpaceCatalogSnapshot {
+    readonly management?: HappyAgentSpaceLink;
     readonly query: string;
     readonly filter: SpaceFilter;
     readonly spaces: readonly HappyAgentSpace[];
@@ -28,6 +30,8 @@ export interface SpaceCatalogSnapshot {
 export interface HappyAgentSpaceCatalogStore {
     get(): SpaceCatalogSnapshot;
     subscribe(listener: () => void): () => void;
+    managementOpen(spaceId: string, preview: boolean): void;
+    managementClose(): void;
     queryUpdate(value: string): void;
     filterUpdate(filter: SpaceFilter): void;
     spacesMore(): void;
@@ -117,6 +121,12 @@ export function spaceCatalogStoreCreate(
     return {
         get: state.getState,
         subscribe: (listener) => follow.subscribe(state.subscribe(listener)),
+        managementOpen(spaceId, preview) {
+            if (!disposed) state.setState({ management: { spaceId, preview } });
+        },
+        managementClose() {
+            state.setState({ management: undefined });
+        },
         queryUpdate: (query) => criteriaChange(query, state.getState().filter),
         filterUpdate: (filter) => criteriaChange(state.getState().query, filter),
         spacesMore() {
