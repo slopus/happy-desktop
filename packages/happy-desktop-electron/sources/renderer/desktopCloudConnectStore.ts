@@ -48,9 +48,13 @@ export interface DesktopCloudConnectStore {
     /**
      * The start page's way to Happy Cloud, in its place; Back returns to it.
      * `explained`: Happy Cloud introduced itself on the way here, so the ways
-     * to sign in are shown without the introduction.
+     * to sign in are shown without the introduction. `closable`: the page it
+     * is opened from stands over the app, so the close button stays.
      */
-    welcomeConnectOpen(options?: { readonly explained?: boolean }): void;
+    welcomeConnectOpen(options?: {
+        readonly explained?: boolean;
+        readonly closable?: boolean;
+    }): void;
     /** Back from the first step of a server's setup: the account's servers in its place. */
     setupServersOpen(): void;
     /** A waitlisted server picked in the sidebar: its reservation, asked again every few seconds. */
@@ -293,6 +297,8 @@ export function desktopCloudConnectStoreCreate(input: {
     let fromStart = false;
     /** Happy Cloud introduced itself before this screen opened: the welcome does not again. */
     let explained = false;
+    /** Opened in the place of a page that stands over the app: it can be closed to the app. */
+    let closable = false;
     let opened: DesktopCloudConnectSurface = "add_account";
     let surface: DesktopCloudConnectSurface = opened;
     let accountSeen = false;
@@ -434,7 +440,10 @@ export function desktopCloudConnectStoreCreate(input: {
 
     const publish = (): void => {
         const next = project(flow.screen);
-        view = next && fromStart ? { ...next, start: true } : next;
+        view =
+            next && fromStart
+                ? { ...next, start: true, ...(closable ? { closable: true } : {}) }
+                : next;
         for (const listener of listeners) listener();
         if (flow.screen.kind !== "list") return;
         for (const server of flow.screen.home.servers.map((name) => known.get(name))) {
@@ -969,10 +978,12 @@ export function desktopCloudConnectStoreCreate(input: {
         event: HappyCloudFlowEvent,
         first = false,
         introduced = false,
+        overApp = false,
     ): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         fromStart = inPlace;
         explained = introduced;
+        closable = overApp;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
         accountSeen = false;
@@ -992,7 +1003,8 @@ export function desktopCloudConnectStoreCreate(input: {
         surface: () => surface,
         connectOpen: () => flowOpen(false, OPENED),
         setupServersOpen: () => flowOpen(true, OPENED),
-        welcomeConnectOpen: (options) => flowOpen(true, OPENED, true, options?.explained === true),
+        welcomeConnectOpen: (options) =>
+            flowOpen(true, OPENED, true, options?.explained === true, options?.closable === true),
         waitlistShow: (server) => flowOpen(false, { type: "openedKept", server }),
         connectCancel: () => void send({ type: "dismissed" }),
         connectConfirm() {

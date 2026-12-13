@@ -1,7 +1,6 @@
-import { CloudConnectScreen, CloudIntroScreen } from "../../src/CloudConnectScreen";
-import { cloudPhoneSignInPage, type CloudPhoneSignInState } from "../../src/CloudPhoneSignIn";
+import { CloudConnectScreen } from "../../src/CloudConnectScreen";
+import { CloudPhoneSignInScreen, type CloudPhoneSignInState } from "../../src/CloudPhoneSignIn";
 import { OnboardingHelp } from "../../src/OnboardingHelp";
-import { SetupPage } from "../../src/SetupPage";
 import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -25,12 +24,17 @@ const link =
     "https://link.happy.page/#1/signin?frLzdgk-R0CpBWbVjPvy66LE7D91sHAE8eo1PteO1mE.AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";
 const now = 1_755_400_000_000;
 
-/** The pages in the order they are met: the introduction, the code, then signing in here instead. */
+/**
+ * The pages in the order they are met: the introduction, the code, then
+ * signing in here instead; then the same over the app, from the sidebar's "+".
+ */
 const screens: readonly {
     readonly appearance?: ThemeMode;
     readonly id: string;
     readonly label: string;
     readonly state: CloudPhoneSignInState | "intro" | "desktop-only";
+    /** Over the app: the close button stands in the corner at every step. */
+    readonly overApp?: true;
 }[] = [
     {
         id: "intro",
@@ -91,9 +95,33 @@ const screens: readonly {
         label: "Sign in on this desktop only · the ways to sign in, not introduced again",
         state: "desktop-only",
     },
+    {
+        id: "add-intro",
+        label: "From the sidebar’s “+” · the same introduction over the app, with Close",
+        overApp: true,
+        state: "intro",
+    },
+    {
+        id: "add-code",
+        label: "From the sidebar’s “+” · code on screen, with Close",
+        overApp: true,
+        state: { kind: "code", link, expiresAt: now + 272_000, now },
+    },
+    {
+        id: "add-signed-in",
+        label: "From the sidebar’s “+” · a phone approved, with Close",
+        overApp: true,
+        state: { kind: "signedIn", serverName: "acme", accountLabel: "ada@example.com" },
+    },
+    {
+        id: "add-desktop-only",
+        label: "From the sidebar’s “+” · sign in on this desktop only, with Close",
+        overApp: true,
+        state: "desktop-only",
+    },
 ];
 
-/** The Cloud's own screen is a fixed window: contained in its specimen. */
+/** These screens are fixed windows: each is contained in its specimen. */
 const contained = {
     height: "100%",
     overflow: "hidden",
@@ -106,7 +134,7 @@ export function CloudPhoneSignInPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides, with Continue); the code is made only once that is left. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this desktop only always under it, which opens C-336's ways to sign in without the introduction again. Each viewport is named for `pnpm blueprint:screens`."
+            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides, with Continue); the code is made only once that is left. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this desktop only always under it, which opens C-336's ways to sign in over the code's page without the introduction again. From the sidebar's “+” the same screens stand over the app, with a close button at every step. Each viewport is named for `pnpm blueprint:screens`."
             title="Cloud phone sign-in"
         >
             {windows.flatMap((window) =>
@@ -123,14 +151,8 @@ export function CloudPhoneSignInPage() {
                             window={window}
                         >
                             <ThemeScope mode={appearance}>
-                                {screen.state === "intro" ? (
-                                    <CloudIntroScreen
-                                        appearance={appearance}
-                                        onBack={noop}
-                                        onContinue={noop}
-                                    />
-                                ) : screen.state === "desktop-only" ? (
-                                    <div style={contained}>
+                                <div style={contained}>
+                                    {screen.state === "desktop-only" ? (
                                         <CloudConnectScreen
                                             appearance={appearance}
                                             onBack={noop}
@@ -150,6 +172,7 @@ export function CloudPhoneSignInPage() {
                                             onServerPick={noop}
                                             onServersRetry={noop}
                                             onSignIn={noop}
+                                            onStartBack={noop}
                                             onTestLoginChange={noop}
                                             onTestPasswordChange={noop}
                                             onTestSignIn={noop}
@@ -158,22 +181,27 @@ export function CloudPhoneSignInPage() {
                                                 emailSignIn: true,
                                                 explained: true,
                                                 start: true,
+                                                ...(screen.overApp ? { closable: true } : {}),
                                             }}
                                         />
-                                    </div>
-                                ) : (
-                                    <SetupPage
-                                        {...cloudPhoneSignInPage({
-                                            appearance,
-                                            help: <OnboardingHelp onExternalOpen={noop} />,
-                                            onBack: noop,
-                                            onContinue: noop,
-                                            onDesktopOnly: noop,
-                                            onRetry: noop,
-                                            state: screen.state,
-                                        })}
-                                    />
-                                )}
+                                    ) : (
+                                        <CloudPhoneSignInScreen
+                                            appearance={appearance}
+                                            help={<OnboardingHelp onExternalOpen={noop} />}
+                                            onBack={noop}
+                                            onContinue={noop}
+                                            onDesktopOnly={noop}
+                                            onIntroContinue={noop}
+                                            onRetry={noop}
+                                            {...(screen.overApp ? { onClose: noop } : {})}
+                                            view={
+                                                screen.state === "intro"
+                                                    ? { kind: "intro" }
+                                                    : screen.state
+                                            }
+                                        />
+                                    )}
+                                </div>
                             </ThemeScope>
                         </FullScreenSpecimen>
                     );

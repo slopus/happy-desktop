@@ -21,13 +21,26 @@ export function desktopCloudPhoneSignInBridge(
 }
 
 /**
- * The page on show: closed, Happy Cloud's introduction, which asks the shell
- * for nothing, or where the sign-in stands.
+ * Where the pages were opened from: the start page, in its place, or the
+ * sidebar's "+", over the app, which they can be closed back to at any step.
  */
+export type DesktopCloudPhoneSignInOrigin = "start" | "add";
+
+/**
+ * A page on show: Happy Cloud's introduction, which asks the shell for
+ * nothing, where the sign-in stands, or `desktopOnly` while signing in on
+ * this computer instead stands over the code's page, which then asks the
+ * shell for nothing either.
+ */
+export type DesktopCloudPhoneSignInPage =
+    | { readonly kind: "intro" }
+    | { readonly kind: "desktopOnly" }
+    | CloudPhoneSignInState;
+
+/** Closed, or the page on show and where the pages were opened from. */
 export type DesktopCloudPhoneSignInSnapshot =
     | { readonly kind: "closed" }
-    | { readonly kind: "intro" }
-    | CloudPhoneSignInState;
+    | (DesktopCloudPhoneSignInPage & { readonly origin: DesktopCloudPhoneSignInOrigin });
 
 /** The server a phone signed this computer in to. */
 export interface DesktopCloudPhoneSignedIn {
@@ -47,12 +60,18 @@ export interface DesktopCloudPhoneSignInStore {
     get(): DesktopCloudPhoneSignInSnapshot;
     subscribe(listener: () => void): () => void;
     /** Opens on Happy Cloud's introduction. Nothing is asked of the shell yet. */
-    open(): void;
+    open(origin: DesktopCloudPhoneSignInOrigin): void;
     /** Continue on the introduction: the code's page, and a code asked of the shell. */
     introContinue(): void;
     /**
-     * The code's page with a new code, straight from closed: the way back
-     * from signing in on this computer instead.
+     * Signing in on this computer instead was chosen: a code still waiting is
+     * stopped, and the page stays under the screen that takes over, asking
+     * for nothing, until `codeOpen` or `close`.
+     */
+    desktopOnlyOpen(): void;
+    /**
+     * The code's page with a new code: the way back from signing in on this
+     * computer instead.
      */
     codeOpen(): void;
     /**
@@ -77,8 +96,9 @@ export interface DesktopCloudPhoneSignInStore {
 }
 
 const CLOSED: DesktopCloudPhoneSignInSnapshot = { kind: "closed" };
-const INTRO: DesktopCloudPhoneSignInSnapshot = { kind: "intro" };
-const MAKING: DesktopCloudPhoneSignInSnapshot = { kind: "making" };
+const INTRO: DesktopCloudPhoneSignInPage = { kind: "intro" };
+const MAKING: DesktopCloudPhoneSignInPage = { kind: "making" };
+const DESKTOP_ONLY: DesktopCloudPhoneSignInPage = { kind: "desktopOnly" };
 const COUNTDOWN_TICK_MS = 1_000;
 
 export function desktopCloudPhoneSignInStoreCreate(
@@ -86,6 +106,8 @@ export function desktopCloudPhoneSignInStoreCreate(
 ): DesktopCloudPhoneSignInStore {
     const listeners = new Set<() => void>();
     let snapshot = CLOSED;
+    /** Where the pages on show were opened from. */
+    let origin: DesktopCloudPhoneSignInOrigin = "start";
     /** Bumped whenever the page closes or asks again: an older answer is dropped. */
     let generation = 0;
     /** The code the shell is asking Happy Cloud about for this page. */
@@ -93,8 +115,8 @@ export function desktopCloudPhoneSignInStoreCreate(
     let ticker: ReturnType<typeof setInterval> | undefined;
     let signedIn: DesktopCloudPhoneSignedIn | undefined;
 
-    const publish = (next: DesktopCloudPhoneSignInSnapshot): void => {
-        snapshot = next;
+    const publish = (next: DesktopCloudPhoneSignInPage | undefined): void => {
+        snapshot = next ? { ...next, origin } : CLOSED;
         for (const listener of listeners) listener();
     };
     /** Stops whatever this page had going; what it shows is the caller's to set. */
@@ -132,8 +154,10 @@ export function desktopCloudPhoneSignInStoreCreate(
             publish({ kind: "code", link, expiresAt, now: Date.now() });
             // The countdown under the code, while the code is on show.
             ticker = setInterval(() => {
-                if (mine === generation && snapshot.kind === "code")
-                    publish({ ...snapshot, now: Date.now() });
+                if (mine === generation && snapshot.kind === "code") {
+                    const { link, expiresAt } = snapshot;
+                    publish({ kind: "code", link, expiresAt, now: Date.now() });
+                }
             }, COUNTDOWN_TICK_MS);
             const result = await bridge.phoneSignInWait(begun.value.attemptId);
             if (mine !== generation) return;
@@ -166,7 +190,7 @@ export function desktopCloudPhoneSignInStoreCreate(
     };
     const close = (): void => {
         stop();
-        if (snapshot.kind !== "closed") publish(CLOSED);
+        if (snapshot.kind !== "closed") publish(undefined);
     };
 
     return {
@@ -175,14 +199,28 @@ export function desktopCloudPhoneSignInStoreCreate(
             listeners.add(listener);
             return () => listeners.delete(listener);
         },
-        open() {
-            if (snapshot.kind === "closed") publish(INTRO);
+        open(from) {
+            if (snapshot.kind !== "closed") return;
+            origin = from;
+            publish(INTRO);
         },
         introContinue() {
             if (snapshot.kind === "intro") begin();
         },
+        desktopOnlyOpen() {
+            switch (snapshot.kind) {
+                case "making":
+                case "code":
+                case "expired":
+                case "failed":
+                    stop();
+                    return publish(DESKTOP_ONLY);
+                default:
+                    return;
+            }
+        },
         codeOpen() {
-            if (snapshot.kind === "closed") begin();
+            if (snapshot.kind === "desktopOnly") begin();
         },
         back() {
             switch (snapshot.kind) {
@@ -190,8 +228,10 @@ export function desktopCloudPhoneSignInStoreCreate(
                     return;
                 case "intro":
                     return close();
-                // Signed in, there is nothing to go back from.
+                // Signed in, there is nothing to go back from; and the screen
+                // over the code's page has its own Back.
                 case "signedIn":
+                case "desktopOnly":
                     return;
                 default:
                     stop();

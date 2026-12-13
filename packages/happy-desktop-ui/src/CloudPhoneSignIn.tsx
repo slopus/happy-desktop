@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Box } from "./Box";
 import { Button } from "./Button";
+import { CloudIntroScreen } from "./CloudConnectScreen";
 import { MobileLinkCodes } from "./MobileLinkCodes";
 import {
     PairingCodePlaceholder,
@@ -10,7 +11,7 @@ import {
 } from "./MobilePairingParts";
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
-import type { SetupPageProps } from "./SetupPage";
+import { SetupPage, type SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 
 /** Where signing this computer in from a phone stands. */
@@ -212,4 +213,105 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
         // Approval replaces only what stands in the code's room, not the page.
         transitionKey: "cloud-phone-sign-in",
     };
+}
+
+export interface CloudPhoneSignInScreenProps {
+    readonly appearance: ThemeMode;
+    /** Happy Cloud's introduction, which comes first, or where the sign-in stands. */
+    readonly view: { readonly kind: "intro" } | CloudPhoneSignInState;
+    /** Pinned bottom-right on the code's page, the way the rest of setup carries it. */
+    readonly help?: ReactNode;
+    /**
+     * Another screen stands over this one, such as signing in on this computer
+     * instead: the page keeps its place under it, and takes no press or key.
+     */
+    readonly covered?: boolean;
+    /** From the code's page to the introduction; from the introduction, out. */
+    onBack(): void;
+    /** Continue on the introduction: on to the code. */
+    onIntroContinue(): void;
+    /** Signing in on this computer instead, with no phone. */
+    onDesktopOnly(): void;
+    /** A new code, after one expired or failed. */
+    onRetry(): void;
+    /** Into the server the phone signed this computer in to. */
+    onContinue(): void;
+    /**
+     * The screen stands over the app, as from the sidebar's "+": a close
+     * button in the top-right corner, and Esc, return to the app from every
+     * step. Absent where there is no app behind it, as on the start page.
+     */
+    onClose?(): void;
+}
+
+/**
+ * C-397 CloudPhoneSignInScreen — signing in to Happy Cloud from a phone, full
+ * window: Happy Cloud's introduction, then the code's page, in the same
+ * window as the Cloud's own screens (C-336) and dissolving in as they do in
+ * a page's place. It is one screen for both ways in: in the start page's
+ * place, and over the app from the sidebar's "+", where `onClose` adds the
+ * close button and Esc. Nothing under it unmounts.
+ */
+export function CloudPhoneSignInScreen(props: CloudPhoneSignInScreenProps) {
+    const { view } = props;
+    const close = props.covered ? undefined : props.onClose;
+    return (
+        <div
+            aria-label="Happy Cloud"
+            aria-modal="true"
+            className="happy-cloud-connect__window"
+            data-appearance={props.appearance}
+            data-backdrop="sky"
+            data-happy-desktop-ui="cloud-phone-sign-in-screen"
+            data-start=""
+            inert={props.covered === true}
+            // Esc leaves from every step, wherever focus is: the code's page
+            // has nothing focused to hear the key.
+            ref={(element) => {
+                if (!element || !close) return;
+                const document = element.ownerDocument;
+                const keyDown = (event: KeyboardEvent) => {
+                    if (event.key !== "Escape" || event.defaultPrevented) return;
+                    event.preventDefault();
+                    close();
+                };
+                document.addEventListener("keydown", keyDown);
+                return () => document.removeEventListener("keydown", keyDown);
+            }}
+            role="dialog"
+        >
+            {view.kind === "intro" ? (
+                <CloudIntroScreen
+                    appearance={props.appearance}
+                    onBack={props.onBack}
+                    onContinue={props.onIntroContinue}
+                />
+            ) : (
+                <SetupPage
+                    {...cloudPhoneSignInPage({
+                        appearance: props.appearance,
+                        ...(props.help ? { help: props.help } : {}),
+                        onBack: props.onBack,
+                        onContinue: props.onContinue,
+                        onDesktopOnly: props.onDesktopOnly,
+                        onRetry: props.onRetry,
+                        state: view,
+                    })}
+                />
+            )}
+            {props.onClose ? (
+                <div className="happy-cloud-connect__corner">
+                    <Button
+                        aria-label="Close"
+                        className="happy-cloud-connect__close"
+                        data-testid="cloud-phone-sign-in-close"
+                        icon="close"
+                        iconOnly
+                        onClick={props.onClose}
+                        variant="ghost"
+                    />
+                </div>
+            ) : null}
+        </div>
+    );
 }

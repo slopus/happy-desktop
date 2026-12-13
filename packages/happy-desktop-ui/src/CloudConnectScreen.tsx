@@ -187,6 +187,12 @@ export type CloudConnectView = (
      * close button.
      */
     readonly start?: true;
+    /**
+     * With `start`, where the page it was opened from itself stands over the
+     * app, as the phone's code does from the sidebar's "+": the close button
+     * stays, and it and Esc leave for the app.
+     */
+    readonly closable?: true;
 };
 
 export interface CloudConnectScreenProps {
@@ -212,6 +218,18 @@ export interface CloudConnectScreenProps {
     onExternalOpen?(url: string): void;
     /** The close button, Esc, and Cancel: back to the app. */
     onClose(): void;
+    /**
+     * Back on the first screen opened in a page's place, the welcome or the
+     * account's servers, where that leads somewhere other than where the
+     * close button does: the page it was opened from. Absent, that Back
+     * closes.
+     */
+    onStartBack?(): void;
+    /**
+     * Closing has begun: the screen is on its way out, and `onClose` follows
+     * once it is gone. For what stands under it and must leave with it.
+     */
+    onCloseStart?(): void;
     /** Try again after a failure. */
     onContinue(): void;
     /** The welcome's Sign in with Apple or GitHub, in the browser. */
@@ -493,13 +511,18 @@ export function CloudIntroScreen(props: CloudIntroScreenProps) {
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
     const { view, onClose } = props;
-    // Leaving plays the sheet back down first; the caller hears once it is gone.
-    const [dismissed, dismissedSet] = useState(false);
+    // Leaving plays the sheet back down first; the caller hears once it is gone,
+    // and which way it was left: closed, or back from its first screen.
+    const [dismissed, dismissedSet] = useState<false | "close" | "back">(false);
     // The sheet is drawn over the app, outside its shell, so what it opens (the
     // picture's crop) hangs here rather than inside the page that opened it.
     const [overlays, overlaysSet] = useState<HTMLElement | null>(null);
-    const closing = dismissed;
-    const dismiss = () => dismissedSet(true);
+    const closing = dismissed !== false;
+    const dismiss = () => {
+        if (!closing) props.onCloseStart?.();
+        dismissedSet("close");
+    };
+    const startBack = () => dismissedSet(props.onStartBack ? "back" : "close");
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect",
@@ -522,7 +545,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             data-happy-desktop-ui="cloud-connect-screen"
             onAnimationEnd={(event) => {
                 // Only the sheet's own motion; the pages inside dissolve too.
-                if (closing && event.target === event.currentTarget) onClose();
+                if (!closing || event.target !== event.currentTarget) return;
+                if (dismissed === "back" && props.onStartBack) props.onStartBack();
+                else onClose();
             }}
             // Esc leaves from every state, wherever focus is: a waiting step
             // has nothing focused inside the screen to hear the key.
@@ -532,7 +557,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                 const keyDown = (event: KeyboardEvent) => {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
                     event.preventDefault();
-                    dismiss();
+                    // In a page's place the welcome has no close button, and
+                    // Esc is its Back; everywhere else Esc closes.
+                    if (view.kind === "welcome" && view.start && !view.closable) startBack();
+                    else dismiss();
                 };
                 document.addEventListener("keydown", keyDown);
                 return () => document.removeEventListener("keydown", keyDown);
@@ -567,8 +595,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     back={{
                                         label: "Back",
                                         // The welcome is the first step: Back sinks the
-                                        // sheet onto the start page or the app.
-                                        onAction: dismiss,
+                                        // sheet onto the start page or the app, or the
+                                        // page the welcome was opened from.
+                                        onAction: startBack,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
@@ -789,7 +818,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     {...(joining
                                         ? { back: back() }
                                         : view.start
-                                          ? { back: { label: "Back", onSelect: dismiss } }
+                                          ? { back: { label: "Back", onSelect: startBack } }
                                           : {})}
                                     // An account on no server never lands here: it
                                     // goes straight to creating its first.
@@ -1072,7 +1101,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
                     <OnboardingMore onExternalOpen={props.onExternalOpen} />
-                    {view.start ? null : (
+                    {view.start && !view.closable ? null : (
                         <Button
                             aria-label="Close"
                             className="happy-cloud-connect__close"
