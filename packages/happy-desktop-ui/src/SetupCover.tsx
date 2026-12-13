@@ -1,8 +1,6 @@
 import { useContext, type ReactNode } from "react";
+import { inertHold } from "./inertHold";
 import { WindowCover, WindowCoverHostContext } from "./WindowOverlay";
-
-/** How many shown covers hold each element of the window inert. */
-const inertHolds = new WeakMap<Element, number>();
 
 /**
  * Makes everything beside the cover lane inert while a cover is shown — the
@@ -16,17 +14,7 @@ function coverInertHold(lane: HTMLElement | null | undefined) {
             ? [...lane.parentElement.children].filter((element) => element !== lane)
             : [];
         if (!node || covered.length === 0) return;
-        for (const element of covered) {
-            inertHolds.set(element, (inertHolds.get(element) ?? 0) + 1);
-            element.setAttribute("inert", "");
-        }
-        return () => {
-            for (const element of covered) {
-                const holds = (inertHolds.get(element) ?? 1) - 1;
-                inertHolds.set(element, holds);
-                if (holds === 0) element.removeAttribute("inert");
-            }
-        };
+        return inertHold(covered);
     };
 }
 
