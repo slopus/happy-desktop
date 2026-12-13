@@ -383,8 +383,10 @@
     flex: none;
     /* The subject ellipsizes, so it is the one line that always reaches its
        boundary: it stops short of where prose wraps, or a truncated command
-       reads as running off the surface. */
-    padding: 8px 96px 8px 30px;
+       reads as running off the surface. What a call shows gives this trailing
+       inset back to reach the reply's text end, so it reads it from here. */
+    --happy-activity-row-end: 96px;
+    padding: 8px var(--happy-activity-row-end) 8px 30px;
 }
 
 /* Tool calls remain compact single lines, but each owns 6px above and below so
@@ -410,7 +412,7 @@
    the same outset on both sides. Its height is measured where it is drawn. */
 .happy-conversation .happy-agent-activity-row .happy-agent-activity > .happy-inline-page {
     width: auto;
-    margin-right: calc(var(--happy-chat-text-end) - 96px);
+    margin-right: calc(var(--happy-chat-text-end) - var(--happy-activity-row-end));
 }
 
 .happy-conversation
@@ -575,7 +577,8 @@
    edge, the row's trailing inset is also the time's, so it matches the 30px
    leading inset and the line reads as evenly framed. */
 .happy-agent-activity-row[data-treatment="focused"] {
-    padding-right: 30px;
+    --happy-activity-row-end: 30px;
+    padding-right: var(--happy-activity-row-end);
 }
 
 /* The first card already sits inside the author line's text column. Repeating

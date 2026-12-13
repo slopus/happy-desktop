@@ -64,12 +64,13 @@ function expectTableGeometry(body: HTMLElement, source: string, label: string) {
     expect(table.dataset.layout, label).toBe("solved");
     /* The columns are solved at the scrollport's content box: in a
        conversation it reaches the transcript's edges and pads back to the
-       table's measure. */
+       table's measure, unrounded, as the renderer's ResizeObserver reads it:
+       a narrow table's widened width follows it. */
     const viewportStyle = getComputedStyle(viewport);
     const layout = markdownTableLayoutAt(
         source,
         source.indexOf("|"),
-        viewport.clientWidth -
+        viewport.getBoundingClientRect().width -
             Number.parseFloat(viewportStyle.paddingLeft) -
             Number.parseFloat(viewportStyle.paddingRight),
     )!;
@@ -108,7 +109,7 @@ for (const fixture of fixtures) {
             );
             const measure = Math.floor(viewport.getBoundingClientRect().width);
             if (fixture === "oneProseColumn" && measure >= 400) expect(layout.width).toBe(measure);
-            /* A table whose cells all fit on one line keeps its natural width. */
+            /* A table whose cells all fit on one line stays narrower than the measure. */
             if ((fixture === "fits" || fixture === "compactMatrix") && measure >= 500)
                 expect(layout.width).toBeLessThan(measure);
             if (fixture === "tooManyColumns" && widths[index]! <= 680)

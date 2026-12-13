@@ -1108,6 +1108,12 @@
     max-width: 100%;
 }
 
+/* A table in the reply's own flow keeps a fenced block's 12px from its
+   neighbours, so its lift does not crowd the text (`markdownBlockHeight`). */
+.happy-message__body--markdown > .happy-message__table-scroll {
+    margin-block: 12px;
+}
+
 /* A table that fits does not scroll; its scrollport does not clip, so the
    card's lift shows whole (`MarkdownTable` marks it). */
 .happy-message__table-scroll-viewport[data-table-fits] {

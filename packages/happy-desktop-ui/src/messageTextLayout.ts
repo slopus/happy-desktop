@@ -69,7 +69,7 @@ const CODE_LINE = 20;
 const CODE_PADDING = 9;
 /** `.happy-message__body--markdown code`: 14px mono with 5px of inline padding each side. */
 const INLINE_CODE_FONT = `14px ${MONO_FAMILY}`;
-/** `.happy-message__body > * + *` stacking, and the wider margin around `pre`. */
+/** `.happy-message__body > * + *` stacking, and the wider margin around `pre` and a table. */
 const BLOCK_GAP = 8;
 const CODE_GAP = 12;
 /** `hr`, and the 8px vertical / 12px horizontal padding inside every table cell. */
@@ -1700,11 +1700,15 @@ function markdownBlockHeight(
     if (node.type === "table") {
         const layout = markdownTableLayout(node, measure, cache, footnotes);
         /* Whole-pixel columns wider than the whole-pixel scrollport scroll, and
-           its bar adds a lane below the rows. */
-        return flow(
-            layout.height +
+           its bar adds a lane below the rows. In the reply's own flow it keeps
+           a fenced block's margins. */
+        return {
+            height:
+                layout.height +
                 (layout.width > Math.floor(measure + INLINE_MEASURE_EPSILON) ? scrollbarLane : 0),
-        );
+            marginTop: codeMargins ? CODE_GAP : 0,
+            marginBottom: codeMargins ? CODE_GAP : 0,
+        };
     }
     if (node.type === "thematicBreak") return flow(RULE_HEIGHT);
     if (node.type === "blockquote")
@@ -2016,11 +2020,10 @@ function markdownTableLayout(
                 Math.ceil(hard[index]!) + TABLE_CELL_INLINE_PADDING,
             );
     }
-    const columnWidths = tableColumnWidths(
-        min,
-        max,
-        hard,
-        Math.max(0, Math.floor(measure + INLINE_MEASURE_EPSILON)),
+    const target = Math.max(0, Math.floor(measure + INLINE_MEASURE_EPSILON));
+    const columnWidths = tableColumnsWiden(
+        tableColumnWidths(min, max, hard, target),
+        Math.floor(target * TABLE_MIN_SHARE),
     );
     const rowLines = rows.map((row) =>
         row.reduce(
@@ -2048,6 +2051,26 @@ function markdownTableLayout(
             0,
         ),
     };
+}
+/** The least share of its measure a reply's table takes; a narrower one is
+ * widened to it. */
+const TABLE_MIN_SHARE = 0.7;
+/**
+ * Widens columns to `width` in proportion to their own widths, the spare
+ * pixels one each to the first columns. Only a table whose cells all fit on
+ * one line is narrower than its measure, so a wider column never wraps and
+ * the rows keep their lines.
+ */
+function tableColumnsWiden(widths: readonly number[], width: number): number[] {
+    const total = widths.reduce((sum, column) => sum + column, 0);
+    if (total === 0 || total >= width) return [...widths];
+    const grown = widths.map((column) => Math.floor((column * width) / total));
+    let remainder = width - grown.reduce((sum, column) => sum + column, 0);
+    for (let index = 0; remainder > 0; index = (index + 1) % grown.length) {
+        grown[index]! += 1;
+        remainder -= 1;
+    }
+    return grown;
 }
 function markdownFootnoteBackrefs(count: number): string {
     let text = "";
