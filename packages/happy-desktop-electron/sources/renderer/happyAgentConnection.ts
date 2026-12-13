@@ -679,12 +679,12 @@ export function happyAgentConnectionOpen(input: {
         // Cloud web authenticates same-origin reads with the edge's cookies. Desktop's
         // normal connection proxy attaches the remote credential outside this document.
         spaceTransport: {
-            request:
-                cloudRequest ??
-                happyCloudRequestCreate({
-                    endpoint: directClient.endpoint,
-                    token: "happy-local-capability",
-                }),
+            request: happyCloudRequestCreate({
+                endpoint: directClient.endpoint,
+                token: "happy-local-capability",
+                fetch: (url, init) =>
+                    fetch(url, { ...init, redirect: "error", referrerPolicy: "no-referrer" }),
+            }),
             response: (path, init) => {
                 const headers = new Headers(init.headers);
                 headers.set("authorization", "Bearer happy-local-capability");

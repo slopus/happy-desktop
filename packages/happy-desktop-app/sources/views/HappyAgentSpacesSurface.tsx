@@ -5,7 +5,11 @@ import type {
     HappyAgentChiefOfStaffRequest,
     HappyAgentSpaceViewerStore,
 } from "happy-desktop-state";
-import { HappyAgentSpacesPage, HappyAgentSpaceViewer } from "happy-desktop-ui";
+import {
+    HappyAgentSpaceFrame,
+    HappyAgentSpacesPage,
+    HappyAgentSpaceViewer,
+} from "happy-desktop-ui";
 
 interface SpacesProps {
     readonly spaces: HappyAgentSpaces;
@@ -82,6 +86,15 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
                     message: viewer.error?.message ?? "Cannot open this Space.",
                 })
             }
-        ></HappyAgentSpaceViewer>
+        >
+            {viewer.page && (
+                <HappyAgentSpaceFrame
+                    key={`${props.spaceId}:${props.preview}:${viewer.page.number}`}
+                    title={viewer.page.title}
+                    files={viewer.page.files}
+                    request={store.appRequest}
+                />
+            )}
+        </HappyAgentSpaceViewer>
     );
 }

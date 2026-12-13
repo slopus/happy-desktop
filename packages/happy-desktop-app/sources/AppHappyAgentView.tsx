@@ -16575,6 +16575,7 @@ function HappyAgentPanelChatSurface(props: {
     readonly previewContext: ConversationPreviewContext;
 }) {
     const chat = props.chat ?? happyAgentPanelChatNone;
+    const spaceOpen = use(SpaceOpenContext);
     const snapshot = useSyncExternalStore(chat.subscribe, chat.get, chat.get);
     const chatSnapshot = snapshot.type === "ready" ? snapshot.chat : undefined;
     const previewBindings = useConversationPreviews({
@@ -16596,10 +16597,11 @@ function HappyAgentPanelChatSurface(props: {
     return (
         <ConversationView
             {...linkPreviews}
-            {...(previews
+            {...(previews || spaceOpen
                 ? {
                       inlinePages: {
                           previews,
+                          spaceOpen,
                           artifacts: inlineArtifactsStoreNoop.get(),
                           artifactsRequest: inlineArtifactsStoreNoop.request,
                           artifactOpen: props.artifactOpen,

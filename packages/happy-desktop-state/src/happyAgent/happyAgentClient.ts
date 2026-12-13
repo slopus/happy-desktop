@@ -1497,6 +1497,7 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return (search ??= happyAgentSearchStoreCreate({
                 client: deps.client,
+                ...(deps.spaceTransport ? { spaceRequest: deps.spaceTransport.request } : {}),
                 sync: deps.connection.sync,
                 team: () => deps.connection.team(),
             }));
