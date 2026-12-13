@@ -90,14 +90,6 @@
     color: var(--text-secondary);
 }
 
-/* The Happy Cloud account the chat is pinned to, after the model's name. */
-.happy-composer-model-control__pinned {
-    max-width: 140px;
-    overflow: hidden;
-    color: var(--text-secondary);
-    text-overflow: ellipsis;
-}
-
 /* The usage warning: one ring before the model name, present only while the
  * selected account runs low, so a quiet pill reserves no room for it. The
  * ring's 12px box sits on the pill's centre line with the name's 18px line. */

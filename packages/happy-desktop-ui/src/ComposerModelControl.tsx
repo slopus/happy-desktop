@@ -580,7 +580,7 @@ function UsageGauge(props: {
 
 /**
  * An account's usage at the end of its row: what is left of its week, as
- * "62% wk", or of its session when its service reports no week. An account without a
+ * "62%", or of its session when its service reports no week. An account without a
  * reading (an API key, one never read) shows nothing, so its name keeps the
  * whole row. A signed-out account says so instead, since whatever it had
  * left cannot be used. The model picker's account list and the failure card's
@@ -620,8 +620,8 @@ export function ComposerModelAccountGauge(props: { usage: ComposerModelAccountUs
                       ? `${window.label}: started over, not read since`
                       : `${window.label}: ${String(usageLeft(window))}% left`
             }
-            // Said for what it is, since an account is picked by it: the week, or the session.
-            unit={usage.week ? "% wk" : "% session"}
+            // The week goes unsaid, as it nearly always is; a session alone is named.
+            unit={usage.week ? "%" : "% session"}
             unknown={unconfirmed}
             window={window}
         />
@@ -805,7 +805,7 @@ function HeaderUsage(props: { usage: ComposerModelAccountUsage | undefined }) {
             <Tooltip label={warning.label} placement="bottom">
                 <UsageGauge
                     blocked={warning.window.blocking === true}
-                    unit={warning.kind === "week" ? "% wk" : "% session"}
+                    unit={warning.kind === "week" ? "%" : "% session"}
                     window={warning.window}
                 />
             </Tooltip>
@@ -1257,13 +1257,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         : (selectedModel?.label ?? selection?.model ?? "");
     const effortCurrent = selectedRow ? effortIndex(selectedRow) : -1;
     const effortLabel = selectedRow?.model.efforts[effortCurrent]?.label;
-    /** The Happy Cloud account the chat is pinned to, said after the model; automatic says nothing. */
-    const pillPinned =
-        selection?.member === undefined
-            ? undefined
-            : liveUsage?.members
-                  ?.get(selection.account)
-                  ?.find((member) => member.id === selection.member)?.label;
     const warning = selection
         ? // A pinned account warns for itself, not for its pool's average.
           usageWarning(liveUsage?.accounts.get(selection.member ?? selection.account))
@@ -1803,7 +1796,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 aria-haspopup={hasModels ? "dialog" : undefined}
                 aria-label={
                     hasModels
-                        ? `Model: ${modelLabel}${pillPinned ? ` on ${pillPinned}` : ""}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
+                        ? `Model: ${modelLabel}.${effortLabel ? ` Effort: ${effortLabel}.` : ""}${warning ? ` ${warning.label}.` : ""}`
                         : modelLabel
                 }
                 className="happy-composer-model-control__trigger"
@@ -1829,14 +1822,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 ) : null}
                 <span className="happy-composer-model-control__summary">
                     <span>{modelLabel}</span>
-                    {pillPinned ? (
-                        <span
-                            className="happy-composer-model-control__pinned"
-                            data-happy-desktop-ui="composer-model-control-pinned"
-                        >
-                            {pillPinned}
-                        </span>
-                    ) : null}
                     {hasModels && effortLabel ? (
                         <span className="happy-composer-model-control__effort">{effortLabel}</span>
                     ) : null}

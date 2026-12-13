@@ -319,13 +319,13 @@ it("starts on any account by default, every account a choice saying what its wee
     expect(any.querySelector(".happy-composer-model-control__name")?.textContent).toBe(
         "Any account",
     );
-    expect(query(any, "usage-gauge")?.textContent).toBe("60% wk");
+    expect(query(any, "usage-gauge")?.textContent).toBe("60%");
 
     const members = queryAll(panel, "member");
     expect(members.map((member) => member.textContent)).toEqual([
-        "maya@northwind.dev80% wk",
-        "jon@northwind.dev40% wk",
-        "ci@northwind.dev60% wk",
+        "maya@northwind.dev80%",
+        "jon@northwind.dev40%",
+        "ci@northwind.dev60%",
         "lost@northwind.devSigned out",
         "spare@northwind.devPaused",
         "key@northwind.dev",
@@ -354,7 +354,7 @@ it("starts on any account by default, every account a choice saying what its wee
     expect(query(view.container, "pinned")).toBeNull();
 });
 
-it("starts on a picked account, naming it on the pill, and picks any account again", async () => {
+it("starts on a picked account, naming it in the menu only, and picks any account again", async () => {
     const onMemberSelect = vi.fn();
     const { view, accountsOpen } = renderPicker(onMemberSelect);
     await view.ready();
@@ -363,13 +363,13 @@ it("starts on a picked account, naming it on the pill, and picks any account aga
     await userEvent.click(queryAll(panel, "member")[1]!);
     expect(onMemberSelect).toHaveBeenLastCalledWith("codex", "jon");
     const trigger = query(view.container, "trigger")!;
-    await vi.waitFor(() => {
-        expect(query(trigger, "pinned")?.textContent).toBe("jon@northwind.dev");
-    });
-    expect(trigger.getAttribute("aria-label")).toContain("Model: GPT-6 Sol on jon@northwind.dev.");
+    expect(query(trigger, "pinned")).toBeNull();
+    expect(trigger.getAttribute("aria-label")).toContain("Model: GPT-6 Sol.");
 
     panel = await accountsOpen();
-    expect(query(view.container, "account-label")?.textContent).toContain("jon@northwind.dev");
+    await vi.waitFor(() => {
+        expect(query(view.container, "account-label")?.textContent).toContain("jon@northwind.dev");
+    });
     expect(query(panel, "routed")!.getAttribute("aria-checked")).toBe("false");
     expect(queryAll(panel, "member").map((member) => member.getAttribute("aria-checked"))).toEqual([
         "false",
@@ -388,9 +388,7 @@ it("starts on a picked account, naming it on the pill, and picks any account aga
 
     await userEvent.click(query(panel, "routed")!);
     expect(onMemberSelect).toHaveBeenLastCalledWith("codex", undefined);
-    await vi.waitFor(() => {
-        expect(query(trigger, "pinned")).toBeNull();
-    });
+    expect(query(trigger, "pinned")).toBeNull();
 });
 
 it("lists the accounts for their usage alone where none can be picked", async () => {
@@ -402,33 +400,23 @@ it("lists the accounts for their usage alone where none can be picked", async ()
         Array.from({ length: 6 }, () => "menuitem"),
     );
     expect(members.every((member) => member.getAttribute("aria-disabled") === "true")).toBe(true);
-    expect(query(members[0]!, "usage-gauge")?.textContent).toBe("80% wk");
+    expect(query(members[0]!, "usage-gauge")?.textContent).toBe("80%");
 });
 
 it("follows the chat to the account the cloud moved it to", async () => {
     const { view, accountsOpen, move } = renderPicker(() => undefined);
     await view.ready();
     move({ ...ANY, member: "maya" });
-    const trigger = query(view.container, "trigger")!;
-    await vi.waitFor(() => {
-        expect(query(trigger, "pinned")?.textContent).toBe("maya@northwind.dev");
-    });
-
-    // maya@ was refused, so the cloud moved the chat on to ci@.
+    // maya@ was refused, so the cloud moved the chat on to ci@; the pill names neither.
     move({ ...ANY, member: "ci" });
-    await vi.waitFor(() => {
-        expect(query(trigger, "pinned")?.textContent).toBe("ci@northwind.dev");
-    });
     const panel = await accountsOpen();
-    expect(queryAll(panel, "member").map((member) => member.getAttribute("aria-checked"))).toEqual([
-        "false",
-        "false",
-        "true",
-        "false",
-        "false",
-        "false",
-    ]);
+    await vi.waitFor(() => {
+        expect(
+            queryAll(panel, "member").map((member) => member.getAttribute("aria-checked")),
+        ).toEqual(["false", "false", "true", "false", "false", "false"]);
+    });
     expect(query(view.container, "account-label")?.textContent).toContain("ci@northwind.dev");
+    expect(query(query(view.container, "trigger")!, "pinned")).toBeNull();
 });
 
 function chatAccount(credentialId: string, label: string | null): HappyAgentCloudChatAccount {
