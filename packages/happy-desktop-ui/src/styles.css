@@ -163,6 +163,7 @@
 @import "./styles/mobile-access-confirmation.css";
 @import "./styles/mobile-pairing.css";
 @import "./styles/mobile-link-codes.css";
+@import "./styles/mobile-legacy-link-codes.css";
 @import "./styles/happy-agent-secret-settings.css";
 @import "./styles/happy-agent-cluster-secret-settings.css";
 @import "./styles/happy-agent-tunnels-settings.css";

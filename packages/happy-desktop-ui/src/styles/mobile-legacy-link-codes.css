@@ -1,0 +1,63 @@
+/*
+ * The legacy phone flow's two steps (MobileLegacyLinkCodes.tsx): whether the
+ * phone has Happy, with the download code held in its own room, then the
+ * pairing code in MobileLinkCodes' room.
+ */
+
+.happy-mobile-legacy-get-app {
+    --happy-qr-code-size: var(--happy-mobile-legacy-download-code, 224px);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+}
+
+.happy-mobile-legacy-get-app__choices {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+/* The code and its line, or the same room empty, so Continue never moves. */
+.happy-mobile-legacy-get-app__download {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    height: calc(var(--happy-qr-code-size) + 48px);
+}
+
+.happy-mobile-legacy-get-app__download .happy-qr-code {
+    padding: 0;
+    box-shadow: none;
+}
+
+.happy-mobile-legacy-get-app__detail {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 36px;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.happy-mobile-legacy-get-app__raw-url {
+    color: var(--text);
+    font-weight: 500;
+    user-select: all;
+}
+
+/* The scanner is inside Happy, not the camera: the app's name is underlined. */
+.happy-mobile-legacy-link__app {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.happy-setup-page[data-backdrop="sky"] .happy-mobile-legacy-get-app {
+    --text: var(--onboarding-foreground);
+    --text-secondary: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+}
