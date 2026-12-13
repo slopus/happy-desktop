@@ -4,27 +4,20 @@
  * pairing code in MobileLinkCodes' room.
  */
 
-/* One fixed room, the code's height, with the choices or the code centred
-   in it: the code's centre lands where the choices' was. */
-.happy-mobile-legacy-get-app {
-    --happy-qr-code-size: var(--happy-mobile-legacy-download-code, 224px);
-    /* The pairing code's own 8% quiet zone, so both codes read as one family. */
-    --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    /* The code with its gap and two lines (12 + 36) under it, and the same
-       48px held over it, so the code's centre is the room's, where the cards' is. */
-    height: calc(var(--happy-qr-code-size) + 96px);
+/* Get Happy Mobile App draws in MobileLinkCodes' room, as Link This Computer
+   does, so the download code and the pairing code land at the same place. */
+.happy-mobile-link-codes[data-variant="legacy-get-app"] .happy-mobile-link-codes__step {
+    width: 528px;
 }
 
+/* The cards fill the code's square and centre on it. */
 .happy-mobile-legacy-get-app__choices {
     display: flex;
     flex: none;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: center;
     gap: 16px;
+    height: var(--happy-mobile-link-code);
 }
 
 /* A choice as a card, as Happy Cloud's sign-in offers its two ways: a
@@ -69,25 +62,11 @@
     line-height: 18px;
 }
 
-.happy-mobile-legacy-get-app__download {
-    padding-top: 48px;
-    display: flex;
-    flex: none;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-}
-
-.happy-mobile-legacy-get-app__download .happy-qr-code {
-    padding: 0;
-    box-shadow: none;
-}
-
 .happy-mobile-legacy-get-app__detail {
     margin: 0;
     color: var(--text-secondary);
     font-size: 13px;
-    line-height: 18px;
+    line-height: 28px;
     text-align: center;
     white-space: nowrap;
 }
@@ -102,9 +81,4 @@
 .happy-mobile-legacy-link__app {
     text-decoration: underline;
     text-underline-offset: 3px;
-}
-
-.happy-setup-page[data-backdrop="sky"] .happy-mobile-legacy-get-app {
-    --text: var(--onboarding-foreground);
-    --text-secondary: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
 }

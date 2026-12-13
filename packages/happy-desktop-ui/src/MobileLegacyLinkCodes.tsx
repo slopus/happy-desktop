@@ -24,40 +24,56 @@ export interface MobileLegacyGetAppProps {
  */
 export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
     return (
-        <Box className="happy-mobile-legacy-get-app" data-happy-desktop-ui="mobile-legacy-get-app">
-            {props.downloading ? (
-                <Box className="happy-mobile-legacy-get-app__download">
-                    <QRCode
-                        data={DOWNLOAD_URL}
-                        data-testid="happy-mobile-store-qr"
-                        label="QR code to download Happy mobile app"
-                        size={224}
-                    />
-                    <p className="happy-mobile-legacy-get-app__detail">
-                        Scan with your phone’s camera,
-                        <br />
-                        or open{" "}
-                        <span className="happy-mobile-legacy-get-app__raw-url">
-                            {DOWNLOAD_LINK_TEXT}
-                        </span>
-                    </p>
+        <Box
+            className="happy-mobile-link-codes"
+            data-happy-desktop-ui="mobile-legacy-get-app"
+            data-variant="legacy-get-app"
+        >
+            <section aria-label="Get Happy Mobile App" className="happy-mobile-link-codes__step">
+                {/* Link This Computer's heading, in the same room, so the code
+                    lands at the same place on both screens. */}
+                <Box className="happy-mobile-link-codes__step-heading">
+                    {props.downloading ? (
+                        <h3 className="happy-mobile-link-codes__step-title">
+                            Scan with your phone’s camera
+                        </h3>
+                    ) : null}
                 </Box>
-            ) : (
-                <Box className="happy-mobile-legacy-get-app__choices">
-                    <ChoiceCard
-                        caption="Go straight to linking."
-                        icon="phone-portrait-outline"
-                        onClick={props.onHaveApp}
-                        title="I have Happy mobile app already"
-                    />
-                    <ChoiceCard
-                        caption="Scan with your phone’s camera."
-                        icon="qr-code-outline"
-                        onClick={props.onDownload}
-                        title="Download Happy mobile app"
-                    />
+                <Box className="happy-mobile-link-codes__step-body">
+                    {props.downloading ? (
+                        <Box className="happy-mobile-pairing__code">
+                            <QRCode
+                                data={DOWNLOAD_URL}
+                                data-testid="happy-mobile-store-qr"
+                                label="QR code to download Happy mobile app"
+                                size={224}
+                            />
+                            <p className="happy-mobile-legacy-get-app__detail">
+                                or open{" "}
+                                <span className="happy-mobile-legacy-get-app__raw-url">
+                                    {DOWNLOAD_LINK_TEXT}
+                                </span>
+                            </p>
+                        </Box>
+                    ) : (
+                        // The cards stand in the code's square, centred on it.
+                        <Box className="happy-mobile-legacy-get-app__choices">
+                            <ChoiceCard
+                                caption="Go straight to linking."
+                                icon="phone-portrait-outline"
+                                onClick={props.onHaveApp}
+                                title="I have Happy mobile app already"
+                            />
+                            <ChoiceCard
+                                caption="Scan with your phone’s camera."
+                                icon="qr-code-outline"
+                                onClick={props.onDownload}
+                                title="Download Happy mobile app"
+                            />
+                        </Box>
+                    )}
                 </Box>
-            )}
+            </section>
         </Box>
     );
 }

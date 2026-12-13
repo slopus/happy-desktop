@@ -194,7 +194,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                     onHaveApp={() => props.onHaveApp?.()}
                 />
             ),
-            className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--get-app",
+            className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
             copy: <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />,
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
             placement: "centered",
