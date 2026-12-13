@@ -142,7 +142,20 @@ function code(props: CloudPhoneSignInProps): ReactNode {
                 />
             );
         case "signedIn":
-            return null;
+            // No page of its own: the code's room waits while the server
+            // opens, and says so only if it could not.
+            return state.problem === undefined ? (
+                <PairingCodePlaceholder countdown={false} size={CODE_SIZE} />
+            ) : (
+                <Ended
+                    actionLabel="Try again"
+                    detail={state.problem}
+                    icon="close-circle"
+                    onAction={props.onContinue}
+                    title="Happy couldn’t open Happy Cloud"
+                    tone="danger"
+                />
+            );
     }
 }
 
@@ -155,9 +168,10 @@ function code(props: CloudPhoneSignInProps): ReactNode {
  *
  * One code stands in one fixed room (`MobileLinkCodes`), and everything the
  * sign-in goes through happens in the code's own place: on its way, on screen
- * with its countdown, expired, failed. Approved, the server and who approved
- * it stand centred in the same room and the page offers Continue. Until then
- * the way to sign in on this computer instead stays under the code, and Back
+ * with its countdown, expired, failed. Approved, there is no page of its
+ * own: the room waits while the server opens, and only a server that could
+ * not be opened says so there, with Try again. Until a phone approves the
+ * way to sign in on this computer instead stays under the code, and Back
  * returns to the introduction and its two ways.
  *
  * Props only: the code is opaque, and whoever makes it owns what it carries.
@@ -170,15 +184,7 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
         ...(props.help ? { help: props.help } : {}),
         // Signed in, there is nothing left to go back from: only on.
         ...(signedIn
-            ? {
-                  action: {
-                      label: "Continue",
-                      onSelect: props.onContinue,
-                      ...(state.continuing ? { busy: true } : {}),
-                  },
-                  // In the slot under the action, which holds its room either way.
-                  ...(state.problem === undefined ? {} : { footnote: state.problem }),
-              }
+            ? {}
             : {
                   back: { label: "Back", onSelect: props.onBack },
                   secondary: {
@@ -191,28 +197,14 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
                 code={code(props)}
                 detail="Then approve this computer there."
                 title="Scan with your phone"
-                {...(signedIn
-                    ? {
-                          result: (
-                              <PairingResult
-                                  detail={`Signed in as ${state.accountLabel}`}
-                                  icon="checkmark-circle"
-                                  title={state.serverName}
-                                  tone="success"
-                              />
-                          ),
-                      }
-                    : {})}
             />
         ),
         className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
-        copy: signedIn
-            ? "Your phone signed this computer in."
-            : "Your phone signs this computer in. Nothing to type here.",
+        copy: "Your phone signs this computer in. Nothing to type here.",
         "data-testid": "cloud-phone-sign-in",
         decoration: <SetupDrift scenes={SIGN_IN_DRIFT} />,
         placement: "centered",
-        title: signedIn ? "Signed in to Happy Cloud" : "Sign in with your phone",
+        title: "Sign in with your phone",
         // Approval replaces only what stands in the code's room, not the page.
         transitionKey: "cloud-phone-sign-in",
     };

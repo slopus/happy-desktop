@@ -611,6 +611,18 @@ const screens: readonly {
             ),
     },
     {
+        id: "connect-phone-scanned",
+        label: "Get Mobile App · one code scanned · the same emoji check as Link This Computer",
+        render: () =>
+            onboarding(
+                { kind: "happy-mobile-desktop", step: { kind: "link" } },
+                undefined,
+                false,
+                "dark",
+                linkPairingOptions({ direct: direct.verifying, directPhoneConfirmsAlone: true }),
+            ),
+    },
+    {
         id: "phone-connected",
         label: "Link Mobile App · linked, the last page",
         render: () =>

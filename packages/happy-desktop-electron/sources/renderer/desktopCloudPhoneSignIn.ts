@@ -39,7 +39,11 @@ export interface DesktopCloudPhoneSignIn {
      * they leave for what is behind both.
      */
     cloudCloseStart(): void;
-    /** Into the server a phone signed this computer in to, as its access allows. */
+    /**
+     * Into the server a phone signed this computer in to, as its access
+     * allows: on its own the moment a phone approves, with no page between,
+     * and again from Try again after it could not.
+     */
     continue(): void;
     [Symbol.dispose](): void;
 }
@@ -76,7 +80,7 @@ export function desktopCloudPhoneSignInCreate(input: {
     const cloudUnsubscribe = cloudConnect.subscribe(() => {
         if (cloudConnect.get() === undefined && store.get().kind === "desktopOnly") store.close();
     });
-    return {
+    const signIn: DesktopCloudPhoneSignIn = {
         store,
         open(origin) {
             inAppBefore = new Set(input.serversInApp());
@@ -153,7 +157,16 @@ export function desktopCloudPhoneSignInCreate(input: {
         },
         [Symbol.dispose]() {
             cloudUnsubscribe();
+            signedInUnsubscribe();
             store[Symbol.dispose]();
         },
     };
+    // A phone's approval goes straight on into its server, in the same call
+    // as it arrives, so no page ever says it was signed in.
+    const signedInUnsubscribe = store.subscribe(() => {
+        const page = store.get();
+        if (page.kind === "signedIn" && page.continuing !== true && page.problem === undefined)
+            signIn.continue();
+    });
+    return signIn;
 }

@@ -67,13 +67,8 @@ const screens: readonly {
         state: { kind: "failed", message: "Happy Cloud isn’t reachable right now." },
     },
     {
-        id: "signed-in",
-        label: "A phone approved",
-        state: { kind: "signedIn", serverName: "acme", accountLabel: "ada@example.com" },
-    },
-    {
         id: "signed-in-opening",
-        label: "A phone approved · opening the server",
+        label: "A phone approved · opening the server straight away, no page of its own",
         state: {
             kind: "signedIn",
             serverName: "acme",
@@ -92,12 +87,6 @@ const screens: readonly {
         },
     },
     {
-        appearance: "light",
-        id: "signed-in-light",
-        label: "A phone approved · light appearance",
-        state: { kind: "signedIn", serverName: "acme", accountLabel: "ada@example.com" },
-    },
-    {
         id: "desktop-only",
         label: "Sign in on this computer · the ways to sign in, not introduced again",
         state: "desktop-only",
@@ -113,12 +102,6 @@ const screens: readonly {
         label: "From the sidebar’s “+” · code on screen, with Close",
         overApp: true,
         state: { kind: "code", link, expiresAt: now + 272_000, now },
-    },
-    {
-        id: "add-signed-in",
-        label: "From the sidebar’s “+” · a phone approved, with Close",
-        overApp: true,
-        state: { kind: "signedIn", serverName: "acme", accountLabel: "ada@example.com" },
     },
     {
         id: "add-desktop-only",

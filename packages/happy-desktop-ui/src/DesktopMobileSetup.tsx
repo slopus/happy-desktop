@@ -206,7 +206,11 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     // what stands in the code's place.
     if (step.kind === "link") {
         const { completed } = props.pairingOptions;
-        const legacy = props.linkCodes === "legacy-two-codes";
+        // Once a phone has scanned, both forms show the legacy flow's emoji
+        // check, Link This Computer, exactly; only the code before differs.
+        const legacy =
+            props.linkCodes === "legacy-two-codes" ||
+            (props.pairingOptions.verifying && !completed);
         const result = completed ? (
             <PairingResult
                 detail="Your phone can now reach this computer directly."
