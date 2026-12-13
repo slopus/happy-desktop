@@ -35,7 +35,10 @@ export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
                 <Box className="happy-mobile-link-codes__step-heading">
                     {props.downloading ? (
                         <h3 className="happy-mobile-link-codes__step-title">
-                            Scan with your phone’s camera
+                            Scan with your{" "}
+                            <strong className="happy-mobile-link-codes__emphasis">
+                                phone’s camera
+                            </strong>
                         </h3>
                     ) : null}
                 </Box>
@@ -65,7 +68,15 @@ export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
                                 title="I have Happy mobile app already"
                             />
                             <ChoiceCard
-                                caption="Scan with your phone’s camera."
+                                caption={
+                                    <>
+                                        Scan with your{" "}
+                                        <strong className="happy-mobile-link-codes__emphasis">
+                                            phone’s camera
+                                        </strong>
+                                        .
+                                    </>
+                                }
                                 icon="qr-code-outline"
                                 onClick={props.onDownload}
                                 title="Download Happy mobile app"
@@ -82,7 +93,7 @@ export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
 function ChoiceCard(props: {
     readonly icon: IoniconName;
     readonly title: string;
-    readonly caption: string;
+    readonly caption: ReactNode;
     onClick(): void;
 }) {
     return (
@@ -140,7 +151,9 @@ export function MobileLegacyLinkCodes(props: MobileLegacyLinkCodesProps) {
                             ) : (
                                 <>
                                     Scan with the{" "}
-                                    <span className="happy-mobile-legacy-link__app">Happy app</span>
+                                    <strong className="happy-mobile-link-codes__emphasis">
+                                        Happy app
+                                    </strong>
                                 </>
                             )}
                         </h3>

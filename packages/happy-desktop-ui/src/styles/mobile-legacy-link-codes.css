@@ -76,9 +76,3 @@
     font-weight: 500;
     user-select: all;
 }
-
-/* The scanner is inside Happy, not the camera: the app's name is underlined. */
-.happy-mobile-legacy-link__app {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-}

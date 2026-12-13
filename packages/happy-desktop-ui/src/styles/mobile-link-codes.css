@@ -84,6 +84,11 @@
     text-align: center;
 }
 
+/* What to scan with, or which app scans: the words that matter, in bold. */
+.happy-mobile-link-codes__emphasis {
+    font-weight: 700;
+}
+
 /*
  * The code's fixed room: the code, then its copy link and countdown
  * (12 + 28 + 4 + 16), and under them room for a warning, with room to spare.

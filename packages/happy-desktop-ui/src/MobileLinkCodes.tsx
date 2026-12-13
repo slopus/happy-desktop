@@ -46,7 +46,18 @@ export function MobileLinkCodes(props: MobileLinkCodesProps) {
                         className="happy-mobile-link-codes__step-heading"
                         data-scanned={scanned ? "" : undefined}
                     >
-                        <h3 className="happy-mobile-link-codes__step-title">{title}</h3>
+                        <h3 className="happy-mobile-link-codes__step-title">
+                            {title === TITLE ? (
+                                <>
+                                    Scan with your{" "}
+                                    <strong className="happy-mobile-link-codes__emphasis">
+                                        phone’s camera
+                                    </strong>
+                                </>
+                            ) : (
+                                title
+                            )}
+                        </h3>
                         {props.detail === undefined ? null : (
                             <p className="happy-mobile-link-codes__detail">{props.detail}</p>
                         )}
