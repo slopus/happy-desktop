@@ -470,19 +470,39 @@ export interface CloudIntroScreenProps {
     onBack(): void;
     /** Show QR code: on to the phone's code, which is made only then. */
     onCodeShow(): void;
-    /** Continue on this computer: on to the ways to sign in, with no code made. */
+    /** Sign in on this computer: on to the ways to sign in, with no code made. */
     onDesktopOnly(): void;
 }
 
 /**
  * The two ways to sign in to Happy Cloud, side by side under its introduction
- * and weighing the same: this computer first, then the phone's code, in two
- * columns as wide as each other, each one pill and one line of what it leads
- * to. Neither is focused when the page opens, so a key still held from the
- * page before chooses nothing, and Tab reaches them in reading order.
+ * and weighing the same: this computer first, then the phone's code, as two
+ * tiles as wide and as tall as each other, each its mark over its name and
+ * one line of what it leads to. A tile is one button, named by its name and
+ * described by its line. Neither is focused when the page opens, so a key
+ * still held from the page before chooses nothing, and Tab reaches them in
+ * reading order.
  */
 function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void }) {
     const id = useId();
+    const ways = [
+        {
+            id: "here",
+            label: "Sign in on this computer",
+            mark: "laptop-outline",
+            note: "You can set up your phone later.",
+            onSelect: props.onDesktopOnly,
+            testId: "cloud-intro-desktop-only",
+        },
+        {
+            id: "phone",
+            label: "Show QR code",
+            mark: "qr-code-outline",
+            note: "Scan with your phone.",
+            onSelect: props.onCodeShow,
+            testId: "cloud-intro-code-show",
+        },
+    ] as const;
     return (
         <div
             aria-label="How to sign in"
@@ -490,42 +510,28 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
             data-happy-desktop-ui="cloud-sign-in-choice"
             role="group"
         >
-            <div className="happy-cloud-connect__choice-way">
-                <Button
-                    aria-describedby={`${id}-here`}
-                    className="happy-cloud-connect__choice-button"
-                    data-testid="cloud-intro-desktop-only"
-                    onClick={props.onDesktopOnly}
-                    size="large"
-                    variant="secondary"
+            {ways.map((way) => (
+                <button
+                    aria-describedby={`${id}-${way.id}-note`}
+                    aria-labelledby={`${id}-${way.id}`}
+                    className="happy-cloud-connect__choice-tile"
+                    data-happy-desktop-ui="cloud-sign-in-choice-tile"
+                    data-testid={way.testId}
+                    key={way.id}
+                    onClick={way.onSelect}
+                    type="button"
                 >
-                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
-                        <Ionicon name="laptop-outline" size={18} />
+                    <span aria-hidden="true" className="happy-cloud-connect__choice-mark">
+                        <Ionicon name={way.mark} size={24} />
                     </span>
-                    Continue on this computer
-                </Button>
-                <p className="happy-cloud-connect__choice-note" id={`${id}-here`}>
-                    You can set up your phone later.
-                </p>
-            </div>
-            <div className="happy-cloud-connect__choice-way">
-                <Button
-                    aria-describedby={`${id}-phone`}
-                    className="happy-cloud-connect__choice-button"
-                    data-testid="cloud-intro-code-show"
-                    onClick={props.onCodeShow}
-                    size="large"
-                    variant="secondary"
-                >
-                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
-                        <Ionicon name="qr-code-outline" size={18} />
+                    <span className="happy-cloud-connect__choice-label" id={`${id}-${way.id}`}>
+                        {way.label}
                     </span>
-                    Show QR code
-                </Button>
-                <p className="happy-cloud-connect__choice-note" id={`${id}-phone`}>
-                    Scan with your phone.
-                </p>
-            </div>
+                    <span className="happy-cloud-connect__choice-note" id={`${id}-${way.id}-note`}>
+                        {way.note}
+                    </span>
+                </button>
+            ))}
         </div>
     );
 }

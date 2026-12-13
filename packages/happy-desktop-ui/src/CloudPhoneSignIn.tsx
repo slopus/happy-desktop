@@ -182,7 +182,7 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
             : {
                   back: { label: "Back", onSelect: props.onBack },
                   secondary: {
-                      label: "Continue on this computer instead",
+                      label: "Sign in on this computer instead",
                       onSelect: props.onDesktopOnly,
                   },
               }),

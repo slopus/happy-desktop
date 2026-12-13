@@ -397,56 +397,72 @@
 
 /*
  * The two ways to sign in under the introduction, weighing the same: two
- * columns 256 wide and 16 apart, and in each one pill over one line of what
- * it leads to. The pills wear the same glass as the ways to sign in, neither
- * over the other. The pair is a decision of its own, not the deck's next
- * line, so it stands 24 further under the deck's dots than an action would.
+ * tiles 236 wide and 16 apart, each a pane of the same glass as the ways to
+ * sign in, neither over the other. In a tile the mark, the name and one line
+ * of what it leads to stand centred, 8 apart and 20 in from every edge. The
+ * pair is a decision of its own, not the deck's next line, so it stands 24
+ * further under the deck's dots than an action would.
  */
 .happy-cloud-connect__choice {
     display: flex;
     flex: none;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 16px;
     padding-top: 24px;
 }
 
-.happy-cloud-connect__choice-way {
+.happy-cloud-connect__choice-tile {
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
-    width: 256px;
-}
-
-.happy-cloud-connect__choice-button.happy-button[data-size="large"] {
-    width: 100%;
-}
-
-.happy-cloud-connect__choice-button .happy-button__label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-}
-
-.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__choice-button {
-    border-color: color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
+    gap: 8px;
+    box-sizing: border-box;
+    width: 236px;
+    margin: 0;
+    border: 1px solid color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
+    border-radius: var(--happy-radius-shell);
+    padding: 20px;
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    text-align: center;
+    white-space: nowrap;
+    cursor: pointer;
 }
 
-.happy-welcome-screen[data-backdrop="sky"]
-    .happy-cloud-connect__choice-button:hover:not(:disabled) {
+.happy-cloud-connect__choice-tile:hover {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
 }
 
+.happy-cloud-connect__choice-tile:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-cloud-connect__choice-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+}
+
+.happy-cloud-connect__choice-label {
+    flex: none;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 20px;
+}
+
 .happy-cloud-connect__choice-note {
-    margin: 0;
+    flex: none;
     color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-family: var(--happy-font-ui);
     font-size: 13px;
+    font-weight: 400;
     line-height: 16px;
-    text-align: center;
 }
 
 /* Last used: a small capsule over the pill's top edge, toward its end; it takes no room. */
