@@ -398,7 +398,7 @@ function PaneHeaderNameField(props: { title: string; rename: PaneHeaderRename })
  * back at its top, never takes the line away from a document read down the
  * page. The mark is set on the node directly: a scroll re-renders nothing.
  */
-function paneHeaderScrollWatch(node: HTMLElement | null) {
+export function paneHeaderScrollWatch(node: HTMLElement | null) {
     const frame = node?.parentElement;
     if (!node || !frame) return;
     const away = new Set<Element>();

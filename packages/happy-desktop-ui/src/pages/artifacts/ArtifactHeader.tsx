@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SegmentedControl } from "../../SegmentedControl";
 import { PanelHeader } from "../../PanelHeader";
+import { paneHeaderScrollWatch } from "../../PaneControls";
 
 export interface ArtifactHeaderProps {
     /** Names the band for the shell's header lane rules. */
@@ -33,7 +34,9 @@ export interface ArtifactHeaderProps {
  * row the same way every other header's are.
  *
  * Compact, it is a 36px toolbar instead: under a tab strip the strip is that
- * row, and a second band as tall as it would only push the artifact down.
+ * row, and a second band as tall as it would only push the artifact down. As
+ * a pane header's bar under a strip does, it draws no line while the artifact
+ * is at its top, and a hairline under it once the artifact is scrolled.
  */
 export function ArtifactHeader(props: ArtifactHeaderProps) {
     const heading = (
@@ -55,6 +58,7 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
             <div
                 className={["happy-agent-artifact-header--compact", props.className].join(" ")}
                 data-happy-desktop-ui="artifact-header-compact"
+                ref={paneHeaderScrollWatch}
             >
                 <div className="happy-panel-header__start" />
                 <div className="happy-panel-header__title">{heading}</div>

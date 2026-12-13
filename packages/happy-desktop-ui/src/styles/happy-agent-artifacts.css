@@ -45,7 +45,10 @@
 }
 
 /* Under a tab strip: a slim toolbar at a tab toolbar's own small edge inset,
-   with the smaller title a tab's content carries. */
+   with the smaller title a tab's content carries. No line under it while the
+   artifact is at its top; once it is scrolled (`data-scrolled`), a hairline,
+   as under a pane header's bar. The pixel is the bar's own at rest too, so it
+   comes and goes without moving anything. */
 .happy-agent-artifact-header--compact {
     display: flex;
     flex: none;
@@ -53,8 +56,13 @@
     gap: 8px;
     box-sizing: border-box;
     width: 100%;
-    height: 36px;
+    height: 37px;
     padding: 0 8px 0 12px;
+    border-bottom: 1px solid transparent;
+}
+
+.happy-agent-artifact-header--compact[data-scrolled] {
+    border-bottom-color: var(--divider);
 }
 
 .happy-agent-artifact-header--compact .happy-agent-artifact-header__title {
