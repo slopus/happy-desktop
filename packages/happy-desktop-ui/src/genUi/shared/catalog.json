@@ -707,17 +707,24 @@
                 {
                     "object": {
                         "type": { "type": { "const": "handbook_apply" }, "required": true },
-                        "handbook": {
+                        "pages": {
                             "type": {
-                                "object": {
-                                    "itemId": { "type": "string", "required": true },
-                                    "seq": { "type": "number", "required": true },
-                                    "title": { "type": "string", "required": true },
-                                    "description": { "type": "string", "required": true },
-                                    "alwaysInContext": { "type": "boolean", "required": true }
-                                }
+                                "array": {
+                                    "object": {
+                                        "itemId": { "type": "string", "required": true },
+                                        "seq": { "type": "number", "required": true },
+                                        "baseRevision": { "type": "number" },
+                                        "title": { "type": "string", "required": true },
+                                        "description": { "type": "string", "required": true },
+                                        "alwaysInContext": { "type": "boolean", "required": true },
+                                        "private": { "type": "boolean" },
+                                        "security": { "type": "boolean" }
+                                    }
+                                },
+                                "min": 1,
+                                "max": 50
                             },
-                            "description": "Server-minted handbook approval, bound to the reviewed draft and its metadata.",
+                            "description": "Server-minted handbook review: every page the card shows, each bound to its reviewed draft and metadata. One press publishes them all together, or none; only someone who may apply every page can.",
                             "required": true
                         }
                     }

@@ -716,10 +716,6 @@ export function happyAgentArtifactViewerStoreCreate(
                         origin: version.createdBy.kind === "agent",
                         originAgentId:
                             version.createdBy.kind === "agent" ? version.createdBy.agentId : null,
-                        ...(version.createdBy.kind === "agent" &&
-                        version.createdBy.reviewedBaseRevision !== undefined
-                            ? { reviewedBaseRevision: version.createdBy.reviewedBaseRevision }
-                            : {}),
                     },
                     render: new TextDecoder().decode(data),
                     files: new Map(

@@ -221,14 +221,22 @@ export type GenUiAction =
     | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
     /** Opens Billing settings; where this person has no Billing, nothing opens. */
     | { readonly type: "billing" }
-    | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval };
+    /** Publishes every page together, or none. */
+    | { readonly type: "handbook_apply"; readonly pages: readonly GenUiHandbookApproval[] };
 
+/** One page of a handbook approval: the draft it shows and what it was reviewed with. */
 export interface GenUiHandbookApproval {
     readonly itemId: string;
     readonly seq: number;
+    /** The applied revision the card's diff was made against; `null` for a page never applied. */
+    readonly baseRevision: number | null;
     readonly title: string;
     readonly description: string;
     readonly alwaysInContext: boolean;
+    /** In a member's private handbook: only that member may apply it. */
+    readonly private: boolean;
+    /** A security page: applying it also needs `policy.edit`. */
+    readonly security: boolean;
 }
 
 export type GenUiActionType = GenUiAction["type"];
@@ -560,26 +568,48 @@ function action(value: unknown): GenUiAction | undefined {
         case "billing":
             return Object.keys(source).length === 1 ? { type: "billing" } : undefined;
         case "handbook_apply": {
-            const handbook = record(source.handbook);
-            if (!handbook) return undefined;
-            const { itemId, seq, title, description, alwaysInContext } = handbook;
-            return typeof itemId === "string" &&
-                itemId.length > 0 &&
-                typeof seq === "number" &&
-                Number.isSafeInteger(seq) &&
-                seq > 0 &&
-                typeof title === "string" &&
-                typeof description === "string" &&
-                typeof alwaysInContext === "boolean"
-                ? {
-                      type: "handbook_apply",
-                      handbook: { itemId, seq, title, description, alwaysInContext },
-                  }
-                : undefined;
+            if (!Array.isArray(source.pages) || source.pages.length === 0) return undefined;
+            const pages: GenUiHandbookApproval[] = [];
+            for (const entry of source.pages) {
+                const page = handbookPage(entry);
+                if (!page) return undefined;
+                pages.push(page);
+            }
+            return { type: "handbook_apply", pages };
         }
         default:
             return undefined;
     }
+}
+
+/** A page of a `handbook_apply` action, or nothing when any field is off. */
+function handbookPage(value: unknown): GenUiHandbookApproval | undefined {
+    const page = record(value);
+    if (!page) return undefined;
+    const { itemId, seq, baseRevision, title, description, alwaysInContext } = page;
+    const flag = (value: unknown) => value === undefined || typeof value === "boolean";
+    const whole = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
+    return typeof itemId === "string" &&
+        itemId.length > 0 &&
+        whole(seq) &&
+        seq > 0 &&
+        (baseRevision === undefined || (whole(baseRevision) && baseRevision > 0)) &&
+        typeof title === "string" &&
+        typeof description === "string" &&
+        typeof alwaysInContext === "boolean" &&
+        flag(page.private) &&
+        flag(page.security)
+        ? {
+              itemId,
+              seq,
+              baseRevision: baseRevision ?? null,
+              title,
+              description,
+              alwaysInContext,
+              private: page.private === true,
+              security: page.security === true,
+          }
+        : undefined;
 }
 
 /** An optional array prop: past `max` the extra items are ignored; below `min` it is absent. */

@@ -38,6 +38,15 @@ export interface HappyAgentGenUiHandbookPreview {
 }
 
 /**
+ * What this person may apply in the team's handbook, read once when a review
+ * card is first shown: `handbook.apply`, and `policy.edit` for security pages.
+ */
+export interface HappyAgentGenUiHandbookRights {
+    get(): { readonly apply: boolean; readonly security: boolean } | undefined;
+    subscribe(listener: () => void): () => void;
+}
+
+/**
  * An element's state, by element key, for one card (an artifact version or a
  * tool call's inline card): the newest by `at` of the actions the loaded
  * messages of its origin conversation tell (pending echoes included) and of
@@ -89,6 +98,7 @@ export interface HappyAgentGenUiActionResultsStore {
         base: number | null,
     ): HappyAgentGenUiHandbookPreview;
     handbookApply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
+    readonly handbookRights: HappyAgentGenUiHandbookRights;
     [Symbol.dispose](): void;
 }
 
@@ -137,6 +147,35 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
     const idCreate = cuid2Create(now);
     const watches = new Map<string, Watch>();
     const handbookPreviews = new Map<string, HappyAgentGenUiHandbookPreview>();
+    let rights: ReturnType<HappyAgentGenUiHandbookRights["get"]>;
+    let rightsReading = false;
+    const rightsListeners = new Set<() => void>();
+    const handbookRights: HappyAgentGenUiHandbookRights = {
+        get: () => rights,
+        subscribe(listener) {
+            rightsListeners.add(listener);
+            if (!disposed && !rightsReading && rights === undefined) {
+                rightsReading = true;
+                void deps.request("GET", "v0/permissions").then(
+                    (answer) => {
+                        if (disposed) return;
+                        const granted = record(answer)?.granted;
+                        const has = (permission: string) =>
+                            Array.isArray(granted) && granted.includes(permission);
+                        rights = { apply: has("handbook.apply"), security: has("policy.edit") };
+                        for (const notify of rightsListeners) notify();
+                    },
+                    () => {
+                        // Read again by the next card shown; the server decides on a press.
+                        rightsReading = false;
+                    },
+                );
+            }
+            return () => {
+                rightsListeners.delete(listener);
+            };
+        },
+    };
     const pages = new Map<string, number>();
     const unanswered = new Map<string, Submission>();
     let unfollow: (() => void) | undefined;
@@ -368,6 +407,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             handbookPreviews.set(key, preview);
             return preview;
         },
+        handbookRights,
         async handbookApply(source, element, title) {
             if (disposed || !source.origin) throw new UserError("This approval is unavailable.");
             const key = keyOf(source, element);

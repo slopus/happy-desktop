@@ -56,21 +56,27 @@ const handbookRender = JSON.stringify({
     genui: 1,
     root: "review",
     elements: {
-        review: { type: "box", children: ["handbook_preview", "approve"] },
-        handbook_preview: { type: "code", props: { text: handbookAfter, language: "markdown" } },
+        review: { type: "box", children: ["handbook_preview_release-checklist", "approve"] },
+        "handbook_preview_release-checklist": {
+            type: "code",
+            props: { text: handbookAfter, language: "markdown" },
+        },
         approve: {
             type: "button",
             props: {
                 label: "Approve & Apply",
                 action: {
                     type: "handbook_apply",
-                    handbook: {
-                        itemId: "release-checklist",
-                        seq: 2,
-                        title: "Release checklist",
-                        description: "",
-                        alwaysInContext: false,
-                    },
+                    pages: [
+                        {
+                            itemId: "release-checklist",
+                            seq: 2,
+                            baseRevision: 1,
+                            title: "Release checklist",
+                            description: "",
+                            alwaysInContext: false,
+                        },
+                    ],
                 },
             },
         },
@@ -554,11 +560,14 @@ export function GenUiArtifactDesktopPage() {
                             version: 1,
                             origin: true,
                             originAgentId: null,
-                            reviewedBaseRevision: 1,
                         }}
                         actionsSupported={new Set(["handbook_apply"])}
                         handbook={{
                             preview: () => handbookPreviewFixture,
+                            rights: {
+                                get: () => ({ apply: true, security: false }),
+                                subscribe: () => () => undefined,
+                            },
                             apply: async () => {
                                 throw new Error(
                                     "Ask a server owner (Kirill) to approve this change.",

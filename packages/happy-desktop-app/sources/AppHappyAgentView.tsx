@@ -8388,13 +8388,14 @@ function useGenUiMachine() {
           }
         : undefined;
     const handbook: GenUiHandbookHost = {
-        preview: (approval, base) =>
+        preview: (page) =>
             resultsStore.handbookPreview(
-                approval.itemId as import("happy-desktop-state").HappyAgentHandbookItemId,
-                approval.seq,
-                base,
+                page.itemId as import("happy-desktop-state").HappyAgentHandbookItemId,
+                page.seq,
+                page.baseRevision,
             ),
         apply: resultsStore.handbookApply,
+        rights: resultsStore.handbookRights,
     };
     return { ...machine, results, handbook, ...(plugins ? { plugins } : {}) };
 }

@@ -68,7 +68,11 @@ export type GenUiRenderViewProps = {
     readonly settled?: ReadonlySet<string>;
     /** Elements' action results by key: drawn done or failed, and still acting. */
     readonly results?: ReadonlyMap<string, HappyAgentGenUiActionResult>;
-    readonly handbookPreview?: ReactNode;
+    /**
+     * Live handbook diffs by the key of the code element each replaces: given
+     * the element as drawn, which it shows until the diff is read.
+     */
+    readonly handbookPreviews?: ReadonlyMap<string, (fallback: ReactNode) => ReactNode>;
     /** The address of one of the artifact's files, through the host's file route. */
     readonly fileUrl: (path: string) => string;
     /**
@@ -114,7 +118,7 @@ type Host = {
     readonly unpick: (group: string, elementKey: string) => void;
     readonly settled: ReadonlySet<string>;
     readonly results: ReadonlyMap<string, HappyAgentGenUiActionResult>;
-    readonly handbookPreview?: ReactNode;
+    readonly handbookPreviews?: ReadonlyMap<string, (fallback: ReactNode) => ReactNode>;
 };
 
 const HostContext = createContext<Host>({
@@ -860,10 +864,8 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
             return <SparkView node={node} />;
         case "plot":
             return <GenUiPlot plot={node} />;
-        case "code":
-            return node.key === "handbook_preview" && host.handbookPreview ? (
-                host.handbookPreview
-            ) : (
+        case "code": {
+            const code = (
                 <div className="gen-ui-code" data-happy-desktop-ui="gen-ui-code">
                     <div className="gen-ui-code__header">
                         <span className="gen-ui-code__title">
@@ -882,6 +884,9 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
                     </div>
                 </div>
             );
+            const preview = host.handbookPreviews?.get(node.key);
+            return preview ? preview(code) : code;
+        }
     }
 }
 
@@ -932,7 +937,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             }),
         settled: props.settled ?? NONE_SETTLED,
         results: props.results ?? NO_RESULTS,
-        ...(props.handbookPreview ? { handbookPreview: props.handbookPreview } : {}),
+        ...(props.handbookPreviews ? { handbookPreviews: props.handbookPreviews } : {}),
     };
     const shown = viewing ? viewing.items[viewing.index] : undefined;
     const step = (direction: 1 | -1) => {

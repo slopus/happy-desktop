@@ -1,7 +1,8 @@
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiHandbookPreview,
+    HappyAgentGenUiHandbookRights,
     HappyAgentGenUiSource,
 } from "happy-desktop-state";
 import { WindowOverlay } from "../WindowOverlay";
@@ -42,29 +43,84 @@ export interface GenUiPluginHost {
 }
 
 export interface GenUiHandbookHost {
-    preview(approval: GenUiHandbookApproval, base: number | null): HappyAgentGenUiHandbookPreview;
+    preview(page: GenUiHandbookApproval): HappyAgentGenUiHandbookPreview;
     apply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
+    /** What this person may apply in the team's handbook, once it is read. */
+    readonly rights: HappyAgentGenUiHandbookRights;
 }
 
-function handbookApproval(node: GenUiRenderNode | undefined): GenUiHandbookApproval | undefined {
+/** The pages a card's handbook approval publishes, or none. */
+function handbookApproval(
+    node: GenUiRenderNode | undefined,
+): readonly GenUiHandbookApproval[] | undefined {
     if (!node) return undefined;
-    if ("action" in node && node.action?.type === "handbook_apply") return node.action.handbook;
+    if ("action" in node && node.action?.type === "handbook_apply") return node.action.pages;
     if ("children" in node) {
         for (const child of node.children) {
-            const approval = handbookApproval(child);
-            if (approval) return approval;
+            const pages = handbookApproval(child);
+            if (pages) return pages;
         }
     }
     return undefined;
 }
 
-/* An address that never loads: a picture the version does not hold shows the
-   failed placeholder rather than asking the app's own origin for the path. */
-const MISSING_FILE = "data:,";
-const NO_HANDBOOK_PREVIEW: HappyAgentGenUiHandbookPreview = {
+/**
+ * Whether this person may approve every page: the team's need `handbook.apply`,
+ * security pages `policy.edit` too, and a private page is its owner's, the one
+ * person its card is shown to. `undefined` until their rights are read.
+ */
+function handbookMayApply(
+    pages: readonly GenUiHandbookApproval[],
+    rights: ReturnType<HappyAgentGenUiHandbookRights["get"]>,
+): boolean | undefined {
+    if (pages.every((page) => page.private)) return true;
+    if (!rights) return undefined;
+    return pages.every(
+        (page) => page.private || (rights.apply && (!page.security || rights.security)),
+    );
+}
+
+/* Rights never read, for a card with no handbook host. */
+const NO_RIGHTS: HappyAgentGenUiHandbookRights = {
     get: () => undefined,
     subscribe: () => () => undefined,
 };
+
+/** The document without its handbook approval button, for someone who may not apply it. */
+function withoutHandbookApproval(node: GenUiRenderNode): GenUiRenderNode | undefined {
+    if ("action" in node && node.action?.type === "handbook_apply") return undefined;
+    if (!("children" in node)) return node;
+    const children = node.children.flatMap((child) => {
+        const kept = withoutHandbookApproval(child);
+        return kept ? [kept] : [];
+    });
+    // A row left holding nothing goes too, so no empty footer stays behind.
+    if (children.length === 0 && node.children.length > 0) return undefined;
+    return { ...node, children } as GenUiRenderNode;
+}
+
+/** A page's live diff, read from the handbook; until it is, the card's own preview. */
+function HandbookLivePreview(props: {
+    readonly preview: HappyAgentGenUiHandbookPreview;
+    readonly fallback: ReactNode;
+}) {
+    const comparison = useSyncExternalStore(
+        props.preview.subscribe,
+        props.preview.get,
+        props.preview.get,
+    );
+    return comparison ? (
+        <HandbookComparison
+            comparison={{ kind: "ready", before: comparison.before, after: comparison.after }}
+        />
+    ) : (
+        props.fallback
+    );
+}
+
+/* An address that never loads: a picture the version does not hold shows the
+   failed placeholder rather than asking the app's own origin for the path. */
+const MISSING_FILE = "data:,";
 
 /* What only the agent that wrote a version can be sent; without one they never run. */
 const ORIGIN_BOUND: ReadonlySet<GenUiActionType> = new Set([
@@ -166,18 +222,39 @@ export function GenUiCard(props: {
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
     const { source, secrets, clusterSecrets, plugins, handbook } = props;
-    const approval = source?.origin && handbook ? handbookApproval(document.root) : undefined;
-    const base = source?.reviewedBaseRevision;
-    const previewStore =
-        (approval && base !== undefined ? handbook?.preview(approval, base) : undefined) ??
-        NO_HANDBOOK_PREVIEW;
-    const preview = useSyncExternalStore(
-        previewStore.subscribe,
-        previewStore.get,
-        previewStore.get,
-    );
+    const pages = source?.origin && handbook ? handbookApproval(document.root) : undefined;
+    // Each page's diff replaces the code element the server keyed by its item.
+    const previews =
+        pages &&
+        handbook &&
+        new Map(
+            pages.map((page) => {
+                const preview = handbook.preview(page);
+                return [
+                    `handbook_preview_${page.itemId}`,
+                    (fallback: ReactNode) => (
+                        <HandbookLivePreview fallback={fallback} preview={preview} />
+                    ),
+                ] as const;
+            }),
+        );
     const results = source && props.results?.(source);
-    const supported = props.actionsSupported;
+    const rightsStore = pages ? (handbook?.rights ?? NO_RIGHTS) : NO_RIGHTS;
+    const rights = useSyncExternalStore(rightsStore.subscribe, rightsStore.get, rightsStore.get);
+    const may = pages && handbookMayApply(pages, rights);
+    const applied = [...(results?.values() ?? [])].some(
+        (result) => result.kind === "handbook_apply" && result.outcome.type === "success",
+    );
+    /* Everyone sees what a review proposes; only who may apply it is offered the
+       button, held unavailable while their rights are read, and kept once it is done. */
+    const shown =
+        may === false && !applied && document.root
+            ? { ...document, root: withoutHandbookApproval(document.root) }
+            : document;
+    const supported =
+        may === undefined && pages && props.actionsSupported
+            ? new Set([...props.actionsSupported].filter((type) => type !== "handbook_apply"))
+            : props.actionsSupported;
     /* Holds the button pressed while its form is open: saved settles it for good, closed lets it go. */
     const formRun = (
         elementKey: string,
@@ -199,7 +276,11 @@ export function GenUiCard(props: {
         if (action.type === "handbook_apply") {
             if (!source?.origin || !handbook)
                 return Promise.reject(new Error("This approval is unavailable."));
-            return handbook.apply(source, elementKey, action.handbook.title);
+            return handbook.apply(
+                source,
+                elementKey,
+                action.pages.map((page) => page.title).join(", "),
+            );
         }
         if (action.type === "secret") {
             if (!secrets || !source) return;
@@ -255,23 +336,13 @@ export function GenUiCard(props: {
         <>
             <GenUiRenderView
                 {...(supported ? { actionsSupported: supported } : {})}
-                document={document}
+                document={shown}
                 fileUrl={props.fileUrl}
                 {...(props.framed ? { framed: true } : {})}
                 onAction={act}
                 {...(results ? { results } : {})}
                 settled={settled}
-                handbookPreview={
-                    preview ? (
-                        <HandbookComparison
-                            comparison={{
-                                kind: "ready",
-                                before: preview.before,
-                                after: preview.after,
-                            }}
-                        />
-                    ) : undefined
-                }
+                {...(previews ? { handbookPreviews: previews } : {})}
             />
             {form ? (
                 <WindowOverlay>
