@@ -1006,7 +1006,8 @@ interface DesktopRendererProps {
     cloudConnect?: DesktopCloudConnectStore;
     /**
      * Signing in to Happy Cloud from a phone: after choosing Happy Cloud on
-     * the start page, its introduction and then the code, drawn over this
+     * the start page, its introduction over the phone's code or this
+     * computer, and the code only once asked for, drawn over this
      * tree by `DesktopCloudPhoneSignInScreen`. Absent on a shell that cannot,
      * where that choice opens the Cloud's own sign-in, which introduces it
      * too.
@@ -1145,9 +1146,10 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                           );
                                           if (reserved !== undefined)
                                               cloudConnect.waitlistShow(reserved);
-                                          // Happy Cloud's introduction, then the phone's
-                                          // code; a shell that cannot make one signs in
-                                          // on the Cloud's own screen, which introduces it.
+                                          // Happy Cloud's introduction over the phone's
+                                          // code or this computer; a shell that cannot make
+                                          // a code signs in on the Cloud's own screen,
+                                          // which introduces it.
                                           else if (cloudPhoneSignIn) cloudPhoneSignIn.open("start");
                                           else cloudConnect.welcomeConnectOpen();
                                       },
@@ -1900,8 +1902,8 @@ function DesktopWays(props: {
                             props.analytics.wayChosen("happy_cloud", "add");
                             props.ways.waysClose();
                             // The same way in as the start page's: Happy
-                            // Cloud's introduction, then the phone's code,
-                            // here over the app. A shell that cannot make a
+                            // Cloud's introduction over the phone's code or
+                            // this computer, here over the app. A shell that cannot make a
                             // code opens the Cloud's own screens.
                             if (props.cloudPhoneSignIn) props.cloudPhoneSignIn.open("add");
                             else props.cloudConnect.connectOpen();
@@ -1930,8 +1932,8 @@ function DesktopCloudPhoneSignInScreen(props: {
         props.appearance.get,
     );
     if (snapshot.kind === "closed") return null;
-    // Under the Cloud's own sign-in the page holds its place, asking for no
-    // code, so going there and coming back changes only the words.
+    // Under the Cloud's own sign-in the introduction holds its place, asking
+    // for no code, so Back from there lands on the two ways as they were.
     const covered = snapshot.kind === "desktopOnly";
     return (
         <CloudPhoneSignInScreen
@@ -1941,15 +1943,15 @@ function DesktopCloudPhoneSignInScreen(props: {
             onBack={props.signIn.back}
             onContinue={props.signIn.continue}
             onDesktopOnly={props.signIn.desktopOnly}
-            onIntroContinue={store.introContinue}
+            onCodeShow={store.codeShow}
             onRetry={store.retry}
             {...(snapshot.origin === "add" ? { onClose: store.close } : {})}
             view={covered ? CLOUD_PHONE_SIGN_IN_COVERED : snapshot}
         />
     );
 }
-/** What the code's page shows under the Cloud's own sign-in: its room, with no code in it. */
-const CLOUD_PHONE_SIGN_IN_COVERED = { kind: "making" } as const;
+/** What stands under the Cloud's own sign-in: the introduction, which asks for nothing. */
+const CLOUD_PHONE_SIGN_IN_COVERED = { kind: "intro" } as const;
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
 /** Happy Cloud's screens, full window over everything else. */
@@ -2683,8 +2685,8 @@ if (mediaPreviewBridge) {
                   })
                 : undefined;
         // Signing in from a phone, where the shell can: Happy Cloud's
-        // introduction and then the code, after Happy Cloud is chosen on the
-        // start page or behind the sidebar's "+".
+        // introduction over the code or this computer, after Happy Cloud is
+        // chosen on the start page or behind the sidebar's "+".
         const cloudPhoneBridge = desktopCloudPhoneSignInBridge(desktopBridge.happyCloud);
         const cloudPhoneSignIn: DesktopCloudPhoneSignIn | undefined =
             cloudConnect &&
