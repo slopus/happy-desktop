@@ -447,9 +447,16 @@
     text-align: center;
 }
 
+/*
+ * The hairline is centred on the pills, not on the columns: it runs as far
+ * over them as the notes hang under them, 12 of gap and 16 of note. The 28 it
+ * rises is out of flow, into the room the screen already keeps over its
+ * actions, so the pills stay where every action stands.
+ */
 .happy-cloud-connect__choice-rule {
     flex: none;
     width: 1px;
+    margin-top: -28px;
     background: color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
 }
 
