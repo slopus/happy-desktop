@@ -93,6 +93,8 @@ export function spaceViewerStoreCreate(
         readonly request: HappyCloudRequest;
         readonly response: SpaceResponse;
         readonly sync: HappyAgentSync;
+        titleRead(title: string): void;
+        removed(): void;
     },
     id: string,
     preview: boolean,
@@ -114,6 +116,7 @@ export function spaceViewerStoreCreate(
         async (signal) => {
             const info = spaceRead(await request("GET", path, undefined, undefined, signal), id);
             if (signal.aborted) return;
+            deps.titleRead(info.title);
             const number = preview ? info.draftVersion : info.publishedVersion;
             if (number === null) {
                 state.setState({
@@ -185,6 +188,7 @@ export function spaceViewerStoreCreate(
                 error instanceof HappyCloudRequestRefusal &&
                 [401, 403, 404, 410].includes(error.status);
             if (revoked) {
+                deps.removed();
                 lifetime++;
                 state.setState({ ...initial, loading: false, error }, true);
             } else state.setState({ loading: false, error });
@@ -326,6 +330,7 @@ export function spaceViewerStoreCreate(
                     await request("POST", `${path}/delete`, {}, headers);
                     if (disposed || current !== lifetime) return;
                     state.setState(initial, true);
+                    deps.removed();
                     return "catalog";
                 }
                 const result =

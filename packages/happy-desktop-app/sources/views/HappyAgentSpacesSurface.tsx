@@ -4,14 +4,36 @@ import type {
     HappyAgentTeamRoster,
     HappyAgentChiefOfStaffRequest,
     HappyAgentSpaceViewerStore,
+    SpaceNavigation,
 } from "happy-desktop-state";
 import {
     HappyAgentSpaceFrame,
+    type SidebarItem,
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
 } from "happy-desktop-ui";
 
-interface SpacesProps {
+export function spaceRowId(id: string): string {
+    return `space:${id}`;
+}
+
+export function openedSpaceRows(navigation: SpaceNavigation): SidebarItem[] {
+    return navigation.opened.map(({ spaceId }) => {
+        const label = navigation.titles.get(spaceId) || "Space";
+        return {
+            id: spaceRowId(spaceId),
+            label,
+            depth: 1,
+            kind: "project",
+            icon: "space",
+            tint: "indigo",
+            reorderable: false,
+            action: { icon: "close", label: `Close ${label}`, reveal: "hover" },
+        };
+    });
+}
+
+export interface SpacesProps {
     readonly spaces: HappyAgentSpaces;
     readonly spaceId?: string;
     readonly preview: boolean;
@@ -20,12 +42,19 @@ interface SpacesProps {
     readonly team: HappyAgentTeamRoster;
     readonly onSpaceOpen: (id: string, preview: boolean) => void;
     readonly onCatalogOpen: () => void;
+    readonly onLibraryOpen: () => void;
+    readonly onFullPageOpen?: () => void;
     readonly onAsk: (request: HappyAgentChiefOfStaffRequest) => void;
 }
 
 export function HappyAgentSpacesSurface(props: SpacesProps) {
     if (!props.spaceId) return <SpaceCatalog {...props} />;
-    return <SpaceViewer {...props} store={props.spaces.viewer(props.spaceId, props.preview)} />;
+    return (
+        <SpaceViewer
+            {...props}
+            store={props.spaces.viewer(props.spaceId, props.preview, !!props.onFullPageOpen)}
+        />
+    );
 }
 
 function SpaceCatalog(props: SpacesProps) {
@@ -34,6 +63,7 @@ function SpaceCatalog(props: SpacesProps) {
     return (
         <HappyAgentSpacesPage
             catalog={catalog}
+            onLibraryOpen={props.onLibraryOpen}
             team={props.team}
             time={props.time}
             online={props.online}
@@ -60,6 +90,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
     return (
         <HappyAgentSpaceViewer
             viewer={viewer}
+            onFullPageOpen={props.onFullPageOpen}
             team={props.team}
             online={props.online}
             onOpen={props.onSpaceOpen}

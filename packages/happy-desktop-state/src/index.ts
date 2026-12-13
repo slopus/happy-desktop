@@ -266,7 +266,11 @@ export * from "./happyAgent/happyAgentProfilePhoto.js";
 export * from "./happyAgent/happyAgentProfileStore.js";
 export * from "./happyAgent/happyAgentProviderUsageStore.js";
 export * from "./happyAgent/happyAgentProviderCredentials.js";
-export { happyAgentSpacesCreate, type HappyAgentSpaces } from "./spaces/spaces.js";
+export {
+    happyAgentSpacesCreate,
+    type HappyAgentSpaces,
+    type SpaceNavigation,
+} from "./spaces/spaces.js";
 export type { HappyAgentSpace, HappyAgentSpaceSharing } from "./spaces/spaceRead.js";
 export type {
     SpaceCatalogSnapshot,

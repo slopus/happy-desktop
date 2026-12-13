@@ -29,6 +29,12 @@ export type HappyMessagingSideTab =
           readonly reopenings: 0;
       }
     | {
+          readonly kind: "space";
+          readonly id: HappyMessagingSideTabId;
+          readonly spaceId: string;
+          readonly preview: boolean;
+      }
+    | {
           readonly kind: "artifact";
           readonly id: HappyMessagingSideTabId;
           readonly artifactId: HappyAgentArtifactId;
@@ -81,6 +87,8 @@ export interface HappyMessagingSideStore {
      * selecting the tab already showing it rather than adding another.
      */
     artifactOpen(artifactId: HappyAgentArtifactId): void;
+    /** Reuse the same tab when switching between a Space and its preview. */
+    spaceOpen(spaceId: string, preview: boolean): void;
     /** Shows a picture or recording of the channel's list the same way. */
     mediaOpen(item: Extract<HappyMessagingChannelItem, { kind: "file" }>): void;
     /**
@@ -271,6 +279,23 @@ export function happyMessagingSideStoreCreate(): HappyMessagingSideStore {
             const tabs = [...snapshot.tabs];
             tabs[index] = { ...tab, url, label };
             set({ ...snapshot, tabs });
+        },
+        spaceOpen(spaceId, preview) {
+            const found = snapshot.tabs.find(
+                (tab) => tab.kind === "space" && tab.spaceId === spaceId,
+            );
+            if (found?.kind === "space" && found.preview !== preview) {
+                set({
+                    ...snapshot,
+                    open: true,
+                    activeId: found.id,
+                    tabs: snapshot.tabs.map((tab) => (tab === found ? { ...found, preview } : tab)),
+                });
+            } else
+                tabShow(
+                    (tab) => tab === found,
+                    (id) => ({ kind: "space", id, spaceId, preview }),
+                );
         },
         artifactOpen(artifactId) {
             tabShow(

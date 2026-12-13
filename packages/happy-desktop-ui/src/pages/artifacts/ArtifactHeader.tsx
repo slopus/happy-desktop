@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SegmentedControl } from "../../SegmentedControl";
 import { PanelHeader } from "../../PanelHeader";
 
 export interface ArtifactHeaderProps {
@@ -16,6 +17,8 @@ export interface ArtifactHeaderProps {
      * that is already the window's header row there.
      */
     compact?: boolean;
+    /** The two collections kept together on servers with Spaces. */
+    collection?: { value: "library" | "spaces"; onSwitch(): void };
 }
 
 /**
@@ -58,5 +61,23 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
                 <div className="happy-panel-header__end">{trailing}</div>
             </div>
         );
-    return <PanelHeader className={props.className} title={heading} trailing={trailing} />;
+    return (
+        <PanelHeader className={props.className} title={heading} trailing={trailing}>
+            {props.collection && (
+                <SegmentedControl
+                    aria-label="Artifact collection"
+                    size="small"
+                    segments={[
+                        { value: "library", label: "Library" },
+                        { value: "spaces", label: "Spaces" },
+                    ]}
+                    value={props.collection.value}
+                    onChange={(value) => {
+                        if (props.collection && value !== props.collection.value)
+                            props.collection.onSwitch();
+                    }}
+                />
+            )}
+        </PanelHeader>
+    );
 }

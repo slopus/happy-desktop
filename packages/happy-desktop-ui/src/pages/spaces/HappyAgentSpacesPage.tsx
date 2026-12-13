@@ -16,6 +16,7 @@ import { SearchField } from "../../TitleBar";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
 
 export interface HappyAgentSpacesPageProps {
+    readonly onLibraryOpen: () => void;
     readonly catalog: SpaceCatalogSnapshot;
     readonly team: HappyAgentTeamRoster;
     readonly time: (value: number) => string;
@@ -65,7 +66,8 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
         <div className="happy-agent-artifacts happy-spaces" data-happy-desktop-ui="spaces-page">
             <ArtifactHeader
                 className="happy-agent-artifacts__header"
-                title="Spaces"
+                title="Artifacts"
+                collection={{ value: "spaces", onSwitch: props.onLibraryOpen }}
                 subtitle={
                     catalog.loading
                         ? "Loading…"
