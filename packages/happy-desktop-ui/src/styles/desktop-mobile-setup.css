@@ -33,15 +33,6 @@
 }
 
 /*
- * The legacy flow's download code at 224px while the window is tall enough,
- * shrinking with a short one: the page's words, step bar and footer, and the
- * code's line and the room held over the code take 500px of the window.
- */
-.happy-desktop-mobile-setup--get-app .happy-mobile-legacy-get-app {
-    --happy-mobile-legacy-download-code: clamp(144px, 100cqh - 516px, 240px);
-}
-
-/*
  * Get Mobile App and Scan This Code put their code in exactly one place, so
  * going from one to the other moves nothing but what the code says: both
  * subtitles hold two lines, however many they use.
