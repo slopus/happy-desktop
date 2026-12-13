@@ -10,33 +10,45 @@ export interface MobileLinkCodesProps {
     readonly code: ReactNode;
     /** What to scan the code with. */
     readonly title?: string;
-    /** One line, at most two, for a phone that does not have Happy yet. */
+    /** One line, at most two, under the title; none by default. */
     readonly detail?: string;
+    /**
+     * A phone has scanned the code: the title steps aside, keeping its
+     * room, so the step that replaces the code stays where the code was.
+     */
+    readonly scanned?: boolean;
     /** Once linked, what takes the code's place, centred in the same room. */
     readonly result?: ReactNode;
 }
 
 const TITLE = "Scan with your phone’s camera";
-const DETAIL =
-    "No Happy yet? The code takes you to the App Store or Google Play — then scan it again.";
 
 /**
  * Linking a phone with one code, flat on whatever surface holds it: what to
- * scan it with and a line for a phone without Happy, then the code, with how
- * far it got in the code's own place. The code opens Happy where it is
- * installed and sends any other phone to its store first. Settings shows it
+ * scan it with, then the code, with how far it got in the code's own place.
+ * Settings shows it
  * in a dialog and first-run setup on its backdrop. Every box has a fixed size,
  * so nothing moves while the code is made, scanned, verified or finished.
  */
 export function MobileLinkCodes(props: MobileLinkCodesProps) {
     const title = props.title ?? TITLE;
     return (
-        <Box className="happy-mobile-link-codes" data-happy-desktop-ui="mobile-link-codes">
+        <Box
+            className="happy-mobile-link-codes"
+            data-detail={props.detail === undefined ? undefined : ""}
+            data-happy-desktop-ui="mobile-link-codes"
+        >
             {props.result ?? (
                 <section aria-label={title} className="happy-mobile-link-codes__step">
-                    <Box className="happy-mobile-link-codes__step-heading">
+                    <Box
+                        aria-hidden={props.scanned === true ? true : undefined}
+                        className="happy-mobile-link-codes__step-heading"
+                        data-scanned={props.scanned === true ? "" : undefined}
+                    >
                         <h3 className="happy-mobile-link-codes__step-title">{title}</h3>
-                        <p className="happy-mobile-link-codes__detail">{props.detail ?? DETAIL}</p>
+                        {props.detail === undefined ? null : (
+                            <p className="happy-mobile-link-codes__detail">{props.detail}</p>
+                        )}
                     </Box>
                     <Box className="happy-mobile-link-codes__step-body">{props.code}</Box>
                 </section>

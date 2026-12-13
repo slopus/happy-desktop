@@ -141,6 +141,8 @@ export function happyAgentMobileConnectorStoreCreate(
     let startOwed = false;
     /** Increments when a surface opens or closes, so a late start knows it is unwanted. */
     let openGeneration = 0;
+    /** A code expired unused and was replaced once; the next one waits for the person. */
+    let expiryReplaced = false;
 
     const connectorOf = (): HappyAgentMobileConnector | undefined => {
         const read = store.getState().connector;
@@ -178,8 +180,9 @@ export function happyAgentMobileConnectorStoreCreate(
         adopt(response.mobileConnector);
 
     /**
-     * Keeps a code on an open surface: the first one, and a new one when it
-     * expires unused. Only while something shows the connector: a pairing
+     * Keeps a code on an open surface: the first one, and one new one when it
+     * expires unused. A code that expires after that stays expired until the
+     * person asks for a new one. Only while something shows the connector: a pairing
      * opened with nothing on screen makes no code until a surface follows it.
      */
     function refresh(): void {
@@ -199,7 +202,10 @@ export function happyAgentMobileConnectorStoreCreate(
             start();
             return;
         }
-        if (pairing?.status === "expired" && pairing.device === null) start();
+        if (pairing?.status === "expired" && pairing.device === null && !expiryReplaced) {
+            expiryReplaced = true;
+            start();
+        }
     }
 
     function start(): void {
@@ -363,6 +369,7 @@ export function happyAgentMobileConnectorStoreCreate(
             if (disposed || store.getState().pairingOpen) return;
             openGeneration += 1;
             startOwed = true;
+            expiryReplaced = false;
             const { actionError: _cleared, ...rest } = store.getState();
             // A pairing that already settled belongs to an earlier surface: this one
             // starts afresh, and nothing reads the old one as this one's result.
@@ -386,6 +393,8 @@ export function happyAgentMobileConnectorStoreCreate(
         pairingStart() {
             const connector = connectorOf();
             if (disposed || !connector || connector.status === "disabled") return;
+            // Asked for by the person: its code may be replaced once again.
+            expiryReplaced = false;
             start();
         },
         pairingConfirm() {

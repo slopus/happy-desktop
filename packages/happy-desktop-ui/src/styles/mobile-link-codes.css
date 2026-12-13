@@ -1,19 +1,21 @@
 /*
  * MobileLinkCodes — linking a phone with one code in a single centred column,
  * flat on the surface that holds it (a Settings dialog, or setup's backdrop):
- * what to scan the code with and a line for a phone without Happy, then the
+ * what to scan the code with and, where its owner gives one, a line under it, then the
  * code in a fixed room. Every box has a fixed size derived from the code's
  * edge, so nothing moves while the code is made, scanned, verified or finished.
  *
  * `--happy-mobile-link-code` is the code's edge: 224px, or less where setup
  * has to fit a short window. `--happy-mobile-link-room` is the room kept under
  * the code's own lines for a warning: 88px, or less where setup's footer has
- * to stay in a short window.
+ * to stay in a short window. `--happy-mobile-link-heading` is the heading's
+ * height: the title's one line, or 60px with a detail under it.
  */
 
 .happy-mobile-link-codes {
     --happy-mobile-link-code: 224px;
     --happy-mobile-link-room: 88px;
+    --happy-mobile-link-heading: 20px;
     --happy-qr-code-size: var(--happy-mobile-link-code);
     /* An 8% quiet zone, the tile's border included. */
     --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
@@ -22,9 +24,16 @@
     flex: none;
     align-items: flex-start;
     justify-content: center;
-    /* Padding, heading, gap (8 + 60 + 16), and the code's room (see the step body). */
-    height: calc(var(--happy-mobile-link-code) + 144px + var(--happy-mobile-link-room));
+    /* Padding, heading, gap (8 + heading + 16), and the code's room (see the step body). */
+    height: calc(
+        var(--happy-mobile-link-code) + var(--happy-mobile-link-heading) + 84px +
+            var(--happy-mobile-link-room)
+    );
     padding-top: 8px;
+}
+
+.happy-mobile-link-codes[data-detail] {
+    --happy-mobile-link-heading: 60px;
 }
 
 /* The shared 8% quiet zone includes the tile's 1px border on each side;
@@ -47,8 +56,8 @@
     width: 320px;
 }
 
-/* What to scan the code with, one line, then the line for a phone without
-   Happy, two lines however many it uses, so the code starts on one line. */
+/* What to scan the code with, one line, then any detail, two lines however
+   many it uses, so the code starts on one line. */
 .happy-mobile-link-codes__step-heading {
     display: flex;
     flex: none;
@@ -56,7 +65,13 @@
     align-items: center;
     gap: 4px;
     width: 100%;
-    height: 60px;
+    height: var(--happy-mobile-link-heading);
+}
+
+/* Scanned: the title has done its job and steps aside, keeping its room so
+   the emoji stand where the code stood. */
+.happy-mobile-link-codes__step-heading[data-scanned] {
+    visibility: hidden;
 }
 
 .happy-mobile-link-codes__step-title {
@@ -176,6 +191,24 @@
 
 .happy-mobile-link-codes .happy-mobile-direct-pairing__instruction {
     height: 36px;
+}
+
+/*
+ * Only the phone answers: the phone's claim at the top of the code's square,
+ * the emoji at its centre, and the note, countdown and Cancel centred under it.
+ */
+.happy-mobile-link-codes
+    .happy-mobile-direct-pairing__verify[data-phone-alone]
+    .happy-mobile-direct-pairing__verify-top {
+    position: relative;
+    justify-content: center;
+}
+
+.happy-mobile-link-codes
+    .happy-mobile-direct-pairing__verify[data-phone-alone]
+    .happy-mobile-direct-pairing__device {
+    position: absolute;
+    top: 0;
 }
 
 /* Don't match | Match, side by side in the code's width. */

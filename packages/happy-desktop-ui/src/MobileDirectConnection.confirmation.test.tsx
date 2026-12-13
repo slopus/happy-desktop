@@ -11,7 +11,7 @@ import { MobilePairingOptions } from "./MobilePairingOptions";
  * version is not known yet, completes a pairing only once both screens say
  * the emoji match, so this computer offers Emoji match beside Don't match. A
  * newer one completes on the phone's answer alone: this computer shows the
- * emoji, says where to answer, and can still call it off.
+ * emoji, says where to answer, and can still Cancel.
  */
 
 let root: Root | undefined;
@@ -86,7 +86,7 @@ it("leaves the answer to the phone for a Happy Agent that completes on it alone"
     expect(view.button("happy-mobile-direct-confirm")).toBeNull();
     expect(view.element.textContent).toContain("If they match, tap Emoji match on your phone.");
     const reject = view.button("happy-mobile-direct-reject");
-    expect(reject?.textContent).toBe("Don't match");
+    expect(reject?.textContent).toBe("Cancel");
     reject?.click();
     expect(view.onDirectReject).toHaveBeenCalledTimes(1);
     expect(view.onDirectConfirm).not.toHaveBeenCalled();
