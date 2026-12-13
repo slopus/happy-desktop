@@ -702,7 +702,12 @@ export function happyAgentCloudProvidersStoreCreate(
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated", "member.updated", "member.removed"],
+                events: [
+                    "config.updated",
+                    "member.updated",
+                    "member.removed",
+                    "computers.private_inference.updated",
+                ],
             })) {
                 const greeting = !greeted;
                 greeted = true;

@@ -603,6 +603,11 @@ export function happyAgentConnectionOpen(input: {
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
                       : {}),
                   onFinished: async (landing, signal) => {
+                      if (landing.agentId && landing.privateRoute)
+                          agentConnection.onboardingRouteSelect(
+                              landing.agentId,
+                              landing.privateRoute,
+                          );
                       // The workspace and its route are published when the model
                       // catalog loads. The last onboarding step stays visible meanwhile.
                       await client.models.load();

@@ -148,6 +148,7 @@ export function appCloudProviderRows(
         const vendors = ROW_VENDORS[provider];
         const accounts: CloudOnboardingProviderAccount[] = [];
         for (const connection of connections) {
+            if (connection.source === "computer") continue;
             const label = happyAgentCloudConnectionName(connection);
             const detail = connection.scope === "private" ? "Personal" : "Team";
             if (!connection.credentials) {

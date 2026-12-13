@@ -369,7 +369,7 @@ export function happyAgentModelStoreCreate(
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated"],
+                events: ["config.updated", "computers.private_inference.updated"],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -388,6 +388,14 @@ export function happyAgentModelStoreCreate(
                         catalogReload(active.signal);
                         void connectionsReload();
                     }
+                } else if (
+                    cloud &&
+                    ((input.update.kind === "event" &&
+                        String(input.update.event.type) ===
+                            "computers.private_inference.updated") ||
+                        (input.update.kind === "connected" && !catalogReadFailed))
+                ) {
+                    void connectionsReload();
                 } else if (
                     (input.update.kind === "connected" && catalogReadFailed) ||
                     (input.update.kind === "event" && input.update.event.type === "config.updated")

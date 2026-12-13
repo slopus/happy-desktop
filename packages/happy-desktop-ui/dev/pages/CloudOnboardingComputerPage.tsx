@@ -633,6 +633,33 @@ const journeyShots: readonly Shot[] = [
         ),
     },
     {
+        id: "j04b-journey-private-inference",
+        label: "Journey · AI through this computer",
+        light: true,
+        render: (mode) => (
+            <Journey
+                current="inference"
+                mode={mode}
+                screen={{
+                    action: { label: "Use this computer", onSelect: noop },
+                    alternative: { label: "Other ways to connect", onSelect: noop },
+                    view: {
+                        kind: "inference",
+                        rows: [],
+                        privateChoice: {
+                            checking: false,
+                            offline: false,
+                            providers: ["codex", "openai"],
+                            selected: "codex",
+                            busy: false,
+                            onSelect: noop,
+                        },
+                    },
+                }}
+            />
+        ),
+    },
+    {
         id: "j05-journey-ai-searching",
         label: "Journey · AI · Providers available during search",
         light: true,

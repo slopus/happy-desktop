@@ -4,6 +4,10 @@ import {
     type HappyAgentInferenceDiscoveryStore,
 } from "./happyAgentInferenceDiscovery.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    happyAgentPrivateInferenceCreate,
+    type HappyAgentPrivateInferenceStore,
+} from "./happyAgentPrivateInference.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 
 /**
@@ -67,6 +71,7 @@ export interface HappyAgentThisComputerStore {
     readonly discovery: HappyAgentInferenceDiscoveryStore;
     /** Onboarding may only look at Happy Agent connections, privately. */
     readonly happyAgentImports: HappyAgentInferenceDiscoveryStore;
+    readonly privateInference: HappyAgentPrivateInferenceStore;
     get(): HappyAgentThisComputerSnapshot;
     subscribe(listener: () => void): () => void;
     /** Sets this computer up, or again after the server removed it. */
@@ -95,6 +100,11 @@ export function happyAgentThisComputerCreate(deps: {
         ...(deps.sync ? { sync: deps.sync } : {}),
         happyAgentOnly: true,
     });
+    const privateInference = happyAgentPrivateInferenceCreate({
+        request: deps.request,
+        ...(deps.sync ? { sync: deps.sync } : {}),
+        accountsRequested: happyAgentImports.searchEnsure,
+    });
     const listeners = new Set<() => void>();
     let disposed = false;
     let hostUnsubscribe: (() => void) | undefined;
@@ -116,6 +126,7 @@ export function happyAgentThisComputerCreate(deps: {
         const next = derive();
         discovery.computerUpdate(computerIdOf(next.state));
         happyAgentImports.computerUpdate(computerIdOf(next.state));
+        privateInference.computerUpdate(computerIdOf(next.state), next.state.kind === "connected");
         if (
             next.state === snapshot.state &&
             next.user === snapshot.user &&
@@ -130,6 +141,7 @@ export function happyAgentThisComputerCreate(deps: {
     return {
         discovery,
         happyAgentImports,
+        privateInference,
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);
@@ -173,6 +185,7 @@ export function happyAgentThisComputerCreate(deps: {
             listeners.clear();
             discovery[Symbol.dispose]();
             happyAgentImports[Symbol.dispose]();
+            privateInference[Symbol.dispose]();
         },
     };
 }

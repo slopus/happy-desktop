@@ -80,6 +80,8 @@ export interface HappyAgentCloudConnectionChange {
  * Its `id` is sent as the conversation's provider exactly as listed.
  */
 export interface HappyAgentCloudConnection {
+    /** A private computer route has no credentials managed by Happy Cloud. */
+    readonly source?: "computer";
     /** A team vendor ID, `private`, or a named `p…` container. */
     readonly id: string;
     /** The server's name for it; see `happyAgentCloudConnectionName` for what to show. */
@@ -352,6 +354,7 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
     )
         return undefined;
     const vendors = stringsOf(entry.vendors);
+    if (entry.source === "computer" && entry.scope !== "private") return undefined;
     const credentials = Array.isArray(entry.credentials)
         ? entry.credentials.flatMap((credential: unknown) => {
               const read = credentialRead(credential);
@@ -362,10 +365,14 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
         id: entry.id,
         name: typeof entry.name === "string" ? entry.name : entry.id,
         scope: entry.scope,
+        ...(entry.source === "computer" ? { source: "computer" as const } : {}),
         vendors,
         models: stringsOf(entry.models),
         // A server before the explicit field lists only the vendors that can serve.
-        enabled: typeof entry.enabled === "boolean" ? entry.enabled : vendors.length > 0,
+        enabled:
+            typeof entry.enabled === "boolean"
+                ? entry.enabled
+                : entry.source !== "computer" && vendors.length > 0,
         credentialCount:
             typeof entry.credentialCount === "number" && Number.isFinite(entry.credentialCount)
                 ? entry.credentialCount

@@ -204,6 +204,8 @@ export interface HappyAgentOnboardingStore {
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
     gateContinue(gateId: string, importFromHappyAgent?: boolean): void;
+    privateInferenceContinue(): void;
+    privateInferenceChoose(choice: "codex" | "openai" | "accounts" | "computer"): void;
     /** True when a blocked walk asks the host to switch connections. */
     gateBack(): boolean;
     gateExit(): boolean;
@@ -276,7 +278,7 @@ export function happyAgentOnboardingStoreCreate(
         /**
          * This computer through the desktop shell's own runner. Where there is
          * one, the computer step comes before the AI step: setting this
-         * computer up finds the AI sign-ins on it, which usually finishes both.
+         * computer up can offer a private route without importing a sign-in.
          */
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
         /** The server's plugins, which the plugins gate installs. */
@@ -346,6 +348,7 @@ export function happyAgentOnboardingStoreCreate(
     });
     let walk = initialFlow;
     let gatePending: string | undefined;
+    let privateRoute: HappyAgentOnboardingLanding["privateRoute"];
     let importUnsubscribe: (() => void) | undefined;
     let gateError: { gate: string; message: string } | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
@@ -435,16 +438,6 @@ export function happyAgentOnboardingStoreCreate(
             importUnsubscribe();
             importUnsubscribe = undefined;
         }
-        // The provider list is usable immediately. Only Happy Agent may be
-        // checked automatically, and only on the computer this person chose.
-        if (
-            gate?.kind === "inference" &&
-            walk.top !== "other" &&
-            !computer.get().remote &&
-            flow?.screen === "walking" &&
-            (!flow.stance || flow.stance === "act")
-        )
-            computer.thisComputer?.happyAgentImports.searchEnsure();
     };
     // These steps can change without a sync event, even after an unchanged answer.
     function poll() {
@@ -592,11 +585,15 @@ export function happyAgentOnboardingStoreCreate(
         const active = new AbortController();
         landing = active;
         try {
-            await options.onFinished?.({ agentId: walk.screen.agent }, active.signal);
+            await options.onFinished?.(
+                { agentId: walk.screen.agent, ...(privateRoute ? { privateRoute } : {}) },
+                active.signal,
+            );
         } catch {
             /* A failed handoff leaves the workspace open. */
         }
         if (disposed || active.signal.aborted) return;
+        privateRoute = undefined;
         landing = undefined;
         send({ type: "landed" });
         send({ type: "settled" });
@@ -609,6 +606,58 @@ export function happyAgentOnboardingStoreCreate(
         publish(snapshot);
         return snapshot.flow?.screen === "leaving";
     }
+    function privateInferenceContinue() {
+        const gate = snapshot.flow?.current;
+        const local = computer.thisComputer;
+        const state = local?.get().state;
+        if (
+            gate?.kind !== "inference" ||
+            !local ||
+            state?.kind !== "connected" ||
+            computer.get().remote ||
+            gatePending ||
+            importUnsubscribe ||
+            !controller ||
+            walk.screen.kind !== "walking" ||
+            walk.pinned !== gate.id
+        )
+            return;
+        gatePending = gate.id;
+        gateError = undefined;
+        publish(snapshot);
+        enqueue(async (signal) => {
+            try {
+                const route = await local.privateInference.connectionEnable(signal);
+                if (signal.aborted) return;
+                const answer = await client.getOnboarding({ signal });
+                if (signal.aborted || walk.pinned !== gate.id || walk.top === "other") return;
+                receive(answer);
+                const current = snapshot.flow?.current;
+                const linked = local.get().state;
+                if (
+                    current?.kind !== "inference" ||
+                    current.blocking ||
+                    !current.signedIn.includes(route.providerId) ||
+                    linked.kind !== "connected" ||
+                    linked.computerId !== state.computerId ||
+                    computer.get().remote
+                )
+                    throw new UserError(
+                        "Happy couldn’t confirm this computer. Check its connection and try again.",
+                    );
+                privateRoute = route;
+                send({ type: "leave", gate: gate.id });
+            } catch (error) {
+                if (!signal.aborted)
+                    gateError = { gate: gate.id, message: happyAgentUserError(error).message };
+            } finally {
+                if (!signal.aborted) {
+                    gatePending = undefined;
+                    publish(snapshot);
+                }
+            }
+        });
+    }
     function gateContinue(gateId: string, importFromHappyAgent = false) {
         if (
             gatePending ||
@@ -618,6 +667,7 @@ export function happyAgentOnboardingStoreCreate(
             !controller
         )
             return;
+        if (snapshot.flow?.current?.kind === "inference") privateRoute = undefined;
         if (importFromHappyAgent) {
             const imports = computer.thisComputer?.happyAgentImports;
             if (!imports || computer.get().remote || snapshot.flow?.current?.kind !== "inference")
@@ -958,6 +1008,24 @@ export function happyAgentOnboardingStoreCreate(
             void land();
         },
         gateContinue,
+        privateInferenceContinue,
+        privateInferenceChoose(choice) {
+            const local = computer.thisComputer?.privateInference;
+            if (
+                !local ||
+                gatePending ||
+                importUnsubscribe ||
+                snapshot.flow?.current?.kind !== "inference"
+            )
+                return;
+            if (gateError) {
+                gateError = undefined;
+                publish(snapshot);
+            }
+            if (choice === "accounts" || choice === "computer")
+                local.accountsShow(choice === "accounts");
+            else local.providerSelect(choice);
+        },
         gateBack: () => gateNavigate("back"),
         gateExit: () => gateNavigate("exit"),
         inviteEmailUpdate(value) {

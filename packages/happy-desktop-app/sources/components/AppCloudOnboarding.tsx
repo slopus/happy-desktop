@@ -249,10 +249,15 @@ export function AppCloudOnboarding(props: {
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
-    const discoveryStore =
-        gate.kind === "inference" && !computer?.remote && (!flow.stance || flow.stance === "act")
-            ? thisComputerStore?.happyAgentImports
+    const localInference =
+        gate.kind === "inference" &&
+        !computer?.remote &&
+        (!flow.stance || flow.stance === "act") &&
+        (thisComputer?.state.kind === "connected" || thisComputer?.state.kind === "connecting")
+            ? thisComputerStore?.privateInference
             : undefined;
+    const local = useStepStore(localInference);
+    const discoveryStore = local?.showAccounts ? thisComputerStore?.happyAgentImports : undefined;
     const discovery = useStepStore(discoveryStore);
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
@@ -364,6 +369,35 @@ export function AppCloudOnboarding(props: {
                 };
             }
             case "inference": {
+                if (localInference && local && !local.showAccounts) {
+                    const error = gateError ?? local.error;
+                    return {
+                        view: {
+                            kind: "inference",
+                            rows: [],
+                            privateChoice: {
+                                checking: local.checking,
+                                offline: local.offline,
+                                providers: local.providers,
+                                selected: local.selected,
+                                busy: pending,
+                                onSelect: store.privateInferenceChoose,
+                            },
+                            ...(error ? { error } : {}),
+                        },
+                        action: {
+                            label: "Use this computer",
+                            disabled: local.checking || local.offline || !local.selected,
+                            busy: pending,
+                            onSelect: store.privateInferenceContinue,
+                        },
+                        alternative: {
+                            label: "Other ways to connect",
+                            disabled: pending,
+                            onSelect: () => store.privateInferenceChoose("accounts"),
+                        },
+                    };
+                }
                 const dialog =
                     providers && providersStore
                         ? appCloudProviderDialogProps(
@@ -675,9 +709,24 @@ export function AppCloudOnboarding(props: {
                           completionStatus: "Finishing setup…",
                       }
                     : {
-                          ...(flow.previous || exit || !flow.blocked
-                              ? { back: navigate(store.gateBack) }
-                              : {}),
+                          ...(localInference &&
+                          local?.showAccounts &&
+                          local.providers.length > 0 &&
+                          gate.kind === "inference"
+                              ? {
+                                    back: {
+                                        disabled:
+                                            pending ||
+                                            discovery?.sending === "import" ||
+                                            (discovery?.mode === "import" &&
+                                                (discovery.status === "waiting" ||
+                                                    discovery.status === "running")),
+                                        onSelect: () => store.privateInferenceChoose("computer"),
+                                    },
+                                }
+                              : flow.previous || exit || !flow.blocked
+                                ? { back: navigate(store.gateBack) }
+                                : {}),
                           ...(exit || !flow.blocked ? { exit: navigate(store.gateExit) } : {}),
                       })}
             />
