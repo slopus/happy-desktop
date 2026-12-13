@@ -62,13 +62,13 @@ const screens: readonly {
 }[] = [
     {
         id: "get-app",
-        label: "1 · Get the App, the two choices",
+        label: "1 · Get Happy Mobile App, the two choices",
         mode: "dark",
         render: () => setup({ direct: direct.loading }, { step: { kind: "get-app" } }),
     },
     {
         id: "get-app-missing",
-        label: "1 · Get the App, Download chosen: the code and Continue",
+        label: "1 · Get Happy Mobile App, Download chosen: the code and Continue",
         mode: "dark",
         render: () =>
             setup({ direct: direct.loading }, { step: { kind: "get-app", downloading: true } }),
@@ -105,7 +105,7 @@ const screens: readonly {
     },
     {
         id: "get-app-missing-light",
-        label: "1 · Get the App, Download chosen · light appearance",
+        label: "1 · Get Happy Mobile App, Download chosen · light appearance",
         mode: "light",
         render: () =>
             setup(
@@ -125,7 +125,7 @@ export function MobileLegacyLinkFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Linking a phone the legacy way, in two setup steps: Get the App asks whether the phone has Happy and shows the download code if not; Link This Computer shows the `happy://direct?` pairing code for the scanner inside Happy. Drawn only where a host asks for `legacy-two-codes`; the one code stays the default. Each viewport is named for `pnpm blueprint:screens`."
+            summary="Linking a phone the legacy way, in two setup steps: Get Happy Mobile App asks whether the phone has Happy and shows the download code if not; Link This Computer shows the `happy://direct?` pairing code for the scanner inside Happy. Drawn only where a host asks for `legacy-two-codes`; the one code stays the default. Each viewport is named for `pnpm blueprint:screens`."
             title="Mobile legacy link flow"
         >
             {[defaultWindow, minimumWindow].flatMap((window) =>

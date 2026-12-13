@@ -8,14 +8,16 @@
    in it: the code's centre lands where the choices' was. */
 .happy-mobile-legacy-get-app {
     --happy-qr-code-size: var(--happy-mobile-legacy-download-code, 224px);
+    /* The pairing code's own 8% quiet zone, so both codes read as one family. */
+    --happy-qr-code-quiet-zone: calc((100cqw + 2px) * 0.08 - 1px);
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    /* The code with its gap and line (12 + 28) under it, and the same 40px
-       held over it, so the code's centre is the room's, where the cards' is. */
-    height: calc(var(--happy-qr-code-size) + 80px);
+    /* The code with its gap and two lines (12 + 36) under it, and the same
+       48px held over it, so the code's centre is the room's, where the cards' is. */
+    height: calc(var(--happy-qr-code-size) + 96px);
 }
 
 .happy-mobile-legacy-get-app__choices {
@@ -68,7 +70,7 @@
 }
 
 .happy-mobile-legacy-get-app__download {
-    padding-top: 40px;
+    padding-top: 48px;
     display: flex;
     flex: none;
     flex-direction: column;
@@ -85,7 +87,7 @@
     margin: 0;
     color: var(--text-secondary);
     font-size: 13px;
-    line-height: 28px;
+    line-height: 18px;
     text-align: center;
     white-space: nowrap;
 }
