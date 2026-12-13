@@ -24,12 +24,16 @@
        one column with no rule between them. */
     background: var(--happy-shell-ground);
 }
-.happy-connections__rail[data-window-controls] {
-    /* Matches the hidden title bar the macOS traffic lights are centred in, at
-       every zoom (window-chrome.css). Full screen keeps it: the tiles hold
-       their place as the lights go, and Home stays off the edge macOS slides
-       its menu bar down over. */
-    padding-top: var(--happy-window-controls-height);
+/* The rail's part of the window's title band, above the tiles. It matches the
+   hidden title bar the macOS traffic lights are centred in, at every zoom
+   (window-chrome.css), and holds the window as the shell's band beside it does.
+   Full screen keeps it: the tiles hold their place as the lights go, and Home
+   stays off the edge macOS slides its menu bar down over. */
+.happy-connections__title-band {
+    flex: none;
+    height: var(--happy-window-controls-height);
+    -webkit-app-region: drag;
+    app-region: drag;
 }
 /* The hairline between the rail and the sidebar beside it. In a window it
    starts below the title band, so the band the traffic lights sit in stays one
@@ -51,8 +55,9 @@
 
 /* Explicit full-screen fixtures opt into the integrated window arrangement.
    Existing callers that omit the state keep their original title band. */
-.happy-connections__rail[data-window-controls][data-window-full-screen="true"] {
-    padding-top: 0;
+.happy-connections__rail[data-window-controls][data-window-full-screen="true"]
+    > .happy-connections__title-band {
+    display: none;
 }
 
 .happy-connections__rail[data-window-controls][data-window-full-screen="true"]::after {
@@ -62,8 +67,10 @@
 /* Integrated chrome keeps the title band over the rail in full screen too: the
    sidebar toggle sits in it at the window's leading edge. */
 .happy-connections:has([data-navigation-chrome="integrated"])
-    .happy-connections__rail[data-window-controls][data-window-full-screen="true"] {
-    padding-top: 40px;
+    .happy-connections__rail[data-window-controls][data-window-full-screen="true"]
+    > .happy-connections__title-band {
+    display: block;
+    height: 40px;
 }
 
 .happy-connections:has([data-navigation-chrome="integrated"])

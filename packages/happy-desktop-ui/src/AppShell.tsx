@@ -633,6 +633,16 @@ export function AppShell(props: AppShellProps) {
                 ref={shell}
                 style={local.style}
             >
+                {/* First in the tree, so every control after it punches its
+                    hole: the window's title band, held whatever the workspace
+                    shows, with the sidebar open or folded, at any window size. */}
+                {local.windowControls ? (
+                    <div
+                        aria-hidden="true"
+                        className="happy-desktop-app-shell__title-band"
+                        data-happy-desktop-ui="app-shell-title-band"
+                    />
+                ) : null}
                 {local.windowControls ? (
                     <div
                         aria-hidden="true"

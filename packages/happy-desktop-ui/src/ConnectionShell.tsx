@@ -152,6 +152,15 @@ export function ConnectionShell(props: {
                               } as CSSProperties)
                     }
                 >
+                    {/* The rail's part of the window's title band, which the
+                        traffic lights stand in: the window is held by it. */}
+                    {props.windowControls ? (
+                        <div
+                            aria-hidden="true"
+                            className="happy-connections__title-band"
+                            data-happy-desktop-ui="connection-shell-title-band"
+                        />
+                    ) : null}
                     <ScrollArea>
                         <div
                             className="happy-connections__items"

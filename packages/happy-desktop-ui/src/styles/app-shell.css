@@ -462,7 +462,26 @@
  * Chat chrome therefore uses its actual visible headers as the drag surface.
  * The prior transparent full-width overlay sat above these controls and
  * swallowed pointer input. Interactive descendants opt out explicitly.
+ *
+ * Under them all lies the window's title band: the shell's first box, so
+ * every control after it in the tree still punches its hole, and one that
+ * takes no pointer input, so unlike that overlay it swallows nothing. It
+ * holds the window by its top band whatever the workspace shows and whatever
+ * its headers declare: the ground around the cards, the folded sidebar's
+ * controls, an empty workspace. It is sized by the window alone, so it
+ * follows every resize with nothing to recompute.
  */
+.happy-desktop-app-shell__title-band {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: var(--happy-window-controls-height);
+    pointer-events: none;
+    -webkit-app-region: drag;
+    app-region: drag;
+}
+
 .happy-desktop-app-shell[data-window-controls] .happy-sidebar__header,
 .happy-desktop-app-shell[data-window-controls] .happy-panel-header,
 .happy-desktop-app-shell__reveal[data-window-controls] {
@@ -542,18 +561,6 @@
         .happy-tabbed-pane__bar[data-transfer-drag] ~ .happy-tabbed-pane__body *
     ),
 .happy-desktop-app-shell[data-window-controls] .happy-task-layout__toggle[data-shut] {
-    -webkit-app-region: drag;
-    app-region: drag;
-}
-
-/* Without a strip the main band is gone, so a folded sidebar's control cluster
-   is what is left to hold the window by beside the traffic lights. It is the
-   top band of its column, and its own controls opt out below. */
-.happy-desktop-app-shell[data-window-controls]
-    .happy-desktop-app-shell__main:has(
-        [data-app-shell-pane="workspace"] > .happy-tabbed-pane[data-bar-hidden]
-    )
-    > .happy-desktop-app-shell__sidebar-controls[data-collapsed] {
     -webkit-app-region: drag;
     app-region: drag;
 }
