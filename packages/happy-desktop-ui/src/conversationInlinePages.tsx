@@ -206,6 +206,7 @@ export function conversationInlinePage(
                         : {
                               preview: {
                                   url: thumbnail.url,
+                                  ...(thumbnail.full === null ? {} : { full: thumbnail.full }),
                                   thumbhash: thumbnail.thumbhash,
                                   fit:
                                       thumbnail.kind === "cover" && thumbnail.aspect === "square"

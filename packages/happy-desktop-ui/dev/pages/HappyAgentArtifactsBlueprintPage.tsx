@@ -116,6 +116,7 @@ function coverThumbnail(cover: HappyAgentArtifactCover): HappyAgentArtifactThumb
         aspect: cover.aspect,
         url: cover.preview?.url ?? cover.url,
         preview: cover.preview !== null,
+        full: cover.preview === null ? null : cover.url,
         thumbhash: cover.thumbhash,
     };
 }
@@ -138,11 +139,13 @@ const coverSignups = coverOf(
 const mediaWelcome: HappyAgentArtifactThumbnail = {
     kind: "media",
     url: new URL("../assets/artifact-preview-welcome.webp", import.meta.url).href,
+    full: null,
     thumbhash: "OggGBID3R6eJiId8g3f3e4f8Zw==",
 };
 const mediaSync: HappyAgentArtifactThumbnail = {
     kind: "media",
     url: new URL("../assets/artifact-preview-sync.webp", import.meta.url).href,
+    full: null,
     thumbhash: "SdcFDIIJl2iGe4SDiZf3i3qvuA==",
 };
 

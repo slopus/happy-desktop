@@ -179,6 +179,7 @@ const inline: HappyAgentInlineArtifactsSnapshot = new Map([
                 aspect: "wide",
                 url: new URL("../assets/feed-cover-revenue.webp", import.meta.url).href,
                 preview: false,
+                full: null,
                 thumbhash: null,
             },
         },

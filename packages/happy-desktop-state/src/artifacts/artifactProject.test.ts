@@ -170,6 +170,7 @@ describe("happyAgentArtifactProject cover", () => {
         expect(happyAgentArtifactProject(artifact(null, "video", media), link).thumbnail).toEqual({
             kind: "media",
             url: "https://daemon/art_1/3/previews/clips/launch day.mp4",
+            full: null,
             thumbhash: media.thumbhash,
         });
         // Without covers, the media preview is still drawn.

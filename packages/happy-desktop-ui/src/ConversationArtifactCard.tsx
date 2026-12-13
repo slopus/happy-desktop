@@ -12,6 +12,11 @@ import { thumbhashDataUrl } from "./thumbhashDataUrl";
 /** The picture a card leads with: where its bytes are, its ThumbHash until they land, and how it sits. */
 export interface ConversationArtifactCardPreview {
     readonly url: string;
+    /**
+     * The picture's whole file, when `url` is only its small preview: laid
+     * over the preview once it has loaded, so the card ends up sharp.
+     */
+    readonly full?: string;
     readonly thumbhash: string | null;
     /** `cover` fills the box, cropped; `contain` stands whole in it, as a square cover does. */
     readonly fit: "cover" | "contain";
@@ -110,6 +115,18 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
                     style={{ width: "100%", height: "100%" }}
                     url={preview.url}
                 />
+                {preview.full === undefined ? null : (
+                    // Over the preview, with no placeholder of its own: it
+                    // stays clear until its bytes land, then fades in.
+                    <MediaImageTile
+                        alt=""
+                        className="happy-artifact-card__picture happy-artifact-card__picture--full"
+                        fit={preview.fit}
+                        still
+                        style={{ width: "100%", height: "100%" }}
+                        url={preview.full}
+                    />
+                )}
             </span>
             {text}
         </>

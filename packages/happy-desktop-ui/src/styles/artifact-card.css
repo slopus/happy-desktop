@@ -45,6 +45,7 @@ button.happy-artifact-card:focus-visible {
    cropped, and a square one stands whole in its middle on the slot's colour.
    Its corners run parallel to the card's at the 1px hairline. */
 .happy-artifact-card__cover {
+    position: relative;
     display: flex;
     flex: none;
     width: 100%;
@@ -58,6 +59,12 @@ button.happy-artifact-card:focus-visible {
 .happy-artifact-card__picture.happy-media-image-tile {
     border-radius: 0;
     background: transparent;
+}
+
+.happy-artifact-card__picture--full.happy-media-image-tile {
+    /* Absolute: a second layer of the cover box, over the preview. */
+    position: absolute;
+    inset: 0;
 }
 
 .happy-artifact-card__picture.happy-media-image-tile::after {

@@ -266,7 +266,7 @@ const MEDIA_TYPES: ReadonlySet<string> = new Set(["image", "image_series", "vide
 export function happyAgentArtifactThumbnailProject(
     artifact: Artifact,
     cover: HappyAgentArtifactCover | null,
-    links: Pick<HappyAgentArtifactLinks, "preview">,
+    links: Pick<HappyAgentArtifactLinks, "file" | "preview">,
 ): HappyAgentArtifactThumbnail | null {
     if (cover !== null)
         return {
@@ -274,16 +274,26 @@ export function happyAgentArtifactThumbnailProject(
             aspect: cover.aspect,
             url: cover.preview?.url ?? cover.url,
             preview: cover.preview !== null,
+            full: cover.preview === null ? null : cover.url,
             thumbhash: cover.thumbhash,
         };
     if (!MEDIA_TYPES.has(artifact.type)) return null;
     const entry = artifact.entry;
+    const id = artifact.id as HappyAgentArtifactId;
     const preview = previewProject(entry.preview, () =>
-        links.preview(artifact.id as HappyAgentArtifactId, artifact.latestVersion, entry.path),
+        links.preview(id, artifact.latestVersion, entry.path),
     );
     return preview === null
         ? null
-        : { kind: "media", url: preview.url, thumbhash: entry.thumbhash ?? null };
+        : {
+              kind: "media",
+              url: preview.url,
+              full:
+                  artifact.type === "video"
+                      ? null
+                      : links.file(id, artifact.latestVersion, entry.path),
+              thumbhash: entry.thumbhash ?? null,
+          };
 }
 
 /** Whether two thumbnails are the same picture, drawn the same way. */
@@ -292,7 +302,8 @@ export function happyAgentArtifactThumbnailSame(
     right: HappyAgentArtifactThumbnail | null,
 ): boolean {
     if (left === right) return true;
-    if (left === null || right === null || left.url !== right.url) return false;
+    if (left === null || right === null || left.url !== right.url || left.full !== right.full)
+        return false;
     if (left.thumbhash !== right.thumbhash || left.kind !== right.kind) return false;
     return left.kind === "media" || (right.kind === "cover" && left.aspect === right.aspect);
 }

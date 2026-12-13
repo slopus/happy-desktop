@@ -147,11 +147,15 @@ export type HappyAgentArtifactThumbnail =
           readonly url: string;
           /** Whether `url` is the cover's still preview rather than its whole file. */
           readonly preview: boolean;
+          /** The cover's whole file, drawn over `url` once it loads where the preview is too small; `null` when `url` is the file. */
+          readonly full: string | null;
           readonly thumbhash: string | null;
       }
     | {
           readonly kind: "media";
           readonly url: string;
+          /** The picture's whole file, drawn over `url` once it loads where the preview is too small; `null` for a video, whose preview is its poster. */
+          readonly full: string | null;
           readonly thumbhash: string | null;
       };
 
