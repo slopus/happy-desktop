@@ -6392,6 +6392,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             <HappyAgentSpacesSurface
                 {...spaceSurface}
                 spaceId={props.spaceId}
+                serverUrl={active?.serverUrl}
                 preview={props.spacePreview === true}
                 desktop={desktop}
                 trafficLights={windowState.trafficLights && !windowState.fullScreen}

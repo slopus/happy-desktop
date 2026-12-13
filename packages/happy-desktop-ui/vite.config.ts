@@ -6,6 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
 import { lottieLocalWasmPlugin } from "./vite/lottiePlugin";
+import { artifactViewerSandbox } from "./src/pages/artifacts/artifactViewerConnect";
 import { testDepthBrowsers, testDepthRead } from "happy-desktop-gym/test-depth";
 
 const depth = testDepthRead(process.env.HAPPY_TEST_DEPTH);
@@ -34,6 +35,36 @@ export default defineConfig({
         react(),
         babel({ presets: [reactCompilerPreset()] }),
         lottieLocalWasmPlugin(),
+        {
+            // Standalone Blueprint has no Cluster API. Mirror the public,
+            // data-free viewer handshake so specimens use the real renderer.
+            name: "blueprint-artifact-viewer",
+            apply: "serve",
+            configureServer(server) {
+                server.middlewares.use("/v0/artifact-viewer", (_request, response) => {
+                    response.setHeader("Content-Type", "text/html; charset=utf-8");
+                    response.setHeader(
+                        "Content-Security-Policy",
+                        `sandbox ${artifactViewerSandbox}`,
+                    );
+                    response.setHeader("Referrer-Policy", "no-referrer");
+                    response.end(`<!doctype html><script>
+                        if (window.origin === "null" && parent !== window) {
+                            const {port1, port2} = new MessageChannel();
+                            port1.onmessage = ({data}) => {
+                                port1.onmessage = null;
+                                if (typeof data !== "string") return port1.close();
+                                const script = document.createElement("script");
+                                script.port = port1;
+                                script.textContent = data;
+                                document.head.append(script);
+                            };
+                            parent.postMessage(location.hash, "*", [port2]);
+                        }
+                    </script>`);
+                });
+            },
+        },
     ],
     build: {
         lib: {

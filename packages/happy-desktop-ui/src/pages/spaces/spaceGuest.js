@@ -1,8 +1,12 @@
-// Loaded as source into the inner opaque document only. The browser's sandbox
-// and the outer document's CSP apply before this script or any app markup runs.
+// The public artifact viewer runs this bootstrap in its opaque origin. Take
+// the one private port off the script before parsing any app content.
 (() => {
-    const { port1: host, port2 } = new MessageChannel();
-    parent.postMessage("space-ready", "*", [port2]);
+    const host = document.currentScript.port;
+    delete document.currentScript.port;
+    document.currentScript.remove();
+    // The handshake fragment is not an initial route for a hash-based app.
+    location.replace("#");
+    const networkFetch = window.fetch.bind(window);
 
     // One pull across the port per chunk, including for the SDK's open-ended
     // event streams. Cancelling a reader and aborting a fetch both stop I/O.
@@ -117,14 +121,15 @@
             const request = new Request(input, init);
             const { method, signal } = request;
             signal.throwIfAborted();
-            let reference = String(input);
-            if (input instanceof Request || input instanceof URL) {
-                const url = new URL(request.url);
-                const base = new URL(document.baseURI);
-                if (url.protocol !== base.protocol || url.host !== base.host)
-                    throw new TypeError("Offsite request");
-                reference = url.pathname + url.search;
-            }
+            const url = new URL(request.url);
+            // Web resources use the browser's own fetch, outside Happy's
+            // authenticated API. Only this app's local paths use the bridge.
+            if (url.origin !== location.origin || url.protocol !== location.protocol)
+                return networkFetch(request, {
+                    credentials: "omit",
+                    referrerPolicy: "no-referrer",
+                });
+            const reference = url.pathname + url.search;
             const file = files.get(pathOf(reference));
             if (file && method === "GET")
                 return new Response(file.bytes, { headers: { "content-type": file.mimeType } });
@@ -204,10 +209,6 @@
             return parts.join("") + source.slice(cursor);
         }
 
-        for (const node of page.querySelectorAll(
-            "base, meta[http-equiv], object, embed, iframe, frame, link:not([rel~='stylesheet' i])",
-        ))
-            node.remove();
         for (const script of page.querySelectorAll("script")) {
             const src = script.getAttribute("src");
             if (!src) {
@@ -221,12 +222,11 @@
         for (const node of page.querySelectorAll("style")) node.textContent = css(node.textContent);
         for (const node of page.querySelectorAll("[style]"))
             node.setAttribute("style", css(node.getAttribute("style")));
-        for (const name of ["src", "poster", "href", "xlink:href"]) {
+        for (const name of ["src", "poster", "href", "xlink:href", "data"]) {
             for (const node of page.querySelectorAll(`[${name.replace(":", "\\:")}]`)) {
+                if (node.matches("base") || (name === "data" && !node.matches("object"))) continue;
                 const value = node.getAttribute(name);
-                if (node.matches("a, area")) {
-                    if (!value.startsWith("#")) node.removeAttribute(name);
-                } else node.setAttribute(name, asset(value));
+                node.setAttribute(name, asset(value));
             }
         }
         for (const node of page.querySelectorAll("[srcset]")) {
@@ -244,19 +244,20 @@
         theme.setAttribute("data-happy-space-theme", "");
         theme.textContent = style;
         page.head.prepend(theme, map);
+        // Like a version on an artifact site, index.html lives at the root.
+        if (!page.querySelector("base[href]")) {
+            // An in-page link still targets this document, even with a root base.
+            for (const anchor of page.querySelectorAll('a[href^="#"], area[href^="#"]')) {
+                anchor.setAttribute("href", location.pathname + anchor.getAttribute("href"));
+            }
+            const base = page.createElement("base");
+            base.href = "/";
+            page.head.prepend(base);
+        }
 
         // Use the HTML parser again so classic, deferred and module scripts
         // execute with their normal ordering and DOMContentLoaded semantics.
         document.open();
-        // Peer connections bypass connect-src on Chromium. A Space has no
-        // peer transport, so do not offer those constructors to the app.
-        for (const name of ["RTCPeerConnection", "webkitRTCPeerConnection"]) {
-            Object.defineProperty(window, name, {
-                value: undefined,
-                configurable: false,
-                writable: false,
-            });
-        }
         addEventListener("pagehide", () => host.postMessage("dispose"), { once: true });
         // The SDK lazily installs its optional components using script.src.
         for (const element of [
