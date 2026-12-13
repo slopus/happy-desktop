@@ -565,7 +565,7 @@ import {
 import { BlueprintView } from "./views/BlueprintView";
 import {
     HappyAgentSpacesSurface,
-    openedSpaceRows,
+    openedSpaceSections,
     spaceRowId,
     type SpacesProps,
 } from "./views/HappyAgentSpacesSurface";
@@ -3686,8 +3686,8 @@ function rowAgentLinkMenuItems(
 }
 
 /**
- * The first group in the sidebar, under no heading. Recently opened Spaces
- * lead the fixed destinations, newest first. Activity and Artifacts keep their
+ * The fixed destinations, under no heading, follow the optional Spaces
+ * section. Activity and Artifacts keep their
  * own order. Artifacts holds documents, todo lists, calendars and Spaces. Then
  * Pipelines, where the server runs them. A machine's plugins are in Settings,
  * not here. The reader's Surfaces have no rows:
@@ -3701,7 +3701,6 @@ function happyAgentTopSection(
     catalog: HappyAgentSurfaceCatalogSnapshot,
     feedUnread: number,
     pipelinesAvailable: boolean,
-    navigation: import("happy-desktop-state").SpaceNavigation,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -3716,7 +3715,6 @@ function happyAgentTopSection(
                   error: `Could not join “${refused ?? "this Surface"}”. ${failure.error.message}`,
               }),
         items: [
-            ...openedSpaceRows(navigation),
             { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
             ARTIFACTS_SIDEBAR_ITEM,
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
@@ -5583,13 +5581,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
             }}
             sections={[
+                ...openedSpaceSections(navigation),
                 happyAgentTopSection(
                     active?.id ?? props.happyAgentId,
                     active,
                     surfaceCatalog,
                     feedUnread,
                     pipelinesAvailable,
-                    navigation,
                 ),
                 ...messagingSections(messaging),
                 ...sectionsVoiceFocused(
