@@ -592,6 +592,21 @@ const spacePreviewRoute = createRoute({
     path: "/spaces/$happyAgentId/$spaceId/preview",
 });
 
+function happyAgentRouterSpaceOpen(
+    router: HappyAgentRouter,
+    happyAgentId: string,
+    spaceId: string,
+    preview: boolean,
+) {
+    const spaces = router.options.context?.happyAgents
+        ?.get()
+        .happyAgents.find((entry) => entry.id === happyAgentId)
+        ?.session?.spaces?.();
+    if (!spaces || !happyAgentSpaceIdValid(spaceId)) return;
+    spaces.shortcutOpen(spaceId, preview);
+    void router.navigate(spaceTo(happyAgentId, spaceId, preview));
+}
+
 function spaceTo(happyAgentId: string, spaceId: string, preview: boolean) {
     const params = { happyAgentId, spaceId };
     return preview
@@ -1045,8 +1060,8 @@ function HappyAgentWorkspaceLayout() {
             {...(shows.spaces && params.spaceId && happyAgentSpaceIdValid(params.spaceId)
                 ? { spaceId: params.spaceId, spacePreview: matched.has(spacePreviewRoute.id) }
                 : {})}
-            onSpacesOpen={(happyAgentId, replace) =>
-                void navigate({ to: "/spaces/$happyAgentId", params: { happyAgentId }, replace })
+            onSpacesOpen={(happyAgentId) =>
+                void navigate({ to: "/spaces/$happyAgentId", params: { happyAgentId } })
             }
             onSpaceBack={(happyAgentId) => {
                 if (router.history.canGoBack()) router.history.back();
@@ -1058,7 +1073,7 @@ function HappyAgentWorkspaceLayout() {
                     });
             }}
             onSpaceOpen={(happyAgentId, spaceId, preview) =>
-                void navigate(spaceTo(happyAgentId, spaceId, preview))
+                happyAgentRouterSpaceOpen(router, happyAgentId, spaceId, preview)
             }
             artifactsOpen={shows.artifacts}
             feedOpen={shows.feed}
@@ -1568,8 +1583,7 @@ export function happyAgentRouterHappyLinkOpen(
     if (context === undefined || happyAgentId === undefined || session === undefined) return;
     const space = happyAgentSpaceLinkParse(url);
     if (space) {
-        if (session.spaces?.())
-            void router.navigate(spaceTo(happyAgentId, space.spaceId, space.preview));
+        happyAgentRouterSpaceOpen(router, happyAgentId, space.spaceId, space.preview);
         return;
     }
     // A handbook page link is a kind happy-agent-client doesn't read yet. It

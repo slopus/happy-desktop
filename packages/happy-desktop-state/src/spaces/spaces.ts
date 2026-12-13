@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { HappyAgentSpaceLink } from "./spaceLink.js";
+import { happyAgentSpaceIdValid, type HappyAgentSpaceLink } from "./spaceLink.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -23,7 +23,9 @@ export interface SpaceNavigation {
 export interface HappyAgentSpaces {
     get(): SpaceNavigation;
     subscribe(listener: () => void): () => void;
-    spaceClose(id: string): void;
+    /** Only an explicit navigation promotes the shortcut. History and data refreshes never do. */
+    shortcutOpen(id: string, preview: boolean): void;
+    shortcutRemove(id: string): void;
     catalog(): HappyAgentSpaceCatalogStore;
     viewer(id: string, preview: boolean, management?: boolean): HappyAgentSpaceViewerStore;
     [Symbol.dispose](): void;
@@ -37,17 +39,14 @@ export function happyAgentSpacesCreate(
     let catalog: HappyAgentSpaceCatalogStore | undefined;
     const viewers = new Map<string, HappyAgentSpaceViewerStore>();
     const state = createStore<SpaceNavigation>()(() => ({ opened: [], titles: new Map() }));
-    const spaceClose = (id: string) => {
-        const { opened } = state.getState();
-        if (opened.some((item) => item.spaceId === id))
-            state.setState({ opened: opened.filter((item) => item.spaceId !== id) });
-    };
-    const removed = (id: string) => {
-        const titles = new Map(state.getState().titles);
-        titles.delete(id);
+    const shortcutRemove = (id: string) => {
+        const { opened, titles } = state.getState();
+        if (!opened.some((entry) => entry.spaceId === id)) return;
+        const nextTitles = new Map(titles);
+        nextTitles.delete(id);
         state.setState({
-            titles,
-            opened: state.getState().opened.filter((item) => item.spaceId !== id),
+            titles: nextTitles,
+            opened: opened.filter((entry) => entry.spaceId !== id),
         });
     };
     // The active viewer follows its own version. Other open rows only need metadata,
@@ -78,7 +77,7 @@ export function happyAgentSpacesCreate(
                         error instanceof HappyCloudRequestRefusal &&
                         [401, 403, 404, 410].includes(error.status)
                     )
-                        removed(id);
+                        shortcutRemove(id);
                 }
             }
         },
@@ -87,7 +86,18 @@ export function happyAgentSpacesCreate(
     return {
         get: state.getState,
         subscribe: (listener) => follow.subscribe(state.subscribe(listener)),
-        spaceClose,
+        shortcutOpen(id, preview) {
+            if (!happyAgentSpaceIdValid(id)) return;
+            const { opened } = state.getState();
+            if (opened[0]?.spaceId === id && opened[0].preview === preview) return;
+            state.setState({
+                opened: [
+                    { spaceId: id, preview },
+                    ...opened.filter((entry) => entry.spaceId !== id),
+                ],
+            });
+        },
+        shortcutRemove,
         catalog: () => (catalog ??= spaceCatalogStoreCreate(transport.request, sync)),
         viewer(id, preview, management = false) {
             const key = `${management}:${id}:${preview}`;
@@ -101,21 +111,14 @@ export function happyAgentSpacesCreate(
                     titleRead(title) {
                         if (management) return;
                         const { opened, titles } = state.getState();
-                        const found = opened.find((item) => item.spaceId === id);
-                        const relabel = titles.get(id) !== title;
-                        const address = !management && found?.preview !== preview;
-                        if (!address && !relabel) return;
-                        const item = { spaceId: id, preview };
-                        state.setState({
-                            titles: relabel ? new Map(titles).set(id, title) : titles,
-                            opened: !address
-                                ? opened
-                                : found
-                                  ? opened.map((entry) => (entry === found ? item : entry))
-                                  : [...opened, item],
-                        });
+                        if (
+                            !opened.some((entry) => entry.spaceId === id) ||
+                            titles.get(id) === title
+                        )
+                            return;
+                        state.setState({ titles: new Map(titles).set(id, title) });
                     },
-                    removed: () => removed(id),
+                    removed: () => shortcutRemove(id),
                 },
                 id,
                 preview,
