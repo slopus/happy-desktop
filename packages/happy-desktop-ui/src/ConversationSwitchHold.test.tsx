@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ChatElement,
     type HappyAgentChatStore,
@@ -148,6 +149,7 @@ it("holds the conversation left while the next is read, though the workspace kee
                 ),
             chat: async (id: string) => ({ store: chats.get(id)!, [Symbol.dispose]() {} }),
             openInTargetsRead: () => new Promise(() => undefined),
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             workspaceFilesSubscribe: () => () => undefined,
         },
         { get: (target, key) => (key in target ? target[key as keyof typeof target] : inert()) },

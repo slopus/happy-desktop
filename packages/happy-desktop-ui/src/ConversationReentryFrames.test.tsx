@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { expect, it, vi } from "vitest";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ChatElement,
     type ConversationAuthor,
@@ -266,6 +267,7 @@ it.each([
                 return { store: id === "a" ? chat : other, [Symbol.dispose]() {} };
             },
             openInTargetsRead: () => new Promise(() => undefined),
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             workspaceFilesSubscribe: () => () => undefined,
         },
         { get: (target, key) => (key in target ? target[key as keyof typeof target] : inert()) },

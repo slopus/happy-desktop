@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { cdp, server, userEvent } from "vitest/browser";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     agentAuthor as agent,
     happyAgentOwnerAuthor as reader,
@@ -614,6 +615,7 @@ function workspaceCreate(chats: readonly Chat[], cached: boolean) {
                     : Promise.resolve(handle);
             },
             openInTargetsRead: () => new Promise(() => undefined),
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             workspaceFilesSubscribe: () => () => undefined,
         } as Record<PropertyKey, unknown>,
         { get: (target, property) => (property in target ? target[property] : inert()) },

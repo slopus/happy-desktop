@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 import {
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ConversationEntry,
     type HappyAgentChatSnapshot,
@@ -150,6 +151,7 @@ function workspaceCreate(cached: boolean) {
                 ),
             chat: async (id: string) => ({ store: chats.get(id)!, [Symbol.dispose]() {} }),
             openInTargetsRead: () => new Promise(() => undefined),
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             workspaceFilesSubscribe: () => () => undefined,
         },
         {

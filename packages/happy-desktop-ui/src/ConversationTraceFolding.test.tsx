@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { expect, it, vi } from "vitest";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ChatElement,
     type ConversationAuthor,
@@ -117,6 +118,7 @@ function answer(groupId: string, text: string): ChatElement {
 function end(
     groupId: string,
     reason: "completed" | "steering" = "completed",
+    elapsedMs = 500,
 ): Extract<ChatElement, { kind: "group_end" }> {
     clock += 1;
     return {
@@ -127,11 +129,11 @@ function end(
         kind: "group_end",
         outcome: "success",
         reason,
-        startedAt: clock - 500,
+        startedAt: clock - elapsedMs,
         endedAt: clock,
-        elapsedMs: 500,
-        turnStartedAt: clock - 500,
-        turnElapsedMs: 500,
+        elapsedMs,
+        turnStartedAt: clock - elapsedMs,
+        turnElapsedMs: elapsedMs,
         modelTurn: true,
     };
 }
@@ -334,6 +336,7 @@ it.each(
                 return { store: id === "a" ? chat : other, [Symbol.dispose]() {} };
             },
             openInTargetsRead: () => new Promise(() => undefined),
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             workspaceFilesSubscribe: () => () => undefined,
         },
         { get: (target, key) => (key in target ? target[key as keyof typeof target] : inert()) },
@@ -746,7 +749,7 @@ it("renders one author header across inference messages and tools, expanded or c
         middle,
         step("a", 1),
         answer("a", "Everything is ready."),
-        { ...end("a"), elapsedMs: 15_000 },
+        end("a", "completed", 15_000),
     ]);
     await view.ready();
     await frames();
