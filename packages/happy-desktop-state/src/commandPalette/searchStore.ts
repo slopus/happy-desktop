@@ -1,4 +1,6 @@
 import type { HappyAgentClient, SearchResult } from "@slopus/happy-agent-client";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
+import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -74,8 +76,18 @@ function conversationFields(result: SearchResult): {
 }
 
 /** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
-function resultShown(result: SearchResult): boolean {
+function resultShown(result: SearchResult | SpaceHit, spaces: boolean): boolean {
     switch (result.type) {
+        case "space":
+            return (
+                spaces &&
+                result.spaceType === "html" &&
+                typeof result.spaceId === "string" &&
+                happyAgentSpaceIdValid(result.spaceId) &&
+                typeof result.title === "string" &&
+                typeof result.joined === "boolean" &&
+                (result.publishedVersion === null || Number.isSafeInteger(result.publishedVersion))
+            );
         case "vault_file":
         case "vault_folder":
             return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
@@ -86,9 +98,12 @@ function resultShown(result: SearchResult): boolean {
     }
 }
 
+// The server's search union ships independently of the published protocol package.
+type SpaceHit = Extract<HappyAgentSearchHit, { type: "space" }> & { readonly spaceType: "html" };
+
 /** One wire result as its product variant; a person takes their photo from the team. */
 function hitProject(
-    result: SearchResult,
+    result: SearchResult | SpaceHit,
     photos: ReadonlyMap<string, string | undefined>,
 ): HappyAgentSearchHit {
     const base = { key: result.key, rank: result.rank };
@@ -179,6 +194,15 @@ function hitProject(
                 skillId: result.skillId,
                 name: result.name,
                 description: result.description,
+            };
+        case "space":
+            return {
+                ...base,
+                type: "space",
+                spaceId: result.spaceId,
+                title: result.title,
+                joined: result.joined,
+                publishedVersion: result.publishedVersion,
             };
         case "artifact":
             return {
@@ -271,7 +295,12 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                     status: "ready",
                     query,
                     hits: response.results
-                        .filter(resultShown)
+                        .filter((result) =>
+                            resultShown(
+                                result,
+                                happyAgentHealthCapability(deps.sync.health(), "spaces"),
+                            ),
+                        )
                         .map((result) => hitProject(result, photos)),
                     partial: response.partial,
                 });

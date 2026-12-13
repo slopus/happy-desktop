@@ -65,6 +65,7 @@ export type HappyCloudEventType =
     | "handbook.folder.created"
     | "handbook.folder.updated"
     | "handbook.folder.deleted"
+    | "spaces.changed"
     | "memory.changed"
     | "policies.changed"
     | "messaging.channel.updated"

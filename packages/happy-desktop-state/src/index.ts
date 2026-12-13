@@ -266,6 +266,18 @@ export * from "./happyAgent/happyAgentProfilePhoto.js";
 export * from "./happyAgent/happyAgentProfileStore.js";
 export * from "./happyAgent/happyAgentProviderUsageStore.js";
 export * from "./happyAgent/happyAgentProviderCredentials.js";
+export { happyAgentSpacesCreate, type HappyAgentSpaces } from "./spaces/spaces.js";
+export type { HappyAgentSpace, HappyAgentSpaceSharing } from "./spaces/spaceRead.js";
+export type {
+    SpaceCatalogSnapshot,
+    SpaceFilter,
+    HappyAgentSpaceCatalogStore,
+} from "./spaces/spaceCatalogStore.js";
+export type {
+    SpaceViewerSnapshot,
+    SpaceDialog,
+    HappyAgentSpaceViewerStore,
+} from "./spaces/spaceViewerStore.js";
 export * from "./happyAgent/happyAgentProvidersStore.js";
 export * from "./happyAgent/happyAgentProviderSignIn.js";
 export * from "./happyAgent/happyAgentProviderSignInStore.js";

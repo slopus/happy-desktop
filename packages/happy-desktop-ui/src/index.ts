@@ -1766,3 +1766,11 @@ export {
     type GenUiRenderDocument,
     type GenUiSecretPrefill,
 } from "./genUi/genUiRender";
+export {
+    HappyAgentSpacesPage,
+    type HappyAgentSpacesPageProps,
+} from "./pages/spaces/HappyAgentSpacesPage";
+export {
+    HappyAgentSpaceViewer,
+    type HappyAgentSpaceViewerProps,
+} from "./pages/spaces/HappyAgentSpaceViewer";

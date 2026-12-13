@@ -197,6 +197,11 @@ import {
     type FeatureAvailabilityWriter,
 } from "../features/featureAvailabilityStore.js";
 import { happyCloudTeamsStoreCreate, type HappyCloudTeamsStore } from "./happyCloudTeamsStore.js";
+import {
+    happyAgentSpacesCreate,
+    type HappyAgentSpaces,
+    type SpaceTransport,
+} from "../spaces/spaces.js";
 import { happyAgentHandbookStoreCreate } from "../handbook/handbookStore.js";
 import type { HappyAgentHandbookStore } from "../handbook/handbookTypes.js";
 import { pipelinesStoreCreate, type PipelinesStore } from "../pipelines/pipelinesStore.js";
@@ -458,6 +463,8 @@ export interface HappyAgentWorkspaceClient {
      * `capabilities.handbook`, which keeps its global instructions instead.
      */
     handbook(): HappyAgentHandbookStore | undefined;
+    /** The catalog and viewer on a server advertising Spaces. */
+    spaces(): HappyAgentSpaces | undefined;
     /** Cloud development previews; undefined on ordinary Happy Agent connections. */
     previews(): HappyAgentPreviewsStore | undefined;
     /**
@@ -790,6 +797,8 @@ export interface HappyAgentWorkspaceClientDeps {
     readonly cloudProviders?: HappyAgentCloudProvidersApi;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
+    /** Streaming app reads and authenticated management requests on the connection. */
+    readonly spaceTransport?: SpaceTransport;
     readonly messagingFileSave?: (data: Blob, name: string) => void;
     /** Another person's message arrived in a channel that notifies the reader. */
     readonly messagingMessageArrived?: (channelId: HappyMessagingChannelId) => void;
@@ -1080,6 +1089,7 @@ export function happyAgentWorkspaceClientCreate(
     const pipelineRequestOf = (request: HappyCloudRequest): HappyCloudRequest =>
         (pipelineRequest ??= featureAvailabilityOf(request).writer.requestWatch(request));
     let cloudTeamsStore: HappyCloudTeamsStore | undefined;
+    let spaces: HappyAgentSpaces | undefined;
     let handbookStore: HappyAgentHandbookStore | undefined;
     let pipelinesStore: PipelinesStore | undefined;
     const pipelineStores = new Map<string, PipelineStore>();
@@ -1778,6 +1788,15 @@ export function happyAgentWorkspaceClientCreate(
             });
             return cloudTeamsStore;
         },
+        spaces() {
+            if (
+                disposed ||
+                !deps.spaceTransport ||
+                !happyAgentHealthCapability(deps.connection.sync.health(), "spaces")
+            )
+                return undefined;
+            return (spaces ??= happyAgentSpacesCreate(deps.spaceTransport, deps.connection.sync));
+        },
         handbook() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2256,6 +2275,8 @@ export function happyAgentWorkspaceClientCreate(
             pipelineRequest = undefined;
             cloudTeamsStore?.[Symbol.dispose]();
             cloudTeamsStore = undefined;
+            spaces?.[Symbol.dispose]();
+            spaces = undefined;
             handbookStore?.[Symbol.dispose]();
             handbookStore = undefined;
             pipelinesStore?.[Symbol.dispose]();

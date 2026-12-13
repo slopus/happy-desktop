@@ -1,4 +1,4 @@
-import type { HappyAgentFileTabKind } from "happy-desktop-state";
+import { happyAgentSpaceIdValid, type HappyAgentFileTabKind } from "happy-desktop-state";
 
 /**
  * Every place this window can be, as a value. Paths and stored records are only
@@ -17,6 +17,13 @@ export type HappyAgentRoute =
     | { readonly kind: "artifacts"; readonly happyAgentId: string }
     /** One artifact on one machine, open in the viewer. */
     | { readonly kind: "artifact"; readonly happyAgentId: string; readonly artifactId: string }
+    | { readonly kind: "spaces"; readonly happyAgentId: string }
+    | {
+          readonly kind: "space";
+          readonly happyAgentId: string;
+          readonly spaceId: string;
+          readonly preview: boolean;
+      }
     | { readonly kind: "blueprint" }
     /**
      * Where a new bot is named. The machine is in the address because the bot
@@ -109,6 +116,10 @@ export const HAPPY_AGENT_ROUTE_HOME: HappyAgentRoute = { kind: "home" };
 export function happyAgentRoutePath(route: HappyAgentRoute): string {
     const part = encodeURIComponent;
     switch (route.kind) {
+        case "spaces":
+            return `/spaces/${part(route.happyAgentId)}`;
+        case "space":
+            return `/spaces/${part(route.happyAgentId)}/${part(route.spaceId)}${route.preview ? "/preview" : ""}`;
         case "artifacts":
             return `/artifacts/${part(route.happyAgentId)}`;
         case "artifact":
@@ -210,6 +221,18 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
     const [head, first, second, third, fourth, fifth, sixth] = segments;
     if (head === undefined) return HAPPY_AGENT_ROUTE_HOME;
     switch (head) {
+        case "spaces":
+            if (!first || segments.length > 4 || (third !== undefined && third !== "preview"))
+                return undefined;
+            if (!second) return { kind: "spaces", happyAgentId: first };
+            return happyAgentSpaceIdValid(second)
+                ? {
+                      kind: "space",
+                      happyAgentId: first,
+                      spaceId: second,
+                      preview: third === "preview",
+                  }
+                : undefined;
         case "artifacts":
             if (first === undefined || segments.length > 3) return undefined;
             return second === undefined
@@ -344,6 +367,20 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
     if (typeof value !== "object" || value === null) return undefined;
     const record = value as Record<string, unknown>;
     switch (record["kind"]) {
+        case "spaces": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "spaces", happyAgentId } : undefined;
+        }
+        case "space": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            const spaceId = fieldOf(record, "spaceId");
+            return happyAgentId &&
+                spaceId &&
+                happyAgentSpaceIdValid(spaceId) &&
+                typeof record.preview === "boolean"
+                ? { kind: "space", happyAgentId, spaceId, preview: record.preview }
+                : undefined;
+        }
         case "artifacts": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "artifacts", happyAgentId } : undefined;

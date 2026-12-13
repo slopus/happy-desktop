@@ -104,6 +104,12 @@ export type CommandPaletteCommand =
     | { readonly kind: "workspaceOpen"; readonly happyAgentId: string; readonly groupId: string }
     | { readonly kind: "surfaceOpen"; readonly happyAgentId: string; readonly surfaceId: string }
     | { readonly kind: "messagingChannelOpen"; readonly channelId: HappyMessagingChannelId }
+    | {
+          readonly kind: "spaceOpen";
+          readonly happyAgentId: string;
+          readonly spaceId: string;
+          readonly preview: boolean;
+      }
     | { readonly kind: "artifactOpen"; readonly happyAgentId: string; readonly artifactId: string }
     /** A person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfileOpen"; readonly happyAgentId: string; readonly userId: string }
@@ -1694,6 +1700,27 @@ function remoteRow(
         // The desktop has no page of its own for a skill, so none is offered.
         case "skill":
             return undefined;
+        case "space":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.title,
+                    meta:
+                        hit.publishedVersion === null
+                            ? "Space · Draft"
+                            : hit.joined
+                              ? "Space · Joined"
+                              : "Space",
+                    glyph: { kind: "icon", name: "space" },
+                    command: {
+                        kind: "spaceOpen",
+                        happyAgentId,
+                        spaceId: hit.spaceId,
+                        preview: hit.publishedVersion === null,
+                    },
+                },
+            };
         case "artifact": {
             const type = artifactTypeOf(hit.artifactType);
             return {

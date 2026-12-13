@@ -17,6 +17,8 @@ export type HappyAgentChiefOfStaffRequest =
           readonly sessionId?: HappyAgentSessionId;
       }
     | { readonly kind: "accountsManage" }
+    | { readonly kind: "spaceCreate" }
+    | { readonly kind: "spaceIssue"; readonly spaceId?: string; readonly message: string }
     | {
           /**
            * The reader belongs to Happy teams that this Happy Agent has no
@@ -123,6 +125,19 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
                     ...(request.sessionId === undefined ? [] : [`Agent: ${request.sessionId}`]),
                 ].join("\n"),
                 'Please help me manage my connected accounts: bring this account back, or tell me which account to move the conversation to. Use the "Accounts and models" recipe, and ask before changing anything.',
+            ].join("\n\n");
+        case "spaceCreate":
+            return "Help me build a new Space. Start with a private draft so I can preview it before sharing. I’d like to make ";
+        case "spaceIssue":
+            return [
+                request.spaceId
+                    ? `Please help me open happy://spaces/${request.spaceId}.`
+                    : "Please help me open Spaces.",
+                "The app reported this error:",
+                request.message
+                    .split("\n")
+                    .map((line) => `> ${line}`)
+                    .join("\n"),
             ].join("\n\n");
         case "accountsManage":
             return [
