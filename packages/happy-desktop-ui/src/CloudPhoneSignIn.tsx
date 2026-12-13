@@ -13,6 +13,7 @@ import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
+import { WindowSheetHold } from "./WindowSheetHold";
 
 /** Where signing this computer in from a phone stands. */
 export type CloudPhoneSignInState =
@@ -223,7 +224,8 @@ export interface CloudPhoneSignInScreenProps {
     readonly help?: ReactNode;
     /**
      * Another screen stands over this one, such as signing in on this computer
-     * instead: the page keeps its place under it, and takes no press or key.
+     * instead: the page keeps its place under it and leaves Esc and closing
+     * to that screen, which holds everything under it out of reach.
      */
     readonly covered?: boolean;
     /** From the code's page to the introduction; from the introduction, out. */
@@ -250,7 +252,9 @@ export interface CloudPhoneSignInScreenProps {
  * window as the Cloud's own screens (C-336) and dissolving in as they do in
  * a page's place. It is one screen for both ways in: in the start page's
  * place, and over the app from the sidebar's "+", where `onClose` adds the
- * close button and Esc. Nothing under it unmounts.
+ * close button and Esc. Nothing under it unmounts; while the screen is up it
+ * is inert, so Tab and Esc stay with the screen, and focus returns there
+ * once it is gone.
  */
 export function CloudPhoneSignInScreen(props: CloudPhoneSignInScreenProps) {
     const { view } = props;
@@ -264,7 +268,6 @@ export function CloudPhoneSignInScreen(props: CloudPhoneSignInScreenProps) {
             data-backdrop="sky"
             data-happy-desktop-ui="cloud-phone-sign-in-screen"
             data-start=""
-            inert={props.covered === true}
             // Esc leaves from every step, wherever focus is: the code's page
             // has nothing focused to hear the key.
             ref={(element) => {
@@ -280,6 +283,7 @@ export function CloudPhoneSignInScreen(props: CloudPhoneSignInScreenProps) {
             }}
             role="dialog"
         >
+            <WindowSheetHold />
             {view.kind === "intro" ? (
                 <CloudIntroScreen
                     appearance={props.appearance}

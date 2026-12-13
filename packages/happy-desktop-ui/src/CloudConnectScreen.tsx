@@ -20,6 +20,7 @@ import type { WelcomeSlide } from "./WelcomeDeck";
 import { WelcomeScreen } from "./WelcomeScreen";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import { WindowOverlayHostContext } from "./WindowOverlay";
+import { WindowSheetHold } from "./WindowSheetHold";
 
 /** One Happy Cloud server the person belongs to. */
 export interface CloudConnectServer {
@@ -506,7 +507,9 @@ export function CloudIntroScreen(props: CloudIntroScreenProps) {
  * keep their places as it moves, except the welcome: that is a
  * `WelcomeScreen` deck, like the first launch.
  * Esc and the close button in the top-right corner return to the app from
- * every state. The screen rises from the bottom when it opens and
+ * every state. What it stands over, the app or the page it was opened from,
+ * is inert while it is up, and focus returns there once it is gone. The
+ * screen rises from the bottom when it opens and
  * sinks back before `onClose` is called; that passing motion is its only state.
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
@@ -569,6 +572,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             aria-modal="true"
             aria-label="Happy Cloud"
         >
+            <WindowSheetHold />
             <WindowOverlayHostContext value={overlays}>
                 {(() => {
                     switch (view.kind) {

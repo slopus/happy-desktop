@@ -17,6 +17,7 @@ import { ScrollArea } from "./Scrollbar";
 import { WindowDragRegion } from "./TitleBar";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import { WelcomeWayToggle, type WelcomeWay } from "./WelcomeWayToggle";
+import { WindowSheetHold } from "./WindowSheetHold";
 
 export type WelcomeScreenBackdrop =
     | {
@@ -127,7 +128,8 @@ export interface WelcomeScreenProps {
     /**
      * Opened over the app rather than in place of it: the screen covers the
      * whole window, and a close button in the top-right corner, after `menu`,
-     * and Esc, call this.
+     * and Esc, call this. The app under it is inert meanwhile, and focus
+     * returns to it once the screen is gone.
      */
     onClose?(): void;
 }
@@ -248,6 +250,8 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                 It is rendered here rather than beside the screen because this
                 root is what establishes its positioning context. */}
             <WindowDragRegion />
+            {/* Over the app, the app is out of reach until this closes. */}
+            {onClose ? <WindowSheetHold /> : null}
             {local.backdrop?.kind === "night-sky" ? (
                 <NightSkyShader
                     className="happy-welcome-screen__backdrop"
