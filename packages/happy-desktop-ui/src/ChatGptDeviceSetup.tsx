@@ -44,7 +44,12 @@ export function ChatGptDeviceSetup(props: {
         if (dialog.onExternalOpen) dialog.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
     };
-    const settings = () => open(SECURITY_URL);
+    // Opening settings is the step to take first; until then the code button stays quiet.
+    const [visited, setVisited] = useState(false);
+    const settings = () => {
+        setVisited(true);
+        open(SECURITY_URL);
+    };
     const active = dialog.phase === "waiting" || dialog.phase === "busy";
     const signIn = dialog.phase === "waiting" ? dialog.signIn : undefined;
     const code = signIn?.userCode;
@@ -52,6 +57,7 @@ export function ChatGptDeviceSetup(props: {
     const [opened, setOpened] = useState(false);
     const start = {
         label: dialog.error ? "Get a new code" : "It’s on, get my code",
+        quiet: !visited && !dialog.error,
         onSelect: () => {
             setOpened(false);
             setCopyFailed(false);
@@ -165,13 +171,6 @@ export function ChatGptDeviceSetup(props: {
                         {dialog.error}
                     </span>
                 ) : null}
-                <details className="happy-device-setup__details">
-                    <summary>What happens when I get a code?</summary>
-                    <p>
-                        Happy Cloud requests a code from OpenAI. You approve it on OpenAI’s site.
-                        Happy checks the result automatically. There’s nothing to install.
-                    </p>
-                </details>
             </div>
         </SetupPage>
     );

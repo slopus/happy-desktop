@@ -708,16 +708,7 @@
     text-underline-offset: 3px;
 }
 
-.happy-device-setup__status,
-.happy-device-setup__details {
+.happy-device-setup__status {
     text-align: center;
     text-wrap: balance;
-}
-.happy-device-setup__details summary {
-    cursor: pointer;
-    width: fit-content;
-    margin-inline: auto;
-}
-.happy-device-setup__details p {
-    margin: 8px 0 0;
 }

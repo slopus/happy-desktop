@@ -89,6 +89,8 @@ export interface SetupPageAction {
     readonly progress?: SetupPageProgress;
     /** Takes focus with the page, so Enter answers it. */
     readonly autoFocus?: boolean;
+    /** Drawn without the primary fill, while another step on the page should come first. */
+    readonly quiet?: boolean;
     onSelect(): void;
 }
 
@@ -466,6 +468,7 @@ export function SetupPage(props: SetupPageProps) {
                                               loading={action.busy}
                                               onClick={action.onSelect}
                                               size="large"
+                                              variant={action.quiet ? "secondary" : "primary"}
                                               width={action.width ?? 240}
                                           >
                                               {action.label}
