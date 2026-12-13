@@ -99,7 +99,7 @@ const screens: readonly {
     },
     {
         id: "desktop-only",
-        label: "Sign in on this computer · the ways to sign in, not introduced again",
+        label: "Continue on this computer · the ways to sign in, not introduced again",
         state: "desktop-only",
     },
     {
@@ -122,7 +122,7 @@ const screens: readonly {
     },
     {
         id: "add-desktop-only",
-        label: "From the sidebar’s “+” · sign in on this computer, with Close",
+        label: "From the sidebar’s “+” · continue on this computer, with Close",
         overApp: true,
         state: "desktop-only",
     },
@@ -141,7 +141,7 @@ export function CloudPhoneSignInPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides) over two ways to sign in that weigh the same: Show QR code, and Sign in on this computer. A code is made only when Show QR code is pressed. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this computer instead always under it. Either way to this computer opens C-336's ways to sign in without the introduction again, and Back from them returns to the two ways with no code made. From the sidebar's “+” the same screens stand over the app, with a close button at every step. Each viewport is named for `pnpm blueprint:screens`."
+            summary="Signing this computer in to Happy Cloud from a phone that is already signed in. Choosing Happy Cloud opens its introduction (C-336's slides) over two ways to sign in that weigh the same, with nothing drifting beside them: Continue on this computer, and Show QR code. A code is made only when Show QR code is pressed. Then one code in one fixed room, with every state of the sign-in in the code's own place, and signing in on this computer instead always under it. Either way to this computer opens C-336's ways to sign in without the introduction again, and Back from them returns to the two ways with no code made. From the sidebar's “+” the same screens stand over the app, with a close button at every step. Each viewport is named for `pnpm blueprint:screens`."
             title="Cloud phone sign-in"
         >
             {windows.flatMap((window) =>

@@ -470,14 +470,15 @@ export interface CloudIntroScreenProps {
     onBack(): void;
     /** Show QR code: on to the phone's code, which is made only then. */
     onCodeShow(): void;
-    /** Sign in on this computer: on to the ways to sign in, with no code made. */
+    /** Continue on this computer: on to the ways to sign in, with no code made. */
     onDesktopOnly(): void;
 }
 
 /**
  * The two ways to sign in to Happy Cloud, side by side under its introduction
- * and weighing the same: two columns as wide as each other with a hairline
- * between them, each one pill and one line of what it leads to. Neither is
+ * and weighing the same: this computer first, then the phone's code, in two
+ * columns as wide as each other with a hairline between them, each one pill
+ * and one line of what it leads to. Neither is
  * focused when the page opens, so a key still held from the page before
  * chooses nothing, and Tab reaches them in reading order.
  */
@@ -490,6 +491,25 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
             data-happy-desktop-ui="cloud-sign-in-choice"
             role="group"
         >
+            <div className="happy-cloud-connect__choice-way">
+                <Button
+                    aria-describedby={`${id}-here`}
+                    className="happy-cloud-connect__choice-button"
+                    data-testid="cloud-intro-desktop-only"
+                    onClick={props.onDesktopOnly}
+                    size="large"
+                    variant="secondary"
+                >
+                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
+                        <Ionicon name="laptop-outline" size={18} />
+                    </span>
+                    Continue on this computer
+                </Button>
+                <p className="happy-cloud-connect__choice-note" id={`${id}-here`}>
+                    You can set up your phone later.
+                </p>
+            </div>
+            <span aria-hidden="true" className="happy-cloud-connect__choice-rule" />
             <div className="happy-cloud-connect__choice-way">
                 <Button
                     aria-describedby={`${id}-phone`}
@@ -505,26 +525,7 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
                     Show QR code
                 </Button>
                 <p className="happy-cloud-connect__choice-note" id={`${id}-phone`}>
-                    Scan with Happy on your phone.
-                </p>
-            </div>
-            <span aria-hidden="true" className="happy-cloud-connect__choice-rule" />
-            <div className="happy-cloud-connect__choice-way">
-                <Button
-                    aria-describedby={`${id}-here`}
-                    className="happy-cloud-connect__choice-button"
-                    data-testid="cloud-intro-desktop-only"
-                    onClick={props.onDesktopOnly}
-                    size="large"
-                    variant="secondary"
-                >
-                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
-                        <Ionicon name="laptop-outline" size={18} />
-                    </span>
-                    Sign in on this computer
-                </Button>
-                <p className="happy-cloud-connect__choice-note" id={`${id}-here`}>
-                    You can set up your phone later.
+                    Scan with Happy or your phone’s camera.
                 </p>
             </div>
         </div>
@@ -532,9 +533,10 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
 }
 
 /**
- * Happy Cloud introducing itself, the welcome's own deck, drift and Back, over
- * the two ways to sign in (`CloudSignInChoice`): the phone's code, or this
- * computer. It is the page between choosing Happy Cloud and signing in where
+ * Happy Cloud introducing itself, the welcome's own deck and Back, over the
+ * two ways to sign in (`CloudSignInChoice`): this computer, or the phone's
+ * code. Nothing drifts beside it: the deck and the two ways are enough to
+ * look at. It is the page between choosing Happy Cloud and signing in where
  * a phone can sign this computer in; either page it leads to then explains
  * nothing again. Opening it asks for nothing: a code is made only when Show
  * QR code is pressed.
@@ -553,7 +555,6 @@ export function CloudIntroScreen(props: CloudIntroScreenProps) {
             backdrop={{ kind: "sky" }}
             className="happy-cloud-connect happy-cloud-connect--welcome"
             data-testid="cloud-intro"
-            decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
             slideAdvanceMs={CLOUD_ADVANCE_MS}
             slides={CLOUD_SLIDES}
         />

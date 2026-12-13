@@ -182,7 +182,7 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
             : {
                   back: { label: "Back", onSelect: props.onBack },
                   secondary: {
-                      label: "Sign in on this computer instead",
+                      label: "Continue on this computer instead",
                       onSelect: props.onDesktopOnly,
                   },
               }),
@@ -190,7 +190,7 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
             <MobileLinkCodes
                 code={code(props)}
                 detail="Then approve this computer there."
-                title="Scan with Happy on your phone"
+                title="Scan with Happy or your phone’s camera"
                 {...(signedIn
                     ? {
                           result: (
