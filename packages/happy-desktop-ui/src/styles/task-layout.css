@@ -13,6 +13,9 @@
        inset and one 28px button, and 30px more for each further one. */
     --happy-task-layout-toggle-inset: 6px;
     --happy-task-layout-controls: 34px;
+    /* The divider's share of the row. `TaskLayout` reads it for the panes'
+       widths, where its snap points stand, and how far in main's corner is. */
+    --happy-task-layout-divider: 1px;
     /* Where the divider's 2px line is centred, from main's trailing edge: a
        snap point's tick stands there, on the line itself. */
     --happy-task-layout-line-centre: 1px;
@@ -51,7 +54,7 @@
     z-index: 6;
     box-sizing: border-box;
     flex: none;
-    width: 1px;
+    width: var(--happy-task-layout-divider, 1px);
     background: var(--divider);
     cursor: col-resize;
     touch-action: none;
@@ -339,6 +342,9 @@
 .happy-task-layout[data-header-pill] {
     --happy-task-layout-toggle-inset: 8px;
     --happy-task-layout-controls: 40px;
+    /* Between two pills in the band: as far as the last one stands in from
+       the card's edge. */
+    --happy-task-layout-pill-gap: 8px;
 }
 
 .happy-task-layout[data-header-pill][data-side-toggle][data-add] {
@@ -352,26 +358,39 @@
 
 /*
  * The pill over main's top band beside its corner controls, as far below
- * the window's top as above a side strip's hairline (header-pill.css). Its trailing edge is the content column's, where the composer below
- * ends (the column's margin and the dock's 20px trailing padding,
- * conversation.css), until that would bring it within 8px of the corner
- * controls; there it stands 8px before them instead. Laid over the pane, so
- * it takes no room from what main shows.
+ * the window's top as above a side strip's hairline (header-pill.css). It
+ * stands at the card's trailing edge with the corner controls, one pill gap
+ * before their pill, whatever main's width or the content column under it.
+ * Laid over the pane, so it takes no room from what main shows.
  */
 .happy-task-layout__main-controls {
     /* Over the pane's content, out of its layout, as the corner controls are. */
     position: absolute;
     z-index: 7;
     top: var(--happy-header-pill-top, 4px);
-    right: max(
-        calc(max(0px, (100% - var(--happy-content-measure)) / 2) + 20px),
-        calc(
-            var(--happy-task-layout-controls) + 8px +
-                var(--happy-desktop-app-shell-caption-inset, 0px)
-        )
-    );
+    right: calc(var(--happy-task-layout-controls) + var(--happy-task-layout-pill-gap));
     display: flex;
     pointer-events: none;
+}
+
+/* With the side pane folded or absent, main's corner is the layout's, inside
+   whatever the native caption buttons reserve. */
+.happy-task-layout[data-side-collapsed]
+    > .happy-task-layout__pane
+    > .happy-task-layout__main-controls {
+    right: calc(
+        var(--happy-task-layout-controls) + var(--happy-task-layout-pill-gap) +
+            var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
+}
+
+/* No corner controls: the pill takes their place in the corner. */
+.happy-task-layout:not([data-side-toggle], [data-add])
+    > .happy-task-layout__pane
+    > .happy-task-layout__main-controls {
+    right: calc(
+        var(--happy-task-layout-toggle-inset) + var(--happy-desktop-app-shell-caption-inset, 0px)
+    );
 }
 
 .happy-task-layout__main-controls > * {

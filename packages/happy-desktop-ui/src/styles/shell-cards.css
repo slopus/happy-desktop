@@ -197,11 +197,11 @@
    in the gap, and the line runs the cards' height short of their rounded
    corners. */
 .happy-task-layout__divider {
-    width: var(--happy-shell-card-gap);
     background: transparent;
 }
 
 .happy-task-layout {
+    --happy-task-layout-divider: var(--happy-shell-card-gap);
     --happy-task-layout-line-centre: calc(var(--happy-shell-card-gap) / 2);
 }
 
@@ -214,13 +214,6 @@
 .happy-task-layout__divider-lane {
     left: 0;
     width: var(--happy-shell-card-gap);
-}
-
-/* Header pills stand on a card, whose fill is the chat's own surface: a
-   capsule a step off it read as a stray blob, so every pill takes the card's
-   own fill, invisible at rest. */
-.happy-desktop-app-shell .happy-header-pill[data-appearance="capsule"] {
-    background: var(--surface);
 }
 
 /* Main's trailing controls stand in the card's top-right corner, inset off

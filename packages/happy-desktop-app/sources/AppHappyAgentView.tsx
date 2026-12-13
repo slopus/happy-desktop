@@ -11499,6 +11499,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         taskOwnAgentId === undefined || taskShareNoun === undefined
             ? undefined
             : agentLink(props.instanceId, taskOwnAgentId, taskShareNoun);
+    // A task with nothing said in it yet has nothing to share: its link
+    // comes with its first message.
+    const taskChatEmpty = conversation.type === "ready" && conversation.value.entries.length === 0;
     // An archived task says so over its chat, beside who else is here: on its
     // way back, still being archived, or archived for good.
     const archiveStatus = workspace.archiveStatus;
@@ -11517,7 +11520,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     viewers={props.viewers}
                 />
             ) : null}
-            {taskShareLink !== undefined ? (
+            {taskShareLink !== undefined && !taskChatEmpty ? (
                 <CopyButton
                     glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
                     label={`Copy link to ${String(taskShareNoun)}`}

@@ -47,6 +47,12 @@
     border-radius: var(--happy-radius-pill);
 }
 
+/* Nothing in it but an empty viewer stack: no pill at all, rather than an
+   empty circle where controls will come. */
+.happy-header-pill:not(:has(> :not([data-empty]))) {
+    display: none;
+}
+
 /* One control, the empty viewer stack not counting: a circle, the control
    its whole face. */
 .happy-header-pill:not(:has(> :not([data-empty]) ~ :not([data-empty]))) {
