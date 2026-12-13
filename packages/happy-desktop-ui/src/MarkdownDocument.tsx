@@ -16,7 +16,12 @@ import Markdown, {
     type UrlTransform,
 } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { happyShareLinkParse, isHappyUrl, type HappyReference } from "happy-desktop-state";
+import {
+    happyAgentSpaceLinkParse,
+    happyShareLinkParse,
+    isHappyUrl,
+    type HappyReference,
+} from "happy-desktop-state";
 import { CodeBlock } from "./CodeBlock";
 import {
     fileReferenceFragment,
@@ -31,6 +36,7 @@ import { remarkMarkdownFrontmatter } from "./markdownFrontmatter";
 import { MermaidDiagram } from "./MermaidDiagram";
 import { ModalOverlay } from "./ModalOverlay";
 import { markdownTableCodeKeepsLine } from "./messageTextLayout";
+import { remarkSpaceLinks } from "./messageFileReferences";
 import {
     messageFileLinkFromHref,
     messageHrefHere,
@@ -44,7 +50,7 @@ import { ShimmerText } from "./ShimmerText";
 // react-markdown reparses the document when this plugin list changes identity.
 // Keep the product's fixed GFM configuration stable across streaming/store
 // notifications so unchanged Markdown does not pay a second parse.
-const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMarkdownFrontmatter];
+const MARKDOWN_REMARK_PLUGINS = [remarkGfm, remarkMarkdownFrontmatter, remarkSpaceLinks];
 
 type MarkdownElement = NonNullable<ExtraProps["node"]>;
 type MarkdownChild = MarkdownElement["children"][number];
@@ -408,6 +414,20 @@ const DocumentLink = ({ children, href, node }: ComponentPropsWithoutRef<"a"> & 
                 type="button"
             >
                 {children}
+            </button>
+        );
+    const spaceOpen = entities?.spaceOpen;
+    const space = href === undefined ? undefined : happyAgentSpaceLinkParse(href);
+    if (space && spaceOpen)
+        return (
+            <button
+                className="happy-markdown-document__link happy-markdown-document__link--file"
+                data-happy-desktop-ui="markdown-document-entity-link"
+                data-reference-kind="space"
+                onClick={() => spaceOpen(space.spaceId, space.preview)}
+                type="button"
+            >
+                {words}
             </button>
         );
     const reference =

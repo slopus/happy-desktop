@@ -6,6 +6,7 @@ import {
 } from "../happyAgent/happyAgentGenUiActions.js";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
 import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
+import { happyAgentSpaceResultRead } from "../spaces/spaceResult.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
@@ -2074,25 +2075,31 @@ function messageElementsProject(
                 block.status === "completed"
                     ? happyAgentPreviewResultRead(block.name, block.result)
                     : undefined;
+            const space =
+                block.status === "completed"
+                    ? happyAgentSpaceResultRead(block.name, block.result)
+                    : undefined;
             // A result tells the checkouts the call ran, failed included.
             const checkouts =
                 block.status === "running"
                     ? undefined
                     : happyAgentToolCheckoutsRead(block.name, block.result);
-            const presentation: ToolPresentation | undefined = checkouts?.checkout
-                ? { kind: "checkout", ...checkouts.checkout }
-                : block.presentation === undefined
-                  ? undefined
-                  : projectToolPresentation(
-                        block.presentation,
-                        (index) => reader.mediaUrl(reader.agentId, block.id, index),
-                        {
-                            agentId: reader.agentId,
-                            callId: block.id,
-                            name: block.name,
-                            arguments: block.arguments,
-                        },
-                    );
+            let presentation: ToolPresentation | undefined;
+            if (preview) presentation = { kind: "preview", ...preview };
+            else if (space) presentation = { kind: "space", space };
+            else if (checkouts?.checkout)
+                presentation = { kind: "checkout", ...checkouts.checkout };
+            else if (block.presentation !== undefined)
+                presentation = projectToolPresentation(
+                    block.presentation,
+                    (index) => reader.mediaUrl(reader.agentId, block.id, index),
+                    {
+                        agentId: reader.agentId,
+                        callId: block.id,
+                        name: block.name,
+                        arguments: block.arguments,
+                    },
+                );
             elements.push({
                 ...base,
                 id,
@@ -2105,11 +2112,7 @@ function messageElementsProject(
                 ...(block.result === undefined || preview
                     ? {}
                     : { result: stringify(block.result), resultValue: block.result }),
-                ...(preview
-                    ? { presentation: { kind: "preview" as const, ...preview } }
-                    : presentation === undefined
-                      ? {}
-                      : { presentation }),
+                ...(presentation === undefined ? {} : { presentation }),
                 ...(checkouts && checkouts.failures.length > 0
                     ? { checkoutFailures: checkouts.failures }
                     : {}),

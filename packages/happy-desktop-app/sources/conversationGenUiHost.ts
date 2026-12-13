@@ -1,5 +1,6 @@
 import {
     UserError,
+    happyAgentSpaceLinkParse,
     parseHappyUrl,
     type HappyAgentGenUiActionResult,
     type HappyAgentGenUiSource,
@@ -36,7 +37,11 @@ export function genUiLinkOpen(
     if (address.startsWith("happy://")) {
         const link = parseHappyUrl(address);
         // An instance link names an installation; a card names things on its own server.
-        if (link !== undefined && link.instanceId === undefined) happyLinkOpen?.(address);
+        if (
+            (link !== undefined && link.instanceId === undefined) ||
+            happyAgentSpaceLinkParse(address)
+        )
+            happyLinkOpen?.(address);
         return;
     }
     if (!/^https:\/\//iu.test(address)) return;

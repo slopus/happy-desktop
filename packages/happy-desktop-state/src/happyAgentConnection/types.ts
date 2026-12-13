@@ -44,6 +44,7 @@ import type { HappyAgentSync } from "./happyAgentSync.js";
 import type { UserEnvironmentReport } from "./userEnvironment.js";
 import type { UserProfile } from "./userProfiles.js";
 import type { HappyAgentPreview } from "../happyAgent/happyAgentPreviewsStore.js";
+import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
 import type {
     HappyAgentCheckoutFailure,
     HappyAgentCheckoutResult,
@@ -55,6 +56,7 @@ export type ConnectionState = "connecting" | "live" | "reconnecting" | "closed";
 
 export type ToolPresentation =
     | ({ readonly kind: "preview" } & HappyAgentPreview)
+    | { readonly kind: "space"; readonly space: HappyAgentSpaceResult }
     | ({ readonly kind: "checkout" } & HappyAgentCheckoutResult)
     | {
           kind: "agent_spawn";

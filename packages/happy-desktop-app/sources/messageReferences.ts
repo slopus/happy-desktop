@@ -360,6 +360,8 @@ export function messageReferencesCreate(input: {
     readonly subagents?: readonly SubagentSummary[];
     /** Opens one artifact: its latest version, or the one a reference pinned. */
     readonly onArtifactOpen?: (artifactId: HappyAgentArtifactId, version?: number) => void;
+    /** Opens a Space live or in draft preview on the current server. */
+    readonly onSpaceOpen?: (spaceId: string, preview: boolean) => void;
     /** Opens a group on one of its conversations, or where it was left. */
     readonly onGroupOpen?: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces a reference can name; absent, every one stays inert. */
@@ -381,6 +383,7 @@ export function messageReferencesCreate(input: {
     return {
         ...(input.instanceId === undefined ? {} : { instanceId: input.instanceId }),
         ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
+        ...(input.onSpaceOpen ? { spaceOpen: input.onSpaceOpen } : {}),
         ...(input.onArtifactOpen === undefined
             ? {}
             : {

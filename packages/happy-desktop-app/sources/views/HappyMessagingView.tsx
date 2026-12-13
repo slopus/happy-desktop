@@ -350,6 +350,7 @@ export function HappyMessagingView(props: {
      * in; absent there, people open nothing.
      */
     onPersonOpen?: (userId: string) => void;
+    onSpaceOpen?: (spaceId: string, preview: boolean) => void;
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -363,25 +364,28 @@ export function HappyMessagingView(props: {
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
     );
     const references =
-        artifacts === undefined
+        artifacts === undefined && !props.onSpaceOpen
             ? undefined
             : messageReferencesCreate({
-                  ...(artifacts.instanceId === undefined
+                  ...(artifacts?.instanceId === undefined
                       ? {}
                       : { instanceId: artifacts.instanceId }),
                   titles,
-                  titlesStore: artifacts.titles,
+                  titlesStore: artifacts?.titles ?? artifactTitlesStoreNoop,
                   entities: ENTITIES_NONE,
+                  onSpaceOpen: props.onSpaceOpen,
                   // Beside the channel, in its own side pane, where Activity
                   // marks it, when the channel has one.
-                  onArtifactOpen: (artifactId) => {
-                      if (props.side === undefined) {
-                          artifacts.open(artifactId);
-                          return;
-                      }
-                      props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
-                      props.side.store.itemSelect(`artifact:${artifactId}`);
-                  },
+                  onArtifactOpen:
+                      artifacts &&
+                      ((artifactId) => {
+                          if (props.side === undefined) {
+                              artifacts.open(artifactId);
+                              return;
+                          }
+                          props.side.store.artifactOpen(artifactId as HappyAgentArtifactId);
+                          props.side.store.itemSelect(`artifact:${artifactId}`);
+                      }),
               });
     const { settings, channel } = snapshot;
     const scrollPosition = store.scrollPosition();

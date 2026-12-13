@@ -1,4 +1,5 @@
 import { fileReferenceIsWhole, fileReferenceMatches } from "./fileReference";
+import { messageSpaceLinkMatches } from "./messageReferences";
 
 /**
  * The parts of a Markdown tree this walk touches, named structurally.
@@ -55,18 +56,26 @@ const REFERENCE_LINK_DATA = { hProperties: { dataFileReference: "" } };
  */
 export function remarkFileReferences() {
     return (tree: MarkdownNode): void => {
-        walk(tree);
+        walk(tree, "file");
     };
 }
 
-function walk(node: MarkdownNode): void {
+/** Link bare Space URLs in prose, leaving code, images and existing links alone. */
+export function remarkSpaceLinks() {
+    return (tree: MarkdownNode, file: { value: unknown }): void => {
+        if (typeof file.value === "string" && file.value.includes("happy://spaces/"))
+            walk(tree, "space");
+    };
+}
+
+function walk(node: MarkdownNode, kind: "file" | "space"): void {
     const children = node.children;
     if (children === undefined || children.length === 0) return;
     const next: MarkdownNode[] = [];
     let changed = false;
     for (const child of children) {
         if (child.type === "inlineCode") {
-            const linked = inlineCodeLink(child);
+            const linked = kind === "file" ? inlineCodeLink(child) : undefined;
             next.push(linked ?? child);
             changed ||= linked !== undefined;
             continue;
@@ -76,11 +85,11 @@ function walk(node: MarkdownNode): void {
             continue;
         }
         if (child.type !== "text" || child.value === undefined) {
-            walk(child);
+            walk(child, kind);
             next.push(child);
             continue;
         }
-        const pieces = textPieces(child.value);
+        const pieces = textPieces(child.value, kind);
         if (pieces === undefined) {
             next.push(child);
             continue;
@@ -109,8 +118,8 @@ function inlineCodeLink(node: MarkdownNode): MarkdownNode | undefined {
  * them, or nothing when it holds none — in which case the original node is left
  * exactly as it was.
  */
-function textPieces(value: string): MarkdownNode[] | undefined {
-    const matches = fileReferenceMatches(value);
+function textPieces(value: string, kind: "file" | "space"): MarkdownNode[] | undefined {
+    const matches = kind === "file" ? fileReferenceMatches(value) : messageSpaceLinkMatches(value);
     if (matches.length === 0) return undefined;
     const pieces: MarkdownNode[] = [];
     let consumed = 0;
@@ -122,7 +131,7 @@ function textPieces(value: string): MarkdownNode[] | undefined {
             type: "link",
             url: reference,
             children: [{ type: "text", value: reference }],
-            data: REFERENCE_LINK_DATA,
+            ...(kind === "file" ? { data: REFERENCE_LINK_DATA } : {}),
         });
         consumed = match.index + reference.length;
     }

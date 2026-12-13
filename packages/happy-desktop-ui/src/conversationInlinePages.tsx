@@ -9,6 +9,7 @@ import { Icon } from "./Icon";
 import type { InlinePageProps } from "./InlinePage";
 import type { InlinePageGeometry } from "./inlinePageFit";
 import { ArtifactTypeGlyph } from "./pages/artifacts/artifactPresentation";
+import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /**
  * What a transcript needs from its owner to show artifacts in a reply: the
@@ -30,6 +31,8 @@ export interface ConversationInlinePages {
      * recorded, or without one its latest version, followed as it changes.
      */
     artifactOpen(artifactId: HappyAgentArtifactId, version?: number): void;
+    /** Opens the Space on this server, live or in its draft preview. */
+    spaceOpen?(spaceId: string, preview: boolean): void;
     /** Opens a web page beside the conversation. */
     pageOpen(url: string): void;
 }
@@ -61,6 +64,40 @@ export function conversationInlinePage(
 ): ConversationInlinePage | undefined {
     if (entry.kind !== "agentActivity" || entry.activity.kind !== "tool") return undefined;
     const presentation = entry.activity.tool.presentation;
+    if (presentation?.type === "space") {
+        const open = pages.spaceOpen;
+        if (!open) return undefined;
+        const { space } = presentation;
+        const title = "title" in space ? space.title.trim() || "Untitled Space" : "Space";
+        const action = space.preview ? "Preview" : "Open";
+        const meta =
+            "joined" in space
+                ? [space.joined === null ? "Membership" : space.joined ? "Joined" : "Left"]
+                : ["Space", `${space.preview ? "Draft" : "Published"} v${String(space.version)}`];
+        const glyph = <Ionicon name="layers-outline" size={20} />;
+        const geometry: InlinePageGeometry = {
+            placement: "card",
+            ...(entry.shownAlone ? { alone: true } : {}),
+        };
+        return {
+            geometry,
+            props: {
+                title,
+                glyph,
+                geometry,
+                card: {
+                    title,
+                    glyph,
+                    meta,
+                    openLabel: action,
+                    openAriaLabel: `${action} ${title}`,
+                    onOpen: () => open(space.spaceId, space.preview),
+                    "data-testid": "conversation-inline-space",
+                },
+                onHeightChange: (next) => local.heightSet(rowKey, next),
+            },
+        };
+    }
     if (presentation?.type === "preview") {
         const state = pages.previews?.states.get(presentation.previewId);
         const status =

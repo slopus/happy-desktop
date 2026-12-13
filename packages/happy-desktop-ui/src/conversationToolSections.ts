@@ -59,6 +59,7 @@ function toolSectionCall(
         presentation !== "media" &&
         presentation !== "gen_ui" &&
         presentation !== "artifact" &&
+        presentation !== "space" &&
         presentation !== "page" &&
         presentation !== "preview" &&
         tool.brief === undefined &&

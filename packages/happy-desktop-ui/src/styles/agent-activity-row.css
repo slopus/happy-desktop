@@ -433,6 +433,7 @@
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="media"],
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="gen_ui"],
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="artifact"],
+.happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="space"],
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity[data-presentation="page"] {
     gap: 8px;
 }
@@ -575,6 +576,15 @@
    leading inset and the line reads as evenly framed. */
 .happy-agent-activity-row[data-treatment="focused"] {
     padding-right: 30px;
+}
+
+/* The first card already sits inside the author line's text column. Repeating
+   the focused tool's trailing inset would move its action when traces fold. */
+.happy-message--activity-lead
+    .happy-agent-activity-row[data-treatment="focused"]:has(
+        .happy-agent-activity[data-presentation="space"] > .happy-artifact-card
+    ) {
+    padding-right: 0;
 }
 
 .happy-agent-activity-row[data-treatment="focused"][data-kind="tool"] .happy-agent-activity__header,

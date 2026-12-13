@@ -1,7 +1,7 @@
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { remarkFileReferences } from "./messageFileReferences";
+import { remarkFileReferences, remarkSpaceLinks } from "./messageFileReferences";
 import { messageMathTreeShape, remarkMessageMath } from "./messageMath";
 
 /**
@@ -20,6 +20,7 @@ import { messageMathTreeShape, remarkMessageMath } from "./messageMath";
 export const MESSAGE_MARKDOWN_REMARK_PLUGINS = [
     remarkGfm,
     remarkMessageMath,
+    remarkSpaceLinks,
     remarkFileReferences,
     remarkEmptyListLines,
 ];

@@ -59,6 +59,7 @@ export function conversationInlinePagesCreate(input: {
     readonly artifacts: HappyAgentInlineArtifactsSnapshot;
     readonly store: HappyAgentInlineArtifactsStore;
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
+    readonly spaceOpen?: (spaceId: string, preview: boolean) => void;
     readonly pageOpen: (url: string) => void;
     readonly previews?: ConversationInlinePages["previews"];
 }): ConversationInlinePages {
@@ -67,6 +68,7 @@ export function conversationInlinePagesCreate(input: {
         artifacts: input.artifacts,
         artifactsRequest: (artifactIds) => input.store.request(artifactIds),
         artifactOpen: input.artifactOpen,
+        ...(input.spaceOpen ? { spaceOpen: input.spaceOpen } : {}),
         pageOpen: input.pageOpen,
     };
 }

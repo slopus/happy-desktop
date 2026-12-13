@@ -93,6 +93,44 @@ button.happy-artifact-card:focus-visible {
     min-width: 0;
 }
 
+.happy-artifact-card__action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 76px;
+    height: 28px;
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface-high);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+/* The action and title share a compact row. Keep the same 63px reservation
+   when a narrow transcript has room for only the glyph and the action's ink. */
+.happy-artifact-card[data-action] {
+    container: artifact-action / inline-size;
+}
+
+@container artifact-action (width < 316px) {
+    .happy-artifact-card__row {
+        gap: 8px;
+    }
+
+    .happy-artifact-card__slot {
+        flex-basis: 20px;
+        background: transparent;
+    }
+
+    .happy-artifact-card__action {
+        min-width: 0;
+        background: transparent;
+    }
+}
+
 .happy-artifact-card[data-preview] .happy-artifact-card__text {
     flex: none;
     padding: 10px 12px;

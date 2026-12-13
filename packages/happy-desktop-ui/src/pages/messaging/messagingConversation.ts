@@ -33,6 +33,7 @@ export function messagingConversationReferences(
 ): MessageReferences {
     return {
         ...(server?.instanceId === undefined ? {} : { instanceId: server.instanceId }),
+        ...(server?.spaceOpen ? { spaceOpen: server.spaceOpen } : {}),
         ...(server?.artifactPreview === undefined
             ? {}
             : { artifactPreview: server.artifactPreview.bind(server) }),

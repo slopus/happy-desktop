@@ -5,6 +5,7 @@ import type {
     HappyAgentArtifactType,
 } from "../artifacts/artifactTypes.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
+import type { HappyAgentSpaceResult } from "../spaces/spaceResult.js";
 import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
@@ -384,6 +385,7 @@ export function conversationMediaOrder(
 
 /** The rich body an activity expands into, when the producer knows its shape. */
 export type ConversationActivityPresentation =
+    | { readonly type: "space"; readonly space: HappyAgentSpaceResult }
     | {
           readonly type: "preview";
           readonly previewId: string;
@@ -749,7 +751,7 @@ export interface ConversationActivityEntry {
     readonly agentTrace?: AgentTurnTraceSummary;
     /**
      * Kept as what its turn produced while the turn's steps are folded away:
-     * an artifact a call showed, drawn alone as the reply's content. The call
+     * a Space or artifact, drawn alone as the reply's content. The call
      * itself is one of the folded steps, and is drawn as one once they open.
      */
     readonly shownAlone?: true;
