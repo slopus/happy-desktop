@@ -12,6 +12,7 @@ import {
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
+import { Spinner } from "./Spinner";
 import type { ThemeMode } from "./ThemeScope";
 import { WindowSheetHold } from "./WindowSheetHold";
 
@@ -145,7 +146,10 @@ function code(props: CloudPhoneSignInProps): ReactNode {
             // No page of its own: the code's room waits while the server
             // opens, and says so only if it could not.
             return state.problem === undefined ? (
-                <PairingCodePlaceholder countdown={false} size={CODE_SIZE} />
+                // In the result's own place, centred in the room as a result is.
+                <Box className="happy-mobile-pairing__result">
+                    <Spinner size={16} />
+                </Box>
             ) : (
                 <Ended
                     actionLabel="Try again"
@@ -169,8 +173,9 @@ function code(props: CloudPhoneSignInProps): ReactNode {
  * One code stands in one fixed room (`MobileLinkCodes`), and everything the
  * sign-in goes through happens in the code's own place: on its way, on screen
  * with its countdown, expired, failed. Approved, there is no page of its
- * own: the room waits while the server opens, and only a server that could
- * not be opened says so there, with Try again. Until a phone approves the
+ * own and nothing left to scan: the room waits while the server opens, and
+ * only a server that could not be opened says so there, with Try again, and
+ * Back to leave. Until a phone approves the
  * way to sign in on this computer instead stays under the code, and Back
  * returns to the introduction and its two ways.
  *
@@ -182,9 +187,12 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
     return {
         backdrop: { appearance: props.appearance, kind: "sky" },
         ...(props.help ? { help: props.help } : {}),
-        // Signed in, there is nothing left to go back from: only on.
+        // Signed in, only on: Back is offered again once the server could
+        // not be opened, as the way to leave without opening it.
         ...(signedIn
-            ? {}
+            ? state.problem === undefined
+                ? {}
+                : { back: { label: "Back", onSelect: props.onBack } }
             : {
                   back: { label: "Back", onSelect: props.onBack },
                   secondary: {
@@ -192,7 +200,11 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
                       onSelect: props.onDesktopOnly,
                   },
               }),
-        children: (
+        // Signed in, nothing is left to scan: the room holds only the server
+        // opening, or why it did not.
+        children: signedIn ? (
+            <MobileLinkCodes code={null} result={code(props)} />
+        ) : (
             <MobileLinkCodes
                 code={code(props)}
                 detail="Then approve this computer there."
@@ -200,11 +212,11 @@ export function cloudPhoneSignInPage(props: CloudPhoneSignInProps): SetupPagePro
             />
         ),
         className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
-        copy: "Your phone signs this computer in. Nothing to type here.",
+        ...(signedIn ? {} : { copy: "Your phone signs this computer in. Nothing to type here." }),
         "data-testid": "cloud-phone-sign-in",
         decoration: <SetupDrift scenes={SIGN_IN_DRIFT} />,
         placement: "centered",
-        title: "Sign in with your phone",
+        title: signedIn ? "Happy Cloud" : "Sign in with your phone",
         // Approval replaces only what stands in the code's room, not the page.
         transitionKey: "cloud-phone-sign-in",
     };

@@ -81,7 +81,8 @@ export interface DesktopCloudPhoneSignInStore {
     introOpen(): void;
     /**
      * Back: from the introduction, closed; from the code's page, the
-     * introduction again, and a code still waiting is stopped.
+     * introduction again, and a code still waiting is stopped; from a server
+     * that could not be opened, closed.
      */
     back(): void;
     /** Closes the page; a code still waiting is stopped. */
@@ -234,9 +235,12 @@ export function desktopCloudPhoneSignInStoreCreate(
                     return;
                 case "intro":
                     return close();
-                // Signed in, there is nothing to go back from; and the screen
-                // over the code's page has its own Back.
+                // Signed in, Back leaves only once the server could not be
+                // opened: closed, without opening it. The screen over the
+                // code's page has its own Back.
                 case "signedIn":
+                    if (snapshot.problem !== undefined) close();
+                    return;
                 case "desktopOnly":
                     return;
                 default:

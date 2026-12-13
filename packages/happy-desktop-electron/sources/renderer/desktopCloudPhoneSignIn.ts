@@ -18,8 +18,8 @@ export interface DesktopCloudPhoneSignIn {
     open(origin: DesktopCloudPhoneSignInOrigin): void;
     /**
      * Back: from the code's page to the introduction, and from the
-     * introduction to where it was opened from, the start page or the "+"'s
-     * two ways.
+     * introduction, or from a server a phone signed in to that could not be
+     * opened, to where it was opened from, the start page or the "+"'s two ways.
      */
     back(): void;
     /**
@@ -89,9 +89,14 @@ export function desktopCloudPhoneSignInCreate(input: {
         back() {
             const from = store.get();
             store.back();
-            // The "+"'s two ways were closed for the introduction: Back shows
-            // them again.
-            if (from.kind === "intro" && from.origin === "add") input.waysOpen();
+            // The "+"'s two ways were closed for the introduction: Back from
+            // it, or leaving a server that could not be opened, shows them again.
+            if (
+                (from.kind === "intro" || from.kind === "signedIn") &&
+                from.origin === "add" &&
+                store.get().kind === "closed"
+            )
+                input.waysOpen();
         },
         desktopOnly() {
             const from = store.get();
