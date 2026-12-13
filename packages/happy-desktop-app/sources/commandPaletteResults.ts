@@ -2030,7 +2030,42 @@ export function commandPaletteResults(input: CommandPaletteInput): CommandPalett
                 rows: remote.mentions,
             });
     }
-    return numberedResults(sections);
+    return numberedResults(query.length === 0 ? sections : visitTimesShown(sections, input));
+}
+
+/**
+ * A typed answer wears the same visit times as the empty palette's Recent, so
+ * a row reads the same wherever it is found. Only the order differs: a typed
+ * answer is ranked by how well it matches, not by when it was visited.
+ */
+function visitTimesShown(
+    sections: readonly CommandPaletteSection[],
+    context: CommandPaletteContext,
+): CommandPaletteSection[] {
+    const visitedAt = new Map<string, number>();
+    const bySession = new Map<string, string>();
+    for (const offer of workOffers(context))
+        for (const session of offer.sessions)
+            if (!bySession.has(session)) bySession.set(session, offer.row.id);
+    for (const visit of context.visits) {
+        if (visit.visitedAt === undefined) continue;
+        const id =
+            visit.type === "session"
+                ? bySession.get(visit.sessionId)
+                : visit.type === "artifact"
+                  ? `artifact:${visit.artifactId}`
+                  : undefined;
+        if (id !== undefined && !visitedAt.has(id)) visitedAt.set(id, visit.visitedAt);
+    }
+    if (visitedAt.size === 0) return [...sections];
+    return sections.map((section) => ({
+        ...section,
+        rows: section.rows.map((row) => {
+            if (row.kind !== "command") return row;
+            const at = visitedAt.get(row.id);
+            return at === undefined ? row : { ...row, visitedAt: at };
+        }),
+    }));
 }
 
 /** The sections whose rows go somewhere, and so are numbered for ⌘1…⌘9. */
