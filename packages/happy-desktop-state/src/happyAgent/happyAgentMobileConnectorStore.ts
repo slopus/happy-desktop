@@ -69,6 +69,12 @@ function pairingLinked(pairing: MobileConnector["pairing"]): MobileConnector["pa
 export interface HappyAgentMobileConnectorStore {
     get(): HappyAgentMobileConnectorSnapshot;
     subscribe(listener: () => void): () => void;
+    /**
+     * Hears every change without being a surface that shows the connector: it
+     * starts no read, keeps no code on screen, and its leaving closes nothing.
+     * For the flow a pairing belongs to, which moves on when the pairing does.
+     */
+    pairingObserve(listener: () => void): () => void;
     /** A pairing surface opened: show a code now and keep one until it closes. */
     pairingOpen(): void;
     /** The pairing surface closed: a pairing still in progress is cancelled. */
@@ -365,6 +371,10 @@ export function happyAgentMobileConnectorStoreCreate(
                 }
             };
         },
+        pairingObserve(listener) {
+            if (disposed) return () => undefined;
+            return store.subscribe(listener);
+        },
         pairingOpen() {
             if (disposed || store.getState().pairingOpen) return;
             openGeneration += 1;
@@ -493,6 +503,7 @@ const NOOP_SNAPSHOT: HappyAgentMobileConnectorSnapshot = {
 export const happyAgentMobileConnectorStoreNoop: HappyAgentMobileConnectorStore = {
     get: () => NOOP_SNAPSHOT,
     subscribe: () => () => undefined,
+    pairingObserve: () => () => undefined,
     pairingOpen: () => undefined,
     pairingClose: () => undefined,
     pairingStart: () => undefined,

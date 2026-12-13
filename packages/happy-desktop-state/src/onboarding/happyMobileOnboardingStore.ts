@@ -46,6 +46,12 @@ export interface HappyMobileOnboardingStoreOptions {
      * their offer-then-pair flow.
      */
     readonly guided?: boolean;
+    /**
+     * With `guided`: a phone paired directly on this flow's code finishes the
+     * step by itself, as Continue would. First-run setup goes straight on;
+     * Settings leaves it out and keeps its dialog up to say the phone is linked.
+     */
+    readonly directPairedContinues?: boolean;
     readonly onOutput?: (output: HappyMobileOnboardingOutput) => void;
 }
 

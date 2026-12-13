@@ -193,6 +193,14 @@ export interface HappyAgentOnboardingStore {
     get(): HappyAgentOnboardingSnapshot;
     subscribe(listener: () => void): () => void;
     onboardingBegin(): void;
+    /**
+     * The host's own setup of a solo Happy Agent has nothing left, or that is
+     * no longer known. While it is owed, the Happy Agent is told its
+     * onboarding is complete, again after every failure, until it says so
+     * itself. Nothing is shown for it and nothing waits on it. A Happy Cloud
+     * server, and a Happy Agent that answers for a team, are never told.
+     */
+    onboardingCompleteOwed(owed: boolean): void;
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
     gateContinue(gateId: string): void;
@@ -247,6 +255,9 @@ const GATE_POLL_KINDS: ReadonlySet<HappyAgentOnboardingGate["kind"]> = new Set([
     "payment",
 ]);
 const GATE_POLL_INTERVAL_MS = 4_000;
+/** How soon an owed completion is asked again after a failure, doubling up to the longest wait. */
+const COMPLETE_OWED_RETRY_MIN_MS = 2_000;
+const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 
 /** Remote onboarding follows the daemon's state without scanning providers or requiring a project. */
 export function happyAgentOnboardingStoreCreate(
@@ -314,11 +325,18 @@ export function happyAgentOnboardingStoreCreate(
     let completion: AbortController | undefined;
     let completionRetry: ReturnType<typeof setTimeout> | undefined;
     let mobileUnsubscribe: (() => void) | undefined;
+    /** The host finished its own setup; see `onboardingCompleteOwed`. */
+    let completeOwed = false;
+    let completeOwedRequest: AbortController | undefined;
+    let completeOwedRetry: ReturnType<typeof setTimeout> | undefined;
+    let completeOwedDelay = COMPLETE_OWED_RETRY_MIN_MS;
     const mobile = happyMobileOnboardingStoreCreate({
         client,
         sync,
         initialSkipped: options.mobileSkipped,
         guided: options.guidedMobileSetup,
+        // First-run setup goes straight on once a phone is linked.
+        directPairedContinues: options.guidedMobileSetup,
         onOutput: options.onMobileSkip,
         ...(options.mobileConnector ? { mobileConnector: options.mobileConnector } : {}),
     });
@@ -390,6 +408,7 @@ export function happyAgentOnboardingStoreCreate(
         };
         poll();
         for (const listener of listeners) listener();
+        completeOwedSynchronize();
         computer.gateUpdate(
             flow?.gates.find((gate) => gate.kind === "computer"),
             walk.top !== "other" && gate?.kind === "computer",
@@ -477,6 +496,52 @@ export function happyAgentOnboardingStoreCreate(
         // Remote setup ends here. Its first project is created later in the workspace.
         if (status === "configured" || status === "skipped") onboardingComplete();
     }
+    /**
+     * Tells a solo Happy Agent that onboarding is complete while the host owes
+     * it. Level-triggered: it is decided from what the Happy Agent last said,
+     * so a write that failed, or was never made by an earlier build, is made
+     * the next time both are known. The write is idempotent, and only a read
+     * that says `completed` ends it.
+     */
+    function completeOwedSynchronize(): void {
+        if (!completeOwed || completeOwedRequest || completeOwedRetry) return;
+        if (disposed || !listeners.size || !controller || !snapshot.available) return;
+        // Happy Cloud completes on its own, and a team's is not one member's to end.
+        if (options.cloudRequest || snapshot.flow) return;
+        const state = snapshot.state;
+        if (!state || state.member || state.server) return;
+        if (state.completed) {
+            completeOwedDelay = COMPLETE_OWED_RETRY_MIN_MS;
+            return;
+        }
+        const active = new AbortController();
+        completeOwedRequest = active;
+        void client
+            .completeOnboarding({
+                signal: AbortSignal.any([active.signal, AbortSignal.timeout(10_000)]),
+            })
+            .then(refresh, () => undefined)
+            .finally(() => {
+                if (completeOwedRequest !== active) return;
+                completeOwedRequest = undefined;
+                if (active.signal.aborted || disposed) return;
+                // The read just asked for says whether it took. Until one
+                // does, it is asked again, less and less often.
+                const delay = completeOwedDelay;
+                completeOwedDelay = Math.min(delay * 2, COMPLETE_OWED_RETRY_MAX_MS);
+                completeOwedRetry = setTimeout(() => {
+                    completeOwedRetry = undefined;
+                    completeOwedSynchronize();
+                }, delay);
+            });
+    }
+    const completeOwedStop = (): void => {
+        completeOwedRequest?.abort();
+        completeOwedRequest = undefined;
+        clearTimeout(completeOwedRetry);
+        completeOwedRetry = undefined;
+        completeOwedDelay = COMPLETE_OWED_RETRY_MIN_MS;
+    };
     /** A single answer even if the transport ignores cancellation. */
     async function complete(ticket: number) {
         const unfinished = walk.answer?.finished !== true;
@@ -754,6 +819,7 @@ export function happyAgentOnboardingStoreCreate(
         completion = undefined;
         if (completionRetry) clearTimeout(completionRetry);
         completionRetry = undefined;
+        completeOwedStop();
         reads = Promise.resolve();
         queued = false;
         gatePending = undefined;
@@ -774,6 +840,12 @@ export function happyAgentOnboardingStoreCreate(
         onboardingBegin() {
             setupActive = true;
             setupSynchronize();
+        },
+        onboardingCompleteOwed(owed) {
+            if (disposed || completeOwed === owed) return;
+            completeOwed = owed;
+            if (owed) completeOwedSynchronize();
+            else completeOwedStop();
         },
         onboardingShow(shown, joined = false) {
             if (disposed) return;

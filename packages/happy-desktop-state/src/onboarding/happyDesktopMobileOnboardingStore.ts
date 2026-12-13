@@ -22,6 +22,9 @@ export function happyDesktopMobileOnboardingStoreCreate(
     const listeners = new Set<() => void>();
     const direct = options.mobileConnector ?? happyAgentMobileConnectorStoreNoop;
     let directOpen = false;
+    let directUnobserve: (() => void) | undefined;
+    /** The pairing seen under way on this step's code: only its completion is this step's. */
+    let directPairingId: string | undefined;
     let snapshot: HappyMobileOnboardingSnapshot = options.initialSkipped
         ? { status: "skipped" }
         : { status: "desktop", step: { kind: "link" } };
@@ -54,13 +57,48 @@ export function happyDesktopMobileOnboardingStoreCreate(
         }
         return { kind: "link" };
     };
+    /**
+     * A phone paired directly on this step's code: with `directPairedContinues`
+     * the step is finished, as Continue would finish it. Only a pairing seen
+     * under way here counts, however its end was learned: from its own event,
+     * or from the first read after an outage. One the Happy Agent still holds
+     * from before this step, or one that ended any other way, moves nothing.
+     */
+    const directRead = () => {
+        if (!directOpen) return;
+        const read = direct.get().connector;
+        const pairing = read.kind === "ready" ? read.connector.pairing : null;
+        if (!pairing) return;
+        if (pairing.status === "waiting" || pairing.status === "verifying") {
+            directPairingId = pairing.id;
+            return;
+        }
+        if (pairing.id !== directPairingId) return;
+        // Settled, one way or the other: it is not read twice.
+        directPairingId = undefined;
+        if (pairing.status !== "completed" || !options.directPairedContinues || !active()) return;
+        continued = true;
+        publish();
+        stop();
+    };
     /** The direct code is offered exactly while the link step is on screen. */
     const directSync = () => {
         const wanted = active() && snapshot.status === "desktop" && snapshot.step.kind === "link";
         if (wanted === directOpen) return;
         directOpen = wanted;
-        if (wanted) direct.pairingOpen();
-        else direct.pairingClose();
+        if (wanted) {
+            direct.pairingOpen();
+            directUnobserve = direct.pairingObserve(directRead);
+            // A code another window already shows is this step's too.
+            directRead();
+        } else {
+            directUnobserve?.();
+            directUnobserve = undefined;
+            // The pairing seen under way is remembered: closing asks for it to
+            // be cancelled, and one that finished all the same is still this
+            // step's when it is shown again.
+            direct.pairingClose();
+        }
     };
     const publish = () => {
         if (disposed) return;
@@ -188,6 +226,8 @@ export function happyDesktopMobileOnboardingStoreCreate(
         },
         [Symbol.dispose]() {
             if (disposed) return;
+            directUnobserve?.();
+            directUnobserve = undefined;
             if (directOpen) direct.pairingClose();
             directOpen = false;
             disposed = true;

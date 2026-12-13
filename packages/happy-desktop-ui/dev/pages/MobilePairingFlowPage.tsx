@@ -456,7 +456,7 @@ const setupScreens: readonly {
     },
     {
         id: "setup-completed",
-        label: "Onboarding · paired directly, Continue",
+        label: "Onboarding · paired some other way than this code, Continue",
         render: () => setup({ direct: direct.completed }),
     },
     {
@@ -564,7 +564,7 @@ const setupMethodScreens: readonly {
     },
     {
         id: "setup-paired",
-        label: "Onboarding · paired",
+        label: "Onboarding · paired some other way than this code",
         pairing: { direct: direct.completed },
     },
     {
@@ -621,7 +621,7 @@ export function MobilePairingFlowPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Pairing a phone with the direct code, in Settings › Mobile access and in first-run setup. Each viewport is named for `pnpm blueprint:screens`."
+            summary="Pairing a phone with the direct code, in Settings › Mobile access and in first-run setup. First-run setup goes straight on to its next step once the phone is linked on the code it shows, so its paired screen stands only for a pairing made some other way. Each viewport is named for `pnpm blueprint:screens`."
             title="Mobile pairing flow"
         >
             {[defaultWindow, minimumWindow].flatMap((window) =>

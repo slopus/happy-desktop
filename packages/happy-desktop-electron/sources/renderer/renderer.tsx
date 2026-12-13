@@ -2874,6 +2874,19 @@ if (mediaPreviewBridge) {
                         ?.status === "connected",
                 subscribe: happyAgents.subscribe,
             },
+            // Only this computer's own Happy Agent is ever told its setup is
+            // done. The web app's one connection is a Happy Cloud server,
+            // which completes on its own.
+            happyAgentOnboarding: {
+                get: () =>
+                    cloudWeb
+                        ? undefined
+                        : happyAgents
+                              .get()
+                              .happyAgents.find((entry) => entry.id === LOCAL_HAPPY_AGENT_ID)?.setup
+                              ?.onboarding,
+                subscribe: happyAgents.subscribe,
+            },
             // Mobile setup is offered with the connection itself, not once the
             // workspace loads, so a slow or failing catalog cannot hold it back.
             happyMobile: {

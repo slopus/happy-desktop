@@ -15,6 +15,7 @@ import {
     HappyAgentClient,
     happyAgentMobileConnectorStoreNoop,
     type HappyAgentMobileConnectorStore,
+    type HappyAgentOnboardingStore,
     type HappyAgentWorkspaceStore,
     type HappyMobileOnboardingSnapshot,
     type HappyMobileOnboardingStore,
@@ -202,6 +203,15 @@ export interface LocalOnboardingStoreOptions {
         subscribe(listener: () => void): () => void;
     };
     /**
+     * The local Happy Agent's own onboarding, which is told once this
+     * computer's setup has nothing left, so a phone paired with it reads the
+     * same. Absent until the local connection exists.
+     */
+    readonly happyAgentOnboarding: {
+        get(): Pick<HappyAgentOnboardingStore, "onboardingCompleteOwed"> | undefined;
+        subscribe(listener: () => void): () => void;
+    };
+    /**
      * Whether this window is talking to the local Happy Agent right now. The
      * runtime's connection outlives the agent behind it, so this is how setup
      * learns that an agent which went away has come back.
@@ -314,6 +324,8 @@ export function localOnboardingStoreCreate(
     let happyMobileSourceUnsubscribe: (() => void) | undefined;
     /** Skipped before the local connection offered the step; applied once it does. */
     let happyMobileSkipped = false;
+    let completionStore: ReturnType<typeof options.happyAgentOnboarding.get>;
+    let completionSourceUnsubscribe: (() => void) | undefined;
     let chiefOfStaffWorkspace: HappyAgentWorkspaceStore | undefined;
     let chiefOfStaffUnsubscribe: (() => void) | undefined;
     let chiefOfStaffSourceUnsubscribe: (() => void) | undefined;
@@ -504,6 +516,35 @@ export function localOnboardingStoreCreate(
         happyMobileSynchronize();
         chiefOfStaffSynchronize();
         reconnectSynchronize();
+        completionSynchronize();
+    }
+
+    /**
+     * Tells the local Happy Agent its onboarding is complete exactly while the
+     * shell says so of the Happy Agent it is connected to: setup has no step
+     * left, and that Happy Agent's own state and catalog were read to decide
+     * it. The shell drops that answer the moment its connection changes and
+     * says so before it announces the new connection, so an answer about one
+     * Happy Agent is never applied to the one that replaced it. A machine
+     * whose setup finished before this was written is told the same way, the
+     * next time it is seen complete. Nothing is owed while a step is on
+     * screen, while the answer is being read or could not be, or for a
+     * machine let through with no working provider, whose catalog is never
+     * read.
+     */
+    function completionSynchronize() {
+        const onboarding = snapshot.onboarding;
+        const runtime = snapshot.runtime;
+        const owed =
+            listeners.size > 0 &&
+            runtime?.phase === "ready" &&
+            runtime.mode === "local" &&
+            onboarding?.stage === "complete" &&
+            (onboarding.freshness === "fresh" || onboarding.freshness === "used");
+        const store = owed ? options.happyAgentOnboarding.get() : undefined;
+        if (completionStore !== store) completionStore?.onboardingCompleteOwed(false);
+        completionStore = store;
+        store?.onboardingCompleteOwed(true);
     }
 
     /**
@@ -1394,6 +1435,8 @@ export function localOnboardingStoreCreate(
                 happyMobileSourceUnsubscribe =
                     options.happyMobile.subscribe(happyMobileSynchronize);
                 localConnectedUnsubscribe = options.localConnected.subscribe(reconnectSynchronize);
+                completionSourceUnsubscribe =
+                    options.happyAgentOnboarding.subscribe(completionSynchronize);
                 eventReceived = false;
                 bridgeUnsubscribe = bridge.onboardingSubscribe((next) => {
                     eventReceived = true;
@@ -1469,6 +1512,9 @@ export function localOnboardingStoreCreate(
                 localConnectedUnsubscribe?.();
                 localConnectedUnsubscribe = undefined;
                 localLostOn = undefined;
+                completionSourceUnsubscribe?.();
+                completionSourceUnsubscribe = undefined;
+                completionSynchronize();
                 chiefOfStaffSynchronize();
                 providerRecheckStop();
                 providerClisPollStop();

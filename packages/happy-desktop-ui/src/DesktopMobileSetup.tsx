@@ -21,7 +21,12 @@ export interface DesktopMobilePairingOptions {
     readonly view: ReactNode;
     /** A phone has connected directly (`mobileDirectPairingEngaged`). */
     readonly verifying: boolean;
-    /** The direct pairing finished: the page offers Continue instead of Skip. */
+    /**
+     * A direct pairing is finished and the page is still here: it offers
+     * Continue instead of Skip. First-run setup on this computer moves on by
+     * itself when the code it showed is the one that paired, so there this is
+     * only a pairing made some other way, such as from another window.
+     */
     readonly completed: boolean;
     /** Only the phone confirms the emoji (`MobileDirectPairingPanel`'s `phoneConfirmsAlone`). */
     readonly phoneConfirmsAlone?: boolean;

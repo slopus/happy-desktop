@@ -24,6 +24,8 @@ import {
     type MessageFailureResolution,
     type MessageHistoryQuery,
     type MessageMode,
+    type HappyIntegration,
+    type MobileConnector,
     type Profile,
     type ProviderUsageRefreshRequest,
     type Project,
@@ -225,6 +227,28 @@ export interface FakeHappyAgentDaemon {
             providers: { done: boolean; signedIn: string[] };
         };
     }): void;
+    /** What `getOnboarding` and the desktop bootstrap report now. */
+    onboardingGet(): { readonly completed: boolean };
+    /** This computer's link through the Happy server, as the bootstrap and `getHappyIntegration` report it. */
+    happyIntegrationSet(integration: HappyIntegration): void;
+    /**
+     * Whether this daemon completes a direct pairing on the phone's
+     * confirmation alone, as a current one does, or waits for the desktop's
+     * too, as one before `HAPPY_AGENT_PHONE_CONFIRMS_ALONE_VERSION` does.
+     * Phone alone by default.
+     */
+    mobilePairingRuleSet(rule: "phone-alone" | "both"): void;
+    /** A phone scanned the code on screen: the emoji are on both screens. */
+    mobilePhoneScan(): void;
+    /**
+     * The phone says the emoji match. `announce: false` changes what the
+     * daemon holds without an event, as when one is lost to an outage.
+     */
+    mobilePhoneConfirm(options?: { announce?: boolean }): void;
+    /** The pairing in progress ends some other way than completing. */
+    mobilePairingEnd(status: "rejected" | "expired" | "cancelled" | "failed"): void;
+    /** The caller's connector as `getMobileConnector` would answer it, without recording a call. */
+    mobileConnectorGet(): MobileConnector;
     /** Authoritative Live resource state; control frames are supplied by the test's socket port. */
     liveSessionSet(session: LiveSession): void;
     liveSessionGet(id: string): LiveSession | undefined;
@@ -499,6 +523,47 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         const failure = queued?.shift();
         if (queued !== undefined && queued.length === 0) failures.delete(method);
         if (failure !== undefined) throw failure;
+    };
+
+    // The mobile connector: one pairing at a time, and the phones it made.
+    type MobilePairing = NonNullable<MobileConnector["pairing"]>;
+    let mobilePairing: MobilePairing | null = null;
+    let happyIntegration: HappyIntegration | undefined;
+    let mobileDevices: MobileConnector["devices"] = [];
+    let mobilePairingRule: "phone-alone" | "both" = "phone-alone";
+    let mobilePairingCounter = 0;
+    const mobileConnector = (): MobileConnector => ({
+        version: versionOf((versionCounter += 1)),
+        status: "open",
+        pairing: mobilePairing,
+        devices: mobileDevices,
+        error: null,
+        updatedAt: 1,
+    });
+    const mobileAnnounce = (): void => {
+        emit("mobile_connector.updated", { mobileConnector: mobileConnector() });
+    };
+    const mobilePairingActive = (): MobilePairing => {
+        if (mobilePairing?.status !== "waiting" && mobilePairing?.status !== "verifying")
+            throw new HappyAgentApiError(409, "No pairing is in progress.", "conflict", null);
+        return mobilePairing;
+    };
+    /** Completes the pairing once everyone this daemon's rule asks has confirmed. */
+    const mobilePairingSettle = (): void => {
+        const pairing = mobilePairing;
+        if (pairing?.status !== "verifying" || !pairing.mobileConfirmed) return;
+        if (mobilePairingRule === "both" && !pairing.desktopConfirmed) return;
+        mobilePairing = { ...pairing, status: "completed", qr: null };
+        mobileDevices = [
+            ...mobileDevices,
+            {
+                id: `device-${pairing.id}`,
+                name: pairing.device?.name ?? "Phone",
+                platform: pairing.device?.platform ?? "other",
+                createdAt: 1,
+                lastSeenAt: 1,
+            },
+        ];
     };
 
     const agentRequired = (agentId: string): Agent => {
@@ -953,6 +1018,66 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
             await record("getOnboarding", args);
             return onboarding;
         },
+        async completeOnboarding(...args: unknown[]) {
+            await record("completeOnboarding", args);
+            onboarding = { ...onboarding, completed: true };
+            return { completed: true };
+        },
+        async getHappyIntegration(...args: unknown[]) {
+            await record("getHappyIntegration", args);
+            if (!happyIntegration)
+                throw new HappyAgentApiError(404, "No Happy integration.", "not_found", null);
+            return { integration: happyIntegration };
+        },
+        async getMobileConnector(...args: unknown[]) {
+            await record("getMobileConnector", args);
+            return { mobileConnector: mobileConnector() };
+        },
+        async startMobilePairing(...args: unknown[]) {
+            await record("startMobilePairing", args);
+            mobilePairingCounter += 1;
+            mobilePairing = {
+                id: `pairing-${String(mobilePairingCounter)}`,
+                status: "waiting",
+                qr: `happy://direct?fixture-${String(mobilePairingCounter)}`,
+                expiresAt: 300_000,
+                device: null,
+                emoji: null,
+                desktopConfirmed: false,
+                mobileConfirmed: false,
+                error: null,
+            };
+            mobileAnnounce();
+            return { mobileConnector: mobileConnector() };
+        },
+        async confirmMobilePairing(pairingId: string, ...args: unknown[]) {
+            await record("confirmMobilePairing", [pairingId, ...args]);
+            const pairing = mobilePairingActive();
+            if (pairing.id !== pairingId)
+                throw new HappyAgentApiError(404, "Unknown pairing.", "not_found", null);
+            mobilePairing = { ...pairing, desktopConfirmed: true };
+            mobilePairingSettle();
+            mobileAnnounce();
+            return { mobileConnector: mobileConnector() };
+        },
+        async cancelMobilePairing(pairingId: string, ...args: unknown[]) {
+            await record("cancelMobilePairing", [pairingId, ...args]);
+            // A pairing that already settled stays as it ended.
+            if (
+                mobilePairing?.id === pairingId &&
+                (mobilePairing.status === "waiting" || mobilePairing.status === "verifying")
+            ) {
+                mobilePairing = { ...mobilePairing, status: "cancelled", qr: null };
+                mobileAnnounce();
+            }
+            return { mobileConnector: mobileConnector() };
+        },
+        async removeMobileDevice(deviceId: string, ...args: unknown[]) {
+            await record("removeMobileDevice", [deviceId, ...args]);
+            mobileDevices = mobileDevices.filter((device) => device.id !== deviceId);
+            mobileAnnounce();
+            return { mobileConnector: mobileConnector() };
+        },
         async getProfile(...args: unknown[]) {
             await record("getProfile", args);
             return { profile };
@@ -1009,6 +1134,7 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
                 cursor: latestCursor,
                 onboarding,
                 profile,
+                ...(happyIntegration ? { happyIntegration } : {}),
                 projects: projectsWithAgents(),
                 workspaces: workspacesWithAgents(),
                 tasks: [...tasks.values()],
@@ -1741,6 +1867,34 @@ export function fakeHappyAgentDaemonCreate(): FakeHappyAgentDaemon {
         onboardingSet(state) {
             onboarding = state;
         },
+        onboardingGet: () => onboarding,
+        happyIntegrationSet(integration) {
+            happyIntegration = integration;
+        },
+        mobilePairingRuleSet(rule) {
+            mobilePairingRule = rule;
+        },
+        mobilePhoneScan() {
+            const pairing = mobilePairingActive();
+            mobilePairing = {
+                ...pairing,
+                status: "verifying",
+                qr: null,
+                device: { name: "Pixel", platform: "android" },
+                emoji: ["🐶", "🍎", "🚗", "🌙"],
+            };
+            mobileAnnounce();
+        },
+        mobilePhoneConfirm(options = {}) {
+            mobilePairing = { ...mobilePairingActive(), mobileConfirmed: true };
+            mobilePairingSettle();
+            if (options.announce !== false) mobileAnnounce();
+        },
+        mobilePairingEnd(status) {
+            mobilePairing = { ...mobilePairingActive(), status, qr: null };
+            mobileAnnounce();
+        },
+        mobileConnectorGet: mobileConnector,
         feedSeed(items) {
             feed = [...items];
         },
