@@ -337,18 +337,19 @@
     --happy-task-layout-controls: 64px;
 }
 
-/* In a pill the controls stand 8px off main's edge: one control is a 32px
-   circle; two are 2px, two 28px buttons 2px apart, 2px. */
+/* In a pill the controls stand as far in from main's trailing edge as below
+   its top (header-pill.css): one control is a 32px circle; two are 2px, two
+   28px buttons 2px apart, 2px. */
 .happy-task-layout[data-header-pill] {
-    --happy-task-layout-toggle-inset: 8px;
-    --happy-task-layout-controls: 40px;
+    --happy-task-layout-toggle-inset: var(--happy-header-pill-top, 4px);
+    --happy-task-layout-controls: calc(var(--happy-task-layout-toggle-inset) + 32px);
     /* Between two pills in the band: as far as the last one stands in from
        the card's edge. */
     --happy-task-layout-pill-gap: 8px;
 }
 
 .happy-task-layout[data-header-pill][data-side-toggle][data-add] {
-    --happy-task-layout-controls: 70px;
+    --happy-task-layout-controls: calc(var(--happy-task-layout-toggle-inset) + 62px);
 }
 
 .happy-task-layout[data-header-pill] > .happy-task-layout__toggle {
