@@ -35,7 +35,8 @@ export interface HappyAgentSpaceViewerProps {
     readonly onSharingUserToggle: (id: string) => void;
     readonly onSharingQueryChange: (query: string) => void;
     readonly onForkTitleChange: (title: string) => void;
-    readonly onMemoryAccessChange: (access: "write" | "read" | null) => void;
+    readonly onMemoryPromptChange: (open: boolean) => void;
+    readonly onMemoryAccessChange: (access: "write" | null) => void;
     readonly onErrorDismiss: () => void;
     readonly onHelp: () => void;
 }
@@ -71,12 +72,12 @@ function Actions(props: HappyAgentSpaceViewerProps) {
             label: "Fork Space…",
             disabled: busy,
         });
-    if (memory.phase === "ready" && (memory.requested || memory.grant?.access === "write"))
+    if (memory.phase === "ready")
         menu.push({
             kind: "item",
             id: "memory",
             icon: "spark",
-            label: memory.grant?.access === "write" ? "Revoke memory edits" : "Allow memory edits",
+            label: memory.grant?.access === "write" ? "Revoke memory edits" : "Allow memory edits…",
             disabled: busy || memory.saving,
         });
     if (space.sharing) {
@@ -171,11 +172,9 @@ function Actions(props: HappyAgentSpaceViewerProps) {
                                 props.onMembershipChange(!space.joined);
                                 break;
                             case "memory":
-                                props.onMemoryAccessChange(
-                                    memory.phase === "ready" && memory.grant?.access === "write"
-                                        ? null
-                                        : "write",
-                                );
+                                if (memory.phase === "ready" && memory.grant?.access === "write")
+                                    props.onMemoryAccessChange(null);
+                                else props.onMemoryPromptChange(true);
                                 break;
                             case "fork":
                             case "share":
@@ -479,8 +478,18 @@ export function HappyAgentSpaceViewer(props: HappyAgentSpaceViewerProps) {
                 {memory.phase === "ready" && props.online && (
                     <ArtifactMemoryPrompt
                         access={memory}
+                        title={
+                            preview
+                                ? "Let this preview edit Memory as you?"
+                                : "Let this Space edit Memory as you?"
+                        }
+                        description={
+                            preview
+                                ? "Preview edits change your team’s real Memory in your name. This permission applies to all draft previews of this Space."
+                                : "This Space can already read what you can see. Allow it to edit your team’s Memory in your name across published versions."
+                        }
                         onAllow={() => props.onMemoryAccessChange("write")}
-                        onDecline={() => props.onMemoryAccessChange("read")}
+                        onDecline={() => props.onMemoryPromptChange(false)}
                         onErrorDismiss={props.onErrorDismiss}
                     />
                 )}

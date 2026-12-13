@@ -77,6 +77,7 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
             onSharingQueryChange={store.sharingQueryUpdate}
             onSharingUserToggle={store.sharingUserToggle}
             onForkTitleChange={store.forkTitleUpdate}
+            onMemoryPromptChange={store.memoryPromptUpdate}
             onMemoryAccessChange={store.memoryAccessUpdate}
             onErrorDismiss={store.errorDismiss}
             onHelp={() =>
