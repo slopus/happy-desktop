@@ -8,7 +8,7 @@ import type {
 } from "happy-desktop-state";
 import {
     HappyAgentSpaceFrame,
-    type SidebarItem,
+    type SidebarSection,
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
     SpaceManagement,
@@ -18,19 +18,32 @@ export function spaceRowId(id: string): string {
     return `space:${id}`;
 }
 
-export function openedSpaceRows(navigation: SpaceNavigation): SidebarItem[] {
-    return navigation.opened.map(({ spaceId }) => {
-        const label = navigation.titles.get(spaceId) || "Space";
-        return {
-            id: spaceRowId(spaceId),
-            label,
-            kind: "project",
-            icon: "space",
-            tint: "indigo",
-            reorderable: false,
-            action: { icon: "close", label: `Remove ${label} from sidebar`, reveal: "hover" },
-        };
-    });
+/** An empty list contributes neither a heading nor spacing to the sidebar. */
+export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection[] {
+    if (!navigation.opened.length) return [];
+    return [
+        {
+            id: "opened-spaces",
+            label: "Spaces",
+            acceptsDrops: false,
+            items: navigation.opened.map(({ spaceId }) => {
+                const label = navigation.titles.get(spaceId) || "Space";
+                return {
+                    id: spaceRowId(spaceId),
+                    label,
+                    kind: "project",
+                    icon: "space",
+                    tint: "indigo",
+                    reorderable: false,
+                    action: {
+                        icon: "close",
+                        label: `Remove ${label} from sidebar`,
+                        reveal: "hover",
+                    },
+                };
+            }),
+        },
+    ];
 }
 
 export interface SpacesProps {
