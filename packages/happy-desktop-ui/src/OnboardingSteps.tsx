@@ -14,6 +14,8 @@ export type OnboardingStepsProps =
     | {
           readonly scope: "desktop";
           readonly stage: OnboardingStage;
+          /** The current subscription setup milestone, from choosing to verifying. */
+          readonly subscriptionProgress?: number;
           /** Native readiness decides whether this Windows-only step is in the flow. */
           readonly sandbox?: boolean;
           /**
@@ -58,6 +60,7 @@ function segments(
     failed: boolean,
     selectable?: readonly string[],
     onStageSelect?: (stage: string) => void,
+    subscriptionProgress?: number,
 ): readonly SegmentedProgressSegment[] {
     const currentIndex = stages.findIndex((stage) => stage.id === current);
     return stages.map((stage, index) => {
@@ -82,9 +85,9 @@ function segments(
         return {
             ...stage,
             state,
-            // A user-paced current step occupies its whole segment; colour,
-            // rather than width, places it between completed and untouched.
-            ...(state === "running" ? { fraction: 1 } : {}),
+            ...(state === "running"
+                ? { fraction: stage.id === "subscriptions" ? (subscriptionProgress ?? 0.25) : 1 }
+                : {}),
             // Only where the flow says it has somewhere to send you.
             ...(onStageSelect && offered ? { onSelect: () => onStageSelect(stage.id) } : {}),
         };
@@ -106,6 +109,7 @@ export function OnboardingSteps(props: OnboardingStepsProps) {
                   props.failed === true,
                   props.selectable,
                   props.onStageSelect as ((stage: string) => void) | undefined,
+                  props.subscriptionProgress,
               )
             : segments(mobileStages, props.stage, complete, props.failed === true);
     return (

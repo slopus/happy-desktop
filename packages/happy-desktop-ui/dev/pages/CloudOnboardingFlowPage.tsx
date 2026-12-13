@@ -128,11 +128,18 @@ const screens: readonly Screen[] = [
             view: {
                 kind: "inference",
                 rows: [
-                    { id: "chatgpt", accounts: 0, onOpen: noop },
-                    { id: "claude", accounts: 1, onOpen: noop },
-                    { id: "xai", accounts: 0, onOpen: noop },
-                    { id: "bedrock", accounts: 0, onOpen: noop },
-                    { id: "custom", accounts: 0, onOpen: noop },
+                    { id: "chatgpt", accounts: [], onOpen: noop },
+                    {
+                        id: "claude",
+                        accounts: Array.from({ length: 1 }, (_, i) => ({
+                            id: String(i),
+                            label: `maya${String(i + 1)}@example.com`,
+                        })),
+                        onOpen: noop,
+                    },
+                    { id: "xai", accounts: [], onOpen: noop },
+                    { id: "bedrock", accounts: [], onOpen: noop },
+                    { id: "custom", accounts: [], onOpen: noop },
                 ],
             },
         },

@@ -49,6 +49,8 @@ export interface CloudOnboardingProviderDialogProps {
      * server: ChatGPT's code, Claude's code pasted back.
      */
     readonly planSignIn?: "browser";
+    /** Only on a computer where Happy Agent can install Claude Code itself. */
+    readonly claudeInstall?: { readonly busy: boolean; readonly error?: string; onStart(): void };
     /** What the plan's wait says while something before the sign-in runs, such as an install. */
     readonly waiting?: string;
     /** Why the last attempt failed, said where it happened. */
@@ -149,7 +151,8 @@ function wayNote(provider: CloudOnboardingProviderDialogProvider, way: CloudOnbo
     const vendor = VENDORS[provider];
     if (way === "plan")
         return `Uses the ${vendor.planLabel ?? vendor.name} you already pay for. No key needed.`;
-    if (way === "token") return "Uses your Claude plan, through a token made by Claude Code.";
+    if (way === "token")
+        return "Claude Code creates a token for your plan. You decide when to paste it here.";
     return `Billed to your ${vendor.keyVendor} account for what agents use.`;
 }
 
@@ -572,20 +575,62 @@ function providerForm(
     } else if (way === "token") {
         body = (
             <Steps>
-                <Step n={1} title="Run this where Claude Code is signed in">
-                    <div className="happy-cloud-provider-command">
-                        <code className="happy-cloud-provider-command__text">
-                            claude setup-token
-                        </code>
-                        <CopyButton
-                            caption="Copy"
-                            copiedCaption="Copied"
-                            label="Copy command"
-                            text="claude setup-token"
-                        />
-                    </div>
+                <Step
+                    n={1}
+                    title={
+                        props.claudeInstall
+                            ? "Get Claude Code first"
+                            : "Run this in Terminal or PowerShell"
+                    }
+                >
+                    {props.claudeInstall ? (
+                        <>
+                            <div className="happy-cloud-provider-line">
+                                <Button
+                                    size="small"
+                                    loading={props.claudeInstall.busy}
+                                    onClick={props.claudeInstall.onStart}
+                                    disabled={locked}
+                                >
+                                    Install Claude Code
+                                </Button>
+                                <span className="happy-cloud-provider-note">
+                                    {props.claudeInstall.busy
+                                        ? "Installing on this computer…"
+                                        : "Already have a token? Paste it below."}
+                                </span>
+                            </div>
+                            {props.claudeInstall.error ? (
+                                <span
+                                    className="happy-cloud-provider-note"
+                                    data-tone="attention"
+                                    role="alert"
+                                >
+                                    {props.claudeInstall.error}
+                                </span>
+                            ) : null}
+                        </>
+                    ) : (
+                        <>
+                            <div className="happy-cloud-provider-command">
+                                <code className="happy-cloud-provider-command__text">
+                                    claude setup-token
+                                </code>
+                                <CopyButton
+                                    caption="Copy"
+                                    copiedCaption="Copied"
+                                    label="Copy command"
+                                    text="claude setup-token"
+                                />
+                            </div>
+                            <span className="happy-cloud-provider-note">
+                                Approve in your browser, then copy the setup token from the
+                                terminal.
+                            </span>
+                        </>
+                    )}
                 </Step>
-                <Step n={2} title="Paste the token it prints">
+                <Step n={2} title="Paste your setup token">
                     <TextField
                         aria-label="Setup token"
                         autoComplete="off"
@@ -602,7 +647,7 @@ function providerForm(
                                   hint:
                                       busy && props.waiting
                                           ? props.waiting
-                                          : "It starts with sk-ant-oat01.",
+                                          : "This gives ongoing access. Keep it private.",
                               })}
                     />
                 </Step>

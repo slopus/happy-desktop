@@ -1158,7 +1158,9 @@ export function localOnboardingStoreCreate(
             operation.status !== "waiting" &&
             installRequested.delete(cli.id) &&
             operation.status === "succeeded" &&
-            cli.installed
+            cli.installed &&
+            // Claude setup continues with a user-pasted setup token, never auth login.
+            cli.id !== "claude"
         )
             signInStart(cli.id);
         // A sign-in that just worked is checked at once, not after a backoff
@@ -1449,7 +1451,11 @@ export function localOnboardingStoreCreate(
         const authorization = operation?.authorization;
         if (operation?.status === "waiting" && authorization) {
             // The vendor's page opens once, unless its own program opened it.
-            if (!adding.opened && !authorization.openedByProgram)
+            if (
+                !adding.opened &&
+                !authorization.openedByProgram &&
+                !(type === "codex" && authorization.userCode)
+            )
                 options.externalOpen?.(authorization.url);
             adding.opened = true;
             accountAddPublish({

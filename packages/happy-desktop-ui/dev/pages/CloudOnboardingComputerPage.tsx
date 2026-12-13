@@ -5,10 +5,6 @@ import {
     type CloudOnboardingComputerReader,
     type CloudOnboardingComputerRow,
 } from "../../src/CloudOnboardingComputer";
-import type {
-    InferenceDiscoveryListProps,
-    InferenceDiscoveryRow,
-} from "../../src/InferenceDiscoveryList";
 import {
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
@@ -298,24 +294,11 @@ const OLGA_MAC: CloudOnboardingComputerRow = {
     os: "mac",
     state: { kind: "online" },
 };
-const SAM_MAC: CloudOnboardingComputerRow = { ...OLGA_MAC, name: "Sam’s MacBook Pro" };
 const BUILD: CloudOnboardingComputerRow = {
     id: "build",
     name: "build-01.acme.dev",
     os: "linux",
     state: { kind: "online" },
-};
-const STUDIO: CloudOnboardingComputerRow = {
-    id: "studio",
-    name: "Olga’s Mac Studio",
-    os: "mac",
-    state: { kind: "online" },
-};
-const GPU: CloudOnboardingComputerRow = {
-    id: "gpu",
-    name: "gpu-box.acme.internal",
-    os: "linux",
-    state: { kind: "joining" },
 };
 const JOINING: CloudOnboardingComputerRow = { ...BUILD, state: { kind: "joining" } };
 
@@ -512,71 +495,12 @@ function Journey(props: {
     );
 }
 
-/** What the server found on this Mac, as the adapter makes it from the search. */
-const FOUND_OPENAI: InferenceDiscoveryRow = {
-    id: "openai",
-    tile: { mark: "openai", tone: "green", size: "small" },
-    label: "OpenAI API key",
-    detail: "From your terminal setup · ends in 4f2a",
-    source: "~/.zshrc",
-    state: { kind: "works" },
-    pick: { selected: true, scope: "team" },
-};
-const FOUND_ANTHROPIC: InferenceDiscoveryRow = {
-    id: "anthropic",
-    tile: { mark: "claude", tone: "orange", size: "small" },
-    label: "Anthropic API key",
-    detail: "From Happy Agent · ends in 9c1e",
-    source: "~/Happy/Config/happy.toml [claude]",
-    state: { kind: "works" },
-    pick: { selected: true, scope: "personal" },
-};
-const FOUND_CLAUDE: InferenceDiscoveryRow = {
-    id: "claude",
-    tile: { mark: "claude", tone: "orange", size: "small" },
-    label: "Claude subscription (olga@acme.dev, Max)",
-    detail: "Imported token · From Claude Code",
-    source: "macOS Keychain · Claude Code-credentials",
-    note: "A token copied from this Mac: it may stop working, and Claude Code here signs out. Signing in directly is better.",
-    state: { kind: "token" },
-    pick: { selected: false, scope: "team" },
-};
-const FOUND_CHATGPT: InferenceDiscoveryRow = {
-    id: "chatgpt",
-    tile: { mark: "openai", tone: "green", size: "small" },
-    label: "ChatGPT subscription (olga@acme.dev, Plus)",
-    detail: "Imported token · From Codex",
-    source: "~/.codex/auth.json",
-    note: "A token copied from this Mac: it may stop working, and Codex here signs out. Signing in directly is better.",
-    state: { kind: "token" },
-    pick: { selected: false, scope: "team" },
-};
-const FOUND_AWS: InferenceDiscoveryRow = {
-    id: "aws",
-    tile: { ionicon: "cloud-outline", tone: "orange", size: "small" },
-    label: "Amazon Bedrock",
-    detail: "From your AWS settings",
-    source: "~/.aws/credentials [default]",
-    state: {
-        kind: "unsupported",
-        reason: "These are temporary AWS keys. Give the cloud its own IAM keys instead.",
-    },
-};
-const FOUND = [FOUND_OPENAI, FOUND_ANTHROPIC, FOUND_CLAUDE, FOUND_CHATGPT, FOUND_AWS];
-const TEAM_REFUSAL = "Your role can't add AI connections for the team.";
-
-/** The rows the import answered with: what was chosen, kept. */
-const IMPORTED = [
-    { ...FOUND_OPENAI, state: { kind: "imported" } },
-    { ...FOUND_ANTHROPIC, state: { kind: "imported" } },
-] satisfies readonly InferenceDiscoveryRow[];
-
 const MANUAL_ROWS = [
-    { id: "chatgpt", accounts: 0, onOpen: noop },
-    { id: "claude", accounts: 0, onOpen: noop },
-    { id: "xai", accounts: 0, onOpen: noop },
-    { id: "bedrock", accounts: 0, onOpen: noop },
-    { id: "custom", accounts: 0, onOpen: noop },
+    { id: "chatgpt", accounts: [], onOpen: noop },
+    { id: "claude", accounts: [], onOpen: noop },
+    { id: "xai", accounts: [], onOpen: noop },
+    { id: "bedrock", accounts: [], onOpen: noop },
+    { id: "custom", accounts: [], onOpen: noop },
 ] as const;
 
 /** The computer step as the app draws it, on the journey's bar. */
@@ -597,24 +521,43 @@ function journeyComputer(progress: CloudOnboardingComputerProgress) {
     } as const;
 }
 
-/** The AI step importing from what was found, as the app draws it. */
-function journeyFound(found: Omit<InferenceDiscoveryListProps, "here">, imported = false) {
-    const chosen = found.rows.filter((row) => row.pick?.selected).length;
+/** The provider list stays mounted while personal Happy Agent choices arrive. */
+function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
+    const imported = status === "done";
+    const importing = status === "importing";
     return {
-        action: imported
-            ? { label: "Continue", onSelect: noop }
-            : {
-                  label: chosen > 0 ? `Import ${String(chosen)}` : "Import",
-                  busy: found.status === "importing",
-                  disabled: found.status !== "ready" || chosen === 0,
-                  onSelect: noop,
-              },
-        alternative: { label: "Set up manually", onSelect: noop },
+        action: {
+            label: imported || status === "empty" ? "Continue" : "Import selected",
+            busy: importing,
+            disabled: status === "empty",
+            onSelect: noop,
+        },
         view: {
             kind: "inference",
-            rows: [],
-            here: "this Mac",
-            found: { ...found, here: "this Mac", onSelectedChange: noop, onScopeChange: noop },
+            importing,
+            rows: MANUAL_ROWS.map((row) => {
+                if (status === "empty" || (row.id !== "claude" && row.id !== "chatgpt")) return row;
+                const label =
+                    row.id === "claude"
+                        ? "Happy Agent work · Setup token · •••• 7C2A"
+                        : "Happy Agent personal · API key · •••• 6B4D";
+                return {
+                    ...row,
+                    accounts: imported
+                        ? [{ id: row.id, label, detail: "Personal" }]
+                        : [
+                              {
+                                  id: row.id,
+                                  label,
+                                  selection: {
+                                      checked: status !== "some" || row.id !== "claude",
+                                      disabled: importing,
+                                      onChange: noop,
+                                  },
+                              },
+                          ],
+                };
+            }),
         },
     } as const;
 }
@@ -679,112 +622,41 @@ const journeyShots: readonly Shot[] = [
     },
     {
         id: "j05-journey-ai-searching",
-        label: "Journey · AI, looking on this Mac",
+        label: "Journey · AI · Providers available during search",
         light: true,
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={journeyFound({ status: "searching", rows: [] })}
-            />
-        ),
+        render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("empty")} />,
     },
     {
         id: "j06-journey-ai-found",
-        label: "Journey · AI, what was found: keys that work chosen, subscriptions as imported tokens left out",
+        label: "Journey · AI · Checked Happy Agent connections",
         light: true,
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={journeyFound({ status: "ready", rows: FOUND })}
-            />
-        ),
+        render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("ready")} />,
     },
     {
         id: "j06b-journey-ai-found-member",
+        label: "Journey · AI · One import unchecked",
         light: true,
-        label: "Journey · AI, a reader who can't add the team's connections: Just me only",
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={journeyFound({
-                    status: "ready",
-                    rows: FOUND.map((row) =>
-                        row.pick
-                            ? {
-                                  ...row,
-                                  pick: {
-                                      ...row.pick,
-                                      scope: "personal",
-                                      teamRefusal: TEAM_REFUSAL,
-                                  },
-                              }
-                            : row,
-                    ),
-                })}
-            />
-        ),
+        render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("some")} />,
     },
     {
         id: "j07-journey-ai-importing",
+        label: "Journey · AI · Personal imports in progress",
         light: true,
-        label: "Journey · AI, Import 2 pressed",
         render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={journeyFound({ status: "importing", rows: FOUND })}
-            />
+            <Journey current="inference" mode={mode} screen={journeyAi("importing")} />
         ),
     },
     {
         id: "j08-journey-ai-imported",
-        label: "Journey · AI, imported, Continue",
+        label: "Journey · AI · Connected accounts",
         light: true,
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={journeyFound({ status: "done", rows: IMPORTED }, true)}
-            />
-        ),
+        render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("done")} />,
     },
     {
         id: "j09-journey-ai-nothing",
+        label: "Journey · AI · No Happy Agent connections",
         light: true,
-        label: "Journey · AI, nothing found on this Mac: straight to setting it up by hand",
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={{
-                    action: { label: "Continue", disabled: true, onSelect: noop },
-                    view: {
-                        kind: "inference",
-                        rows: MANUAL_ROWS,
-                        manualNote: "Nothing to import was found on this Mac.",
-                    },
-                }}
-            />
-        ),
-    },
-    {
-        id: "j09b-journey-ai-manual",
-        light: true,
-        label: "Journey · AI, Set up manually, with the way back to what was found",
-        render: (mode) => (
-            <Journey
-                current="inference"
-                mode={mode}
-                screen={{
-                    action: { label: "Continue", disabled: true, onSelect: noop },
-                    alternative: { label: "Import from this Mac", onSelect: noop },
-                    view: { kind: "inference", rows: MANUAL_ROWS },
-                }}
-            />
-        ),
+        render: (mode) => <Journey current="inference" mode={mode} screen={journeyAi("empty")} />,
     },
     {
         id: "j10-journey-tools",

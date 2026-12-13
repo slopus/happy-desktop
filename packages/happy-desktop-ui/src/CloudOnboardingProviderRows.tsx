@@ -1,16 +1,28 @@
+import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
-import { Button } from "./Button";
+import { Checkbox } from "./Checkbox";
 import { Icon } from "./Icon";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** The providers Happy Cloud onboarding's AI step offers, in the order it lists them: plans first. */
 export type CloudOnboardingProvider = "chatgpt" | "claude" | "xai" | "bedrock" | "custom";
 
+/** One connection, or a verified Happy Agent item the person can choose to import. */
+export interface CloudOnboardingProviderAccount {
+    readonly id: string;
+    readonly label: string;
+    readonly detail?: string;
+    readonly selection?: {
+        readonly checked: boolean;
+        readonly disabled?: boolean;
+        onChange(checked: boolean): void;
+    };
+}
+
 /** One provider's row. */
 export interface CloudOnboardingProviderRow {
     readonly id: CloudOnboardingProvider;
-    /** How many accounts of it are connected, the reader's and the team's. */
-    readonly accounts: number;
+    readonly accounts: readonly CloudOnboardingProviderAccount[];
     /** Opens the provider's dialog. The row and its "Add another" open the same form. */
     readonly onOpen?: () => void;
     /** What the row says while nothing is connected, in place of the provider's own offer. */
@@ -20,11 +32,11 @@ export interface CloudOnboardingProviderRow {
 const ROWS: Readonly<
     Record<CloudOnboardingProvider, { readonly name: string; readonly offer: string }>
 > = {
-    chatgpt: { name: "ChatGPT", offer: "Your ChatGPT plan, or an OpenAI API key" },
-    claude: { name: "Claude", offer: "Your Claude plan, or an Anthropic API key" },
-    xai: { name: "xAI", offer: "An xAI API key, for Grok" },
-    bedrock: { name: "Amazon Bedrock", offer: "AWS keys, billed to your AWS account" },
-    custom: { name: "Custom endpoint", offer: "Any server that speaks OpenAI’s API" },
+    chatgpt: { name: "ChatGPT", offer: "ChatGPT plan or OpenAI API key" },
+    claude: { name: "Claude", offer: "Claude plan or Anthropic API key" },
+    xai: { name: "xAI", offer: "xAI API key for Grok" },
+    bedrock: { name: "Amazon Bedrock", offer: "AWS credentials" },
+    custom: { name: "Custom endpoint", offer: "OpenAI-compatible server" },
 };
 
 /** The provider's name, as its row and its dialog say it. */
@@ -51,26 +63,41 @@ export function CloudOnboardingProviderMark(props: {
     }
 }
 
-function accountCount(count: number): string {
-    return count === 1 ? "1 account" : `${String(count)} accounts`;
+function Account(props: { readonly account: CloudOnboardingProviderAccount }) {
+    const { label, detail, selection } = props.account;
+    return (
+        <div
+            className="happy-cloud-provider-account"
+            data-happy-desktop-ui="cloud-onboarding-provider-account"
+        >
+            <span aria-hidden className="happy-cloud-provider-account__branch" />
+            {selection ? (
+                <Checkbox
+                    aria-label={`Import ${label}${detail ? `, ${detail}` : ""}`}
+                    checked={selection.checked}
+                    disabled={selection.disabled === true}
+                    label={label}
+                    onChange={selection.onChange}
+                />
+            ) : (
+                <span className="happy-cloud-provider-account__name" title={label}>
+                    {label}
+                </span>
+            )}
+            {detail ? <span className="happy-cloud-provider-account__detail">{detail}</span> : null}
+            {selection ? null : <Icon name="check" size={16} />}
+        </div>
+    );
 }
 
-/**
- * C-371 CloudOnboardingProviderRows — the AI step's body: one row per
- * provider, plans first. Every row opens its provider's dialog. A row with
- * accounts says how many and offers another in a slot every row reserves, so
- * no row changes height or width. Under 700px of window the rows are 52px
- * with 4px between them, so all five fit the step's 280px.
- *
- * As a `list`, inside a dialog's card, the rows are not cards of their own:
- * dividers part them, and a row with accounts says how many without "Add
- * another", since the whole row adds one.
- */
+/** C-371 — The provider button and its accounts are siblings, so choosing an import
+ * can never open sign-in. Settings uses the compact provider picker inside a card. */
 export function CloudOnboardingProviderRows(props: {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly layout?: "cards" | "list";
 }) {
     const list = props.layout === "list";
+    const descriptionPrefix = useId();
     return (
         <div
             className="happy-cloud-provider-rows"
@@ -79,22 +106,35 @@ export function CloudOnboardingProviderRows(props: {
         >
             {props.rows.map((row) => {
                 const known = ROWS[row.id];
-                const connected = row.accounts > 0;
+                const count = row.accounts.filter((account) => !account.selection).length;
+                const connected = count > 0;
+                const descriptionId = `${descriptionPrefix}-${row.id}`;
+                const action = connected
+                    ? "Add another"
+                    : row.id === "custom" || row.id === "claude"
+                      ? "Set up"
+                      : row.id === "bedrock" || (row.id === "xai" && !row.offer)
+                        ? "Connect"
+                        : "Sign in";
+                const line =
+                    list && connected
+                        ? accountCount(row.accounts.length)
+                        : (row.offer ?? known.offer);
                 return (
-                    <div
-                        className="happy-cloud-provider-row"
-                        data-connected={connected ? "true" : undefined}
-                        data-happy-desktop-ui="cloud-onboarding-provider-row"
-                        data-provider={row.id}
-                        key={row.id}
-                    >
+                    <div className="happy-cloud-provider-group" key={row.id}>
                         <button
+                            aria-describedby={
+                                connected || !row.accounts.length ? descriptionId : undefined
+                            }
                             aria-label={
-                                connected
-                                    ? `${known.name}, ${accountCount(row.accounts)}`
+                                connected && !list
+                                    ? `Add another ${known.name} account`
                                     : known.name
                             }
-                            className="happy-cloud-provider-row__open"
+                            className="happy-cloud-provider-row"
+                            data-connected={connected ? "true" : undefined}
+                            data-happy-desktop-ui="cloud-onboarding-provider-row"
+                            data-provider={row.id}
                             disabled={!row.onOpen}
                             onClick={row.onOpen}
                             type="button"
@@ -104,40 +144,51 @@ export function CloudOnboardingProviderRows(props: {
                             </span>
                             <span className="happy-cloud-provider-row__text">
                                 <span className="happy-cloud-provider-row__name">{known.name}</span>
-                                {connected ? (
-                                    <span className="happy-cloud-provider-row__line" data-tone="ok">
-                                        <Icon name="check" size={14} />
-                                        {accountCount(row.accounts)}
-                                    </span>
-                                ) : (
-                                    <span className="happy-cloud-provider-row__line">
-                                        {row.offer ?? known.offer}
-                                    </span>
-                                )}
-                            </span>
-                        </button>
-                        {list ? null : (
-                            <span className="happy-cloud-provider-row__slot">
-                                {connected && row.onOpen ? (
-                                    <Button
-                                        data-happy-desktop-ui="cloud-onboarding-provider-add-another"
-                                        icon="plus"
-                                        onClick={row.onOpen}
-                                        size="small"
-                                        variant="secondary"
-                                        width={112}
+                                {list || !row.accounts.length ? (
+                                    <span
+                                        className="happy-cloud-provider-row__line"
+                                        id={descriptionId}
+                                        title={line}
                                     >
-                                        Add another
-                                    </Button>
+                                        {line}
+                                    </span>
+                                ) : connected ? (
+                                    <span id={descriptionId} className="happy-visually-hidden">
+                                        <span className="happy-cloud-provider-row__line">
+                                            {accountCount(count)} connected
+                                        </span>
+                                    </span>
                                 ) : null}
                             </span>
-                        )}
-                        <span aria-hidden className="happy-cloud-provider-row__chevron">
-                            <Icon name="chevron-right" size={14} />
-                        </span>
+                            {row.onOpen ? (
+                                <span
+                                    className="happy-cloud-provider-row__action"
+                                    data-happy-desktop-ui={
+                                        connected
+                                            ? "cloud-onboarding-provider-add-another"
+                                            : undefined
+                                    }
+                                >
+                                    {connected && !list ? <Icon name="plus" size={14} /> : null}
+                                    {list ? null : action}
+                                    {connected && !list ? null : (
+                                        <Icon name="chevron-right" size={14} />
+                                    )}
+                                </span>
+                            ) : null}
+                        </button>
+                        {list
+                            ? null
+                            : row.accounts.map((account) => (
+                                  <Account account={account} key={account.id} />
+                              ))}
                     </div>
                 );
             })}
         </div>
     );
+}
+
+function accountCount(count: number): string {
+    return count === 1 ? "1 account" : `${String(count)} accounts`;
 }

@@ -1,10 +1,14 @@
+import { happyAgentCloudConnectionName } from "happy-desktop-state";
 import type {
+    HappyAgentInferenceDiscoverySnapshot,
+    HappyAgentInferenceDiscoveryStore,
     HappyAgentCloudProviderAddFlow,
     HappyAgentCloudProvidersSnapshot,
     HappyAgentCloudProvidersStore,
     HappyAgentProvidersSnapshot,
 } from "happy-desktop-state";
 import type {
+    CloudOnboardingProviderAccount,
     CloudOnboardingProviderDialogProps,
     CloudOnboardingProviderDialogProvider,
     CloudOnboardingProviderRow,
@@ -49,6 +53,17 @@ function providerWays(
     }
 }
 
+/** Onboarding starts with Claude Code's setup token whenever the server accepts one. */
+function initialWay(
+    provider: CloudOnboardingProviderDialogProvider,
+    providers: HappyAgentCloudProvidersSnapshot,
+    onboarding: boolean,
+): CloudOnboardingProviderWay {
+    return onboarding && provider === "claude" && providers.setupToken
+        ? "token"
+        : providerWays(provider, providers)[0]!;
+}
+
 /** The store's flow for one way of one provider. */
 function providerFlow(
     provider: CloudOnboardingProviderDialogProvider,
@@ -89,21 +104,21 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
 }
 
 /**
- * Opens one provider's dialog on a way, kept where `to` says. A plan's sign-in
- * starts at once, so its code or page is there when the dialog is.
+ * ChatGPT waits for confirmation of the per-account setting before the code clock starts.
  */
 function providerOpen(
     store: HappyAgentCloudProvidersStore,
     provider: CloudOnboardingProviderDialogProvider,
     way: CloudOnboardingProviderWay,
     to: "team" | "private",
+    onboarding: boolean,
 ): void {
     store.addOpen({ flow: providerFlow(provider, way), to });
-    if (way === "plan") store.signInStart();
+    if (way === "plan" && (provider !== "chatgpt" || !onboarding)) store.signInStart();
 }
 
 /**
- * The rows: each provider with how many of its accounts are connected, the
+ * Each provider with the accounts the reader may see, the
  * reader's own and the team's. Bedrock's keys can only be the team's, so it
  * is offered only to a reader who may add for the team.
  */
@@ -120,38 +135,86 @@ export function appCloudProviderRows(
      */
     verified?: {
         readonly signedIn: readonly string[];
+        readonly imports?: {
+            readonly snapshot: HappyAgentInferenceDiscoverySnapshot;
+            readonly store: HappyAgentInferenceDiscoveryStore;
+        };
         readonly customEdit: ((providerId: string) => void) | undefined;
     },
 ): readonly CloudOnboardingProviderRow[] {
     const connections = providers?.connections ?? [];
-    const accounts = (vendors: readonly string[]): number =>
-        connections.reduce(
-            (count, connection) =>
-                count +
-                (connection.credentials
-                    ? connection.credentials.filter((credential) =>
-                          vendors.includes(credential.vendor),
-                      ).length
-                    : connection.vendors.some((vendor) => vendors.includes(vendor))
-                      ? 1
-                      : 0),
-            0,
-        );
-    const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => ({
-        id: provider,
-        accounts: accounts(ROW_VENDORS[provider]),
-        ...(store && providers
-            ? {
-                  onOpen: () =>
-                      providerOpen(store, provider, providerWays(provider, providers)[0]!, to),
-              }
-            : {}),
-    });
+    const row = (provider: CloudOnboardingProviderDialogProvider): CloudOnboardingProviderRow => {
+        const vendors = ROW_VENDORS[provider];
+        const accounts: CloudOnboardingProviderAccount[] = [];
+        for (const connection of connections) {
+            const label = happyAgentCloudConnectionName(connection);
+            const detail = connection.scope === "private" ? "Personal" : "Team";
+            if (!connection.credentials) {
+                if (
+                    connection.enabled &&
+                    connection.vendors.some((vendor) => vendors.includes(vendor))
+                )
+                    accounts.push({ id: connection.id, label, detail });
+                continue;
+            }
+            for (const credential of connection.credentials) {
+                if (
+                    !vendors.includes(credential.vendor) ||
+                    !credential.enabled ||
+                    credential.state === "disabled" ||
+                    credential.state === "invalid"
+                )
+                    continue;
+                accounts.push({
+                    id: `${connection.id}/${credential.id}`,
+                    label: credential.label || label,
+                    detail,
+                });
+            }
+        }
+        const imports = verified?.imports;
+        if (imports?.snapshot.mode === "search" && imports.snapshot.status === "done") {
+            for (const item of imports.snapshot.items) {
+                if (item.result.kind !== "works" || !vendors.includes(item.provider)) continue;
+                const pick = imports.snapshot.picks.get(item.id);
+                if (!pick) continue;
+                const kind = item.kind === "oauth_token" ? "Setup token" : "API key";
+                accounts.push({
+                    id: `import/${item.id}`,
+                    label: [item.label, kind, item.last4 && `•••• ${item.last4}`]
+                        .filter(Boolean)
+                        .join(" · "),
+                    selection: {
+                        checked: pick.selected,
+                        disabled: imports.snapshot.sending !== null,
+                        onChange: (checked) => imports.store.itemSelectedUpdate(item.id, checked),
+                    },
+                });
+            }
+        }
+        return {
+            id: provider,
+            accounts,
+            ...(store && providers && (provider !== "bedrock" || providers.teamAllowed)
+                ? {
+                      onOpen: () =>
+                          providerOpen(
+                              store,
+                              provider,
+                              initialWay(provider, providers, !!verified),
+                              to,
+                              !!verified,
+                          ),
+                  }
+                : {}),
+        };
+    };
+    const bedrock = row("bedrock");
     return [
         row("chatgpt"),
         row("claude"),
         row("xai"),
-        ...(providers?.teamAllowed ? [row("bedrock")] : []),
+        ...(providers?.teamAllowed || bedrock.accounts.length > 0 ? [bedrock] : []),
         ...(verified
             ? providers?.teamAllowed
                 ? [customRowVerified(custom, customCreate, verified)]
@@ -159,8 +222,9 @@ export function appCloudProviderRows(
             : [
                   {
                       id: "custom" as const,
-                      accounts: (custom?.providers ?? []).filter((provider) => provider.custom)
-                          .length,
+                      accounts: (custom?.providers ?? [])
+                          .filter((provider) => provider.custom)
+                          .map(({ id, name }) => ({ id, label: name ?? id })),
                       ...(customCreate ? { onOpen: customCreate } : {}),
                   },
               ]),
@@ -186,7 +250,7 @@ function customRowVerified(
     if (working.length > 0)
         return {
             id: "custom",
-            accounts: working.length,
+            accounts: working.map(({ id, name }) => ({ id, label: name ?? id })),
             ...(customCreate ? { onOpen: customCreate } : {}),
         };
     const checking = own.some((provider) => checks?.get(provider.id) === "checking");
@@ -194,7 +258,7 @@ function customRowVerified(
     const edit = verified.customEdit;
     return {
         id: "custom",
-        accounts: 0,
+        accounts: [],
         ...(checking
             ? { offer: "Checking it works…" }
             : broken
@@ -217,6 +281,7 @@ export function appCloudProviderDialogProps(
     store: HappyAgentCloudProvidersStore,
     team: string,
     onExternalOpen: ((url: string) => void) | undefined,
+    onboarding = false,
 ): CloudOnboardingProviderDialogProps | undefined {
     const add = providers.add;
     if (!add || add.anchor) return undefined;
@@ -226,8 +291,9 @@ export function appCloudProviderDialogProps(
             providerOpen(
                 store,
                 opened.provider,
-                providerWays(opened.provider, providers)[0]!,
+                initialWay(opened.provider, providers, onboarding),
                 add.to,
+                onboarding,
             ),
         onApiKeySubmit: (secret, region) =>
             store.apiKeySubmit(secret, region ? { region } : undefined),
@@ -235,11 +301,11 @@ export function appCloudProviderDialogProps(
         onClose: store.addClose,
         // A sign-in already started was asked for the other place: it is let
         // go and started again for this one.
-        onSaveToChange: (to) => providerOpen(store, opened.provider, opened.way, to),
+        onSaveToChange: (to) => providerOpen(store, opened.provider, opened.way, to, onboarding),
         onSetupTokenSubmit: store.setupTokenSubmit,
         onSignInCodeSubmit: store.signInCodeSubmit,
         onSignInStart: store.signInStart,
-        onWaySelect: (way) => providerOpen(store, opened.provider, way, add.to),
+        onWaySelect: (way) => providerOpen(store, opened.provider, way, add.to, onboarding),
         phase: add.phase,
         provider: opened.provider,
         regionEditable: providers.teamAllowed,

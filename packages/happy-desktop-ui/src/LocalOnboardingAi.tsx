@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { ChatGptDeviceSetup, chatGptDeviceSetupShown } from "./ChatGptDeviceSetup";
 import { CopyButton } from "./CopyButton";
 import {
     CloudOnboardingProviderDialog,
     type CloudOnboardingProviderDialogProvider,
+    type CloudOnboardingProviderDialogProps,
     type CloudOnboardingProviderWay,
 } from "./CloudOnboardingProviderDialog";
 import {
@@ -33,6 +35,7 @@ export type LocalOnboardingAiDialog = CloudOnboardingProviderDialogProvider | "c
 export interface LocalOnboardingAiProps {
     /** The page the rows are the body of; the dialogs open beside it, not in its scroll area. */
     readonly page: Omit<SetupPageProps, "children">;
+    steps(progress: number): ReactNode;
     /** Each program as the machine answered for it; absent while the first check runs. */
     readonly assistants?: readonly LocalOnboardingAssistant[];
     readonly custom?: LocalOnboardingCustom;
@@ -207,14 +210,20 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
 
     const rows: CloudOnboardingProviderRow[] = [
         ...ROWS.map((provider): CloudOnboardingProviderRow => {
-            if (!assistants) return { id: provider, accounts: 0, offer: "Checking…" };
+            if (!assistants) return { id: provider, accounts: [], offer: "Checking…" };
             const own = program(provider);
             const added = accounts.filter((account) => providerOf(account) === provider);
-            const count =
-                (own?.authentication === "valid" ? 1 : 0) +
-                added.filter((account) => account.authentication === "valid").length;
+            const connected = added
+                .filter((account) => account.authentication === "valid")
+                .map(({ id, name }) => ({ id, label: name, detail: "Happy Agent" }));
+            if (own?.authentication === "valid")
+                connected.unshift({
+                    id: `program/${own.id}`,
+                    label: PROGRAM[provider]!.name,
+                    detail: "This computer",
+                });
             const offer =
-                count > 0
+                connected.length > 0
                     ? undefined
                     : ((own
                           ? programOffer(own, PROGRAM[provider]!.name)
@@ -224,10 +233,11 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
             // Another account needs Happy Agent's own accounts; without them
             // a row opens only while its program's sign-in is still to do,
             // or, for Bedrock, the coding agent's setup.
-            const opens = addable || count === 0 || first(provider) || !PROGRAM[provider];
+            const opens =
+                addable || connected.length === 0 || first(provider) || !PROGRAM[provider];
             return {
                 id: provider,
-                accounts: count,
+                accounts: connected,
                 ...(opens ? { onOpen: () => dialogOpen(provider) } : {}),
                 ...(offer ? { offer } : {}),
             };
@@ -239,23 +249,8 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
         ),
     ];
 
-    const dialog = (() => {
-        if (open === undefined) return null;
-        if (open === "custom")
-            return (
-                <LocalOnboardingCustomDialog
-                    // Everything configured, whatever its type: a gateway in
-                    // front of Claude is a Claude account, and it is what the
-                    // agent just set up.
-                    accounts={accounts}
-                    {...(props.custom?.authentication === "error" && props.custom.message
-                        ? { message: props.custom.message }
-                        : {})}
-                    onClose={close}
-                    {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
-                    prompt={props.prompt}
-                />
-            );
+    const dialog = ((): CloudOnboardingProviderDialogProps | undefined => {
+        if (open === undefined || open === "custom") return;
         const provider = open;
         const type = TYPE[provider];
         const own = program(provider);
@@ -265,7 +260,10 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
         const status = own?.connect.operation?.status;
         const attemptNow =
             attempt ??
-            (own && first(provider) && (status === "running" || status === "waiting")
+            (own &&
+            provider !== "claude" &&
+            first(provider) &&
+            (status === "running" || status === "waiting")
                 ? "program"
                 : undefined);
         const accountState = (): DialogState => {
@@ -306,80 +304,146 @@ export function LocalOnboardingAi(props: LocalOnboardingAiProps) {
             attemptSet("account");
             props.onAccountSignInAdd?.(type);
         };
-        return (
-            <CloudOnboardingProviderDialog
-                {...state}
-                {...(addable ? { onAddAnother: reset } : {})}
-                onApiKeySubmit={(secret, region) => {
-                    refusalSet(undefined);
-                    const key = secret.trim();
-                    if (key === "") return;
-                    if (type === "bedrock") {
-                        if (!region) {
-                            refusalSet("Enter the AWS region, such as us-east-1.");
-                            return;
-                        }
-                        attemptSet("account");
-                        props.onAccountBedrockAdd?.({ region, bearerToken: key });
-                        return;
-                    }
-                    attemptSet("account");
-                    props.onAccountKeyAdd?.(type, key);
-                }}
-                onAwsKeysSubmit={(input) => {
-                    refusalSet(undefined);
-                    const accessKeyId = input.accessKeyId.trim();
-                    const secretAccessKey = input.secretAccessKey.trim();
-                    if (accessKeyId === "" || secretAccessKey === "") return;
-                    const region = input.region?.trim();
+        const device =
+            provider === "chatgpt" &&
+            way === "plan" &&
+            (attemptNow === "account" || (!attemptNow && !first(provider)));
+        const install = own?.connect.operation;
+        const installError =
+            install?.kind === "install" && install.status === "failed"
+                ? install.message
+                : undefined;
+        return {
+            ...state,
+            ...(provider === "claude" &&
+            own &&
+            !own.connect.installed &&
+            own.connect.installable &&
+            props.onInstall
+                ? {
+                      claudeInstall: {
+                          busy: install?.kind === "install" && install.status === "running",
+                          ...(installError ? { error: installError } : {}),
+                          onStart: () => props.onInstall?.("claude"),
+                      },
+                  }
+                : {}),
+            ...(addable ? { onAddAnother: reset } : {}),
+            onApiKeySubmit: (secret, region) => {
+                refusalSet(undefined);
+                const key = secret.trim();
+                if (key === "") return;
+                if (type === "bedrock") {
                     if (!region) {
                         refusalSet("Enter the AWS region, such as us-east-1.");
                         return;
                     }
                     attemptSet("account");
-                    props.onAccountBedrockAdd?.({ region, accessKeyId, secretAccessKey });
-                }}
-                onClose={close}
-                {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
-                onSaveToChange={() => undefined}
-                onSetupTokenSubmit={(token) => {
-                    refusalSet(undefined);
-                    const value = token.trim();
-                    if (value === "") return;
-                    if (first("claude")) {
-                        attemptSet("program");
-                        props.onClaudeTokenSubmit?.(value);
-                    } else {
-                        attemptSet("account");
-                        props.onAccountTokenAdd?.(value);
-                    }
-                }}
-                onSignInCodeSubmit={() => undefined}
-                onSignInStart={signInStart}
-                onWaySelect={(next) => {
-                    reset();
-                    waySet(next);
-                }}
-                planSignIn="browser"
-                provider={provider}
-                regionEditable
-                saveTo="computer"
-                saveToSwitchable={false}
-                team=""
-                way={way}
-                ways={ways(provider)}
-            />
-        );
+                    props.onAccountBedrockAdd?.({ region, bearerToken: key });
+                    return;
+                }
+                attemptSet("account");
+                props.onAccountKeyAdd?.(type, key);
+            },
+            onAwsKeysSubmit: (input) => {
+                refusalSet(undefined);
+                const accessKeyId = input.accessKeyId.trim();
+                const secretAccessKey = input.secretAccessKey.trim();
+                if (accessKeyId === "" || secretAccessKey === "") return;
+                const region = input.region?.trim();
+                if (!region) {
+                    refusalSet("Enter the AWS region, such as us-east-1.");
+                    return;
+                }
+                attemptSet("account");
+                props.onAccountBedrockAdd?.({ region, accessKeyId, secretAccessKey });
+            },
+            onClose: close,
+            ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
+            onSaveToChange: () => undefined,
+            onSetupTokenSubmit: (token) => {
+                refusalSet(undefined);
+                const value = token.trim();
+                if (value === "") return;
+                if (first("claude")) {
+                    attemptSet("program");
+                    props.onClaudeTokenSubmit?.(value);
+                } else {
+                    attemptSet("account");
+                    props.onAccountTokenAdd?.(value);
+                }
+            },
+            onSignInCodeSubmit: () => undefined,
+            onSignInStart: signInStart,
+            onWaySelect: (next) => {
+                reset();
+                waySet(next);
+            },
+            ...(device ? {} : { planSignIn: "browser" as const }),
+            provider,
+            regionEditable: true,
+            saveTo: "computer",
+            saveToSwitchable: false,
+            team: "",
+            way,
+            ways: ways(provider),
+        };
     })();
 
+    const busy =
+        dialog?.phase === "busy" ||
+        dialog?.phase === "waiting" ||
+        dialog?.claudeInstall?.busy ||
+        assistants?.some(
+            ({ connect }) =>
+                connect.operation?.status === "running" || connect.operation?.status === "waiting",
+        );
+    const ready = rows.some((row) => row.accounts.length > 0);
+    const progress =
+        (ready && !open) || dialog?.phase === "done"
+            ? 1
+            : busy
+              ? 0.75
+              : open
+                ? 0.5
+                : assistants
+                  ? 0.25
+                  : 0.1;
+    const page = { ...props.page, steps: props.steps(progress) };
+    if (dialog && chatGptDeviceSetupShown(dialog))
+        return (
+            <ChatGptDeviceSetup
+                dialog={dialog}
+                page={{
+                    backdrop: page.backdrop,
+                    steps: page.steps,
+                    help: page.help,
+                    identity: page.identity,
+                }}
+            />
+        );
     return (
         <>
-            <SetupPage {...props.page}>
+            <SetupPage {...page}>
                 <CloudOnboardingProviderRows rows={rows} />
             </SetupPage>
             {/* Beside the page, not inside its scroll area: in there the dim would
                 paint under the page's pinned corners, and the page would clip it. */}
-            {dialog}
+            {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
+            {open === "custom" ? (
+                <LocalOnboardingCustomDialog
+                    // Everything configured, whatever its type: a gateway in
+                    // front of Claude is a Claude account, and it is what the
+                    // agent just set up.
+                    accounts={accounts}
+                    {...(props.custom?.authentication === "error" && props.custom.message
+                        ? { message: props.custom.message }
+                        : {})}
+                    onClose={close}
+                    {...(props.onCommandCopy ? { onCommandCopy: props.onCommandCopy } : {})}
+                    prompt={props.prompt}
+                />
+            ) : null}
         </>
     );
 }
@@ -443,15 +507,15 @@ function customRow(
     custom: LocalOnboardingCustom | undefined,
     onOpen: (() => void) | undefined,
 ): CloudOnboardingProviderRow {
-    const working = accounts.filter((account) => account.authentication === "valid").length;
+    const working = accounts.filter((account) => account.authentication === "valid");
     const broken =
         custom?.authentication === "error" ||
         accounts.some((account) => account.authentication === "error");
     return {
         id: "custom",
-        accounts: working,
+        accounts: working.map(({ id, name }) => ({ id, label: name })),
         ...(onOpen ? { onOpen } : {}),
-        ...(working > 0
+        ...(working.length > 0
             ? {}
             : {
                   offer:

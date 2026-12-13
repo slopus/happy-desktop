@@ -39,7 +39,6 @@ import {
     CODEX,
     scenarioOf,
     ZONE,
-    type AccountSpec,
     type Scenario,
 } from "./cloudAccountUsageFixtures";
 
@@ -238,11 +237,32 @@ const CLAUDE_TOKEN_FORM: CloudOnboardingProviderDialogProps = {
 
 /** The onboarding AI step's rows, as "Add account" lists them. */
 const CONNECT: readonly CloudOnboardingProviderRow[] = [
-    { id: "chatgpt", accounts: 9, onOpen: noop },
-    { id: "claude", accounts: 7, onOpen: noop },
-    { id: "xai", accounts: 1, onOpen: noop },
-    { id: "bedrock", accounts: 0, onOpen: noop },
-    { id: "custom", accounts: 0, onOpen: noop },
+    {
+        id: "chatgpt",
+        accounts: Array.from({ length: 9 }, (_, i) => ({
+            id: String(i),
+            label: `maya${String(i + 1)}@example.com`,
+        })),
+        onOpen: noop,
+    },
+    {
+        id: "claude",
+        accounts: Array.from({ length: 7 }, (_, i) => ({
+            id: String(i),
+            label: `maya${String(i + 1)}@example.com`,
+        })),
+        onOpen: noop,
+    },
+    {
+        id: "xai",
+        accounts: Array.from({ length: 1 }, (_, i) => ({
+            id: String(i),
+            label: `maya${String(i + 1)}@example.com`,
+        })),
+        onOpen: noop,
+    },
+    { id: "bedrock", accounts: [], onOpen: noop },
+    { id: "custom", accounts: [], onOpen: noop },
 ];
 
 function Shell(props: {

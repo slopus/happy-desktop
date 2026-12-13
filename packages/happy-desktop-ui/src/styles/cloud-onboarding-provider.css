@@ -22,8 +22,12 @@
     font-family: var(--happy-font-ui);
 }
 
-/* One height whatever the row says: nothing, one account or five. A connected
-   row keeps this same hairline; its check and count say it is connected. */
+.happy-cloud-provider-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
 .happy-cloud-provider-row {
     position: relative;
     display: flex;
@@ -31,57 +35,27 @@
     align-items: center;
     gap: 12px;
     box-sizing: border-box;
-    height: 56px;
-    padding: 0 12px 0 16px;
+    height: 52px;
+    padding: 0 16px;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+    border: 0;
     border-radius: 10px;
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
 }
 
-/*
- * Under 700px of window the step body has 280px clear of its fades: five 52px
- * rows with 4px gaps take 276. The setup page is the size container, and it
- * is the window. A row still has one height in every state.
- */
-@container (max-height: 699px) {
-    .happy-cloud-provider-rows {
-        gap: 4px;
-    }
-
-    .happy-cloud-provider-row {
-        height: 52px;
-    }
+.happy-cloud-provider-row:disabled {
+    cursor: default;
 }
 
-/* The whole row opens the dialog; "Add another" sits above that, in its own slot. */
-.happy-cloud-provider-row__open {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
+.happy-cloud-provider-row:enabled:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent);
 }
 
-/* The press target is the whole row, drawn over it; it arranges nothing. */
-.happy-cloud-provider-row__open::after {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    content: "";
-}
-
-.happy-cloud-provider-row__open:focus-visible {
-    outline: none;
-}
-
-.happy-cloud-provider-row__open:focus-visible::after {
+.happy-cloud-provider-row:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: 2px;
 }
@@ -109,41 +83,125 @@
     line-height: 20px;
 }
 
-.happy-cloud-provider-row__line {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+.happy-cloud-provider-row__line,
+.happy-cloud-provider-account__name,
+.happy-cloud-provider-account .happy-checkbox__label,
+.happy-cloud-provider-account__detail {
     overflow: hidden;
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-size: 12px;
-    line-height: 16px;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
 
-.happy-cloud-provider-row__line[data-tone="ok"] {
-    color: var(--onboarding-foreground);
+.happy-cloud-provider-row__line,
+.happy-cloud-provider-account__detail {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-cloud-provider-row__action,
+.happy-cloud-provider-account {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-cloud-provider-row__action {
     font-weight: 500;
 }
 
-.happy-cloud-provider-row__line[data-tone="ok"] .happy-icon {
-    color: var(--success);
+/* The branch starts on the provider mark's centre and ends one gap before
+   the label column. The check and the chevron share a centre at the right. */
+.happy-cloud-provider-account {
+    gap: 10px;
+    padding: 0 15px 0 30px;
+    height: 30px;
 }
 
-/* Reserved on every row, so the text column is the same width with or without accounts. */
-.happy-cloud-provider-row__slot {
-    position: relative;
-    z-index: 1;
-    display: flex;
+.happy-cloud-provider-account__branch {
     flex: none;
-    justify-content: flex-end;
-    width: 112px;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 16px;
+    height: 54%;
+    border-inline-start: 1px solid;
+    border-bottom: 1px solid;
+    border-end-start-radius: 8px;
+    color: color-mix(in srgb, currentColor 36%, transparent);
 }
 
-.happy-cloud-provider-row__chevron {
-    display: flex;
-    flex: none;
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+.happy-cloud-provider-account__name,
+.happy-cloud-provider-account .happy-checkbox {
+    min-width: 0;
+    flex: 1;
+}
+
+.happy-cloud-provider-account .happy-checkbox {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    color: inherit;
+    --button-primary-tint: var(--onboarding-action-label);
+    --radio-active: var(--onboarding-foreground);
+    --radio-inactive: color-mix(in srgb, var(--onboarding-foreground) 68%, transparent);
+    --input-background: transparent;
+}
+
+.happy-cloud-provider-account .happy-checkbox__label {
+    color: inherit;
+    font-weight: 400;
+}
+
+.happy-cloud-provider-account .happy-checkbox__control {
+    inset: auto 0 auto auto;
+}
+
+.happy-cloud-provider-account:has(.happy-checkbox) {
+    padding-inline-end: 14px;
+}
+
+.happy-cloud-provider-account__detail {
+    max-width: 40%;
+}
+
+/* Keep the last provider clear of the pinned action and its 24px fade. */
+@container (max-height: 799px) {
+    .happy-cloud-provider-rows {
+        gap: 6px;
+    }
+    .happy-cloud-provider-row {
+        height: 48px;
+    }
+    .happy-cloud-provider-group:has(.happy-cloud-provider-account) .happy-cloud-provider-row {
+        height: 42px;
+    }
+    .happy-cloud-provider-account {
+        height: 28px;
+    }
+}
+
+@container (max-height: 709px) {
+    .happy-cloud-provider-rows {
+        gap: 4px;
+    }
+    .happy-cloud-provider-row {
+        height: 44px;
+    }
+    .happy-cloud-provider-group:has(.happy-cloud-provider-account) .happy-cloud-provider-row {
+        height: 36px;
+    }
+    .happy-cloud-provider-row__text {
+        gap: 0;
+    }
+    .happy-cloud-provider-account {
+        height: 24px;
+    }
+    .happy-setup-page[data-placement="top"]:has(.happy-cloud-provider-rows)
+        .happy-setup-page__header {
+        padding-bottom: 4px;
+    }
 }
 
 /* As a list in a dialog's card: one divider between rows, the card's own ink,
@@ -164,8 +222,9 @@
 }
 
 .happy-cloud-provider-rows[data-layout="list"]
-    .happy-cloud-provider-row
-    + .happy-cloud-provider-row::before {
+    .happy-cloud-provider-group
+    + .happy-cloud-provider-group
+    .happy-cloud-provider-row::before {
     position: absolute;
     inset: -0.5px 8px auto;
     height: 1px;
@@ -178,12 +237,8 @@
 }
 
 .happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__line,
-.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__chevron {
+.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__action {
     color: var(--text-secondary);
-}
-
-.happy-cloud-provider-rows[data-layout="list"] .happy-cloud-provider-row__line[data-tone="ok"] {
-    color: var(--text);
 }
 
 /* ---- The dialog -------------------------------------------------------------- */
@@ -356,7 +411,7 @@
 }
 
 .happy-cloud-provider-success__title .happy-icon {
-    color: var(--success);
+    color: var(--text);
 }
 
 .happy-cloud-provider-success__detail {
@@ -530,4 +585,114 @@
 .happy-local-ai__prompt-copy {
     display: flex;
     justify-content: flex-end;
+}
+
+/* The account check sits on the onboarding sky. Only the example is a settings card. */
+.happy-device-setup,
+.happy-device-setup__instructions,
+.happy-device-setup__example {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-device-setup {
+    align-self: center;
+    width: 100%;
+    max-width: 480px;
+    text-align: start;
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--onboarding-foreground);
+}
+
+.happy-device-setup__instructions {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+    counter-reset: device-step;
+}
+
+.happy-device-setup__instructions li {
+    position: relative;
+    padding-inline-start: 36px;
+    counter-increment: device-step;
+}
+
+.happy-device-setup__instructions li::before {
+    content: counter(device-step);
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+    border-radius: 50%;
+    font-size: 13px;
+}
+
+.happy-device-setup__instructions strong {
+    display: block;
+    font-size: 16px;
+    line-height: 24px;
+    font-weight: 600;
+}
+
+.happy-device-setup__example {
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+    background: var(--surface);
+    color: var(--text);
+    gap: 10px;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-device-setup__path,
+.happy-device-setup__setting,
+.happy-device-setup__options {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-device-setup__path {
+    color: var(--text-secondary);
+    font-size: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-device-setup__setting {
+    justify-content: space-between;
+    font-weight: 500;
+}
+
+.happy-device-setup__setting > span {
+    max-width: 260px;
+}
+.happy-device-setup__setting .happy-switch {
+    opacity: 1;
+    pointer-events: none;
+}
+.happy-device-setup__options {
+    flex-wrap: wrap;
+    font-size: 13px;
+    justify-content: center;
+    column-gap: 16px;
+}
+.happy-device-setup__options button {
+    padding: 0;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }

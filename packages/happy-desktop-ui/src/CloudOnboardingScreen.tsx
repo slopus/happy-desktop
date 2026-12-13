@@ -5,12 +5,16 @@ import {
     cloudOnboardingComputerCopy,
     type CloudOnboardingComputerBodyProps,
 } from "./CloudOnboardingComputer";
+import {
+    CloudOnboardingProviderDialog,
+    type CloudOnboardingProviderDialogProps,
+} from "./CloudOnboardingProviderDialog";
+import { ChatGptDeviceSetup, chatGptDeviceSetupShown } from "./ChatGptDeviceSetup";
 import { CopyButton } from "./CopyButton";
 import {
     CloudOnboardingToolsBody,
     type CloudOnboardingToolsBodyProps,
 } from "./CloudOnboardingTools";
-import { InferenceDiscoveryList, type InferenceDiscoveryListProps } from "./InferenceDiscoveryList";
 import { QRCode } from "./QRCode";
 import { ScrollArea } from "./Scrollbar";
 import { Spinner } from "./Spinner";
@@ -86,15 +90,8 @@ export type CloudOnboardingView =
           /** One row per provider, plans first. */
           readonly rows: readonly CloudOnboardingProviderRow[];
           readonly error?: string;
-          /**
-           * What Happy found on this computer, to import from in place of the
-           * provider rows; absent for setting AI up by hand.
-           */
-          readonly found?: InferenceDiscoveryListProps;
-          /** This computer, as the line about the look names it: "this Mac". */
-          readonly here?: string;
-          /** Over the provider rows: why the look offers nothing to import. */
-          readonly manualNote?: string;
+          readonly importing?: boolean;
+          readonly dialog?: CloudOnboardingProviderDialogProps;
       }
     | ({
           /** GitHub in the Code box, then every other tool by the job it does. */
@@ -275,28 +272,15 @@ function page(
                 body: <ProfileSetupFields {...view} />,
             };
         case "inference":
-            if (view.found)
-                return {
-                    title: "Connect your AI",
-                    copy: `Happy checks ${view.here ?? "this computer"} for AI sign-ins and keys. Nothing is added until you import it.`,
-                    body: (
-                        <div
-                            className="happy-cloud-onboarding__found"
-                            data-happy-desktop-ui="cloud-onboarding-found"
-                        >
-                            <InferenceDiscoveryList {...view.found} />
-                            {view.error ? <Hint text={view.error} /> : null}
-                        </div>
-                    ),
-                };
             return {
                 title: "Connect your AI",
-                copy: "Use a plan you already pay for, or an API key.",
+                copy: view.importing
+                    ? "Importing your Happy Agent connections…"
+                    : view.rows.some((row) => row.accounts.some((account) => account.selection))
+                      ? "Only checked Happy Agent connections will be imported, just for you."
+                      : "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
-                        {view.manualNote ? (
-                            <p className="happy-cloud-onboarding__manual-note">{view.manualNote}</p>
-                        ) : null}
                         <CloudOnboardingProviderRows rows={view.rows} />
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
@@ -669,6 +653,7 @@ function NoticeMark(props: {
 export function cloudOnboardingStepsBar(
     steps: readonly CloudOnboardingStep[],
     currentStep: string,
+    fraction?: number,
 ): ReactNode {
     if (steps.find((step) => step.id === currentStep)?.barHidden) return undefined;
     const segments: {
@@ -702,7 +687,13 @@ export function cloudOnboardingStepsBar(
                         id: segment.id,
                         label,
                         state: "running" as const,
-                        fraction: only ? 1 : done / segment.parts.length,
+                        fraction:
+                            fraction !== undefined &&
+                            segment.parts.some((part) => part.id === currentStep && !part.done)
+                                ? (done + fraction) / segment.parts.length
+                                : only
+                                  ? 1
+                                  : done / segment.parts.length,
                     };
                 return {
                     id: segment.id,
@@ -727,38 +718,67 @@ export function cloudOnboardingStepsBar(
  */
 export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     const current = page(props.view, props.serverLabel);
+    const ai = props.view.kind === "inference" ? props.view : undefined;
+    const dialog = ai?.dialog;
+    const steps = cloudOnboardingStepsBar(
+        props.steps,
+        props.currentStep,
+        !ai
+            ? undefined
+            : dialog?.phase === "done"
+              ? 1
+              : ai.importing || dialog?.phase === "waiting" || dialog?.phase === "busy"
+                ? 0.75
+                : dialog || ai.rows.some((row) => row.accounts.length > 0)
+                  ? 0.5
+                  : 0.25,
+    );
+    if (dialog && chatGptDeviceSetupShown(dialog))
+        return (
+            <ChatGptDeviceSetup
+                dialog={dialog}
+                page={{
+                    backdrop: { appearance: props.appearance, kind: "sky" },
+                    steps,
+                    help: <OnboardingHelp onExternalOpen={props.onExternalOpen} />,
+                }}
+            />
+        );
     return (
-        <SetupPage
-            {...(props.action ? { action: props.action } : {})}
-            {...(props.alternative
-                ? { secondary: props.alternative }
-                : props.skip
-                  ? { secondary: { ...props.skip, label: "Skip for now" } }
-                  : {})}
-            {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
-            {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
-            {...(props.back ? { back: { ...props.back, label: "Back" } } : {})}
-            {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
-            backdrop={{ appearance: props.appearance, kind: "sky" }}
-            className={
-                props.view.kind === "inference" ||
-                props.view.kind === "plugins" ||
-                props.view.kind === "computer"
-                    ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
-                    : "happy-cloud-onboarding"
-            }
-            {...(current.art === undefined ? {} : { art: current.art })}
-            copy={current.copy}
-            data-testid="cloud-onboarding-screen"
-            help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-            // A gate's body varies in height and changes while it is open, so
-            // the words hold one line and the body hangs under them.
-            placement="top"
-            steps={cloudOnboardingStepsBar(props.steps, props.currentStep)}
-            title={current.title}
-            transitionKey={props.currentStep}
-        >
-            {current.body}
-        </SetupPage>
+        <>
+            <SetupPage
+                {...(props.action ? { action: props.action } : {})}
+                {...(props.alternative
+                    ? { secondary: props.alternative }
+                    : props.skip
+                      ? { secondary: { ...props.skip, label: "Skip for now" } }
+                      : {})}
+                {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
+                {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
+                {...(props.back ? { back: { ...props.back, label: "Back" } } : {})}
+                {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
+                backdrop={{ appearance: props.appearance, kind: "sky" }}
+                className={
+                    props.view.kind === "inference" ||
+                    props.view.kind === "plugins" ||
+                    props.view.kind === "computer"
+                        ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
+                        : "happy-cloud-onboarding"
+                }
+                {...(current.art === undefined ? {} : { art: current.art })}
+                copy={current.copy}
+                data-testid="cloud-onboarding-screen"
+                help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
+                // A gate's body varies in height and changes while it is open, so
+                // the words hold one line and the body hangs under them.
+                placement="top"
+                steps={steps}
+                title={current.title}
+                transitionKey={props.currentStep}
+            >
+                {current.body}
+            </SetupPage>
+            {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
+        </>
     );
 }

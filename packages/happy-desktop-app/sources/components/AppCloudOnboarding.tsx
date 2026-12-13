@@ -14,7 +14,6 @@ import {
     type HappyAgentProfileStore,
 } from "happy-desktop-state";
 import {
-    CloudOnboardingProviderDialog,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerProgress,
@@ -27,11 +26,6 @@ import {
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
-import {
-    appInferenceDiscoveryChosen,
-    appInferenceDiscoveryEmpty,
-    appInferenceDiscoveryProps,
-} from "./appThisComputer";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
@@ -131,13 +125,6 @@ function hostOs(): CloudOnboardingComputerOs {
     if (platform.startsWith("win")) return "windows";
     return "linux";
 }
-
-/** This machine in a row's words, before the server knows its name. */
-const THIS_COMPUTER: Readonly<Record<CloudOnboardingComputerOs, string>> = {
-    mac: "this Mac",
-    linux: "this machine",
-    windows: "this PC",
-};
 
 function computerOs(os: string | null): CloudOnboardingComputerRow["os"] {
     return os === "macos" ? "mac" : os === "linux" || os === "windows" ? os : "other";
@@ -262,7 +249,10 @@ export function AppCloudOnboarding(props: {
     const computer = useStepStore(computerStore);
     const thisComputerStore = computerStore?.thisComputer;
     const thisComputer = useStepStore(thisComputerStore);
-    const discoveryStore = thisComputerStore?.discovery;
+    const discoveryStore =
+        gate.kind === "inference" && !computer?.remote && (!flow.stance || flow.stance === "act")
+            ? thisComputerStore?.happyAgentImports
+            : undefined;
     const discovery = useStepStore(discoveryStore);
     const { store, profile, profileSnapshot } = props;
     const pending = flow.pending === gate.id;
@@ -374,98 +364,85 @@ export function AppCloudOnboarding(props: {
                 };
             }
             case "inference": {
-                const here = THIS_COMPUTER[hostOs()];
-                const local = computer ?? store.computer.get();
-                const found =
-                    thisComputer && discoveryStore && discovery && !local.remote
-                        ? appInferenceDiscoveryProps(thisComputer, discovery, discoveryStore, here)
+                const dialog =
+                    providers && providersStore
+                        ? appCloudProviderDialogProps(
+                              providers,
+                              providersStore,
+                              props.serverLabel ?? "this server",
+                              props.onExternalOpen,
+                              true,
+                          )
                         : undefined;
-                const empty = discovery ? appInferenceDiscoveryEmpty(discovery) : false;
-                // What was found, to import from, until the reader sets AI up
-                // by hand or there turns out to be nothing to import.
-                if (
-                    discoveryStore &&
-                    discovery &&
-                    found &&
-                    !discovery.manual &&
-                    !empty &&
-                    found.status !== "failed"
-                ) {
-                    const chosen = appInferenceDiscoveryChosen(discovery);
-                    const imported = discovery.mode === "import" && found.status === "done";
-                    return {
-                        view: {
-                            kind: "inference",
-                            rows: [],
-                            found,
-                            here,
-                            ...((gateError ?? discovery.error)
-                                ? { error: gateError ?? discovery.error }
-                                : {}),
-                        },
-                        action: imported
-                            ? proceed
-                            : {
-                                  label: chosen > 0 ? `Import ${String(chosen)}` : "Import",
-                                  busy: found.status === "importing",
-                                  disabled: found.status !== "ready" || chosen === 0,
-                                  onSelect: discoveryStore.importStart,
-                              },
-                        alternative: {
-                            label: "Set up manually",
-                            disabled: found.status === "importing",
-                            onSelect: () => discoveryStore.manualUpdate(true),
-                        },
-                    };
-                }
-                const manualNote = !found
-                    ? undefined
-                    : found.status === "failed"
-                      ? (found.error ?? `Looking on ${here} didn’t work.`)
-                      : empty
-                        ? `Nothing to import was found on ${here}.`
-                        : undefined;
-                // Back to what was found, for a reader who chose to set it up by hand.
-                const back =
-                    discoveryStore &&
-                    found &&
-                    discovery?.manual &&
-                    !empty &&
-                    found.status !== "failed"
-                        ? {
-                              label: "Import from " + here,
-                              onSelect: () => discoveryStore.manualUpdate(false),
-                          }
-                        : undefined;
+                const importing =
+                    discovery?.sending === "import" ||
+                    (discovery?.mode === "import" &&
+                        (discovery.status === "waiting" || discovery.status === "running"));
+                const rows = appCloudProviderRows(
+                    providers,
+                    providersStore,
+                    custom,
+                    customCreate,
+                    providers?.privateAllowed ? "private" : undefined,
+                    {
+                        signedIn: gate.signedIn,
+                        ...(discovery && discoveryStore && providers?.privateAllowed
+                            ? { imports: { snapshot: discovery, store: discoveryStore } }
+                            : {}),
+                        customEdit: customStore
+                            ? (providerId) => {
+                                  providersStore?.addClose();
+                                  customStore.customProviderEditOpen(providerId);
+                              }
+                            : undefined,
+                    },
+                );
+                const selected = rows
+                    .flatMap((row) => row.accounts)
+                    .filter((account) => account.selection?.checked).length;
+                const failed =
+                    discovery?.mode === "import" &&
+                    (discovery.status === "failed" ||
+                        discovery.missing.length > 0 ||
+                        discovery.items.some(
+                            (item) =>
+                                item.result.kind === "failed" || item.result.kind === "unsupported",
+                        ));
+                const error =
+                    gateError ??
+                    providers?.error?.message ??
+                    (failed
+                        ? "Some Happy Agent connections couldn’t be imported. Add them with their provider."
+                        : selected > 0
+                          ? discovery?.error
+                          : undefined);
                 return {
                     view: {
                         kind: "inference",
-                        rows: appCloudProviderRows(
-                            providers,
-                            providersStore,
-                            custom,
-                            customCreate,
-                            undefined,
-                            {
-                                signedIn: gate.signedIn,
-                                customEdit: customStore
-                                    ? (providerId) => {
-                                          providersStore?.addClose();
-                                          customStore.customProviderEditOpen(providerId);
-                                      }
-                                    : undefined,
-                            },
-                        ),
-                        ...(manualNote ? { manualNote } : {}),
-                        ...((gateError ?? providers?.error?.message)
-                            ? { error: gateError ?? providers?.error?.message }
-                            : {}),
+                        rows,
+                        ...(importing ? { importing: true } : {}),
+                        ...(dialog ? { dialog } : {}),
+                        ...(error ? { error } : {}),
                     },
-                    action: proceed,
-                    ...(back ? { alternative: back } : skip ? { skip } : {}),
-                    ...(!done && gate.requirement === "required"
-                        ? { footnote: "Connect one to continue." }
-                        : {}),
+                    action:
+                        discoveryStore && (selected || importing)
+                            ? {
+                                  label: "Import selected",
+                                  busy: importing,
+                                  disabled:
+                                      selected > 32 ||
+                                      discovery?.items.some(
+                                          (item) => item.result.kind === "checking",
+                                      ) === true,
+                                  onSelect: discoveryStore.importStart,
+                              }
+                            : proceed,
+                    ...(skip && !importing ? { skip } : {}),
+                    ...(selected > 32
+                        ? { footnote: "Select up to 32 connections at a time." }
+                        : !done && !selected && !importing && gate.requirement === "required"
+                          ? { footnote: "Connect one to continue." }
+                          : {}),
                 };
             }
             case "plugins":
@@ -706,16 +683,6 @@ export function AppCloudOnboarding(props: {
                       store,
                       open,
                   })
-                : null}
-            {providersStore && providers
-                ? ((dialog) => (dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null))(
-                      appCloudProviderDialogProps(
-                          providers,
-                          providersStore,
-                          props.serverLabel ?? "this server",
-                          props.onExternalOpen,
-                      ),
-                  )
                 : null}
             {customStore && custom ? (
                 <AppCustomProviderDialog snapshot={custom} store={customStore} />

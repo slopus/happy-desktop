@@ -390,6 +390,8 @@ export function happyAgentInferenceDiscoveryImportable(
 
 export function happyAgentInferenceDiscoveryCreate(deps: {
     readonly request: HappyCloudRequest;
+    /** Uses a dedicated route. Never fall back to searching the machine. */
+    readonly happyAgentOnly?: boolean;
     /** The connection's realtime hints, while a surface shows the run. */
     readonly sync?: HappyAgentSync;
 }): HappyAgentInferenceDiscoveryOwner {
@@ -398,7 +400,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         mode: null,
         items: [],
         picks: new Map(),
-        scopes: { team: true, personal: true },
+        scopes: { team: !deps.happyAgentOnly, personal: true },
         missing: [],
         manual: false,
         sending: null,
@@ -446,8 +448,13 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         snapshot = { ...snapshot, ...change };
         for (const listener of listeners) listener();
     };
+    const unavailable = (error: unknown): boolean =>
+        isMissing(error) ||
+        (!!deps.happyAgentOnly &&
+            error instanceof HappyCloudRequestRefusal &&
+            (error.status === 403 || error.status === 405));
     const path = (id: string): string =>
-        `v0/computers/${encodeURIComponent(id)}/inference-discovery`;
+        `v0/computers/${encodeURIComponent(id)}/inference-discovery${deps.happyAgentOnly ? "/happy-agent" : ""}`;
 
     /** Whether the run may still change by itself, so it is read again soon. */
     const moving = (): boolean =>
@@ -469,17 +476,34 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const answerApply = (answer: unknown): void => {
         const read = discoveryRead(answer);
         const { error: _previous, ...rest } = snapshot;
-        const items = itemsReconcile(snapshot.items, read.items);
+        const scopes = deps.happyAgentOnly
+            ? { team: false, personal: read.scopes.personal }
+            : read.scopes;
+        const items = itemsReconcile(
+            snapshot.items,
+            deps.happyAgentOnly
+                ? read.items.filter(
+                      (item) =>
+                          scopes.personal &&
+                          item.origin === "happy_agent" &&
+                          !item.signsOut &&
+                          ((item.kind === "api_key" &&
+                              ["anthropic", "openai", "grok", "bedrock"].includes(item.provider)) ||
+                              (item.kind === "oauth_token" && item.provider === "claude-code")) &&
+                          item.result.kind !== "available",
+                  )
+                : read.items,
+        );
         // An import's items are only what was chosen: the search's choices stand.
         let picks = snapshot.picks;
         if (read.mode === "search") {
             const next = new Map<string, HappyAgentInferenceDiscoveryPick>();
             for (const item of items) {
                 const kept = picks.get(item.id);
-                const fresh = pickFresh(item, read.scopes);
+                const fresh = pickFresh(item, scopes);
                 next.set(
                     item.id,
-                    kept && touched.has(item.id) && read.scopes[kept.scope]
+                    kept && touched.has(item.id) && scopes[kept.scope]
                         ? kept
                         : kept && touched.has(item.id)
                           ? { ...kept, scope: fresh.scope }
@@ -497,7 +521,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                     ? snapshot.items
                     : items,
             picks,
-            scopes: read.scopes,
+            scopes,
             missing: read.missing,
             ...(read.error ? { error: read.error } : {}),
         };
@@ -506,7 +530,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
 
     const read = (): void => {
         const id = computerId;
-        if (disposed || id === undefined) return;
+        if (
+            disposed ||
+            id === undefined ||
+            (deps.happyAgentOnly && snapshot.status === "unavailable")
+        )
+            return;
         reading?.abort();
         const controller = new AbortController();
         reading = controller;
@@ -519,7 +548,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
             (error: unknown) => {
                 if (disposed || controller.signal.aborted || mine !== generation) return;
-                if (isMissing(error)) set({ status: "unavailable" });
+                if (unavailable(error)) set({ ...empty(), status: "unavailable" });
                 else set({ error: happyAgentUserError(error).message });
                 pollSchedule();
             },
@@ -545,7 +574,8 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 if (disposed || id !== computerId) return;
                 snapshot = { ...snapshot, sending: null };
                 // One already going is read instead.
-                if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
+                if (unavailable(error)) set({ ...empty(), status: "unavailable" });
+                else if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
                 else set({ error: happyAgentUserError(error).message });
                 pollSchedule();
             },
@@ -590,26 +620,34 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         itemSelectedUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
             const item = snapshot.items.find((entry) => entry.id === itemId);
-            if (!pick || !item || pick.selected === value) return;
+            if (!pick || !item || pick.selected === value || snapshot.sending === "import") return;
             if (!happyAgentInferenceDiscoveryImportable(item)) return;
             touched.add(itemId);
             set({ picks: new Map(snapshot.picks).set(itemId, { ...pick, selected: value }) });
         },
         itemScopeUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
-            if (!pick || pick.scope === value || !snapshot.scopes[value]) return;
+            if (deps.happyAgentOnly || !pick || pick.scope === value || !snapshot.scopes[value])
+                return;
             touched.add(itemId);
             set({ picks: new Map(snapshot.picks).set(itemId, { ...pick, scope: value }) });
         },
         importStart() {
-            if (snapshot.mode !== "search" || snapshot.status !== "done") return;
+            if (snapshot.mode !== "search" || snapshot.status !== "done" || snapshot.sending)
+                return;
+            if (
+                deps.happyAgentOnly &&
+                (!snapshot.scopes.personal ||
+                    snapshot.items.some((item) => item.result.kind === "checking"))
+            )
+                return;
             const chosen = snapshot.items.flatMap((item) => {
                 const pick = snapshot.picks.get(item.id);
                 return pick?.selected && happyAgentInferenceDiscoveryImportable(item)
                     ? [[item.id, pick.scope] as const]
                     : [];
             });
-            if (chosen.length === 0) return;
+            if (chosen.length === 0 || (deps.happyAgentOnly && chosen.length > 32)) return;
             post("import", importBody(chosen.slice(0, 32)));
         },
         manualUpdate(value) {

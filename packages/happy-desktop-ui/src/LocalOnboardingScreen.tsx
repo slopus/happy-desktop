@@ -431,7 +431,7 @@ export function localOnboardingInstallCommand(
  * reaches their models, writes the provider and reloads Happy.
  */
 const AGENT_PROMPT =
-    "Help me connect my AI to Happy on this computer. First read Happy's guide, ~/.happy/docs/configuration.md: Providers, Amazon Bedrock, OpenAI-compatible endpoints and Applying configuration changes. Then ask me how I reach my models (an API key, Amazon Bedrock, a company gateway, a proxy or a custom base URL), and look at what this computer already uses, like ~/.claude/settings.json and ~/.codex/config.toml. Add the matching provider to Happy's happy.toml, keeping keys out of the file where the guide allows, check the file is valid and reload Happy as the guide says. Tell me when it's done.";
+    "Help me connect my AI to Happy on this computer. First read Happy's guide, ~/.happy/docs/configuration.md: Providers, Amazon Bedrock, OpenAI-compatible endpoints and Applying configuration changes. Then ask me how I reach my models (an API key, Amazon Bedrock, a company gateway, a proxy or a custom base URL), and wait for my answer. Do not look for existing keys or sign-ins. Guide me through adding the endpoint to Happy's happy.toml and entering secrets privately, then reload Happy and check the configuration. Tell me when it's done.";
 
 interface MachineSetupProjection {
     readonly copy?: string;
@@ -537,13 +537,10 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 return "local-agent-setup";
         }
     })();
-    const frame = {
-        backdrop: { appearance: props.appearance, kind: "sky" },
-        transitionKey,
-        help: <OnboardingHelp onExternalOpen={props.onExternalOpen} />,
-        ...(identity ? { identity } : {}),
-        steps: props.showSteps ? (
+    const steps = (subscriptionProgress: number) =>
+        props.showSteps ? (
             <OnboardingSteps
+                subscriptionProgress={subscriptionProgress}
                 scope="desktop"
                 stage={localOnboardingStage(view)}
                 {...(props.selectableStages ? { selectable: props.selectableStages } : {})}
@@ -555,7 +552,13 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     view.kind === "data-newer"
                 }
             />
-        ) : undefined,
+        ) : undefined;
+    const frame = {
+        backdrop: { appearance: props.appearance, kind: "sky" },
+        transitionKey,
+        help: <OnboardingHelp onExternalOpen={props.onExternalOpen} />,
+        ...(identity ? { identity } : {}),
+        steps: steps(0.25),
     } as const;
     const machineSetup = machineSetupProject(view);
     if (machineSetup)
@@ -578,6 +581,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 view.assistants.some((assistant) => assistant.authentication === "valid"));
         return (
             <LocalOnboardingAi
+                steps={steps}
                 page={{
                     ...frame,
                     action: {

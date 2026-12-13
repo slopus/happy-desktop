@@ -760,6 +760,7 @@ export {
     CloudOnboardingProviderRows,
     cloudOnboardingProviderName,
     type CloudOnboardingProvider,
+    type CloudOnboardingProviderAccount,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 export {

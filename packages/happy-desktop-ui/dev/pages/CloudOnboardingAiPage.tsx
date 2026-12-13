@@ -1,8 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import {
-    CloudOnboardingProviderDialog,
-    type CloudOnboardingProviderDialogProps,
-} from "../../src/CloudOnboardingProviderDialog";
+import { type CloudOnboardingProviderDialogProps } from "../../src/CloudOnboardingProviderDialog";
 import type { CloudOnboardingProviderRow } from "../../src/CloudOnboardingProviderRows";
 import { CloudOnboardingScreen } from "../../src/CloudOnboardingScreen";
 import { ConnectionShell, type ConnectionShellItem } from "../../src/ConnectionShell";
@@ -78,7 +75,10 @@ const TWO_AND_ONE: Accounts = { chatgpt: 2, claude: 1 };
 function rows(accounts: Accounts): readonly CloudOnboardingProviderRow[] {
     return (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => ({
         id,
-        accounts: accounts[id] ?? 0,
+        accounts: [
+            { id: "personal", label: "maya@example.com", detail: "Personal" },
+            { id: "work", label: "maya@studio.example", detail: "Team" },
+        ].slice(0, accounts[id] ?? 0),
         onOpen: noop,
     }));
 }
@@ -121,6 +121,21 @@ const SHOTS: readonly {
     readonly member?: boolean;
 }[] = [
     { id: "o05-ai", label: "Nothing connected", accounts: NONE, light: true },
+    {
+        id: "o05b-ai-check-first",
+        label: "ChatGPT · Check first",
+        accounts: NONE,
+        light: true,
+        dialog: { ...CHATGPT_PLAN, phase: "idle", signIn: undefined, saveTo: "private" },
+    },
+    {
+        id: "o05c-ai-check-again",
+        label: "ChatGPT · Another account",
+        accounts: ONE,
+        light: true,
+        dialog: { ...CHATGPT_PLAN, phase: "idle", signIn: undefined, saveTo: "computer" },
+        member: true,
+    },
     {
         id: "o06-ai-chatgpt",
         label: "ChatGPT, plan, waiting on the code",
@@ -200,12 +215,27 @@ const SHOTS: readonly {
         id: "x03-ai-claude-token",
         label: "Claude, setup token",
         accounts: NONE,
+        member: true,
         dialog: {
             provider: "claude",
-            ways: ["plan", "token", "key"],
+            ways: ["token", "key"],
             way: "token",
-            saveTo: "team",
+            saveTo: "computer",
             phase: "idle",
+        },
+    },
+    {
+        id: "x03b-ai-claude-install",
+        label: "Claude Code · Install or paste a setup token",
+        accounts: NONE,
+        member: true,
+        dialog: {
+            provider: "claude",
+            ways: ["token", "key"],
+            way: "token",
+            saveTo: "computer",
+            phase: "idle",
+            claudeInstall: { busy: false, onStart: noop },
         },
     },
     {
@@ -279,18 +309,23 @@ function Screen(props: {
                         exit={{ onSelect: noop }}
                         serverLabel="Acme"
                         steps={STEPS}
-                        view={{ kind: "inference", rows: rows(props.accounts) }}
+                        view={{
+                            kind: "inference",
+                            rows: rows(props.accounts),
+                            ...(props.dialog
+                                ? {
+                                      dialog: {
+                                          ...HANDLERS,
+                                          ...props.dialog,
+                                          regionEditable: !props.member,
+                                          saveToSwitchable: !props.member,
+                                          team: "Acme",
+                                      },
+                                  }
+                                : {}),
+                        }}
                         {...(connected ? {} : { skip: { onSelect: noop } })}
                     />
-                    {props.dialog ? (
-                        <CloudOnboardingProviderDialog
-                            {...HANDLERS}
-                            {...props.dialog}
-                            regionEditable={!props.member}
-                            saveToSwitchable={!props.member}
-                            team="Acme"
-                        />
-                    ) : null}
                 </SetupCover>
             </ConnectionSurface>
         </ConnectionShell>

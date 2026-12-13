@@ -63,8 +63,10 @@ export interface HappyAgentThisComputerSnapshot {
  * AI. Onboarding and Settings share it, one per connection.
  */
 export interface HappyAgentThisComputerStore {
-    /** The server's look at this computer for AI sign-ins and keys, and what to import. */
+    /** A deliberate search from Settings. */
     readonly discovery: HappyAgentInferenceDiscoveryStore;
+    /** Onboarding may only look at Happy Agent connections, privately. */
+    readonly happyAgentImports: HappyAgentInferenceDiscoveryStore;
     get(): HappyAgentThisComputerSnapshot;
     subscribe(listener: () => void): () => void;
     /** Sets this computer up, or again after the server removed it. */
@@ -88,6 +90,11 @@ export function happyAgentThisComputerCreate(deps: {
         request: deps.request,
         ...(deps.sync ? { sync: deps.sync } : {}),
     });
+    const happyAgentImports = happyAgentInferenceDiscoveryCreate({
+        request: deps.request,
+        ...(deps.sync ? { sync: deps.sync } : {}),
+        happyAgentOnly: true,
+    });
     const listeners = new Set<() => void>();
     let disposed = false;
     let hostUnsubscribe: (() => void) | undefined;
@@ -108,6 +115,7 @@ export function happyAgentThisComputerCreate(deps: {
     const publish = (): void => {
         const next = derive();
         discovery.computerUpdate(computerIdOf(next.state));
+        happyAgentImports.computerUpdate(computerIdOf(next.state));
         if (
             next.state === snapshot.state &&
             next.user === snapshot.user &&
@@ -121,6 +129,7 @@ export function happyAgentThisComputerCreate(deps: {
 
     return {
         discovery,
+        happyAgentImports,
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);
@@ -163,6 +172,7 @@ export function happyAgentThisComputerCreate(deps: {
             hostUnsubscribe = undefined;
             listeners.clear();
             discovery[Symbol.dispose]();
+            happyAgentImports[Symbol.dispose]();
         },
     };
 }

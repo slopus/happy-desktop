@@ -424,9 +424,16 @@ export function happyAgentOnboardingStoreCreate(
         ) {
             queueMicrotask(() => gateContinue(gate.id));
         }
-        // The AI step opens on what this computer has: the look starts as it does.
-        if (gate?.kind === "inference" && walk.top !== "other")
-            options.thisComputer?.()?.discovery.searchEnsure();
+        // The provider list is usable immediately. Only Happy Agent may be
+        // checked automatically, and only on the computer this person chose.
+        if (
+            gate?.kind === "inference" &&
+            walk.top !== "other" &&
+            !computer.get().remote &&
+            flow?.screen === "walking" &&
+            (!flow.stance || flow.stance === "act")
+        )
+            computer.thisComputer?.happyAgentImports.searchEnsure();
     };
     // These steps can change without a sync event, even after an unchanged answer.
     function poll() {
