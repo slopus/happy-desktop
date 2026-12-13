@@ -117,6 +117,12 @@ function providerOpen(
     if (way === "plan" && (provider !== "chatgpt" || !onboarding)) store.signInStart();
 }
 
+/** A sign-in found in a provider's own CLI is named for that CLI; a Happy Agent one keeps its name. */
+const IMPORT_ORIGIN_NAMES: Readonly<Record<string, string>> = {
+    codex: "Codex CLI",
+    claude_code: "Claude Code CLI",
+};
+
 /**
  * Each provider with the accounts the reader may see, the
  * reader's own and the team's. Bedrock's keys can only be the team's, so it
@@ -201,9 +207,7 @@ export function appCloudProviderRows(
                 if (!pick?.selected) continue;
                 accounts.push({
                     id: `import/${item.id}`,
-                    label: [item.label, item.last4 && `•••• ${item.last4}`]
-                        .filter(Boolean)
-                        .join(" · "),
+                    label: IMPORT_ORIGIN_NAMES[item.origin ?? ""] ?? item.label,
                     detail: "Imports from this computer",
                     removal: {
                         kind: "suggestion",

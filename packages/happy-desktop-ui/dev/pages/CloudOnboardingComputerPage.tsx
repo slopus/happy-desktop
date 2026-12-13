@@ -542,10 +542,7 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
                     (row.id !== "claude" && row.id !== "chatgpt")
                 )
                     return row;
-                const label =
-                    row.id === "claude"
-                        ? "Happy Agent work · •••• 7C2A"
-                        : "Happy Agent personal · •••• 6B4D";
+                const label = row.id === "claude" ? "Happy Agent work" : "Happy Agent personal";
                 return {
                     ...row,
                     accounts: imported
