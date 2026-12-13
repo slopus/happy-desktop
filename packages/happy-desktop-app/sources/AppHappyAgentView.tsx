@@ -278,11 +278,9 @@ import {
     happyAgentArtifactChatContext,
     happyAgentSearchStoreNone,
     happyAgentSurfaceCatalogStoreNoop,
-    happyAgentSurfaceSupportStoreNone,
     calendarTimeZones,
     happyAgentSurfaceChatSupported,
     happyAgentSurfaceShown,
-    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
     happyAgentArtifactNames,
     happyAgentArtifactSourceLabel,
     commandPaletteStoreNoop,
@@ -314,8 +312,6 @@ import {
     type HappyAgentSurface,
     type HappyAgentSurfaceCatalogSnapshot,
     type HappyAgentSurfaceCatalogStore,
-    type HappyAgentSurfaceCreateKind,
-    type HappyAgentSurfaceSupportSnapshot,
     type HappyAgentSurfaceId,
     type HappyAgentVaultItemId,
     type HappyAgentSearchStore,
@@ -476,7 +472,6 @@ import {
     type GenUiHandbookHost,
     type GenUiPluginHost,
     type GenUiSecretHost,
-    type IconName,
     type MenuItem,
     type FileTreeCheckout,
     type FileTreeNode,
@@ -3571,27 +3566,6 @@ function happyAgentTaskCreateSupported(happyAgent: AppHappyAgentEntry): boolean 
     return happyAgentVersionAtLeast(happyAgent.version, HAPPY_AGENT_TASK_CREATE_VERSION);
 }
 
-/**
- * What the sidebar heading's + offers to make, in the order it lists them:
- * chats and vaults, while they are offered at all. Documents, todo lists and
- * calendars are artifacts, made on the Artifacts page; the machine's monitor
- * is in Settings.
- */
-const SURFACE_CREATE_OFFERS: readonly {
-    readonly kind: HappyAgentSurfaceCreateKind;
-    readonly icon: IconName;
-    readonly label: string;
-}[] = HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED
-    ? [{ kind: "vault", icon: "vault", label: "New vault" }]
-    : [];
-
-/** The + menu: a chat or a vault only from a Happy Agent that serves them. */
-function surfaceCreateMenu(support: HappyAgentSurfaceSupportSnapshot): MenuItem[] {
-    return SURFACE_CREATE_OFFERS.filter(
-        (offer) => offer.kind !== "vault" || support.vaults === "supported",
-    ).map((offer) => ({ kind: "item", id: offer.kind, icon: offer.icon, label: offer.label }));
-}
-
 /** The tones a person's caret can wear in a shared document. */
 const PERSON_TONES = ["violet", "ember", "mint", "ocean", "rose", "amber"] as const;
 
@@ -4598,13 +4572,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   props.onHandbookOpen?.(itemId),
               )
             : undefined;
-    const surfaceSupportStore =
-        active?.session?.surfaces?.support() ?? happyAgentSurfaceSupportStoreNone;
-    const surfaceSupport = useSyncExternalStore(
-        surfaceSupportStore.subscribe,
-        surfaceSupportStore.get,
-        surfaceSupportStore.get,
-    );
     /** Open a Surface's target just as a link to it would. */
     const surfaceTargetOpen = (surface: HappyAgentSurface): void => {
         const target = surface.target;
@@ -4917,29 +4884,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onSettingsOpen={props.onSettingsOpen}
         />
     );
-    const surfaceCreateSelect = (id: string): void => {
-        if (id === "messaging-channel") return messagingStore.channelCreateOpen();
-        if (id === "messaging-dm") return messagingStore.dmCreateOpen();
-        if (id === "messaging-browse") return messagingStore.browseOpen();
-        const offer = SURFACE_CREATE_OFFERS.find((entry) => entry.kind === id);
-        if (offer !== undefined) surfaceCatalogStore.createOpen(offer.kind);
-    };
-    const createMenu: MenuItem[] =
-        surfaceCatalog.availability === "available" ? [...surfaceCreateMenu(surfaceSupport)] : [];
-    if (messaging.status === "ready") {
-        if (createMenu.length > 0) createMenu.push({ kind: "separator" });
-        if (messaging.channelCreate)
-            createMenu.push({
-                kind: "item",
-                id: "messaging-channel",
-                icon: "hash",
-                label: "New channel",
-            });
-        createMenu.push(
-            { kind: "item", id: "messaging-dm", icon: "users", label: "New direct message" },
-            { kind: "item", id: "messaging-browse", icon: "search", label: "Browse channels" },
-        );
-    }
     // A tab's "Reveal in sidebar": its chat is selected, so its row is the one
     // marked active, the sidebar opens if it was put away, whatever is folded
     // over the row opens, and the row is scrolled to even when it was already
@@ -4995,18 +4939,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           if (sidebarTaskCreateHappyAgent.status !== "connected")
                               props.onSettingsOpen();
                           else props.onTaskCreateOpen?.(sidebarTaskCreateHappyAgent.id);
-                      },
-                  }
-                : {})}
-            // A Surface is made from a quiet row closing the top section, not
-            // from the window's navigation band, where there is one to make.
-            {...(createMenu.length > 0 && active?.status === "connected"
-                ? {
-                      createRow: {
-                          afterSectionId: happyAgentSurfacesSectionId(active.id),
-                          items: createMenu,
-                          label: "New…",
-                          onSelect: surfaceCreateSelect,
                       },
                   }
                 : {})}
