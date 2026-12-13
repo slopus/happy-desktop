@@ -477,10 +477,9 @@ export interface CloudIntroScreenProps {
 /**
  * The two ways to sign in to Happy Cloud, side by side under its introduction
  * and weighing the same: this computer first, then the phone's code, in two
- * columns as wide as each other with a hairline between them, each one pill
- * and one line of what it leads to. Neither is
- * focused when the page opens, so a key still held from the page before
- * chooses nothing, and Tab reaches them in reading order.
+ * columns as wide as each other, each one pill and one line of what it leads
+ * to. Neither is focused when the page opens, so a key still held from the
+ * page before chooses nothing, and Tab reaches them in reading order.
  */
 function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void }) {
     const id = useId();
@@ -509,7 +508,6 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
                     You can set up your phone later.
                 </p>
             </div>
-            <span aria-hidden="true" className="happy-cloud-connect__choice-rule" />
             <div className="happy-cloud-connect__choice-way">
                 <Button
                     aria-describedby={`${id}-phone`}
@@ -525,7 +523,7 @@ function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void })
                     Show QR code
                 </Button>
                 <p className="happy-cloud-connect__choice-note" id={`${id}-phone`}>
-                    Scan with Happy or your phone’s camera.
+                    Scan with your phone.
                 </p>
             </div>
         </div>

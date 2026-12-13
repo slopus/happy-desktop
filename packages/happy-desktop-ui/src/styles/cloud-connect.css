@@ -397,15 +397,17 @@
 
 /*
  * The two ways to sign in under the introduction, weighing the same: two
- * columns 256 wide, a hairline between them 24 from each, and in each one
- * pill over one line of what it leads to. The pills wear the same glass as
- * the ways to sign in, neither over the other.
+ * columns 256 wide and 16 apart, and in each one pill over one line of what
+ * it leads to. The pills wear the same glass as the ways to sign in, neither
+ * over the other. The pair is a decision of its own, not the deck's next
+ * line, so it stands 24 further under the deck's dots than an action would.
  */
 .happy-cloud-connect__choice {
     display: flex;
     flex: none;
-    align-items: stretch;
-    gap: 24px;
+    align-items: flex-start;
+    gap: 16px;
+    padding-top: 24px;
 }
 
 .happy-cloud-connect__choice-way {
@@ -445,19 +447,6 @@
     font-size: 13px;
     line-height: 16px;
     text-align: center;
-}
-
-/*
- * The hairline is centred on the pills, not on the columns: it runs as far
- * over them as the notes hang under them, 12 of gap and 16 of note. The 28 it
- * rises is out of flow, into the room the screen already keeps over its
- * actions, so the pills stay where every action stands.
- */
-.happy-cloud-connect__choice-rule {
-    flex: none;
-    width: 1px;
-    margin-top: -28px;
-    background: color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
 }
 
 /* Last used: a small capsule over the pill's top edge, toward its end; it takes no room. */
