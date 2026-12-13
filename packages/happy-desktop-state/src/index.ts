@@ -35,6 +35,7 @@ export * from "./happyCloudFlow/happyCloudFlow.js";
 export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";
 export * from "./happyLinks/happyLinkInboxStore.js";
+export * from "./spaces/spaceLink.js";
 export * from "./servers/serverAccess.js";
 export * from "./servers/serverSource.js";
 export * from "./servers/serverSourceHost.js";

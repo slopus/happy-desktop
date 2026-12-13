@@ -1309,7 +1309,7 @@ function happyAgentConnectGroupProject(
             // reader's own message does: folding it away would leave the answer
             // standing over nothing.
             (entry.kind === "agentActivity" && entry.activity.kind === "agentMessage") ||
-            // Presented media and published artifacts are a result the reader
+            // Presented media, Spaces and artifacts are results the reader
             // can open, even when execution traces are folded. A file edit is a
             // step like any other and folds with the run it belongs to.
             (entry.kind === "agentActivity" &&
@@ -1317,6 +1317,7 @@ function happyAgentConnectGroupProject(
                 (entry.activity.tool.presentation?.type === "media" ||
                     entry.activity.tool.presentation?.type === "gen_ui" ||
                     entry.activity.tool.presentation?.type === "artifact" ||
+                    entry.activity.tool.presentation?.type === "space" ||
                     entry.activity.tool.presentation?.type === "preview" ||
                     entry.activity.tool.presentation?.type === "page")) ||
             (entry.kind === "notice" && !noticeInformational(entry)),
@@ -1379,12 +1380,13 @@ function happyAgentConnectGroupProject(
             entries[statusIndex] = { ...status, agentTrace: { ...turnTrace, quiet: true } };
         return entries;
     }
-    /* Folded, an artifact a call showed stays as the turn's result: its card
+    /* Folded, a Space or artifact stays as the turn's result: its card
        alone, while the call that made it is one of the steps folded away. */
     const result = (entry: ConversationEntry): ConversationEntry =>
         entry.kind === "agentActivity" &&
         entry.activity.kind === "tool" &&
-        entry.activity.tool.presentation?.type === "artifact"
+        (entry.activity.tool.presentation?.type === "artifact" ||
+            entry.activity.tool.presentation?.type === "space")
             ? { ...entry, shownAlone: true }
             : entry;
     const lead = entries[collapsedLeadIndex];
@@ -1628,6 +1630,8 @@ function presentationProject(
     agents: HappyAgentConversationInput["agentIdentities"],
 ): ConversationActivityPresentation | undefined {
     switch (presentation.kind) {
+        case "space":
+            return { type: "space", space: presentation.space };
         case "preview":
             return {
                 type: "preview",

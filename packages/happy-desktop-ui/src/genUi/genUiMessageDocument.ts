@@ -1,4 +1,4 @@
-import { parseHappyUrl } from "happy-desktop-state";
+import { happyAgentSpaceLinkParse, parseHappyUrl } from "happy-desktop-state";
 import {
     genUiRenderParseText,
     type GenUiRenderDocument,
@@ -15,9 +15,12 @@ export function genUiMessageLinkSafe(value: string): boolean {
     if (/[\s\u0000-\u001f\u007f\\]/u.test(value)) return false;
     // Settings pages, the app's own list included, open only where the host has them.
     if (value.startsWith("happy://settings/")) return true;
-    if (/^happy:\/\//u.test(value)) {
+    if (value.startsWith("happy://")) {
         const link = parseHappyUrl(value);
-        return link !== undefined && link.instanceId === undefined;
+        return (
+            (link !== undefined && link.instanceId === undefined) ||
+            happyAgentSpaceLinkParse(value) !== undefined
+        );
     }
     if (!/^https:\/\//iu.test(value)) return false;
     try {

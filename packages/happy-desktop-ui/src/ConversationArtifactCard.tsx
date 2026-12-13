@@ -36,6 +36,8 @@ export interface ConversationArtifactCardProps {
      * peeks, and a right click offers where else it can open.
      */
     readonly peekLink?: PeekLink;
+    /** The action of a compact card, kept visible beside even a long title. */
+    readonly openLabel?: string;
     readonly openAriaLabel?: string;
     readonly "data-testid"?: string;
 }
@@ -64,7 +66,9 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
     const text = (
         <span className="happy-artifact-card__text">
             <span className="happy-artifact-card__headline">
-                <span className="happy-artifact-card__title">{props.title}</span>
+                <span className="happy-artifact-card__title" title={props.title}>
+                    {props.title}
+                </span>
                 {props.version === undefined ? null : (
                     <span
                         className="happy-artifact-card__version"
@@ -123,11 +127,20 @@ export function ConversationArtifactCard(props: ConversationArtifactCardProps) {
                 {props.glyph}
             </span>
             {text}
+            {onOpen && props.openLabel ? (
+                <span
+                    className="happy-artifact-card__action"
+                    data-happy-desktop-ui="artifact-card-action"
+                >
+                    {props.openLabel}
+                </span>
+            ) : null}
         </span>
     );
     const shared = {
         className: "happy-artifact-card",
         "data-happy-desktop-ui": "artifact-card",
+        "data-action": props.openLabel && onOpen ? "" : undefined,
         "data-preview": preview ? "" : undefined,
         "data-gone": props.gone ? "" : undefined,
         "data-testid": props["data-testid"],

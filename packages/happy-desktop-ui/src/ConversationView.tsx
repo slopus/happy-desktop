@@ -1208,6 +1208,7 @@ export function ConversationView(props: ConversationViewProps) {
                             conversationReferencesSignature(steering.transcript, props.references),
                             inlinePageGeneration,
                             inlinePages?.artifacts,
+                            inlinePages?.spaceOpen !== undefined,
                         ]}
                         estimateRowSize={(index, width) =>
                             conversationRowHeight(...rowGeometry(index, width))

@@ -15,11 +15,13 @@ import {
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkFormat,
     happyAgentHandbookLinkParse,
+    happyAgentSpaceLinkParse,
     happyExternalLinkFormat,
     happyShareLinkFormat,
     replaceHappyLinks,
     type HappyAgentArtifactType,
     type HappyAgentFileLink,
+    type HappyAgentSpaceLink,
     type HappyLink,
     type HappyLinkMatch,
     type HappyReference,
@@ -127,11 +129,36 @@ export interface MessageReferences {
     open(reference: HappyReference): void;
     /** Handbook pages; absent, a link to one reads as written. */
     readonly handbook?: MessageHandbookPages;
+    /** Opens a Space on this server. Without a destination its label stays plain text. */
+    spaceOpen?(spaceId: string, preview: boolean): void;
     /**
      * What an artifact a message links to shows as its preview card, once it
      * has been read and while the reader may open it. Absent, no card is drawn.
      */
     artifactPreview?(reference: HappyReference): MessageArtifactPreview | undefined;
+}
+
+/** A Space link has no live title lookup. Keep the writer's words, including in plain messages. */
+function spaceLink(href: string | undefined, written: string) {
+    if (href === undefined) return undefined;
+    const target = happyAgentSpaceLinkParse(href);
+    if (!target) return undefined;
+    return {
+        href,
+        target,
+        label: labelPlain(written) || (target.preview ? "Preview Space" : "Open Space"),
+    };
+}
+
+/** Bare addresses in prose. Check the whole URL so an invalid query never becomes a live link. */
+export function messageSpaceLinkMatches(text: string) {
+    const matches: { index: number; text: string }[] = [];
+    if (!text.includes("happy://spaces/")) return matches;
+    for (const match of text.matchAll(/(?<=^|[\s(<["'“‘])happy:\/\/spaces\/[^\s<>()[\]"'`”’]+/gu)) {
+        const href = match[0].replace(/[!.,:;]+$/u, "");
+        if (happyAgentSpaceLinkParse(href)) matches.push({ index: match.index, text: href });
+    }
+    return matches;
 }
 
 /** What a handbook link reads as until the handbook has been read. */
@@ -381,6 +408,8 @@ export function messageLinkWords(
     references: MessageReferences | undefined,
 ): string | undefined {
     if (href === undefined) return undefined;
+    const space = spaceLink(href, "");
+    if (space) return space.label;
     const handbookItemId = happyAgentHandbookLinkParse(href);
     if (handbookItemId !== undefined) return handbookWords(handbookItemId, references) ?? href;
     const shared = happyShareLinkParse(href) !== undefined;
@@ -505,12 +534,15 @@ export function messageReferencesResolve(
         happyShareLinksRelabel(text, (url, written) => shareLinkLabel(url, written, references)),
         (match) => {
             const link = match.link;
-            if (link === undefined)
+            if (link === undefined) {
+                const space = match.image ? undefined : spaceLink(linkHref(match), match.label);
+                if (space) return `[${labelEscape(space.label)}](${space.href})`;
                 return (
                     unlistedSettingsLink(match) ??
                     handbookLink(match, references) ??
                     linkFallback(linkHref(match), match.label, references)
                 );
+            }
             // Share links still open their server; their label was set above.
             if (!linkHere(link, references)) {
                 const href = linkHref(match);
@@ -571,12 +603,17 @@ export function messageReferencesPlainText(
         .join("");
 }
 
+/** A link in the body, including Spaces which the published client does not parse yet. */
+export type MessageLinkReference =
+    | HappyReference
+    | ({ readonly kind: "space" } & HappyAgentSpaceLink);
+
 /** One run of a plain body: its own words, or a reference read as a link. */
 export type MessagePlainTextSegment =
     | { readonly type: "text"; readonly text: string }
     | {
           readonly type: "reference";
-          readonly reference: HappyReference;
+          readonly reference: MessageLinkReference;
           readonly href: string;
           readonly label: string;
       }
@@ -615,6 +652,18 @@ export function messagePlainTextSegments(
         words: string | undefined,
         written: string,
     ) => {
+        const space = spaceLink(href, written);
+        if (space) {
+            if (references?.spaceOpen)
+                segments.push({
+                    type: "reference",
+                    href: space.href,
+                    label: space.label,
+                    reference: { kind: "space", ...space.target },
+                });
+            else wordsAdd(space.label);
+            return;
+        }
         const reference =
             link?.type === "reference" &&
             linkHere(link, references) &&
@@ -635,6 +684,15 @@ export function messagePlainTextSegments(
         if (web === undefined) wordsAdd(label);
         else segments.push({ type: "link", href: web, label });
     };
+    const proseAdd = (words: string) => {
+        let cursor = 0;
+        for (const match of messageSpaceLinkMatches(words)) {
+            wordsAdd(words.slice(cursor, match.index));
+            linkAdd(undefined, match.text, undefined, match.text);
+            cursor = match.index + match.text.length;
+        }
+        wordsAdd(words.slice(cursor));
+    };
     const textAdd = (words: string) => {
         let cursor = 0;
         for (const found of words.matchAll(SHARE_LINK_IN_PLAIN_TEXT)) {
@@ -643,12 +701,12 @@ export function messagePlainTextSegments(
             const url = bracketed ?? found[0].replace(SHARE_URL_TRAILING, "");
             const link = shareLinkParse(url);
             if (link === undefined) continue;
-            wordsAdd(words.slice(cursor, found.index));
+            proseAdd(words.slice(cursor, found.index));
             if (bracketed === undefined) linkAdd(link, url, undefined, url);
             else linkAdd(link, url, linkWords(link, written ?? "", references), written ?? "");
             cursor = found.index + (bracketed === undefined ? url.length : found[0].length);
         }
-        wordsAdd(words.slice(cursor));
+        proseAdd(words.slice(cursor));
     };
     for (const segment of parseHappyLinks(text)) {
         if (segment.type === "text") {

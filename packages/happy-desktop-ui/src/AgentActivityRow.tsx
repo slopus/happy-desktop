@@ -360,7 +360,10 @@ function toolVerbFocused(verb: string): string {
  */
 type ToolGlyph =
     | { set: "house"; name: IconName }
-    | { set: "ionicons"; name: "document-outline" | "film-outline" | "terminal-outline" }
+    | {
+          set: "ionicons";
+          name: "document-outline" | "film-outline" | "terminal-outline" | "layers-outline";
+      }
     | { set: "octicons"; name: "alert" | "code" };
 
 function toolGlyph(
@@ -377,6 +380,7 @@ function toolGlyph(
     if (presentation?.type === "exploration") return { set: "house", name: "search" };
     if (presentation?.type === "fileDiff") return { set: "ionicons", name: "document-outline" };
     if (presentation?.type === "artifact") return { set: "house", name: "package" };
+    if (presentation?.type === "space") return { set: "ionicons", name: "layers-outline" };
     if (presentation?.type === "gen_ui") return { set: "house", name: "image" };
     if (presentation?.type === "page") return { set: "house", name: "globe" };
     if (presentation?.type === "preview") return { set: "house", name: "globe" };
@@ -576,6 +580,18 @@ const ARTIFACT_FILE_VERBS: Readonly<Record<string, readonly [string, string]>> =
     update_artifact: ["Updated", "Updating"],
 };
 
+const SPACE_VERBS: Readonly<Record<string, readonly [string, string]>> = {
+    create_space: ["Created", "Creating"],
+    save_space_draft: ["Saved a draft of", "Saving a draft of"],
+    publish_space: ["Published", "Publishing"],
+    share_space: ["Shared", "Sharing"],
+    discard_space_draft: ["Discarded the draft of", "Discarding the draft of"],
+    fork_space: ["Forked", "Forking"],
+    read_space: ["Read", "Reading"],
+    join_space: ["Joined", "Joining"],
+    leave_space: ["Left", "Leaving"],
+};
+
 /** File tools whose result arrives as a diff; until it does, their own path says what they touch. */
 const FILE_WRITE_VERBS: Readonly<Record<string, readonly [string, string]>> = {
     edit: ["Edited", "Editing"],
@@ -644,6 +660,14 @@ function toolAction(
     if (presentation === undefined && lower === "create_artifact") {
         const title = argumentString(tool.arguments, "title");
         return said("Created", "Creating", title ?? "an artifact");
+    }
+    const spaceVerb = SPACE_VERBS[lower];
+    if (spaceVerb) {
+        const title =
+            presentation?.type === "space" && "title" in presentation.space
+                ? presentation.space.title.trim()
+                : argumentString(tool.arguments, "title");
+        return said(spaceVerb[0], spaceVerb[1], title || "a Space");
     }
     // An edit or a command still being written, before its diff or output
     // arrives, says what it is about from what its arguments hold so far.

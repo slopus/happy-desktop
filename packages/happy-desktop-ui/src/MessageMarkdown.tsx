@@ -9,7 +9,7 @@ import {
     type MouseEvent,
     type ReactNode,
 } from "react";
-import { happyShareLinkParse, isHappyUrl, type HappyReference } from "happy-desktop-state";
+import { happyAgentSpaceLinkParse, happyShareLinkParse, isHappyUrl } from "happy-desktop-state";
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { Processor } from "unified";
 import { FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
@@ -36,6 +36,7 @@ import {
     messageReferencesResolve,
     messageSettingsPageFromHref,
     type MessageReferences,
+    type MessageLinkReference,
 } from "./messageReferences";
 import {
     markdownTableCodeKeepsLine,
@@ -172,23 +173,27 @@ export const MessageReferenceLink = ({
     children?: ReactNode;
     href: string;
     references: MessageReferences;
-    reference: HappyReference;
+    reference: MessageLinkReference;
 }) => {
-    const view = references.view(reference);
+    const view = reference.kind === "space" ? undefined : references.view(reference);
+    const open = () =>
+        reference.kind === "space"
+            ? references.spaceOpen?.(reference.spaceId, reference.preview)
+            : references.open(reference);
     // An artifact or an agent's chat this reader can open peeks, where the
     // surface peeks; anything else opens as it always did.
     const peek = usePeekLink(
-        view.type === "link" && (reference.kind === "artifact" || reference.kind === "agent")
+        view?.type === "link" && (reference.kind === "artifact" || reference.kind === "agent")
             ? { kind: "reference", reference }
             : undefined,
     );
-    if (view.type === "person")
+    if (view?.type === "person")
         return (
-            <MessageMention href={href} onOpen={() => references.open(reference)} person={view}>
+            <MessageMention href={href} onOpen={open} person={view}>
                 {children}
             </MessageMention>
         );
-    const busy = view.type === "link" && view.busy;
+    const busy = view?.type === "link" && view.busy;
     const link = (
         <a
             className="happy-message__md-link happy-message__md-reference"
@@ -204,11 +209,11 @@ export const MessageReferenceLink = ({
             onClick={(event) => {
                 event.preventDefault();
                 if (peek) peek.onClick(event);
-                else references.open(reference);
+                else open();
             }}
             onAuxClick={(event) => {
                 event.preventDefault();
-                if (event.button === 1) references.open(reference);
+                if (event.button === 1) open();
             }}
             onContextMenu={peek?.onContextMenu}
             onDragStart={(event) => event.preventDefault()}
@@ -374,6 +379,17 @@ const MarkdownLink = ({
     )
         return (
             <MessageReferenceLink href={href!} reference={reference} references={references}>
+                {children}
+            </MessageReferenceLink>
+        );
+    const space = href === undefined ? undefined : happyAgentSpaceLinkParse(href);
+    if (space && references?.spaceOpen && href)
+        return (
+            <MessageReferenceLink
+                href={href}
+                reference={{ kind: "space", ...space }}
+                references={references}
+            >
                 {children}
             </MessageReferenceLink>
         );
