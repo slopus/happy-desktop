@@ -233,3 +233,19 @@
     --text: var(--onboarding-foreground);
     --text-secondary: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
 }
+
+/* The note takes the copy link's 28px line and the countdown its place under
+   it, so the countdown stays exactly where it was when the code was scanned. */
+.happy-mobile-link-codes
+    .happy-mobile-direct-pairing__verify[data-phone-alone]
+    > .happy-mobile-direct-pairing__progress {
+    gap: 4px;
+    margin-top: 0;
+}
+
+.happy-mobile-link-codes
+    .happy-mobile-direct-pairing__verify[data-phone-alone]
+    .happy-mobile-direct-pairing__progress
+    > :first-child {
+    min-height: 28px;
+}
