@@ -279,11 +279,7 @@ function page(
                 title: "Connect your AI",
                 copy: view.importing
                     ? "Importing your Happy Agent connections…"
-                    : view.rows.some((row) =>
-                            row.accounts.some((account) => account.removal?.kind === "suggestion"),
-                        )
-                      ? "Continue to import the Happy Agent accounts shown here, just for you."
-                      : "Use a plan you already pay for, or an API key.",
+                    : "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
                         <CloudOnboardingProviderRows rows={view.rows} onConfirm={onConfirm} />

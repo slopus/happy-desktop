@@ -149,7 +149,7 @@ export function appCloudProviderRows(
         const accounts: CloudOnboardingProviderAccount[] = [];
         for (const connection of connections) {
             const label = happyAgentCloudConnectionName(connection);
-            const detail = connection.scope === "private" ? "Personal" : "Team";
+            const detail = connection.scope === "private" ? "Private" : "Team";
             if (!connection.credentials) {
                 if (
                     connection.enabled &&
@@ -199,12 +199,12 @@ export function appCloudProviderRows(
                 if (item.result.kind !== "works" || !vendors.includes(item.provider)) continue;
                 const pick = imports.snapshot.picks.get(item.id);
                 if (!pick?.selected) continue;
-                const kind = item.kind === "oauth_token" ? "Setup token" : "API key";
                 accounts.push({
                     id: `import/${item.id}`,
-                    label: [item.label, kind, item.last4 && `•••• ${item.last4}`]
+                    label: [item.label, item.last4 && `•••• ${item.last4}`]
                         .filter(Boolean)
                         .join(" · "),
+                    detail: "Imports from this computer",
                     removal: {
                         kind: "suggestion",
                         disabled: imports.snapshot.sending !== null,

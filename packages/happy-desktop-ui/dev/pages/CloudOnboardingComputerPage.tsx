@@ -544,8 +544,8 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
                     return row;
                 const label =
                     row.id === "claude"
-                        ? "Happy Agent work · Setup token · •••• 7C2A"
-                        : "Happy Agent personal · API key · •••• 6B4D";
+                        ? "Happy Agent work · •••• 7C2A"
+                        : "Happy Agent personal · •••• 6B4D";
                 return {
                     ...row,
                     accounts: imported
@@ -553,7 +553,7 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
                               {
                                   id: row.id,
                                   label,
-                                  detail: "Personal",
+                                  detail: "Private",
                                   removal: { kind: "personal" as const, onRemove: noop },
                               },
                           ]
@@ -561,6 +561,7 @@ function journeyAi(status: "empty" | "ready" | "some" | "importing" | "done") {
                               {
                                   id: row.id,
                                   label,
+                                  detail: "Imports from this computer",
                                   removal: {
                                       kind: "suggestion" as const,
                                       disabled: importing,

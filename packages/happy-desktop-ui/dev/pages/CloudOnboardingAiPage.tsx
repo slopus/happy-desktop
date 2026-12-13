@@ -76,7 +76,7 @@ function rows(accounts: Accounts): readonly CloudOnboardingProviderRow[] {
     return (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => ({
         id,
         accounts: [
-            { id: "personal", label: "maya@example.com", detail: "Personal" },
+            { id: "personal", label: "maya@example.com", detail: "Private" },
             { id: "work", label: "maya@studio.example", detail: "Team" },
         ].slice(0, accounts[id] ?? 0),
         onOpen: noop,
