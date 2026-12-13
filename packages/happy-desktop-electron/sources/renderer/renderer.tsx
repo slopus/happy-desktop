@@ -595,6 +595,8 @@ function HappyAgentBoundary(props: {
     appearance: AppearanceStore;
     commandPalette: CommandPaletteStore;
     daemon?: AppHappyAgentDaemonStore;
+    /** Set on a server's surface other than the one `daemon` runs. */
+    daemonElsewhere?: boolean;
     /** The local agent's update card; supplied with `daemon`, to the local surface only. */
     agentUpdate?: AppHappyAgentUpdateStore;
     /** What is new in the local agent's offered version; supplied with `daemon`. */
@@ -656,6 +658,7 @@ function HappyAgentBoundary(props: {
                 commandPalette: props.commandPalette,
                 connectionOnboarding: props.connectionOnboarding,
                 ...(props.daemon ? { daemon: props.daemon } : {}),
+                ...(props.daemonElsewhere ? { daemonElsewhere: true } : {}),
                 ...(props.agentUpdate ? { agentUpdate: props.agentUpdate } : {}),
                 ...(props.agentReleaseNotes ? { agentReleaseNotes: props.agentReleaseNotes } : {}),
                 ...(props.agentOutage ? { agentOutage: props.agentOutage } : {}),
@@ -1407,6 +1410,15 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         browserContent={props.browserContent}
                                         commandPalette={ui.commandPalette}
                                         connectionOnboarding
+                                        // This computer's agent is offered for update from
+                                        // every server; its progress card stays local.
+                                        {...(props.daemon
+                                            ? {
+                                                  agentReleaseNotes: props.agentReleaseNotes,
+                                                  daemon: props.daemon,
+                                                  daemonElsewhere: true,
+                                              }
+                                            : {})}
                                         {...(props.cloudWaitlist
                                             ? { sidebarAnnouncement: props.cloudWaitlist }
                                             : {})}
@@ -1447,6 +1459,14 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             runtime?.update,
                                             hostedUpdate,
                                         )}
+                                        // The app's own update restarts the window
+                                        // whichever server is on screen, so every
+                                        // server's footer offers it.
+                                        update={
+                                            runtime
+                                                ? workspaceUpdate(runtime.update, hostedUpdate)
+                                                : undefined
+                                        }
                                         windowState={surfaceWindowState}
                                     />
                                 </HappyAgentConnectionBoundary>

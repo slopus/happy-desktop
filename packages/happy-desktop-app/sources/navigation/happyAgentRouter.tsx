@@ -156,6 +156,11 @@ export interface HappyAgentRouterContext {
     /** The console mark and its switch; absent from production builds. */
     readonly consoleWatch?: ConsoleWatchStore;
     readonly daemon?: AppHappyAgentDaemonStore;
+    /**
+     * Set on a server other than the one `daemon` runs: Settings then lists that
+     * agent as this computer's, beside the server's own version.
+     */
+    readonly daemonElsewhere?: boolean;
     /** The local Happy Agent update card, beside `daemon` and only with it. */
     readonly agentUpdate?: AppHappyAgentUpdateStore;
     readonly agentReleaseNotes?: AppHappyAgentReleaseNotesStore;
@@ -1330,6 +1335,7 @@ function HappyAgentSettingsRoute() {
             {...(context.cloudWebSession ? { cloudWebSession: context.cloudWebSession } : {})}
             {...(context.appVersions ? { appVersions: context.appVersions } : {})}
             {...(context.daemon ? { daemon: context.daemon } : {})}
+            {...(context.daemonElsewhere ? { daemonElsewhere: true } : {})}
             {...(context.debug ? { debug: context.debug } : {})}
             {...(context.consoleWatch ? { consoleWatch: context.consoleWatch } : {})}
             {...(context.profiler ? { profiler: context.profiler } : {})}

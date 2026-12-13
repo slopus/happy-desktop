@@ -56,6 +56,8 @@ export interface HappyAgentVersionsSettingsProps {
     /** The server the next group belongs to, as the person knows it. */
     serverLabel: string;
     agent?: HappyAgentVersionsAgent;
+    /** The agent runs on this computer, not on the open server; it gets its own heading. */
+    agentElsewhere?: boolean;
     onAgentCheck?: () => void;
     onAgentUpgrade?: () => void;
     /** Installs that exact version when it is not here yet, then runs the agent on it. */
@@ -99,7 +101,37 @@ const channelSegments = [
 export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProps) {
     const onPreviewUpdatesChange = props.onPreviewUpdatesChange;
     const appShown = props.renderer !== undefined || props.native !== undefined;
-    const serverShown = props.agent !== undefined || props.cluster !== undefined;
+    // The agent on this computer is the open server's own only when that
+    // server is this computer; otherwise it has a heading of its own.
+    const serverAgent = props.agent !== undefined && props.agentElsewhere !== true;
+    const computerAgent = props.agent !== undefined && props.agentElsewhere === true;
+    const serverShown = serverAgent || props.cluster !== undefined;
+    const agent = props.agent;
+    const agentRow = agent ? (
+        <VersionRow
+            line={agentLine(props)}
+            name="Happy Agent"
+            picker={
+                agent.managed && props.onAgentVersionSelect ? (
+                    <Select
+                        aria-label="Happy Agent version"
+                        disabled={agent.operation !== "idle" || agent.versions.length === 0}
+                        id="happy-agent-settings-agent-version"
+                        onValueChange={props.onAgentVersionSelect}
+                        options={agentVersionOptions(agent.versions, agent.availableVersion)}
+                        placeholder={
+                            agent.installedVersion ? `v${agent.installedVersion}` : "Not installed"
+                        }
+                        size="small"
+                        value={agent.installedVersion}
+                        width={280}
+                    />
+                ) : undefined
+            }
+            scope="This computer"
+            version={agent.managed ? agent.installedVersion : (agent.runningVersion ?? "External")}
+        />
+    ) : null;
     return (
         <HappyAgentSettingsSection title="Versions">
             {onPreviewUpdatesChange ? (
@@ -146,43 +178,8 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     This server · {props.serverLabel}
                 </Box>
             ) : null}
-            {props.agent ? (
-                <VersionRow
-                    line={agentLine(props)}
-                    name="Happy Agent"
-                    picker={
-                        props.agent.managed && props.onAgentVersionSelect ? (
-                            <Select
-                                aria-label="Happy Agent version"
-                                disabled={
-                                    props.agent.operation !== "idle" ||
-                                    props.agent.versions.length === 0
-                                }
-                                id="happy-agent-settings-agent-version"
-                                onValueChange={props.onAgentVersionSelect}
-                                options={agentVersionOptions(
-                                    props.agent.versions,
-                                    props.agent.availableVersion,
-                                )}
-                                placeholder={
-                                    props.agent.installedVersion
-                                        ? `v${props.agent.installedVersion}`
-                                        : "Not installed"
-                                }
-                                size="small"
-                                value={props.agent.installedVersion}
-                                width={280}
-                            />
-                        ) : undefined
-                    }
-                    scope="This computer"
-                    version={
-                        props.agent.managed
-                            ? props.agent.installedVersion
-                            : (props.agent.runningVersion ?? "External")
-                    }
-                />
-            ) : props.cluster ? (
+            {serverAgent ? agentRow : null}
+            {props.cluster ? (
                 <VersionRow
                     line={{
                         tone: "current",
@@ -193,6 +190,10 @@ export function HappyAgentVersionsSettings(props: HappyAgentVersionsSettingsProp
                     version={props.cluster.version}
                 />
             ) : null}
+            {computerAgent ? (
+                <Box className="happy-agent-versions__group-label">This computer</Box>
+            ) : null}
+            {computerAgent ? agentRow : null}
         </HappyAgentSettingsSection>
     );
 }

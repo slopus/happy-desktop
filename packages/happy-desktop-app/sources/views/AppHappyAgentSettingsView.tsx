@@ -622,6 +622,8 @@ export interface AppHappyAgentSettingsViewProps {
     appVersions?: AppHappyAgentAppVersions;
     /** Managed Happy Agent controls, present only in the native desktop shell. */
     daemon?: AppHappyAgentDaemonStore;
+    /** Set when the open server is not the Happy Agent `daemon` runs. */
+    daemonElsewhere?: boolean;
     /**
      * Whether this window offers the features that are not finished yet. Absent
      * in a host that remembers no such choice, which withholds them.
@@ -2253,7 +2255,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                       : {}),
                                   serverLabel: happyCloud
                                       ? (host?.label ?? "Happy Cloud")
-                                      : "This computer",
+                                      : props.daemonElsewhere
+                                        ? (host?.label ?? "Happy Agent")
+                                        : "This computer",
                                   ...(props.daemon
                                       ? {
                                             previewUpdatesEnabled: settings.previewUpdatesEnabled,
@@ -2262,20 +2266,25 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                         }
                                       : {}),
                                   // A Happy Cloud server runs and updates its own
-                                  // cluster; the agent on this computer is not it.
+                                  // cluster; the agent on this computer is not it,
+                                  // and is listed under its own heading.
                                   ...(happyCloud
                                       ? {
                                             cluster: host?.version ? { version: host.version } : {},
                                         }
-                                      : props.daemon
-                                        ? {
-                                              agent: daemonView,
-                                              onAgentCheck: daemonStore.daemonCheck,
-                                              onAgentRestart: daemonStore.daemonRestart,
-                                              onAgentUpgrade: daemonStore.daemonUpgrade,
-                                              onAgentVersionSelect: daemonStore.daemonVersionSelect,
-                                          }
-                                        : {}),
+                                      : {}),
+                                  ...(props.daemon
+                                      ? {
+                                            agent: daemonView,
+                                            ...(happyCloud || props.daemonElsewhere
+                                                ? { agentElsewhere: true }
+                                                : {}),
+                                            onAgentCheck: daemonStore.daemonCheck,
+                                            onAgentRestart: daemonStore.daemonRestart,
+                                            onAgentUpgrade: daemonStore.daemonUpgrade,
+                                            onAgentVersionSelect: daemonStore.daemonVersionSelect,
+                                        }
+                                      : {}),
                               },
                           }
                         : {})}
