@@ -154,6 +154,11 @@
     height: 30px;
 }
 
+/* Leave the sidebar's 5px between the provider card and the first elbow. */
+.happy-cloud-provider-row + .happy-cloud-provider-account {
+    margin-top: 5px;
+}
+
 .happy-cloud-provider-account__branch {
     flex: none;
     align-self: flex-start;
@@ -691,7 +696,8 @@
     justify-content: center;
     column-gap: 16px;
 }
-.happy-device-setup__options button {
+.happy-device-setup__options button,
+.happy-device-setup__link {
     padding: 0;
     background: none;
     border: none;

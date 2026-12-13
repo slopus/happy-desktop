@@ -40,22 +40,16 @@ export function ChatGptDeviceSetup(props: {
     readonly page: Pick<SetupPageProps, "backdrop" | "steps" | "help" | "identity">;
 }) {
     const { dialog, page } = props;
-    const [visited, setVisited] = useState(false);
     const open = (url: string) => {
         if (dialog.onExternalOpen) dialog.onExternalOpen(url);
         else window.open(url, "_blank", "noopener,noreferrer");
     };
-    const settings = () => {
-        setVisited(true);
-        open(SECURITY_URL);
-    };
+    const settings = () => open(SECURITY_URL);
     const active = dialog.phase === "waiting" || dialog.phase === "busy";
     const signIn = dialog.phase === "waiting" ? dialog.signIn : undefined;
     const code = signIn?.userCode;
     const [copyFailed, setCopyFailed] = useState(false);
     const [opened, setOpened] = useState(false);
-    const showSettings = !visited && !dialog.error;
-    const team = dialog.saveTo === "team";
     const start = {
         label: dialog.error ? "Get a new code" : "It’s on, get my code",
         onSelect: () => {
@@ -142,21 +136,23 @@ export function ChatGptDeviceSetup(props: {
     return (
         <SetupPage
             {...frame}
-            action={showSettings ? openSettings : start}
+            action={start}
             copy="If device codes are off, you may have to sign in twice."
-            secondary={
-                showSettings
-                    ? { label: "It’s already on for this account", onSelect: start.onSelect }
-                    : openSettings
-            }
             title="Check one ChatGPT setting"
             transitionKey="device-check"
         >
             <div className="happy-device-setup" data-happy-desktop-ui="chatgpt-device-setup">
                 <ol className="happy-device-setup__instructions">
                     <li>
-                        <strong>Check your ChatGPT account</strong>Switch to the one you want to add
-                        to Happy.
+                        <strong>Check your ChatGPT account</strong>
+                        <button
+                            type="button"
+                            className="happy-device-setup__link"
+                            onClick={settings}
+                        >
+                            Open ChatGPT settings
+                        </button>{" "}
+                        and switch to the one you want to add to Happy.
                     </li>
                     <li>
                         <strong>Scroll down to App security</strong>Turn on device code sign-in,
@@ -176,26 +172,6 @@ export function ChatGptDeviceSetup(props: {
                         Happy checks the result automatically. There’s nothing to install.
                     </p>
                 </details>
-                <div className="happy-device-setup__options">
-                    <span>
-                        {team
-                            ? `Everyone in ${dialog.team} can use this account.`
-                            : "Only you can use this account."}
-                    </span>
-                    {dialog.saveToSwitchable ? (
-                        <button
-                            type="button"
-                            onClick={() => dialog.onSaveToChange(team ? "private" : "team")}
-                        >
-                            {team ? "Keep private" : "Share with team"}
-                        </button>
-                    ) : null}
-                    {dialog.ways.includes("key") ? (
-                        <button type="button" onClick={() => dialog.onWaySelect("key")}>
-                            Use an API key
-                        </button>
-                    ) : null}
-                </div>
             </div>
         </SetupPage>
     );
