@@ -1,6 +1,10 @@
 import { agentArchived, agentArchivedAt } from "./agentArchived.js";
 import { happyAgentGenUiActionResultRead } from "../happyAgent/happyAgentGenUiActionResult.js";
 import {
+    happyAgentGenUiFormAnswerMessageRead,
+    happyAgentGenUiFormRead,
+} from "../happyAgent/happyAgentGenUiForm.js";
+import {
     happyAgentGenUiSecretRequestInstructionsOf,
     happyAgentGenUiSecretRequestTermsOf,
 } from "../happyAgent/happyAgentGenUiActions.js";
@@ -1900,6 +1904,9 @@ function messageElementsProject(
         const genUiAction = happyAgentGenUiActionResultRead(
             (message.metadata as Readonly<Record<string, unknown>>).genUiAction,
         );
+        const genUiForm = happyAgentGenUiFormAnswerMessageRead(
+            (message.metadata as Readonly<Record<string, unknown>>).genUiForm,
+        );
         return [
             {
                 ...base,
@@ -1920,6 +1927,7 @@ function messageElementsProject(
                       }),
                 ...(senderAgent === undefined ? {} : { senderAgent }),
                 ...(genUiAction === undefined ? {} : { genUiAction }),
+                ...(genUiForm === undefined ? {} : { genUiForm }),
                 delivery:
                     message.status === "pending" && message.delivery === "steer"
                         ? "pending_steering"
@@ -2098,6 +2106,8 @@ function messageElementsProject(
                         callId: block.id,
                         name: block.name,
                         arguments: block.arguments,
+                        // The client package does not publish forms yet; the server sends one beside the presentation.
+                        form: (block as { readonly form?: unknown }).form,
                     },
                 );
             elements.push({
@@ -2283,6 +2293,7 @@ function projectToolPresentation(
         readonly callId: string;
         readonly name: string;
         readonly arguments: unknown;
+        readonly form?: unknown;
     },
 ): ToolPresentation | undefined {
     switch (presentation.type) {
@@ -2357,10 +2368,19 @@ function projectToolPresentation(
                 terms === undefined
                     ? undefined
                     : happyAgentGenUiSecretRequestInstructionsOf(call.arguments);
+            const form = happyAgentGenUiFormRead(call.form);
             return {
                 kind: "gen_ui",
                 document: presentation.document,
                 ...(images.length === 0 ? {} : { images }),
+                ...(form === undefined
+                    ? {}
+                    : {
+                          form: {
+                              ...form,
+                              toolCall: { agentId: call.agentId, callId: call.callId },
+                          },
+                      }),
                 ...(terms === undefined
                     ? {}
                     : {

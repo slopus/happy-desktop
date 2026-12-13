@@ -1,0 +1,185 @@
+{
+    "genuiRender": 1,
+    "compiler": "1.0.0",
+    "fallback": "Help pick the welcome screen: a picture, a launch date, what to add, and whether to show a tour.",
+    "root": "card",
+    "viewers": {},
+    "elements": {
+        "card.title": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Plan the welcome screen"
+                    }
+                ],
+                "role": "title"
+            }
+        },
+        "card.subtitle": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Pick a picture and tell me what else it needs"
+                    }
+                ],
+                "role": "subtitle"
+            }
+        },
+        "card.heading": {
+            "type": "box",
+            "props": {
+                "gap": "tight",
+                "grow": true
+            },
+            "children": ["card.title", "card.subtitle"]
+        },
+        "card.header": {
+            "type": "box",
+            "props": {
+                "role": "header",
+                "direction": "row",
+                "gap": "inline",
+                "align": "start",
+                "justify": "between"
+            },
+            "children": ["card.heading"]
+        },
+        "select": {
+            "type": "input",
+            "props": {
+                "name": "picture",
+                "label": "Which picture?",
+                "kind": "select",
+                "layout": "cards",
+                "multiple": false,
+                "submitOnPick": false,
+                "options": [
+                    {
+                        "value": "nook",
+                        "label": "Reading nook",
+                        "description": "Warm, quiet",
+                        "image": {
+                            "file": "assets/form-option-a.jpg",
+                            "width": 1248,
+                            "height": 832,
+                            "thumbhash": "6+cFFYQKg6qZV5ZzmVmWeAmGhVBo",
+                            "alt": "A reading nook by an arched window"
+                        }
+                    },
+                    {
+                        "value": "desk",
+                        "label": "Desk corner",
+                        "description": "Bright, busy",
+                        "image": {
+                            "file": "assets/form-option-b.jpg",
+                            "width": 1248,
+                            "height": 832,
+                            "thumbhash": "L/gFFYa/pnlnmZlniJeIeI9393eH",
+                            "alt": "A desk corner with a plant and a mug"
+                        }
+                    }
+                ],
+                "other": {
+                    "label": "Other",
+                    "placeholder": "Describe another picture"
+                }
+            }
+        },
+        "textfield": {
+            "type": "input",
+            "props": {
+                "name": "launch",
+                "label": "Launch date",
+                "kind": "date",
+                "required": true
+            }
+        },
+        "select-2": {
+            "type": "input",
+            "props": {
+                "name": "extras",
+                "label": "Add to the screen",
+                "kind": "select",
+                "layout": "chips",
+                "multiple": true,
+                "submitOnPick": false,
+                "options": [
+                    {
+                        "value": "tips",
+                        "label": "Tips"
+                    },
+                    {
+                        "value": "news",
+                        "label": "What's new"
+                    },
+                    {
+                        "value": "shortcuts",
+                        "label": "Shortcuts"
+                    },
+                    {
+                        "value": "recent",
+                        "label": "Recent chats"
+                    }
+                ],
+                "default": ["tips"]
+            }
+        },
+        "textfield-2": {
+            "type": "input",
+            "props": {
+                "name": "contact",
+                "label": "Who signs off",
+                "kind": "email",
+                "placeholder": "name@company.com",
+                "help": "They get the final screen for review."
+            }
+        },
+        "toggle": {
+            "type": "input",
+            "props": {
+                "name": "tour",
+                "label": "Show a first-run tour",
+                "description": "Four short steps over the real app",
+                "kind": "toggle"
+            }
+        },
+        "button": {
+            "type": "button",
+            "props": {
+                "label": "Send",
+                "variant": "primary",
+                "action": {
+                    "type": "submit"
+                }
+            }
+        },
+        "card.actions": {
+            "type": "box",
+            "props": {
+                "role": "actions",
+                "direction": "row",
+                "gap": "inline",
+                "wrap": true
+            },
+            "children": ["button"]
+        },
+        "card": {
+            "type": "box",
+            "props": {
+                "role": "card",
+                "gap": "blocks"
+            },
+            "children": [
+                "card.header",
+                "select",
+                "textfield",
+                "select-2",
+                "textfield-2",
+                "toggle",
+                "card.actions"
+            ]
+        }
+    }
+}

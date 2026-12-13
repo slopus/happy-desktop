@@ -1231,3 +1231,342 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     width: 100%;
     min-width: 0;
 }
+
+/* ---- Forms ---------------------------------------------------------------------- */
+
+/* An input: its label line, its control, and its help. A mark (an error, or the
+   form's status) takes the label line's trailing end, never a line of its own,
+   so a form keeps one height open, sent, answered and closed. */
+.gen-ui-field {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 6px;
+}
+
+.gen-ui-field__head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    min-width: 0;
+    gap: 12px;
+}
+
+.gen-ui-field__label {
+    min-width: 0;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    overflow-wrap: break-word;
+}
+
+.gen-ui-field__required {
+    margin-inline-start: 2px;
+    color: var(--box-error-text);
+}
+
+.gen-ui-field__mark {
+    flex: 0 1 auto;
+    overflow: hidden;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gen-ui-field__mark[data-tone="danger"] {
+    color: var(--text-destructive);
+}
+
+.gen-ui-field__help {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.gen-ui-field[data-invalid] .happy-text-field__control,
+.gen-ui-field[data-invalid] .happy-select__control {
+    border-color: var(--box-error-border);
+}
+
+/* A toggle: the box beside its label and second line, the mark at the end. */
+.gen-ui-toggle {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+    gap: 10px;
+}
+
+.gen-ui-toggle > .happy-checkbox {
+    flex: none;
+    margin-top: 1px;
+}
+
+.gen-ui-toggle__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    cursor: pointer;
+}
+
+.gen-ui-toggle__text > .gen-ui-field__label {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.gen-ui-toggle__description {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.gen-ui-toggle > .gen-ui-field__mark {
+    line-height: 20px;
+}
+
+/* A picked state is the answer: a closed form keeps it at full strength. */
+.gen-ui-toggle .happy-checkbox[data-disabled][data-checked] {
+    opacity: 1;
+}
+
+/* A list of options: a mark, an optional picture or glyph, and its words. */
+.gen-ui-options {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.gen-ui-option,
+.gen-ui-other__mark {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.gen-ui-option {
+    margin-inline: -8px;
+    padding: 8px;
+    border-radius: var(--happy-hover-radius);
+}
+
+.gen-ui-option:hover:not(:disabled) {
+    background: var(--happy-hover-fill);
+}
+
+.gen-ui-option:disabled,
+.gen-ui-other__mark:disabled,
+.gen-ui-card-option:disabled {
+    cursor: default;
+    opacity: 0.48;
+}
+
+.gen-ui-option__icon {
+    flex: none;
+    color: var(--text-secondary);
+}
+
+.gen-ui-option__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.gen-ui-option__label {
+    font-weight: 500;
+    overflow-wrap: break-word;
+}
+
+.gen-ui-option__description {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: break-word;
+}
+
+.gen-ui-option-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--text-secondary);
+    border-radius: 50%;
+    color: var(--surface);
+}
+
+.gen-ui-option-mark[data-shape="check"] {
+    border-radius: 4px;
+}
+
+.gen-ui-option-mark[data-on] {
+    border-color: var(--text);
+    background: var(--text);
+}
+
+/* A picked radio is a ring with a dot: the face shows through between them. */
+.gen-ui-option-mark[data-shape="radio"][data-on] {
+    box-shadow: inset 0 0 0 3px var(--surface);
+}
+
+.gen-ui-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* A picked chip keeps the box it had: no mark appears, only its fill. */
+.gen-ui-chips > .gen-ui-button[data-picked].happy-button:disabled {
+    opacity: 1;
+}
+
+.gen-ui-cards {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- Two-dimensional grid of equal picture tiles whose rows share one column width. */
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(
+            max(
+                140px,
+                calc((100% - (var(--gen-ui-card-columns) - 1) * 12px) / var(--gen-ui-card-columns))
+            ),
+            1fr
+        )
+    );
+    gap: 16px 12px;
+    --gen-ui-card-columns: 3;
+}
+
+.gen-ui-cards:is([data-count="1"], [data-count="2"]) {
+    --gen-ui-card-columns: 2;
+}
+
+.gen-ui-card-option {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.gen-ui-card-option__picture {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    border-radius: 8px;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+}
+
+.gen-ui-card-option__picture > .gen-ui-image {
+    border-radius: 8px;
+}
+
+.gen-ui-card-option[data-picked] .gen-ui-card-option__picture {
+    outline-color: var(--text);
+}
+
+.gen-ui-card-option:hover:not(:disabled) .gen-ui-image {
+    filter: brightness(0.94);
+}
+
+.gen-ui-card-option__blank {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: var(--surface-highest);
+    color: var(--text-secondary);
+    aspect-ratio: 3 / 2;
+}
+
+/* The pick mark rides on the picture's corner, over it rather than beside it. */
+.gen-ui-card-option__check {
+    display: flex;
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 2px;
+    border-radius: 50%;
+    background: var(--surface);
+}
+
+.gen-ui-card-option__check > .gen-ui-option-mark[data-shape="check"] {
+    border-radius: 4px;
+}
+
+.gen-ui-card-option[data-busy] .gen-ui-card-option__check {
+    animation: gen-ui-form-busy 900ms ease-in-out infinite alternate;
+}
+
+@keyframes gen-ui-form-busy {
+    to {
+        opacity: 0.4;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gen-ui-card-option[data-busy] .gen-ui-card-option__check {
+        animation: none;
+    }
+}
+
+/* The free-form answer: its mark and label, and its field, always drawn. */
+.gen-ui-other {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 12px;
+}
+
+.gen-ui-other__mark {
+    flex: none;
+}
+
+.gen-ui-other > .happy-text-field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* The form's status, at the end of its `submit` row, in a box held from the start. */
+.gen-ui-form-note {
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-width: 0;
+    align-self: center;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: end;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.gen-ui-form-note[data-tone="danger"] {
+    color: var(--text-destructive);
+}
+
+/* A picked free-form answer is the answer: a closed form keeps its mark at full strength. */
+.gen-ui-other[data-picked] > .gen-ui-other__mark:disabled {
+    opacity: 1;
+}

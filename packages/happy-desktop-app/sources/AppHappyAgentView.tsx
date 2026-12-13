@@ -47,6 +47,7 @@ import {
     messageFileLinkFromHref,
     messageReferenceFromHref,
     type MessageSettingsLinks,
+    type GenUiMessageForms,
     type MessageHandbookPages,
     type MessageReferences,
     type HappyAgentVersionsComponent,
@@ -97,6 +98,8 @@ import {
     type HappyAgentSidebarProject,
     type HappyShareLinkRole,
     happyAgentGenUiElementStates,
+    happyAgentGenUiFormKey,
+    HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentGenUiSource,
 } from "happy-desktop-state";
@@ -1062,6 +1065,8 @@ export interface AppHappyAgentSession {
     readonly genUiActionResults?: () =>
         | import("happy-desktop-state").HappyAgentGenUiActionResultsStore
         | undefined;
+    /** Gen UI forms' local answers and their submission on Happy Cloud; absent or undefined elsewhere. */
+    readonly genUiForms?: () => import("happy-desktop-state").HappyAgentGenUiFormsStore | undefined;
     /** Settings › Administration, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly onboardingSettings?: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -6278,6 +6283,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ? { store: linkPreviewsStore, imageSource: active?.session?.linkPreviewImage }
         : undefined;
     const genUiActionResults = active?.session?.genUiActionResults?.();
+    const genUiForms = active?.session?.genUiForms?.();
     const onHappyLinkOpen = props.onHappyLinkOpen;
     const genUiMachine: GenUiMachineHost = active
         ? {
@@ -6292,6 +6298,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     }
                   : {}),
               ...(genUiActionResults ? { results: genUiActionResults } : {}),
+              ...(genUiForms ? { forms: genUiForms } : {}),
               ...(genUiActions ? genUiSecretHostsCreate(genUiActions) : {}),
           }
         : {};
@@ -8213,11 +8220,16 @@ interface GenUiMachineHost {
     readonly inlineCards?: boolean;
     /** Submits plugin taps and secret saves; absent, a tap only opens the page. */
     readonly results?: HappyAgentGenUiActionResultsStore;
+    /** Gen UI forms' local answers and their submission; absent where the server takes no forms. */
+    readonly forms?: import("happy-desktop-state").HappyAgentGenUiFormsStore;
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly handbook?: GenUiHandbookHost;
 }
 const GenUiMachineContext = createContext<GenUiMachineHost>({});
+
+/** A surface's forms, read from its one subscription; `writable` is each conversation's own. */
+type GenUiMachineForms = Omit<GenUiMessageForms, "writable">;
 
 const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     opened: [],
@@ -8325,11 +8337,26 @@ const GEN_UI_NONE = { get: () => GEN_UI_NONE_MAP, subscribe: () => () => undefin
  * messages of its version's origin conversation and this window's submissions.
  */
 function useGenUiMachine() {
-    const { results: resultsStore, ...machine } = use(GenUiMachineContext);
+    const { results: resultsStore, forms: formsStore, ...given } = use(GenUiMachineContext);
     const store = resultsStore ?? GEN_UI_NONE;
     const toldStore = resultsStore?.conversations ?? GEN_UI_NONE;
+    const formsSource = formsStore ?? GEN_UI_NONE;
     const local = useSyncExternalStore(store.subscribe, store.get, store.get);
     const told = useSyncExternalStore(toldStore.subscribe, toldStore.get, toldStore.get);
+    // One subscription for every form on the surface; each card looks its own up.
+    const formsLocal = useSyncExternalStore(
+        formsSource.subscribe,
+        formsSource.get,
+        formsSource.get,
+    );
+    const forms: GenUiMachineForms | undefined = formsStore && {
+        local: (call) =>
+            formsLocal.get(happyAgentGenUiFormKey(call)) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY,
+        draftUpdate: formsStore.formDraftUpdate,
+        errorsUpdate: formsStore.formErrorsUpdate,
+        submit: formsStore.formSubmit,
+    };
+    const machine = { ...given, ...(forms ? { forms } : {}) };
     if (!resultsStore) return machine;
     const results = (source: HappyAgentGenUiSource) =>
         happyAgentGenUiElementStates(source, told, local);
@@ -14328,6 +14355,9 @@ function HappyAgentConversationSurface(props: {
                         : {}),
                     ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
                         ? { clusterSecrets: genUiMachine.clusterSecrets }
+                        : {}),
+                    ...("forms" in genUiMachine && genUiMachine.forms
+                        ? { forms: genUiMachine.forms }
                         : {}),
                 })}
                 inlinePages={inlinePages}

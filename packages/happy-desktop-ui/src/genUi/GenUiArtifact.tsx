@@ -150,6 +150,8 @@ export function GenUiCard(props: {
     readonly fileUrl: (path: string) => string;
     /** Draws the document in one card's frame, as a reply's inline card is. */
     readonly framed?: boolean;
+    /** The document's form, where it is one a tool call showed. */
+    readonly form?: GenUiRenderViewProps["form"];
     /** The card the document was read from; without it nothing is sent to an agent. */
     readonly source?: HappyAgentGenUiSource;
     readonly onAction?: GenUiActionHandler;
@@ -258,6 +260,7 @@ export function GenUiCard(props: {
                 document={document}
                 fileUrl={props.fileUrl}
                 {...(props.framed ? { framed: true } : {})}
+                {...(props.form ? { form: props.form } : {})}
                 onAction={act}
                 {...(results ? { results } : {})}
                 settled={settled}

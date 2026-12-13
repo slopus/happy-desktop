@@ -17,11 +17,20 @@ import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./ge
 import { GenUiIcon } from "./GenUiIcon";
 import { genUiFill, genUiInk, genUiMarkerTones, genUiText } from "./genUiTheme";
 import { GenUiPlot } from "./GenUiPlot";
+import { GenUiInputView } from "./GenUiInputView";
+import { GenUiFormContext, type GenUiFormHost, type GenUiFormView } from "./genUiFormContext";
+import {
+    genUiFormCollect,
+    genUiFormDraftFromAnswer,
+    genUiFormDraftOf,
+    genUiFormInputs,
+} from "./genUiForm";
 import type { HappyAgentGenUiActionResult } from "happy-desktop-state";
 import type {
     GenUiAction,
     GenUiIconName,
     GenUiActionType,
+    GenUiInputImage,
     GenUiBox,
     GenUiButton,
     GenUiGrid,
@@ -77,6 +86,11 @@ export type GenUiRenderViewProps = {
      * the view opens its own over the window.
      */
     readonly onViewerOpen?: (elementKey: string, group: string, index: number) => void;
+    /**
+     * The document's form, when it holds inputs or a `submit`: its state and
+     * how to send it. Without it inputs are read-only and `submit` disabled.
+     */
+    readonly form?: GenUiFormHost;
     /** Holds every loop on one frame, for fixtures and screenshots. */
     readonly still?: boolean;
     /**
@@ -197,11 +211,27 @@ function useActivation(
     group: string | undefined,
 ) {
     const host = useContext(HostContext);
-    const [press, setPress] = useState<Press>("idle");
+    const form = useContext(GenUiFormContext);
+    const [pressed, setPress] = useState<Press>("idle");
     const [refusal, setRefusal] = useState<string>();
-    const supported = action !== undefined && host.supported(action);
+    /* A submission on its way is the form's state, whatever pressed it. */
+    const press: Press =
+        pressed === "idle" && action?.type === "submit" && form?.sending === elementKey
+            ? "pending"
+            : pressed;
+    /* A `submit` runs while its form is open; once answered, the element that sent it
+       stays marked and the others are spent. */
+    const submit = action?.type === "submit";
+    const sent = submit && form?.chosen === elementKey;
+    const supported =
+        action !== undefined &&
+        (submit
+            ? form !== undefined &&
+              (sent || (form.open && (form.sending === undefined || form.sending === elementKey)))
+            : host.supported(action));
     const picked = group === undefined ? undefined : host.picked.get(group);
-    const chosen = (picked !== undefined && picked === elementKey) || host.settled.has(elementKey);
+    const chosen =
+        (picked !== undefined && picked === elementKey) || host.settled.has(elementKey) || sent;
     const result = host.results.get(elementKey)?.outcome;
     const disabled =
         !supported ||
@@ -370,6 +400,34 @@ function Mosaic(props: { node: GenUiBox; tiles: readonly ReactNode[] }) {
     );
 }
 
+/** Whether a row holds a `submit` element of its own. */
+function submitsIn(node: GenUiBox): boolean {
+    return node.children.some(
+        (child) =>
+            (child.type === "button" || child.type === "press") && child.action?.type === "submit",
+    );
+}
+
+/** Where the form's status is said: its `submit` row, else the first input's label line. */
+function noteHolderOf(root: GenUiRenderNode | undefined, first: string | undefined) {
+    let actions = false;
+    const visit = (node: GenUiRenderNode) => {
+        if (actions) return;
+        if (node.type === "box" && node.role === "actions" && submitsIn(node)) actions = true;
+        else if (node.type === "switch") {
+            if (node.regular) visit(node.regular);
+            if (node.compact) visit(node.compact);
+        } else if ("children" in node) node.children.forEach(visit);
+    };
+    if (root) visit(root);
+    return actions ? "actions" : first;
+}
+
+const FORM_CLOSED_NOTES = {
+    expired: "This form expired.",
+    cancelled: "This form was cancelled.",
+} as const;
+
 /* A divided row that is itself a pressable item gives its padding to the press. */
 function pressRole(node: GenUiRenderNode | undefined) {
     return node?.type === "press" ? node.role : undefined;
@@ -378,6 +436,7 @@ function pressRole(node: GenUiRenderNode | undefined) {
 function BoxView(props: { node: GenUiBox }) {
     const { node } = props;
     const inCard = useContext(InCardContext);
+    const form = useContext(GenUiFormContext);
     const stacks = keyRow(node);
     const children = node.children.map((child) =>
         stacks && !(child.type === "text" && child.fixed) ? (
@@ -411,6 +470,18 @@ function BoxView(props: { node: GenUiBox }) {
                   </div>
               ));
     const nested = node.role === "card" && inCard;
+    /* The form's status sits in its `submit` row, in a box held from the start. */
+    const note =
+        form?.noteHolder === "actions" && node.role === "actions" && submitsIn(node) ? (
+            <p
+                className="gen-ui-form-note"
+                data-tone={form.note?.tone}
+                role={form.note?.tone === "danger" ? "alert" : "status"}
+                title={form.note?.text}
+            >
+                {form.note?.text}
+            </p>
+        ) : null;
     const box = (
         <div
             className="gen-ui-box"
@@ -436,6 +507,7 @@ function BoxView(props: { node: GenUiBox }) {
             role={node.role === "notice" ? "note" : undefined}
         >
             {cells}
+            {note}
         </div>
     );
     return node.role === "card" ? <InCardContext value>{box}</InCardContext> : box;
@@ -860,6 +932,8 @@ function Node(props: { node: GenUiRenderNode }): ReactNode {
             return <SparkView node={node} />;
         case "plot":
             return <GenUiPlot plot={node} />;
+        case "input":
+            return <GenUiInputView node={node} />;
         case "code":
             return node.key === "handbook_preview" && host.handbookPreview ? (
                 host.handbookPreview
@@ -901,8 +975,71 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     const [viewing, setViewing] = useState<Viewing | null>(null);
     const supported = props.actionsSupported ?? ALL_ACTIONS;
     const onAction = props.onAction;
+    const formHost = props.form;
+    const inputs = genUiFormInputs(document.root);
+    const formOpen = formHost !== undefined && formHost.state === "open" && formHost.writable;
+    const sending = formHost?.local.sending;
+    const submission = formHost?.state === "submitted" ? formHost.submission : null;
+    const draftOf: GenUiFormView["draftOf"] = (input) =>
+        submission
+            ? genUiFormDraftFromAnswer(input, submission.values.get(input.name))
+            : genUiFormDraftOf(
+                  input,
+                  formHost?.state === "open" ? formHost.local.drafts.get(input.name) : undefined,
+              );
+    const formNote: GenUiFormView["note"] =
+        formHost === undefined
+            ? undefined
+            : formHost.state === "expired" || formHost.state === "cancelled"
+              ? { text: FORM_CLOSED_NOTES[formHost.state], tone: "muted" }
+              : formHost.state === "open" && formHost.local.failure !== undefined
+                ? { text: formHost.local.failure, tone: "danger" }
+                : formHost.state === "open" && !formHost.writable && formHost.unavailable
+                  ? { text: formHost.unavailable, tone: "muted" }
+                  : undefined;
+    const formSend: GenUiFormView["send"] = async (element, change) => {
+        if (!formHost || !formOpen) throw new Error("This form can’t be sent from here.");
+        const collected = genUiFormCollect(inputs, (input) =>
+            change && change.input.name === input.name ? change.draft : draftOf(input),
+        );
+        if ("errors" in collected) {
+            formHost.errorsUpdate(collected.errors);
+            throw new Error("Check the marked answers.");
+        }
+        await formHost.submit(element, collected.answers);
+    };
+    const formView: GenUiFormView = {
+        inputs,
+        open: formOpen,
+        editable: formOpen && sending === undefined,
+        draftOf,
+        draftSet: (input, draft) => formHost?.draftUpdate(input.name, draft),
+        errorOf: (name) =>
+            formHost?.state === "open" ? formHost.local.errors.get(name) : undefined,
+        note: formNote,
+        noteHolder: noteHolderOf(document.root, inputs[0]?.name),
+        sending,
+        chosen: submission?.element,
+        picture: (image: GenUiInputImage, key: string, role: "thumb" | "tile") => (
+            <Picture
+                node={{
+                    key,
+                    type: "image",
+                    ...image,
+                    shape: role === "thumb" ? "square" : "landscape",
+                    role,
+                }}
+            />
+        ),
+        send: formSend,
+    };
     const host: Host = {
         act: async (elementKey, action) => {
+            // A form's answers are this renderer's to collect; the host only sends them.
+            if (action.type === "submit") {
+                await formSend(elementKey);
+                return;
+            }
             await onAction?.(elementKey, action);
         },
         supported: (action) => supported.has(action.type),
@@ -942,59 +1079,65 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     };
     return (
         <HostContext value={host}>
-            <div
-                className="gen-ui"
-                data-compact={compact ? "" : undefined}
-                data-happy-desktop-ui="gen-ui"
-                ref={(element) => {
-                    if (!element) return;
-                    /* `switch` draws its compact layout below the regular width. */
-                    const observer = new ResizeObserver((entries) => {
-                        const width = entries[0]?.contentRect.width;
-                        if (width !== undefined && width > 0) setCompact(width < REGULAR_MIN_WIDTH);
-                    });
-                    observer.observe(element);
-                    return () => observer.disconnect();
-                }}
-            >
-                {document.root && props.framed ? (
-                    <div
-                        className="gen-ui-box"
-                        data-happy-desktop-ui="gen-ui-frame"
-                        data-role="card"
-                    >
-                        <InCardContext value>
-                            <Node node={document.root} />
-                        </InCardContext>
-                    </div>
-                ) : document.root ? (
-                    <Node node={document.root} />
-                ) : document.fallback !== undefined ? (
-                    <p className="gen-ui-fallback">{document.fallback}</p>
+            <GenUiFormContext value={formView}>
+                <div
+                    className="gen-ui"
+                    data-compact={compact ? "" : undefined}
+                    data-happy-desktop-ui="gen-ui"
+                    ref={(element) => {
+                        if (!element) return;
+                        /* `switch` draws its compact layout below the regular width. */
+                        const observer = new ResizeObserver((entries) => {
+                            const width = entries[0]?.contentRect.width;
+                            if (width !== undefined && width > 0)
+                                setCompact(width < REGULAR_MIN_WIDTH);
+                        });
+                        observer.observe(element);
+                        return () => observer.disconnect();
+                    }}
+                >
+                    {document.root && props.framed ? (
+                        <div
+                            className="gen-ui-box"
+                            data-happy-desktop-ui="gen-ui-frame"
+                            data-role="card"
+                        >
+                            <InCardContext value>
+                                <Node node={document.root} />
+                            </InCardContext>
+                        </div>
+                    ) : document.root ? (
+                        <Node node={document.root} />
+                    ) : document.fallback !== undefined ? (
+                        <p className="gen-ui-fallback">{document.fallback}</p>
+                    ) : null}
+                </div>
+                {viewing && shown ? (
+                    <ModalOverlay onDismiss={() => setViewing(null)} placement="fill">
+                        <Lightbox
+                            alt={shown.alt}
+                            caption={shown.caption ?? shown.alt}
+                            imageThumbnail={{
+                                url: thumbhashDataUrl(shown.thumbhash),
+                                width: shown.width,
+                                height: shown.height,
+                            }}
+                            imageUrl={props.fileUrl(shown.file)}
+                            onClose={() => setViewing(null)}
+                            {...(viewing.items.length > 1
+                                ? {
+                                      onNext: () => step(1),
+                                      onPrevious: () => step(-1),
+                                      position: {
+                                          index: viewing.index,
+                                          total: viewing.items.length,
+                                      },
+                                  }
+                                : {})}
+                        />
+                    </ModalOverlay>
                 ) : null}
-            </div>
-            {viewing && shown ? (
-                <ModalOverlay onDismiss={() => setViewing(null)} placement="fill">
-                    <Lightbox
-                        alt={shown.alt}
-                        caption={shown.caption ?? shown.alt}
-                        imageThumbnail={{
-                            url: thumbhashDataUrl(shown.thumbhash),
-                            width: shown.width,
-                            height: shown.height,
-                        }}
-                        imageUrl={props.fileUrl(shown.file)}
-                        onClose={() => setViewing(null)}
-                        {...(viewing.items.length > 1
-                            ? {
-                                  onNext: () => step(1),
-                                  onPrevious: () => step(-1),
-                                  position: { index: viewing.index, total: viewing.items.length },
-                              }
-                            : {})}
-                    />
-                </ModalOverlay>
-            ) : null}
+            </GenUiFormContext>
         </HostContext>
     );
 }

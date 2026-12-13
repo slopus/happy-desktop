@@ -221,7 +221,15 @@ export type GenUiAction =
     | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
     /** Opens Billing settings; where this person has no Billing, nothing opens. */
     | { readonly type: "billing" }
-    | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval };
+    | { readonly type: "handbook_apply"; readonly handbook: GenUiHandbookApproval }
+    /**
+     * Sends the card's form: every input, checked first, plus `values`, fixed
+     * answers by name that need not be inputs (FORMS.md).
+     */
+    | { readonly type: "submit"; readonly values: ReadonlyMap<string, GenUiSubmitValue> };
+
+/** A fixed answer a `submit` element adds. */
+export type GenUiSubmitValue = string | number | boolean | readonly string[];
 
 export interface GenUiHandbookApproval {
     readonly itemId: string;
@@ -441,7 +449,76 @@ export type GenUiCode = Keyed & {
     readonly title?: string;
 };
 
+/** A picture an option shows: a stored file, sized before it loads. */
+export type GenUiInputImage = {
+    readonly file: string;
+    readonly width: number;
+    readonly height: number;
+    readonly thumbhash: string;
+    readonly alt: string;
+};
+
+export type GenUiInputOption = {
+    readonly value: string;
+    readonly label: string;
+    readonly description?: string;
+    readonly icon?: GenUiIconName;
+    readonly image?: GenUiInputImage;
+};
+
+type GenUiInputCommon = Keyed & {
+    readonly type: "input";
+    /** The answer's key, unique in the document. */
+    readonly name: string;
+    readonly label: string;
+    readonly help?: string;
+    readonly required: boolean;
+};
+
+export type GenUiTextInputKind = "text" | "multiline" | "email" | "url" | "number" | "date";
+
+export type GenUiTextInput = GenUiInputCommon & {
+    readonly kind: GenUiTextInputKind;
+    readonly placeholder?: string;
+    /** Prefilled text; empty when none. */
+    readonly default: string;
+    readonly minLength?: number;
+    readonly maxLength?: number;
+    /** Only `number`. */
+    readonly min?: number;
+    readonly max?: number;
+};
+
+export type GenUiToggleInput = GenUiInputCommon & {
+    readonly kind: "toggle";
+    readonly default: boolean;
+    /** A second line beside the control. */
+    readonly description?: string;
+};
+
+export type GenUiSelectLayout = "list" | "chips" | "dropdown" | "cards";
+
+export type GenUiSelectInput = GenUiInputCommon & {
+    readonly kind: "select";
+    readonly options: readonly GenUiInputOption[];
+    readonly multiple: boolean;
+    readonly layout: GenUiSelectLayout;
+    /** A free-form answer beside the options. */
+    readonly other?: { readonly label: string; readonly placeholder?: string };
+    /** Option values picked at first: at most one when single-choice. */
+    readonly default: readonly string[];
+    /** How many may be picked, with `multiple`. */
+    readonly min?: number;
+    readonly max?: number;
+    /** Picking an option sends the form at once. */
+    readonly submitOnPick: boolean;
+};
+
+/** One answer a form collects (FORMS.md). */
+export type GenUiInput = GenUiTextInput | GenUiToggleInput | GenUiSelectInput;
+
 export type GenUiRenderNode =
+    | GenUiInput
     | GenUiBox
     | GenUiGrid
     | GenUiScroll
@@ -555,6 +632,23 @@ function action(value: unknown): GenUiAction | undefined {
         case "plugin": {
             const id = text(record(source.plugin)?.id);
             return id ? { type: "plugin", plugin: { id } } : undefined;
+        }
+        case "submit": {
+            const fixed = new Map<string, GenUiSubmitValue>();
+            const values = source.values === undefined ? {} : record(source.values);
+            if (!values) return undefined;
+            for (const [name, entry] of Object.entries(values)) {
+                if (
+                    typeof entry === "string" ||
+                    typeof entry === "boolean" ||
+                    finite(entry) !== undefined
+                )
+                    fixed.set(name, entry as string | number | boolean);
+                else if (Array.isArray(entry) && entry.every((item) => typeof item === "string"))
+                    fixed.set(name, entry as string[]);
+                else return undefined;
+            }
+            return { type: "submit", values: fixed };
         }
         // It has no fields; one that names any is invalid as a whole.
         case "billing":
@@ -1093,6 +1187,8 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
         }
         case "plot":
             return plot(key, props);
+        case "input":
+            return input(key, props);
         case "code": {
             const body = text(props.text);
             if (body === undefined) return undefined;
@@ -1109,6 +1205,138 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
         default:
             return undefined;
     }
+}
+
+const INPUT_NAME = /^[a-z][a-z0-9_]{0,63}$/u;
+const OPTION_VALUE = /^[A-Za-z0-9_.:-]{1,64}$/u;
+const textInputKinds = ["text", "multiline", "email", "url", "number", "date"] as const;
+
+function count(value: unknown): number | undefined {
+    return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : undefined;
+}
+
+function inputImage(value: unknown): GenUiInputImage | undefined {
+    const source = record(value);
+    const file = text(source?.file);
+    const width = finite(source?.width);
+    const height = finite(source?.height);
+    const thumbhash = text(source?.thumbhash);
+    const alt = text(source?.alt);
+    if (
+        file === undefined ||
+        width === undefined ||
+        height === undefined ||
+        thumbhash === undefined ||
+        alt === undefined
+    )
+        return undefined;
+    return { file, width, height, thumbhash, alt };
+}
+
+/*
+ * An input whose kind this client does not know is skipped: drawing a field of
+ * another kind would collect an answer the form never asked for.
+ */
+function input(key: string, props: Json): GenUiInput | undefined {
+    const name = text(props.name);
+    const label = text(props.label);
+    if (name === undefined || !INPUT_NAME.test(name) || label === undefined) return undefined;
+    const help = text(props.help);
+    const common = {
+        key,
+        type: "input" as const,
+        name,
+        label,
+        ...(help === undefined ? {} : { help }),
+        required: props.required === true,
+    };
+    const kind = props.kind;
+    if (kind === "toggle") {
+        const description = text(props.description);
+        return {
+            ...common,
+            kind,
+            default: props.default === true,
+            ...(description === undefined ? {} : { description }),
+        };
+    }
+    if (kind === "select") {
+        const seen = new Set<string>();
+        const options = list(props.options, (entry) => {
+            const option = record(entry);
+            const value = text(option?.value);
+            const optionLabel = text(option?.label);
+            if (value === undefined || !OPTION_VALUE.test(value) || seen.has(value))
+                return undefined;
+            if (optionLabel === undefined) return undefined;
+            seen.add(value);
+            const description = text(option?.description);
+            const glyph = icon(option?.icon);
+            const image = inputImage(option?.image);
+            return {
+                value,
+                label: optionLabel,
+                ...(description === undefined ? {} : { description }),
+                ...(glyph ? { icon: glyph } : {}),
+                ...(image ? { image } : {}),
+            };
+        })?.slice(0, 50);
+        if (!options || options.length === 0) return undefined;
+        const multiple = props.multiple === true;
+        const given = oneOf(props.layout, ["list", "chips", "dropdown", "cards"] as const);
+        /* A dropdown picks one; cards hold at most 12. */
+        const layout =
+            given === undefined ||
+            (given === "dropdown" && multiple) ||
+            (given === "cards" && options.length > 12)
+                ? options.length > 8 && !multiple
+                    ? "dropdown"
+                    : "list"
+                : given;
+        const otherSource = record(props.other);
+        const otherPlaceholder = text(otherSource?.placeholder);
+        const other = otherSource
+            ? {
+                  label: text(otherSource.label) ?? "Other",
+                  ...(otherPlaceholder === undefined ? {} : { placeholder: otherPlaceholder }),
+              }
+            : undefined;
+        const picked = (
+            typeof props.default === "string" ? [props.default] : (list(props.default, text) ?? [])
+        ).filter((value, index, all) => seen.has(value) && all.indexOf(value) === index);
+        const min = multiple ? count(props.min) : undefined;
+        const max = multiple ? count(props.max) : undefined;
+        return {
+            ...common,
+            kind,
+            options,
+            multiple,
+            layout,
+            ...(other ? { other } : {}),
+            default: multiple ? picked : picked.slice(0, 1),
+            ...(min === undefined ? {} : { min }),
+            ...(max === undefined ? {} : { max }),
+            submitOnPick: props.submitOnPick === true && !multiple && !other,
+        };
+    }
+    const textKind = oneOf(kind, textInputKinds);
+    if (!textKind) return undefined;
+    const placeholder = text(props.placeholder);
+    const lengths = textKind !== "number" && textKind !== "date";
+    const minLength = lengths ? count(props.minLength) : undefined;
+    const maxLength = lengths ? count(props.maxLength) : undefined;
+    const min = textKind === "number" ? finite(props.min) : undefined;
+    const max = textKind === "number" ? finite(props.max) : undefined;
+    return {
+        ...common,
+        kind: textKind,
+        ...(placeholder === undefined ? {} : { placeholder }),
+        default: text(props.default) ?? "",
+        ...(minLength === undefined ? {} : { minLength }),
+        ...(maxLength === undefined ? {} : { maxLength }),
+        ...(min === undefined ? {} : { min }),
+        ...(max === undefined ? {} : { max }),
+    };
 }
 
 function plot(key: string, props: Json): GenUiPlot | undefined {

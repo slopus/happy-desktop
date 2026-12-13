@@ -10,6 +10,7 @@ import type { AgentTurnTraceSummary, UserError } from "../types.js";
 import type { ConversationAuthor } from "./conversationAuthor.js";
 import type { HappyAgentGenUiToolCall } from "../happyAgent/happyAgentGenUiActionResult.js";
 import type { HappyAgentGenUiSecretRequestTerms } from "../happyAgent/happyAgentGenUiActions.js";
+import type { HappyAgentGenUiForm } from "../happyAgent/happyAgentGenUiForm.js";
 
 /** Structured value carried verbatim from an agent tool call into its render. */
 export type ConversationJson =
@@ -47,6 +48,14 @@ export interface ConversationGenUiCard {
     readonly terms: HappyAgentGenUiSecretRequestTerms | null;
     /** Markdown the call wrote for the top of its secret form, when it wrote any. */
     readonly instructions?: string;
+}
+
+/**
+ * A form a `gen_ui` call showed: the call its answers are sent to, and the
+ * form's state as the server keeps it on that call (FORMS.md).
+ */
+export interface ConversationGenUiForm extends HappyAgentGenUiForm {
+    readonly toolCall: HappyAgentGenUiToolCall;
 }
 
 /**
@@ -476,6 +485,8 @@ export type ConversationActivityPresentation =
           readonly document: ConversationGenUiDocument;
           readonly images?: readonly ConversationGenUiImage[];
           readonly card?: ConversationGenUiCard;
+          /** Set when the card is a form, with the state its call carries. */
+          readonly form?: ConversationGenUiForm;
       }
     /**
      * The artifact a call made, changed, or took up. `shows` is `"latest"`

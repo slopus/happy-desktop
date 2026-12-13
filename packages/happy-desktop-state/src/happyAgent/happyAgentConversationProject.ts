@@ -40,6 +40,9 @@ import { happyAgentConfigurationChanges } from "./happyAgentConfigurationChanges
 import { happyAgentFailureProject } from "./happyAgentFailureProject.js";
 import { happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 import { happyAgentGenUiConfirmationText } from "./happyAgentGenUiActionResult.js";
+
+/** What a form's answer message shows when the server sent it without text. */
+const FORM_ANSWERED_TEXT = "Answered the form.";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 
 type HappyAgentProfile = NonNullable<Extract<ChatElement, { kind: "user_message" }>["profile"]>;
@@ -757,10 +760,14 @@ function happyAgentConnectGroupProject(
                         id: element.messageId,
                         sessionId: input.sessionId,
                         sequence,
+                        // A form's answer is the person's own words, listed by label; only an
+                        // answer that came without them says what it was.
                         text:
                             (element.genUiAction &&
                                 happyAgentGenUiConfirmationText(element.genUiAction)) ??
-                            element.text,
+                            (element.genUiForm && element.text.trim() === ""
+                                ? FORM_ANSWERED_TEXT
+                                : element.text),
                         createdAt: element.createdAt,
                         author: profileAuthor(element.profile, element.identity),
                         attachments: [
@@ -1727,6 +1734,7 @@ function presentationProject(
                 document: presentation.document,
                 ...(presentation.images === undefined ? {} : { images: presentation.images }),
                 ...(presentation.card === undefined ? {} : { card: presentation.card }),
+                ...(presentation.form === undefined ? {} : { form: presentation.form }),
             };
         case "artifact":
             return {

@@ -1,0 +1,219 @@
+{
+    "genuiRender": 1,
+    "compiler": "1.0.0",
+    "fallback": "Set up the weekly report: who reads it, which sections, where it goes, and how often.",
+    "root": "card",
+    "viewers": {},
+    "elements": {
+        "card.title": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Weekly report"
+                    }
+                ],
+                "role": "title"
+            }
+        },
+        "card.heading": {
+            "type": "box",
+            "props": {
+                "gap": "tight",
+                "grow": true
+            },
+            "children": ["card.title"]
+        },
+        "card.header": {
+            "type": "box",
+            "props": {
+                "role": "header",
+                "direction": "row",
+                "gap": "inline",
+                "align": "start",
+                "justify": "between"
+            },
+            "children": ["card.heading"]
+        },
+        "select": {
+            "type": "input",
+            "props": {
+                "name": "audience",
+                "label": "Who reads it",
+                "kind": "select",
+                "layout": "list",
+                "required": true,
+                "options": [
+                    {
+                        "value": "team",
+                        "label": "The team",
+                        "description": "Everything, with links to the work",
+                        "icon": "users"
+                    },
+                    {
+                        "value": "leads",
+                        "label": "Leads only",
+                        "description": "A short summary and the risks",
+                        "icon": "user"
+                    }
+                ],
+                "other": {
+                    "label": "Someone else",
+                    "placeholder": "Who?"
+                }
+            }
+        },
+        "select-2": {
+            "type": "input",
+            "props": {
+                "name": "sections",
+                "label": "Sections",
+                "kind": "select",
+                "layout": "list",
+                "multiple": true,
+                "min": 1,
+                "max": 3,
+                "help": "Pick up to three.",
+                "options": [
+                    {
+                        "value": "shipped",
+                        "label": "Shipped"
+                    },
+                    {
+                        "value": "risks",
+                        "label": "Risks"
+                    },
+                    {
+                        "value": "metrics",
+                        "label": "Metrics"
+                    },
+                    {
+                        "value": "next",
+                        "label": "Next week"
+                    }
+                ]
+            }
+        },
+        "select-3": {
+            "type": "input",
+            "props": {
+                "name": "day",
+                "label": "Day it goes out",
+                "kind": "select",
+                "layout": "dropdown",
+                "options": [
+                    {
+                        "value": "monday",
+                        "label": "Monday"
+                    },
+                    {
+                        "value": "tuesday",
+                        "label": "Tuesday"
+                    },
+                    {
+                        "value": "wednesday",
+                        "label": "Wednesday"
+                    },
+                    {
+                        "value": "thursday",
+                        "label": "Thursday"
+                    },
+                    {
+                        "value": "friday",
+                        "label": "Friday"
+                    },
+                    {
+                        "value": "saturday",
+                        "label": "Saturday"
+                    },
+                    {
+                        "value": "sunday",
+                        "label": "Sunday"
+                    },
+                    {
+                        "value": "first of the month",
+                        "label": "First of the month"
+                    },
+                    {
+                        "value": "fifteenth",
+                        "label": "Fifteenth"
+                    },
+                    {
+                        "value": "last weekday",
+                        "label": "Last weekday"
+                    }
+                ],
+                "default": "friday"
+            }
+        },
+        "textfield": {
+            "type": "input",
+            "props": {
+                "name": "link",
+                "label": "Dashboard link",
+                "kind": "url",
+                "placeholder": "https://"
+            }
+        },
+        "textfield-2": {
+            "type": "input",
+            "props": {
+                "name": "title",
+                "label": "Report title",
+                "kind": "text",
+                "minLength": 3,
+                "maxLength": 60,
+                "default": "Weekly report"
+            }
+        },
+        "button": {
+            "type": "button",
+            "props": {
+                "label": "Save",
+                "variant": "primary",
+                "action": {
+                    "type": "submit"
+                }
+            }
+        },
+        "button-2": {
+            "type": "button",
+            "props": {
+                "label": "Not now",
+                "variant": "plain",
+                "action": {
+                    "type": "submit",
+                    "values": {
+                        "skip": true
+                    }
+                }
+            }
+        },
+        "card.actions": {
+            "type": "box",
+            "props": {
+                "role": "actions",
+                "direction": "row",
+                "gap": "inline",
+                "wrap": true
+            },
+            "children": ["button", "button-2"]
+        },
+        "card": {
+            "type": "box",
+            "props": {
+                "role": "card",
+                "gap": "blocks"
+            },
+            "children": [
+                "card.header",
+                "select",
+                "select-2",
+                "select-3",
+                "textfield",
+                "textfield-2",
+                "card.actions"
+            ]
+        }
+    }
+}

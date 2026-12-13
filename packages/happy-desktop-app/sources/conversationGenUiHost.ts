@@ -11,6 +11,7 @@ import {
     messageSettingsPageFromHref,
     type GenUiAction,
     type GenUiClusterSecretHost,
+    type GenUiMessageForms,
     type GenUiMessageHost,
     type GenUiPluginHost,
     type MessageSettingsLinks,
@@ -78,6 +79,8 @@ export function conversationGenUiHostCreate(input: {
     readonly results?: (
         source: HappyAgentGenUiSource,
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    /** Forms' answers on a server that takes them; sent only where the chat takes input. */
+    readonly forms?: Omit<GenUiMessageForms, "writable">;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
         ? ["message", "open", "copy"]
@@ -90,6 +93,7 @@ export function conversationGenUiHostCreate(input: {
         ...(input.clusterSecrets && input.writable ? { clusterSecrets: input.clusterSecrets } : {}),
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
+        ...(input.forms ? { forms: { ...input.forms, writable: input.writable } } : {}),
         async onAction(_key, action) {
             switch (action.type) {
                 case "message":
