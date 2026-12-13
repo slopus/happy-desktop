@@ -82,7 +82,7 @@ const suggestions: CommandPaletteResultsSection[] = [
                 kind: "command",
                 id: "task-onboarding",
                 avatar: { initials: "KS", type: "agent" },
-                meta: "Task · Kirill",
+                meta: "Task",
                 time: "Tue",
                 shortcut: NUMBERS[4],
                 title: "Onboarding copy pass",

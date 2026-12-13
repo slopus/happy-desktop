@@ -812,9 +812,8 @@ function workOffers(context: CommandPaletteContext): WorkOffer[] {
                     ? "Archived task"
                     : !joined.has(task.id)
                       ? "Task you have not joined"
-                      : task.owner?.name
-                        ? `Task · ${task.owner.name}`
-                        : "Task",
+                      : // Whose task it is shows in its picture, not in words.
+                        "Task",
                 glyph: taskGlyph(task),
                 command: chatOpen(task.workspaceId, task.conversation.id),
             },
