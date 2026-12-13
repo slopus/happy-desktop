@@ -418,7 +418,7 @@ function useProviderAddForm(
                 autoComplete="off"
                 disabled={!idle}
                 fullWidth
-                label="Token name"
+                label="Account name"
                 onValueChange={props.onLabelChange}
                 {...(props.labelPlaceholder === undefined
                     ? { hint: "Leave empty to name it after the account you sign in with." }

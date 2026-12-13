@@ -656,6 +656,13 @@
     cursor: default;
 }
 
+/* What an account is, after its name: it keeps its width while the name truncates. */
+.happy-composer-model-control__member-kind {
+    flex: 0 0 auto;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
 .happy-composer-model-control__member[data-choice]:disabled .happy-composer-model-control__name {
     color: var(--text-secondary);
 }

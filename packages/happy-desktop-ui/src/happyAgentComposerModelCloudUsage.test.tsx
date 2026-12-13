@@ -323,12 +323,12 @@ it("starts on any account by default, every account a choice saying what its wee
 
     const members = queryAll(panel, "member");
     expect(members.map((member) => member.textContent)).toEqual([
-        "maya@northwind.dev80%",
-        "jon@northwind.dev40%",
-        "ci@northwind.dev60%",
-        "lost@northwind.devSigned out",
-        "spare@northwind.devPaused",
-        "key@northwind.dev",
+        "maya@northwind.dev· Pro80%",
+        "jon@northwind.dev· Pro40%",
+        "ci@northwind.dev· Pro60%",
+        "lost@northwind.dev· ProSigned out",
+        "spare@northwind.dev· ProPaused",
+        "key@northwind.dev· API key",
     ]);
     expect(members.map((member) => member.getAttribute("role"))).toEqual(
         Array.from({ length: 6 }, () => "menuitemradio"),

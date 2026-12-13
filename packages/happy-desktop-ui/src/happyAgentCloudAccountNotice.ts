@@ -20,7 +20,7 @@ const WINDOW_NAMES: Record<HappyAgentCloudAccountWindow, string> = {
 function accountName(account: HappyAgentCloudChatAccount) {
     return account.label === null
         ? "a private account"
-        : happyAgentCloudAccountName(account.label, account.vendor);
+        : (happyAgentCloudAccountName(account.label, account.vendor) ?? account.label);
 }
 
 /** What kept the account from serving, its reset told from when it happened. */

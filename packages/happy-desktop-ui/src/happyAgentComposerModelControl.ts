@@ -35,7 +35,7 @@ import type {
     ComposerModelUsageWatch,
     ComposerModelUsageWindow,
 } from "./ComposerModelControl";
-import { happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
+import { happyAgentCloudAccountKind, happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 
@@ -214,10 +214,13 @@ export function happyAgentComposerModelControlProps(
                     : {
                           members: option.poolMembers.map((member) => ({
                               id: member.providerId,
-                              label: happyAgentCloudAccountName(
-                                  member.providerName ?? member.providerId,
-                                  option.providerType,
-                              ),
+                              label:
+                                  happyAgentCloudAccountName(
+                                      member.providerName ?? member.providerId,
+                                      option.providerType,
+                                  ) ??
+                                  member.providerName ??
+                                  member.providerId,
                           })),
                       }),
             };
@@ -523,15 +526,22 @@ export function happyAgentComposerModelCloudProject(
     for (const connection of providers.connections) {
         const credentials = connection.credentials ?? [];
         if (credentials.length === 0) continue;
-        members.set(
-            connection.id,
-            credentials.map((credential) => ({
-                id: credential.id,
-                label: happyAgentCloudAccountName(credential.label, credential.vendor),
-            })),
-        );
         const reading = usage.readings.get(connection.id)?.usage;
         const reads = new Map(reading?.accounts.map((account) => [account.id, account]));
+        members.set(
+            connection.id,
+            credentials.map((credential) => {
+                // "Steve · Max": the account's own name, then what it is.
+                const name = happyAgentCloudAccountName(credential.label, credential.vendor);
+                const kind = happyAgentCloudAccountKind(
+                    credential.kind,
+                    reads.get(credential.id)?.plan,
+                );
+                return name === undefined
+                    ? { id: credential.id, label: kind ?? credential.label }
+                    : { id: credential.id, label: name, ...(kind ? { kind } : {}) };
+            }),
+        );
         for (const credential of credentials) {
             const shown = cloudAccountUsage(credential, reads.get(credential.id), now);
             if (shown) accounts.set(credential.id, shown);

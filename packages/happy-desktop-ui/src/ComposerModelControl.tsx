@@ -101,6 +101,8 @@ export type ComposerModelUsage = {
 export type ComposerModelPoolMember = {
     id: string;
     label: string;
+    /** What the account is, said after its name: its plan, or a token or key. */
+    kind?: string;
 };
 export type ComposerModelAccount = {
     id: string;
@@ -1528,6 +1530,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 <span aria-hidden="true" className="happy-composer-model-control__member-branch" />
                 <span className="happy-composer-model-control__option-main">
                     <span className="happy-composer-model-control__name">{member.label}</span>
+                    {member.kind ? (
+                        <span className="happy-composer-model-control__member-kind">
+                            {`· ${member.kind}`}
+                        </span>
+                    ) : null}
                 </span>
                 <ComposerModelAccountGauge usage={usage} />
             </div>
@@ -1567,6 +1574,11 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 <span aria-hidden="true" className="happy-composer-model-control__member-branch" />
                 <span className="happy-composer-model-control__option-main">
                     <span className="happy-composer-model-control__name">{member.label}</span>
+                    {member.kind ? (
+                        <span className="happy-composer-model-control__member-kind">
+                            {`· ${member.kind}`}
+                        </span>
+                    ) : null}
                     {checked ? <Check /> : null}
                 </span>
                 <ComposerModelAccountGauge usage={usage} />
