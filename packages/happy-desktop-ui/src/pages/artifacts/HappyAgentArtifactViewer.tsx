@@ -826,7 +826,7 @@ function ArtifactLinkAndMore(props: {
  * never moves when it comes or goes, and the app keeps running meanwhile. A
  * refusal of the answer is said here too, in the server's words.
  */
-function ArtifactMemoryPrompt(props: {
+export function ArtifactMemoryPrompt(props: {
     readonly access: Extract<HappyAgentArtifactMemoryAccess, { readonly phase: "ready" }>;
     readonly onAllow: () => void;
     readonly onDecline: () => void;

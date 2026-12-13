@@ -86,6 +86,7 @@ export type IconName =
     | "bug"
     | "unlink"
     | "plugin"
+    | "space"
     | "pipeline"
     | "package"
     | "dice"
@@ -250,6 +251,7 @@ const glyphs: Record<IconName, IconGlyph> = {
     plugin: { set: "ionicons", name: "extension-puzzle-outline" },
     // A pipeline: a fixed graph of steps the server runs on its own, branching
     // and joining. The network of nodes, not a chat or a single task.
+    space: { set: "ionicons", name: "layers-outline" },
     pipeline: { set: "ionicons", name: "git-network-outline" },
     // The shipped thing a contribution arrives in: a version of some code that
     // can be installed, updated, or removed. Distinct from the puzzle piece on

@@ -24,6 +24,8 @@ import {
     happyAgentComputerMonitorLinkParse,
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkParse,
+    happyAgentSpaceLinkParse,
+    happyAgentSpaceIdValid,
     happyAgentSurfaceCatalogStoreNoop,
     parseHappyUrl,
 } from "happy-desktop-state";
@@ -577,6 +579,26 @@ const bugReportCreateRoute = createRoute({
  * back and forward move between machines' inboxes rather than between two views
  * of one ambiguous list.
  */
+const spacesRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/spaces/$happyAgentId",
+});
+const spaceRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/spaces/$happyAgentId/$spaceId",
+});
+const spacePreviewRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/spaces/$happyAgentId/$spaceId/preview",
+});
+
+function spaceTo(happyAgentId: string, spaceId: string, preview: boolean) {
+    const params = { happyAgentId, spaceId };
+    return preview
+        ? { to: "/spaces/$happyAgentId/$spaceId/preview" as const, params }
+        : { to: "/spaces/$happyAgentId/$spaceId" as const, params };
+}
+
 const inboxRoute = createRoute({
     getParentRoute: () => workspaceRoute,
     path: "/inbox/$happyAgentId",
@@ -828,6 +850,9 @@ const routeTree = rootRoute.addChildren([
         groupFileRoute,
         chatFileRoute,
         inboxRoute,
+        spacesRoute,
+        spaceRoute,
+        spacePreviewRoute,
         artifactsRoute,
         artifactRoute,
         pipelinesRoute,
@@ -945,6 +970,10 @@ function HappyAgentWorkspaceLayout() {
     // layout: the window around it stays the same instance at every address.
     const matched = new Set<string>(useMatches().map((match) => match.routeId));
     const shows = {
+        spaces:
+            matched.has(spacesRoute.id) ||
+            matched.has(spaceRoute.id) ||
+            matched.has(spacePreviewRoute.id),
         artifacts: matched.has(artifactsRoute.id) || matched.has(artifactRoute.id),
         blueprint: matched.has(blueprintRoute.id),
         botCreate: matched.has(botCreateRoute.id),
@@ -1012,6 +1041,16 @@ function HappyAgentWorkspaceLayout() {
             taskCreateOpen={shows.taskCreate}
             bugReportCreateOpen={shows.bugReportCreate}
             inboxOpen={shows.inbox}
+            spacesOpen={shows.spaces}
+            {...(shows.spaces && params.spaceId && happyAgentSpaceIdValid(params.spaceId)
+                ? { spaceId: params.spaceId, spacePreview: matched.has(spacePreviewRoute.id) }
+                : {})}
+            onSpacesOpen={(happyAgentId) =>
+                void navigate({ to: "/spaces/$happyAgentId", params: { happyAgentId } })
+            }
+            onSpaceOpen={(happyAgentId, spaceId, preview) =>
+                void navigate(spaceTo(happyAgentId, spaceId, preview))
+            }
             artifactsOpen={shows.artifacts}
             feedOpen={shows.feed}
             onPluginOpen={(pluginId) =>
@@ -1518,6 +1557,12 @@ export function happyAgentRouterHappyLinkOpen(
     const target = directory?.happyAgents.find((entry) => entry.id === happyAgentId);
     const session = target?.session;
     if (context === undefined || happyAgentId === undefined || session === undefined) return;
+    const space = happyAgentSpaceLinkParse(url);
+    if (space) {
+        if (session.spaces?.())
+            void router.navigate(spaceTo(happyAgentId, space.spaceId, space.preview));
+        return;
+    }
     // A handbook page link is a kind happy-agent-client doesn't read yet. It
     // opens on the server it came from, where the page is the reader's to see
     // or a page that says it isn't here.

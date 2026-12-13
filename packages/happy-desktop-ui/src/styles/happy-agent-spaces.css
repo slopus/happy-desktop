@@ -1,0 +1,75 @@
+.happy-spaces__filters {
+    justify-content: space-between;
+}
+
+.happy-spaces__search {
+    display: flex;
+    flex: 0 1 248px;
+    min-width: 0;
+}
+
+.happy-spaces__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    width: 100%;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+
+.happy-spaces__list,
+.happy-spaces__range {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-spaces__row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-spaces__row .happy-agent-artifact-row {
+    flex: 1 1 0%;
+}
+.happy-space-viewer__loading {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+}
+
+.happy-space-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-space-dialog__people {
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    min-height: 0;
+    height: 200px;
+}
+
+.happy-space-dialog__members {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px;
+}
+
+.happy-space-dialog__member {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}

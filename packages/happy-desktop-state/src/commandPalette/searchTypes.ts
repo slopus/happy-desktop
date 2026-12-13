@@ -104,6 +104,13 @@ export type HappyAgentSearchHit =
           readonly snippet: string | null;
       })
     | (HappyAgentSearchHitFields & {
+          readonly type: "space";
+          readonly spaceId: string;
+          readonly title: string;
+          readonly joined: boolean;
+          readonly publishedVersion: number | null;
+      })
+    | (HappyAgentSearchHitFields & {
           readonly type: "artifact";
           readonly artifactId: HappyAgentArtifactId;
           readonly title: string;

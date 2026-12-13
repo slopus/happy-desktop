@@ -20,6 +20,7 @@ export type HappyAgentHealthCapabilityName =
     | "taskRepositories"
     | "viewers"
     | "viewersPresence"
+    | "spaces"
     | "handbook"
     | "handbookSecurity"
     | "artifactImages"

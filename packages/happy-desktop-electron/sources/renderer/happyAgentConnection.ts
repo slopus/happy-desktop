@@ -236,6 +236,7 @@ export interface HappyAgentSession {
     readonly policies: () => import("happy-desktop-state").HappyAgentPoliciesStore | undefined;
     /** This Happy Agent's published artifacts, materialized as their surfaces open. */
     readonly artifacts: HappyAgentArtifacts;
+    readonly spaces: () => import("happy-desktop-state").HappyAgentSpaces | undefined;
     /** The reader's feed on this Happy Agent, materialized as its surfaces open. */
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
     /** This Happy Agent's shared Surfaces, such as todo lists, materialized as they open. */
@@ -675,6 +676,24 @@ export function happyAgentConnectionOpen(input: {
     };
     const client: HappyAgentWorkspaceClient = happyAgentWorkspaceClientCreate({
         client: directClient,
+        // Cloud web authenticates same-origin reads with the edge's cookies. Desktop's
+        // normal connection proxy attaches the remote credential outside this document.
+        spaceTransport: {
+            request:
+                cloudRequest ??
+                happyCloudRequestCreate({
+                    endpoint: directClient.endpoint,
+                    token: "happy-local-capability",
+                }),
+            response: (path, init) => {
+                const headers = new Headers(init.headers);
+                headers.set("authorization", "Bearer happy-local-capability");
+                return fetch(`${directClient.endpoint.replace(/\/$/u, "")}/${path}`, {
+                    ...init,
+                    headers,
+                });
+            },
+        },
         providerCredentials: happyAgentProviderCredentialsApiCreate({
             endpoint: directClient.endpoint,
             token: "happy-local-capability",
@@ -952,6 +971,7 @@ export function happyAgentConnectionOpen(input: {
                     clusterSecrets: () => client.clusterSecrets(),
                     policies: () => client.policies(),
                     artifacts: client.artifacts(),
+                    spaces: () => client.spaces(),
                     feed: client.feed(),
                     surfaces: client.surfaces(),
                     viewers: client.viewers(),
