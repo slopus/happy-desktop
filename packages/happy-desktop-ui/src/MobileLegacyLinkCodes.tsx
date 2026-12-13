@@ -9,63 +9,69 @@ const DOWNLOAD_URL = "https://link.happy.engineering/download";
 const DOWNLOAD_LINK_TEXT = "link.happy.engineering/download";
 
 export interface MobileLegacyGetAppProps {
-    /** What the person said: they have the app, they don't, or nothing yet. */
-    readonly hasApp?: boolean;
-    onHasAppChange(hasApp: boolean): void;
+    /** The person chose to download the app: the download code stands in the choices' place. */
+    readonly downloading?: boolean;
+    /** "I have Happy mobile app already": the host moves on to linking. */
+    onHaveApp(): void;
+    /** "Download Happy mobile app": the host shows the download code. */
+    onDownload(): void;
 }
 
 /**
- * The legacy flow's first step: whether the phone has Happy yet. Saying it
- * doesn't shows the download code for the phone's camera, in room held from
- * the start, so nothing moves when it appears.
+ * The legacy flow's first step: two choices side by side, or, once the
+ * person chose to download, the download code in their place. Both stand
+ * centred in one fixed room, so the code's centre is where the choices' was.
  */
 export function MobileLegacyGetApp(props: MobileLegacyGetAppProps) {
     return (
         <Box className="happy-mobile-legacy-get-app" data-happy-desktop-ui="mobile-legacy-get-app">
-            <div
-                aria-label="Do you have the Happy mobile app?"
-                className="happy-mobile-legacy-get-app__choices"
-                role="radiogroup"
-            >
-                <Button
-                    aria-checked={props.hasApp === true}
-                    onClick={() => props.onHasAppChange(true)}
-                    role="radio"
-                    size="large"
-                    variant={props.hasApp === true ? "primary" : "secondary"}
-                    width={320}
-                >
-                    I downloaded Happy mobile already
-                </Button>
-                <Button
-                    aria-checked={props.hasApp === false}
-                    onClick={() => props.onHasAppChange(false)}
-                    role="radio"
-                    size="large"
-                    variant={props.hasApp === false ? "primary" : "secondary"}
-                    width={320}
-                >
-                    I don’t have the mobile app
-                </Button>
-            </div>
-            <Box className="happy-mobile-legacy-get-app__download">
-                {props.hasApp === false ? (
-                    <>
-                        <QRCode
-                            data={DOWNLOAD_URL}
-                            data-testid="happy-mobile-store-qr"
-                            label="QR code to download Happy mobile app"
-                            size={224}
-                        />
-                        <p className="happy-mobile-legacy-get-app__detail">
-                            Scan with your phone’s camera, or open{" "}
-                            <span className="happy-mobile-legacy-get-app__raw-url">
-                                {DOWNLOAD_LINK_TEXT}
-                            </span>
-                        </p>
-                    </>
-                ) : null}
-            </Box>
+            {props.downloading ? (
+                <Box className="happy-mobile-legacy-get-app__download">
+                    <QRCode
+                        data={DOWNLOAD_URL}
+                        data-testid="happy-mobile-store-qr"
+                        label="QR code to download Happy mobile app"
+                        size={224}
+                    />
+                    <p className="happy-mobile-legacy-get-app__detail">
+                        Scan with your phone’s camera, or open{" "}
+                        <span className="happy-mobile-legacy-get-app__raw-url">
+                            {DOWNLOAD_LINK_TEXT}
+                        </span>
+                    </p>
+                </Box>
+            ) : (
+                <Box className="happy-mobile-legacy-get-app__choices">
+                    <Box className="happy-mobile-legacy-get-app__choice">
+                        <Button
+                            icon="mobile"
+                            onClick={props.onHaveApp}
+                            size="large"
+                            variant="secondary"
+                            width={256}
+                        >
+                            I have Happy mobile app already
+                        </Button>
+                        <span className="happy-mobile-legacy-get-app__caption">
+                            Go straight to linking.
+                        </span>
+                    </Box>
+                    <Box className="happy-mobile-legacy-get-app__choice">
+                        <Button
+                            icon="download"
+                            onClick={props.onDownload}
+                            size="large"
+                            variant="secondary"
+                            width={256}
+                        >
+                            Download Happy mobile app
+                        </Button>
+                        <span className="happy-mobile-legacy-get-app__caption">
+                            Scan a code with your phone.
+                        </span>
+                    </Box>
+                </Box>
+            )}
         </Box>
     );
 }

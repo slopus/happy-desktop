@@ -35,7 +35,10 @@ import type {
     ComposerModelUsageWatch,
     ComposerModelUsageWindow,
 } from "./ComposerModelControl";
-import { happyAgentCloudAccountKind, happyAgentCloudAccountName } from "./happyAgentCloudAccountName";
+import {
+    happyAgentCloudAccountKind,
+    happyAgentCloudAccountName,
+} from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 

@@ -62,23 +62,16 @@ const screens: readonly {
 }[] = [
     {
         id: "get-app",
-        label: "1 · Get the App, nothing chosen",
+        label: "1 · Get the App, the two choices",
         mode: "dark",
         render: () => setup({ direct: direct.loading }, { step: { kind: "get-app" } }),
     },
     {
         id: "get-app-missing",
-        label: "1 · Get the App, no app yet: the download code",
+        label: "1 · Get the App, Download chosen: the code and Continue",
         mode: "dark",
         render: () =>
-            setup({ direct: direct.loading }, { step: { kind: "get-app", hasApp: false } }),
-    },
-    {
-        id: "get-app-installed",
-        label: "1 · Get the App, already installed",
-        mode: "dark",
-        render: () =>
-            setup({ direct: direct.loading }, { step: { kind: "get-app", hasApp: true } }),
+            setup({ direct: direct.loading }, { step: { kind: "get-app", downloading: true } }),
     },
     {
         id: "link-code",
@@ -96,7 +89,7 @@ const screens: readonly {
         id: "link-emoji",
         label: "2 · Link This Computer, emoji step",
         mode: "dark",
-        render: () => setup({ direct: direct.verifying }),
+        render: () => setup({ direct: direct.verifying, directPhoneConfirmsAlone: true }),
     },
     {
         id: "link-expired",
@@ -112,12 +105,12 @@ const screens: readonly {
     },
     {
         id: "get-app-missing-light",
-        label: "1 · Get the App, no app yet · light appearance",
+        label: "1 · Get the App, Download chosen · light appearance",
         mode: "light",
         render: () =>
             setup(
                 { direct: direct.loading },
-                { appearance: "light", step: { kind: "get-app", hasApp: false } },
+                { appearance: "light", step: { kind: "get-app", downloading: true } },
             ),
     },
     {

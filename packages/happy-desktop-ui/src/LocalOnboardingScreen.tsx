@@ -271,8 +271,10 @@ export interface LocalOnboardingScreenProps {
     readonly happyMobilePairingOptions: DesktopMobilePairingOptions;
     /** How the link step draws its codes (`DesktopMobileLinkCodes`); `one-code` by default. */
     readonly happyMobileLinkCodes?: DesktopMobileLinkCodes;
-    /** Legacy flow: the person said whether the phone has Happy. */
-    onHappyMobileHasAppChange?(hasApp: boolean): void;
+    /** Legacy flow: "I have Happy mobile app already". */
+    onHappyMobileHaveApp?(): void;
+    /** Legacy flow: "Download Happy mobile app". */
+    onHappyMobileDownload?(): void;
     /** Legacy flow: Continue from Get the App to Link This Computer. */
     onHappyMobileGetAppContinue?(): void;
     /** Asks Happy Agent to run Codex's or Grok's own sign-in. */
@@ -505,8 +507,11 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     ...(props.happyMobileLinkCodes
                         ? { linkCodes: props.happyMobileLinkCodes }
                         : {}),
-                    ...(props.onHappyMobileHasAppChange
-                        ? { onHasAppChange: props.onHappyMobileHasAppChange }
+                    ...(props.onHappyMobileHaveApp
+                        ? { onHaveApp: props.onHappyMobileHaveApp }
+                        : {}),
+                    ...(props.onHappyMobileDownload
+                        ? { onDownload: props.onHappyMobileDownload }
                         : {}),
                     ...(props.onHappyMobileGetAppContinue
                         ? { onGetAppContinue: props.onHappyMobileGetAppContinue }
