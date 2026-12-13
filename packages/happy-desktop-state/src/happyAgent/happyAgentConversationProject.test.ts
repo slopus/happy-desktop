@@ -494,7 +494,7 @@ it("keeps a pending Ask User request inside its turn, replacing the tool row", (
         sessionId: "s1",
         showReasoning: false,
         ephemeral: [],
-        pendingUserInputs: [{ requestId: "ask-1", questions }],
+        pendingUserInputs: [{ requestId: "question-1", toolCallId: "ask-1", questions }],
         answeredUserInputs: [],
         expandedGroupIds: new Set(),
         subagents: [],
@@ -510,7 +510,7 @@ it("keeps a pending Ask User request inside its turn, replacing the tool row", (
             opensGroup: true,
             request: {
                 kind: "userInput",
-                requestId: "ask-1",
+                requestId: "question-1",
                 questions,
                 status: "pending",
             },
@@ -524,10 +524,11 @@ it("keeps an answered Ask User request once and prefers it over a stale pending 
         sessionId: "s1",
         showReasoning: false,
         ephemeral: [],
-        pendingUserInputs: [{ requestId: "ask-1", questions }],
+        pendingUserInputs: [{ requestId: "question-1", toolCallId: "ask-1", questions }],
         answeredUserInputs: [
             {
-                requestId: "ask-1",
+                requestId: "question-1",
+                toolCallId: "ask-1",
                 questions,
                 answers: { choice: ["Native"] },
                 createdAt: 1_900,
@@ -545,7 +546,7 @@ it("keeps an answered Ask User request once and prefers it over a stale pending 
         sequence: "00000001",
         request: {
             kind: "userInput",
-            requestId: "ask-1",
+            requestId: "question-1",
             status: "answered",
             answers: { choice: ["Native"] },
             createdAt: 1_900,
@@ -560,7 +561,7 @@ it("appends a pending request with no element of its own and drops an answered o
         sessionId: "s1",
         showReasoning: false,
         ephemeral: [],
-        pendingUserInputs: [{ requestId: "ask-1", questions }],
+        pendingUserInputs: [{ requestId: "question-1", toolCallId: "ask-1", questions }],
         expandedGroupIds: new Set<string>(),
         subagents: [],
     } as const;
@@ -577,7 +578,8 @@ it("appends a pending request with no element of its own and drops an answered o
             pendingUserInputs: [],
             answeredUserInputs: [
                 {
-                    requestId: "ask-1",
+                    requestId: "question-1",
+                    toolCallId: "ask-1",
                     questions,
                     answers: { choice: ["Native"] },
                     createdAt: 1_900,

@@ -224,6 +224,7 @@ function transcriptPendingUserInputsProject(
 ): readonly HappyAgentUserInputRequest[] {
     return session.pendingUserInputs.map((request) => ({
         requestId: request.requestId,
+        toolCallId: request.toolCallId,
         ...(request.context === undefined ? {} : { context: request.context }),
         questions: request.questions.map((question) => ({
             id: question.id,

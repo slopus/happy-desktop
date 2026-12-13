@@ -16,7 +16,8 @@ export type HappyAgentUserInputAnswerMap = Record<string, string[]>;
 export type { HappyAgentUserInputPromptVariant };
 
 export type HappyAgentUserInputPromptProps = {
-    request: HappyAgentUserInputRequest;
+    /** What the card draws and answers; where the question sits is its row's concern. */
+    request: Omit<HappyAgentUserInputRequest, "toolCallId">;
     /**
      * Authoritative settled answers freeze the prompt in place: the same
      * questions, options, and footer, read-only, with the answers ticked.

@@ -769,6 +769,11 @@ export const messageCheck = (() => {
                 value !== null &&
                 !Array.isArray(value) &&
                 value["type"] === "user_input" &&
+                (value["context"] !== undefined
+                    ? typeof value["context"] === "string" &&
+                      value["context"].length <= 100000 &&
+                      value["context"].length >= 1
+                    : true) &&
                 Array.isArray(value["questions"]) &&
                 value["questions"].length <= 4 &&
                 value["questions"].length >= 1 &&

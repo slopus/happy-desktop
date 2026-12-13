@@ -479,7 +479,7 @@ function projectQuestionElement(question: Question): Extract<ChatElement, { kind
         runId: question.runId,
         createdAt: question.createdAt,
         kind: "tool_call",
-        toolCallId: question.id,
+        toolCallId: questionToolCallId(question),
         name: "request_user_input",
         arguments: {
             questions: question.questions,
@@ -528,7 +528,7 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
             question !== undefined &&
             !questionAsked &&
             element.kind === "tool_call" &&
-            element.toolCallId === question.id
+            element.toolCallId === questionToolCallId(question)
         )
             questionAsked = true;
         elements.push(element);
@@ -1666,9 +1666,19 @@ function projectAgent(
     return value;
 }
 
+/**
+ * The call whose transcript row is this question's row. A daemon that predates
+ * `toolCallId`, or a question no call asked, gives none, and the question then
+ * stands on its own ID.
+ */
+function questionToolCallId(question: Question): string {
+    return question.toolCallId ?? question.id;
+}
+
 function projectQuestion(question: Question): UserInputRequest {
     return {
         requestId: question.id,
+        toolCallId: questionToolCallId(question),
         ...(question.context === undefined ? {} : { context: question.context }),
         questions: question.questions.map((prompt) => ({
             id: prompt.id,
@@ -1695,6 +1705,7 @@ function answeredQuestionsProject(
             : [
                   {
                       requestId: question.id,
+                      toolCallId: questionToolCallId(question),
                       ...(question.context === undefined ? {} : { context: question.context }),
                       questions: question.questions.map((prompt) => ({
                           id: prompt.id,
@@ -2391,6 +2402,7 @@ function projectToolPresentation(
         case "user_input":
             return {
                 kind: "user_input",
+                ...(presentation.context === undefined ? {} : { context: presentation.context }),
                 questions: presentation.questions,
                 answers: presentation.answers,
             };

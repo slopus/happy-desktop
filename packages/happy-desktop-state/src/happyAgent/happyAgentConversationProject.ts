@@ -182,9 +182,9 @@ const profileAuthors = new WeakMap<HappyAgentProfile, ConversationAuthor>();
 /**
  * Projects Happy Agent's flat application transcript into Happy's shared
  * conversation rows. The element order is already authoritative; this pass only
- * changes presentation vocabulary and assigns matching sequence keys — with one
- * deliberate exception: a question still waiting on the reader is pinned to the
- * end, because that is what the conversation is stopped on.
+ * changes presentation vocabulary and assigns matching sequence keys. A question
+ * takes the place of the call that asked it, waiting or answered; one whose call
+ * has no row yet is appended at the end until that row arrives.
  */
 export function happyAgentConversationProject(
     input: HappyAgentConversationInput,
@@ -216,13 +216,14 @@ export function happyAgentConversationProject(
         return cache.entries;
 
     const entries: ConversationEntry[] = [];
+    // Keyed by the call that asked each question, which is the row it takes.
     const userInputs = new Map<string, ProjectableUserInput>();
     for (const request of input.pendingUserInputs)
-        userInputs.set(request.requestId, { state: "pending", request });
+        userInputs.set(request.toolCallId, { state: "pending", request });
     // The resolved inbox record is authoritative across the brief interval in
     // which a session snapshot can still carry the same request as pending.
     for (const request of input.answeredUserInputs)
-        userInputs.set(request.requestId, { state: "answered", request });
+        userInputs.set(request.toolCallId, { state: "answered", request });
     const { starts, omittedInboundMessageIds } = turnStartsOf(input.elements, input);
     // A session with no children has no row to place one on, so the whole
     // placement pass — and the scan of every element that feeds it — is skipped.
@@ -284,14 +285,14 @@ export function happyAgentConversationProject(
     for (const entry of input.ephemeral) entries.push(resequence(entry, entries.length));
     // A connector may report a question before its tool row arrives. Keep that
     // request visible once until the chronological row can take its place.
-    const projectedRequestIds = new Set(
-        entries.flatMap((entry) => (entry.kind === "request" ? [entry.request.requestId] : [])),
+    const projectedRowIds = new Set(
+        entries.flatMap((entry) => (entry.kind === "request" ? [entry.id] : [])),
     );
     for (const request of input.pendingUserInputs) {
         // An answered record settles the same question in place, so a session
         // snapshot still calling it pending adds nothing here.
-        if (userInputs.get(request.requestId)?.state !== "pending") continue;
-        if (projectedRequestIds.has(request.requestId)) continue;
+        if (userInputs.get(request.toolCallId)?.state !== "pending") continue;
+        if (projectedRowIds.has(userInputRowId(request.toolCallId))) continue;
         entries.push(
             resequence(userInputRequestProject({ state: "pending", request }, ""), entries.length),
         );
@@ -392,6 +393,7 @@ function userInputRequestEqual(
     return (
         left === right ||
         (left.requestId === right.requestId &&
+            left.toolCallId === right.toolCallId &&
             left.context === right.context &&
             listEqual(left.questions, right.questions, requestQuestionEqual))
     );
@@ -404,6 +406,7 @@ function answeredUserInputEqual(
     if (left === right) return true;
     return (
         left.requestId === right.requestId &&
+        left.toolCallId === right.toolCallId &&
         left.context === right.context &&
         left.createdAt === right.createdAt &&
         left.resolvedAt === right.resolvedAt &&
@@ -474,6 +477,15 @@ function happyAgentConversationFailureText(text: string): string {
     return `${text} Try running /compact to heal this session.`;
 }
 
+/**
+ * A question's row identity, the same whether it waits, has just been answered,
+ * or is read back from its call's recorded answer, so answering it updates the
+ * card in place.
+ */
+function userInputRowId(toolCallId: string): string {
+    return `request:${toolCallId}`;
+}
+
 function userInputRequestProject(
     input: ProjectableUserInput,
     sequence: string,
@@ -481,7 +493,7 @@ function userInputRequestProject(
     if (input.state === "answered")
         return {
             kind: "request",
-            id: `request:${input.request.requestId}`,
+            id: userInputRowId(input.request.toolCallId),
             sequence,
             request: {
                 kind: "userInput",
@@ -497,7 +509,7 @@ function userInputRequestProject(
     const request = input.request;
     return {
         kind: "request",
-        id: `request:${request.requestId}`,
+        id: userInputRowId(request.toolCallId),
         sequence,
         request: {
             kind: "userInput",
@@ -510,17 +522,18 @@ function userInputRequestProject(
 }
 
 function userInputPresentationProject(
-    requestId: string,
+    toolCallId: string,
     presentation: Extract<ToolPresentation, { kind: "user_input" }>,
     sequence: string,
 ): ConversationRequestEntry {
     return {
         kind: "request",
-        id: `request:${requestId}`,
+        id: userInputRowId(toolCallId),
         sequence,
         request: {
             kind: "userInput",
-            requestId,
+            requestId: toolCallId,
+            ...(presentation.context === undefined ? {} : { context: presentation.context }),
             questions: presentation.questions.map((question) => ({
                 id: question.id,
                 header: question.header,
