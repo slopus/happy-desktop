@@ -245,7 +245,12 @@ import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
-import { desktopAnalyticsCreate, desktopOs, type DesktopAnalytics } from "./desktopAnalytics";
+import {
+    desktopAnalyticsCreate,
+    desktopOs,
+    type DesktopAnalytics,
+    type DesktopFeatureFlags,
+} from "./desktopAnalytics";
 import { desktopAgentUpdateStoreCreate } from "./desktopAgentUpdateStore";
 import {
     DesktopAgentBrokenGate,
@@ -760,6 +765,7 @@ function DesktopOnboardingGate(props: {
             : happyAgentMobileConnectorStoreUnfollowed,
         clock: props.clock,
         online: () => true,
+        ...(snapshot.happyMobileLinkCodes ? { linkCodes: snapshot.happyMobileLinkCodes } : {}),
     });
     // Nothing has answered yet, so nothing is known to be owed. On an ordinary
     // launch the boot cover holds the window meanwhile; a first launch spends
@@ -816,6 +822,12 @@ function DesktopOnboardingGate(props: {
             onHappyMobileConnect={() => props.store.happyMobileConnect()}
             onHappyMobileSkip={() => props.store.happyMobileSkip()}
             happyMobilePairingOptions={pairingOptions}
+            {...(snapshot.happyMobileLinkCodes
+                ? { happyMobileLinkCodes: snapshot.happyMobileLinkCodes }
+                : {})}
+            onHappyMobileHaveApp={() => props.store.happyMobileHaveApp()}
+            onHappyMobileDownload={() => props.store.happyMobileDownload()}
+            onHappyMobileGetAppContinue={() => props.store.happyMobileGetAppContinue()}
             onStageSelect={(stage) => {
                 if (stage === forward) props.store.assistantsContinue();
                 else if (stage === "setup" || stage === "subscriptions")
@@ -959,12 +971,24 @@ function desktopRemoteWaitlisted(directory: HappyAgentDirectorySnapshot): boolea
 
 /**
  * The welcome's Happy Cloud half: tagged "Waitlist" too while one of this
- * app's servers waits its turn.
+ * app's servers waits its turn, and "Sign up" while `desktop-cloud-qr-signin`
+ * is off and it leads to the Cloud's own sign-in.
  */
-function desktopWelcomeWayCloud(waitlisted: boolean) {
-    return waitlisted
-        ? { ...happyAgentWelcomeWayCloud, tag: happyAgentWelcomeWayCloudWaitlistedTag }
-        : happyAgentWelcomeWayCloud;
+function desktopWelcomeWayCloud(waitlisted: boolean, qrSignIn: boolean) {
+    return {
+        ...happyAgentWelcomeWayCloud,
+        ...(qrSignIn ? {} : { actionLabel: "Sign up" }),
+        ...(waitlisted ? { tag: happyAgentWelcomeWayCloudWaitlistedTag } : {}),
+    };
+}
+
+/** Whether `desktop-cloud-qr-signin` is on, for the welcome's Happy Cloud label. */
+function useDesktopCloudQrSignIn(flags: DesktopFeatureFlags): boolean {
+    return useSyncExternalStore(
+        flags.subscribe,
+        () => flags.get().cloudQrSignIn,
+        () => flags.get().cloudQrSignIn,
+    );
 }
 
 /**
@@ -981,7 +1005,7 @@ interface DesktopLocalHappy {
 
 interface DesktopRendererProps {
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
-    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected" | "featureFlags">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
     commandPalette: CommandPaletteStore;
@@ -1091,6 +1115,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
     const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const cloudConnect = props.cloudConnect;
     const cloudPhoneSignIn = props.cloudPhoneSignIn;
+    const cloudQrSignIn = useDesktopCloudQrSignIn(props.analytics.featureFlags);
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
@@ -1136,7 +1161,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                       onAction: localBegin,
                                   },
                                   {
-                                      ...desktopWelcomeWayCloud(waitlisted),
+                                      ...desktopWelcomeWayCloud(waitlisted, cloudQrSignIn),
                                       onAction: () => {
                                           props.analytics.wayChosen("happy_cloud", "start");
                                           // A server kept waiting its turn: its reservation,
@@ -1149,8 +1174,13 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                           // Happy Cloud's introduction over the phone's
                                           // code or this computer; a shell that cannot make
                                           // a code signs in on the Cloud's own screen,
-                                          // which introduces it.
-                                          else if (cloudPhoneSignIn) cloudPhoneSignIn.open("start");
+                                          // which introduces it, and so does one while
+                                          // `desktop-cloud-qr-signin` is off.
+                                          else if (
+                                              cloudPhoneSignIn &&
+                                              props.analytics.featureFlags.get().cloudQrSignIn
+                                          )
+                                              cloudPhoneSignIn.open("start");
                                           else cloudConnect.welcomeConnectOpen();
                                       },
                                   },
@@ -1845,7 +1875,7 @@ function DesktopCloudSignInNotice(props: { store: DesktopCloudSignInNoticeStore 
  */
 function DesktopWays(props: {
     /** Told which way the person took. */
-    analytics: Pick<DesktopAnalytics, "wayChosen">;
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "featureFlags">;
     ways: DesktopWaysStore;
     appearance: AppearanceStore;
     runtime: DesktopRuntimeStore;
@@ -1874,6 +1904,7 @@ function DesktopWays(props: {
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
     );
+    const cloudQrSignIn = useDesktopCloudQrSignIn(props.analytics.featureFlags);
     if (!open) return null;
     return (
         <WelcomeScreen
@@ -1897,15 +1928,20 @@ function DesktopWays(props: {
                         },
                     },
                     {
-                        ...desktopWelcomeWayCloud(waitlisted),
+                        ...desktopWelcomeWayCloud(waitlisted, cloudQrSignIn),
                         onAction: () => {
                             props.analytics.wayChosen("happy_cloud", "add");
                             props.ways.waysClose();
                             // The same way in as the start page's: Happy
                             // Cloud's introduction over the phone's code or
                             // this computer, here over the app. A shell that cannot make a
-                            // code opens the Cloud's own screens.
-                            if (props.cloudPhoneSignIn) props.cloudPhoneSignIn.open("add");
+                            // code opens the Cloud's own screens, as does
+                            // `desktop-cloud-qr-signin` off.
+                            if (
+                                props.cloudPhoneSignIn &&
+                                props.analytics.featureFlags.get().cloudQrSignIn
+                            )
+                                props.cloudPhoneSignIn.open("add");
                             else props.cloudConnect.connectOpen();
                         },
                     },
@@ -2855,6 +2891,10 @@ if (mediaPreviewBridge) {
         // the same local connection store and transport as the workspace.
         const onboardingStore = localOnboardingStoreCreate(desktopBridge, {
             agentSetupActive: welcome.get().welcomeAcknowledged,
+            // `desktop-local-one-qr`: one QR link when on, else Get the App
+            // and then the code as the Happy Agent gives it.
+            happyMobileLinkCodes: () =>
+                analytics.featureFlags.get().localOneQr ? "one-code" : "legacy-two-codes",
             // A vendor's sign-in page opens in the person's own browser.
             externalOpen: desktopExternalLinkOpen(desktopBridge),
             chiefOfStaff: {

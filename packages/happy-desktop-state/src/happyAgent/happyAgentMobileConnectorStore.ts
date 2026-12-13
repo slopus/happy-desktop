@@ -8,7 +8,6 @@ import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentVersionAtLeast } from "../happyAgentConnection/compatibility.js";
-import { happyDirectPairingLinkFormat } from "../happyLinks/happyDirectPairingLink.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 
 /** The caller's connector socket, pairing, and paired phones, without its ordering stamp. */
@@ -49,16 +48,6 @@ export interface HappyAgentMobileConnectorSnapshot {
     /** Why the last start, confirm, or cancel was refused. Cleared by the next one. */
     readonly actionError?: string;
     readonly removal?: HappyAgentMobileDeviceRemoval;
-}
-
-/**
- * The pairing with its code as the link one QR code carries, which the phone's
- * camera and Happy's own scanner both open. A code in any other form is kept
- * as the Happy Agent gave it.
- */
-function pairingLinked(pairing: MobileConnector["pairing"]): MobileConnector["pairing"] {
-    if (pairing?.qr == null) return pairing;
-    return { ...pairing, qr: happyDirectPairingLinkFormat(pairing.qr) ?? pairing.qr };
 }
 
 /**
@@ -171,7 +160,7 @@ export function happyAgentMobileConnectorStoreCreate(
                 ...(removalGone ? rest : current),
                 connector: {
                     kind: "ready",
-                    connector: { status, pairing: pairingLinked(pairing), devices, error },
+                    connector: { status, pairing, devices, error },
                 },
                 phoneConfirmsAlone: happyAgentVersionAtLeast(
                     deps.sync.health()?.version.daemon,

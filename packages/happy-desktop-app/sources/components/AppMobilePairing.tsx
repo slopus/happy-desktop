@@ -1,14 +1,16 @@
 import { useSyncExternalStore } from "react";
-import type {
-    HappyAgentClockStore,
-    HappyAgentMobileConnectorRead,
-    HappyAgentMobileConnectorSnapshot,
-    HappyAgentMobileConnectorStore,
+import {
+    happyDirectPairingLinkFormat,
+    type HappyAgentClockStore,
+    type HappyAgentMobileConnectorRead,
+    type HappyAgentMobileConnectorSnapshot,
+    type HappyAgentMobileConnectorStore,
 } from "happy-desktop-state";
 import {
     MobileDirectConnectionSection,
     MobilePairingOptions,
     mobileDirectPairingEngaged,
+    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type MobilePairingOptionsLayout,
 } from "happy-desktop-ui";
@@ -31,6 +33,12 @@ export interface AppMobilePairingProps {
     readonly clock: HappyAgentClockStore;
     /** Why actions cannot currently reach this Happy Agent. */
     readonly unavailable?: string;
+    /**
+     * How the code is drawn: `one-code` (the default) carries it as the link
+     * the phone's camera and Happy's scanner both open; `legacy-two-codes`
+     * as the Happy Agent gave it, `happy://direct?…`, for Happy's scanner alone.
+     */
+    readonly linkCodes?: DesktopMobileLinkCodes;
     /** Read when an action fires, so a stale render cannot act on a lost connection. */
     online(): boolean;
 }
@@ -91,6 +99,22 @@ export function AppMobileDirectSection(props: {
     );
 }
 
+/**
+ * The connector with its pairing code in the form `linkCodes` draws: as the
+ * link one QR code carries, unless the legacy codes want it raw. A code in
+ * any other form is kept as the Happy Agent gave it.
+ */
+function connectorFor(
+    connector: HappyAgentMobileConnectorRead,
+    linkCodes: DesktopMobileLinkCodes | undefined,
+): HappyAgentMobileConnectorRead {
+    const pairing = connector.kind === "ready" ? connector.connector.pairing : null;
+    if (linkCodes === "legacy-two-codes" || pairing?.qr == null) return connector;
+    const qr = happyDirectPairingLinkFormat(pairing.qr);
+    if (qr === undefined || connector.kind !== "ready") return connector;
+    return { ...connector, connector: { ...connector.connector, pairing: { ...pairing, qr } } };
+}
+
 /** Owns the countdown's clock subscription, so only the code repaints every second. */
 function AppMobilePairingOptions(
     props: AppMobilePairingProps & { readonly snapshot: HappyAgentMobileConnectorSnapshot },
@@ -104,7 +128,7 @@ function AppMobilePairingOptions(
         <MobilePairingOptions
             layout={props.layout}
             now={now}
-            direct={snapshot.connector}
+            direct={connectorFor(snapshot.connector, props.linkCodes)}
             directStarting={snapshot.starting}
             directConfirming={snapshot.confirming}
             directCancelling={snapshot.cancelling}

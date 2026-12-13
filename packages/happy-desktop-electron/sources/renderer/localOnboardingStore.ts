@@ -1,4 +1,5 @@
 import type {
+    DesktopMobileLinkCodes,
     LocalOnboardingAccountAdd,
     LocalOnboardingAccountType,
     LocalOnboardingAssistant,
@@ -124,6 +125,16 @@ export interface LocalOnboardingViewSnapshot {
     readonly failure?: LocalOnboardingFailure;
     /** The optional mobile steps, materialized only until setup completes. */
     readonly happyMobile?: HappyMobileOnboardingSnapshot;
+    /**
+     * How the phone step draws its codes, decided once as it first shows and
+     * kept, so the screen never changes under the person.
+     */
+    readonly happyMobileLinkCodes?: DesktopMobileLinkCodes;
+    /**
+     * With `legacy-two-codes`, Get the App before the code: asking whether
+     * the phone has Happy, or showing its download code. Absent once passed.
+     */
+    readonly happyMobileGetApp?: "ask" | "downloading";
     readonly chiefOfStaffReady: boolean;
     /**
      * Happy Agent's own install and sign-in for each assistant, read while
@@ -185,6 +196,12 @@ export interface LocalOnboardingStore {
     readonly sandboxSkip?: () => void;
     happyMobileConnect(): void;
     happyMobileSkip(): void;
+    /** Get the App: "I have Happy mobile app already", on to the code. */
+    happyMobileHaveApp(): void;
+    /** Get the App: "Download Happy mobile app", its download code. */
+    happyMobileDownload(): void;
+    /** Get the App's Continue under the download code, on to the code. */
+    happyMobileGetAppContinue(): void;
     /** The direct connector whose code the mobile steps offer. */
     happyMobileDirect(): HappyAgentMobileConnectorStore;
 }
@@ -224,6 +241,11 @@ export interface LocalOnboardingStoreOptions {
     readonly agentSetupActive?: boolean;
     /** Opens a vendor's sign-in page in the person's browser. */
     readonly externalOpen?: (url: string) => void;
+    /**
+     * How the phone step draws its codes, read once as it first shows;
+     * `one-code` when absent.
+     */
+    readonly happyMobileLinkCodes?: () => DesktopMobileLinkCodes;
 }
 
 /**
@@ -339,8 +361,32 @@ export function localOnboardingStoreCreate(
     let agentSetupActive = options.agentSetupActive === true;
 
     const publish = (next: LocalOnboardingViewSnapshot) => {
-        snapshot = next;
+        snapshot = happyMobileLinkCodesDecide(next);
         for (const listener of listeners) listener();
+    };
+    /** The phone step's codes, decided the first time it shows. */
+    const happyMobileLinkCodesDecide = (
+        next: LocalOnboardingViewSnapshot,
+    ): LocalOnboardingViewSnapshot => {
+        if (
+            next.happyMobileLinkCodes !== undefined ||
+            next.onboarding?.stage !== "project" ||
+            next.happyMobile?.status !== "desktop"
+        )
+            return next;
+        const linkCodes = options.happyMobileLinkCodes?.() ?? "one-code";
+        return {
+            ...next,
+            happyMobileLinkCodes: linkCodes,
+            ...(linkCodes === "legacy-two-codes" && next.happyMobile.step.kind === "link"
+                ? { happyMobileGetApp: "ask" as const }
+                : {}),
+        };
+    };
+    const happyMobileGetAppSet = (next: "ask" | "downloading" | undefined) => {
+        if (snapshot.happyMobileGetApp === undefined) return;
+        const { happyMobileGetApp: _passed, ...rest } = snapshot;
+        publish(next === undefined ? rest : { ...rest, happyMobileGetApp: next });
     };
     const onboardingSet = (next: LocalOnboardingSnapshot) => {
         if (Object.is(snapshot.onboarding, next)) return;
@@ -1707,6 +1753,15 @@ export function localOnboardingStoreCreate(
         happyMobileDirect() {
             return happyMobileStore?.direct ?? happyAgentMobileConnectorStoreNoop;
         },
+        happyMobileHaveApp() {
+            happyMobileGetAppSet(undefined);
+        },
+        happyMobileDownload() {
+            happyMobileGetAppSet("downloading");
+        },
+        happyMobileGetAppContinue() {
+            if (snapshot.happyMobileGetApp === "downloading") happyMobileGetAppSet(undefined);
+        },
     };
 }
 
@@ -1800,7 +1855,18 @@ export function localOnboardingView(
             if (!mobile || mobile.status === "checking") return { kind: "happy-mobile-checking" };
             switch (mobile.status) {
                 case "desktop":
-                    return { kind: "happy-mobile-desktop", step: mobile.step };
+                    return {
+                        kind: "happy-mobile-desktop",
+                        step:
+                            snapshot.happyMobileGetApp && mobile.step.kind === "link"
+                                ? {
+                                      kind: "get-app",
+                                      ...(snapshot.happyMobileGetApp === "downloading"
+                                          ? { downloading: true }
+                                          : {}),
+                                  }
+                                : mobile.step,
+                    };
                 case "offer":
                     return {
                         busy: false,

@@ -41,6 +41,11 @@ export interface AnalyticsClient {
         properties: AnalyticsEventProperties<E>,
         options?: AnalyticsTrackOptions,
     ): void;
+    /**
+     * Asks PostHog which of `keys` are on for this installation. Absent on a
+     * client that cannot ask, such as a test's.
+     */
+    flagsAsk?(keys: readonly string[]): Promise<ReadonlySet<string>>;
 }
 
 export interface AnalyticsClientOptions {
@@ -230,6 +235,33 @@ export function analyticsClientCreate(options: AnalyticsClientOptions): Analytic
                 // Outlives the window it was sent from; best effort, like anything sent at close.
                 ...(trackOptions?.beacon ? { keepalive: true } : {}),
             }).catch(() => undefined);
+        },
+        /**
+         * PostHog's `/flags` for `keys` under the same key and install ID as
+         * events: the keys whose `enabled` is true. A key it leaves out, any
+         * failure, and analytics being off all answer off, and nothing is
+         * asked while analytics is off.
+         */
+        async flagsAsk(keys) {
+            const apiKey = sendable();
+            if (apiKey === undefined) return new Set();
+            try {
+                const response = await fetch(`${host}/flags?v=2`, {
+                    ...REQUEST,
+                    body: JSON.stringify({
+                        api_key: apiKey,
+                        distinct_id: options.distinctId(),
+                        flag_keys_to_evaluate: keys,
+                    }),
+                });
+                if (!response.ok) return new Set();
+                const body = (await response.json()) as {
+                    readonly flags?: Readonly<Record<string, { readonly enabled?: unknown }>>;
+                };
+                return new Set(keys.filter((key) => body.flags?.[key]?.enabled === true));
+            } catch {
+                return new Set();
+            }
         },
     };
 }
