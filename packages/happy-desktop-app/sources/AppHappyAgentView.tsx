@@ -3304,6 +3304,10 @@ function happyAgentSections(
     attention: HappyAgentAttentionSnapshot,
     subtaskUnreadShown: boolean,
     folded?: ReadonlySet<string>,
+    spaces?: {
+        readonly connectionId: string;
+        readonly navigation: import("happy-desktop-state").SpaceNavigation;
+    },
 ): SidebarSection[] {
     return directory.happyAgents.flatMap((happyAgent) => {
         const bots = sidebarBots(happyAgent);
@@ -3325,7 +3329,11 @@ function happyAgentSections(
                       ),
                   ]
                 : []),
-            // The reader's pin groups stand between the bots and Recent, and
+            // The whole Bots block, including subtasks, precedes the open Spaces for this server.
+            ...(spaces?.connectionId === happyAgent.id
+                ? openedSpaceSections(spaces.navigation)
+                : []),
+            // The reader's pin groups stand before Recent, and
             // only while there is a group: an empty list draws nothing.
             ...((happyAgent.taskPins?.groups.length ?? 0) > 0
                 ? [happyAgentPinsSection(happyAgent, titleShimmerEnabled, subtaskUnreadShown)]
@@ -3686,9 +3694,8 @@ function rowAgentLinkMenuItems(
 }
 
 /**
- * The fixed destinations, under no heading, follow the optional Spaces
- * section. Activity and Artifacts keep their
- * own order. Artifacts holds documents, todo lists, calendars and Spaces. Then
+ * The fixed destinations lead the sidebar, under no heading. Activity comes
+ * before Artifacts, which holds documents, todo lists, calendars and Spaces. Then
  * Pipelines, where the server runs them. A machine's plugins are in Settings,
  * not here. The reader's Surfaces have no rows:
  * they open from links, ⌘K, and where they are made. A refused join — one
@@ -5581,7 +5588,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
             }}
             sections={[
-                ...openedSpaceSections(navigation),
                 happyAgentTopSection(
                     active?.id ?? props.happyAgentId,
                     active,
@@ -5611,6 +5617,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   )
                                 : sidebarCollapse.collapsed
                             : undefined,
+                        active ? { connectionId: active.id, navigation } : undefined,
                     ),
                     sidebarCollapse.collapsed,
                     voiceFocus,
