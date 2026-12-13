@@ -24,12 +24,11 @@ export function openedSpaceRows(navigation: SpaceNavigation): SidebarItem[] {
         return {
             id: spaceRowId(spaceId),
             label,
-            depth: 1,
             kind: "project",
             icon: "space",
             tint: "indigo",
             reorderable: false,
-            action: { icon: "close", label: `Close ${label}`, reveal: "hover" },
+            action: { icon: "close", label: `Remove ${label} from sidebar`, reveal: "hover" },
         };
     });
 }

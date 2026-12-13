@@ -1450,7 +1450,7 @@ export interface AppHappyAgentViewProps {
     spacesOpen?: boolean;
     spaceId?: string;
     spacePreview?: boolean;
-    onSpacesOpen?(happyAgentId: string, replace?: boolean): void;
+    onSpacesOpen?(happyAgentId: string): void;
     onSpaceBack?(happyAgentId: string): void;
     onSpaceOpen?(happyAgentId: string, spaceId: string, preview: boolean): void;
     /** The artifact the URL opens in the viewer, within those artifacts. */
@@ -3686,9 +3686,9 @@ function rowAgentLinkMenuItems(
 }
 
 /**
- * The first group in the sidebar, under no heading. Activity leads it,
- * Artifacts under it; both are always there, never move, and nothing is dragged
- * past them. Artifacts holds documents, todo lists and calendars. Then
+ * The first group in the sidebar, under no heading. Recently opened Spaces
+ * lead the fixed destinations, newest first. Activity and Artifacts keep their
+ * own order. Artifacts holds documents, todo lists, calendars and Spaces. Then
  * Pipelines, where the server runs them. A machine's plugins are in Settings,
  * not here. The reader's Surfaces have no rows:
  * they open from links, ⌘K, and where they are made. A refused join — one
@@ -3716,9 +3716,9 @@ function happyAgentTopSection(
                   error: `Could not join “${refused ?? "this Surface"}”. ${failure.error.message}`,
               }),
         items: [
+            ...openedSpaceRows(navigation),
             { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
             ARTIFACTS_SIDEBAR_ITEM,
-            ...openedSpaceRows(navigation),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
@@ -5404,9 +5404,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemAction={(id) => {
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
-                if (opened && spaces && active) {
-                    spaces.spaceClose(opened.spaceId);
-                    if (props.spaceId === opened.spaceId) props.onSpacesOpen?.(active.id, true);
+                if (opened && spaces) {
+                    spaces.shortcutRemove(opened.spaceId);
                     return;
                 }
                 const row = happyAgentItemParse(id);
