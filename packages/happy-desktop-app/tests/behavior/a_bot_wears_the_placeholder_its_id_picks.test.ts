@@ -57,7 +57,7 @@ it("wears its id's placeholder on its row, while it is made, and in the palette"
         sessionCreateAvailable: false,
         workspaceCreateAvailable: false,
         taskCreateAvailable: false,
-        query: "",
+        query: "Rex",
         themeMode: "system",
         scrollbarVisibility: "automatic",
         linkOpenPlacement: "panel",
