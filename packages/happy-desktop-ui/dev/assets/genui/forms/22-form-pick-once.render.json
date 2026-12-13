@@ -1,0 +1,92 @@
+{
+    "genuiRender": 1,
+    "compiler": "1.0.0",
+    "fallback": "Option A or option B: pick one picture for the welcome screen.",
+    "root": "card",
+    "viewers": {},
+    "elements": {
+        "card.title": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Option A or option B?"
+                    }
+                ],
+                "role": "title"
+            }
+        },
+        "card.subtitle": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Pick one; it's sent at once"
+                    }
+                ],
+                "role": "subtitle"
+            }
+        },
+        "card.heading": {
+            "type": "box",
+            "props": {
+                "gap": "tight",
+                "grow": true
+            },
+            "children": ["card.title", "card.subtitle"]
+        },
+        "card.header": {
+            "type": "box",
+            "props": {
+                "role": "header",
+                "direction": "row",
+                "gap": "inline",
+                "align": "start",
+                "justify": "between"
+            },
+            "children": ["card.heading"]
+        },
+        "select": {
+            "type": "input",
+            "props": {
+                "name": "choice",
+                "label": "Welcome picture",
+                "kind": "select",
+                "layout": "cards",
+                "submitOnPick": true,
+                "options": [
+                    {
+                        "value": "a",
+                        "label": "Option A",
+                        "image": {
+                            "file": "assets/form-option-a.jpg",
+                            "width": 1248,
+                            "height": 832,
+                            "thumbhash": "6+cFFYQKg6qZV5ZzmVmWeAmGhVBo",
+                            "alt": "A reading nook by an arched window"
+                        }
+                    },
+                    {
+                        "value": "b",
+                        "label": "Option B",
+                        "image": {
+                            "file": "assets/form-option-b.jpg",
+                            "width": 1248,
+                            "height": 832,
+                            "thumbhash": "L/gFFYa/pnlnmZlniJeIeI9393eH",
+                            "alt": "A desk corner with a plant and a mug"
+                        }
+                    }
+                ]
+            }
+        },
+        "card": {
+            "type": "box",
+            "props": {
+                "role": "card",
+                "gap": "blocks"
+            },
+            "children": ["card.header", "select"]
+        }
+    }
+}

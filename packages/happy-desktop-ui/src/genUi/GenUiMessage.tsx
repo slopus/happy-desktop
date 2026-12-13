@@ -1,10 +1,18 @@
-import type {
-    ConversationGenUiCard,
-    ConversationGenUiDocument,
-    ConversationGenUiImage,
-    HappyAgentGenUiActionResult,
-    HappyAgentGenUiSource,
+import {
+    HAPPY_AGENT_GEN_UI_FORM_EMPTY,
+    happyAgentGenUiFormCurrent,
+    type ConversationGenUiCard,
+    type ConversationGenUiDocument,
+    type ConversationGenUiForm,
+    type ConversationGenUiImage,
+    type HappyAgentGenUiActionResult,
+    type HappyAgentGenUiFormAnswers,
+    type HappyAgentGenUiFormDraft,
+    type HappyAgentGenUiFormLocal,
+    type HappyAgentGenUiSource,
+    type HappyAgentGenUiToolCall,
 } from "happy-desktop-state";
+import type { GenUiFormHost } from "./genUiFormContext";
 import type { InlinePageFit } from "../inlinePageFit";
 import { GenUiCard, type GenUiClusterSecretHost, type GenUiPluginHost } from "./GenUiArtifact";
 import type { GenUiActionType } from "./genUiRender";
@@ -28,6 +36,48 @@ export interface GenUiMessageHost {
     readonly results?: (
         source: HappyAgentGenUiSource,
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
+    /** Forms' local answers and their submission, where the server takes forms. */
+    readonly forms?: GenUiMessageForms;
+}
+
+/** The forms of a conversation's cards, each named by the call that showed it. */
+export interface GenUiMessageForms {
+    /** Whether answers can be sent from this conversation, as a message can. */
+    readonly writable: boolean;
+    local(call: HappyAgentGenUiToolCall): HappyAgentGenUiFormLocal;
+    draftUpdate(call: HappyAgentGenUiToolCall, name: string, draft: HappyAgentGenUiFormDraft): void;
+    errorsUpdate(call: HappyAgentGenUiToolCall, errors: ReadonlyMap<string, string>): void;
+    submit(
+        call: HappyAgentGenUiToolCall,
+        element: string,
+        answers: HappyAgentGenUiFormAnswers,
+    ): Promise<void>;
+}
+
+/* What an open form says where it cannot be answered from this window. */
+const FORMS_UNSERVED = "This server can’t take answers from Happy yet.";
+const NO_OP = () => undefined;
+
+/** A card's form as the renderer takes it: the call's state, joined with this window's. */
+function formHostOf(
+    form: ConversationGenUiForm,
+    forms: GenUiMessageForms | undefined,
+): GenUiFormHost {
+    const call = form.toolCall;
+    const local = forms?.local(call) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY;
+    const current = happyAgentGenUiFormCurrent(form, local.answered);
+    return {
+        state: current.state,
+        writable: forms?.writable === true,
+        submission: current.submission,
+        local,
+        draftUpdate: forms ? (name, draft) => forms.draftUpdate(call, name, draft) : NO_OP,
+        errorsUpdate: forms ? (errors) => forms.errorsUpdate(call, errors) : NO_OP,
+        submit: forms
+            ? (element, answers) => forms.submit(call, element, answers)
+            : () => Promise.reject(new Error(FORMS_UNSERVED)),
+        ...(forms ? {} : { unavailable: FORMS_UNSERVED }),
+    };
 }
 
 const ACTIONS: ReadonlySet<GenUiActionType> = new Set([
@@ -52,6 +102,8 @@ export function GenUiMessage(props: {
     readonly images?: readonly ConversationGenUiImage[];
     /** Set when the server recorded the card with its call, whose route saves its forms. */
     readonly card?: ConversationGenUiCard;
+    /** Set when the card is a form, with the state its call carries. */
+    readonly form?: ConversationGenUiForm;
     readonly host?: GenUiMessageHost;
     readonly fit: InlinePageFit;
 }) {
@@ -87,6 +139,7 @@ export function GenUiMessage(props: {
                     document={document}
                     fileUrl={(path) => files.get(path) ?? MISSING_FILE}
                     framed
+                    {...(props.form ? { form: formHostOf(props.form, host?.forms) } : {})}
                     {...(source ? { source } : {})}
                     {...(source && host?.clusterSecrets
                         ? { clusterSecrets: host.clusterSecrets }

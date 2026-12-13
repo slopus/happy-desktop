@@ -1760,7 +1760,8 @@ export {
 } from "./genUi/GenUiArtifact";
 export type { GenUiInlineHost } from "./pages/artifacts/genUiInlineHost";
 export { messageSettingsPageFromHref } from "./messageReferences";
-export { GenUiMessage, type GenUiMessageHost } from "./genUi/GenUiMessage";
+export { GenUiMessage, type GenUiMessageForms, type GenUiMessageHost } from "./genUi/GenUiMessage";
+export type { GenUiFormHost } from "./genUi/genUiFormContext";
 export {
     GenUiRenderView,
     type GenUiActionHandler,

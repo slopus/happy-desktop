@@ -2,7 +2,7 @@ import { partitionComponentProps } from "./componentProps";
 import { useCallback, useId, useRef, type CSSProperties, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 import { useFocusOnType } from "./useFocusOnType";
-export type TextFieldType = "text" | "email" | "password" | "search";
+export type TextFieldType = "text" | "email" | "password" | "search" | "url" | "date";
 export type TextFieldSize = "small" | "medium" | "large";
 export type TextFieldProps = {
     "aria-label"?: string;
@@ -58,7 +58,7 @@ export type TextFieldProps = {
     name?: string;
     autoComplete?: string;
     /** The on-screen keyboard and input hint, such as `numeric` for a code. */
-    inputMode?: "text" | "email" | "numeric";
+    inputMode?: "text" | "email" | "numeric" | "decimal";
 };
 /** Leading-icon glyph box by control size (matches Button's 14/16/18 ramp). */
 const iconSizes: Record<TextFieldSize, 14 | 16 | 18> = {
@@ -205,6 +205,7 @@ export function TextField(props: TextFieldProps) {
                             onBlur={() => local.onBlur?.()}
                             onInput={(event) => local.onValueChange?.(event.currentTarget.value)}
                             placeholder={local.placeholder}
+                            readOnly={local.readOnly}
                             ref={textareaAttach}
                             required={local.required}
                             rows={rows()}

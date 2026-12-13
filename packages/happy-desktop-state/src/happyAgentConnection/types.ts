@@ -3,6 +3,7 @@ import type {
     HappyAgentGenUiActionResult,
     HappyAgentGenUiConversationActions,
 } from "../happyAgent/happyAgentGenUiActionResult.js";
+import type { HappyAgentGenUiFormAnswerMessage } from "../happyAgent/happyAgentGenUiForm.js";
 import type {
     Agent,
     AgentRetrying,
@@ -24,6 +25,7 @@ import type {
 import type {
     ConversationGenUiCard,
     ConversationGenUiDocument,
+    ConversationGenUiForm,
     ConversationGenUiImage,
     ConversationMediaLayout,
 } from "../conversation/conversationEntry.js";
@@ -147,6 +149,8 @@ export type ToolPresentation =
           document: ConversationGenUiDocument;
           images?: readonly ConversationGenUiImage[];
           card?: ConversationGenUiCard;
+          /** Set when the card is a form: its call and the state the server keeps on it. */
+          form?: ConversationGenUiForm;
       }
     | {
           kind: "page";
@@ -216,6 +220,8 @@ export interface UserMessageElement extends BaseChatElement {
     source?: "notification";
     /** The Gen UI action this message tells the agent about, when the server delivered one. */
     genUiAction?: HappyAgentGenUiActionResult;
+    /** The background form this message answers, when the server delivered one. */
+    genUiForm?: HappyAgentGenUiFormAnswerMessage;
     /**
      * The agent that put this message in the user slot, when one did, and where
      * it stands relative to the agent whose transcript this is. Happy Agent

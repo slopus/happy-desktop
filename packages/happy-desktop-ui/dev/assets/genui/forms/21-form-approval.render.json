@@ -1,0 +1,134 @@
+{
+    "genuiRender": 1,
+    "compiler": "1.0.0",
+    "fallback": "Approve or reject the release of version 2026.12.3, with an optional note.",
+    "root": "card",
+    "viewers": {},
+    "elements": {
+        "card.icon": {
+            "type": "icon",
+            "props": {
+                "name": "git-pull-request",
+                "role": "leading"
+            }
+        },
+        "card.title": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "Release 2026.12.3 to everyone?"
+                    }
+                ],
+                "role": "title"
+            }
+        },
+        "card.subtitle": {
+            "type": "text",
+            "props": {
+                "spans": [
+                    {
+                        "text": "43 changes, staged to 10% since Tuesday"
+                    }
+                ],
+                "role": "subtitle"
+            }
+        },
+        "card.heading": {
+            "type": "box",
+            "props": {
+                "gap": "tight",
+                "grow": true
+            },
+            "children": ["card.title", "card.subtitle"]
+        },
+        "card.header": {
+            "type": "box",
+            "props": {
+                "role": "header",
+                "direction": "row",
+                "gap": "inline",
+                "align": "start",
+                "justify": "between"
+            },
+            "children": ["card.icon", "card.heading"]
+        },
+        "textfield": {
+            "type": "input",
+            "props": {
+                "name": "rollout",
+                "label": "Rollout percentage",
+                "kind": "number",
+                "min": 1,
+                "max": 100,
+                "default": "100",
+                "required": true
+            }
+        },
+        "textfield-2": {
+            "type": "input",
+            "props": {
+                "name": "note",
+                "label": "Note for the release log",
+                "kind": "multiline",
+                "placeholder": "Anything the team should know",
+                "maxLength": 2000
+            }
+        },
+        "toggle": {
+            "type": "input",
+            "props": {
+                "name": "agree",
+                "label": "I checked the crash rate",
+                "kind": "toggle",
+                "required": true
+            }
+        },
+        "button": {
+            "type": "button",
+            "props": {
+                "label": "Approve",
+                "variant": "primary",
+                "icon": "check",
+                "action": {
+                    "type": "submit",
+                    "values": {
+                        "decision": "approve"
+                    }
+                }
+            }
+        },
+        "button-2": {
+            "type": "button",
+            "props": {
+                "label": "Reject",
+                "variant": "secondary",
+                "icon": "x",
+                "action": {
+                    "type": "submit",
+                    "values": {
+                        "decision": "reject"
+                    }
+                }
+            }
+        },
+        "card.actions": {
+            "type": "box",
+            "props": {
+                "role": "actions",
+                "direction": "row",
+                "gap": "inline",
+                "wrap": true
+            },
+            "children": ["button", "button-2"]
+        },
+        "card": {
+            "type": "box",
+            "props": {
+                "role": "card",
+                "gap": "blocks"
+            },
+            "children": ["card.header", "textfield", "textfield-2", "toggle", "card.actions"]
+        }
+    }
+}

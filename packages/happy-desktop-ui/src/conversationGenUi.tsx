@@ -33,6 +33,7 @@ export function conversationGenUi(
                         document={presentation.document}
                         {...(presentation.images ? { images: presentation.images } : {})}
                         {...(presentation.card ? { card: presentation.card } : {})}
+                        {...(presentation.form ? { form: presentation.form } : {})}
                         fit={fit}
                         {...(host ? { host } : {})}
                     />

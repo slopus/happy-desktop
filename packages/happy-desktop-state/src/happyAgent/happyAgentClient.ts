@@ -176,6 +176,10 @@ import {
     happyAgentGenUiActionResultsStoreCreate,
     type HappyAgentGenUiActionResultsStore,
 } from "./happyAgentGenUiActionResultsStore.js";
+import {
+    happyAgentGenUiFormsStoreCreate,
+    type HappyAgentGenUiFormsStore,
+} from "./happyAgentGenUiFormsStore.js";
 import { happyAgentDaemonPluginsStoreCreate } from "./happyAgentDaemonPluginsStore.js";
 import {
     happyAgentPluginsStoreCreate,
@@ -423,6 +427,8 @@ export interface HappyAgentWorkspaceClient {
     genUiActions(): HappyAgentGenUiActions | undefined;
     /** Submits Gen UI plugin and secret results; undefined but on Happy Cloud with `artifactActionResults`. */
     genUiActionResults(): HappyAgentGenUiActionResultsStore | undefined;
+    /** Gen UI forms' local answers and their submission; undefined but on Happy Cloud with `forms`. */
+    genUiForms(): HappyAgentGenUiFormsStore | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
     /** Settings › Tunnels on Happy Cloud: its tunnels and their routes; undefined anywhere else. */
@@ -1072,6 +1078,7 @@ export function happyAgentWorkspaceClientCreate(
     let pluginsStore: HappyAgentPluginsStore | undefined;
     let genUiActions: HappyAgentGenUiActions | undefined;
     let genUiActionResults: HappyAgentGenUiActionResultsStore | undefined;
+    let genUiForms: HappyAgentGenUiFormsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
@@ -1750,6 +1757,15 @@ export function happyAgentWorkspaceClientCreate(
             });
             return genUiActionResults;
         },
+        genUiForms() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "forms"))
+                return undefined;
+            genUiForms ??= happyAgentGenUiFormsStoreCreate({ request });
+            return genUiForms;
+        },
         compute() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2264,6 +2280,7 @@ export function happyAgentWorkspaceClientCreate(
             paymentsStore?.[Symbol.dispose]();
             paymentsStore = undefined;
             genUiActionResults?.[Symbol.dispose]();
+            genUiForms?.[Symbol.dispose]();
             genUiActionResults = undefined;
             pluginsStore?.[Symbol.dispose]();
             pluginsStore = undefined;

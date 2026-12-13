@@ -313,6 +313,8 @@ export * from "./happyAgent/happyAgentDaemonPluginsStore.js";
 export * from "./happyAgent/happyAgentGenUiActions.js";
 export * from "./happyAgent/happyAgentGenUiActionResultsStore.js";
 export * from "./happyAgent/happyAgentGenUiActionResult.js";
+export * from "./happyAgent/happyAgentGenUiForm.js";
+export * from "./happyAgent/happyAgentGenUiFormsStore.js";
 export * from "./happyAgent/happyAgentComputeStore.js";
 export * from "./happyAgent/happyAgentTunnelsStore.js";
 export * from "./features/featureAvailabilityStore.js";
