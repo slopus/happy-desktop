@@ -85,12 +85,12 @@
 
 .happy-cloud-provider-account__name {
     min-width: 0;
-    flex: 1;
 }
 
 .happy-cloud-provider-account__remove {
+    position: absolute;
+    inset-inline-start: 18px;
     display: flex;
-    flex: none;
     align-items: center;
     justify-content: center;
     width: 24px;
@@ -101,6 +101,14 @@
     background: transparent;
     border-radius: var(--happy-radius-pill);
     cursor: pointer;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.happy-cloud-provider-account:hover .happy-cloud-provider-account__remove:enabled,
+.happy-cloud-provider-account__remove:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
 }
 
 .happy-cloud-provider-account__remove:enabled:hover,
@@ -109,9 +117,11 @@
     color: var(--onboarding-foreground);
 }
 
-.happy-cloud-provider-account__remove:disabled {
-    cursor: default;
-    opacity: 0.45;
+.happy-cloud-provider-account:hover:has(.happy-cloud-provider-account__remove:enabled)
+    .happy-cloud-provider-account__branch,
+.happy-cloud-provider-account:has(.happy-cloud-provider-account__remove:focus-visible)
+    .happy-cloud-provider-account__branch {
+    opacity: 0;
 }
 
 .happy-cloud-provider-row__line,
@@ -143,11 +153,12 @@
     font-weight: 500;
 }
 
-/* The branch starts on the provider mark's centre and ends one gap before
-   the label column. The × and the chevron share a centre at the right. */
+/* The × replaces the branch under the provider mark. The branch keeps its
+   space so the account name and scope stay together in the label column. */
 .happy-cloud-provider-account {
+    position: relative;
     gap: 10px;
-    padding: 0 11px 0 30px;
+    padding-inline: 30px 16px;
     height: 30px;
 }
 
@@ -164,6 +175,7 @@
 }
 
 .happy-cloud-provider-account__detail {
+    flex: none;
     max-width: 40%;
 }
 
