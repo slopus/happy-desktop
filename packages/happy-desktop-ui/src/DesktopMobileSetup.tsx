@@ -154,6 +154,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             children: (
                 <MobileLinkCodes
                     code={props.pairingOptions.view}
+                    scanned={props.pairingOptions.verifying}
                     {...(completed
                         ? {
                               result: (

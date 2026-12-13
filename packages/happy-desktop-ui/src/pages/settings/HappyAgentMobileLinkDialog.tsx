@@ -33,6 +33,7 @@ export function HappyAgentMobileLinkDialog(props: HappyAgentMobileLinkDialogProp
             >
                 <MobileLinkCodes
                     code={pairingOptions.view}
+                    scanned={pairingOptions.verifying}
                     {...(linked
                         ? {
                               result: (

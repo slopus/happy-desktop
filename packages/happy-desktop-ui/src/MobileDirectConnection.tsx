@@ -145,7 +145,7 @@ export interface MobileDirectPairingPanelProps {
     readonly cancelling?: boolean;
     /**
      * The Happy Agent completes a pairing on the phone's answer alone, so this
-     * computer only shows the emoji and Don't match. Otherwise both screens
+     * computer only shows the emoji and Cancel. Otherwise both screens
      * answer, and this one offers Emoji match too.
      */
     readonly phoneConfirmsAlone?: boolean;
@@ -396,6 +396,62 @@ function EmojiVerification(
     // In a chat, this computer's answer stays where it was given.
     const answered = !phoneAlone && compact && (pairing.desktopConfirmed || paired);
     const waitingForPhone = pairing.desktopConfirmed && !pairing.mobileConfirmed;
+    const emoji = pairing.emoji ? (
+        <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
+    ) : (
+        <MobileDirectEmojiPending size={compact ? 48 : 64} />
+    );
+    // Only the phone asks and answers: this computer shows the emoji, and
+    // under the countdown a way to call it off.
+    if (phoneAlone)
+        return (
+            <div
+                aria-label="Compare the emoji with your phone"
+                className="happy-mobile-direct-pairing__verify"
+                data-density={compact ? "compact" : "regular"}
+                data-happy-desktop-ui="mobile-direct-pairing-verify"
+                data-phone-alone=""
+                ref={focusOnMount}
+                role="group"
+                tabIndex={-1}
+            >
+                <div className="happy-mobile-direct-pairing__verify-top">
+                    {pairing.device ? <DeviceClaim device={pairing.device} /> : null}
+                    {emoji}
+                </div>
+                <Box
+                    className="happy-mobile-direct-pairing__progress"
+                    data-happy-desktop-ui="mobile-direct-pairing-progress"
+                >
+                    {/* The success line replaces the countdown's lines once paired. */}
+                    {paired ? (
+                        <>
+                            <ConfirmationMark
+                                confirmed
+                                label={`${pairing.device?.name ?? "Your phone"} is paired`}
+                                plain
+                            />
+                            <span className="happy-mobile-pairing__expiry">
+                                It reaches this computer directly.
+                            </span>
+                        </>
+                    ) : (
+                        <>
+                            <span className="happy-mobile-direct-pairing__progress-note">
+                                <Spinner size={14} />
+                                If they match, tap Emoji match on your phone.
+                            </span>
+                            <span className="happy-mobile-pairing__expiry">
+                                Expires in {pairingCountdown(pairing.expiresAt, props.now)}
+                            </span>
+                        </>
+                    )}
+                    <PairingActions>
+                        <PhoneAloneAnswer {...props} paired={paired} />
+                    </PairingActions>
+                </Box>
+            </div>
+        );
     return (
         <div
             aria-labelledby={titleId}
@@ -413,23 +469,15 @@ function EmojiVerification(
                 <p className="happy-mobile-direct-pairing__instruction" id={titleId}>
                     Does your phone show the same four emoji, in this order?
                 </p>
-                {pairing.emoji ? (
-                    <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
-                ) : (
-                    <MobileDirectEmojiPending size={compact ? 48 : 64} />
-                )}
+                {emoji}
                 <PairingActions>
-                    {phoneAlone ? (
-                        <PhoneAloneAnswer {...props} paired={paired} />
-                    ) : (
-                        <BothScreensAnswers
-                            {...props}
-                            answered={answered}
-                            busy={busy}
-                            pending={pending}
-                            waitingForPhone={waitingForPhone}
-                        />
-                    )}
+                    <BothScreensAnswers
+                        {...props}
+                        answered={answered}
+                        busy={busy}
+                        pending={pending}
+                        waitingForPhone={waitingForPhone}
+                    />
                 </PairingActions>
             </div>
             {/* Under the answers; the success line replaces it. */}
@@ -445,19 +493,6 @@ function EmojiVerification(
                     />
                     <span className="happy-mobile-pairing__expiry">
                         It reaches this computer directly.
-                    </span>
-                </Box>
-            ) : phoneAlone ? (
-                <Box
-                    className="happy-mobile-direct-pairing__progress"
-                    data-happy-desktop-ui="mobile-direct-pairing-progress"
-                >
-                    <span className="happy-mobile-direct-pairing__progress-note">
-                        <Spinner size={14} />
-                        If they match, tap Emoji match on your phone.
-                    </span>
-                    <span className="happy-mobile-pairing__expiry">
-                        Expires in {pairingCountdown(pairing.expiresAt, props.now)}
                     </span>
                 </Box>
             ) : answered ? (
@@ -486,7 +521,7 @@ function EmojiVerification(
     );
 }
 
-/** Only the phone answers: this computer can still call it off. */
+/** Only the phone answers: this computer can still call it off, under the countdown. */
 function PhoneAloneAnswer(
     props: MobileDirectPairingPanelProps & { readonly blocked: boolean; readonly paired: boolean },
 ) {
@@ -502,7 +537,7 @@ function PhoneAloneAnswer(
             size="medium"
             variant="secondary"
         >
-            Don&apos;t match
+            Cancel
         </Button>
     );
 }

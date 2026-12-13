@@ -283,6 +283,11 @@
     margin-top: 12px;
 }
 
+/* Only the phone answers: one centred column, the note, the countdown, then Cancel. */
+.happy-mobile-direct-pairing__verify[data-phone-alone] > .happy-mobile-direct-pairing__progress {
+    align-items: center;
+}
+
 .happy-mobile-direct-pairing__mark {
     display: flex;
     align-items: center;
