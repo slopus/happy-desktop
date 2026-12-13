@@ -58,6 +58,12 @@ export type CloudOnboardingComputerCommand =
     | { readonly kind: "failed"; readonly error: string };
 
 /**
+ * Who a machine joined by the command is for: `shared`, the whole team's;
+ * `private`, the reader's own.
+ */
+export type CloudOnboardingComputerAccess = "shared" | "private";
+
+/**
  * How this computer joins: `app`, the app runs it once the reader agrees to
  * it; `command`, a setup command copied to a terminal, for a remote server
  * or where the app has no runner.
@@ -88,6 +94,8 @@ export interface CloudOnboardingComputerBodyProps {
     readonly serverName: string;
     /** The system the app runs on. */
     readonly hostOs: CloudOnboardingComputerOs;
+    /** Who the command's machine is for; `private` when absent. */
+    readonly access?: CloudOnboardingComputerAccess;
     /** The command to run on another machine; absent with the app's runner. */
     readonly command?: CloudOnboardingComputerCommand;
     /** Every computer of the reader's that joined or is joining, newest last. */
@@ -250,11 +258,20 @@ function ConnectMachine(props: CloudOnboardingComputerBodyProps) {
             data-happy-desktop-ui="cloud-onboarding-computer-step"
             data-setup={setup}
         >
-            <p className="happy-computer-step__intro">
-                Connect any machine to {props.serverName}: a Linux box, a VM, a container or another
-                Mac. Run this command on it; it installs a small agent that dials out to Happy
-                Cloud, with no inbound ports. Your agents can then run commands there.
-            </p>
+            {props.access === "shared" ? (
+                <p className="happy-computer-step__intro">
+                    Connect a machine for the whole team on {props.serverName}: a Linux box, a VM, a
+                    container or another Mac. Run this command on it; it installs a small agent that
+                    dials out to Happy Cloud, with no inbound ports. Everyone’s agents can then run
+                    commands there.
+                </p>
+            ) : (
+                <p className="happy-computer-step__intro">
+                    Connect any machine to {props.serverName}: a Linux box, a VM, a container or
+                    another Mac. Run this command on it; it installs a small agent that dials out to
+                    Happy Cloud, with no inbound ports. Your agents can then run commands there.
+                </p>
+            )}
             <div className="happy-computer-step__command">
                 <SegmentedControl
                     aria-label="The machine's system"

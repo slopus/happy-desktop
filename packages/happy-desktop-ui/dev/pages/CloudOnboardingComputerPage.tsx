@@ -228,6 +228,12 @@ const READY: CloudOnboardingComputerCommand = {
     windows: `$env:HAPPY_JOIN_URL='${JOIN_URL}'; $env:HAPPY_JOIN_TOKEN='${JOIN_TOKEN}'; irm https://get.happy.engineering/install.ps1 | iex`,
 };
 
+/** An owner's command: the team's computer, a system install under sudo. */
+const READY_SHARED: CloudOnboardingComputerCommand = {
+    ...READY,
+    unix: `curl -fsSL https://get.happy.engineering/install.sh | sudo HAPPY_JOIN_URL='${JOIN_URL}' HAPPY_JOIN_TOKEN='${JOIN_TOKEN}' sh`,
+};
+
 function Step(props: {
     readonly mode: ThemeMode;
     readonly state: State;
@@ -256,7 +262,8 @@ function Step(props: {
                       onRemote: noop,
                   }
                 : {
-                      command: state.command ?? READY,
+                      access: state.reader === "owner" ? "shared" : "private",
+                      command: state.command ?? (state.reader === "owner" ? READY_SHARED : READY),
                       ...(state.app ? { onLocal: noop } : {}),
                   }),
         },

@@ -523,6 +523,7 @@ export function AppCloudOnboarding(props: {
                         required: gate.requirement === "required",
                         shared: gate.shared,
                         hostOs: os,
+                        access: local.access,
                         command: computerCommand(local.command),
                         computers: gate.computers.map(computerRow),
                         ...(thisComputerStore

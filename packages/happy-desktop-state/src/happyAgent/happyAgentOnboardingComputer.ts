@@ -5,9 +5,16 @@ import { happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 
 /**
- * The one-time command a machine joins with as one of the reader's own
- * computers. It works once and expires, so it is minted when it is asked for
- * and dropped once it expires or a new computer of the reader's shows up,
+ * Who a machine joined by the command is for: `shared`, the team's, minted
+ * for an owner, who sets the server up for everyone; `private`, the reader's
+ * own, for a member.
+ */
+export type HappyAgentOnboardingComputerAccess = "shared" | "private";
+
+/**
+ * The one-time command a machine joins with, as a team computer or one of the
+ * reader's own. It works once and expires, so it is minted when it is asked
+ * for and dropped once it expires or a new computer shows up on the step,
  * which may have spent it.
  */
 export type HappyAgentOnboardingComputerCommand =
@@ -30,6 +37,8 @@ export interface HappyAgentOnboardingComputerSnapshot {
      * "Advanced", so the step shows the command for another machine.
      */
     readonly remote: boolean;
+    /** Who the command's machine is for, by whether the reader is an owner. */
+    readonly access: HappyAgentOnboardingComputerAccess;
     /** The command for another machine, minted while the step shows it. */
     readonly command: HappyAgentOnboardingComputerCommand;
 }
@@ -86,6 +95,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
     readonly thisComputer?: (() => HappyAgentThisComputerStore | undefined) | undefined;
 }): HappyAgentOnboardingComputerOwner {
     let snapshot: HappyAgentOnboardingComputerSnapshot = {
+        access: "private",
         command: { step: "none" },
         remote: false,
     };
@@ -97,7 +107,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
     let used = false;
     /** The computer gate is the one on screen. */
     let current = false;
-    /** The reader's own computers on the last gate read, by ID; absent before the first. */
+    /** The reader's own computers and the team's on the last gate read, by ID; absent before the first. */
     let known: ReadonlySet<string> | undefined;
 
     const set = (change: Partial<HappyAgentOnboardingComputerSnapshot>): void => {
@@ -120,7 +130,7 @@ export function happyAgentOnboardingComputerCreate(deps: {
     const commandMint = async (request: HappyCloudRequest): Promise<CommandReady> => {
         try {
             const command = commandRead(
-                await request("POST", "v0/computers/join-tokens", { access: "private" }),
+                await request("POST", "v0/computers/join-tokens", { access: snapshot.access }),
             );
             if (!command) throw new UserError("Happy Cloud didn't send a setup command.");
             if (command.expiresAt <= Date.now()) throw new UserError("The command expired.");
@@ -194,13 +204,15 @@ export function happyAgentOnboardingComputerCreate(deps: {
         gateUpdate(gate, shown) {
             if (disposed || gate?.kind !== "computer") return;
             current = shown;
-            const own = new Set(
-                gate.computers
-                    .filter((computer) => computer.access === "private")
-                    .map((computer) => computer.id),
-            );
-            const arrived = known ? [...own].filter((id) => !known!.has(id)) : [];
-            known = own;
+            const access = gate.owner === true ? "shared" : "private";
+            const listed = new Set(gate.computers.map((computer) => computer.id));
+            const arrived = known ? [...listed].filter((id) => !known!.has(id)) : [];
+            known = listed;
+            if (access !== snapshot.access) {
+                set({ access });
+                // A command minted for the other access installs the wrong kind of computer.
+                if (snapshot.command.step === "ready") return commandDrop();
+            }
             if (arrived.length > 0 && snapshot.command.step === "ready") commandDrop();
             else commandShow();
         },
