@@ -1135,6 +1135,10 @@ export {
 } from "./pages/artifacts/ArtifactLivePage";
 export { artifactHtmlDocument } from "./pages/artifacts/artifactHtmlDocument";
 export {
+    HappyAgentSpaceFrame,
+    type HappyAgentSpaceFrameProps,
+} from "./pages/spaces/HappyAgentSpaceFrame";
+export {
     feedActivityText,
     feedActorsText,
     feedSubjectLabel,
