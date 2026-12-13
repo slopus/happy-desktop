@@ -48,6 +48,8 @@ export function openedSpaceSections(navigation: SpaceNavigation): SidebarSection
 
 export interface SpacesProps {
     readonly spaces: HappyAgentSpaces;
+    /** The server's public address on Desktop. Cloud web serves the viewer on its own origin. */
+    readonly serverUrl?: string;
     readonly spaceId?: string;
     readonly preview: boolean;
     readonly online: boolean;
@@ -164,7 +166,8 @@ function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore })
         >
             {viewer.page && (
                 <HappyAgentSpaceFrame
-                    key={`${props.spaceId}:${props.preview}:${viewer.page.number}`}
+                    key={`${props.serverUrl}:${props.spaceId}:${props.preview}:${viewer.page.number}`}
+                    serverUrl={props.serverUrl}
                     title={viewer.page.title}
                     files={viewer.page.files}
                     request={store.appRequest}
