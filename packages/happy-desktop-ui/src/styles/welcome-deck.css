@@ -227,6 +227,21 @@
     color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
 }
 
+/* Beta on a slide's title is the welcome toggle's own tag: the same violet
+   pill, the same white words, in the same case. */
+.happy-welcome-deck[data-tint="sky"] .happy-welcome-deck__title .happy-welcome-tag > .happy-badge {
+    height: 16px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: var(--onboarding-tag);
+    color: var(--onboarding-tag-label);
+    font-size: 11px;
+    letter-spacing: 0;
+    line-height: 16px;
+    text-transform: none;
+}
+
 /* ---- Dots ------------------------------------------------------------- */
 
 /*

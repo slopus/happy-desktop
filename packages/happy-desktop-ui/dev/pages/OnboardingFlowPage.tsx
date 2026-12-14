@@ -58,15 +58,15 @@ const welcomeWays = {
     label: "Where Happy runs",
     ways: [
         {
-            actionLabel: "Set up Happy on this computer",
+            actionLabel: "Self host on this computer",
             id: "local",
-            label: "Local",
+            label: "Self Hosted",
             onAction: noop,
         },
         {
-            actionLabel: "Get started",
+            actionLabel: "Setup Happy Cloud",
             id: "cloud",
-            label: "Happy Cloud",
+            label: "Cloud",
             onAction: noop,
             tag: "Beta",
         },
@@ -583,7 +583,7 @@ const screens: readonly {
     },
     {
         id: "connect-code-loading",
-        label: "Get Mobile App · code on its way",
+        label: "Get mobile app · code on its way",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },
@@ -595,13 +595,13 @@ const screens: readonly {
     },
     {
         id: "connect-phone",
-        label: "Get Mobile App · one code",
+        label: "Get mobile app · one code",
         render: () => onboarding({ kind: "happy-mobile-desktop", step: { kind: "link" } }),
     },
     {
         appearance: "light",
         id: "connect-phone-light",
-        label: "Get Mobile App · one code · light appearance",
+        label: "Get mobile app · one code · light appearance",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },
@@ -612,7 +612,7 @@ const screens: readonly {
     },
     {
         id: "connect-phone-scanned",
-        label: "Get Mobile App · one code scanned · the same emoji check as Link This Computer",
+        label: "Get mobile app · one code scanned · the same emoji check as Link this computer",
         render: () =>
             onboarding(
                 { kind: "happy-mobile-desktop", step: { kind: "link" } },

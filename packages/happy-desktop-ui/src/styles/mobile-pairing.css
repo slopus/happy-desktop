@@ -190,6 +190,20 @@
     min-width: 148px;
 }
 
+/* On a setup page the two answers stand one over the other, the same width. */
+.happy-mobile-direct-pairing__verify[data-density="regular"]
+    .happy-mobile-pairing__actions:has(
+        > .happy-mobile-direct-pairing__answer + .happy-mobile-direct-pairing__answer
+    ) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.happy-mobile-direct-pairing__verify[data-density="regular"]
+    .happy-mobile-direct-pairing__answer.happy-button {
+    width: 200px;
+}
+
 /* Once answered (or paired, when only the phone answers) the answers fade a
    little and stay put, so nothing under them moves. */
 .happy-mobile-direct-pairing__answer.happy-button[data-answered]:disabled {
@@ -352,6 +366,13 @@
     .happy-mobile-direct-emoji[data-pending] .happy-mobile-direct-emoji__slot {
         animation: none;
     }
+}
+
+/* In the place a code stood: larger, so the check reads at a glance. */
+.happy-mobile-direct-emoji[data-size="72"] .happy-mobile-direct-emoji__slot {
+    width: 72px;
+    height: 72px;
+    font-size: 52px;
 }
 
 .happy-mobile-direct-emoji[data-size="48"] .happy-mobile-direct-emoji__slot {

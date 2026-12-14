@@ -43,14 +43,14 @@ const desktopStages = [
     { id: "setup", label: "Setup" },
     { id: "subscriptions", label: "Subscriptions" },
     { id: "sandbox", label: "Sandbox" },
-    { id: "get-app", label: "Get Mobile App" },
+    { id: "get-app", label: "Get mobile app" },
 ] as const satisfies readonly {
     readonly id: OnboardingStage;
     readonly label: string;
 }[];
 const mobileStages = [
-    { id: "get-app", label: "Get Mobile App" },
-    { id: "connect-phone", label: "Link Mobile App" },
+    { id: "get-app", label: "Get mobile app" },
+    { id: "connect-phone", label: "Link mobile app" },
 ] as const;
 
 function segments(

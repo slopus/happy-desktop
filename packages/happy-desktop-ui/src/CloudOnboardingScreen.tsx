@@ -66,7 +66,7 @@ export interface CloudOnboardingStep {
     readonly group?: CloudOnboardingStepGroup;
     /**
      * Not on the bar, as the phone step is: a last screen after it. While it
-     * is the step on screen there is no bar.
+     * is the step on screen the bar stays as the steps before it left it.
      */
     readonly barHidden?: true;
 }
@@ -321,7 +321,12 @@ const PHONE_ENDED = {
 function phonePage(
     phone: CloudOnboardingPhoneSignIn,
     server: string,
-): { readonly title: string; readonly copy: ReactNode; readonly body: ReactNode } {
+): {
+    readonly title: string;
+    readonly copy: ReactNode;
+    readonly body: ReactNode;
+    readonly answers?: PhoneAnswers;
+} {
     const frame = (body: ReactNode) => (
         <div
             className="happy-cloud-onboarding__phone"
@@ -356,9 +361,34 @@ function phonePage(
         case "claimed":
             return {
                 title: "Do the emoji match?",
-                copy: "Check all four on your own phone, in the same order. If they don't match, someone else scanned the code.",
+                // One line, as the code's page has, so the emoji stand
+                // exactly where the code stood.
+                copy: "Check your phone shows these four emoji, in this order.",
+                // The two answers weigh the same, stacked where the page's
+                // action stands, the affirmative first as on the phone.
+                answers: {
+                    action: {
+                        label: "They Match",
+                        quiet: true,
+                        ...(phone.approving ? { busy: true, disabled: true } : {}),
+                        onSelect: phone.onMatch,
+                    },
+                    secondary: {
+                        label: "Don’t Match",
+                        outlined: true,
+                        ...(phone.approving ? { disabled: true } : {}),
+                        onSelect: phone.onMismatch,
+                    },
+                },
                 body: frame(
                     <>
+                        {/* In the code's own box, centred where the code stood. */}
+                        <span
+                            className="happy-cloud-onboarding__phone-emoji"
+                            style={{ height: PHONE_CODE_SIZE }}
+                        >
+                            <MobileDirectEmoji emoji={phone.emoji} size={72} />
+                        </span>
                         <span className="happy-cloud-onboarding__phone-devices">
                             <span className="happy-cloud-onboarding__phone-device">
                                 <Ionicon name="server-outline" size={16} />
@@ -370,33 +400,8 @@ function phonePage(
                                 Phone
                             </span>
                         </span>
-                        <MobileDirectEmoji emoji={phone.emoji} size={64} />
-                        <span
-                            aria-label="Do the emoji match your phone?"
-                            className="happy-cloud-onboarding__phone-answers"
-                            role="group"
-                        >
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-mismatch"
-                                disabled={phone.approving}
-                                onClick={phone.onMismatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Don&apos;t match
-                            </Button>
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-match"
-                                disabled={phone.approving}
-                                loading={phone.approving}
-                                onClick={phone.onMatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Emoji match
-                            </Button>
+                        <span className="happy-cloud-onboarding__row-detail">
+                            If they don’t match, someone else scanned the code.
                         </span>
                         {phone.problem ? (
                             <span
@@ -458,8 +463,14 @@ function phonePage(
     }
 }
 
+/** The phone step's emoji answers, in place of the page's action and skip. */
+interface PhoneAnswers {
+    readonly action: SetupPageAction;
+    readonly secondary: SetupPageSecondaryAction;
+}
+
 /** The phone code's edge; the stores' codes are 176. */
-const PHONE_CODE_SIZE = 200;
+const PHONE_CODE_SIZE = 240;
 
 function page(
     view: CloudOnboardingView,
@@ -472,6 +483,8 @@ function page(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
+    /** A choice the page itself asks, in place of the step's action and skip. */
+    readonly answers?: PhoneAnswers;
 } {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
@@ -868,15 +881,15 @@ function NoticeMark(props: {
  * fills its whole segment while it is on screen: the person sets the pace, so
  * there is no share of it to draw. A group fills by the share of its steps
  * done, so creating the server fills half of the segment it shares with the
- * profile. A step left off the bar has no bar while it is on screen, and
- * there is none for a single segment.
+ * profile. A step left off the bar, such as the phone, keeps the bar as the
+ * steps before it left it, so the bar never vanishes under the reader; there
+ * is none for a single segment.
  */
 export function cloudOnboardingStepsBar(
     steps: readonly CloudOnboardingStep[],
     currentStep: string,
     fraction?: number,
 ): ReactNode {
-    if (steps.find((step) => step.id === currentStep)?.barHidden) return undefined;
     const segments: {
         readonly id: string;
         readonly label: string;
@@ -1028,13 +1041,19 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     return (
         <>
             <SetupPage
-                {...(props.action ? { action: props.action } : {})}
-                {...(props.alternative
-                    ? { secondary: props.alternative }
-                    : props.skip
-                      ? { secondary: { ...props.skip, label: "Skip for now" } }
-                      : {})}
-                {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
+                {...(current.answers
+                    ? current.answers
+                    : {
+                          ...(props.action ? { action: props.action } : {}),
+                          ...(props.alternative
+                              ? { secondary: props.alternative }
+                              : props.skip
+                                ? { secondary: { ...props.skip, label: "Skip for now" } }
+                                : {}),
+                          ...(props.footnote && props.action?.disabled
+                              ? { footnote: props.footnote }
+                              : {}),
+                      })}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
                 {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}

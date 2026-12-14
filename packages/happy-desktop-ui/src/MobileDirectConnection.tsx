@@ -391,10 +391,11 @@ function EmojiVerification(
     // In a chat, this computer's answer stays where it was given.
     const answered = !phoneAlone && compact && (pairing.desktopConfirmed || paired);
     const waitingForPhone = pairing.desktopConfirmed && !pairing.mobileConfirmed;
+    // On a setup page the emoji stand larger, in the code's place.
     const emoji = pairing.emoji ? (
-        <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 64} />
+        <MobileDirectEmoji emoji={pairing.emoji} size={compact ? 48 : 72} />
     ) : (
-        <MobileDirectEmojiPending size={compact ? 48 : 64} />
+        <MobileDirectEmojiPending size={compact ? 48 : 72} />
     );
     // Only the phone asks and answers: this computer shows the emoji, and
     // under the countdown a way to call it off.
@@ -434,7 +435,7 @@ function EmojiVerification(
                         <>
                             <span className="happy-mobile-direct-pairing__progress-note">
                                 <Spinner size={14} />
-                                If they match, tap Emoji match on your phone.
+                                If they match, tap “They Match” on your phone.
                             </span>
                             <span className="happy-mobile-pairing__expiry">
                                 Expires in {pairingCountdown(pairing.expiresAt, props.now)}
@@ -530,14 +531,18 @@ function PhoneAloneAnswer(
             loading={props.cancelling}
             onClick={props.onReject}
             size="medium"
-            variant="secondary"
+            // Quiet, as every Cancel in setup is.
+            variant="ghost"
         >
             Cancel
         </Button>
     );
 }
 
-/** Both screens answer: two equal answers here, the affirmative on the right. */
+/**
+ * Both screens answer: two equal answers here, the affirmative first, in the
+ * phone's own words. On a setup page they stand one over the other.
+ */
 function BothScreensAnswers(
     props: MobileDirectPairingPanelProps & {
         readonly blocked: boolean;
@@ -554,15 +559,6 @@ function BothScreensAnswers(
                outline, so neither reads as pressable. */
             <>
                 <Button
-                    className="happy-mobile-direct-pairing__answer"
-                    data-answered=""
-                    disabled
-                    size="medium"
-                    variant="secondary"
-                >
-                    Don&apos;t match
-                </Button>
-                <Button
                     aria-pressed="true"
                     className="happy-mobile-direct-pairing__answer"
                     data-answered=""
@@ -572,7 +568,16 @@ function BothScreensAnswers(
                     size="medium"
                     variant="secondary"
                 >
-                    Match
+                    They Match
+                </Button>
+                <Button
+                    className="happy-mobile-direct-pairing__answer"
+                    data-answered=""
+                    disabled
+                    size="medium"
+                    variant="secondary"
+                >
+                    Don&apos;t Match
                 </Button>
             </>
         );
@@ -598,17 +603,6 @@ function BothScreensAnswers(
         <>
             <Button
                 className="happy-mobile-direct-pairing__answer"
-                data-testid="happy-mobile-direct-reject"
-                disabled={props.blocked || props.busy}
-                loading={props.cancelling}
-                onClick={props.onReject}
-                size="medium"
-                variant="secondary"
-            >
-                Don&apos;t match
-            </Button>
-            <Button
-                className="happy-mobile-direct-pairing__answer"
                 data-testid="happy-mobile-direct-confirm"
                 disabled={props.blocked || props.busy || props.pending}
                 loading={props.confirming}
@@ -616,7 +610,18 @@ function BothScreensAnswers(
                 size="medium"
                 variant="secondary"
             >
-                Match
+                They Match
+            </Button>
+            <Button
+                className="happy-mobile-direct-pairing__answer"
+                data-testid="happy-mobile-direct-reject"
+                disabled={props.blocked || props.busy}
+                loading={props.cancelling}
+                onClick={props.onReject}
+                size="medium"
+                variant="secondary"
+            >
+                Don&apos;t Match
             </Button>
         </>
     );
@@ -645,8 +650,8 @@ function ConfirmationMark(props: {
 
 export interface MobileDirectEmojiProps {
     readonly emoji: readonly string[];
-    /** Slot edge in px: 64 by default, 48 where height is scarce. */
-    readonly size?: 48 | 64;
+    /** Slot edge in px: 64 by default, 48 where height is scarce, 72 in a code's place. */
+    readonly size?: 48 | 64 | 72;
 }
 
 /**
@@ -673,7 +678,7 @@ export function MobileDirectEmoji(props: MobileDirectEmojiProps) {
 }
 
 /** The emoji's four slots while they are on their way, at the emoji's own size. */
-export function MobileDirectEmojiPending(props: { readonly size: 48 | 64 }) {
+export function MobileDirectEmojiPending(props: { readonly size: 48 | 64 | 72 }) {
     return (
         <ol
             aria-label="Waiting for the verification emoji"

@@ -121,15 +121,15 @@ export function WelcomeScreenPage() {
                             label: "Where Happy runs",
                             ways: [
                                 {
-                                    actionLabel: "Set up Happy on this computer",
+                                    actionLabel: "Self host on this computer",
                                     id: "local",
-                                    label: "Local",
+                                    label: "Self Hosted",
                                     onAction: noop,
                                 },
                                 {
-                                    actionLabel: "Get started",
+                                    actionLabel: "Setup Happy Cloud",
                                     id: "cloud",
-                                    label: "Happy Cloud",
+                                    label: "Cloud",
                                     onAction: noop,
                                     tag: "Beta",
                                 },

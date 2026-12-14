@@ -14,17 +14,32 @@ interface DriftPlacement {
     readonly playDelay: number;
 }
 
-/** A uniform number in [min, max). */
-function between(min: number, max: number): number {
-    return min + Math.random() * (max - min);
+/**
+ * A scattering that looks random but is the same every time for the same
+ * scenes (mulberry32 seeded from their names), so a page drawn again, as
+ * when a step changes or the reader comes back, puts every scene where it
+ * stood instead of jumping it elsewhere.
+ */
+function scatter(scenes: readonly LottieSceneName[]): () => number {
+    let seed = 0;
+    for (const char of scenes.join(" ")) seed = (Math.imul(seed, 31) + char.charCodeAt(0)) | 0;
+    return () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let value = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+    };
 }
 
 /**
  * Every scene gets its own band of height on its side, so two never land on
- * each other, and somewhere random inside it: the side strips stay clear of
- * the centred column at any window width.
+ * each other, and somewhere inside it: the side strips stay clear of the
+ * centred column at any window width.
  */
 function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
+    const next = scatter(scenes);
+    /** A uniform number in [min, max). */
+    const between = (min: number, max: number) => min + next() * (max - min);
     const left = Math.ceil(scenes.length / 2);
     return scenes.map((name, index) => {
         const onLeft = index < left;
@@ -57,7 +72,7 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
  * Pure decoration behind the page, so it is hidden from assistive technology,
  * never takes a pointer or focus, and holds still under reduced motion.
  *
- * Placement is drawn once per mount; a page that stays up keeps its layout.
+ * Placement is the same on every mount, so the scenes never jump between steps.
  * Without GPU acceleration the scenes neither wander nor play: they fade in
  * on their resting frame and stay there.
  */

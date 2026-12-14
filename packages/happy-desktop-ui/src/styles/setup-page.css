@@ -53,6 +53,8 @@
 .happy-setup-page {
     position: relative;
     display: flex;
+    /* Inherited by every line on the page: no word left alone on a last line. */
+    text-wrap: pretty;
     flex-direction: column;
     width: 100%;
     height: 100%;
@@ -528,6 +530,13 @@
     padding: calc(var(--happy-window-controls-height) + 16px) 32px 8px;
 }
 
+/* Every setup's bar spans the same centred 640px, as on this computer's own
+   setup, so Cloud's and Self Hosted's stand in one place. */
+.happy-setup-page__steps > .happy-segmented-progress {
+    width: 100%;
+    max-width: 640px;
+}
+
 /* Beside the identity tile the bar keeps at least 16px from it, on both sides
    so it stays centred: a narrow window shortens the bar instead of running it
    under the picture. 68px covers the 14px inset, 36px tile, and the gap. */
@@ -795,6 +804,7 @@
     line-height: 40px;
     letter-spacing: -0.03em;
     text-align: center;
+    text-wrap: balance;
 }
 
 /* One line by contract: the copy is written short. The line is held even when

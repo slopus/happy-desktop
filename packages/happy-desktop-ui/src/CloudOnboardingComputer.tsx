@@ -346,8 +346,8 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
                 disabled={progress.kind === "connected"}
                 loading={progress.kind === "working"}
                 onClick={props.onUse}
-                size="medium"
-                width={232}
+                size="large"
+                width={280}
             >
                 {progress.kind === "failed"
                     ? "Try again"

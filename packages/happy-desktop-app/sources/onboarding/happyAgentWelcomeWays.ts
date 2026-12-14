@@ -7,16 +7,16 @@ export const happyAgentWelcomeWaysLabel = "Where Happy runs";
 
 /** Happy on this computer: the toggle's first half, chosen when the welcome opens. */
 export const happyAgentWelcomeWayLocal = {
-    actionLabel: "Set up Happy on this computer",
+    actionLabel: "Self host on this computer",
     id: "local",
-    label: "Local",
+    label: "Self Hosted",
 } as const;
 
 /** Happy Cloud, signed in to from here; this computer is never set up for it. */
 export const happyAgentWelcomeWayCloud = {
-    actionLabel: "Get started",
+    actionLabel: "Setup Happy Cloud",
     id: "cloud",
-    label: "Happy Cloud",
+    label: "Cloud",
     tag: "Beta",
 } as const;
 

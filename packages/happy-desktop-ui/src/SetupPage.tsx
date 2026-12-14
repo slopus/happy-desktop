@@ -71,7 +71,7 @@ export interface SetupPageStatus {
 export interface SetupPageAction {
     readonly label: string;
     readonly disabled?: boolean;
-    /** Omit for the standard 240px action. */
+    /** Omit for the standard 280px action. */
     readonly width?: Dimension;
     /**
      * This action is running. The spinner goes on the button and the page keeps
@@ -98,6 +98,8 @@ export interface SetupPageAction {
 export interface SetupPageSecondaryAction {
     readonly label: string;
     readonly disabled?: boolean;
+    /** Drawn as the quiet action's equal, outlined, where the two are one choice. */
+    readonly outlined?: boolean;
     onSelect(): void;
 }
 
@@ -469,7 +471,7 @@ export function SetupPage(props: SetupPageProps) {
                                               onClick={action.onSelect}
                                               size="large"
                                               variant={action.quiet ? "secondary" : "primary"}
-                                              width={action.width ?? 240}
+                                              width={action.width ?? 280}
                                           >
                                               {action.label}
                                           </Button>
@@ -482,8 +484,8 @@ export function SetupPage(props: SetupPageProps) {
                                     disabled={local.secondary.disabled}
                                     onClick={local.secondary.onSelect}
                                     size="large"
-                                    variant="ghost"
-                                    width={240}
+                                    variant={local.secondary.outlined ? "secondary" : "ghost"}
+                                    width={280}
                                 >
                                     {local.secondary.label}
                                 </Button>

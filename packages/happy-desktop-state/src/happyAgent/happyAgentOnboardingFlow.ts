@@ -1,5 +1,6 @@
 import {
     happyAgentOnboardingGateShown,
+    happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGateStop,
     type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingGate,
@@ -61,21 +62,60 @@ function requiredBlocker(gate: HappyAgentOnboardingGate): boolean {
     return gate.requirement === "required" && gate.blocking;
 }
 
+/**
+ * What a desktop signed in from a phone offers besides required blockers:
+ * its own compute, then AI, while either is still open, optional ones too,
+ * which keep their Skip. A step the phone finished or skipped, or one this
+ * session already left, is not asked again.
+ */
+function handoffOffered(gate: HappyAgentOnboardingGate, passed: ReadonlySet<string>): boolean {
+    return (
+        (gate.kind === "computer" || gate.kind === "inference") &&
+        gate.status === "open" &&
+        !passed.has(gate.id) &&
+        happyAgentOnboardingGateShown(gate)
+    );
+}
+
+/**
+ * A phone that keeps completion for itself has nothing left to do but what
+ * this desktop offers: its compute or AI is still open here, and every other
+ * step the phone could act on is finished or skipped. This desktop then
+ * finishes the walk and owes Complete, once, instead of the phone.
+ */
+function desktopFinishes(
+    gates: readonly HappyAgentOnboardingGate[] | undefined,
+    passed: ReadonlySet<string>,
+): boolean {
+    if (!gates?.some((gate) => handoffOffered(gate, passed))) return false;
+    return !gates.some(
+        (gate) =>
+            gate.kind !== "computer" &&
+            gate.kind !== "inference" &&
+            gate.status === "open" &&
+            happyAgentOnboardingGateShown(gate),
+    );
+}
+
 export function plan({ answer, pinned, passed, handoff }: OnboardingFlow) {
     const gates = answer?.gates ?? [];
     if (handoff) {
         // Keep the whole answer for observers, but never replay the phone's
-        // walk. An AI sign-in unlocks Continue on the step already on screen.
+        // walk: only required blockers, and this computer's compute then AI
+        // while still open. An AI sign-in unlocks Continue on the step
+        // already on screen.
         const steps =
             handoff === "complete"
                 ? []
-                : gates.filter(
-                      (gate) =>
-                          requiredBlocker(gate) ||
-                          (gate.kind === "inference" &&
-                              gate.id === pinned &&
-                              gate.requirement === "required" &&
-                              gate.status === "done"),
+                : happyAgentOnboardingGatesComputerFirst(
+                      gates.filter(
+                          (gate) =>
+                              requiredBlocker(gate) ||
+                              handoffOffered(gate, passed) ||
+                              (gate.kind === "inference" &&
+                                  gate.id === pinned &&
+                                  gate.status === "done"),
+                      ),
                   );
         return {
             gates,
@@ -207,7 +247,8 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 (handoff === "phone" &&
                     (state === "desktop" ||
                         event.desktopHandoff?.required ||
-                        event.gates?.some(requiredBlocker)))
+                        event.gates?.some(requiredBlocker) ||
+                        (state === "paired" && desktopFinishes(event.gates, passed))))
             )
                 handoff = "desktop";
             return settle({

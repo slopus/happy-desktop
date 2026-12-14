@@ -54,12 +54,12 @@ function shown(phoneConfirmsAlone: boolean | undefined) {
 it("offers Emoji match on this computer for a Happy Agent that waits for both", () => {
     const view = shown(false);
     const confirm = view.button("happy-mobile-direct-confirm");
-    expect(confirm?.textContent).toBe("Match");
+    expect(confirm?.textContent).toBe("They Match");
     expect(confirm?.disabled).toBe(false);
     confirm?.click();
     expect(view.onDirectConfirm).toHaveBeenCalledTimes(1);
-    expect(view.button("happy-mobile-direct-reject")?.textContent).toBe("Don't match");
-    expect(view.element.textContent).not.toContain("tap Emoji match on your phone");
+    expect(view.button("happy-mobile-direct-reject")?.textContent).toBe("Don't Match");
+    expect(view.element.textContent).not.toContain("tap “They Match” on your phone");
     expect(
         desktopMobilePairingOptionsCopy({
             view: null,
@@ -73,7 +73,7 @@ it("offers Emoji match on this computer for a Happy Agent that waits for both", 
 it("offers Emoji match on this computer while the Happy Agent's version is unknown", () => {
     const view = shown(undefined);
     const confirm = view.button("happy-mobile-direct-confirm");
-    expect(confirm?.textContent).toBe("Match");
+    expect(confirm?.textContent).toBe("They Match");
     confirm?.click();
     expect(view.onDirectConfirm).toHaveBeenCalledTimes(1);
     expect(desktopMobilePairingOptionsCopy({ view: null, verifying: true, completed: false })).toBe(
@@ -84,7 +84,7 @@ it("offers Emoji match on this computer while the Happy Agent's version is unkno
 it("leaves the answer to the phone for a Happy Agent that completes on it alone", () => {
     const view = shown(true);
     expect(view.button("happy-mobile-direct-confirm")).toBeNull();
-    expect(view.element.textContent).toContain("If they match, tap Emoji match on your phone.");
+    expect(view.element.textContent).toContain("If they match, tap “They Match” on your phone.");
     const reject = view.button("happy-mobile-direct-reject");
     expect(reject?.textContent).toBe("Cancel");
     reject?.click();

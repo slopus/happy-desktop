@@ -485,6 +485,7 @@ export function happyAgentOnboardingStoreCreate(
             owners: walk.answer.owners ?? [],
             ...(gate ? { current: gate, stance: happyAgentOnboardingGateStance(gate) } : {}),
             ...(!walk.handoff && options.creator?.() ? { creator: true } : {}),
+            ...(walk.handoff && walk.handoff !== "complete" ? { handoff: true as const } : {}),
             pending: gatePending,
             error: gateError?.gate === gate?.id ? gateError?.message : undefined,
         };

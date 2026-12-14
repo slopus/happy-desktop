@@ -503,6 +503,9 @@ export function AppCloudOnboarding(props: {
                         ...(progress.kind === "connected" && done && !pending
                             ? { action: proceed }
                             : {}),
+                        // After a phone sign-in this step is offered, not
+                        // owed: optional, it keeps its Skip until connected.
+                        ...(flow.handoff && skip && progress.kind !== "connected" ? { skip } : {}),
                     };
                 }
                 return {

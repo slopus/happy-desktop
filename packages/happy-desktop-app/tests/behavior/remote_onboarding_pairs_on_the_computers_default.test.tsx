@@ -129,7 +129,7 @@ it("opens a remote Happy Agent's pairing page on the direct code alone", () => {
 
 it("links a phone from the offer straight to the direct code", () => {
     const offer = boundary({ status: "offer" });
-    fireEvent.click(offer.view.getByRole("button", { name: "Link Mobile App" }));
+    fireEvent.click(offer.view.getByRole("button", { name: "Link mobile app" }));
     expect(offer.shown()).toEqual(["direct"]);
     expect(offer.control()).toBeNull();
     offer.view.unmount();
