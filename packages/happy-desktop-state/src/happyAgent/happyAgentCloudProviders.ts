@@ -1,5 +1,11 @@
 import { UserError } from "../types.js";
-import type { HappyAgentModelCatalog, HappyAgentModelProvider } from "./happyAgentTypes.js";
+import { happyAgentServiceTierChoices } from "./happyAgentProject.js";
+import type {
+    HappyAgentModel,
+    HappyAgentModelCatalog,
+    HappyAgentModelProvider,
+    HappyAgentServiceTier,
+} from "./happyAgentTypes.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 
 /** Whose a Happy Cloud connection is: the whole team's, or the reader's own. */
@@ -102,6 +108,12 @@ export interface HappyAgentCloudConnection {
     readonly vendors: readonly string[];
     /** The model IDs to offer with it. */
     readonly models: readonly string[];
+    /**
+     * The speeds beyond the default its credentials serve each model at now,
+     * by model ID; a model missing here runs at the default only. Absent from
+     * a server before the field, where the model's own menu stands.
+     */
+    readonly serviceTiers?: Readonly<Record<string, readonly HappyAgentServiceTier[]>>;
     /** Whether it can serve at least one model for the reader now. */
     readonly enabled: boolean;
     /** How many credentials it holds, including where the reader may not see them. */
@@ -392,6 +404,14 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
         scope: entry.scope,
         vendors,
         models: stringsOf(entry.models),
+        ...((tiers) =>
+            tiers === undefined
+                ? {}
+                : {
+                      serviceTiers: Object.fromEntries(
+                          Object.entries(tiers).map(([modelId, ids]) => [modelId, stringsOf(ids)]),
+                      ),
+                  })(recordOf(entry.serviceTiers)),
         // A server before the explicit field lists only the vendors that can serve.
         enabled: typeof entry.enabled === "boolean" ? entry.enabled : vendors.length > 0,
         credentialCount:
@@ -685,6 +705,25 @@ function connectionType(connection: HappyAgentCloudConnection): string {
 const ENDPOINT_TYPES: ReadonlySet<string> = new Set(["openai_compatible", "anthropic_compatible"]);
 
 /**
+ * A model as one connection serves it: its speed menu holds only the tiers
+ * that connection's credentials offer, labelled as the shared definition
+ * labels them. Unchanged where the server does not say.
+ */
+function connectionModel(
+    connection: HappyAgentCloudConnection,
+    model: HappyAgentModel,
+): HappyAgentModel {
+    if (connection.serviceTiers === undefined) return model;
+    const serviceTierOptions = happyAgentServiceTierChoices(
+        connection.serviceTiers[model.id] ?? [],
+        model.serviceTierOptions,
+    );
+    return serviceTierOptions.length === 0 && model.serviceTierOptions.length === 0
+        ? model
+        : { ...model, serviceTierOptions };
+}
+
+/**
  * The model catalog with Happy Cloud's connections as its providers, so a
  * picker offers those connections and a conversation is sent the connection's
  * own ID. The team's own endpoints are not connections: the configuration's
@@ -699,7 +738,7 @@ export function happyAgentCloudConnectionsCatalogProject(
     const providers = connections.map((connection): HappyAgentModelProvider => {
         const offered = connection.models.flatMap((id) => {
             const model = models.get(id);
-            return model ? [model] : [];
+            return model ? [connectionModel(connection, model)] : [];
         });
         return {
             id: connection.id,

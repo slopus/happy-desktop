@@ -8,10 +8,51 @@ import type {
     HappyAgentProjectSettingsInput,
     HappyAgentProjectSettingsState,
     HappyAgentProjectId,
+    HappyAgentServiceTierChoice,
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
 
 type ProviderModel = DaemonConfig["providers"][string]["models"][number];
+
+/** What a speed named only by its ID is called, slowest to fastest. */
+const SERVICE_TIER_LABELS: ReadonlyMap<string, string> = new Map([
+    ["priority", "Fast"],
+    ["ultrafast", "Ultrafast"],
+]);
+
+/**
+ * The speed menu for the faster tiers an account serves, which the server
+ * names only by ID: the default first, then each tier, slowest to fastest.
+ * `named` is a menu the agent already labelled, whose labels win. A tier
+ * nothing names is left out, and with no faster tier there is no menu.
+ */
+export function happyAgentServiceTierChoices(
+    tiers: readonly string[] | undefined,
+    named: readonly HappyAgentServiceTierChoice[],
+): readonly HappyAgentServiceTierChoice[] {
+    if (tiers === undefined) return [];
+    const faster = [
+        ...[...SERVICE_TIER_LABELS.keys()].filter((id) => tiers.includes(id)),
+        ...named.flatMap((option) =>
+            option.id !== null && !SERVICE_TIER_LABELS.has(option.id) && tiers.includes(option.id)
+                ? [option.id]
+                : [],
+        ),
+    ].map(
+        (id): HappyAgentServiceTierChoice => ({
+            id,
+            label:
+                named.find((option) => option.id === id)?.label ??
+                SERVICE_TIER_LABELS.get(id) ??
+                id,
+        }),
+    );
+    if (faster.length === 0) return [];
+    return [
+        named.find((option) => option.id === null) ?? { id: null, label: "Regular" },
+        ...faster,
+    ];
+}
 
 function modelProject(
     config: DaemonConfig,
@@ -27,7 +68,8 @@ function modelProject(
         serviceTierOptions: (
             reference?.serviceTierOptions ??
             definition.serviceTierOptions ??
-            []
+            // A server that names its tiers without a menu, as Happy Cloud did.
+            happyAgentServiceTierChoices(reference?.serviceTiers ?? definition.serviceTiers, [])
         ).map((option) => ({ id: option.id, label: option.label })),
         thinkingLevels: (reference?.efforts ?? definition.efforts) as HappyAgentThinkingLevel[],
         defaultThinkingLevel: (reference?.defaultEffort ??

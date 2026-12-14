@@ -28,6 +28,8 @@ export type ComposerModelChoice = {
     efforts: readonly ComposerModelEffort[];
     /** The effort the model starts on when picked without one. */
     effort?: string;
+    /** The fastest speed the account offers it beyond its default, marked beside its name. */
+    speed?: "fast" | "ultrafast";
     disabled?: boolean;
 };
 export type ComposerModelUsageWindow = {
@@ -461,6 +463,21 @@ function Check() {
 }
 
 /** One of the menu's two rows: its name, its current choice, and a chevron to its list. */
+/** One lightning for a model that can run Fast, two for one that can run Ultrafast. */
+function Speed(props: { speed: "fast" | "ultrafast" }) {
+    return (
+        <span
+            aria-label={props.speed === "fast" ? "Fast" : "Ultrafast"}
+            className="happy-composer-model-control__speed"
+            data-speed={props.speed}
+            role="img"
+        >
+            <Icon name="zap" size={12} />
+            {props.speed === "ultrafast" ? <Icon name="zap" size={12} /> : null}
+        </span>
+    );
+}
+
 function Setting(props: {
     kind: "model" | "effort";
     label: string;
@@ -1502,6 +1519,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             type="button"
         >
             <span className="happy-composer-model-control__name">{row.model.label}</span>
+            {row.model.speed === undefined ? null : <Speed speed={row.model.speed} />}
             {row.selected ? <Check /> : null}
         </button>
     );
@@ -1864,9 +1882,18 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                     role="menuitemradio"
                                     type="button"
                                 >
-                                    <span className="happy-composer-model-control__name">
-                                        {pick.row.model.label}
-                                    </span>
+                                    {pick.row.model.speed === undefined ? (
+                                        <span className="happy-composer-model-control__name">
+                                            {pick.row.model.label}
+                                        </span>
+                                    ) : (
+                                        <span className="happy-composer-model-control__option-main">
+                                            <span className="happy-composer-model-control__name">
+                                                {pick.row.model.label}
+                                            </span>
+                                            <Speed speed={pick.row.model.speed} />
+                                        </span>
+                                    )}
                                     {pick.effort ? (
                                         <span className="happy-composer-model-control__quick-pick-effort">
                                             {pick.effort.shortLabel ?? pick.effort.label}

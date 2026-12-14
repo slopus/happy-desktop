@@ -1043,6 +1043,12 @@ export interface HappyAgentModelOption {
     readonly defaultEffort: HappyAgentThinkingLevel;
     /** The effort last chosen for this model on this provider, when one is remembered. */
     readonly rememberedEffort?: HappyAgentThinkingLevel;
+    /**
+     * How many speeds faster than its default this account offers the model,
+     * as its ordered speed menu lists them: 1 with Fast, 2 with Fast and
+     * Ultrafast. Absent when it runs at its default only, or cannot be picked.
+     */
+    readonly fasterServiceTiers?: number;
     /** The accounts this provider routes through when it is a pool, in failover order. */
     readonly poolMembers?: readonly HappyAgentPoolMember[];
 }

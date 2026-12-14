@@ -58,6 +58,9 @@ export function happyAgentMenusDerive(
     ): HappyAgentModelOption => {
         const rememberedEffort = remembered?.(provider.id, model.id);
         const poolMembers = poolMembersOf(provider);
+        const fasterServiceTiers = disabled
+            ? 0
+            : model.serviceTierOptions.filter((option) => option.id !== null).length;
         return {
             providerId: provider.id,
             ...(provider.cloudPoolLabel === undefined
@@ -77,6 +80,7 @@ export function happyAgentMenusDerive(
             ...(rememberedEffort !== undefined && model.thinkingLevels.includes(rememberedEffort)
                 ? { rememberedEffort }
                 : {}),
+            ...(fasterServiceTiers === 0 ? {} : { fasterServiceTiers }),
             ...(poolMembers === undefined ? {} : { poolMembers }),
         };
     };
