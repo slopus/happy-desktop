@@ -3,6 +3,18 @@
 `happy-desktop-gym` contains the reusable browser-rendering harness and an
 isolated, host-native Electron performance gym for Happy Agent.
 
+## Desktop state over HTTP and SSE
+
+`pnpm --dir packages/happy-desktop-gym test:state` runs the desktop connection
+and onboarding store against a loopback HTTP server with an in-memory fixture.
+It exercises stream gaps, lost completion responses, window restarts and
+replacement logins with synthetic credentials. It requires no running app.
+
+For a separate Electron restart test on Linux, the profile needs an available
+OS secret store. With the `basic_text` or `unknown` backend the host deliberately
+keeps sign-ins in memory only. Reusing the user data directory then preserves
+the list of servers, and each server still needs a new sign-in.
+
 ## Electron Happy Agent gym
 
 ### Hidden windows

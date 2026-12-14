@@ -10,6 +10,7 @@
     },
     "include": [
         "sources",
+        "state",
         "tests/playwright",
         "perf/clusterLeave*.ts",
         "vitest.playwright.config.ts"

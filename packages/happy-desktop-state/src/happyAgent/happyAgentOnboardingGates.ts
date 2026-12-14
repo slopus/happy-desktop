@@ -290,17 +290,22 @@ export interface HappyAgentOnboardingDesktopHandoff {
     /** Whether inference is blocking now. Other required gates can also block. */
     readonly required: boolean;
     readonly expiresAt?: number;
+    /** Opaque precondition for writes, stable across refreshes of this sign-in. */
+    readonly sessionBinding?: string;
 }
 
 function desktopHandoffRead(value: unknown): HappyAgentOnboardingDesktopHandoff | undefined {
     const handoff = recordOf(value);
     const state = HANDOFF_STATES.find((state) => state === handoff?.state);
     if (!state || typeof handoff?.required !== "boolean") return undefined;
-    const { required, expiresAt } = handoff;
+    const { required, expiresAt, sessionBinding } = handoff;
     return {
         state,
         required,
         ...(typeof expiresAt === "number" && Number.isFinite(expiresAt) ? { expiresAt } : {}),
+        ...(typeof sessionBinding === "string" && /^[A-Za-z0-9_-]{43}$/u.test(sessionBinding)
+            ? { sessionBinding }
+            : {}),
     };
 }
 

@@ -178,6 +178,9 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                         answer: event,
                         handoff: "complete",
                         pinned: undefined,
+                        closed: false,
+                        later: false,
+                        passed: new Set(),
                         // Our own update can arrive before the response that
                         // chooses a landing. Keep its ticket, clear its step.
                         screen: screen.kind === "walking" ? { kind: "away" } : screen,
@@ -191,11 +194,13 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                     ...flow,
                     answer: event,
                     handoff: undefined,
+                    screen: flow.handoff && screen.kind === "walking" ? { kind: "away" } : screen,
                     pinned: flow.handoff ? undefined : pinned,
                 });
             // Ownership can move to the paired desktop if a new blocker
             // appears. Never inherit a pin or an obligation from disk.
-            const previous = flow.answer?.cached ? undefined : flow.handoff;
+            const previous =
+                flow.answer?.cached || flow.handoff === "complete" ? undefined : flow.handoff;
             let handoff = previous ?? "phone";
             if (
                 event.retry ||
