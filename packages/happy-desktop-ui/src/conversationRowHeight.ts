@@ -687,6 +687,7 @@ export function conversationMediaHeight(
 function toolResultHeight(
     entry: ConversationEntry,
     measure: number,
+    mediaMeasure: number,
     inlinePage: InlinePageGeometry | undefined,
     mediaRun: ConversationMediaRun | undefined,
     mediaPlaced: ReadonlySet<number> | undefined,
@@ -708,7 +709,7 @@ function toolResultHeight(
                   cache,
               )) +
         toolCheckoutFailureLines(entry.activity.tool).length * CHECKOUT_FAILURE_LINE_HEIGHT +
-        toolBodyHeight(entry.activity.tool, measure, inlinePage, mediaRun, mediaPlaced)
+        toolBodyHeight(entry.activity.tool, mediaMeasure, inlinePage, mediaRun, mediaPlaced)
     );
 }
 
@@ -741,6 +742,14 @@ function agentBriefHeight(
               )
             : 0)
     );
+}
+
+/**
+ * The width a call's pictures take in an agent's conversation: the reply's
+ * text column and the frame outset on either side, whichever row holds them.
+ */
+function toolMediaMeasure(width: number): number {
+    return width - agentInset() + 2 * CHAT_FRAME_OUTSET;
 }
 
 function toolBodyHeight(
@@ -1815,6 +1824,9 @@ export function conversationRowHeight(
                                     toolResultHeight(
                                         entry,
                                         width - activityInset,
+                                        context.surface === "conversation"
+                                            ? toolMediaMeasure(width)
+                                            : width - activityInset,
                                         context.inlinePage,
                                         context.mediaRun,
                                         context.mediaPlaced,

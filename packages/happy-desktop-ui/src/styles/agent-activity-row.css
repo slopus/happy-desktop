@@ -423,6 +423,40 @@
     margin-right: 0;
 }
 
+/* The pictures a call presented are frames of the reply too, so they stand
+   out of the text column by the frame outset on both sides, edge to edge with
+   a card above or below them. `conversationRowHeight` lays them out at that
+   width. */
+.happy-conversation .happy-agent-activity-row .happy-agent-activity > .happy-conversation-media {
+    width: auto;
+    margin-right: calc(
+        var(--happy-chat-text-end) - var(--happy-activity-row-end) - var(--happy-chat-frame-outset)
+    );
+    margin-left: calc(-1 * var(--happy-chat-frame-outset));
+}
+
+/* A lead row already ends where the reply's text does… */
+.happy-conversation
+    .happy-message--activity-lead
+    .happy-agent-activity-row
+    .happy-agent-activity
+    > .happy-conversation-media {
+    margin-right: calc(-1 * var(--happy-chat-frame-outset));
+}
+
+/* …except a focused one, which keeps its own trailing inset inside the
+   Message's 30px. */
+.happy-conversation
+    .happy-message--activity-lead
+    .happy-agent-activity-row[data-treatment="focused"]
+    .happy-agent-activity
+    > .happy-conversation-media {
+    margin-right: calc(
+        var(--happy-chat-text-end) - 30px - var(--happy-activity-row-end) -
+            var(--happy-chat-frame-outset)
+    );
+}
+
 .happy-agent-activity-row[data-kind="tool"] .happy-agent-activity,
 .happy-agent-activity-row[data-kind="labeled"] .happy-agent-activity {
     gap: 0;
