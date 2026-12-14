@@ -268,10 +268,6 @@
     .happy-cloud-provider-row {
         height: 48px;
     }
-    .happy-cloud-provider-group:has(.happy-cloud-provider-account:not([data-found]))
-        .happy-cloud-provider-row {
-        height: 42px;
-    }
     .happy-cloud-provider-account {
         height: 28px;
     }
@@ -287,10 +283,6 @@
     }
     .happy-cloud-provider-row {
         height: 44px;
-    }
-    .happy-cloud-provider-group:has(.happy-cloud-provider-account:not([data-found]))
-        .happy-cloud-provider-row {
-        height: 36px;
     }
     .happy-cloud-provider-row__text {
         gap: 0;

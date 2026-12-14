@@ -134,9 +134,7 @@ export function CloudOnboardingProviderRows(props: {
                 return (
                     <div className="happy-cloud-provider-group" key={row.id}>
                         <button
-                            aria-describedby={
-                                connected || !row.accounts.length ? descriptionId : undefined
-                            }
+                            aria-describedby={descriptionId}
                             aria-label={
                                 connected && !list
                                     ? `Add another ${known.name} account`
@@ -155,19 +153,18 @@ export function CloudOnboardingProviderRows(props: {
                             </span>
                             <span className="happy-cloud-provider-row__text">
                                 <span className="happy-cloud-provider-row__name">{known.name}</span>
-                                {list || !row.accounts.length ? (
-                                    <span
-                                        className="happy-cloud-provider-row__line"
-                                        id={descriptionId}
-                                        title={line}
-                                    >
-                                        {line}
-                                    </span>
-                                ) : connected ? (
-                                    <span id={descriptionId} className="happy-visually-hidden">
-                                        <span className="happy-cloud-provider-row__line">
-                                            {accountCount(count)} connected
-                                        </span>
+                                {/* Said on every row, connected or not, so a row
+                                    is one height whatever hangs under it. */}
+                                <span
+                                    className="happy-cloud-provider-row__line"
+                                    id={descriptionId}
+                                    title={line}
+                                >
+                                    {line}
+                                </span>
+                                {connected && !list ? (
+                                    <span className="happy-visually-hidden">
+                                        {accountCount(count)} connected
                                     </span>
                                 ) : null}
                             </span>
@@ -312,7 +309,10 @@ export type CloudOnboardingDiscover =
     | { readonly kind: "importing" };
 
 /** What the reader presses to have this computer looked at. */
-export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI plans on this computer to import";
+export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI sign-ins on this computer";
+
+/** One width for the control whatever it says, so it holds still as it changes. */
+const DISCOVER_WIDTH = 280;
 
 /** Phrasing content only: it sits in the page's line above the action, whose room it always holds. */
 export function CloudOnboardingDiscoverControl(props: {
@@ -332,12 +332,17 @@ export function CloudOnboardingDiscoverControl(props: {
                         </Button>
                     </>
                 ) : (
-                    <Button icon="search" onClick={discover.onSearch} variant="secondary">
+                    <Button
+                        icon="search"
+                        onClick={discover.onSearch}
+                        variant="secondary"
+                        width={DISCOVER_WIDTH}
+                    >
                         {CLOUD_ONBOARDING_DISCOVER_LABEL}
                     </Button>
                 )
             ) : discover.kind === "searching" ? (
-                <Button icon="search" loading variant="secondary">
+                <Button icon="search" loading variant="secondary" width={DISCOVER_WIDTH}>
                     Looking on this computer…
                 </Button>
             ) : discover.kind === "found" ? (
@@ -346,11 +351,12 @@ export function CloudOnboardingDiscoverControl(props: {
                     icon="download"
                     onClick={discover.onImportAll}
                     variant="secondary"
+                    width={DISCOVER_WIDTH}
                 >
-                    Import all
+                    Import all AI sign-ins
                 </Button>
             ) : (
-                <Button icon="download" loading variant="secondary">
+                <Button icon="download" loading variant="secondary" width={DISCOVER_WIDTH}>
                     Importing…
                 </Button>
             )}
