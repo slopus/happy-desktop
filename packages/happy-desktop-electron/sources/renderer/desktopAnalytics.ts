@@ -126,33 +126,9 @@ const OBSOLETE_KEYS = [
 /** How long `app_opened` waits for the Happy Agent's version and instance before going without them. */
 const APP_OPENED_VERSION_WAIT_MS = 10_000;
 
-/**
- * The remote flags this window reads from PostHog. Each is off until PostHog
- * says it is on, and off for good while analytics is off.
- */
-export interface DesktopFeatureFlagsSnapshot {
-    /** `desktop-local-one-qr`: Local's phone step is one QR link, not Get the App then the raw code. */
-    readonly localOneQr: boolean;
-}
-
-export interface DesktopFeatureFlags {
-    get(): DesktopFeatureFlagsSnapshot;
-    subscribe(listener: () => void): () => void;
-}
-
-const FEATURE_FLAGS_OFF: DesktopFeatureFlagsSnapshot = { localOneQr: false };
-const FEATURE_FLAG_LOCAL_ONE_QR = "desktop-local-one-qr";
-
-export const desktopFeatureFlagsOff: DesktopFeatureFlags = {
-    get: () => FEATURE_FLAGS_OFF,
-    subscribe: () => () => undefined,
-};
-
 export interface DesktopAnalytics {
     /** The Settings switch, shared with the settings screen. */
     readonly preference: UsageAnalyticsStore;
-    /** PostHog's answer for this window's flags, asked once it starts. */
-    readonly featureFlags: DesktopFeatureFlags;
     /**
      * Reports this renderer start once, as soon as the active Happy Agent's
      * version is known or after a short wait without it.
@@ -1162,7 +1138,6 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
     analyticsStateMark(false);
     return {
         preference,
-        featureFlags: desktopFeatureFlagsOff,
         appOpened: () => undefined,
         activity: () => undefined,
         onboardingObserve: (store) => store,
@@ -1262,46 +1237,8 @@ export function desktopAnalyticsCreate(options: {
         });
     /** What analytics-only observers forget when analytics turns off. */
     const offResets = new Set<() => void>();
-    /**
-     * PostHog's last answer for the flags, kept for the session. Asked at
-     * start and again when analytics is turned back on; off meanwhile, and
-     * off the moment analytics is turned off.
-     */
-    let flags = FEATURE_FLAGS_OFF;
-    let flagsGeneration = 0;
-    const flagsListeners = new Set<() => void>();
-    const flagsSet = (next: DesktopFeatureFlagsSnapshot): void => {
-        if (next.localOneQr === flags.localOneQr) return;
-        flags = next;
-        for (const listener of flagsListeners) listener();
-    };
-    const flagsAsk = (): void => {
-        const generation = ++flagsGeneration;
-        if (!client.flagsAsk || !reporting()) return;
-        void client.flagsAsk([FEATURE_FLAG_LOCAL_ONE_QR]).then((on) => {
-            if (generation !== flagsGeneration || !reporting()) return;
-            flagsSet({ localOneQr: on.has(FEATURE_FLAG_LOCAL_ONE_QR) });
-        });
-    };
-    const featureFlags: DesktopFeatureFlags = {
-        get: () => flags,
-        subscribe(listener) {
-            flagsListeners.add(listener);
-            return () => flagsListeners.delete(listener);
-        },
-    };
-    let flagsReporting = reporting();
     const preferenceChanged = (): void => {
         analyticsStateMark(reporting());
-        const nowReporting = reporting();
-        if (nowReporting !== flagsReporting) {
-            flagsReporting = nowReporting;
-            if (nowReporting) flagsAsk();
-            else {
-                flagsGeneration += 1;
-                flagsSet(FEATURE_FLAGS_OFF);
-            }
-        }
         if (preference.get().usageAnalyticsEnabled) return;
         installation = undefined;
         installationRenew = true;
@@ -1310,7 +1247,6 @@ export function desktopAnalyticsCreate(options: {
     };
     const preferenceUnsubscribe = preference.subscribe(preferenceChanged);
     analyticsStateMark(reporting());
-    flagsAsk();
     const os = desktopOs();
 
     /**
@@ -1928,7 +1864,6 @@ export function desktopAnalyticsCreate(options: {
 
     return {
         preference,
-        featureFlags,
         agentBrokenObserve(store) {
             return {
                 ...store,

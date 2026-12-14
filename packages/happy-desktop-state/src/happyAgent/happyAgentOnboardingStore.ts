@@ -17,6 +17,11 @@ import {
 } from "./happyAgentOnboardingComputer.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
+    happyAgentPhonePairingStoreCreate,
+    type HappyAgentPhonePairingHost,
+    type HappyAgentPhonePairingStore,
+} from "./happyAgentPhonePairing.js";
+import {
     happyAgentOnboardingGateStance,
     happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
@@ -190,6 +195,11 @@ export interface HappyAgentOnboardingStore {
     readonly mobile: HappyMobileOnboardingStore;
     /** The computer gate's dialogs, its setup command and "Connect this Mac". */
     readonly computer: HappyAgentOnboardingComputerStore;
+    /**
+     * Signing a phone in to this Happy Cloud server from the phone step, where
+     * the desktop shell can. Absent elsewhere: the step offers the stores.
+     */
+    readonly phonePairing?: HappyAgentPhonePairingStore;
     get(): HappyAgentOnboardingSnapshot;
     subscribe(listener: () => void): () => void;
     onboardingBegin(): void;
@@ -279,6 +289,8 @@ export function happyAgentOnboardingStoreCreate(
          * computer up finds the AI sign-ins on it, which usually finishes both.
          */
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
+        /** The desktop shell's way to sign a phone in to this server from the phone step. */
+        readonly phonePairing?: HappyAgentPhonePairingHost;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -344,6 +356,10 @@ export function happyAgentOnboardingStoreCreate(
         request: options.cloudRequest,
         thisComputer: options.thisComputer,
     });
+    // A phone that finished signing in completes the step on the server: read it now.
+    const phonePairing = options.phonePairing
+        ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => refresh())
+        : undefined;
     let walk = initialFlow;
     let gatePending: string | undefined;
     let importUnsubscribe: (() => void) | undefined;
@@ -434,6 +450,19 @@ export function happyAgentOnboardingStoreCreate(
         ) {
             importUnsubscribe();
             importUnsubscribe = undefined;
+        }
+        // The phone step's code is made while the step is on screen and a
+        // phone is still wanted, and stopped once it is not.
+        if (phonePairing) {
+            const wanted =
+                gate?.kind === "mobileApp" &&
+                walk.top !== "other" &&
+                flow?.screen === "walking" &&
+                (!flow.stance || flow.stance === "act") &&
+                gate.status === "open" &&
+                !gate.registered;
+            if (wanted) phonePairing.pairingEnsure();
+            else if (phonePairing.get().kind !== "idle") phonePairing.pairingStop();
         }
         // The provider list is usable immediately. Only Happy Agent may be
         // checked automatically, and only on the computer this person chose.
@@ -929,6 +958,7 @@ export function happyAgentOnboardingStoreCreate(
     return {
         mobile,
         computer,
+        ...(phonePairing ? { phonePairing } : {}),
         get: () => snapshot,
         onboardingBegin() {
             setupActive = true;
@@ -1143,6 +1173,7 @@ export function happyAgentOnboardingStoreCreate(
             stop();
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
+            phonePairing?.[Symbol.dispose]();
             listeners.clear();
         },
     };

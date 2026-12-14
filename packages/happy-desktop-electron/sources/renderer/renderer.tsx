@@ -775,7 +775,6 @@ function DesktopOnboardingGate(props: {
             : happyAgentMobileConnectorStoreUnfollowed,
         clock: props.clock,
         online: () => true,
-        ...(snapshot.happyMobileLinkCodes ? { linkCodes: snapshot.happyMobileLinkCodes } : {}),
     });
     // Nothing has answered yet, so nothing is known to be owed. On an ordinary
     // launch the boot cover holds the window meanwhile; a first launch spends
@@ -832,12 +831,6 @@ function DesktopOnboardingGate(props: {
             onHappyMobileConnect={() => props.store.happyMobileConnect()}
             onHappyMobileSkip={() => props.store.happyMobileSkip()}
             happyMobilePairingOptions={pairingOptions}
-            {...(snapshot.happyMobileLinkCodes
-                ? { happyMobileLinkCodes: snapshot.happyMobileLinkCodes }
-                : {})}
-            onHappyMobileHaveApp={() => props.store.happyMobileHaveApp()}
-            onHappyMobileDownload={() => props.store.happyMobileDownload()}
-            onHappyMobileGetAppContinue={() => props.store.happyMobileGetAppContinue()}
             onStageSelect={(stage) => {
                 if (stage === forward) props.store.assistantsContinue();
                 else if (stage === "setup" || stage === "subscriptions")
@@ -1004,7 +997,7 @@ interface DesktopLocalHappy {
 
 interface DesktopRendererProps {
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
-    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected" | "featureFlags">;
+    analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
     appearance: AppearanceStore;
     commandPalette: CommandPaletteStore;
@@ -2855,10 +2848,6 @@ if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
         // the same local connection store and transport as the workspace.
         const onboardingStore = localOnboardingStoreCreate(desktopBridge, {
             agentSetupActive: welcome.get().welcomeAcknowledged,
-            // `desktop-local-one-qr`: one QR link when on, else Get the App
-            // and then the code as the Happy Agent gives it.
-            happyMobileLinkCodes: () =>
-                analytics.featureFlags.get().localOneQr ? "one-code" : "legacy-two-codes",
             // A vendor's sign-in page opens in the person's own browser.
             externalOpen: desktopExternalLinkOpen(desktopBridge),
             chiefOfStaff: {

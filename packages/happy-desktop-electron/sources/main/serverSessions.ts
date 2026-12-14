@@ -136,6 +136,13 @@ export interface ServerSessions extends HappyAgentRemoteAuthorization {
      */
     directSignOut(connectionId: string): string | null;
     /**
+     * A Happy Cloud server's current refresh token, once any refresh under way
+     * has settled, for the accounts service alone to check without rotating
+     * it; nothing for any other sign-in. It never leaves this process
+     * otherwise.
+     */
+    directRefreshToken(connectionId: string): Promise<string | undefined>;
+    /**
      * Takes back the Happy Cloud sign-ins kept from an earlier run, each
      * refreshed before it is used, and keeps every later one. Call it once
      * the app is ready, when the operating system's secret store answers.
@@ -831,6 +838,15 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 null;
             sessionEnd(connectionId, undefined);
             return refreshToken;
+        },
+        async directRefreshToken(connectionId) {
+            if (!directIs(connectionId)) return undefined;
+            for (;;) {
+                const session = sessions.get(connectionId);
+                if (!session) return undefined;
+                if (!session.refreshing) return session.credential.refreshToken || undefined;
+                await session.refreshing.catch(() => undefined);
+            }
         },
         directRestore() {
             if (restored || closed || !direct?.vault) return;

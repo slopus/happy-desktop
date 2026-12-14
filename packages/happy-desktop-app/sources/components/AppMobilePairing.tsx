@@ -10,7 +10,6 @@ import {
     MobileDirectConnectionSection,
     MobilePairingOptions,
     mobileDirectPairingEngaged,
-    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type MobilePairingOptionsLayout,
 } from "happy-desktop-ui";
@@ -33,12 +32,6 @@ export interface AppMobilePairingProps {
     readonly clock: HappyAgentClockStore;
     /** Why actions cannot currently reach this Happy Agent. */
     readonly unavailable?: string;
-    /**
-     * How the code is drawn: `one-code` (the default) carries it as the link
-     * the phone's camera and Happy's scanner both open; `legacy-two-codes`
-     * as the Happy Agent gave it, `happy://direct?…`, for Happy's scanner alone.
-     */
-    readonly linkCodes?: DesktopMobileLinkCodes;
     /** Read when an action fires, so a stale render cannot act on a lost connection. */
     online(): boolean;
 }
@@ -100,16 +93,13 @@ export function AppMobileDirectSection(props: {
 }
 
 /**
- * The connector with its pairing code in the form `linkCodes` draws: as the
- * link one QR code carries, unless the legacy codes want it raw. A code in
- * any other form is kept as the Happy Agent gave it.
+ * The connector with its pairing code as the one link the code carries,
+ * which the phone's camera and Happy's scanner both open. A code in any
+ * other form is kept as the Happy Agent gave it.
  */
-function connectorFor(
-    connector: HappyAgentMobileConnectorRead,
-    linkCodes: DesktopMobileLinkCodes | undefined,
-): HappyAgentMobileConnectorRead {
+function connectorFor(connector: HappyAgentMobileConnectorRead): HappyAgentMobileConnectorRead {
     const pairing = connector.kind === "ready" ? connector.connector.pairing : null;
-    if (linkCodes === "legacy-two-codes" || pairing?.qr == null) return connector;
+    if (pairing?.qr == null) return connector;
     const qr = happyDirectPairingLinkFormat(pairing.qr);
     if (qr === undefined || connector.kind !== "ready") return connector;
     return { ...connector, connector: { ...connector.connector, pairing: { ...pairing, qr } } };
@@ -128,7 +118,7 @@ function AppMobilePairingOptions(
         <MobilePairingOptions
             layout={props.layout}
             now={now}
-            direct={connectorFor(snapshot.connector, props.linkCodes)}
+            direct={connectorFor(snapshot.connector)}
             directStarting={snapshot.starting}
             directConfirming={snapshot.confirming}
             directCancelling={snapshot.cancelling}

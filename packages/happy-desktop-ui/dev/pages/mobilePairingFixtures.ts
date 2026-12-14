@@ -12,12 +12,6 @@ export const now = 1_755_400_000_000;
 export const directCode =
     "https://link.happy.page/#1/direct?eyJ2IjoxLCJhIjoidGNBQVFJREJBVUdCd2dKQ2dzTURRNFBFQkVTRXhRVkZoY1lHUm9iSEIwZUh5QWhJaU1rSlNZbktDa3FLeXd0TGk4d01USXpORFUyTnpnNU9qczhQVDRfIiwicCI6MjQ3ODEsInQiOiJBZDNrOVFtMlhmWnA3THdSdDBiWWMxVmhOOHNHdUo0ZUtvUDZhSXlUekUwIiwibiI6IkFkYSdzIE1hY0Jvb2sgUHJvIiwiZSI6MTc1NTQwMDI3MjAwMH0";
 
-/**
- * The same code as the Happy Agent gives it, which only Happy's own scanner
- * reads: what the legacy two steps (MobileLegacyLinkCodes) show. Opaque: never read.
- */
-export const legacyDirectCode = `happy://direct?${directCode.slice(directCode.indexOf("?") + 1)}`;
-
 const pairingBase: MobileDirectPairing = {
     id: "pairing_blueprint",
     status: "waiting",
@@ -138,7 +132,6 @@ export const direct = {
     }),
     waiting: connector({ pairing: pairings.waiting }),
     /** Waiting on the legacy `happy://direct?` code. */
-    waitingLegacy: connector({ pairing: { ...pairings.waiting, qr: legacyDirectCode } }),
     connected: connector({ pairing: pairings.connected }),
     verifying: connector({ pairing: pairings.verifying }),
     phoneConfirmed: connector({ pairing: pairings.phoneConfirmed }),

@@ -100,6 +100,7 @@ export function HappyAgentOnboardingBoundary(props: {
             <SetupCover>
                 <AppCloudOnboarding
                     appearance={appearance.mode}
+                    clock={props.clock}
                     placeholderSeed={props.placeholderSeed}
                     profile={props.profile}
                     profileSnapshot={profile}

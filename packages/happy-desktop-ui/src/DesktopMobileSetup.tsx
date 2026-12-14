@@ -4,7 +4,7 @@ import {
     type MobileOnboardingStage,
     type OnboardingStage,
 } from "./OnboardingSteps";
-import { MobileLegacyGetApp, MobileLegacyLinkCodes } from "./MobileLegacyLinkCodes";
+import { MobileLegacyLinkCodes } from "./MobileLegacyLinkCodes";
 import { MobileLinkCodes } from "./MobileLinkCodes";
 import { PairingResult } from "./MobilePairingParts";
 import { SetupDrift } from "./SetupDrift";
@@ -12,24 +12,9 @@ import type { SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 
 export type DesktopMobileSetupStep =
-    /**
-     * The legacy flow's first step: "I have Happy mobile app already" leads
-     * straight to `link`; "Download Happy mobile app" shows the download code
-     * (`downloading`), and its Continue leads to `link`.
-     */
-    | { readonly kind: "get-app"; readonly downloading?: boolean }
     /** The one code that gets the app and pairs it; its own panel shows how far it got. */
     | { readonly kind: "link" }
     | { readonly kind: "connected"; readonly online: boolean; readonly message?: string };
-
-/**
- * How the link step draws its codes. `one-code` is the code the phone's camera
- * and Happy's scanner both open. `legacy-two-codes` is for a pairing code only
- * Happy's scanner reads (`happy://direct?…`): the download code beside it, as
- * two numbered steps (MobileLegacyLinkCodes). The host chooses, and gives the
- * pairing code in the matching form; nothing here reads it.
- */
-export type DesktopMobileLinkCodes = "one-code" | "legacy-two-codes";
 
 /** The direct pairing code on a setup page, and whether its emoji step leads. */
 export interface DesktopMobilePairingOptions {
@@ -79,18 +64,6 @@ export interface DesktopMobileSetupProps {
     onExternalOpen?(url: string): void;
     /** The direct pairing code, shown on the link step with its own state. */
     readonly pairingOptions: DesktopMobilePairingOptions;
-    /**
-     * How the link step draws its codes; `one-code` by default. With
-     * `legacy-two-codes` the flow starts at `get-app`, then `link` shows the
-     * pairing code alone.
-     */
-    readonly linkCodes?: DesktopMobileLinkCodes;
-    /** On `get-app`: "I have Happy mobile app already", straight to `link`. */
-    onHaveApp?(): void;
-    /** On `get-app`: "Download Happy mobile app", to the download code. */
-    onDownload?(): void;
-    /** On `get-app` with the download code: Continue, to `link`. */
-    onGetAppContinue?(): void;
 }
 
 const ENCRYPTION_DOCS_URL = "https://happy.engineering/docs/security/";
@@ -174,43 +147,13 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     } as const;
     const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
 
-    // The legacy flow's first step: does the phone have Happy yet?
-    if (step.kind === "get-app")
-        return {
-            ...frame,
-            ...(step.downloading
-                ? {
-                      action: {
-                          label: "Continue",
-                          onSelect: () => props.onGetAppContinue?.(),
-                      },
-                  }
-                : {}),
-            secondary: skip,
-            children: (
-                <MobileLegacyGetApp
-                    {...(step.downloading ? { downloading: true } : {})}
-                    onDownload={() => props.onDownload?.()}
-                    onHaveApp={() => props.onHaveApp?.()}
-                />
-            ),
-            className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
-            copy: <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />,
-            decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
-            placement: "centered",
-            title: "Get Happy Mobile App",
-        };
-
     // One screen gets the app and links it: one code, straight on the
     // backdrop, with the same scenes drifting round it. Pairing replaces only
     // what stands in the code's place.
     if (step.kind === "link") {
         const { completed } = props.pairingOptions;
-        // Once a phone has scanned, both forms show the legacy flow's emoji
-        // check, Link This Computer, exactly; only the code before differs.
-        const legacy =
-            props.linkCodes === "legacy-two-codes" ||
-            (props.pairingOptions.verifying && !completed);
+        // Once a phone has scanned, the emoji check is Link This Computer's.
+        const legacy = props.pairingOptions.verifying && !completed;
         const result = completed ? (
             <PairingResult
                 detail="Your phone can now reach this computer directly."
@@ -239,11 +182,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             ),
             className: "happy-desktop-mobile-setup happy-desktop-mobile-setup--codes",
             copy: legacy ? (
-                props.pairingOptions.verifying ? (
-                    desktopMobilePairingOptionsCopy(props.pairingOptions)
-                ) : (
-                    "In Happy, tap Connect › Local Happy, then scan this code."
-                )
+                desktopMobilePairingOptionsCopy(props.pairingOptions)
             ) : (
                 <MobileEncryptionCopy onExternalOpen={props.onExternalOpen} />
             ),

@@ -3,7 +3,6 @@ import {
     desktopMobileSetupPage,
     MobileAppCopy,
     desktopMobilePairingOptionsCopy,
-    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
@@ -269,14 +268,6 @@ export interface LocalOnboardingScreenProps {
     onHappyMobileSkip(): void;
     /** The direct pairing code, shown while linking. */
     readonly happyMobilePairingOptions: DesktopMobilePairingOptions;
-    /** How the link step draws its codes (`DesktopMobileLinkCodes`); `one-code` by default. */
-    readonly happyMobileLinkCodes?: DesktopMobileLinkCodes;
-    /** Legacy flow: "I have Happy mobile app already". */
-    onHappyMobileHaveApp?(): void;
-    /** Legacy flow: "Download Happy mobile app". */
-    onHappyMobileDownload?(): void;
-    /** Legacy flow: Continue from Get Happy Mobile App to Link This Computer. */
-    onHappyMobileGetAppContinue?(): void;
     /** Asks Happy Agent to run Grok’s own sign-in. */
     onAssistantSignIn?(assistant: "grok"): void;
     /** Asks Happy Agent to install a missing assistant from its vendor. */
@@ -499,18 +490,6 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     onSkip: props.onHappyMobileSkip,
                     ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
                     pairingOptions: props.happyMobilePairingOptions,
-                    ...(props.happyMobileLinkCodes
-                        ? { linkCodes: props.happyMobileLinkCodes }
-                        : {}),
-                    ...(props.onHappyMobileHaveApp
-                        ? { onHaveApp: props.onHappyMobileHaveApp }
-                        : {}),
-                    ...(props.onHappyMobileDownload
-                        ? { onDownload: props.onHappyMobileDownload }
-                        : {}),
-                    ...(props.onHappyMobileGetAppContinue
-                        ? { onGetAppContinue: props.onHappyMobileGetAppContinue }
-                        : {}),
                 })}
             />
         );

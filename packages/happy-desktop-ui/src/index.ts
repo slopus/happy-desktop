@@ -750,6 +750,7 @@ export {
     CloudOnboardingScreen,
     type CloudOnboardingAmount,
     type CloudOnboardingInvite,
+    type CloudOnboardingPhoneSignIn,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
     type CloudOnboardingStepGroup,
@@ -897,7 +898,6 @@ export {
 } from "./ProfileSetupScreen";
 export {
     desktopMobilePairingOptionsCopy,
-    type DesktopMobileLinkCodes,
     type DesktopMobilePairingOptions,
     type DesktopMobileSetupProps,
     type DesktopMobileSetupStep,

@@ -5,6 +5,7 @@ import {
     happyAgentOnboardingStoreCreate,
 } from "./happyAgentOnboardingStore.js";
 import type { HappyAgentOnboardingLanding } from "./happyAgentOnboardingGates.js";
+import type { HappyAgentPhonePairingHost } from "./happyAgentPhonePairing.js";
 
 /* A Happy Cloud server deployed before onboarding gates sends no `gates`. The
  * reader keeps the onboarding that server always had: no gate flow, and none
@@ -27,6 +28,7 @@ function storeCreate(
         complete?: () => object | Promise<object>;
         read?: () => object;
         joined?: boolean;
+        phonePairing?: HappyAgentPhonePairingHost;
     } = {},
 ) {
     const calls: string[] = [];
@@ -55,6 +57,7 @@ function storeCreate(
     const store = happyAgentOnboardingStoreCreate(client, source, {
         setupActive: true,
         ...(onFinished ? { onFinished } : {}),
+        ...(overrides.phonePairing ? { phonePairing: overrides.phonePairing } : {}),
         cloudRequest: async (method, path) => {
             calls.push(`${method} ${path}`);
             // A skip answers with the onboarding, that gate now skipped.
@@ -402,4 +405,35 @@ it("draws the kept onboarding before the server answers", () => {
     expect(store.get().available).toBe(false);
     expect(store.get().flow?.current?.id).toBe("teammates");
     expect(happyAgentOnboardingCovers(store.get())).toBe(true);
+});
+
+it("makes the phone's code on the phone step and stops it once the step is passed", async () => {
+    const phonePairing = {
+        begin: vi.fn(async () => ({
+            attemptId: "attempt-1",
+            version: 1,
+            state: {
+                kind: "code",
+                link: "https://link.happy.page/#1/phone?x",
+                expiresAt: 1,
+            } as const,
+        })),
+        wait: vi.fn(() => new Promise<never>(() => undefined)),
+        approve: vi.fn(async () => ({ ok: true }) as const),
+        cancel: vi.fn(async () => undefined),
+    };
+    const { store, unsubscribe } = storeCreate(
+        { finished: false, completed: false, gates: [mobileOpen], steps },
+        undefined,
+        "home",
+        { phonePairing },
+    );
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+    await vi.waitFor(() => expect(store.phonePairing?.get().kind).toBe("code"));
+    expect(phonePairing.begin).toHaveBeenCalledTimes(1);
+    store.gateContinue("mobileApp");
+    await vi.waitFor(() => expect(phonePairing.cancel).toHaveBeenCalledWith("attempt-1"));
+    expect(store.phonePairing?.get().kind).toBe("idle");
+    unsubscribe();
+    store[Symbol.dispose]();
 });
