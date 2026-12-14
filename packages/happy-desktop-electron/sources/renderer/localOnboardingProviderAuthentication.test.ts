@@ -619,7 +619,9 @@ it("checks each custom provider on its own and says why each one failed", async 
         settled.querySelector(
             `[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="${provider}"]`,
         ) ?? undefined;
-    expect(settledRow("claude")?.textContent).toContain("1 account");
+    const claude = settledRow("claude");
+    expect(rowLine(claude)).toBe("Claude plan or Anthropic API key");
+    expect(claude?.querySelector(".happy-visually-hidden")?.textContent).toBe("1 account connected");
     expect(rowLine(settledRow("custom"))).toBe("Couldn't verify. Open to fix it.");
 });
 
