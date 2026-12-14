@@ -27,11 +27,13 @@ import {
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingCompletion,
     happyAgentOnboardingSummaryRead,
+    type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
     type HappyAgentOnboardingLanding,
 } from "./happyAgentOnboardingGates.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import { HAPPY_AGENT_PROVIDER_SIGN_IN_EVENT } from "./happyAgentProviderSignIn.js";
 import { HAPPY_AGENT_PLUGIN_GITHUB, type HappyAgentPluginJob } from "./happyAgentPluginJobs.js";
 import {
     HappyAgentPluginFieldsError,
@@ -72,6 +74,7 @@ export interface HappyAgentOnboardingProviders {
 
 export interface HappyAgentOnboardingState {
     readonly completed: boolean;
+    readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly steps: {
         readonly profile: { readonly done: boolean };
         readonly project: { readonly done: boolean };
@@ -366,17 +369,28 @@ export function happyAgentOnboardingStoreCreate(
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
     let coverTimer: ReturnType<typeof setTimeout> | undefined;
     let landing: AbortController | undefined;
+    let handoffRetry: ReturnType<typeof setTimeout> | "ready" | undefined;
+    let handoffDelay = COMPLETE_OWED_RETRY_MIN_MS;
 
-    function read(state: HappyAgentOnboardingState) {
+    function read(state: HappyAgentOnboardingState, cached = false) {
         const gates = happyAgentOnboardingGatesRead(state);
+        const retry = handoffRetry === "ready";
+        if (retry) handoffRetry = undefined;
         send({
             type: "read",
+            cached,
+            retry,
             gates:
                 gates && options.thisComputer
                     ? happyAgentOnboardingGatesComputerFirst(gates)
                     : gates,
             ...happyAgentOnboardingSummaryRead(state),
         });
+        if (walk.handoff !== "submitted") {
+            clearTimeout(handoffRetry);
+            handoffRetry = undefined;
+            handoffDelay = COMPLETE_OWED_RETRY_MIN_MS;
+        }
     }
     function send(event: OnboardingEvent) {
         const next = step(walk, event);
@@ -389,18 +403,21 @@ export function happyAgentOnboardingStoreCreate(
         const gate = walk.pinned === current?.id ? current : undefined;
         return {
             ...steps,
-            screen: walk.screen.kind,
+            screen:
+                walk.handoff === "complete" && walk.screen.kind === "finishing"
+                    ? "away"
+                    : walk.screen.kind,
             offered: !!current && (!walk.later || steps.blocked),
             owners: walk.answer.owners ?? [],
             ...(gate ? { current: gate, stance: happyAgentOnboardingGateStance(gate) } : {}),
-            ...(options.creator?.() ? { creator: true } : {}),
+            ...(!walk.handoff && options.creator?.() ? { creator: true } : {}),
             pending: gatePending,
             error: gateError?.gate === gate?.id ? gateError?.message : undefined,
         };
     }
     // The kept onboarding draws the first frame; the server's answer replaces it.
     if (snapshot.state) {
-        read(snapshot.state);
+        read(snapshot.state, true);
         const flow = flowOf();
         if (flow) snapshot = { ...snapshot, flow };
     }
@@ -455,6 +472,7 @@ export function happyAgentOnboardingStoreCreate(
         if (phonePairing) {
             const wanted =
                 gate?.kind === "mobileApp" &&
+                !walk.answer?.cached &&
                 walk.top !== "other" &&
                 flow?.screen === "walking" &&
                 (!flow.stance || flow.stance === "act") &&
@@ -518,8 +536,14 @@ export function happyAgentOnboardingStoreCreate(
         enqueue(async (signal) => {
             queued = false;
             try {
-                const state = await client.getOnboarding({ signal });
-                if (!signal.aborted) receive(state);
+                const state: HappyAgentOnboardingState = await client.getOnboarding({ signal });
+                // A hint that arrived during this read has already queued a
+                // fresher answer. Do not complete from the superseded one.
+                if (
+                    !signal.aborted &&
+                    (!queued || !walk.handoff || state.desktopHandoff?.state === "complete")
+                )
+                    receive(state);
             } catch (error) {
                 if (signal.aborted) return;
                 publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
@@ -529,9 +553,18 @@ export function happyAgentOnboardingStoreCreate(
         });
     }
     function receive(state: HappyAgentOnboardingState) {
-        if (!deepEqual(snapshot.state, state)) {
+        // A bootstrap in flight alongside our read can arrive after it. The
+        // handoff's durable end cannot be undone by an older target answer.
+        if (
+            walk.handoff === "complete" &&
+            !walk.answer?.cached &&
+            (state.desktopHandoff?.state === "desktop" || state.desktopHandoff?.state === "paired")
+        )
+            return;
+        const changed = !deepEqual(snapshot.state, state);
+        if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
-            options.onStateChange?.(state);
+            if (changed) options.onStateChange?.(state);
         } else if (snapshot.available && !snapshot.error) {
             poll();
             return;
@@ -611,6 +644,7 @@ export function happyAgentOnboardingStoreCreate(
         const timeout = AbortSignal.timeout(10_000);
         const signal = controller ? AbortSignal.any([controller.signal, timeout]) : timeout;
         let agent: string | undefined;
+        let completed = false;
         try {
             const answer = await Promise.race([
                 client.completeOnboarding({ signal }),
@@ -619,6 +653,7 @@ export function happyAgentOnboardingStoreCreate(
                 ),
             ]);
             if (answer.completed && !signal.aborted) {
+                completed = true;
                 const { landing, first } = happyAgentOnboardingCompletion(answer);
                 agent = landing?.agentId;
                 options.onCompleted?.({ landing, first: first ?? unfinished });
@@ -628,6 +663,18 @@ export function happyAgentOnboardingStoreCreate(
         }
         if (disposed) return;
         send({ type: "completed", ticket, agent });
+        if (walk.handoff === "submitted" && !completed && ticket === walk.tickets) {
+            // The write may have succeeded despite a lost response. Always
+            // reconcile it before another attempt, even on an identical read.
+            if (!controller) handoffRetry = "ready";
+            else {
+                handoffRetry = setTimeout(() => {
+                    handoffRetry = "ready";
+                    refresh();
+                }, handoffDelay);
+                handoffDelay = Math.min(handoffDelay * 2, COMPLETE_OWED_RETRY_MAX_MS);
+            }
+        }
         publish(snapshot);
         refresh();
         void land();
@@ -654,7 +701,13 @@ export function happyAgentOnboardingStoreCreate(
         publish(snapshot);
     }
     function gateContinue(gateId: string) {
-        if (gatePending || walk.screen.kind !== "walking" || walk.pinned !== gateId || !controller)
+        if (
+            gatePending ||
+            walk.answer?.cached ||
+            walk.screen.kind !== "walking" ||
+            walk.pinned !== gateId ||
+            !controller
+        )
             return;
         gatePending = gateId;
         gateError = undefined;
@@ -836,10 +889,12 @@ export function happyAgentOnboardingStoreCreate(
                 publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
         };
         void (async () => {
+            let dropped = false;
             for await (const input of sync.follow({
                 signal: active.signal,
                 events: [
                     "config.updated",
+                    HAPPY_AGENT_PROVIDER_SIGN_IN_EVENT,
                     "profile.updated",
                     "project.created",
                     "project.updated",
@@ -856,15 +911,27 @@ export function happyAgentOnboardingStoreCreate(
                     else publish({ ...snapshot, available: false, error: undefined });
                 },
             })) {
-                if (input.kind === "error") failed(input.error);
-                else if (input.kind === "bootstrap")
+                if (input.kind === "error") {
+                    dropped = true;
+                    failed(input.error);
+                } else if (input.kind === "bootstrap") {
+                    dropped = false;
                     enqueue(() => receive(input.bootstrap.onboarding));
-                else if (input.kind === "reconcile" || input.update.kind === "event") refresh();
+                } else if (input.kind === "reconcile" || input.update.kind === "event") refresh();
                 else if (input.update.kind === "connected") {
                     publish({ ...snapshot, available: true });
-                    if (snapshot.error) refresh();
-                } else if (input.update.kind === "disconnected" || input.update.kind === "draining")
+                    if (snapshot.error || (dropped && walk.handoff)) refresh();
+                    dropped = false;
+                } else if (input.update.kind === "state_lost") {
+                    dropped = true;
+                    if (walk.handoff) refresh();
+                } else if (
+                    input.update.kind === "disconnected" ||
+                    input.update.kind === "draining"
+                ) {
+                    dropped = true;
                     publish({ ...snapshot, available: false });
+                }
             }
         })()
             .catch(failed)
@@ -891,6 +958,10 @@ export function happyAgentOnboardingStoreCreate(
         landing = undefined;
         clearTimeout(coverTimer);
         clearTimeout(gatePoll);
+        if (handoffRetry && handoffRetry !== "ready") {
+            clearTimeout(handoffRetry);
+            handoffRetry = "ready";
+        }
         snapshot = { ...snapshot, available: false, pending: false };
         mobileUnsubscribe?.();
         mobileUnsubscribe = undefined;

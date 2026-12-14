@@ -282,18 +282,38 @@ export function happyAgentOnboardingGatesComputerFirst(
     return moved;
 }
 
-/**
- * What `GET /v0/onboarding` says around its gates: whether nothing is left for
- * the reader, absent from a server that predates `finished`, and the owners a
- * member waits on.
- */
+const HANDOFF_STATES = ["none", "pending", "waiting", "desktop", "paired", "complete"] as const;
+
+/** The server's answer for this sign-in, also returned by bootstrap and skip. */
+export interface HappyAgentOnboardingDesktopHandoff {
+    readonly state: (typeof HANDOFF_STATES)[number];
+    /** Whether inference is blocking now. Other required gates can also block. */
+    readonly required: boolean;
+    readonly expiresAt?: number;
+}
+
+function desktopHandoffRead(value: unknown): HappyAgentOnboardingDesktopHandoff | undefined {
+    const handoff = recordOf(value);
+    const state = HANDOFF_STATES.find((state) => state === handoff?.state);
+    if (!state || typeof handoff?.required !== "boolean") return undefined;
+    const { required, expiresAt } = handoff;
+    return {
+        state,
+        required,
+        ...(typeof expiresAt === "number" && Number.isFinite(expiresAt) ? { expiresAt } : {}),
+    };
+}
+
+/** The server's completion, handoff and owners alongside its gates. */
 export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
     readonly finished: boolean | undefined;
+    readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly owners: readonly string[];
 } {
     const body = recordOf(onboarding);
     return {
         finished: typeof body?.finished === "boolean" ? body.finished : undefined,
+        desktopHandoff: desktopHandoffRead(body?.desktopHandoff),
         owners: (Array.isArray(body?.owners) ? body.owners : []).flatMap((owner) => {
             const name = textOf(recordOf(owner)?.name).trim();
             return name ? [name] : [];
@@ -383,9 +403,8 @@ export interface HappyAgentOnboardingFlow {
     /** Every gate, in the server's order. */
     readonly gates: readonly HappyAgentOnboardingGate[];
     /**
-     * The steps the progress bar names, in the server's order: every gate the
-     * reader can stand on, finished or not, so the list is the same after a
-     * restart as before it.
+     * The steps the progress bar names. A desktop continuing setup from a
+     * phone shows just the blockers it was asked to resolve.
      */
     readonly sequence: readonly string[];
     /** The gate on screen, or `undefined` once nothing is left to show. */

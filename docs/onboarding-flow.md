@@ -19,6 +19,14 @@ keeps the last answer offline and answers each Complete ticket within ten second
 Only a matching Finishing ticket can route to the Chief. `firstCompletion` is for
 analytics. A refusal or timeout returns home and triggers a fresh read.
 
+For a phone-to-desktop sign-in, the server supplies `desktopHandoff` with the
+gates in bootstrap, reads and skips. A `desktop` target walks only required
+blockers and owes Complete even if it resumes with none left. A `paired` target
+opens the workspace and leaves completion to the phone unless a new blocker
+appears. After a failed write, Desktop backs off and reads again before retrying
+in the background. `complete` ends the walk even if a step was pinned. A cached
+answer can draw a step but cannot start pairing or submit completion.
+
 - **Away** leaves the workspace available. Selecting a connection sends Opened
   and Shown(home). Creation, fresh joins and invite entry signal a join. Desktop
   saves profiles inside the walk, so only the replay uses Opened(profiled).
