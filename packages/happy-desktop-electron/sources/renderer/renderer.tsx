@@ -264,7 +264,7 @@ import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
 import { desktopGptLivePersistence } from "./desktopGptLive";
 import { desktopGptLiveRuntimeCreate } from "./desktopGptLiveRuntime";
-import { desktopWelcomePersistence } from "./desktopWelcome";
+import { desktopWelcomeCloudRestore, desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
 import { DesktopBootGate, desktopBootSkip } from "./DesktopBootGate";
@@ -2792,6 +2792,19 @@ if (cloudWebJoinOpened) {
         });
         appDisposers.push(analytics.dispose);
         analytics.appOpened();
+        if (cloudConnect && serverHost && !browserLocal) {
+            appDisposers.push(
+                desktopWelcomeCloudRestore({
+                    welcome,
+                    sessions: serverHost.sessions,
+                    directory: happyAgents,
+                    runtime: runtimeStore,
+                    connect: cloudConnect,
+                    invite: cloudInvite,
+                    open: cloudServerOpen,
+                }),
+            );
+        }
         // After `analytics`, which the waitlist reports what it shows to.
         // The waitlist hears which servers are listed and which one's setup is
         // on screen. A reservation on show asks its server itself.
