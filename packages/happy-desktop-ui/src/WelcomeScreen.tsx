@@ -2,7 +2,6 @@ import { partitionComponentProps } from "./componentProps";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
-import { HappyCloudMark } from "./HappyCloudMark";
 import { Icon } from "./Icon";
 import { NightSkyShader, type NightSkyShaderMotion } from "./NightSkyShader";
 import { OnboardingSky } from "./OnboardingSky";
@@ -41,8 +40,6 @@ export interface WelcomeScreenWay extends WelcomeWay {
      * any way has one, so choosing moves nothing.
      */
     readonly note?: string;
-    /** The Happy Cloud mark before the action's words, for a way into Happy Cloud. */
-    readonly actionMark?: "happy-cloud";
     onAction(): void;
 }
 
@@ -53,8 +50,6 @@ export interface WelcomeScreenWay extends WelcomeWay {
  */
 export interface WelcomeScreenResume {
     readonly label: string;
-    /** The Happy Cloud mark before the words, as on the way it resumes. */
-    readonly mark?: "happy-cloud";
     readonly disabled?: boolean;
     onAction(): void;
 }
@@ -328,12 +323,6 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                     onClick={way.onAction}
                                     size="large"
                                 >
-                                    {way.actionMark === "happy-cloud" ? (
-                                        <HappyCloudMark
-                                            className="happy-welcome-screen__action-mark"
-                                            size={20}
-                                        />
-                                    ) : null}
                                     {way.actionLabel}
                                 </Button>
                                 {local.ways.resume ? (
@@ -355,12 +344,6 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                             size="large"
                                             variant="secondary"
                                         >
-                                            {local.ways.resume.mark === "happy-cloud" ? (
-                                                <HappyCloudMark
-                                                    className="happy-welcome-screen__action-mark"
-                                                    size={20}
-                                                />
-                                            ) : null}
                                             {local.ways.resume.label}
                                         </Button>
                                     </div>

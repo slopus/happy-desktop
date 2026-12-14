@@ -89,7 +89,6 @@ function welcome(initial: "local" | "cloud") {
                     },
                     {
                         actionLabel: "Setup Happy Cloud",
-                        actionMark: "happy-cloud",
                         id: "cloud",
                         label: "Cloud",
                         onAction: noop,

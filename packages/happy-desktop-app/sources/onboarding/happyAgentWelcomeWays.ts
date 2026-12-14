@@ -15,7 +15,6 @@ export const happyAgentWelcomeWayLocal = {
 /** Happy Cloud, signed in to from here; this computer is never set up for it. */
 export const happyAgentWelcomeWayCloud = {
     actionLabel: "Setup Happy Cloud",
-    actionMark: "happy-cloud",
     id: "cloud",
     label: "Cloud",
     tag: "Beta",

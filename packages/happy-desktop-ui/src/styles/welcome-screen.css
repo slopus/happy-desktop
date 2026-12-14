@@ -187,13 +187,6 @@
     font-weight: 600;
 }
 
-/* The Happy Cloud mark stands before the words, 8 from them, as one centred row. */
-.happy-welcome-screen .happy-button__label:has(> .happy-cloud-mark) {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-}
-
 /*
  * Resuming a setup begun on a phone: "or" under the way's action, then a
  * quieter button as wide as it. It stands whichever way the toggle is on, so

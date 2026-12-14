@@ -128,7 +128,6 @@ export function WelcomeScreenPage() {
                                 },
                                 {
                                     actionLabel: "Setup Happy Cloud",
-                                    actionMark: "happy-cloud",
                                     id: "cloud",
                                     label: "Cloud",
                                     onAction: noop,

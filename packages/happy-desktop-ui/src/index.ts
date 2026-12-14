@@ -929,7 +929,6 @@ export {
 export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
 export { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
-export { HappyCloudMark, type HappyCloudMarkProps } from "./HappyCloudMark";
 export {
     WelcomeDeck,
     type WelcomeDeckProps,
