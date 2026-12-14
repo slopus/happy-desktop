@@ -8,6 +8,10 @@ import {
     type HappyAgentArtifactNames,
     type HappyAgentArtifactTitlesSnapshot,
     type HappyAgentArtifactTitlesStore,
+    type HappyAgentActivities,
+    type HappyAgentActivitiesLiveSnapshot,
+    type HappyAgentActivityId,
+    type HappyAgentActivityReference,
     type HappyAgentBot,
     type HappyAgentClockStore,
     type HappyAgentFeed,
@@ -23,18 +27,34 @@ import {
 } from "happy-desktop-state";
 import {
     EmptyState,
+    HappyAgentActivityCard,
+    HappyAgentActivityLive,
+    happyAgentActivityOutcomeText,
     HappyAgentFeedPage,
+    type HappyAgentActivityCardActions,
     type HappyAgentFeedActor,
     type HappyAgentFeedEntry,
     type HappyAgentFeedFace,
     type HappyAgentFeedSubjectKind,
 } from "happy-desktop-ui";
+import { activityAgentOf, activityCardOf } from "../activityPresentation";
 import { botFace, ownerInitials, taskFace } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
 /** People are named from the feed's own references, so the shared lookup is given none. */
 const PEOPLE_NAMES_NONE: ReadonlyMap<string, string> = new Map();
 const PROJECTS_NONE: readonly HappyAgentProjectGroup[] = [];
+const ACTIVITY_REFERENCES_NONE: ReadonlyMap<HappyAgentActivityId, HappyAgentActivityReference> =
+    new Map();
+const LIVE_NONE: HappyAgentActivitiesLiveSnapshot = {
+    availability: "unsupported",
+    items: new Map(),
+    loading: false,
+    error: null,
+};
+const SUBSCRIBE_NONE = () => () => undefined;
+const activityReferencesNone = () => ACTIVITY_REFERENCES_NONE;
+const liveNone = () => LIVE_NONE;
 
 /**
  * Everything a name or a face on the feed is read from: the stores that sync
@@ -52,6 +72,8 @@ interface FeedWorld {
     /** People, agents, archived bots, todos, and the reader, read as entries name them. */
     readonly references: HappyAgentFeedReferencesSnapshot;
     readonly names: HappyAgentArtifactNames;
+    /** Completed activities, which their entries are named by. */
+    readonly activities: ReadonlyMap<HappyAgentActivityId, HappyAgentActivityReference>;
 }
 
 /** A bot by id, as the sidebar has it, or from the whole catalog once it is archived. */
@@ -147,6 +169,8 @@ interface FeedSubjectShown {
     /** An artifact's cover and its summary, either of which makes its entry a post. */
     readonly cover?: HappyAgentFeedEntry["cover"];
     readonly summary?: string;
+    /** A few words about what happened, such as how an activity ended. */
+    readonly detail?: string;
 }
 
 /**
@@ -212,6 +236,24 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
                 ...(artifact.summary === null ? {} : { summary: artifact.summary }),
             };
         }
+        case "activity": {
+            const read = world.activities.get(id as HappyAgentActivityId);
+            if (read?.type !== "ready") return undefined;
+            const activity = read.value;
+            // Only a completed activity has an entry; an open one is live above.
+            if (activity.outcome === null) return undefined;
+            const agent = activityAgentOf(activity, world);
+            return {
+                kind: "activity",
+                title: activity.title,
+                face: agent.face,
+                detail: `${agent.name} · ${happyAgentActivityOutcomeText({
+                    outcome: activity.outcome,
+                    status: activity.status,
+                    summary: activity.summary,
+                })}`,
+            };
+        }
         default:
             return undefined;
     }
@@ -231,7 +273,7 @@ function feedEntryOf(
 ): HappyAgentFeedEntry | undefined {
     const subject = feedSubjectOf(entry.subject, world);
     if (!subject) return undefined;
-    const detail = feedDetailOf(entry, world);
+    const detail = subject.detail ?? feedDetailOf(entry, world);
     return {
         id: entry.id,
         subject: subject.kind,
@@ -270,6 +312,15 @@ export function HappyAgentFeedSurface(props: {
     unavailable?: string;
     /** Goes to what an entry is about; an unknown kind of subject goes nowhere. */
     onSubjectOpen: (subject: FeedSubject) => void;
+    /**
+     * Agents' live activities, on a server that keeps them: the open ones
+     * lead the page as "Live now", and completed ones are named in the Feed.
+     */
+    activities?: HappyAgentActivities;
+    /** Opens an agent's conversation, from an activity card's header or entry. */
+    onAgentOpen?: (agentId: string) => void;
+    /** What an activity card's buttons can do here. */
+    activityActions?: HappyAgentActivityCardActions;
 }) {
     const pageStore = props.feed.page();
     const page = useSyncExternalStore(pageStore.subscribe, pageStore.get, pageStore.get);
@@ -291,6 +342,18 @@ export function HappyAgentFeedSurface(props: {
         props.workspace.get,
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const liveStore = props.activities?.live();
+    const live = useSyncExternalStore(
+        liveStore?.subscribe ?? SUBSCRIBE_NONE,
+        liveStore?.get ?? liveNone,
+        liveStore?.get ?? liveNone,
+    );
+    const activityReferencesStore = props.activities?.references();
+    const activityReferences = useSyncExternalStore(
+        activityReferencesStore?.subscribe ?? SUBSCRIBE_NONE,
+        activityReferencesStore?.get ?? activityReferencesNone,
+        activityReferencesStore?.get ?? activityReferencesNone,
+    );
     if (page.availability === "unsupported")
         return (
             <EmptyState
@@ -311,7 +374,28 @@ export function HappyAgentFeedSurface(props: {
         titles,
         references,
         names: happyAgentArtifactNames({ projects, bots: list.bots, tasks }, PEOPLE_NAMES_NONE),
+        activities: activityReferences,
     };
+    // Without `capabilities.activities` the page is the Feed alone, as it always was.
+    const liveItems = live.availability === "available" ? [...live.items.values()] : [];
+    const liveCards = liveItems.map((activity) => ({
+        id: activity.id,
+        content: (
+            <HappyAgentActivityCard
+                {...activityCardOf(activity, world, now, {
+                    ...(props.activityActions ? { actions: props.activityActions } : {}),
+                    ...(props.onAgentOpen ? { onAgentOpen: props.onAgentOpen } : {}),
+                })}
+            />
+        ),
+    }));
+    const leading =
+        liveCards.length === 0 ? undefined : (
+            <HappyAgentActivityLive
+                agentCount={new Set(liveItems.map((activity) => activity.agentId)).size}
+                cards={liveCards}
+            />
+        );
     const entries = page.items.flatMap(
         (item) => feedEntryOf(item, item.seenAt === null || page.newIds.has(item.id), world) ?? [],
     );
@@ -329,8 +413,14 @@ export function HappyAgentFeedSurface(props: {
                 const item = page.items.find((entry) => entry.id === itemId);
                 if (!item) return;
                 pageStore.entryOpen(itemId);
+                if (item.subject.type === "activity") {
+                    const read = activityReferences.get(item.subject.id as HappyAgentActivityId);
+                    if (read?.type === "ready") props.onAgentOpen?.(read.value.agentId);
+                    return;
+                }
                 props.onSubjectOpen(item.subject);
             }}
+            {...(leading === undefined ? {} : { leading })}
             onLoadMore={pageStore.pageNextLoad}
             // Where the reader left the list is kept with it, so going back from
             // what they opened finds that entry where it was.

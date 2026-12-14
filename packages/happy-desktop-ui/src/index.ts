@@ -584,6 +584,36 @@ export {
     type HappyAgentActivityRepository,
 } from "./HappyAgentActivityPanel";
 export {
+    HappyAgentActivityCard,
+    HappyAgentActivityStatusPill,
+    happyAgentActivityLabel,
+    happyAgentActivityTone,
+    happyAgentActivityUpdatedText,
+    type HappyAgentActivityAgent,
+    type HappyAgentActivityCardActions,
+    type HappyAgentActivityCardProps,
+    type HappyAgentActivityCondition,
+    type HappyAgentActivityTone,
+} from "./HappyAgentActivityCard";
+export {
+    HappyAgentActivityMasonry,
+    happyAgentActivityMasonryColumns,
+    type HappyAgentActivityMasonryCard,
+    type HappyAgentActivityMasonryProps,
+} from "./HappyAgentActivityMasonry";
+export {
+    HappyAgentActivityHistoryRow,
+    happyAgentActivityOutcomeText,
+    type HappyAgentActivityHistoryRowProps,
+} from "./HappyAgentActivityHistoryRow";
+export {
+    HappyAgentActivityGroups,
+    type HappyAgentActivityGroupCard,
+    type HappyAgentActivityGroupRow,
+    type HappyAgentActivityGroupsProps,
+} from "./HappyAgentActivityGroups";
+export { HappyAgentActivityLive, type HappyAgentActivityLiveProps } from "./HappyAgentActivityLive";
+export {
     SearchField,
     type SearchFieldEditableProps,
     type SearchFieldOpenerProps,

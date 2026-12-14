@@ -5,6 +5,10 @@ import type {
     HappyAgentClient,
 } from "@slopus/happy-agent-client";
 import type { HappyAgentArtifactTitlesStore } from "../artifacts/artifactTitlesStore.js";
+import type {
+    HappyAgentActivityId,
+    HappyAgentActivityReferencesStore,
+} from "../activities/activityTypes.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
@@ -212,6 +216,12 @@ export interface HappyAgentFeedDeps {
     readonly sync: HappyAgentSync;
     /** The live titles of artifacts by id, which artifact entries are named by. */
     readonly artifactTitles: () => HappyAgentArtifactTitlesStore;
+    /**
+     * Activities by id, which entries about completed activities are named
+     * by; undefined where the server keeps none, and such entries are not
+     * waited on.
+     */
+    readonly activityReferences?: () => HappyAgentActivityReferencesStore | undefined;
 }
 
 /** How many entries one read takes. */
@@ -252,6 +262,7 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         const agentIds: string[] = [];
         const todos: HappyAgentFeedTodoReference[] = [];
         const artifactIds: HappyAgentArtifactId[] = [];
+        const activityIds: HappyAgentActivityId[] = [];
         for (const entry of entries) {
             for (const actor of entry.actors) {
                 if (actor.agentId !== null) agentIds.push(actor.agentId);
@@ -259,10 +270,13 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             }
             if (entry.subject.type === "artifact")
                 artifactIds.push(entry.subject.id as HappyAgentArtifactId);
+            if (entry.subject.type === "activity")
+                activityIds.push(entry.subject.id as HappyAgentActivityId);
             if (entry.todo !== undefined) todos.push(entry.todo);
         }
         references.request({ userIds, agentIds, todos });
         if (artifactIds.length > 0) deps.artifactTitles().request(artifactIds);
+        if (activityIds.length > 0) deps.activityReferences?.()?.request(activityIds);
     };
     /** Whether everything an entry names that is read by id has been read. */
     const entrySettled = (entry: HappyAgentFeedItem): boolean => {
@@ -284,6 +298,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
         )
             return false;
         if (entry.todo !== undefined && !held.todos.has(feedTodoKey(entry.todo))) return false;
+        if (entry.subject.type === "activity") {
+            const activities = deps.activityReferences?.();
+            if (activities && !activities.get().has(entry.subject.id as HappyAgentActivityId))
+                return false;
+        }
         return true;
     };
     const availability = (): HappyAgentFeedAvailability => {
@@ -733,9 +752,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
                     if (!following) {
                         following = new AbortController();
                         const signal = following.signal;
+                        const activities = deps.activityReferences?.();
                         const releases = [
                             references.subscribe(referencesChanged),
                             deps.artifactTitles().subscribe(referencesChanged),
+                            ...(activities ? [activities.subscribe(referencesChanged)] : []),
                         ];
                         signal.addEventListener(
                             "abort",

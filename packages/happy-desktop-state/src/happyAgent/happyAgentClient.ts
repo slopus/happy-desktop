@@ -290,6 +290,8 @@ import { happyAgentTeamsStoreCreate, type HappyAgentTeamsStore } from "./happyAg
 import { happyAgentArtifactMemoryAccessClientCreate } from "../artifacts/artifactMemoryAccess.js";
 import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifacts/artifacts.js";
 import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
+import { happyAgentActivitiesCreate } from "../activities/activities.js";
+import type { HappyAgentActivities } from "../activities/activityTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
 import {
@@ -581,6 +583,13 @@ export interface HappyAgentWorkspaceClient {
      * old to keep a feed says so through each store's availability.
      */
     feed(): HappyAgentFeed;
+    /**
+     * Agents' live activities on a Happy Cloud server: the open ones the
+     * reader can see, each agent's, and their history. Undefined anywhere
+     * but Happy Cloud; a server whose health does not say
+     * `capabilities.activities` says so through each store's availability.
+     */
+    activities(): HappyAgentActivities | undefined;
     /**
      * This Happy Agent's Surfaces: the catalog, the reader's sidebar of it, and
      * each todo list. Materialized on first access; a daemon too old to have
@@ -1149,11 +1158,22 @@ export function happyAgentWorkspaceClientCreate(
     let policiesStore: HappyAgentPoliciesStore | undefined;
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
+    let activities: HappyAgentActivities | undefined;
+    const activitiesOf = (): HappyAgentActivities | undefined => {
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (activities ??= happyAgentActivitiesCreate({
+            request,
+            sync: deps.connection.sync,
+        }));
+    };
     let feed: HappyAgentFeed | undefined;
     const feedOf = (): HappyAgentFeed =>
         (feed ??= happyAgentFeedCreate({
             client: deps.client,
             sync: deps.connection.sync,
+            // Activity entries are named by the activities they are about.
+            activityReferences: () => activitiesOf()?.references(),
             // Artifact entries are named by their live titles, which the artifacts own.
             artifactTitles: () => workspace.artifacts().titles(),
         }));
@@ -1463,6 +1483,10 @@ export function happyAgentWorkspaceClientCreate(
         feed() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return feedOf();
+        },
+        activities() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return activitiesOf();
         },
         viewers() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2298,6 +2322,7 @@ export function happyAgentWorkspaceClientCreate(
             spaces?.[Symbol.dispose]();
             spaces = undefined;
             handbookStore?.[Symbol.dispose]();
+            activities?.[Symbol.dispose]();
             handbookStore = undefined;
             pipelinesStore?.[Symbol.dispose]();
             pipelinesStore = undefined;
