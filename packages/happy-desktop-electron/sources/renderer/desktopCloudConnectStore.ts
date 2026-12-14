@@ -1,6 +1,7 @@
 import {
     happyAgentPicturePickStoreCreate,
     happyAgentProfilePhotoRead,
+    happyCloudDeviceSignInStoreCreate,
     happyCloudFlowStart,
     happyCloudFlowStep,
     happyCloudFlowWaits,
@@ -13,6 +14,7 @@ import {
     type HappyCloudFlowProblem,
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
+    type HappyCloudDeviceSignInState,
     type ServerAccess,
     type ServerSessionsStore,
 } from "happy-desktop-state";
@@ -31,6 +33,7 @@ import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     happyCloudConnectionId,
+    happyCloudServerNameOf,
     happyCloudServerNameValid,
     type HappyCloudServer,
 } from "../shared/happyCloud";
@@ -78,6 +81,14 @@ export interface DesktopCloudConnectStore {
     emailCodeVerify(): void;
     emailCodeResend(): void;
     emailChangeOpen(): void;
+    /** The welcome's Show QR code: a code a signed-in phone scans to sign this computer in. */
+    deviceSignInOpen(): void;
+    /** The welcome's Sign in on this computer: its ways in. */
+    waysOpen(): void;
+    /** Sign in, as the account the phone approved, to its server. */
+    deviceSignInConfirm(): void;
+    /** A fresh code, after one ran out or failed. */
+    deviceCodeRenew(): void;
 }
 
 /**
@@ -177,6 +188,8 @@ const LIMIT_MS: Record<Extract<HappyCloudFlowEffect, { ticket: number }>["type"]
 };
 /** How long the account's word may trail its list before the list goes on without it. */
 const HOME_ACCOUNT_MS = 3_000;
+/** How long a server signed in from a phone may take to show as signed in here. */
+const DEVICE_SESSION_MS = 10_000;
 
 const UNREACHABLE = "Happy Cloud isn't reachable right now.";
 const unreachable = { message: UNREACHABLE } as const;
@@ -261,6 +274,11 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /** Whether this app has no account yet, read as the start page opens the screen. */
     readonly firstLaunch?: () => boolean;
+    /**
+     * Whether the welcome offers signing in from a phone (Show QR code),
+     * read as the screen opens. Absent, or a shell that cannot, it does not.
+     */
+    readonly deviceSignInOffered?: () => boolean;
     readonly now?: () => number;
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
@@ -293,7 +311,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let made:
         | { readonly server: string; readonly seed: string; picture?: HappyAgentAvatarImage }
         | undefined;
-    let drawnAs: "form" | "row" | "reservation" = "row";
+    let drawnAs: "form" | "row" | "reservation" | "device" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
     const known = new Map<string, HappyCloudServer>();
     const images = new Map<string, string>();
@@ -320,6 +338,22 @@ export function desktopCloudConnectStoreCreate(input: {
     let attemptId: string | undefined;
     let logoPresses: number[] = [];
     let signInWork: object | undefined;
+    // Signing in from a phone: whether the welcome offers it, read as the
+    // screen opened; whether its ways in, Sign in on this computer, are
+    // open; whether its steps are on screen; and the account and server it
+    // signed in to, drawn while that server is entered.
+    const deviceStore = cloud.deviceSignIn
+        ? happyCloudDeviceSignInStoreCreate({
+              host: cloud.deviceSignIn,
+              onSignedIn: (connectionId) => deviceSignedIn(connectionId),
+          })
+        : undefined;
+    let deviceOffered = false;
+    let waysShown = false;
+    let device = false;
+    let deviceAccount: { readonly accountLabel: string; readonly serverName: string } | undefined;
+    // A publish held back while the flow passes through a screen nobody should see.
+    let quiet = false;
     const workBegin = (): (() => boolean) => {
         const work = {};
         signInWork = work;
@@ -332,6 +366,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const remembered = memory?.get();
         return {
             kind: "welcome",
+            ...(deviceOffered ? { deviceSignIn: waysShown ? { ways: true as const } : {} } : {}),
             ...(emailSignIn ? { emailSignIn: true } : {}),
             ...(remembered ? { remembered } : {}),
             ...(testSignIn ? { testSignIn } : {}),
@@ -385,6 +420,45 @@ export function desktopCloudConnectStoreCreate(input: {
         },
     });
 
+    /** Signing in from a phone, as its steps draw it. */
+    const deviceView = (state: HappyCloudDeviceSignInState): CloudConnectView => {
+        switch (state.kind) {
+            case "idle":
+            case "starting":
+                return { kind: "deviceCode" };
+            case "waiting":
+                return { kind: "deviceCode", code: { link: state.link, emoji: state.emoji } };
+            case "claimed":
+                return { kind: "deviceClaimed", emoji: state.emoji };
+            case "answered":
+                return {
+                    kind: "deviceConfirm",
+                    accountLabel: state.accountLabel,
+                    serverName: state.serverName,
+                };
+            case "redeeming":
+                return {
+                    kind: "deviceConfirm",
+                    accountLabel: state.accountLabel,
+                    serverName: state.serverName,
+                    busy: true,
+                };
+            case "signedIn":
+                return deviceAccount
+                    ? { kind: "deviceConfirm", ...deviceAccount, busy: true }
+                    : { kind: "deviceCode" };
+            case "expired":
+                return { kind: "deviceEnded", reason: "expired" };
+            case "failed":
+                return { kind: "deviceEnded", reason: "failed", message: state.message };
+        }
+    };
+    /** The server signed in to from a phone, being entered: its confirmation, busy. */
+    const deviceEntering = (): CloudConnectView | undefined =>
+        drawnAs === "device" && deviceAccount
+            ? { kind: "deviceConfirm", ...deviceAccount, busy: true }
+            : undefined;
+
     /** `flow.screen` as this window draws it. */
     const project = (screen: HappyCloudFlowScreen): CloudConnectView | undefined => {
         switch (screen.kind) {
@@ -392,6 +466,7 @@ export function desktopCloudConnectStoreCreate(input: {
             case "entered":
                 return undefined;
             case "signedOut":
+                if (device && deviceStore) return deviceView(deviceStore.get());
                 return signInView ?? welcome();
             case "loading":
                 return { kind: "servers", servers: { status: "loading" } };
@@ -410,6 +485,7 @@ export function desktopCloudConnectStoreCreate(input: {
             case "connecting":
             case "entering":
             case "keeping":
+                if (deviceEntering()) return deviceEntering();
                 if (screen.home === undefined || drawnAs === "reservation")
                     return reservationView(screen.home, screen.server);
                 if (drawnAs === "form" && form) return formView(screen.home, true, screen.server);
@@ -417,6 +493,7 @@ export function desktopCloudConnectStoreCreate(input: {
             case "failed":
                 return { kind: "failed", message: said ?? UNREACHABLE };
             case "reserved":
+                if (screen.asking !== undefined && deviceEntering()) return deviceEntering();
                 return reservationView(screen.home, screen.server);
             case "banned":
                 return { kind: "banned" };
@@ -424,6 +501,7 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     const publish = (): void => {
+        if (quiet) return;
         const next = project(flow.screen);
         view = next && fromStart ? { ...next, start: true } : next;
         for (const listener of listeners) listener();
@@ -676,6 +754,10 @@ export function desktopCloudConnectStoreCreate(input: {
     const signInReset = (): void => {
         signInWork = undefined;
         signInView = undefined;
+        if (device) {
+            device = false;
+            deviceStore?.signInCancel();
+        }
         logoPresses = [];
         countdownStop();
         if (attemptId !== undefined) void bridge.serverSignInCancel?.(attemptId);
@@ -740,7 +822,10 @@ export function desktopCloudConnectStoreCreate(input: {
             drawnAs = "form";
             if (form) made = { server: after.server, seed: form.placeholderSeed };
         } else if (after.kind === "connecting" && before.kind === "list") drawnAs = "row";
-        else if (after.kind === "reserved") drawnAs = "reservation";
+        // A server signed in to from a phone is asked as a kept one, and
+        // drawn as its confirmation until it is in or waits its turn.
+        else if (after.kind === "reserved" && !(drawnAs === "device" && after.asking !== undefined))
+            drawnAs = "reservation";
         // A reservation on show asks again every few seconds while the window shows.
         if ((after.kind === "reserved") !== (pollTimer !== undefined)) {
             clearInterval(pollTimer);
@@ -796,6 +881,7 @@ export function desktopCloudConnectStoreCreate(input: {
             signInView = { kind: "failed", message: SIGN_IN_FAILED };
         for (const effect of effects) run(effect);
         if (next.screen.kind === "closed" || next.screen.kind === "entered") {
+            if (!quiet) deviceAccount = undefined;
             if (made) fresh.delete(made.server);
             made = undefined;
             said = undefined;
@@ -954,9 +1040,63 @@ export function desktopCloudConnectStoreCreate(input: {
             });
     };
 
+    /** Whether the server's sign-in shows here, waiting up to `DEVICE_SESSION_MS` for it. */
+    const sessionReady = (connectionId: string): Promise<void> => {
+        const sessions = input.sessions;
+        if (!sessions) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+            const check = (): boolean => {
+                if (sessions.get().sessions.get(connectionId)?.state !== "signedIn") return false;
+                done();
+                return true;
+            };
+            const timer = setTimeout(() => done(), DEVICE_SESSION_MS);
+            const unsubscribe = sessions.subscribe(() => void check());
+            function done(): void {
+                clearTimeout(timer);
+                unsubscribe();
+                resolve();
+            }
+            check();
+        });
+    };
+
+    /**
+     * Signed in from a phone: the server is a connection of this app now,
+     * and it is entered exactly as a server whose sign-in this app holds,
+     * through the flow's kept-server path: asked whether it lets its member
+     * in, then opened on its own setup or workspace, or held on its waitlist.
+     */
+    const deviceSignedIn = (connectionId: string): void => {
+        const server = happyCloudServerNameOf(connectionId);
+        const signedInSurface = surface;
+        if (server === undefined) return;
+        report({ kind: "signInCompleted", surface: signedInSurface });
+        void sessionReady(connectionId).then(() => {
+            // Cancelled or closed meanwhile: the server stays in this app, unopened.
+            if (!device || flow.screen.kind !== "signedOut") return;
+            const inPlace = fromStart;
+            quiet = true;
+            send({ type: "dismissed" });
+            quiet = false;
+            fromStart = inPlace;
+            drawnAs = "device";
+            send({ type: "openedKept", server });
+        });
+    };
+    deviceStore?.subscribe(() => {
+        const state = deviceStore.get();
+        if (state.kind === "answered" || state.kind === "redeeming")
+            deviceAccount = { accountLabel: state.accountLabel, serverName: state.serverName };
+        if (device) publish();
+    });
+
     /** The flow comes on screen, unless it is there already. */
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
+        drawnAs = "row";
+        waysShown = false;
+        deviceOffered = deviceStore !== undefined && (input.deviceSignInOffered?.() ?? false);
         fromStart = inPlace;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
@@ -1007,7 +1147,19 @@ export function desktopCloudConnectStoreCreate(input: {
         back() {
             // The sign-in's own steps lead back to each other, and to the
             // welcome: from the code to the email, still typed in.
-            const shown = flow.screen.kind === "signedOut" ? signInView : undefined;
+            const signedOut = flow.screen.kind === "signedOut";
+            // From a phone's steps back to the welcome; from the ways in back to the choice.
+            if (signedOut && device) {
+                signInReset();
+                return publish();
+            }
+            if (signedOut && waysShown && (signInView ?? welcome()).kind === "welcome") {
+                if (signInView?.kind === "welcome" && signInView.testSignIn?.busy) return;
+                waysShown = false;
+                signInView = undefined;
+                return publish();
+            }
+            const shown = signedOut ? signInView : undefined;
             if (shown?.kind === "emailCode") {
                 if (shown.busy) return;
                 signInWork = undefined;
@@ -1154,6 +1306,27 @@ export function desktopCloudConnectStoreCreate(input: {
             if (signInView?.kind !== "emailCode" || signInView.busy) return;
             signInWork = undefined;
             emailSet({ kind: "email", email: signInView.email });
+        },
+        deviceSignInOpen() {
+            if (!deviceStore || view?.kind !== "welcome" || !view.deviceSignIn) return;
+            if (view.testSignIn?.busy) return;
+            signInWork = undefined;
+            signInView = undefined;
+            device = true;
+            deviceStore.codeShow();
+            publish();
+        },
+        waysOpen() {
+            if (view?.kind !== "welcome" || !view.deviceSignIn || view.deviceSignIn.ways) return;
+            waysShown = true;
+            if (signInView?.kind === "welcome") signInView = welcome(signInView.testSignIn);
+            publish();
+        },
+        deviceSignInConfirm() {
+            if (device) deviceStore?.signInConfirm();
+        },
+        deviceCodeRenew() {
+            if (device && view?.kind === "deviceEnded") deviceStore?.codeShow();
         },
     };
 }

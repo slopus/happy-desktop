@@ -32,6 +32,7 @@ export * from "./happyLinks/happyInstanceLink.js";
 export * from "./happyLinks/happyCloudInviteLink.js";
 export * from "./happyCloudInvite/happyCloudInviteStore.js";
 export * from "./happyCloudFlow/happyCloudFlow.js";
+export * from "./happyCloudFlow/happyCloudDeviceSignIn.js";
 export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyCloudWebLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";

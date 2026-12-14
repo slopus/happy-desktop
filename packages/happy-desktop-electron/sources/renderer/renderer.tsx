@@ -2042,6 +2042,10 @@ function DesktopCloudConnect(props: {
             onEmailChangeOpen={props.store.emailChangeOpen}
             onServerPick={props.store.serverPick}
             onServersRetry={props.store.serversRetry}
+            onDeviceSignInOpen={props.store.deviceSignInOpen}
+            onWaysOpen={props.store.waysOpen}
+            onDeviceSignInConfirm={props.store.deviceSignInConfirm}
+            onDeviceCodeRenew={props.store.deviceCodeRenew}
             view={view}
         />
     );
@@ -2737,6 +2741,8 @@ if (cloudWebJoinOpened) {
                       ...(serverHost ? { sessions: serverHost.sessions } : {}),
                       report: (report) => analytics.cloudConnectReport(report),
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
+                      // Signing in from a phone, while its rollout flag is on.
+                      deviceSignInOffered: () => analytics.flagOn("desktop-cloud-qr-signin"),
                   })
                 : undefined;
         // An invitation opened from its link: shown over whatever the window

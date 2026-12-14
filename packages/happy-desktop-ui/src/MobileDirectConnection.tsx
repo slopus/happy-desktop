@@ -672,7 +672,7 @@ export function MobileDirectEmoji(props: MobileDirectEmojiProps) {
 }
 
 /** The emoji's four slots while they are on their way, at the emoji's own size. */
-function MobileDirectEmojiPending(props: { readonly size: 48 | 64 }) {
+export function MobileDirectEmojiPending(props: { readonly size: 48 | 64 }) {
     return (
         <ol
             aria-label="Waiting for the verification emoji"

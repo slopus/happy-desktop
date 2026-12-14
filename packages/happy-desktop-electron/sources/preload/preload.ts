@@ -134,6 +134,19 @@ const bridge: HappyDesktopBridge = {
                       cancel: (attemptId: string) =>
                           ipcRenderer.invoke(desktopIpc.happyCloudPhonePairingCancel, attemptId),
                   },
+                  deviceSignIn: {
+                      begin: () => ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInBegin),
+                      wait: (attemptId: string, version: number) =>
+                          ipcRenderer.invoke(
+                              desktopIpc.happyCloudDeviceSignInWait,
+                              attemptId,
+                              version,
+                          ),
+                      confirm: (attemptId: string) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInConfirm, attemptId),
+                      cancel: (attemptId: string) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInCancel, attemptId),
+                  },
                   supervisor: {
                       get: () => ipcRenderer.invoke(desktopIpc.happyCloudSupervisorGet),
                       subscribe(listener: (snapshot: DesktopSupervisorSnapshot) => void) {

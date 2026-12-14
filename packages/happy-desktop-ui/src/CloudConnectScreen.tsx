@@ -10,9 +10,12 @@ import {
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
 import { OnboardingMore } from "./OnboardingHelp";
+import { MobileDirectEmoji, MobileDirectEmojiPending } from "./MobileDirectConnection";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
+import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
 import { SetupPage, type SetupPageProps } from "./SetupPage";
+import { Spinner } from "./Spinner";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
@@ -85,6 +88,36 @@ export type CloudConnectView = (
               readonly busy?: boolean;
               readonly error?: string;
           };
+          /**
+           * Signing in from a phone is offered: the welcome asks how, Show QR
+           * code or Sign in on this computer, and `ways` shows the latter's
+           * ways in. Absent, the ways show at once.
+           */
+          readonly deviceSignIn?: { readonly ways?: true };
+      }
+    /**
+     * Signing this computer in from a phone: the code it scans, with the four
+     * emoji it shows too. Absent `code` while the code is on its way.
+     */
+    | {
+          readonly kind: "deviceCode";
+          readonly code?: { readonly link: string; readonly emoji: readonly string[] };
+      }
+    /** A phone scanned the code: the person confirms there. */
+    | { readonly kind: "deviceClaimed"; readonly emoji: readonly string[] }
+    /** The phone approved: whether to sign in as its account, to its server. */
+    | {
+          readonly kind: "deviceConfirm";
+          readonly accountLabel: string;
+          readonly serverName: string;
+          /** Sign in was pressed: signing in, then into the server. */
+          readonly busy?: true;
+      }
+    /** The code ran out, or signing in from the phone did not go through: a fresh code. */
+    | {
+          readonly kind: "deviceEnded";
+          readonly reason: "expired" | "failed";
+          readonly message?: string;
       }
     /** The account sign-in is open in the browser. */
     | { readonly kind: "signingIn" }
@@ -231,6 +264,14 @@ export interface CloudConnectScreenProps {
     onTestLoginChange(login: string): void;
     onTestPasswordChange(password: string): void;
     onTestSignIn(): void;
+    /** The welcome's Show QR code: a code a signed-in phone scans. */
+    onDeviceSignInOpen?(): void;
+    /** The welcome's Sign in on this computer: its ways in. */
+    onWaysOpen?(): void;
+    /** Sign in, as the account the phone approved. */
+    onDeviceSignInConfirm?(): void;
+    /** A fresh code, after one ran out or failed. */
+    onDeviceCodeRenew?(): void;
     /** The welcome's Continue with email. */
     onEmailOpen(): void;
     onEmailChange(email: string): void;
@@ -374,6 +415,102 @@ function CloudSignInWays(props: {
 }
 
 /**
+ * The welcome's two ways in when signing in from a phone is offered: a code
+ * a signed-in phone scans, or this computer's own sign-in.
+ */
+function CloudSignInChoice(props: {
+    readonly autoFocus: boolean;
+    readonly disabled?: boolean;
+    onDeviceSignInOpen?(): void;
+    onWaysOpen?(): void;
+}) {
+    return (
+        <>
+            <div className="happy-cloud-connect__way">
+                <Button
+                    autoFocus={props.autoFocus}
+                    className="happy-cloud-connect__way-button"
+                    data-method="device"
+                    disabled={props.disabled || !props.onDeviceSignInOpen}
+                    onClick={props.onDeviceSignInOpen}
+                    size="large"
+                    variant="secondary"
+                >
+                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
+                        <Ionicon name="qr-code-outline" size={18} />
+                    </span>
+                    Show QR code
+                </Button>
+            </div>
+            <div className="happy-cloud-connect__way">
+                <Button
+                    className="happy-cloud-connect__way-button"
+                    data-method="computer"
+                    disabled={props.disabled || !props.onWaysOpen}
+                    onClick={props.onWaysOpen}
+                    size="large"
+                    variant="secondary"
+                >
+                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
+                        <Ionicon name="laptop-outline" size={18} />
+                    </span>
+                    Sign in on this computer
+                </Button>
+            </div>
+        </>
+    );
+}
+
+/** The QR code's side, its own box reserved from the first frame. */
+const DEVICE_CODE_SIZE = 200;
+
+/**
+ * The code a signed-in phone scans, with the four emoji it will show too.
+ * Its place, and the emoji's, are held while the code is on its way.
+ */
+function CloudDeviceCode(props: {
+    readonly code?: { readonly link: string; readonly emoji: readonly string[] };
+}) {
+    return (
+        <div
+            className="happy-cloud-connect__device"
+            data-happy-desktop-ui="cloud-connect-device-code"
+        >
+            {props.code ? (
+                <QRCode
+                    className="happy-cloud-connect__device-qr"
+                    data={props.code.link}
+                    data-testid="cloud-connect-device-qr"
+                    label="Sign-in code for this computer"
+                    mark="link"
+                    size={DEVICE_CODE_SIZE}
+                />
+            ) : (
+                <span
+                    aria-label="Getting a code…"
+                    className="happy-cloud-connect__device-qr happy-cloud-connect__device-placeholder"
+                    role="status"
+                    style={{ width: DEVICE_CODE_SIZE, height: DEVICE_CODE_SIZE }}
+                >
+                    <Spinner size={16} />
+                </span>
+            )}
+            <CloudDeviceEmoji emoji={props.code?.emoji} />
+        </div>
+    );
+}
+
+/** The request's four emoji, which the phone shows too; four held slots until they are known. */
+function CloudDeviceEmoji(props: { readonly emoji?: readonly string[] | undefined }) {
+    const emoji = props.emoji;
+    return emoji ? (
+        <MobileDirectEmoji emoji={emoji} size={48} />
+    ) : (
+        <MobileDirectEmojiPending size={48} />
+    );
+}
+
+/**
  * Happy Cloud introducing itself, the way the first launch introduces Happy:
  * one slide for what it is, then one for each thing the Cloud plan promises.
  */
@@ -507,14 +644,23 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <WelcomeScreen
                                     actions={
-                                        <CloudSignInWays
-                                            autoFocus={!test}
-                                            disabled={test?.busy}
-                                            email={view.emailSignIn && !test ? true : undefined}
-                                            onEmailOpen={props.onEmailOpen}
-                                            onSignIn={props.onSignIn}
-                                            remembered={view.remembered}
-                                        />
+                                        view.deviceSignIn && !view.deviceSignIn.ways ? (
+                                            <CloudSignInChoice
+                                                autoFocus={!test}
+                                                disabled={test?.busy}
+                                                onDeviceSignInOpen={props.onDeviceSignInOpen}
+                                                onWaysOpen={props.onWaysOpen}
+                                            />
+                                        ) : (
+                                            <CloudSignInWays
+                                                autoFocus={!test}
+                                                disabled={test?.busy}
+                                                email={view.emailSignIn && !test ? true : undefined}
+                                                onEmailOpen={props.onEmailOpen}
+                                                onSignIn={props.onSignIn}
+                                                remembered={view.remembered}
+                                            />
+                                        )
                                     }
                                     appearance={props.appearance}
                                     backdrop={{ kind: "sky" }}
@@ -526,8 +672,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Back",
                                         // The welcome is the first step: Back sinks the
                                         // sheet onto the start page or the app, or the
-                                        // page the welcome was opened from.
-                                        onAction: dismiss,
+                                        // page the welcome was opened from. From the
+                                        // ways in, it returns to the choice of how.
+                                        onAction: view.deviceSignIn?.ways ? props.onBack : dismiss,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
@@ -585,6 +732,107 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 </WelcomeScreen>
                             );
                         }
+                        case "deviceCode":
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    copy="Open Happy on a phone that’s signed in, then scan this code with it."
+                                    placement="top"
+                                    secondary={{ label: "Cancel", onSelect: props.onBack }}
+                                    title="Scan with Happy on your phone"
+                                >
+                                    <CloudDeviceCode {...(view.code ? { code: view.code } : {})} />
+                                </SetupPage>
+                            );
+                        case "deviceClaimed":
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    copy="Check your phone shows these four emoji, in this order, then confirm there."
+                                    placement="top"
+                                    secondary={{ label: "Cancel", onSelect: props.onBack }}
+                                    title="Confirm on your phone"
+                                >
+                                    <div
+                                        className="happy-cloud-connect__device"
+                                        data-happy-desktop-ui="cloud-connect-device-claimed"
+                                    >
+                                        <CloudDeviceEmoji emoji={view.emoji} />
+                                        <p className="happy-cloud-connect__hint" role="status">
+                                            Waiting for your phone…
+                                        </p>
+                                    </div>
+                                </SetupPage>
+                            );
+                        case "deviceConfirm":
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    action={{
+                                        autoFocus: true,
+                                        busy: view.busy,
+                                        label: "Sign in",
+                                        disabled: !props.onDeviceSignInConfirm,
+                                        onSelect: () => props.onDeviceSignInConfirm?.(),
+                                    }}
+                                    copy="Your phone approved signing in on this computer."
+                                    placement="top"
+                                    secondary={{
+                                        label: "Cancel",
+                                        onSelect: props.onBack,
+                                        ...(view.busy ? { disabled: true } : {}),
+                                    }}
+                                    title={`Sign in as ${view.accountLabel} to ${view.serverName}?`}
+                                >
+                                    <div className="happy-cloud-connect__column">
+                                        <div
+                                            className="happy-cloud-connect__server"
+                                            data-happy-desktop-ui="cloud-connect-device-account"
+                                        >
+                                            <Avatar
+                                                initials={view.serverName.slice(0, 1).toUpperCase()}
+                                                placeholderSeed={view.serverName}
+                                                size="lg"
+                                                type="agent"
+                                            />
+                                            <span className="happy-cloud-connect__server-text">
+                                                <span className="happy-cloud-connect__server-name">
+                                                    {view.accountLabel}
+                                                </span>
+                                                <span className="happy-cloud-connect__server-detail">
+                                                    @{view.serverName}
+                                                </span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </SetupPage>
+                            );
+                        case "deviceEnded":
+                            return (
+                                <SetupPage
+                                    {...frame}
+                                    action={{
+                                        autoFocus: true,
+                                        label: "Get a new code",
+                                        disabled: !props.onDeviceCodeRenew,
+                                        onSelect: () => props.onDeviceCodeRenew?.(),
+                                    }}
+                                    copy={
+                                        view.reason === "expired"
+                                            ? "The code ran out before your phone finished. Get a new one to try again."
+                                            : (view.message ??
+                                              "Signing in from your phone didn’t work. Get a new code to try again.")
+                                    }
+                                    placement="top"
+                                    scene="snail"
+                                    secondary={back()}
+                                    title={
+                                        view.reason === "expired"
+                                            ? "The code expired"
+                                            : "Couldn’t sign in"
+                                    }
+                                />
+                            );
                         case "signingIn":
                             return (
                                 <SetupPage

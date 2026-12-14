@@ -73,6 +73,15 @@ export interface HappyCloud {
      * The token goes to the account API in the request's body and nowhere else.
      */
     inviteAccept(token: string): Promise<HappyCloudInviteAcceptResult>;
+    /**
+     * Holds a server's tokens the account API issued for a device grant (a
+     * phone's approval), exactly like any other server sign-in, and returns
+     * its connection ID.
+     */
+    serverTokenHold(
+        name: string,
+        token: Record<string, unknown>,
+    ): DesktopServerSignInResult<string>;
 }
 
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
@@ -627,6 +636,18 @@ export function happyCloudCreate(input: {
             // sign-in; it is never kept or reused after that.
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
             return serverHold(server.name, issued);
+        },
+        serverTokenHold(name, token) {
+            const issued = happyCloudServerNameValid(name)
+                ? serverTokenRead(token, happyCloudServerUrl(name))
+                : undefined;
+            if (!issued)
+                return {
+                    ok: false,
+                    message: "The server's sign-in couldn't be read.",
+                    code: "failed",
+                };
+            return serverHold(name, issued);
         },
     };
 }
