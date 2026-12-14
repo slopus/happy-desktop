@@ -46,24 +46,16 @@ export function PanelHeader(props: PanelHeaderProps) {
         "trailing",
     ]);
     const titled = local.title !== undefined;
-    const ownRef = local.ref;
     return (
         <header
             {...rest}
             ref={(element) => {
-                const ownCleanup =
-                    typeof ownRef === "function"
-                        ? ownRef(element)
-                        : ownRef
-                          ? void (ownRef.current = element)
-                          : undefined;
+                const ownCleanup = panelHeaderRefAttach(local.ref, element);
                 const crowdingCleanup =
                     element && titled ? panelHeaderCrowdingObserve(element) : undefined;
                 return () => {
                     crowdingCleanup?.();
-                    if (typeof ownCleanup === "function") ownCleanup();
-                    else if (typeof ownRef === "function") ownRef(null);
-                    else if (ownRef) ownRef.current = null;
+                    ownCleanup?.();
                 };
             }}
             className={["happy-panel-header", local.className].filter(Boolean).join(" ")}
@@ -83,6 +75,21 @@ export function PanelHeader(props: PanelHeaderProps) {
             )}
         </header>
     );
+}
+
+function panelHeaderRefAttach(ref: Ref<HTMLElement> | undefined, element: HTMLElement | null) {
+    if (!ref) return;
+    if (typeof ref === "function")
+        return (
+            ref(element) ??
+            (() => {
+                ref(null);
+            })
+        );
+    ref.current = element;
+    return () => {
+        ref.current = null;
+    };
 }
 
 /**

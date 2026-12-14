@@ -206,7 +206,7 @@ export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
                             />
                         </div>
                         <span className="happy-task-pin-group__note">
-                            PNG, JPEG, WebP or GIF, up to 8 MB. It takes the icon's place.
+                            PNG, JPEG, WebP or GIF, up to 8 MB. It takes the icon&apos;s place.
                         </span>
                     </div>
                 </div>

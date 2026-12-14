@@ -99,7 +99,7 @@ export interface HappyAgentPluginPageProps {
  * feature plugin is the reader's own: they install and uninstall it whatever
  * they may manage, and it has nothing to set up.
  */
-export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
+export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProps) {
     const snapshot = props.plugins;
     const plugin = snapshot.plugins.find((entry) => entry.id === props.pluginId);
     const installations = snapshot.installations.filter(
@@ -241,11 +241,15 @@ export function HappyAgentPluginPage(props: HappyAgentPluginPageProps) {
         "data-happy-desktop-ui": "happy-agent-plugin",
         "data-testid": props["data-testid"],
         style: props.style,
-        ref: props.ref,
     };
-    if (props.embedded) return <div {...rootProps}>{content}</div>;
+    if (props.embedded)
+        return (
+            <div {...rootProps} ref={ref}>
+                {content}
+            </div>
+        );
     return (
-        <div {...rootProps}>
+        <div {...rootProps} ref={ref}>
             <ArtifactHeader
                 className="happy-agent-plugins__header"
                 {...(plugin ? { subtitle: `Version ${plugin.version}` } : {})}

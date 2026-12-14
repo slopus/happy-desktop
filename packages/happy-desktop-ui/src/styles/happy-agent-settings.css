@@ -270,13 +270,12 @@
  * either edge. It never clips: a row's menus and pickers open out of it.
  */
 .happy-agent-settings__group {
-    --happy-agent-settings-card: var(--input-background);
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
     padding-inline: 16px;
     border-radius: var(--happy-radius-md);
-    background: var(--happy-agent-settings-card);
+    background: var(--input-background);
 }
 
 /* Rows inside a group are 12px from the card's top and bottom where they meet
@@ -294,7 +293,7 @@
     flex: none;
     height: 1px;
     margin-top: -1px;
-    background: var(--happy-agent-settings-card);
+    background: var(--input-background);
     content: "";
 }
 

@@ -82,6 +82,7 @@
 }
 
 .happy-handbook-home__grid {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- Tile columns align across rows, including a partially filled last row. */
     display: grid;
     /* At most three across: a column is never narrower than a third of the grid. */
     grid-template-columns: repeat(auto-fill, minmax(max(256px, calc((100% - 24px) / 3)), 1fr));

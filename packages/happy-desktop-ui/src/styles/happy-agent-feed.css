@@ -28,10 +28,6 @@
     min-width: 0;
     min-height: 0;
     width: 100%;
-    /* The cards' fill and its hovered shade, a step off the page's surface
-       so a card reads as one on it. */
-    --happy-agent-feed-card: var(--input-background);
-    --happy-agent-feed-card-hover: var(--surface-selected);
     background: var(--surface);
     color: var(--text);
     font-family: var(--happy-font-ui);
@@ -166,7 +162,7 @@
     padding: 0 16px;
     border: 0;
     border-radius: 0;
-    background: var(--happy-agent-feed-card);
+    background: var(--input-background);
     color: var(--text);
     font: inherit;
     text-align: left;
@@ -183,7 +179,7 @@
 }
 
 .happy-agent-feed-card-row:hover {
-    background: var(--happy-agent-feed-card-hover);
+    background: var(--surface-selected);
 }
 
 .happy-agent-feed-card-row:focus-visible {
@@ -420,11 +416,11 @@
 }
 
 .happy-agent-feed-faces__face {
-    box-shadow: 0 0 0 1.5px var(--happy-agent-feed-card);
+    box-shadow: 0 0 0 1.5px var(--input-background);
 }
 
 .happy-agent-feed-card-row:hover .happy-agent-feed-faces__face {
-    box-shadow: 0 0 0 1.5px var(--happy-agent-feed-card-hover);
+    box-shadow: 0 0 0 1.5px var(--surface-selected);
 }
 
 /* A person's face opens them, above the control that opens the row. */

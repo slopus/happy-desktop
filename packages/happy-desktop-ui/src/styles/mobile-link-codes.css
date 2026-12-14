@@ -180,8 +180,6 @@
  * screen's answer and the countdown under it, where the copy link stood.
  */
 .happy-mobile-link-codes .happy-mobile-direct-pairing__verify {
-    display: grid;
-    grid-template-rows: var(--happy-mobile-link-code) auto;
     align-items: stretch;
     gap: 12px;
     width: 100%;
@@ -190,6 +188,7 @@
 
 .happy-mobile-link-codes .happy-mobile-direct-pairing__verify-top {
     display: flex;
+    flex: 0 0 var(--happy-mobile-link-code);
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
@@ -229,7 +228,7 @@
 .happy-mobile-link-codes
     .happy-mobile-direct-pairing__verify
     > .happy-mobile-direct-pairing__progress {
-    justify-self: center;
+    align-self: center;
     /* The first line's middle level with the copy link's it replaces. */
     margin-top: 6px;
 }
