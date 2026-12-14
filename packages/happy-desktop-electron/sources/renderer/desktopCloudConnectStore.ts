@@ -274,11 +274,6 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /** Whether this app has no account yet, read as the start page opens the screen. */
     readonly firstLaunch?: () => boolean;
-    /**
-     * Whether the welcome offers signing in from a phone (Show QR code),
-     * read as the screen opens. Absent, or a shell that cannot, it does not.
-     */
-    readonly deviceSignInOffered?: () => boolean;
     readonly now?: () => number;
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
@@ -338,8 +333,8 @@ export function desktopCloudConnectStoreCreate(input: {
     let attemptId: string | undefined;
     let logoPresses: number[] = [];
     let signInWork: object | undefined;
-    // Signing in from a phone: whether the welcome offers it, read as the
-    // screen opened; whether its ways in, Sign in on this computer, are
+    // Signing in from a phone: whether the welcome offers it (wherever the
+    // shell can); whether its ways in, Sign in on this computer, are
     // open; whether its steps are on screen; and the account and server it
     // signed in to, drawn while that server is entered.
     const deviceStore = cloud.deviceSignIn
@@ -1096,7 +1091,7 @@ export function desktopCloudConnectStoreCreate(input: {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         drawnAs = "row";
         waysShown = false;
-        deviceOffered = deviceStore !== undefined && (input.deviceSignInOffered?.() ?? false);
+        deviceOffered = deviceStore !== undefined;
         fromStart = inPlace;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;

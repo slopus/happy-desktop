@@ -184,18 +184,9 @@ export interface DesktopAnalytics {
     accountSelected(happyAgentId: string): void;
     /** Follows which screen is on top, from now until `dispose`. */
     screensFollow(source: DesktopScreensSource): void;
-    /**
-     * Whether a PostHog feature flag is on for this installation, as last
-     * answered: off until PostHog says otherwise, and off while analytics is.
-     */
-    flagOn(key: DesktopFlag): boolean;
     /** Stops following the directory and the window's closing. */
     dispose(): void;
 }
-
-/** The feature flags this window asks PostHog about. */
-const DESKTOP_FLAGS = ["desktop-cloud-qr-signin"] as const;
-export type DesktopFlag = (typeof DESKTOP_FLAGS)[number];
 
 /**
  * Observes a Happy Cloud server's setup and Members invites, and learns who
@@ -1171,7 +1162,6 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         wayChosen: () => undefined,
         accountSelected: () => undefined,
         screensFollow: () => undefined,
-        flagOn: () => false,
         dispose: () => undefined,
     };
 }
@@ -1872,23 +1862,6 @@ export function desktopAnalyticsCreate(options: {
         (event, properties) =>
             track(happyAgentId, event, properties);
 
-    /**
-     * The flags, asked once per install ID and kept in memory: a new install
-     * ID, after analytics was turned off and on again, asks again.
-     */
-    let flagsFor: string | undefined;
-    let flagsOn: ReadonlySet<string> = new Set();
-    const flagsAsk = (): void => {
-        if (!reporting() || !client.flagsAsk) return;
-        const asker = distinctId();
-        if (flagsFor === asker) return;
-        flagsFor = asker;
-        flagsOn = new Set();
-        void client.flagsAsk(DESKTOP_FLAGS).then((on) => {
-            if (flagsFor === asker) flagsOn = on;
-        });
-    };
-    flagsAsk();
     return {
         preference,
         agentBrokenObserve(store) {
@@ -1954,10 +1927,6 @@ export function desktopAnalyticsCreate(options: {
                 // A device-wide choice, reported on the Happy Agent the window is using.
                 pairingReport(options.happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID),
             ),
-        flagOn(key) {
-            flagsAsk();
-            return reporting() && flagsOn.has(key);
-        },
         appOpened() {
             // Reported on the account on screen, once its version and
             // instance are known: a launch reported before the first
