@@ -74,13 +74,14 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         },
         bedrockRegionSave: async () => undefined,
         permissionsRead: async () => new Set(["providers.own", "providers.manage"]),
-        signInsRead: async () => new Set(["codex" as const]),
+        signInsRead: async () => ({ clis: new Set(["codex" as const]), loopbacks: new Map() }),
         signInRead: async () => null,
         signInStart: async (cli, target) => {
             calls.push(`sign-in ${cli} ${JSON.stringify(target)}`);
             return SUCCEEDED;
         },
         signInCodeSubmit: async () => null,
+        signInCallbackSubmit: async () => null,
         signInCancel: async () => undefined,
         ...overrides,
     };

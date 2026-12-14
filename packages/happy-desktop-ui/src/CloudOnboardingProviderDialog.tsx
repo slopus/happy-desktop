@@ -42,6 +42,11 @@ export interface CloudOnboardingProviderDialogProps {
     readonly phase: "idle" | "busy" | "waiting" | "done";
     /** The sign-in the plan way started, once the server has its page. */
     readonly signIn?: { readonly url: string; readonly userCode?: string };
+    /**
+     * ChatGPT's plan signs in in the browser, which comes back to this
+     * computer by itself, instead of with a device code.
+     */
+    readonly planBrowser?: boolean;
     /** Only on a computer where Happy Agent can install Claude Code itself. */
     readonly claudeInstall?: { readonly busy: boolean; readonly error?: string; onStart(): void };
     /** What the plan's wait says while something before the sign-in runs, such as an install. */
@@ -58,6 +63,10 @@ export interface CloudOnboardingProviderDialogProps {
     /** Starts the plan's sign-in again after it failed. */
     onSignInStart(): void;
     onSignInCodeSubmit(code: string): void;
+    /** Lets go of the browser sign-in and signs in with a device code instead. */
+    onSignInCodeInstead?(): void;
+    /** Sends the address the browser was left on, where it didn't come back by itself. */
+    onSignInAddressSubmit?(address: string): void;
     onSetupTokenSubmit(token: string): void;
     /** A Bedrock key may name the region every team Bedrock key routes to. */
     onApiKeySubmit(secret: string, region?: string): void;
@@ -457,6 +466,73 @@ function providerForm(
                                       : "This finishes by itself once you’ve signed in.")}
                         </span>
                     </div>
+                </Step>
+            </Steps>
+        );
+    } else if (way === "plan" && props.provider === "chatgpt" && props.planBrowser) {
+        const signIn = props.signIn;
+        const addressSubmit = props.onSignInAddressSubmit;
+        body = (
+            <Steps>
+                <Step n={1} title="Sign in at ChatGPT">
+                    <div className="happy-cloud-provider-line">
+                        <Button
+                            disabled={!signIn}
+                            loading={busy && !signIn}
+                            onClick={() => {
+                                if (signIn) open(signIn.url);
+                            }}
+                            size="small"
+                            trailingIcon="open-external"
+                        >
+                            Open ChatGPT
+                        </Button>
+                        {props.onSignInCodeInstead ? (
+                            <Button
+                                disabled={locked}
+                                onClick={props.onSignInCodeInstead}
+                                size="small"
+                                variant="ghost"
+                            >
+                                Use a code instead
+                            </Button>
+                        ) : null}
+                    </div>
+                </Step>
+                <Step n={2} title="Come back here">
+                    <div
+                        className="happy-cloud-provider-wait"
+                        data-tone={error ? "attention" : undefined}
+                        role="status"
+                    >
+                        {error ? <Icon name="alert" size={14} /> : <Spinner size={14} />}
+                        <span>
+                            {error ??
+                                (signIn
+                                    ? "Waiting for ChatGPT. This finishes by itself."
+                                    : "Opening ChatGPT…")}
+                        </span>
+                    </div>
+                    {props.phase === "idle" ? (
+                        <div className="happy-cloud-provider-line">
+                            <Button onClick={props.onSignInStart} size="small" variant="secondary">
+                                Try again
+                            </Button>
+                        </div>
+                    ) : signIn && addressSubmit ? (
+                        <TextField
+                            aria-label="Address from your browser"
+                            autoComplete="off"
+                            disabled={locked}
+                            fullWidth
+                            hint="Didn’t come back? Paste the address from your browser."
+                            onSubmit={() => addressSubmit(text)}
+                            onValueChange={setText}
+                            placeholder="http://127.0.0.1:…"
+                            size="small"
+                            value={text}
+                        />
+                    ) : null}
                 </Step>
             </Steps>
         );

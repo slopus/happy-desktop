@@ -224,7 +224,7 @@ function labelPlaceholderOf(flow: HappyAgentProviderAddFlow): string | undefined
 /** A token form a specimen opens on. */
 type AiProvidersForm = Pick<
     HappyAgentProviderAddFormProps,
-    "flow" | "phase" | "signIn" | "error"
+    "flow" | "phase" | "signIn" | "error" | "planBrowser"
 > & {
     readonly label?: string;
     readonly endpoint?: string;
@@ -347,6 +347,7 @@ function formProps(
                 },
             }),
         onSignInCodeSubmit: noop,
+        ...(form.planBrowser ? { onSignInCodeInstead: noop, onSignInAddressSubmit: noop } : {}),
     };
 }
 
@@ -731,6 +732,26 @@ export function CloudProvidersFlowPage() {
                             signIn: {
                                 url: "https://auth.openai.com/codex/device",
                                 userCode: "ABCD-1234",
+                                acceptsCode: false,
+                            },
+                        }}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="ChatGPT's browser sign-in, waiting for the browser to come back to this computer, with its paste and code fallbacks"
+                label="Add: ChatGPT in the browser"
+                step="15b-add-chatgpt-browser"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        add={{
+                            flow: { kind: "chatgpt" },
+                            phase: "waiting",
+                            planBrowser: true,
+                            signIn: {
+                                method: "browser",
+                                url: "https://auth.openai.com/oauth/authorize",
                                 acceptsCode: false,
                             },
                         }}

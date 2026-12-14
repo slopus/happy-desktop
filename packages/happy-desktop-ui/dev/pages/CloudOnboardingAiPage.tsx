@@ -94,6 +94,8 @@ const HANDLERS = {
     onSetupTokenSubmit: noop,
     onApiKeySubmit: noop,
     onAwsKeysSubmit: noop,
+    onSignInCodeInstead: noop,
+    onSignInAddressSubmit: noop,
 } as const;
 
 type DialogState = Omit<
@@ -199,6 +201,33 @@ const SHOTS: readonly {
         label: "ChatGPT, plan, before the server sends the code",
         accounts: NONE,
         dialog: { ...CHATGPT_PLAN, phase: "busy", signIn: undefined },
+    },
+    {
+        id: "x01b-ai-chatgpt-browser-starting",
+        label: "ChatGPT, plan in the browser, before the server sends its page",
+        accounts: NONE,
+        dialog: { ...CHATGPT_PLAN, planBrowser: true, phase: "busy", signIn: undefined },
+    },
+    {
+        id: "x01c-ai-chatgpt-browser",
+        label: "ChatGPT, plan in the browser, waiting for it to come back",
+        accounts: NONE,
+        dialog: {
+            ...CHATGPT_PLAN,
+            planBrowser: true,
+            signIn: { url: "https://auth.openai.com/oauth/authorize" },
+        },
+    },
+    {
+        id: "x01d-ai-chatgpt-browser-refused",
+        label: "ChatGPT, plan in the browser, a pasted address refused",
+        accounts: NONE,
+        dialog: {
+            ...CHATGPT_PLAN,
+            planBrowser: true,
+            signIn: { url: "https://auth.openai.com/oauth/authorize" },
+            error: "That address isn’t from this sign-in. Copy the whole address again.",
+        },
     },
     {
         id: "x02-ai-chatgpt-failed",

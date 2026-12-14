@@ -92,9 +92,10 @@ function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
         },
         bedrockRegionSave: async () => undefined,
         permissionsRead: async () => new Set(["providers.own", "providers.manage"]),
-        signInsRead: async () => new Set(),
+        signInsRead: async () => ({ clis: new Set(), loopbacks: new Map() }),
         signInRead: async () => null,
         signInStart: async () => null,
+        signInCallbackSubmit: async () => null,
         signInCodeSubmit: async () => null,
         signInCancel: async () => undefined,
         ...overrides,
@@ -350,7 +351,7 @@ it("offers the team's own vendor provider only its vendor's ways", async () => {
 
 it("signs a token in again under it, and closes once it is signed in", async () => {
     const { api, calls } = apiCreate({
-        signInsRead: async () => new Set(["codex" as const]),
+        signInsRead: async () => ({ clis: new Set(["codex" as const]), loopbacks: new Map() }),
         signInStart: async (cli, target) => {
             calls.push(`sign-in ${cli} ${JSON.stringify(target)}`);
             return {
@@ -378,12 +379,14 @@ it("signs a token in again under it, and closes once it is signed in", async () 
 
 it("keeps a sign-in run again open under its token while it waits", async () => {
     const { api } = apiCreate({
-        signInsRead: async () => new Set(["codex" as const]),
+        signInsRead: async () => ({ clis: new Set(["codex" as const]), loopbacks: new Map() }),
         signInStart: async () => ({
             id: "op-1",
             status: "waiting",
             authorization: {
+                method: "device",
                 url: "https://auth.openai.com/codex/device",
+                callbackUrl: null,
                 userCode: "ABCD-1234",
                 acceptsCode: false,
                 expiresAt: Date.now() + 600_000,

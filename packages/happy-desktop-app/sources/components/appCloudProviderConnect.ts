@@ -113,7 +113,8 @@ function flowProvider(flow: HappyAgentCloudProviderAddFlow): {
 }
 
 /**
- * ChatGPT waits for confirmation of the per-account setting before the code clock starts.
+ * ChatGPT's device code waits for confirmation of the per-account setting
+ * before the code clock starts; its browser sign-in starts at once.
  */
 function providerOpen(
     store: HappyAgentCloudProvidersStore,
@@ -123,7 +124,35 @@ function providerOpen(
     onboarding: boolean,
 ): void {
     store.addOpen({ flow: providerFlow(provider, way), to });
-    if (way === "plan" && (provider !== "chatgpt" || !onboarding)) store.signInStart();
+    if (
+        way === "plan" &&
+        (provider !== "chatgpt" || !onboarding || store.get().browserSignIns.has("codex"))
+    )
+        store.signInStart();
+}
+
+/**
+ * Whether the open ChatGPT plan signs in in the browser: the sign-in it
+ * started says, and before one starts, whether this app can and the person
+ * didn't ask for a code.
+ */
+export function appCloudProviderPlanBrowser(providers: HappyAgentCloudProvidersSnapshot): boolean {
+    const add = providers.add;
+    if (add?.flow.kind !== "chatgpt") return false;
+    if (add.signIn) return add.signIn.method === "browser";
+    return providers.browserSignIns.has("codex") && add.deviceChosen !== true;
+}
+
+/**
+ * Signs the open ChatGPT plan in with a device code instead: started at
+ * once, except in onboarding, where its setting is confirmed first.
+ */
+export function appCloudProviderSignInCodeInstead(
+    store: HappyAgentCloudProvidersStore,
+    onboarding: boolean,
+): void {
+    store.signInDeviceChoose();
+    if (!onboarding) store.signInStart();
 }
 
 /** Where a finding was kept, as the first words of its row. */
@@ -498,6 +527,13 @@ export function appCloudProviderDialogProps(
         onSetupTokenSubmit: store.setupTokenSubmit,
         onSignInCodeSubmit: store.signInCodeSubmit,
         onSignInStart: store.signInStart,
+        ...(appCloudProviderPlanBrowser(providers)
+            ? {
+                  planBrowser: true,
+                  onSignInCodeInstead: () => appCloudProviderSignInCodeInstead(store, onboarding),
+                  onSignInAddressSubmit: store.signInCallbackSubmit,
+              }
+            : {}),
         onWaySelect: (way) => providerOpen(store, opened.provider, way, add.to, onboarding),
         phase: add.phase,
         provider: opened.provider,

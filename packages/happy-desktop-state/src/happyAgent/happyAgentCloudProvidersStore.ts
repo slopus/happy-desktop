@@ -13,6 +13,8 @@ import type {
     HappyAgentCloudScope,
     HappyAgentCloudSignIn,
     HappyAgentCloudSignInCli,
+    HappyAgentCloudSignInListener,
+    HappyAgentCloudSignInLoopback,
     HappyAgentCloudTarget,
 } from "./happyAgentCloudProviders.js";
 import {
@@ -20,13 +22,16 @@ import {
     happyAgentCloudCredentialEndpointVendor,
     happyAgentCloudCredentialReplaceable,
 } from "./happyAgentCloudProviders.js";
-import { happyCloudCredentialCheckOf } from "./happyAgentProviderCredentials.js";
+import {
+    happyCloudCredentialCheckOf,
+    HappyCloudRequestRefusal,
+} from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** What is being added, and how. */
 export type HappyAgentCloudProviderAddFlow =
     | { readonly kind: "apiKey"; readonly vendor: HappyAgentCloudKeyVendor }
-    /** ChatGPT's device sign-in. */
+    /** ChatGPT's sign-in: through the browser where `browserSignIns` says so, by device code otherwise. */
     | { readonly kind: "chatgpt" }
     /** Claude's browser sign-in, or pasting a setup token instead. */
     | { readonly kind: "claude"; readonly setupToken: boolean };
@@ -75,7 +80,18 @@ export interface HappyAgentCloudProviderAdd {
      * - `done`: added; `done` says what.
      */
     readonly phase: "idle" | "busy" | "waiting" | "done";
+    /**
+     * The person asked to sign in with a code instead of through the browser,
+     * so this dialog's sign-ins are by device code.
+     */
+    readonly deviceChosen?: true;
     readonly signIn?: {
+        /**
+         * `browser` when the vendor's page signs in in the browser, which
+         * redirects back to this computer or, failing that, its address is
+         * pasted with `signInCallbackSubmit`; `device` when it takes `userCode`.
+         */
+        readonly method: "browser" | "device";
         readonly url: string;
         /** The code to enter on the vendor's device page. */
         readonly userCode?: string;
@@ -131,6 +147,12 @@ export interface HappyAgentCloudProvidersSnapshot {
     readonly teamAllowed: boolean;
     /** The subscriptions this server signs in to now. */
     readonly signIns: ReadonlySet<HappyAgentCloudSignInCli>;
+    /**
+     * Of `signIns`, those this app signs in to through the browser, which
+     * redirects back to it, rather than by device code: where the server
+     * offers it and this computer can listen for the redirect.
+     */
+    readonly browserSignIns: ReadonlySet<HappyAgentCloudSignInCli>;
     /** Whether this server takes a Claude setup token. */
     readonly setupToken: boolean;
     /**
@@ -223,6 +245,16 @@ export interface HappyAgentCloudProvidersStore {
     signInStart(): void;
     /** Sends the code Claude's page showed. */
     signInCodeSubmit(code: string): void;
+    /**
+     * Sends the address the browser was left on after a browser sign-in,
+     * pasted where the redirect back to this computer didn't arrive.
+     */
+    signInCallbackSubmit(url: string): void;
+    /**
+     * Lets go of a browser sign-in and signs in by device code from now on
+     * in this dialog; the next `signInStart` asks for a code.
+     */
+    signInDeviceChoose(): void;
     credentialEnabledUpdate(connectionId: string, credentialId: string, enabled: boolean): void;
     /** Removes a credential; one the sheet asked about closes its question once it is gone. */
     credentialRemove(connectionId: string, credentialId: string): void;
@@ -276,6 +308,8 @@ export interface HappyAgentCloudProvidersStoreDeps {
     readonly api: HappyAgentCloudProvidersApi;
     /** The connection's input, whose `config.updated` says the list changed. */
     readonly sync?: HappyAgentSync;
+    /** This computer's end of a browser sign-in; absent where it cannot listen. */
+    readonly listener?: HappyAgentCloudSignInListener;
 }
 
 /** How often a sign-in waiting on the vendor is read again. */
@@ -448,6 +482,7 @@ export function happyAgentCloudProvidersStoreCreate(
         privateAllowed: true,
         teamAllowed: false,
         signIns: NO_SIGN_INS,
+        browserSignIns: NO_SIGN_INS,
         setupToken: false,
         endpoints: false,
         credentialOrder: false,
@@ -457,6 +492,8 @@ export function happyAgentCloudProvidersStoreCreate(
     }));
     /** The sign-ins `/v0/provider-clis` lists, before the server's capabilities narrow them. */
     let listedSignIns: ReadonlySet<HappyAgentCloudSignInCli> = NO_SIGN_INS;
+    /** Where each listed sign-in's vendor redirects back to this computer, where it does. */
+    let loopbacks: ReadonlyMap<HappyAgentCloudSignInCli, HappyAgentCloudSignInLoopback> = new Map();
     /** What the server says it can add; absent on servers that don't say. */
     let capabilities: HappyAgentCloudCapabilities | undefined;
     const listeners = new Set<() => void>();
@@ -475,8 +512,21 @@ export function happyAgentCloudProvidersStoreCreate(
               readonly mutationId: string;
               readonly connectionId: string;
               readonly label: string;
+              /** The loopback listener its browser sign-in redirects back to. */
+              readonly listenerId?: string;
           }
         | undefined;
+    /** The loopback listener open for a browser sign-in, until it is answered or let go. */
+    let listening:
+        | {
+              readonly id: string;
+              /** Set once it waits for the redirect carrying the vendor page's state. */
+              armed: boolean;
+              expiry?: ReturnType<typeof setTimeout>;
+          }
+        | undefined;
+    /** The cancel of the sign-in let go last, which a new one waits for. */
+    let signInCancelling: Promise<void> = Promise.resolve();
     /**
      * The provider this dialog created for what it adds, so a retry after a
      * refused key goes into it rather than creating another.
@@ -580,7 +630,8 @@ export function happyAgentCloudProvidersStoreCreate(
         void deps.api.signInsRead().then(
             (signIns) => {
                 if (disposed) return;
-                listedSignIns = signIns;
+                listedSignIns = signIns.clis;
+                loopbacks = signIns.loopbacks;
                 offersPublish();
             },
             () => undefined,
@@ -596,6 +647,9 @@ export function happyAgentCloudProvidersStoreCreate(
             capabilities?.claudeSignIn === false && listedSignIns.has("claude")
                 ? new Set([...listedSignIns].filter((cli) => cli !== "claude"))
                 : listedSignIns;
+        const browserSignIns = deps.listener
+            ? new Set([...signIns].filter((cli) => loopbacks.has(cli)))
+            : NO_SIGN_INS;
         const setupToken = capabilities?.claudeSetupToken === true;
         const endpoints = capabilities?.credentialEndpoints === true;
         const credentialOrder = capabilities?.credentialOrder === true;
@@ -607,10 +661,19 @@ export function happyAgentCloudProvidersStoreCreate(
             current.credentialOrder === credentialOrder &&
             current.credentialMove === credentialMove &&
             current.signIns.size === signIns.size &&
-            [...signIns].every((cli) => current.signIns.has(cli));
+            [...signIns].every((cli) => current.signIns.has(cli)) &&
+            current.browserSignIns.size === browserSignIns.size &&
+            [...browserSignIns].every((cli) => current.browserSignIns.has(cli));
         if (!same)
             store.setState(
-                { signIns, setupToken, endpoints, credentialOrder, credentialMove },
+                {
+                    signIns,
+                    browserSignIns,
+                    setupToken,
+                    endpoints,
+                    credentialOrder,
+                    credentialMove,
+                },
                 false,
             );
         const add = store.getState().add;
@@ -732,6 +795,7 @@ export function happyAgentCloudProvidersStoreCreate(
         const add = store.getState().add;
         const started = signIn;
         if (!add || started?.cli !== cli) return;
+        if (operation?.status !== "waiting" && operation?.status !== "running") listenerClose();
         if (operation === null || operation.status === "cancelled") {
             signIn = undefined;
             addSet(addFresh(add));
@@ -773,12 +837,14 @@ export function happyAgentCloudProvidersStoreCreate(
             return;
         }
         const authorization = operation.authorization;
+        if (authorization?.method === "browser") listenerArm(started, authorization);
         addSet({
             ...addFresh(add),
             phase: authorization ? "waiting" : "busy",
             ...(authorization
                 ? {
                       signIn: {
+                          method: authorization.method,
                           url: authorization.url,
                           ...(authorization.userCode === null
                               ? {}
@@ -811,10 +877,98 @@ export function happyAgentCloudProvidersStoreCreate(
     /** Lets go of a sign-in this dialog started, cancelling it on the server. */
     const signInAbandon = (): void => {
         signInTimerCancel();
+        listenerClose();
         const abandoned = signIn;
         signIn = undefined;
         if (abandoned)
-            void deps.api.signInCancel(abandoned.cli, crypto.randomUUID()).catch(() => undefined);
+            signInCancelling = deps.api
+                .signInCancel(abandoned.cli, crypto.randomUUID())
+                .catch(() => undefined);
+    };
+
+    /** Closes the loopback listener, whatever became of its sign-in. */
+    const listenerClose = (): void => {
+        const closed = listening;
+        listening = undefined;
+        if (!closed) return;
+        if (closed.expiry !== undefined) clearTimeout(closed.expiry);
+        deps.listener?.close(closed.id);
+    };
+
+    /**
+     * Waits on the listener for the vendor's redirect, which carries the
+     * `state` of the vendor page's address, until the sign-in expires; the
+     * redirect is handed to the server once.
+     */
+    const listenerArm = (
+        started: NonNullable<typeof signIn>,
+        authorization: NonNullable<HappyAgentCloudSignIn["authorization"]>,
+    ): void => {
+        const open = listening;
+        const listener = deps.listener;
+        if (!listener || !open || open.armed || open.id !== started.listenerId) return;
+        let state: string | null = null;
+        try {
+            state = new URL(authorization.url).searchParams.get("state");
+        } catch {
+            state = null;
+        }
+        if (!state) return;
+        open.armed = true;
+        const remaining = authorization.expiresAt - Date.now();
+        if (authorization.expiresAt > 0 && remaining > 0)
+            open.expiry = setTimeout(() => {
+                if (listening === open) listenerClose();
+            }, remaining);
+        void listener.callback(open.id, state).then(
+            (url) => {
+                // Answered or closed, the shell has already let it go.
+                if (open.expiry !== undefined) clearTimeout(open.expiry);
+                if (listening === open) listening = undefined;
+                if (url !== null && !disposed && signIn === started)
+                    signInCallbackForward(started, url);
+            },
+            () => {
+                if (listening === open) listenerClose();
+            },
+        );
+    };
+
+    /**
+     * Hands the server the address the vendor redirected to, under one key
+     * however often a lost connection sends it again. A refusal leaves the
+     * sign-in waiting, as the server does, with why.
+     */
+    const signInCallbackForward = (started: NonNullable<typeof signIn>, url: string): void => {
+        const add = store.getState().add;
+        if (disposed || !add || add.phase !== "waiting") return;
+        signInTimerCancel();
+        const { error: _cleared, ...rest } = add;
+        addSet({ ...rest, phase: "busy" });
+        const mutationId = crypto.randomUUID();
+        const send = (retries: number): void => {
+            void deps.api.signInCallbackSubmit(started.cli, url, mutationId).then(
+                (operation) => {
+                    if (!disposed && signIn === started) signInSettle(started.cli, operation);
+                },
+                (error: unknown) => {
+                    if (disposed || signIn !== started) return;
+                    if (retries > 0 && !(error instanceof HappyCloudRequestRefusal)) {
+                        setTimeout(() => send(retries - 1), SIGN_IN_POLL_INTERVAL_MS);
+                        return;
+                    }
+                    addUpdate({
+                        phase: "waiting",
+                        error: {
+                            title: "Sign-in failed",
+                            message: happyAgentUserError(error).message,
+                        },
+                    });
+                    signInPoll(started.cli);
+                },
+            );
+        };
+        send(3);
     };
 
     /**
@@ -823,6 +977,7 @@ export function happyAgentCloudProvidersStoreCreate(
      */
     const addDone = (add: HappyAgentCloudProviderAdd, done: string): void => {
         signIn = undefined;
+        listenerClose();
         created = undefined;
         addSet(add.anchor ? undefined : { ...addFresh(add), phase: "done", done });
         listRead();
@@ -1289,21 +1444,43 @@ export function happyAgentCloudProvidersStoreCreate(
             if (disposed || !add || !cli || add.phase !== "idle") return;
             if (add.destination.kind === "new" && add.destination.name.trim() === "") return;
             signInTimerCancel();
+            listenerClose();
             const mutationId = crypto.randomUUID();
             addSet({ ...addFresh(add), phase: "busy" });
             let creating = add.destination.kind === "new";
             let started: typeof signIn;
-            void destinationResolve(add)
-                .then((connectionId) => {
+            // The browser's redirect is listened for before the sign-in starts, on
+            // the port it then names; with no port free, a device code instead.
+            const loopback =
+                deps.listener && store.getState().browserSignIns.has(cli) && !add.deviceChosen
+                    ? loopbacks.get(cli)
+                    : undefined;
+            void signInCancelling
+                .then(() => destinationResolve(add))
+                .then(async (connectionId) => {
                     creating = false;
                     if (disposed || store.getState().add === undefined) return undefined;
-                    started = { cli, mutationId, connectionId, label: add.label.trim() };
+                    const opened = loopback
+                        ? await deps.listener!.open(loopback.ports, loopback.path).catch(() => null)
+                        : null;
+                    if (disposed || store.getState().add === undefined) {
+                        if (opened) deps.listener!.close(opened.id);
+                        return undefined;
+                    }
+                    if (opened) listening = { id: opened.id, armed: false };
+                    started = {
+                        cli,
+                        mutationId,
+                        connectionId,
+                        label: add.label.trim(),
+                        ...(opened ? { listenerId: opened.id } : {}),
+                    };
                     signIn = started;
                     const target: HappyAgentCloudTarget =
                         connectionId === "private"
                             ? { scope: "private" }
                             : { providerId: connectionId };
-                    return deps.api.signInStart(cli, target, mutationId);
+                    return deps.api.signInStart(cli, target, mutationId, opened?.port);
                 })
                 .then(
                     (operation) => {
@@ -1318,6 +1495,7 @@ export function happyAgentCloudProvidersStoreCreate(
                         }
                         if (signIn !== started) return;
                         signIn = undefined;
+                        listenerClose();
                         addFailed("Sign-in failed", error);
                     },
                 );
@@ -1346,6 +1524,29 @@ export function happyAgentCloudProvidersStoreCreate(
                     signInPoll(started.cli);
                 },
             );
+        },
+        signInCallbackSubmit(url) {
+            const add = store.getState().add;
+            const started = signIn;
+            const pasted = url.trim();
+            if (
+                disposed ||
+                !add ||
+                !started ||
+                add.phase !== "waiting" ||
+                add.signIn?.method !== "browser" ||
+                pasted === ""
+            )
+                return;
+            // The redirect is now the person's to send: the listener no longer waits for it.
+            listenerClose();
+            signInCallbackForward(started, pasted);
+        },
+        signInDeviceChoose() {
+            const add = store.getState().add;
+            if (disposed || !add || add.deviceChosen || add.flow.kind !== "chatgpt") return;
+            signInAbandon();
+            addSet({ ...addFresh(add), deviceChosen: true });
         },
         credentialEnabledUpdate(connectionId, credentialId, enabled) {
             change(credentialId, () =>
@@ -1617,6 +1818,7 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     privateAllowed: false,
     teamAllowed: false,
     signIns: NO_SIGN_INS,
+    browserSignIns: NO_SIGN_INS,
     setupToken: false,
     endpoints: false,
     credentialOrder: false,
@@ -1646,6 +1848,8 @@ export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = 
     setupTokenSubmit: () => undefined,
     signInStart: () => undefined,
     signInCodeSubmit: () => undefined,
+    signInCallbackSubmit: () => undefined,
+    signInDeviceChoose: () => undefined,
     credentialEnabledUpdate: () => undefined,
     credentialRemove: () => undefined,
     credentialOrderUpdate: () => undefined,

@@ -246,6 +246,11 @@ const bridge: HappyDesktopBridge = {
         ipcRenderer.invoke(desktopIpc.serverSignInBegin, connectionId, provider),
     serverSignInFinish: (attemptId) => ipcRenderer.invoke(desktopIpc.serverSignInFinish, attemptId),
     serverSignInCancel: (attemptId) => ipcRenderer.invoke(desktopIpc.serverSignInCancel, attemptId),
+    cloudSignInLoopbackOpen: (ports, path) =>
+        ipcRenderer.invoke(desktopIpc.cloudSignInLoopbackOpen, ports, path),
+    cloudSignInLoopbackCallback: (id, state) =>
+        ipcRenderer.invoke(desktopIpc.cloudSignInLoopbackCallback, id, state),
+    cloudSignInLoopbackClose: (id) => ipcRenderer.invoke(desktopIpc.cloudSignInLoopbackClose, id),
     serverSessionsGet: () => ipcRenderer.invoke(desktopIpc.serverSessionsGet),
     serverSessionsSubscribe(listener: () => void) {
         const receive = () => listener();

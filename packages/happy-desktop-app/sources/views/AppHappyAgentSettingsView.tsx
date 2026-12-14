@@ -190,6 +190,8 @@ import { openExternalLink } from "../externalLink";
 import { APP_VENDOR_TILES } from "../components/appVendorTile";
 import {
     appCloudProviderDialogProps,
+    appCloudProviderPlanBrowser,
+    appCloudProviderSignInCodeInstead,
     appCloudProviderRows,
 } from "../components/appCloudProviderConnect";
 import {
@@ -3547,6 +3549,13 @@ function providerAddFormProps(
         onSetupTokenSubmit: (token) => store.setupTokenSubmit(token),
         onSignInStart: () => store.signInStart(),
         onSignInCodeSubmit: (code) => store.signInCodeSubmit(code),
+        ...(appCloudProviderPlanBrowser(snapshot)
+            ? {
+                  planBrowser: true,
+                  onSignInCodeInstead: () => appCloudProviderSignInCodeInstead(store, false),
+                  onSignInAddressSubmit: (address) => store.signInCallbackSubmit(address),
+              }
+            : {}),
         ...(externalLinkOpen ? { onExternalOpen: externalLinkOpen } : {}),
     };
 }

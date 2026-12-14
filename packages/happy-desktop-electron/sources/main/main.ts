@@ -153,6 +153,10 @@ import { powerSavingInstall } from "./powerSaving";
 import { cloudAuthProductionRedirectUri, serverOAuthRedirectUri } from "../shared/cloudAuthConfig";
 import { clipboardImagesRead } from "./clipboardImages";
 import { cloudAuthCallbackRead } from "./cloudAuthCallback";
+import {
+    cloudSignInLoopbackHostCreate,
+    cloudSignInLoopbackRequestValid,
+} from "./cloudSignInLoopback";
 import { supervisorHostCreate } from "./supervisorHost";
 import {
     happyExternalLinkUrl,
@@ -2252,6 +2256,37 @@ void app
         ipcMain.handle(desktopIpc.serverSignInCancel, (event, attemptId: unknown) => {
             desktopDaemonSenderRequire(event.sender);
             if (typeof attemptId === "string") serverSessions.signInCancel(attemptId);
+        });
+        const cloudSignInLoopback = cloudSignInLoopbackHostCreate();
+        const cloudSignInLoopbackOwners = new Set<number>();
+        ipcMain.handle(
+            desktopIpc.cloudSignInLoopbackOpen,
+            (event, ports: unknown, path: unknown) => {
+                desktopDaemonSenderRequire(event.sender);
+                if (!cloudSignInLoopbackRequestValid(ports, path))
+                    throw new Error("Happy asked to listen for a sign-in in an invalid place.");
+                const owner = event.sender.id;
+                if (!cloudSignInLoopbackOwners.has(owner)) {
+                    cloudSignInLoopbackOwners.add(owner);
+                    event.sender.once("destroyed", () => {
+                        cloudSignInLoopbackOwners.delete(owner);
+                        cloudSignInLoopback.ownerClose(owner);
+                    });
+                }
+                return cloudSignInLoopback.open(owner, ports as number[], path as string);
+            },
+        );
+        ipcMain.handle(
+            desktopIpc.cloudSignInLoopbackCallback,
+            (event, id: unknown, state: unknown) => {
+                desktopDaemonSenderRequire(event.sender);
+                if (typeof id !== "string" || typeof state !== "string")
+                    throw new Error("Happy asked for an invalid sign-in.");
+                return cloudSignInLoopback.callback(event.sender.id, id, state);
+            },
+        );
+        ipcMain.handle(desktopIpc.cloudSignInLoopbackClose, (event, id: unknown) => {
+            if (typeof id === "string") cloudSignInLoopback.close(event.sender.id, id);
         });
         // Refresh timers stand still while the computer sleeps; tokens do not.
         powerMonitor.on("resume", () => serverSessions.wake());

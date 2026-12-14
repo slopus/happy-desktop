@@ -59,10 +59,17 @@ export interface HappyAgentProviderAddFormProps {
      */
     readonly phase: "idle" | "busy" | "waiting" | "done";
     readonly signIn?: {
+        /** `browser` when the page signs in in the browser and comes back by itself. */
+        readonly method?: "browser" | "device";
         readonly url: string;
         readonly userCode?: string;
         readonly acceptsCode: boolean;
     };
+    /**
+     * ChatGPT signs in in the browser, which comes back to this computer by
+     * itself, instead of with a device code.
+     */
+    readonly planBrowser?: boolean;
     readonly error?: {
         readonly title: string;
         readonly message: string;
@@ -108,6 +115,10 @@ export interface HappyAgentProviderAddFormProps {
     onSetupTokenSubmit: (token: string) => void;
     onSignInStart: () => void;
     onSignInCodeSubmit: (code: string) => void;
+    /** Lets go of the browser sign-in and signs in with a device code instead. */
+    onSignInCodeInstead?: () => void;
+    /** Sends the address the browser was left on, where it didn't come back by itself. */
+    onSignInAddressSubmit?: (address: string) => void;
     /** Opens a vendor's page; a browser tab when absent. */
     onExternalOpen?: (url: string) => void;
 }
@@ -573,6 +584,57 @@ function useProviderAddForm(
                         : "Sign in with your Claude account in the browser, then paste the code it shows here."}
                 </span>
             );
+        if (waiting && props.signIn?.method === "browser") {
+            const addressSubmit = props.onSignInAddressSubmit;
+            return (
+                <Box
+                    className="happy-agent-provider-add__sign-in"
+                    data-happy-desktop-ui="happy-agent-provider-add-sign-in"
+                >
+                    <span className="happy-agent-provider-add__text">
+                        Sign in to ChatGPT in the browser. It comes back here by itself.
+                    </span>
+                    <Box className="happy-agent-provider-add__row">
+                        <Button
+                            onClick={() => open(props.signIn!.url)}
+                            size="small"
+                            trailingIcon="open-external"
+                            variant="secondary"
+                        >
+                            Open ChatGPT
+                        </Button>
+                        <Box className="happy-agent-provider-add__waiting">
+                            <Spinner size={14} />
+                            <span>Waiting for you to finish…</span>
+                        </Box>
+                    </Box>
+                    {addressSubmit ? (
+                        <TextField
+                            aria-label="Address from your browser"
+                            autoComplete="off"
+                            fullWidth
+                            hint="Didn’t come back? Paste the address from your browser."
+                            onSubmit={() => addressSubmit(draft.code)}
+                            onValueChange={(code) => update({ code })}
+                            placeholder="http://127.0.0.1:…"
+                            size="small"
+                            value={draft.code}
+                        />
+                    ) : null}
+                    {props.onSignInCodeInstead ? (
+                        <Box className="happy-agent-provider-add__row">
+                            <Button
+                                onClick={props.onSignInCodeInstead}
+                                size="small"
+                                variant="ghost"
+                            >
+                                Use a code instead
+                            </Button>
+                        </Box>
+                    ) : null}
+                </Box>
+            );
+        }
         return waiting && props.signIn ? (
             <Box
                 className="happy-agent-provider-add__sign-in"
@@ -614,7 +676,9 @@ function useProviderAddForm(
             <span className="happy-agent-provider-add__text">
                 {props.reauth
                     ? "Sign in to ChatGPT again with the same account. The token keeps its name, its usage and its switch."
-                    : "Sign in with your ChatGPT account. Happy shows a code to enter at OpenAI; your password never passes through Happy."}
+                    : props.planBrowser
+                      ? "Sign in with your ChatGPT account in the browser; your password never passes through Happy."
+                      : "Sign in with your ChatGPT account. Happy shows a code to enter at OpenAI; your password never passes through Happy."}
             </span>
         );
     })();

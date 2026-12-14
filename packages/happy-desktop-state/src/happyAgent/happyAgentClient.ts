@@ -145,7 +145,10 @@ import {
     happyAgentCloudProvidersStoreCreate,
     type HappyAgentCloudProvidersStore,
 } from "./happyAgentCloudProvidersStore.js";
-import type { HappyAgentCloudProvidersApi } from "./happyAgentCloudProviders.js";
+import type {
+    HappyAgentCloudProvidersApi,
+    HappyAgentCloudSignInListener,
+} from "./happyAgentCloudProviders.js";
 import { happyAgentCloudUsageApiCreate } from "./happyAgentCloudUsage.js";
 import {
     happyAgentCloudUsageStoreCreate,
@@ -801,6 +804,11 @@ export interface HappyAgentWorkspaceClientDeps {
      * providers in the model pickers.
      */
     readonly cloudProviders?: HappyAgentCloudProvidersApi;
+    /**
+     * The desktop shell's listener for a subscription sign-in that redirects
+     * back to this computer; absent on the web and older shells.
+     */
+    readonly cloudSignInListener?: HappyAgentCloudSignInListener;
     /** Happy Cloud's own routes, on every Happy Cloud connection, in the desktop and on the web. */
     readonly cloudRequest?: HappyCloudRequest;
     /** Streaming app reads and authenticated management requests on the connection. */
@@ -1659,6 +1667,7 @@ export function happyAgentWorkspaceClientCreate(
             cloudProvidersStore ??= happyAgentCloudProvidersStoreCreate({
                 api,
                 sync: deps.connection.sync,
+                ...(deps.cloudSignInListener ? { listener: deps.cloudSignInListener } : {}),
             });
             return cloudProvidersStore;
         },

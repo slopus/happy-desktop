@@ -87,6 +87,7 @@ import { happyAgentHostServicesCreate } from "./happyAgentHostServices";
 import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
+import { cloudSignInListenerOf } from "./desktopCloudSignInListener";
 import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
 
 export interface HappyAgentProtocolMismatch {
@@ -722,6 +723,9 @@ export function happyAgentConnectionOpen(input: {
             ? {
                   cloudRequest,
                   cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  ...((listener) => (listener ? { cloudSignInListener: listener } : {}))(
+                      cloudSignInListenerOf(window.happyDesktop),
+                  ),
                   messagingMessageArrived: (channelId) => {
                       if (!disposed) input.deps.messagingMessageArrived?.(channelId);
                   },

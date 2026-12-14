@@ -178,12 +178,64 @@ export interface HappyAgentCloudCredentialInput {
 /** The subscriptions Happy Cloud signs in to itself. */
 export type HappyAgentCloudSignInCli = "codex" | "claude";
 
+/**
+ * Where a sign-in's vendor redirects the browser back to on this computer,
+ * as the server says: an app that can listen there signs in through the
+ * browser instead of a device code.
+ */
+export interface HappyAgentCloudSignInLoopback {
+    readonly host: string;
+    /** Tried in this order; the first free one is the one signed in with. */
+    readonly ports: readonly number[];
+    readonly path: string;
+}
+
+/**
+ * This computer's end of a browser sign-in whose vendor redirects back to
+ * it: a loopback listener the app opens before the sign-in starts. Absent
+ * where the app cannot listen, which then signs in by device code.
+ */
+export interface HappyAgentCloudSignInListener {
+    /** Listens on the first free one of `ports`, serving only `path`; `null` when none is free. */
+    open(
+        ports: readonly number[],
+        path: string,
+    ): Promise<{ readonly id: string; readonly port: number } | null>;
+    /**
+     * Waits for the vendor's redirect carrying `state`, which the listener
+     * answers and then closes: the whole address it reached, once, or `null`
+     * once it closed without one. The address is a secret, only forwarded.
+     */
+    callback(id: string, state: string): Promise<string | null>;
+    close(id: string): void;
+}
+
+/**
+ * The subscriptions the server can sign in to now, and for each one whose
+ * vendor redirects back to this computer, where.
+ */
+export interface HappyAgentCloudSignIns {
+    readonly clis: ReadonlySet<HappyAgentCloudSignInCli>;
+    readonly loopbacks: ReadonlyMap<HappyAgentCloudSignInCli, HappyAgentCloudSignInLoopback>;
+}
+
 /** A sign-in's current or most recent attempt, as the server reports it. */
 export interface HappyAgentCloudSignIn {
     readonly id: string;
     readonly status: "running" | "waiting" | "succeeded" | "failed" | "cancelled";
     readonly authorization: {
+        /**
+         * `browser` when the vendor's page signs in in the browser, `device`
+         * when it takes the code `userCode`.
+         */
+        readonly method: "browser" | "device";
         readonly url: string;
+        /**
+         * Where the vendor redirects to on this computer, as
+         * `http://127.0.0.1:<port>/auth/callback`; null unless the sign-in
+         * started with a loopback port.
+         */
+        readonly callbackUrl: string | null;
         /** The code to enter on the vendor's device page. */
         readonly userCode: string | null;
         /** Whether the vendor's page shows a code to paste back. */
@@ -256,17 +308,34 @@ export interface HappyAgentCloudProvidersApi {
     /** What the reader may do on this server, such as `providers.own` and `providers.manage`. */
     permissionsRead(): Promise<ReadonlySet<string>>;
     /** The subscriptions the server can sign in to now; empty where it signs in to none. */
-    signInsRead(): Promise<ReadonlySet<HappyAgentCloudSignInCli>>;
+    signInsRead(): Promise<HappyAgentCloudSignIns>;
     /** The sign-in's latest attempt, or `null` before any. */
     signInRead(cli: HappyAgentCloudSignInCli): Promise<HappyAgentCloudSignIn | null>;
+    /**
+     * Starts a sign-in. ChatGPT's goes through the browser back to
+     * `loopbackPort` on this computer, already listened on, when one is
+     * given, and by device code otherwise.
+     */
     signInStart(
         cli: HappyAgentCloudSignInCli,
         target: HappyAgentCloudTarget,
         mutationId: string,
+        loopbackPort?: number,
     ): Promise<HappyAgentCloudSignIn | null>;
     signInCodeSubmit(
         cli: HappyAgentCloudSignInCli,
         code: string,
+        mutationId: string,
+    ): Promise<HappyAgentCloudSignIn | null>;
+    /**
+     * Hands the server the address the vendor redirected the browser to,
+     * whole: caught by the loopback listener or pasted by the person. A
+     * secret, sent nowhere else. Refused with `invalid_request` when it is
+     * not this sign-in's, which still waits, and `conflict` when none does.
+     */
+    signInCallbackSubmit(
+        cli: HappyAgentCloudSignInCli,
+        url: string,
         mutationId: string,
     ): Promise<HappyAgentCloudSignIn | null>;
     signInCancel(cli: HappyAgentCloudSignInCli, mutationId: string): Promise<void>;
@@ -449,7 +518,17 @@ function signInRead(value: unknown): HappyAgentCloudSignIn | null {
         authorization:
             authorization && typeof authorization.url === "string"
                 ? {
+                      method:
+                          authorization.method === "browser" ||
+                          (authorization.method === undefined &&
+                              typeof authorization.userCode !== "string")
+                              ? "browser"
+                              : "device",
                       url: authorization.url,
+                      callbackUrl:
+                          typeof recordOf(authorization.callback)?.url === "string"
+                              ? (recordOf(authorization.callback)!.url as string)
+                              : null,
                       userCode:
                           typeof authorization.userCode === "string"
                               ? authorization.userCode
@@ -467,6 +546,30 @@ function signInRead(value: unknown): HappyAgentCloudSignIn | null {
             : null,
         credentialId: typeof operation.credentialId === "string" ? operation.credentialId : null,
     };
+}
+
+/**
+ * Where a sign-in redirects back to this computer, when the server offers
+ * that way in: `browser` among its methods, and the loopback it listens on.
+ */
+function signInLoopbackRead(
+    signIn: Record<string, unknown> | undefined,
+): HappyAgentCloudSignInLoopback | undefined {
+    const loopback = recordOf(signIn?.loopback);
+    const ports = Array.isArray(loopback?.ports)
+        ? loopback.ports.filter(
+              (port: unknown): port is number =>
+                  typeof port === "number" && Number.isInteger(port) && port > 0 && port < 65536,
+          )
+        : [];
+    if (
+        !stringsOf(signIn?.methods).includes("browser") ||
+        typeof loopback?.host !== "string" ||
+        typeof loopback.path !== "string" ||
+        ports.length === 0
+    )
+        return undefined;
+    return { host: loopback.host, ports, path: loopback.path };
 }
 
 /** Whether a refusal means the server has no such route yet: hide what needs it. */
@@ -611,30 +714,42 @@ export function happyAgentCloudProvidersApiCreate(
         signInsRead: async () => {
             try {
                 const answer = recordOf(await request("GET", "v0/provider-clis"));
-                const ids = Array.isArray(answer?.providerClis)
-                    ? answer.providerClis.map((entry: unknown) => recordOf(entry)?.id)
-                    : [];
-                return new Set(
-                    ids.filter(
-                        (id): id is HappyAgentCloudSignInCli => id === "codex" || id === "claude",
-                    ),
-                );
+                const clis = new Set<HappyAgentCloudSignInCli>();
+                const loopbacks = new Map<
+                    HappyAgentCloudSignInCli,
+                    HappyAgentCloudSignInLoopback
+                >();
+                for (const value of Array.isArray(answer?.providerClis)
+                    ? answer.providerClis
+                    : []) {
+                    const entry = recordOf(value);
+                    const id = entry?.id;
+                    if (id !== "codex" && id !== "claude") continue;
+                    clis.add(id);
+                    const loopback = signInLoopbackRead(recordOf(entry?.signIn));
+                    if (loopback) loopbacks.set(id, loopback);
+                }
+                return { clis, loopbacks };
             } catch (error) {
-                if (happyAgentCloudRouteMissing(error)) return new Set();
+                if (happyAgentCloudRouteMissing(error))
+                    return { clis: new Set(), loopbacks: new Map() };
                 throw error;
             }
         },
         signInRead: async (id) => signInRead(await request("GET", cli(id))),
-        signInStart: async (id, target, mutationId) =>
+        signInStart: async (id, target, mutationId, loopbackPort) =>
             signInRead(
                 await request("POST", `${cli(id)}/sign-in`, {
-                    method: id === "codex" ? "device" : "browser",
+                    method: id === "codex" && loopbackPort === undefined ? "device" : "browser",
+                    ...(loopbackPort === undefined ? {} : { loopbackPort }),
                     target,
                     mutationId,
                 }),
             ),
         signInCodeSubmit: async (id, code, mutationId) =>
             signInRead(await request("POST", `${cli(id)}/sign-in/code`, { code, mutationId })),
+        signInCallbackSubmit: async (id, url, mutationId) =>
+            signInRead(await request("POST", `${cli(id)}/sign-in/callback`, { url, mutationId })),
         signInCancel: async (id, mutationId) => {
             await request("POST", `${cli(id)}/cancel`, { mutationId });
         },

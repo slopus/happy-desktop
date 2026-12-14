@@ -8,9 +8,17 @@ import { Switch } from "./Switch";
 
 const SECURITY_URL = "https://chatgpt.com/settings/security#security-device-code-sign-in";
 
-/** The first and every additional ChatGPT plan use the same device handoff. */
+/**
+ * The first and every additional ChatGPT plan use the same device handoff,
+ * unless it signs in in the browser, which the provider dialog shows.
+ */
 export function chatGptDeviceSetupShown(dialog: CloudOnboardingProviderDialogProps): boolean {
-    return dialog.provider === "chatgpt" && dialog.way === "plan" && dialog.phase !== "done";
+    return (
+        dialog.provider === "chatgpt" &&
+        dialog.way === "plan" &&
+        dialog.phase !== "done" &&
+        dialog.planBrowser !== true
+    );
 }
 
 /** The hash can land at the top of Security. Show the whole path and the exact label. */

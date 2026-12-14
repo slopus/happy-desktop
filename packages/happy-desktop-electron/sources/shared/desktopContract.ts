@@ -1259,6 +1259,23 @@ export interface HappyDesktopBridge {
     /** Settles once the attempt's sign-in finished in the browser, or failed. */
     serverSignInFinish?(attemptId: string): Promise<DesktopServerSignInResult<null>>;
     serverSignInCancel?(attemptId: string): Promise<void>;
+    /**
+     * A loopback listener for a Happy Cloud subscription sign-in whose vendor
+     * redirects to this computer, such as ChatGPT's: bound on `127.0.0.1` at
+     * the first free one of `ports`, serving only `path`. `null` when none is
+     * free. Absent on shells before it.
+     */
+    cloudSignInLoopbackOpen?(
+        ports: readonly number[],
+        path: string,
+    ): Promise<{ readonly id: string; readonly port: number } | null>;
+    /**
+     * Waits for the vendor's redirect carrying `state`, answers the browser,
+     * and closes the listener: the full URL it reached, once, or `null` once
+     * it closed without one. The URL is a secret, only to be forwarded.
+     */
+    cloudSignInLoopbackCallback?(id: string, state: string): Promise<string | null>;
+    cloudSignInLoopbackClose?(id: string): Promise<void>;
     /** Drops a removed server's sign-in. */
     serverSessionsGet?(): Promise<readonly ServerSessionSnapshot[]>;
     serverSessionsSubscribe?(listener: () => void): () => void;
@@ -1459,6 +1476,9 @@ export const desktopIpc = {
     serverSignInBegin: "happy:server-sign-in:begin",
     serverSignInFinish: "happy:server-sign-in:finish",
     serverSignInCancel: "happy:server-sign-in:cancel",
+    cloudSignInLoopbackOpen: "happy:cloud-sign-in-loopback:open",
+    cloudSignInLoopbackCallback: "happy:cloud-sign-in-loopback:callback",
+    cloudSignInLoopbackClose: "happy:cloud-sign-in-loopback:close",
     serverSessionsGet: "happy:server-sessions:get",
     happyCloudAccountRead: "happy:happy-cloud:account-read",
     happyCloudServersList: "happy:happy-cloud:servers-list",
