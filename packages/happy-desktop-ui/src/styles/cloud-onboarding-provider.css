@@ -617,18 +617,17 @@
     color: var(--onboarding-foreground);
 }
 
-/* The device code sits on the box's center line; Copy keeps the right edge. */
+/*
+ * The device code box hugs the code, centered with the same inset on both
+ * sides; Copy sits in the right inset.
+ */
 .happy-device-setup .happy-cloud-provider-code {
     position: relative;
+    align-self: center;
     justify-content: center;
-    padding: 8px 96px;
-}
-
-.happy-device-setup .happy-cloud-provider-code__value {
-    height: 24px;
-    font-size: 18px;
-    letter-spacing: 0.06em;
-    line-height: 24px;
+    width: fit-content;
+    max-width: 100%;
+    padding: 12px 100px;
 }
 
 .happy-device-setup .happy-cloud-provider-code .happy-copy-button {
