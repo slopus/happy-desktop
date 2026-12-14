@@ -682,6 +682,22 @@ export interface AppHappyAgentSettingsViewProps {
     windowState?: HappyAgentWindowStore;
 }
 
+function useVoiceAccountActions(gptLiveStore: GptLiveStore, voiceHostId: string | undefined) {
+    // Identity contract: GptLiveSettings reads accounts from a ref callback,
+    // which runs again whenever this callback changes. Only a different agent
+    // may read again, or every published read would trigger the next one.
+    const voiceAccountsRead = useCallback(() => {
+        if (voiceHostId) gptLiveStore.availabilityRead(voiceHostId);
+    }, [gptLiveStore, voiceHostId]);
+    const voiceAccountSelect = useCallback(
+        (accountId: string) => {
+            if (voiceHostId) gptLiveStore.accountSelect(voiceHostId, accountId);
+        },
+        [gptLiveStore, voiceHostId],
+    );
+    return { voiceAccountsRead, voiceAccountSelect };
+}
+
 /**
  * Local route glue for the settings window. It subscribes once each to the
  * appearance, model-catalog, and preference stores and projects the catalog into
@@ -1102,18 +1118,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     // They are this agent's, which hosts every call started on it.
     const voiceAvailability = host ? gptLive.availability.get(host.id) : undefined;
     const voiceAccountId = host ? gptLive.accountIds.get(host.id) : undefined;
-    // Identity contract: GptLiveSettings reads accounts from a ref callback,
-    // which runs again whenever this callback changes. Only a different agent
-    // may read again, or every published read would trigger the next one.
-    const voiceHostId = host?.id;
-    const voiceAccountsRead = useCallback(() => {
-        if (voiceHostId) gptLiveStore.availabilityRead(voiceHostId);
-    }, [gptLiveStore, voiceHostId]);
-    const voiceAccountSelect = useCallback(
-        (accountId: string) => {
-            if (voiceHostId) gptLiveStore.accountSelect(voiceHostId, accountId);
-        },
-        [gptLiveStore, voiceHostId],
+    const { voiceAccountsRead, voiceAccountSelect } = useVoiceAccountActions(
+        gptLiveStore,
+        host?.id,
     );
     /** The window's call, when this agent hosts it. */
     const voiceCall =
