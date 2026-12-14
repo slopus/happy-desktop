@@ -29,7 +29,11 @@ import {
     type ThemeMode,
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
-import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
+import {
+    appCloudDiscoveredItems,
+    appCloudProviderDialogProps,
+    appCloudProviderRows,
+} from "./appCloudProviderConnect";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
@@ -285,7 +289,7 @@ export function AppCloudOnboarding(props: {
     const thisComputer = useStepStore(thisComputerStore);
     const discoveryStore =
         gate.kind === "inference" && !computer?.remote && (!flow.stance || flow.stance === "act")
-            ? thisComputerStore?.happyAgentImports
+            ? thisComputerStore?.discovery
             : undefined;
     const discovery = useStepStore(discoveryStore);
     const phoneStore = gate.kind === "mobileApp" ? props.store.phonePairing : undefined;
@@ -412,10 +416,6 @@ export function AppCloudOnboarding(props: {
                               true,
                           )
                         : undefined;
-                const importing =
-                    discovery?.sending === "import" ||
-                    (discovery?.mode === "import" &&
-                        (discovery.status === "waiting" || discovery.status === "running"));
                 const rows = appCloudProviderRows(
                     providers,
                     providersStore,
@@ -425,10 +425,6 @@ export function AppCloudOnboarding(props: {
                     undefined,
                     {
                         signedIn: gate.signedIn,
-                        importing,
-                        ...(discovery && discoveryStore && providers?.privateAllowed
-                            ? { imports: { snapshot: discovery, store: discoveryStore } }
-                            : {}),
                         customEdit: customStore
                             ? (providerId) => {
                                   providersStore?.addClose();
@@ -437,57 +433,41 @@ export function AppCloudOnboarding(props: {
                             : undefined,
                     },
                 );
-                const selected = rows
-                    .flatMap((row) => row.accounts)
-                    .filter((account) => account.removal?.kind === "suggestion").length;
-                const failed =
-                    discovery?.mode === "import" &&
-                    (discovery.status === "failed" ||
-                        discovery.missing.length > 0 ||
-                        discovery.items.some(
-                            (item) =>
-                                item.result.kind === "failed" || item.result.kind === "unsupported",
-                        ));
+                const looking =
+                    discovery?.mode === "search" &&
+                    (discovery.sending === "search" ||
+                        discovery.status === "waiting" ||
+                        discovery.status === "running");
+                const discovered =
+                    discovery && discoveryStore
+                        ? {
+                              searching: looking === true,
+                              items: appCloudDiscoveredItems(discovery, discoveryStore),
+                          }
+                        : undefined;
                 const error =
                     gateError ??
                     providers?.saveError?.message ??
                     providers?.error?.message ??
-                    (failed
-                        ? "Some Happy Agent connections couldn’t be imported. Add them with their provider."
-                        : selected > 0
-                          ? discovery?.error
-                          : undefined);
+                    discovery?.error;
                 return {
                     view: {
                         kind: "inference",
                         rows,
-                        ...(importing ? { importing: true } : {}),
+                        ...(discovered && (discovered.searching || discovered.items.length)
+                            ? { discovered }
+                            : {}),
                         ...(dialog ? { dialog } : {}),
                         ...(error ? { error } : {}),
                     },
-                    action:
-                        discoveryStore && (selected || importing)
-                            ? {
-                                  label: "Continue",
-                                  busy: importing || pending,
-                                  disabled:
-                                      !!providers?.credentialsSaving.size ||
-                                      selected > 32 ||
-                                      discovery?.items.some(
-                                          (item) => item.result.kind === "checking",
-                                      ) === true,
-                                  onSelect: () => store.gateContinue(gate.id, true),
-                              }
-                            : {
-                                  ...proceed,
-                                  disabled: proceed.disabled || !!providers?.credentialsSaving.size,
-                              },
-                    ...(skip && !importing && !selected ? { skip } : {}),
-                    ...(selected > 32
-                        ? { footnote: "Remove some accounts to import up to 32 at once." }
-                        : !done && !selected && !importing && gate.requirement === "required"
-                          ? { footnote: "Connect one to continue." }
-                          : {}),
+                    action: {
+                        ...proceed,
+                        disabled: proceed.disabled || !!providers?.credentialsSaving.size,
+                    },
+                    ...(skip ? { skip } : {}),
+                    ...(!done && gate.requirement === "required"
+                        ? { footnote: "Connect one to continue." }
+                        : {}),
                 };
             }
             case "plugins":

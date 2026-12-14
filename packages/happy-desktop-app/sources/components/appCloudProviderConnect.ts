@@ -1,5 +1,10 @@
-import { happyAgentCloudConnectionName } from "happy-desktop-state";
+import {
+    happyAgentCloudConnectionName,
+    happyAgentInferenceDiscoveryName,
+} from "happy-desktop-state";
 import type {
+    HappyAgentInferenceDiscoveryItem,
+    HappyAgentInferenceDiscoveryOrigin,
     HappyAgentInferenceDiscoverySnapshot,
     HappyAgentInferenceDiscoveryStore,
     HappyAgentCloudProviderAddFlow,
@@ -8,6 +13,8 @@ import type {
     HappyAgentProvidersSnapshot,
 } from "happy-desktop-state";
 import type {
+    CloudOnboardingDiscoveredItem,
+    CloudOnboardingProvider,
     CloudOnboardingProviderAccount,
     CloudOnboardingProviderDialogProps,
     CloudOnboardingProviderDialogProvider,
@@ -117,11 +124,89 @@ function providerOpen(
     if (way === "plan" && (provider !== "chatgpt" || !onboarding)) store.signInStart();
 }
 
-/** A sign-in found in a provider's own CLI is named for that CLI; a Happy Agent one keeps its name. */
-const IMPORT_ORIGIN_NAMES: Readonly<Record<string, string>> = {
+/** Where a finding was kept, as the first words of its row. */
+const DISCOVERED_ORIGIN_NAMES: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
     codex: "Codex CLI",
     claude_code: "Claude Code CLI",
+    happy_agent: "Happy Agent",
+    grok: "Grok CLI",
+    shell_env: "Terminal",
+    aws: "AWS settings",
 };
+
+/** The provider row a finding's mark is borrowed from. */
+function discoveredMark(item: HappyAgentInferenceDiscoveryItem): CloudOnboardingProvider {
+    switch (item.provider) {
+        case "codex":
+        case "openai":
+            return "chatgpt";
+        case "claude-code":
+        case "anthropic":
+            return "claude";
+        case "grok":
+        case "xai":
+            return "xai";
+        case "bedrock":
+            return "bedrock";
+        default:
+            return "custom";
+    }
+}
+
+/**
+ * What a look at this computer found, each with its own Import. Findings the
+ * server cannot take are left out; one already imported or held says so.
+ */
+export function appCloudDiscoveredItems(
+    snapshot: HappyAgentInferenceDiscoverySnapshot,
+    store: HappyAgentInferenceDiscoveryStore,
+): readonly CloudOnboardingDiscoveredItem[] {
+    const busy =
+        snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
+    return snapshot.items.flatMap((item): CloudOnboardingDiscoveredItem[] => {
+        const result = item.result;
+        if (result.kind === "unsupported") return [];
+        const name = happyAgentInferenceDiscoveryName(item);
+        const base = {
+            id: item.id,
+            provider: discoveredMark(item),
+            label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
+            detail: item.origin ? name.title : name.from,
+        };
+        switch (result.kind) {
+            case "checking":
+                return [{ ...base, state: { kind: "checking" } }];
+            case "imported":
+                return [{ ...base, state: { kind: "imported" } }];
+            case "duplicate":
+                return [{ ...base, state: { kind: "duplicate" } }];
+            case "failed":
+                return [
+                    {
+                        ...base,
+                        state: {
+                            kind: "failed",
+                            message: result.message,
+                            busy,
+                            onImport: () => store.itemImport(item.id),
+                        },
+                    },
+                ];
+            case "works":
+            case "available":
+                return [
+                    {
+                        ...base,
+                        state: {
+                            kind: "ready",
+                            busy,
+                            onImport: () => store.itemImport(item.id),
+                        },
+                    },
+                ];
+        }
+    });
+}
 
 /**
  * Each provider with the accounts the reader may see, the
@@ -141,11 +226,6 @@ export function appCloudProviderRows(
      */
     verified?: {
         readonly signedIn: readonly string[];
-        readonly importing?: boolean;
-        readonly imports?: {
-            readonly snapshot: HappyAgentInferenceDiscoverySnapshot;
-            readonly store: HappyAgentInferenceDiscoveryStore;
-        };
         readonly customEdit: ((providerId: string) => void) | undefined;
     },
 ): readonly CloudOnboardingProviderRow[] {
@@ -188,32 +268,12 @@ export function appCloudProviderRows(
                                       connection.scope === "private"
                                           ? ("personal" as const)
                                           : ("team" as const),
-                                  disabled:
-                                      providers.credentialsSaving.has(credential.id) ||
-                                      verified.importing === true,
+                                  disabled: providers.credentialsSaving.has(credential.id),
                                   onRemove: () =>
                                       store.credentialRemove(connection.id, credential.id),
                               },
                           }
                         : {}),
-                });
-            }
-        }
-        const imports = verified?.imports;
-        if (imports?.snapshot.mode === "search" && imports.snapshot.status === "done") {
-            for (const item of imports.snapshot.items) {
-                if (item.result.kind !== "works" || !vendors.includes(item.provider)) continue;
-                const pick = imports.snapshot.picks.get(item.id);
-                if (!pick?.selected) continue;
-                accounts.push({
-                    id: `import/${item.id}`,
-                    label: IMPORT_ORIGIN_NAMES[item.origin ?? ""] ?? item.label,
-                    detail: "Imports from this computer",
-                    removal: {
-                        kind: "suggestion",
-                        disabled: imports.snapshot.sending !== null,
-                        onRemove: () => imports.store.itemSelectedUpdate(item.id, false),
-                    },
                 });
             }
         }

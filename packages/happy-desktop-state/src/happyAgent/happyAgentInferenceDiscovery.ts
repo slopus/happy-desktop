@@ -143,6 +143,8 @@ export interface HappyAgentInferenceDiscoveryStore {
     itemScopeUpdate(itemId: string, value: HappyAgentInferenceDiscoveryScope): void;
     /** Imports what is chosen, each for whom it is chosen. */
     importStart(): void;
+    /** Imports this one finding, for whom it is chosen, leaving the others listed. */
+    itemImport(itemId: string): void;
     /** Shows the manual setup in place of what was found, or goes back to it. */
     manualUpdate(value: boolean): void;
 }
@@ -390,8 +392,6 @@ export function happyAgentInferenceDiscoveryImportable(
 
 export function happyAgentInferenceDiscoveryCreate(deps: {
     readonly request: HappyCloudRequest;
-    /** Uses a dedicated route. Never fall back to searching the machine. */
-    readonly happyAgentOnly?: boolean;
     /** The connection's realtime hints, while a surface shows the run. */
     readonly sync?: HappyAgentSync;
 }): HappyAgentInferenceDiscoveryOwner {
@@ -400,7 +400,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         mode: null,
         items: [],
         picks: new Map(),
-        scopes: { team: !deps.happyAgentOnly, personal: true },
+        scopes: { team: true, personal: true },
         missing: [],
         manual: false,
         sending: null,
@@ -448,13 +448,9 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         snapshot = { ...snapshot, ...change };
         for (const listener of listeners) listener();
     };
-    const unavailable = (error: unknown): boolean =>
-        isMissing(error) ||
-        (!!deps.happyAgentOnly &&
-            error instanceof HappyCloudRequestRefusal &&
-            (error.status === 403 || error.status === 405));
+    const unavailable = (error: unknown): boolean => isMissing(error);
     const path = (id: string): string =>
-        `v0/computers/${encodeURIComponent(id)}/inference-discovery${deps.happyAgentOnly ? "/happy-agent" : ""}`;
+        `v0/computers/${encodeURIComponent(id)}/inference-discovery`;
 
     /** Whether the run may still change by itself, so it is read again soon. */
     const moving = (): boolean =>
@@ -476,24 +472,20 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const answerApply = (answer: unknown): void => {
         const read = discoveryRead(answer);
         const { error: _previous, ...rest } = snapshot;
-        const scopes = deps.happyAgentOnly
-            ? { team: false, personal: read.scopes.personal }
-            : read.scopes;
-        const items = itemsReconcile(
-            snapshot.items,
-            deps.happyAgentOnly
-                ? read.items.filter(
-                      (item) =>
-                          scopes.personal &&
-                          item.origin === "happy_agent" &&
-                          !item.signsOut &&
-                          ((item.kind === "api_key" &&
-                              ["anthropic", "openai", "grok", "bedrock"].includes(item.provider)) ||
-                              (item.kind === "oauth_token" && item.provider === "claude-code")) &&
-                          item.result.kind !== "available",
-                  )
-                : read.items,
-        );
+        const scopes = read.scopes;
+        // An import answers only for what it picked: the search's other findings stay listed.
+        const merged =
+            read.mode === "import" && snapshot.items.length > 0
+                ? [
+                      ...snapshot.items.map(
+                          (item) => read.items.find((entry) => entry.id === item.id) ?? item,
+                      ),
+                      ...read.items.filter(
+                          (entry) => !snapshot.items.some((item) => item.id === entry.id),
+                      ),
+                  ]
+                : read.items;
+        const items = itemsReconcile(snapshot.items, merged);
         // An import's items are only what was chosen: the search's choices stand.
         let picks = snapshot.picks;
         if (read.mode === "search") {
@@ -501,10 +493,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             for (const item of items) {
                 const kept = picks.get(item.id);
                 const fresh = pickFresh(item, scopes);
-                if (deps.happyAgentOnly && touched.has(item.id)) {
-                    next.set(item.id, { ...fresh, selected: false });
-                    continue;
-                }
                 next.set(
                     item.id,
                     kept && touched.has(item.id) && scopes[kept.scope]
@@ -520,10 +508,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             ...rest,
             status: read.status,
             mode: read.mode,
-            items:
-                read.mode === "import" && snapshot.mode === "search" && read.items.length === 0
-                    ? snapshot.items
-                    : items,
+            items,
             picks,
             scopes,
             missing: read.missing,
@@ -534,12 +519,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
 
     const read = (): void => {
         const id = computerId;
-        if (
-            disposed ||
-            id === undefined ||
-            (deps.happyAgentOnly && snapshot.status === "unavailable")
-        )
-            return;
+        if (disposed || id === undefined) return;
         reading?.abort();
         const controller = new AbortController();
         reading = controller;
@@ -589,7 +569,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
     const search = (): void => {
         searched = true;
         searchWanted = false;
-        if (!deps.happyAgentOnly) touched = new Set();
+        touched = new Set();
         set({ manual: false });
         post("search", {});
     };
@@ -622,8 +602,6 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             else search();
         },
         itemSelectedUpdate(itemId, value) {
-            // In onboarding a dismissed suggestion stays out of this setup.
-            if (deps.happyAgentOnly && value) return;
             const pick = snapshot.picks.get(itemId);
             const item = snapshot.items.find((entry) => entry.id === itemId);
             if (!pick || !item || pick.selected === value || snapshot.sending === "import") return;
@@ -633,19 +611,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         },
         itemScopeUpdate(itemId, value) {
             const pick = snapshot.picks.get(itemId);
-            if (deps.happyAgentOnly || !pick || pick.scope === value || !snapshot.scopes[value])
-                return;
+            if (!pick || pick.scope === value || !snapshot.scopes[value]) return;
             touched.add(itemId);
             set({ picks: new Map(snapshot.picks).set(itemId, { ...pick, scope: value }) });
         },
         importStart() {
             if (snapshot.mode !== "search" || snapshot.status !== "done" || snapshot.sending)
-                return;
-            if (
-                deps.happyAgentOnly &&
-                (!snapshot.scopes.personal ||
-                    snapshot.items.some((item) => item.result.kind === "checking"))
-            )
                 return;
             const chosen = snapshot.items.flatMap((item) => {
                 const pick = snapshot.picks.get(item.id);
@@ -653,8 +624,22 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                     ? [[item.id, pick.scope] as const]
                     : [];
             });
-            if (chosen.length === 0 || (deps.happyAgentOnly && chosen.length > 32)) return;
+            if (chosen.length === 0) return;
             post("import", importBody(chosen.slice(0, 32)));
+        },
+        itemImport(itemId) {
+            const item = snapshot.items.find((entry) => entry.id === itemId);
+            const pick = snapshot.picks.get(itemId);
+            if (
+                !item ||
+                !pick ||
+                !happyAgentInferenceDiscoveryImportable(item) ||
+                snapshot.sending ||
+                snapshot.status === "waiting" ||
+                snapshot.status === "running"
+            )
+                return;
+            post("import", importBody([[itemId, pick.scope]]));
         },
         manualUpdate(value) {
             if (value !== snapshot.manual) set({ manual: value });

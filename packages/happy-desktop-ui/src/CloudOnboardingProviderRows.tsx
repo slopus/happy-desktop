@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -208,4 +209,93 @@ export function CloudOnboardingProviderRows(props: {
 
 function accountCount(count: number): string {
     return count === 1 ? "1 account" : `${String(count)} accounts`;
+}
+
+/** Where a finding on this computer stands, and what its row offers. */
+export type CloudOnboardingDiscoveredState =
+    | { readonly kind: "checking" }
+    | { readonly kind: "ready"; readonly busy: boolean; onImport(): void }
+    | { readonly kind: "imported" }
+    | { readonly kind: "duplicate" }
+    | {
+          readonly kind: "failed";
+          readonly message: string;
+          readonly busy: boolean;
+          onImport(): void;
+      };
+
+/** One credential found on this computer, offered for import on its own. */
+export interface CloudOnboardingDiscoveredItem {
+    readonly id: string;
+    /** The provider row whose mark it wears. */
+    readonly provider: CloudOnboardingProvider;
+    /** Where it was kept, first: "Codex CLI", "Happy Agent". */
+    readonly label: string;
+    /** What it is: "ChatGPT subscription (maya@example.com, Plus)". */
+    readonly detail: string;
+    readonly state: CloudOnboardingDiscoveredState;
+}
+
+function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) {
+    const { state, label } = props.item;
+    switch (state.kind) {
+        case "checking":
+            return <span className="happy-cloud-discovered__status">Checking…</span>;
+        case "imported":
+            return (
+                <span className="happy-cloud-discovered__status">
+                    <Icon name="check" size={14} /> Imported
+                </span>
+            );
+        case "duplicate":
+            return <span className="happy-cloud-discovered__status">Already added</span>;
+        case "ready":
+        case "failed":
+            return (
+                <Button
+                    aria-label={`Import ${label}`}
+                    loading={state.busy}
+                    onClick={state.onImport}
+                    size="small"
+                    variant="secondary"
+                >
+                    {state.kind === "failed" ? "Try again" : "Import"}
+                </Button>
+            );
+    }
+}
+
+/** "Discovered on this computer": what a look found, below the providers, each imported on its own. */
+export function CloudOnboardingDiscovered(props: {
+    readonly searching: boolean;
+    readonly items: readonly CloudOnboardingDiscoveredItem[];
+}) {
+    return (
+        <section
+            aria-label="Discovered on this computer"
+            className="happy-cloud-discovered"
+            data-happy-desktop-ui="cloud-onboarding-discovered"
+        >
+            <h2 className="happy-cloud-discovered__heading">
+                Discovered on this computer
+                {props.searching ? (
+                    <span className="happy-cloud-discovered__searching"> · Looking…</span>
+                ) : null}
+            </h2>
+            {props.items.map((item) => (
+                <div className="happy-cloud-discovered__row" key={item.id}>
+                    <span aria-hidden className="happy-cloud-provider-row__mark">
+                        <CloudOnboardingProviderMark provider={item.provider} size={24} />
+                    </span>
+                    <span className="happy-cloud-provider-row__text">
+                        <span className="happy-cloud-provider-row__name">{item.label}</span>
+                        <span className="happy-cloud-provider-row__line" title={item.detail}>
+                            {item.state.kind === "failed" ? item.state.message : item.detail}
+                        </span>
+                    </span>
+                    <DiscoveredEnd item={item} />
+                </div>
+            ))}
+        </section>
+    );
 }

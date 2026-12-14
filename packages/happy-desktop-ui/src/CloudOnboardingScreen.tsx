@@ -27,7 +27,9 @@ import {
 } from "./ProfileSetupScreen";
 import { SegmentedProgress } from "./SegmentedProgress";
 import {
+    CloudOnboardingDiscovered,
     CloudOnboardingProviderRows,
+    type CloudOnboardingDiscoveredItem,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import {
@@ -94,7 +96,11 @@ export type CloudOnboardingView =
           /** One row per provider, plans first. */
           readonly rows: readonly CloudOnboardingProviderRow[];
           readonly error?: string;
-          readonly importing?: boolean;
+          /** What a look at this computer found, each with its own Import. */
+          readonly discovered?: {
+              readonly searching: boolean;
+              readonly items: readonly CloudOnboardingDiscoveredItem[];
+          };
           readonly dialog?: CloudOnboardingProviderDialogProps;
       }
     | ({
@@ -485,12 +491,13 @@ function page(
         case "inference":
             return {
                 title: "Connect your AI",
-                copy: view.importing
-                    ? "Importing your Happy Agent connections…"
-                    : "Use a plan you already pay for, or an API key.",
+                copy: "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
                         <CloudOnboardingProviderRows rows={view.rows} onConfirm={onConfirm} />
+                        {view.discovered ? (
+                            <CloudOnboardingDiscovered {...view.discovered} />
+                        ) : null}
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
                 ),
@@ -948,7 +955,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
             ? undefined
             : dialog?.phase === "done"
               ? 1
-              : ai.importing || dialog?.phase === "waiting" || dialog?.phase === "busy"
+              : dialog?.phase === "waiting" || dialog?.phase === "busy"
                 ? 0.75
                 : dialog || ai.rows.some((row) => row.accounts.length > 0)
                   ? 0.5
