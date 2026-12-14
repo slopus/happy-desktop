@@ -66,7 +66,7 @@ export interface CloudOnboardingStep {
     readonly group?: CloudOnboardingStepGroup;
     /**
      * Not on the bar, as the phone step is: a last screen after it. While it
-     * is the step on screen there is no bar.
+     * is the step on screen the bar stays as the steps before it left it.
      */
     readonly barHidden?: true;
 }
@@ -459,7 +459,7 @@ function phonePage(
 }
 
 /** The phone code's edge; the stores' codes are 176. */
-const PHONE_CODE_SIZE = 200;
+const PHONE_CODE_SIZE = 240;
 
 function page(
     view: CloudOnboardingView,
@@ -868,15 +868,15 @@ function NoticeMark(props: {
  * fills its whole segment while it is on screen: the person sets the pace, so
  * there is no share of it to draw. A group fills by the share of its steps
  * done, so creating the server fills half of the segment it shares with the
- * profile. A step left off the bar has no bar while it is on screen, and
- * there is none for a single segment.
+ * profile. A step left off the bar, such as the phone, keeps the bar as the
+ * steps before it left it, so the bar never vanishes under the reader; there
+ * is none for a single segment.
  */
 export function cloudOnboardingStepsBar(
     steps: readonly CloudOnboardingStep[],
     currentStep: string,
     fraction?: number,
 ): ReactNode {
-    if (steps.find((step) => step.id === currentStep)?.barHidden) return undefined;
     const segments: {
         readonly id: string;
         readonly label: string;

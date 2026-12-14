@@ -447,7 +447,7 @@ function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): v
 }
 
 /** The QR code's side, its own box reserved from the first frame. */
-const DEVICE_CODE_SIZE = 200;
+const DEVICE_CODE_SIZE = 240;
 
 /**
  * The code a signed-in phone scans, with the four emoji it will show too.
@@ -1193,11 +1193,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                               ),
                                           }
                                         : {})}
-                                    copy={`${
-                                        view.back
-                                            ? "Name your team’s new server."
-                                            : "Name your team’s first server."
-                                    } ${CLOUD_ONBOARDING_CHANGE_LATER}`}
+                                    copy={`Name your team’s server. ${CLOUD_ONBOARDING_CHANGE_LATER}`}
                                     placement="top"
                                     {...(props.createSteps
                                         ? {

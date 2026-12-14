@@ -454,7 +454,7 @@ function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection 
 
 /**
  * First-run setup for this machine, as one machine-setup surface followed by
- * the optional mobile app. Link Mobile App is the last page: answering it, or
+ * the optional mobile app. Link mobile app is the last page: answering it, or
  * skipping mobile setup, opens the app.
  *
  * Every state is one `SetupPage`: a picture of what is happening, a sentence
@@ -674,7 +674,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
             />
         );
 
-    const skipMobile = { label: "Skip mobile setup", onSelect: props.onHappyMobileSkip };
+    const skipMobile = { label: "Skip for now", onSelect: props.onHappyMobileSkip };
 
     if (view.kind === "happy-mobile-checking")
         return (
@@ -694,7 +694,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 {...frame}
                 action={{
                     busy: view.busy,
-                    label: "Link Mobile App",
+                    label: "Link mobile app",
                     onSelect: props.onHappyMobileConnect,
                 }}
                 className="happy-local-onboarding__mobile"
@@ -703,7 +703,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                 scene="alien-monster"
                 secondary={skipMobile}
                 {...(view.message ? { status: { label: view.message } } : {})}
-                title="Get Mobile App"
+                title="Get mobile app"
             />
         );
 
@@ -720,8 +720,8 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     : { secondary: skipMobile })}
                 title={
                     props.happyMobilePairingOptions.completed
-                        ? "Mobile App Linked"
-                        : "Scan This Code"
+                        ? "Mobile app linked"
+                        : "Scan this code"
                 }
             >
                 {props.happyMobilePairingOptions.view}

@@ -145,20 +145,20 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
         // Approval replaces only the QR body, not the retained linking page or its sticker.
         transitionKey: `desktop-mobile-${step.kind}`,
     } as const;
-    const skip = { label: "Skip mobile setup", onSelect: props.onSkip };
+    const skip = { label: "Skip for now", onSelect: props.onSkip };
 
     // One screen gets the app and links it: one code, straight on the
     // backdrop, with the same scenes drifting round it. Pairing replaces only
     // what stands in the code's place.
     if (step.kind === "link") {
         const { completed } = props.pairingOptions;
-        // Once a phone has scanned, the emoji check is Link This Computer's.
+        // Once a phone has scanned, the emoji check is Link this computer's.
         const legacy = props.pairingOptions.verifying && !completed;
         const result = completed ? (
             <PairingResult
                 detail="Your phone can now reach this computer directly."
                 icon="checkmark-circle"
-                title="Mobile App Linked"
+                title="Mobile app linked"
                 tone="success"
             />
         ) : undefined;
@@ -189,10 +189,10 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
             placement: "centered",
             title: completed
-                ? "Mobile App Linked"
+                ? "Mobile app linked"
                 : legacy
-                  ? "Link This Computer"
-                  : "Get Mobile App",
+                  ? "Link this computer"
+                  : "Get mobile app",
         };
     }
 
@@ -207,6 +207,6 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                       label: step.message ?? "Remote control resumes when your computer is online.",
                   },
               }),
-        title: "Mobile App Linked",
+        title: "Mobile app linked",
     };
 }

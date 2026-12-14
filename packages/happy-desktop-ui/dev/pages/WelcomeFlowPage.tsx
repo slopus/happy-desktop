@@ -86,9 +86,9 @@ function welcome(
                     {
                         actionLabel: options.localReady
                             ? "Open local Happy"
-                            : "Set up Happy on this computer",
+                            : "Self host on this computer",
                         id: "local",
-                        label: "Local",
+                        label: "Self Hosted",
                         ...(options.setup === "busy" ? { actionBusy: true } : {}),
                         ...(options.localReady
                             ? { note: "You already have local Happy set up." }
@@ -96,9 +96,9 @@ function welcome(
                         onAction: noop,
                     },
                     {
-                        actionLabel: "Get started",
+                        actionLabel: "Setup Happy Cloud",
                         id: "cloud",
-                        label: "Happy Cloud",
+                        label: "Cloud",
                         onAction: noop,
                         tag: options.waitlisted ? "Beta · Waitlist" : "Beta",
                     },

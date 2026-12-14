@@ -50,6 +50,8 @@
 .happy-welcome-screen {
     position: relative;
     display: flex;
+    /* Inherited by every line on the welcome: no word left alone on a last line. */
+    text-wrap: pretty;
     flex-direction: column;
     align-items: stretch;
     width: 100%;

@@ -64,9 +64,9 @@ it("keeps the onboarding page and button still while Windows setup waits or need
     const bounds = action.getBoundingClientRect().toJSON();
     const frame = view.$('[data-testid="frame"]').element.getBoundingClientRect();
     expect(window.devicePixelRatio).toBe(2);
-    expect(bounds.width).toBe(240);
+    expect(bounds.width).toBe(280);
     expect(bounds.height).toBe(44);
-    expect(bounds.x - frame.x).toBe(240);
+    expect(bounds.x - frame.x).toBe(220);
     expect(bounds.y - frame.y).toBe(520);
     expect(screen.querySelector("h1")!.getBoundingClientRect().top - frame.top).toBe(280);
     expect(scene.width()).toBe(80);
@@ -77,7 +77,7 @@ it("keeps the onboarding page and button still while Windows setup waits or need
     expect(screen.textContent).toContain("Auto review helps catch unintended actions");
     const steps = screen.querySelector('[data-happy-desktop-ui="onboarding-steps"]')!.textContent!;
     expect(steps.indexOf("Subscriptions")).toBeLessThan(steps.indexOf("Sandbox"));
-    expect(steps.indexOf("Sandbox")).toBeLessThan(steps.indexOf("Get Mobile App"));
+    expect(steps.indexOf("Sandbox")).toBeLessThan(steps.indexOf("Get mobile app"));
     expect(continued).toBe(0);
     await userEvent.click(action);
     expect(continued).toBe(1);

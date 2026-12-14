@@ -434,7 +434,7 @@ function EmojiVerification(
                         <>
                             <span className="happy-mobile-direct-pairing__progress-note">
                                 <Spinner size={14} />
-                                If they match, tap Emoji match on your phone.
+                                If they match, tap “They match” on your phone.
                             </span>
                             <span className="happy-mobile-pairing__expiry">
                                 Expires in {pairingCountdown(pairing.expiresAt, props.now)}
@@ -530,7 +530,8 @@ function PhoneAloneAnswer(
             loading={props.cancelling}
             onClick={props.onReject}
             size="medium"
-            variant="secondary"
+            // Quiet, as every Cancel in setup is.
+            variant="ghost"
         >
             Cancel
         </Button>
