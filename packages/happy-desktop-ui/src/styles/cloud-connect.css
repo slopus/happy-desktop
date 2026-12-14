@@ -423,6 +423,15 @@
     gap: 20px;
 }
 
+/* The emoji, or signing in, in the code's own box: centred where the code stood. */
+.happy-cloud-connect__device-emoji {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--onboarding-foreground);
+}
+
 .happy-cloud-connect__device-placeholder {
     display: flex;
     flex: none;

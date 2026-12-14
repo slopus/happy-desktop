@@ -321,7 +321,12 @@ const PHONE_ENDED = {
 function phonePage(
     phone: CloudOnboardingPhoneSignIn,
     server: string,
-): { readonly title: string; readonly copy: ReactNode; readonly body: ReactNode } {
+): {
+    readonly title: string;
+    readonly copy: ReactNode;
+    readonly body: ReactNode;
+    readonly answers?: PhoneAnswers;
+} {
     const frame = (body: ReactNode) => (
         <div
             className="happy-cloud-onboarding__phone"
@@ -357,6 +362,22 @@ function phonePage(
             return {
                 title: "Do the emoji match?",
                 copy: "Check all four on your own phone, in the same order. If they don't match, someone else scanned the code.",
+                // The two answers weigh the same, stacked where the page's
+                // action stands, the affirmative first as on the phone.
+                answers: {
+                    action: {
+                        label: "They match",
+                        quiet: true,
+                        ...(phone.approving ? { busy: true, disabled: true } : {}),
+                        onSelect: phone.onMatch,
+                    },
+                    secondary: {
+                        label: "Don’t match",
+                        outlined: true,
+                        ...(phone.approving ? { disabled: true } : {}),
+                        onSelect: phone.onMismatch,
+                    },
+                },
                 body: frame(
                     <>
                         <span className="happy-cloud-onboarding__phone-devices">
@@ -370,33 +391,12 @@ function phonePage(
                                 Phone
                             </span>
                         </span>
-                        <MobileDirectEmoji emoji={phone.emoji} size={64} />
+                        {/* In the code's own box, centred where the code stood. */}
                         <span
-                            aria-label="Do the emoji match your phone?"
-                            className="happy-cloud-onboarding__phone-answers"
-                            role="group"
+                            className="happy-cloud-onboarding__phone-emoji"
+                            style={{ height: PHONE_CODE_SIZE }}
                         >
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-mismatch"
-                                disabled={phone.approving}
-                                onClick={phone.onMismatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Don&apos;t match
-                            </Button>
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-match"
-                                disabled={phone.approving}
-                                loading={phone.approving}
-                                onClick={phone.onMatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Emoji match
-                            </Button>
+                            <MobileDirectEmoji emoji={phone.emoji} size={72} />
                         </span>
                         {phone.problem ? (
                             <span
@@ -458,6 +458,12 @@ function phonePage(
     }
 }
 
+/** The phone step's emoji answers, in place of the page's action and skip. */
+interface PhoneAnswers {
+    readonly action: SetupPageAction;
+    readonly secondary: SetupPageSecondaryAction;
+}
+
 /** The phone code's edge; the stores' codes are 176. */
 const PHONE_CODE_SIZE = 240;
 
@@ -472,6 +478,8 @@ function page(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
+    /** A choice the page itself asks, in place of the step's action and skip. */
+    readonly answers?: PhoneAnswers;
 } {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
@@ -1028,13 +1036,19 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     return (
         <>
             <SetupPage
-                {...(props.action ? { action: props.action } : {})}
-                {...(props.alternative
-                    ? { secondary: props.alternative }
-                    : props.skip
-                      ? { secondary: { ...props.skip, label: "Skip for now" } }
-                      : {})}
-                {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
+                {...(current.answers
+                    ? current.answers
+                    : {
+                          ...(props.action ? { action: props.action } : {}),
+                          ...(props.alternative
+                              ? { secondary: props.alternative }
+                              : props.skip
+                                ? { secondary: { ...props.skip, label: "Skip for now" } }
+                                : {}),
+                          ...(props.footnote && props.action?.disabled
+                              ? { footnote: props.footnote }
+                              : {}),
+                      })}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
                 {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}

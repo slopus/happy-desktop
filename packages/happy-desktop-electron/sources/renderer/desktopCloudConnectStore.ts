@@ -411,6 +411,16 @@ export function desktopCloudConnectStoreCreate(input: {
         },
     });
 
+    /**
+     * Whether a phone's verified approval signs in by itself: only for a
+     * server this app does not already hold, so a session held here is never
+     * replaced without the person's yes. Where that cannot be told, it asks.
+     */
+    const deviceSignsInItself = (serverName: string): boolean =>
+        input.inApp !== undefined && !input.inApp(happyCloudConnectionId(serverName));
+    // The approval already answered by itself, so it is answered once.
+    let deviceAnswered: HappyCloudDeviceSignInState | undefined;
+
     /** Signing in from a phone, as its steps draw it. */
     const deviceView = (state: HappyCloudDeviceSignInState): CloudConnectView => {
         switch (state.kind) {
@@ -426,6 +436,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     kind: "deviceConfirm",
                     accountLabel: state.accountLabel,
                     serverName: state.serverName,
+                    ...(deviceSignsInItself(state.serverName) ? { busy: true as const } : {}),
                 };
             case "redeeming":
                 return {
@@ -1081,6 +1092,17 @@ export function desktopCloudConnectStoreCreate(input: {
         const state = deviceStore.get();
         if (state.kind === "answered" || state.kind === "redeeming")
             deviceAccount = { accountLabel: state.accountLabel, serverName: state.serverName };
+        // The person asked for this sign-in from the welcome and the phone
+        // approved it, its grant checked: it goes on through the same redeem.
+        if (
+            device &&
+            state.kind === "answered" &&
+            deviceAnswered !== state &&
+            deviceSignsInItself(state.serverName)
+        ) {
+            deviceAnswered = state;
+            deviceStore.signInConfirm();
+        }
         if (device) publish();
     });
 

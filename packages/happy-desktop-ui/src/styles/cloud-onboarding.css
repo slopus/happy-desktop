@@ -411,6 +411,14 @@
     margin-inline-start: 0;
 }
 
+/* The phone's emoji where its code stood: the code's height, centred in it. */
+.happy-cloud-onboarding__phone-emoji {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+}
+
 /* The steps to sign in on the phone itself, where no code can. */
 .happy-cloud-onboarding__phone-steps {
     display: flex;

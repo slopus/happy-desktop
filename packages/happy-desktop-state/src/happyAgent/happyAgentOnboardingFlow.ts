@@ -1,5 +1,6 @@
 import {
     happyAgentOnboardingGateShown,
+    happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGateStop,
     type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingGate,
@@ -61,21 +62,40 @@ function requiredBlocker(gate: HappyAgentOnboardingGate): boolean {
     return gate.requirement === "required" && gate.blocking;
 }
 
+/**
+ * What a desktop signed in from a phone offers besides required blockers:
+ * its own compute, then AI, while either is still open, optional ones too,
+ * which keep their Skip. A step the phone finished or skipped, or one this
+ * session already left, is not asked again.
+ */
+function handoffOffered(gate: HappyAgentOnboardingGate, passed: ReadonlySet<string>): boolean {
+    return (
+        (gate.kind === "computer" || gate.kind === "inference") &&
+        gate.status === "open" &&
+        !passed.has(gate.id) &&
+        happyAgentOnboardingGateShown(gate)
+    );
+}
+
 export function plan({ answer, pinned, passed, handoff }: OnboardingFlow) {
     const gates = answer?.gates ?? [];
     if (handoff) {
         // Keep the whole answer for observers, but never replay the phone's
-        // walk. An AI sign-in unlocks Continue on the step already on screen.
+        // walk: only required blockers, and this computer's compute then AI
+        // while still open. An AI sign-in unlocks Continue on the step
+        // already on screen.
         const steps =
             handoff === "complete"
                 ? []
-                : gates.filter(
-                      (gate) =>
-                          requiredBlocker(gate) ||
-                          (gate.kind === "inference" &&
-                              gate.id === pinned &&
-                              gate.requirement === "required" &&
-                              gate.status === "done"),
+                : happyAgentOnboardingGatesComputerFirst(
+                      gates.filter(
+                          (gate) =>
+                              requiredBlocker(gate) ||
+                              handoffOffered(gate, passed) ||
+                              (gate.kind === "inference" &&
+                                  gate.id === pinned &&
+                                  gate.status === "done"),
+                      ),
                   );
         return {
             gates,

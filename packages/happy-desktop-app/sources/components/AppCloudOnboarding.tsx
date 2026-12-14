@@ -503,6 +503,9 @@ export function AppCloudOnboarding(props: {
                         ...(progress.kind === "connected" && done && !pending
                             ? { action: proceed }
                             : {}),
+                        // An optional step is never forced: it keeps its Skip
+                        // until this computer is connected.
+                        ...(skip && progress.kind !== "connected" ? { skip } : {}),
                     };
                 }
                 return {

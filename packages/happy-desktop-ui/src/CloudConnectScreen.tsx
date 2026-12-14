@@ -10,7 +10,7 @@ import {
     type CloudOnboardingStep,
 } from "./CloudOnboardingScreen";
 import { OnboardingMore } from "./OnboardingHelp";
-import { MobileDirectEmoji, MobileDirectEmojiPending } from "./MobileDirectConnection";
+import { MobileDirectEmoji } from "./MobileDirectConnection";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
@@ -450,8 +450,8 @@ function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): v
 const DEVICE_CODE_SIZE = 240;
 
 /**
- * The code a signed-in phone scans, with the four emoji it will show too.
- * Its place, and the emoji's, are held while the code is on its way.
+ * The code a signed-in phone scans, alone. Its place is held while the code
+ * is on its way; once a phone claims it, the emoji take that same place.
  */
 function CloudDeviceCode(props: {
     readonly code?: { readonly link: string; readonly emoji: readonly string[] };
@@ -480,18 +480,22 @@ function CloudDeviceCode(props: {
                     <Spinner size={16} />
                 </span>
             )}
-            <CloudDeviceEmoji emoji={props.code?.emoji} />
         </div>
     );
 }
 
-/** The request's four emoji, which the phone shows too; four held slots until they are known. */
-function CloudDeviceEmoji(props: { readonly emoji?: readonly string[] | undefined }) {
-    const emoji = props.emoji;
-    return emoji ? (
-        <MobileDirectEmoji emoji={emoji} size={48} />
-    ) : (
-        <MobileDirectEmojiPending size={48} />
+/**
+ * The request's four emoji, larger, centred in the box the code stood in, so
+ * the check takes the code's place and nothing around it moves.
+ */
+function CloudDeviceEmoji(props: { readonly emoji: readonly string[] }) {
+    return (
+        <span
+            className="happy-cloud-connect__device-qr happy-cloud-connect__device-emoji"
+            style={{ width: DEVICE_CODE_SIZE, height: DEVICE_CODE_SIZE }}
+        >
+            <MobileDirectEmoji emoji={props.emoji} size={72} />
+        </span>
     );
 }
 
@@ -731,7 +735,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Check your phone shows these four emoji, in this order, then confirm there."
+                                    copy="Check your phone shows these four emoji, in this order, then tap “They match” there."
                                     placement="top"
                                     secondary={{ label: "Cancel", onSelect: props.onBack }}
                                     title="Confirm on your phone"
@@ -748,6 +752,33 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 </SetupPage>
                             );
                         case "deviceConfirm":
+                            // Approved and verified: signing in goes on by
+                            // itself, in the place the emoji stood.
+                            if (view.busy)
+                                return (
+                                    <SetupPage
+                                        {...frame}
+                                        copy="Your phone approved this computer."
+                                        placement="top"
+                                        title={`Signing in to ${view.serverName}`}
+                                    >
+                                        <div
+                                            className="happy-cloud-connect__device"
+                                            data-happy-desktop-ui="cloud-connect-device-signing-in"
+                                        >
+                                            <span
+                                                className="happy-cloud-connect__device-qr happy-cloud-connect__device-emoji"
+                                                role="status"
+                                                style={{
+                                                    width: DEVICE_CODE_SIZE,
+                                                    height: DEVICE_CODE_SIZE,
+                                                }}
+                                            >
+                                                <Spinner size={24} />
+                                            </span>
+                                        </div>
+                                    </SetupPage>
+                                );
                             return (
                                 <SetupPage
                                     {...frame}
