@@ -143,7 +143,7 @@ it("does not replay optional steps or write from a cached target on an ordinary 
     expect(writes()).toBe(0);
 });
 
-it("discovers a missed sign-in after a failed read, pins Continue and stops polling", async () => {
+it("discovers a missed sign-in and keeps Continue pinned across unchanged reads", async () => {
     const { daemon, store, bootstrap, writes, reads } = windowCreate();
     await bootstrap(answer("desktop", true));
     daemon.failOnce("getOnboarding");
@@ -153,13 +153,42 @@ it("discovers a missed sign-in after a failed read, pins Continue and stops poll
         screen: "walking",
         current: { id: "inference", status: "done", blocking: false },
     });
-    await vi.advanceTimersByTimeAsync(60_000);
+    await vi.advanceTimersByTimeAsync(7_999);
     expect(reads()).toBe(2);
+    await vi.advanceTimersByTimeAsync(8_001);
+    expect(reads()).toBe(4);
+    expect(store.get().flow?.current?.status).toBe("done");
     expect(writes()).toBe(0);
     store.gateContinue("inference");
     store.gateContinue("inference");
     await flush();
     expect(writes()).toBe(1);
+});
+
+it("rechecks a pinned provider, then leaves when another device completes without an event", async () => {
+    const { daemon, store, bootstrap, writes, reads } = windowCreate();
+    await bootstrap(answer("desktop", true));
+    daemon.onboardingSet(answer("desktop"));
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(store.get().flow?.current?.blocking).toBe(false);
+    daemon.onboardingSet(answer("desktop", true));
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(store.get().flow?.current).toMatchObject({ status: "open", blocking: true });
+    daemon.onboardingSet(answer("desktop"));
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(store.get().flow?.current?.blocking).toBe(false);
+    store.onboardingShow(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads()).toBe(3);
+    store.onboardingShow(true);
+    daemon.failOnce("getOnboarding");
+    daemon.onboardingSet(answer("complete"));
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(store.get().flow).toMatchObject({ screen: "away", sequence: [] });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(reads()).toBe(5);
+    expect(writes()).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
 });
 
 it("limits idle pairing reads to the selected server, then handles a new blocker", async () => {

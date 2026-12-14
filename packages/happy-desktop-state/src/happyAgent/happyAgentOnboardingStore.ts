@@ -270,6 +270,7 @@ const GATE_POLL_KINDS: ReadonlySet<HappyAgentOnboardingGate["kind"]> = new Set([
     "payment",
 ]);
 const GATE_POLL_INTERVAL_MS = 4_000;
+const HANDOFF_READY_POLL_INTERVAL_MS = 8_000;
 /** An optional pairing normally finishes on the phone within seconds. */
 const PAIRED_POLL_LIMIT = 15;
 /** How soon an owed completion is asked again after a failure, doubling up to the longest wait. */
@@ -402,6 +403,7 @@ export function happyAgentOnboardingStoreCreate(
     let discoveryUnsubscribe: (() => void) | undefined;
     let gateError: { gate: string; message: string } | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
+    let inferencePollDelay: number | undefined;
     let pairedPolls = 0;
     let coverTimer: ReturnType<typeof setTimeout> | undefined;
     let landing: AbortController | undefined;
@@ -425,7 +427,7 @@ export function happyAgentOnboardingStoreCreate(
         landing?.abort();
         landing = undefined;
         send({ type: "landed" });
-        clearTimeout(gatePoll);
+        pollStop();
         if (handoffRetry) {
             clearTimeout(handoffRetry);
             handoffRetry = "ready";
@@ -581,12 +583,37 @@ export function happyAgentOnboardingStoreCreate(
             }
         }
     };
+    function pollStop() {
+        clearTimeout(gatePoll);
+        inferencePollDelay = undefined;
+    }
     // These steps can change without a sync event, even after an unchanged answer.
     function poll() {
         const flow = snapshot.flow;
-        clearTimeout(gatePoll);
         if (walk.handoff !== "phone" || walk.top === "other") pairedPolls = 0;
-        if (!controller || signInRequired || walk.top === "other") return;
+        if (!controller || signInRequired || walk.top === "other") return pollStop();
+        // A provider can connect or disappear silently. While Continue is
+        // ready, check less often for that change or completion elsewhere.
+        if (
+            walk.handoff === "desktop" &&
+            flow?.screen === "walking" &&
+            flow.current?.kind === "inference"
+        ) {
+            const delay = flow.current.blocking
+                ? GATE_POLL_INTERVAL_MS
+                : HANDOFF_READY_POLL_INTERVAL_MS;
+            // Repeated stream failures publish snapshots. They must not
+            // continually push the fallback's deadline into the future.
+            if (inferencePollDelay === delay) return;
+            pollStop();
+            inferencePollDelay = delay;
+            gatePoll = setTimeout(() => {
+                inferencePollDelay = undefined;
+                refresh();
+            }, delay);
+            return;
+        }
+        pollStop();
         // A phone can finish pairing without a hint reaching this connection.
         // Check briefly while selected, then rely on SSE and reconnect again.
         if (walk.handoff === "phone" && !walk.answer?.cached && pairedPolls < PAIRED_POLL_LIMIT) {
@@ -596,17 +623,8 @@ export function happyAgentOnboardingStoreCreate(
             }, GATE_POLL_INTERVAL_MS);
             return;
         }
-        // Some provider registrations have no event. Stop checking as soon
-        // as inference unlocks Continue, leaving the step pinned until pressed.
-        if (
-            flow?.screen === "walking" &&
-            flow.current &&
-            (GATE_POLL_KINDS.has(flow.current.kind) ||
-                flow.stance !== "act" ||
-                (walk.handoff === "desktop" &&
-                    flow.current.kind === "inference" &&
-                    flow.current.blocking))
-        )
+        if (flow?.screen !== "walking" || !flow.current) return;
+        if (GATE_POLL_KINDS.has(flow.current.kind) || flow.stance !== "act")
             gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
     }
     // Reads and skip responses share one queue. A failed read leaves the walk intact.
@@ -672,7 +690,7 @@ export function happyAgentOnboardingStoreCreate(
                                 snapshot.flow.current?.kind === "inference")))
                 )
                     return;
-                clearTimeout(gatePoll);
+                pollStop();
                 gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
             } finally {
                 if (reading === active) reading = undefined;
@@ -1116,7 +1134,7 @@ export function happyAgentOnboardingStoreCreate(
         landing?.abort();
         landing = undefined;
         clearTimeout(coverTimer);
-        clearTimeout(gatePoll);
+        pollStop();
         pairedPolls = 0;
         if (handoffRetry && handoffRetry !== "ready") {
             clearTimeout(handoffRetry);
