@@ -463,8 +463,7 @@ export function happyAgentOnboardingStoreCreate(
             if (wanted) phonePairing.pairingEnsure();
             else if (phonePairing.get().kind !== "idle") phonePairing.pairingStop();
         }
-        // The provider list is usable immediately. The AI step looks at the
-        // computer this person chose, once, for what it can offer to import.
+        // The AI step looks at this computer only when the reader asks it to.
         if (
             gate?.kind === "inference" &&
             walk.top !== "other" &&
@@ -473,7 +472,6 @@ export function happyAgentOnboardingStoreCreate(
             (!flow.stance || flow.stance === "act")
         ) {
             const discovery = computer.thisComputer?.discovery;
-            discovery?.searchEnsure();
             // An import adds connections the AI gate counts: ask the server again once it lands.
             if (discovery && !discoveryUnsubscribe) {
                 let landed = "";

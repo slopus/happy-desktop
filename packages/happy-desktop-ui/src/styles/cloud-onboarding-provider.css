@@ -187,9 +187,19 @@
     box-sizing: border-box;
     width: 100%;
     max-width: 480px;
-    margin-top: 20px;
     color: var(--onboarding-foreground);
     font-family: var(--happy-font-ui);
+}
+
+.happy-cloud-discovered--ask {
+    align-items: center;
+}
+
+.happy-cloud-discovered__none {
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 13px;
+    line-height: 20px;
 }
 
 .happy-cloud-discovered__heading {

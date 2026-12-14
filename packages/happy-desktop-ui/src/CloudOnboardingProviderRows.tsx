@@ -267,11 +267,37 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
     }
 }
 
-/** "Discovered on this computer": what a look found, below the providers, each imported on its own. */
+/** What the reader presses to have this computer looked at. */
+export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI sign-ins on this computer";
+
+/**
+ * Under the providers: the button that asks for a look at this computer, then
+ * "Discovered on this computer", what the look found, each imported on its own.
+ * Nothing is looked at before the press.
+ */
 export function CloudOnboardingDiscovered(props: {
     readonly searching: boolean;
+    /** A look finished and offered nothing to import. */
+    readonly empty: boolean;
     readonly items: readonly CloudOnboardingDiscoveredItem[];
+    onSearch(): void;
 }) {
+    if (!props.searching && props.items.length === 0)
+        return (
+            <div
+                className="happy-cloud-discovered happy-cloud-discovered--ask"
+                data-happy-desktop-ui="cloud-onboarding-discover"
+            >
+                {props.empty ? (
+                    <p className="happy-cloud-discovered__none" role="status">
+                        Nothing to import on this computer.
+                    </p>
+                ) : null}
+                <Button icon="search" onClick={props.onSearch} size="small" variant="ghost">
+                    {props.empty ? "Look again" : CLOUD_ONBOARDING_DISCOVER_LABEL}
+                </Button>
+            </div>
+        );
     return (
         <section
             aria-label="Discovered on this computer"

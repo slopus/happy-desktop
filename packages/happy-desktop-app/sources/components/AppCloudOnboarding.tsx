@@ -439,10 +439,13 @@ export function AppCloudOnboarding(props: {
                         discovery.status === "waiting" ||
                         discovery.status === "running");
                 const discovered =
-                    discovery && discoveryStore
+                    discovery && discoveryStore && discovery.status !== "unavailable"
                         ? {
                               searching: looking === true,
+                              // A finished look that found nothing says so.
+                              empty: discovery.mode === "search" && discovery.status === "done",
                               items: appCloudDiscoveredItems(discovery, discoveryStore),
+                              onSearch: () => discoveryStore.searchStart(),
                           }
                         : undefined;
                 const error =
@@ -454,9 +457,7 @@ export function AppCloudOnboarding(props: {
                     view: {
                         kind: "inference",
                         rows,
-                        ...(discovered && (discovered.searching || discovered.items.length)
-                            ? { discovered }
-                            : {}),
+                        ...(discovered ? { discovered } : {}),
                         ...(dialog ? { dialog } : {}),
                         ...(error ? { error } : {}),
                     },

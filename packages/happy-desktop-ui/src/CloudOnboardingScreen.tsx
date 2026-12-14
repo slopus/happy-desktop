@@ -98,6 +98,8 @@ export type CloudOnboardingView =
           readonly error?: string;
           /** What a look at this computer found, each with its own Import. */
           readonly discovered?: {
+              readonly empty: boolean;
+              onSearch(): void;
               readonly searching: boolean;
               readonly items: readonly CloudOnboardingDiscoveredItem[];
           };
@@ -470,6 +472,8 @@ function page(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
+    /** Found under the body without moving it; see SetupPage's `after`. */
+    readonly after?: ReactNode;
 } {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
@@ -495,12 +499,10 @@ function page(
                 body: (
                     <>
                         <CloudOnboardingProviderRows rows={view.rows} onConfirm={onConfirm} />
-                        {view.discovered ? (
-                            <CloudOnboardingDiscovered {...view.discovered} />
-                        ) : null}
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
                 ),
+                after: view.discovered ? <CloudOnboardingDiscovered {...view.discovered} /> : null,
             };
         case "plugins":
             return {
@@ -1027,6 +1029,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                         : "happy-cloud-onboarding"
                 }
                 {...(current.art === undefined ? {} : { art: current.art })}
+                {...(current.after === undefined ? {} : { after: current.after })}
                 copy={current.copy}
                 data-testid="cloud-onboarding-screen"
                 help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}

@@ -599,8 +599,9 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             };
         },
         searchStart() {
-            if (disposed || computerId === undefined) return;
-            search();
+            if (disposed) return;
+            if (computerId === undefined) searchWanted = true;
+            else search();
         },
         searchEnsure() {
             if (disposed || searched) return;
