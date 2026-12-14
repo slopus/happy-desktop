@@ -58,6 +58,7 @@ import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
     appearanceStoreCreate,
     appearanceStoreOwnedCreate,
+    appearanceThemeSyncCreate,
     customThemeEmpty,
     type ThemeMode,
     keepAwakeStoreOwnedCreate,
@@ -90,6 +91,7 @@ import {
     serverSourceHostCreate,
     happyAgentMobileConnectorStoreUnfollowed,
     type AppearanceStore,
+    type AppearanceThemeSync,
     type HappyAgentClockStore,
     type HappyAgentAvatarImage,
     type HappyCloudInviteStore,
@@ -173,6 +175,7 @@ import { dockUnreadPublish, happyAgentEntryUnreadCount } from "./dockUnread";
 import { happyAgentListedConversations } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { humanChimePlay, humanChimeWanted } from "./humanChime";
+import { desktopAppearanceThemePersistence } from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
@@ -2240,6 +2243,8 @@ if (cloudWebJoinOpened) {
     /** Window-owned stores shared by every independently retained connection UI. */
     interface DesktopShellStores {
         readonly appearance: AppearanceStore;
+        /** The person's `ui.theme` on each server, which the appearance follows. */
+        readonly appearanceTheme: AppearanceThemeSync;
         readonly powerSaving: DesktopPowerSaving;
         readonly daemon?: AppHappyAgentDaemonStore;
     }
@@ -2302,6 +2307,13 @@ if (cloudWebJoinOpened) {
         let appearanceReceive: ((config: DesktopConfig) => void) | undefined;
         // Appearance is chosen for the window and shared by all connection UIs.
         shell ??= ((): DesktopShellStores => {
+            // System, light and dark are the person's choice on each server, so
+            // one made on another device or by an agent reaches this window; a
+            // confirmed value enters as private input and is never sent back.
+            const appearanceTheme = appearanceThemeSyncCreate({
+                persistence: desktopAppearanceThemePersistence(),
+                themeReceived: (theme) => writer.modeReceived(theme),
+            });
             const { store: created, writer } = appearanceStoreOwnedCreate({
                 mode: preferences.initialAppearance,
                 customTheme: config.customTheme ?? customThemeEmpty,
@@ -2312,6 +2324,7 @@ if (cloudWebJoinOpened) {
                 scrollbarVisibility: preferences.initialScrollbarVisibility,
                 avatarsAnimated: desktopAvatarsAnimated.read(),
                 toolCallsGrouped: desktopToolCallsGrouped.read(),
+                onOutput: (output) => appearanceTheme.themeUpdate(output.mode),
             });
             appearanceReceive = (next) =>
                 writer.configReceived({
@@ -2331,11 +2344,12 @@ if (cloudWebJoinOpened) {
             const store = browserLocal ? undefined : desktopDaemonStoreCreate(desktopBridge);
             return {
                 appearance: created,
+                appearanceTheme,
                 powerSaving: desktopPowerSavingCreate(desktopBridge),
                 ...(store ? { daemon: store } : {}),
             };
         })();
-        const { appearance, daemon, powerSaving } = shell;
+        const { appearance, appearanceTheme, daemon, powerSaving } = shell;
         const debug = desktopDebugStoreCreate(desktopBridge);
         const livePerformance = desktopBridge.debugMetricsEnabled
             ? desktopMetricsStoreCreate()
@@ -2519,10 +2533,12 @@ if (cloudWebJoinOpened) {
                 preferencesFor(id);
                 const attentionStop = attentionFollow(id, source);
                 const projectsVisibilityStop = projectsVisibilityFollow(id, source);
+                const appearanceThemeStop = appearanceTheme.connectionFollow(id, source);
                 const modelStop = modelPreferences.get(id)?.connectionFollow(source);
                 return () => {
                     attentionStop();
                     projectsVisibilityStop();
+                    appearanceThemeStop();
                     modelStop?.();
                 };
             },
@@ -2569,6 +2585,7 @@ if (cloudWebJoinOpened) {
                             happyAgentRouterConnectionForget(happyAgentRouter, id);
                         },
                         attentionForget,
+                        (id) => appearanceTheme.connectionForget(id),
                         (id) => modelPreferences.get(id)?.erase(),
                     ],
                 }),

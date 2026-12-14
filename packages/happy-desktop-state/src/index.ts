@@ -18,6 +18,7 @@ export * from "./conversation/inlineImageSize.js";
 export * from "./conversation/loadable.js";
 export * from "./appearance/appearanceStore.js";
 export * from "./appearance/customTheme.js";
+export * from "./appearance/appearanceThemeSync.js";
 export * from "./keepAwake/keepAwakeStore.js";
 export * from "./commandPalette/commandPaletteStore.js";
 export * from "./commandPalette/searchStore.js";
