@@ -361,18 +361,20 @@ function phonePage(
         case "claimed":
             return {
                 title: "Do the emoji match?",
-                copy: "Check all four on your own phone, in the same order. If they don't match, someone else scanned the code.",
+                // One line, as the code's page has, so the emoji stand
+                // exactly where the code stood.
+                copy: "Check your phone shows these four emoji, in this order.",
                 // The two answers weigh the same, stacked where the page's
                 // action stands, the affirmative first as on the phone.
                 answers: {
                     action: {
-                        label: "They match",
+                        label: "They Match",
                         quiet: true,
                         ...(phone.approving ? { busy: true, disabled: true } : {}),
                         onSelect: phone.onMatch,
                     },
                     secondary: {
-                        label: "Don’t match",
+                        label: "Don’t Match",
                         outlined: true,
                         ...(phone.approving ? { disabled: true } : {}),
                         onSelect: phone.onMismatch,
@@ -380,6 +382,13 @@ function phonePage(
                 },
                 body: frame(
                     <>
+                        {/* In the code's own box, centred where the code stood. */}
+                        <span
+                            className="happy-cloud-onboarding__phone-emoji"
+                            style={{ height: PHONE_CODE_SIZE }}
+                        >
+                            <MobileDirectEmoji emoji={phone.emoji} size={72} />
+                        </span>
                         <span className="happy-cloud-onboarding__phone-devices">
                             <span className="happy-cloud-onboarding__phone-device">
                                 <Ionicon name="server-outline" size={16} />
@@ -391,12 +400,8 @@ function phonePage(
                                 Phone
                             </span>
                         </span>
-                        {/* In the code's own box, centred where the code stood. */}
-                        <span
-                            className="happy-cloud-onboarding__phone-emoji"
-                            style={{ height: PHONE_CODE_SIZE }}
-                        >
-                            <MobileDirectEmoji emoji={phone.emoji} size={72} />
+                        <span className="happy-cloud-onboarding__row-detail">
+                            If they don’t match, someone else scanned the code.
                         </span>
                         {phone.problem ? (
                             <span

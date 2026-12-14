@@ -735,7 +735,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <SetupPage
                                     {...frame}
-                                    copy="Check your phone shows these four emoji, in this order, then tap “They match” there."
+                                    copy="Check your phone shows these four emoji, in this order, then tap “They Match” there."
                                     placement="top"
                                     secondary={{ label: "Cancel", onSelect: props.onBack }}
                                     title="Confirm on your phone"

@@ -422,6 +422,8 @@ export interface HappyAgentOnboardingFlow {
      * with that step.
      */
     readonly creator?: true;
+    /** Continuing setup on a desktop signed in from a phone. */
+    readonly handoff?: true;
     /** The gate whose skip, rename or continue the server has not answered yet. */
     readonly pending?: string;
     /** Why the last action on the current gate was refused. */

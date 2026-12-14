@@ -435,7 +435,7 @@ function EmojiVerification(
                         <>
                             <span className="happy-mobile-direct-pairing__progress-note">
                                 <Spinner size={14} />
-                                If they match, tap “They match” on your phone.
+                                If they match, tap “They Match” on your phone.
                             </span>
                             <span className="happy-mobile-pairing__expiry">
                                 Expires in {pairingCountdown(pairing.expiresAt, props.now)}
@@ -568,7 +568,7 @@ function BothScreensAnswers(
                     size="medium"
                     variant="secondary"
                 >
-                    They match
+                    They Match
                 </Button>
                 <Button
                     className="happy-mobile-direct-pairing__answer"
@@ -577,7 +577,7 @@ function BothScreensAnswers(
                     size="medium"
                     variant="secondary"
                 >
-                    Don&apos;t match
+                    Don&apos;t Match
                 </Button>
             </>
         );
@@ -610,7 +610,7 @@ function BothScreensAnswers(
                 size="medium"
                 variant="secondary"
             >
-                They match
+                They Match
             </Button>
             <Button
                 className="happy-mobile-direct-pairing__answer"
@@ -621,7 +621,7 @@ function BothScreensAnswers(
                 size="medium"
                 variant="secondary"
             >
-                Don&apos;t match
+                Don&apos;t Match
             </Button>
         </>
     );
