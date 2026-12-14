@@ -30,6 +30,7 @@ async function clusterOpen() {
         complete: false,
         failure: "none" as "before" | "after" | "hold" | "none",
         refused: false,
+        streamUnavailable: false,
         streams: 0,
         requests,
         submissions,
@@ -71,6 +72,7 @@ async function clusterOpen() {
                 return json(state());
             case "/v0/events/stream": {
                 server.streams++;
+                if (server.streamUnavailable) return json({ code: "unavailable" }, 503);
                 stream = response;
                 response.writeHead(200, {
                     "content-type": "text/event-stream",
@@ -137,6 +139,23 @@ async function clusterOpen() {
     };
     return { server, windowOpen };
 }
+
+it("observes completion elsewhere while Continue is enabled and SSE is unavailable from boot", async () => {
+    const { server, windowOpen } = await clusterOpen();
+    server.streamUnavailable = true;
+    const window = windowOpen();
+    await wait(() => expect(window.current()?.blocking).toBe(true));
+    server.required = false;
+    await vi.waitFor(() => expect(window.current()?.status).toBe("done"), { timeout: 8_000 });
+    server.complete = true;
+    await vi.waitFor(
+        () => expect(window.store.get().state?.desktopHandoff?.state).toBe("complete"),
+        { timeout: 13_000 },
+    );
+    expect(window.current()).toBeUndefined();
+    expect(server.streams).toBeGreaterThan(0);
+    expect(server.submissions).toHaveLength(0);
+}, 30_000);
 
 it("recovers a lost provider event across an SSE gap and confirms a dropped completion reply on reload", async () => {
     const { server, windowOpen } = await clusterOpen();
