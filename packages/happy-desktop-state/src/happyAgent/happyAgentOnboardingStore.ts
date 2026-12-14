@@ -267,6 +267,8 @@ const GATE_POLL_KINDS: ReadonlySet<HappyAgentOnboardingGate["kind"]> = new Set([
     "payment",
 ]);
 const GATE_POLL_INTERVAL_MS = 4_000;
+/** An optional pairing normally finishes on the phone within seconds. */
+const PAIRED_POLL_LIMIT = 15;
 /** How soon an owed completion is asked again after a failure, doubling up to the longest wait. */
 const COMPLETE_OWED_RETRY_MIN_MS = 2_000;
 const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
@@ -367,6 +369,7 @@ export function happyAgentOnboardingStoreCreate(
     let discoveryUnsubscribe: (() => void) | undefined;
     let gateError: { gate: string; message: string } | undefined;
     let gatePoll: ReturnType<typeof setTimeout> | undefined;
+    let pairedPolls = 0;
     let coverTimer: ReturnType<typeof setTimeout> | undefined;
     let landing: AbortController | undefined;
     let handoffRetry: ReturnType<typeof setTimeout> | "ready" | undefined;
@@ -513,12 +516,27 @@ export function happyAgentOnboardingStoreCreate(
     function poll() {
         const flow = snapshot.flow;
         clearTimeout(gatePoll);
+        if (walk.handoff !== "phone" || walk.top === "other") pairedPolls = 0;
+        if (!controller || walk.top === "other") return;
+        // A phone can finish pairing without a hint reaching this connection.
+        // Check briefly while selected, then rely on SSE and reconnect again.
+        if (walk.handoff === "phone" && !walk.answer?.cached && pairedPolls < PAIRED_POLL_LIMIT) {
+            gatePoll = setTimeout(() => {
+                pairedPolls++;
+                refresh();
+            }, GATE_POLL_INTERVAL_MS);
+            return;
+        }
+        // Some provider registrations have no event. Stop checking as soon
+        // as inference unlocks Continue, leaving the step pinned until pressed.
         if (
-            controller &&
-            walk.top !== "other" &&
             flow?.screen === "walking" &&
             flow.current &&
-            (GATE_POLL_KINDS.has(flow.current.kind) || flow.stance !== "act")
+            (GATE_POLL_KINDS.has(flow.current.kind) ||
+                flow.stance !== "act" ||
+                (walk.handoff === "desktop" &&
+                    flow.current.kind === "inference" &&
+                    flow.current.blocking))
         )
             gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
     }
@@ -547,6 +565,18 @@ export function happyAgentOnboardingStoreCreate(
             } catch (error) {
                 if (signal.aborted) return;
                 publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
+                // publish already rescheduled the handoff fallback. A failed
+                // read must not extend it past selection, its limit or setup.
+                if (
+                    !walk.answer?.cached &&
+                    (walk.handoff === "complete" ||
+                        walk.handoff === "phone" ||
+                        (walk.handoff === "desktop" &&
+                            (walk.top === "other" ||
+                                snapshot.flow?.screen !== "walking" ||
+                                snapshot.flow.current?.kind === "inference")))
+                )
+                    return;
                 clearTimeout(gatePoll);
                 gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
             }
@@ -958,6 +988,7 @@ export function happyAgentOnboardingStoreCreate(
         landing = undefined;
         clearTimeout(coverTimer);
         clearTimeout(gatePoll);
+        pairedPolls = 0;
         if (handoffRetry && handoffRetry !== "ready") {
             clearTimeout(handoffRetry);
             handoffRetry = "ready";
