@@ -739,6 +739,42 @@ export function CloudProvidersFlowPage() {
                 )}
             </Screens>
             <Screens
+                detail="ChatGPT's browser sign-in before it starts: no device code to turn on"
+                label="Add: ChatGPT in the browser, before signing in"
+                step="15a-add-chatgpt-browser-idle"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        add={{ flow: { kind: "chatgpt" }, phase: "idle", planBrowser: true }}
+                    />
+                )}
+            </Screens>
+            <Screens
+                detail="ChatGPT's browser sign-in after the server refused a pasted address: it still waits"
+                label="Add: ChatGPT in the browser, address refused"
+                step="15c-add-chatgpt-browser-refused"
+            >
+                {() => (
+                    <AiProvidersSpecimen
+                        add={{
+                            flow: { kind: "chatgpt" },
+                            phase: "waiting",
+                            planBrowser: true,
+                            signIn: {
+                                method: "browser",
+                                url: "https://auth.openai.com/oauth/authorize",
+                                acceptsCode: false,
+                            },
+                            error: {
+                                title: "Sign-in failed",
+                                message:
+                                    "That address isn’t from this sign-in. Copy the whole address again.",
+                            },
+                        }}
+                    />
+                )}
+            </Screens>
+            <Screens
                 detail="ChatGPT's browser sign-in, waiting for the browser to come back to this computer, with its paste and code fallbacks"
                 label="Add: ChatGPT in the browser"
                 step="15b-add-chatgpt-browser"
