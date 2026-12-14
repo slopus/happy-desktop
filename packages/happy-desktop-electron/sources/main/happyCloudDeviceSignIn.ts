@@ -1,5 +1,5 @@
+import { chacha20poly1305 } from "@noble/ciphers/chacha.js";
 import {
-    createDecipheriv,
     createHash,
     createHmac,
     createPublicKey,
@@ -88,7 +88,13 @@ const GRANT_JWT_TYPE = "happy-device-grant+jwt";
 
 const UNREACHABLE = "Happy Cloud isn't reachable right now. Try again.";
 const REFUSED = "Happy Cloud couldn't make a code. Try again.";
-const GRANT_BAD = "Your phone's answer couldn't be checked. Try again with a new code.";
+/**
+ * Which check of the phone's answer failed, said in the message so a failure
+ * names its step: never anything from the grant itself.
+ */
+type GrantProblem = "open" | "jwks" | "signature" | "claims" | "expired";
+const grantBad = (problem: GrantProblem): string =>
+    `Your phone's answer couldn't be checked (${problem}). Try again with a new code.`;
 const NOT_SIGNED_IN = "Happy Cloud couldn't sign this computer in. Try again with a new code.";
 
 type Platform = "macos" | "windows" | "linux";
@@ -225,7 +231,7 @@ export function happyCloudDeviceSignInCreate(input: {
                 }),
             );
         } catch {
-            return publish(attempt, { kind: "failed", message: GRANT_BAD });
+            return publish(attempt, { kind: "failed", message: grantBad("open") });
         }
         let jwks: unknown;
         try {
@@ -242,12 +248,13 @@ export function happyCloudDeviceSignInCreate(input: {
             if (!response.ok) throw new Error("No keys.");
             jwks = await response.json();
         } catch {
-            if (!ended(attempt)) publish(attempt, { kind: "failed", message: UNREACHABLE });
+            if (!ended(attempt)) publish(attempt, { kind: "failed", message: grantBad("jwks") });
             return;
         }
         if (ended(attempt)) return;
         const grant = grantCheck(jwt, jwks, attempt.requestId, now());
-        if (!grant) return publish(attempt, { kind: "failed", message: GRANT_BAD });
+        if ("problem" in grant)
+            return publish(attempt, { kind: "failed", message: grantBad(grant.problem) });
         secrets.grant = { jwt, serverUrl: grant.serverUrl, serverName: grant.serverName };
         const expiresAt = grant.expiresAt;
         publish(attempt, {
@@ -288,7 +295,7 @@ export function happyCloudDeviceSignInCreate(input: {
                 return false;
             case "answered":
                 void answered(attempt, json.result).catch(() =>
-                    publish(attempt, { kind: "failed", message: GRANT_BAD }),
+                    publish(attempt, { kind: "failed", message: grantBad("open") }),
                 );
                 return true;
             case "cancelled":
@@ -758,11 +765,12 @@ export function hpkeOpenBase(input: {
     const secret = labeledExtract(HPKE_SUITE, sharedSecret, "secret", empty);
     const key = labeledExpand(HPKE_SUITE, secret, "key", context, N_K);
     const nonce = labeledExpand(HPKE_SUITE, secret, "base_nonce", context, N_N);
-    // Sequence number 0: the base nonce itself.
-    const decipher = createDecipheriv("chacha20-poly1305", key, nonce, { authTagLength: N_TAG });
-    decipher.setAAD(input.aad, { plaintextLength: ciphertext.length });
-    decipher.setAuthTag(tag);
-    return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    // Sequence number 0: the base nonce itself. Electron's BoringSSL has no
+    // ChaCha20-Poly1305 in `node:crypto`, so the AEAD is noble's; it checks
+    // the tag before it answers, and throws on a forgery.
+    return Buffer.from(
+        chacha20poly1305(key, nonce, input.aad).decrypt(Buffer.concat([ciphertext, tag])),
+    );
 }
 
 /** The grant's claims this computer acts on, once its signature and every claim checked out. */
@@ -775,31 +783,33 @@ interface GrantChecked {
 }
 
 /**
- * Checks the grant: EdDSA under the account API's key its header names,
- * its type, issuer, audience, expiry, the request it is bound to, and a
- * server address that is the server name's own.
+ * Checks the grant: EdDSA under the account API's key its header names
+ * (`signature`, with the header and key it needs), its issuer, audience, the
+ * request it is bound to and a server address that is the server name's own
+ * (`claims`), and its expiry (`expired`). A failure names its step.
  */
 export function grantCheck(
     jwt: string,
     jwks: unknown,
     requestId: string,
     at: number,
-): GrantChecked | undefined {
+): GrantChecked | { readonly problem: GrantProblem } {
     try {
         const parts = jwt.split(".");
-        if (parts.length !== 3) return undefined;
+        if (parts.length !== 3) return { problem: "signature" };
         const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
         const header = objectOf(JSON.parse(b64urlDecode(headerPart).toString("utf8")));
         const claims = objectOf(JSON.parse(b64urlDecode(payloadPart).toString("utf8")));
-        if (!header || !claims) return undefined;
-        if (header.alg !== "EdDSA" || header.typ !== GRANT_JWT_TYPE) return undefined;
-        if (typeof header.kid !== "string" || header.kid === "") return undefined;
+        if (!header || !claims) return { problem: "signature" };
+        if (header.alg !== "EdDSA" || header.typ !== GRANT_JWT_TYPE)
+            return { problem: "signature" };
+        if (typeof header.kid !== "string" || header.kid === "") return { problem: "signature" };
         const keys = objectOf(jwks)?.keys;
-        if (!Array.isArray(keys)) return undefined;
+        if (!Array.isArray(keys)) return { problem: "signature" };
         const jwk = keys.map(objectOf).find((key) => key?.kid === header.kid);
         if (!jwk || jwk.kty !== "OKP" || jwk.crv !== "Ed25519" || typeof jwk.x !== "string")
-            return undefined;
-        if (jwk.use !== undefined && jwk.use !== "sig") return undefined;
+            return { problem: "signature" };
+        if (jwk.use !== undefined && jwk.use !== "sig") return { problem: "signature" };
         const publicKey = createPublicKey({
             key: { kty: "OKP", crv: "Ed25519", x: jwk.x },
             format: "jwk",
@@ -814,24 +824,27 @@ export function grantCheck(
                 signature,
             )
         )
-            return undefined;
+            return { problem: "signature" };
         const audience = claims.aud;
-        if (claims.iss !== HAPPY_CLOUD_API_URL) return undefined;
+        if (claims.iss !== HAPPY_CLOUD_API_URL) return { problem: "claims" };
         if (
             audience !== HAPPY_CLOUD_API_URL &&
             !(Array.isArray(audience) && audience.includes(HAPPY_CLOUD_API_URL))
         )
-            return undefined;
-        if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) return undefined;
+            return { problem: "claims" };
+        if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp))
+            return { problem: "claims" };
         const expiresAt = claims.exp * 1000;
-        if (at >= expiresAt) return undefined;
-        if (objectOf(claims.cnf)?.kid !== requestId) return undefined;
+        if (at >= expiresAt) return { problem: "expired" };
+        if (objectOf(claims.cnf)?.kid !== requestId) return { problem: "claims" };
         const { serverName, serverUrl, accountLabel } = claims;
         if (typeof serverName !== "string" || !happyCloudServerNameValid(serverName))
-            return undefined;
-        if (serverUrl !== happyCloudServerUrl(serverName)) return undefined;
-        if (typeof accountLabel !== "string" || accountLabel.trim() === "") return undefined;
-        if (typeof claims.sub !== "string" || typeof claims.serverId !== "string") return undefined;
+            return { problem: "claims" };
+        if (serverUrl !== happyCloudServerUrl(serverName)) return { problem: "claims" };
+        if (typeof accountLabel !== "string" || accountLabel.trim() === "")
+            return { problem: "claims" };
+        if (typeof claims.sub !== "string" || typeof claims.serverId !== "string")
+            return { problem: "claims" };
         return {
             accountLabel: Array.from(accountLabel.trim()).slice(0, 200).join(""),
             serverName,
@@ -839,7 +852,7 @@ export function grantCheck(
             expiresAt,
         };
     } catch {
-        return undefined;
+        return { problem: "signature" };
     }
 }
 

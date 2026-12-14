@@ -45,6 +45,7 @@
         "clean": "rm -rf dist release"
     },
     "dependencies": {
+        "@noble/ciphers": "2.5.0",
         "@noble/hashes": "2.2.0",
         "@sinclair/typebox": "^0.34.49",
         "@slopus/happy-agent-client": "0.0.192",
