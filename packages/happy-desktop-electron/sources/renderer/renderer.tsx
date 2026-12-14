@@ -1835,6 +1835,9 @@ const rootElement = document.getElementById("root")!;
 rootElement.style.opacity = "0";
 void themeFontsLoad(1000).then(() => {
     rootElement.style.opacity = "";
+    // index.html's static mark held the window until now; the boot cover draws
+    // the same mark in the same place from here on.
+    document.getElementById("happy-boot-mark")?.remove();
 });
 const root = createRoot(rootElement);
 // The cloud web app has no session, on a first visit or after one ended (its

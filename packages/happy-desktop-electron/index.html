@@ -11,8 +11,38 @@
         <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png?v=6" />
         <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg?v=6" />
         <title>Happy Place Desktop</title>
+        <!-- The boot mark, painted with the document's first frame, long before
+             the bundle has loaded. It matches SplashScreen's mark exactly, so the
+             renderer's own boot cover takes over from it without a visible step;
+             the renderer removes it the moment #root is shown. -->
+        <style>
+            #happy-boot-mark {
+                position: fixed;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                -webkit-app-region: drag;
+            }
+
+            #happy-boot-mark img {
+                display: block;
+                width: 32px;
+                height: 32px;
+                opacity: 0.3;
+            }
+        </style>
     </head>
     <body>
+        <div id="happy-boot-mark" aria-hidden="true">
+            <picture>
+                <source
+                    media="(prefers-color-scheme: dark)"
+                    srcset="../happy-desktop-ui/src/assets/brand/logo-white.png"
+                />
+                <img alt="" src="../happy-desktop-ui/src/assets/brand/logo-black.png" />
+            </picture>
+        </div>
         <div id="root"></div>
         <script type="module" src="/sources/renderer/renderer.tsx"></script>
     </body>

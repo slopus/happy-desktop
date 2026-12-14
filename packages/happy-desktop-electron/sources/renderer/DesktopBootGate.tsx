@@ -106,12 +106,13 @@ function bootReady(
 }
 
 /**
- * Holds the window on its bare surface for the whole run-up to a mounted
+ * Holds the window on the muted Happy mark for the whole run-up to a mounted
  * workspace, then dissolves into it.
  *
- * It says nothing: no mark, no "Starting Happy Agent". The first launch is the
- * welcome, which needs no cover, and every later start is one the person has
- * seen before, so the cover only keeps half-built screens off the window.
+ * The mark is all it says: no "Starting Happy Agent". A bare surface looked like
+ * a window that had failed to render while a slow Happy Agent held the boot, so
+ * the mark continues the one index.html paints before the bundle loads, in the
+ * same place, and the window shows Happy from its first frame to the workspace.
  *
  * It sits above every desktop screen rather than inside the router, because the
  * boot crosses several of them — reading settings, connecting, first-run setup,
@@ -157,7 +158,7 @@ export function DesktopBootGate(props: {
     const ready = booted || bootReady(runtime, local, setup.onboarding);
     if (ready) booted = true;
     return (
-        <SplashCover quiet ready={ready} uncovered={uncovered}>
+        <SplashCover ready={ready} uncovered={uncovered}>
             {props.children}
         </SplashCover>
     );
