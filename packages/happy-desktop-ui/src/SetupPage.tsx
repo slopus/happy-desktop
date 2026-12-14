@@ -158,13 +158,6 @@ export interface SetupPageProps {
      * and fixed actions when the content grows.
      */
     readonly placement?: "line" | "centered" | "top" | "stack";
-    /**
-     * A `stack` page's extra findings, under its body in the same scrollport,
-     * which runs down to the action. They never move the title or the body:
-     * those centre as if this were empty, and the body scrolls with them when
-     * they outgrow the room below it.
-     */
-    readonly after?: ReactNode;
     readonly title: string;
     /** One short line under the title; may carry an inline link. Reserved when absent. */
     readonly copy?: ReactNode;
@@ -269,7 +262,6 @@ export function SetupPage(props: SetupPageProps) {
         "exit",
         "identity",
         "placement",
-        "after",
         "steps",
     ]);
     const centered = local.placement === "centered";
@@ -421,17 +413,6 @@ export function SetupPage(props: SetupPageProps) {
                                 >
                                     {local.children}
                                 </SetupPageSwap>
-                                {local.placement === "stack" && local.after ? (
-                                    /* Hung under the body, out of its flow: the
-                                       scrollport grows to hold it, the centring
-                                       never measures it. */
-                                    <div
-                                        className="happy-setup-page__after"
-                                        data-happy-desktop-ui="setup-page-after"
-                                    >
-                                        {local.after}
-                                    </div>
-                                ) : null}
                             </div>
                         </ScrollArea>
                     ) : (

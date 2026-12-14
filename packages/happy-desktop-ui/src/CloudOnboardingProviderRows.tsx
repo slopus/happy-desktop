@@ -28,6 +28,8 @@ export interface CloudOnboardingProviderRow {
     readonly onOpen?: () => void;
     /** What the row says while nothing is connected, in place of the provider's own offer. */
     readonly offer?: string;
+    /** What a look at this computer found for this provider, each imported on its own. */
+    readonly found?: readonly CloudOnboardingDiscoveredItem[];
 }
 
 const ROWS: Readonly<
@@ -195,6 +197,9 @@ export function CloudOnboardingProviderRows(props: {
                                       onConfirm={props.onConfirm}
                                   />
                               ))}
+                        {list
+                            ? null
+                            : row.found?.map((item) => <Found item={item} key={item.id} />)}
                     </div>
                 );
             })}
@@ -256,7 +261,7 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
             return (
                 <Button
                     aria-label={`Import ${label}`}
-                    loading={state.busy}
+                    disabled={state.busy}
                     onClick={state.onImport}
                     size="small"
                     variant="secondary"
@@ -267,63 +272,88 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
     }
 }
 
-/** What the reader presses to have this computer looked at. */
-export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI sign-ins on this computer";
+/** A finding under its provider: where it was kept, what it is, and its Import. */
+function Found(props: { readonly item: CloudOnboardingDiscoveredItem }) {
+    const { label, detail } = props.item;
+    return (
+        <div
+            className="happy-cloud-provider-account"
+            data-found=""
+            data-happy-desktop-ui="cloud-onboarding-provider-found"
+        >
+            <span aria-hidden className="happy-cloud-provider-account__branch" />
+            <span className="happy-cloud-provider-account__name">{label}</span>
+            <span className="happy-cloud-provider-account__detail" title={detail}>
+                {detail}
+            </span>
+            <DiscoveredEnd item={props.item} />
+        </div>
+    );
+}
 
 /**
- * Under the providers: the button that asks for a look at this computer, then
- * "Discovered on this computer", what the look found, each imported on its own.
- * Nothing is looked at before the press.
+ * The control above the step's action: asks for a look at this computer, then
+ * imports everything the look found. Nothing is looked at before the press.
  */
-export function CloudOnboardingDiscovered(props: {
-    readonly searching: boolean;
-    /** A look finished and offered nothing to import. */
-    readonly empty: boolean;
-    readonly items: readonly CloudOnboardingDiscoveredItem[];
-    onSearch(): void;
+export type CloudOnboardingDiscover =
+    | {
+          readonly kind: "ask";
+          /** The last look offered nothing to import. */
+          readonly none: boolean;
+          onSearch(): void;
+      }
+    | { readonly kind: "searching" }
+    | {
+          readonly kind: "found";
+          /** One finding is importing on its own: the rest wait for it. */
+          readonly busy: boolean;
+          onImportAll(): void;
+      }
+    | { readonly kind: "importing" };
+
+/** What the reader presses to have this computer looked at. */
+export const CLOUD_ONBOARDING_DISCOVER_LABEL = "Find AI plans on this computer to import";
+
+/** Phrasing content only: it sits in the page's line above the action, whose room it always holds. */
+export function CloudOnboardingDiscoverControl(props: {
+    readonly discover: CloudOnboardingDiscover | undefined;
 }) {
-    if (!props.searching && props.items.length === 0)
-        return (
-            <div
-                className="happy-cloud-discovered happy-cloud-discovered--ask"
-                data-happy-desktop-ui="cloud-onboarding-discover"
-            >
-                {props.empty ? (
-                    <p className="happy-cloud-discovered__none" role="status">
-                        Nothing to import on this computer.
-                    </p>
-                ) : null}
-                <Button icon="search" onClick={props.onSearch} size="small" variant="ghost">
-                    {props.empty ? "Look again" : CLOUD_ONBOARDING_DISCOVER_LABEL}
-                </Button>
-            </div>
-        );
+    const discover = props.discover;
     return (
-        <section
-            aria-label="Discovered on this computer"
-            className="happy-cloud-discovered"
-            data-happy-desktop-ui="cloud-onboarding-discovered"
-        >
-            <h2 className="happy-cloud-discovered__heading">
-                Discovered on this computer
-                {props.searching ? (
-                    <span className="happy-cloud-discovered__searching"> · Looking…</span>
-                ) : null}
-            </h2>
-            {props.items.map((item) => (
-                <div className="happy-cloud-discovered__row" key={item.id}>
-                    <span aria-hidden className="happy-cloud-provider-row__mark">
-                        <CloudOnboardingProviderMark provider={item.provider} size={24} />
-                    </span>
-                    <span className="happy-cloud-provider-row__text">
-                        <span className="happy-cloud-provider-row__name">{item.label}</span>
-                        <span className="happy-cloud-provider-row__line" title={item.detail}>
-                            {item.detail}
+        <span className="happy-cloud-discover" data-happy-desktop-ui="cloud-onboarding-discover">
+            {discover === undefined ? null : discover.kind === "ask" ? (
+                discover.none ? (
+                    <>
+                        <span className="happy-cloud-discover__none" role="status">
+                            Nothing to import on this computer.
                         </span>
-                    </span>
-                    <DiscoveredEnd item={item} />
-                </div>
-            ))}
-        </section>
+                        <Button onClick={discover.onSearch} size="small" variant="ghost">
+                            Look again
+                        </Button>
+                    </>
+                ) : (
+                    <Button icon="search" onClick={discover.onSearch} variant="secondary">
+                        {CLOUD_ONBOARDING_DISCOVER_LABEL}
+                    </Button>
+                )
+            ) : discover.kind === "searching" ? (
+                <Button icon="search" loading variant="secondary">
+                    Looking on this computer…
+                </Button>
+            ) : discover.kind === "found" ? (
+                <Button
+                    disabled={discover.busy}
+                    icon="download"
+                    onClick={discover.onImportAll}
+                    variant="secondary"
+                >
+                    Import all
+                </Button>
+            ) : (
+                <Button icon="download" loading variant="secondary">
+                    Importing…
+                </Button>
+            )}
+        </span>
     );
 }

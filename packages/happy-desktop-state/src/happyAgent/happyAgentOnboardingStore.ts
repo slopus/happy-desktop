@@ -477,9 +477,13 @@ export function happyAgentOnboardingStoreCreate(
                 let landed = "";
                 discoveryUnsubscribe = discovery.subscribe(() => {
                     const current = discovery.get();
+                    // Each one that lands, not only the run's end: the first unlocks Continue.
                     const key =
-                        current.mode === "import" && current.status === "done"
-                            ? current.items.map((item) => item.id + item.result.kind).join()
+                        current.mode === "import"
+                            ? current.items
+                                  .filter((item) => item.result.kind === "imported")
+                                  .map((item) => item.id)
+                                  .join()
                             : "";
                     if (key && key !== landed) refresh();
                     landed = key;

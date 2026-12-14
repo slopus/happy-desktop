@@ -21,10 +21,10 @@ export type HappyAgentInferenceDiscoveryResult =
     | { readonly kind: "works" }
     /** A subscription's sign-in, which a search does not check: checking would take it over. */
     | { readonly kind: "available" }
-    /** The reader already keeps this secret. */
-    | { readonly kind: "duplicate" }
-    /** Import: kept as one of the reader's or the team's connections. */
-    | { readonly kind: "imported" }
+    /** The reader already keeps this secret, as the credential the server names. */
+    | { readonly kind: "duplicate"; readonly credentialId?: string }
+    /** Import: kept as one of the reader's or the team's connections, as the credential the server names. */
+    | { readonly kind: "imported"; readonly credentialId?: string }
     | { readonly kind: "failed"; readonly message: string }
     | { readonly kind: "unsupported"; readonly reason: string };
 
@@ -121,8 +121,8 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly manual: boolean;
     /** A search or import that was asked for and the server has not answered yet. */
     readonly sending: "search" | "import" | null;
-    /** The one finding `itemImport` is importing, until its import settles. */
-    readonly importing: string | null;
+    /** The findings `itemImport` or `itemsImport` is importing, each until the server settles it. */
+    readonly importing: readonly string[];
     /** Why the run, or the last request about it, failed. */
     readonly error?: string;
 }
@@ -147,6 +147,8 @@ export interface HappyAgentInferenceDiscoveryStore {
     importStart(): void;
     /** Imports this one finding, for whom it is chosen, leaving the others listed. */
     itemImport(itemId: string): void;
+    /** Imports these findings in one run, those that can still be imported, one that failed before included. */
+    itemsImport(itemIds: readonly string[]): void;
     /** Shows the manual setup in place of what was found, or goes back to it. */
     manualUpdate(value: boolean): void;
 }
@@ -183,9 +185,12 @@ function resultRead(value: unknown): HappyAgentInferenceDiscoveryResult | undefi
         case "checking":
         case "works":
         case "available":
-        case "duplicate":
-        case "imported":
             return { kind: result.kind };
+        case "duplicate":
+        case "imported": {
+            const credentialId = textOf(result.credentialId);
+            return { kind: result.kind, ...(credentialId ? { credentialId } : {}) };
+        }
         case "failed":
             return {
                 kind: "failed",
@@ -362,6 +367,8 @@ function planName(plan: string): string {
 export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscoveryItem): {
     readonly title: string;
     readonly from: string;
+    /** A subscription's account and plan alone, such as "olga@acme.dev · Max"; empty for a key. */
+    readonly about: string;
 } {
     const subscription = item.kind === "oauth" || item.kind === "oauth_token";
     const name = subscription
@@ -376,6 +383,7 @@ export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscov
         : [];
     return {
         title: about.length > 0 ? `${name} (${about.join(", ")})` : name,
+        about: about.join(" · "),
         from: [
             item.origin ? ORIGIN_PHRASES[item.origin] : null,
             item.last4 === null ? null : `ends in ${item.last4}`,
@@ -406,7 +414,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         missing: [],
         manual: false,
         sending: null,
-        importing: null,
+        importing: [],
     });
     let snapshot = empty();
     const listeners = new Set<() => void>();
@@ -511,7 +519,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             read.mode !== "import" || read.status === "done" || read.status === "failed";
         snapshot = {
             ...rest,
-            ...(settled ? { importing: null } : {}),
+            importing: settled
+                ? []
+                : snapshot.importing.filter((id) => {
+                      const result = read.items.find((entry) => entry.id === id)?.result;
+                      return result === undefined || result.kind === "checking";
+                  }),
             status: read.status,
             mode: read.mode,
             items,
@@ -562,7 +575,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
             (error: unknown) => {
                 if (disposed || id !== computerId) return;
-                snapshot = { ...snapshot, sending: null, importing: null };
+                snapshot = { ...snapshot, sending: null, importing: [] };
                 // One already going is read instead.
                 if (unavailable(error)) set({ ...empty(), status: "unavailable" });
                 else if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
@@ -571,6 +584,12 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
         );
     };
+
+    /** A finding an import can take: one a search offered, or one whose last import failed. */
+    const takeable = (item: HappyAgentInferenceDiscoveryItem): boolean =>
+        happyAgentInferenceDiscoveryImportable(item) || item.result.kind === "failed";
+    const busy = (): boolean =>
+        snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
 
     const search = (): void => {
         searched = true;
@@ -637,17 +656,22 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         itemImport(itemId) {
             const item = snapshot.items.find((entry) => entry.id === itemId);
             const pick = snapshot.picks.get(itemId);
-            if (
-                !item ||
-                !pick ||
-                !happyAgentInferenceDiscoveryImportable(item) ||
-                snapshot.sending ||
-                snapshot.status === "waiting" ||
-                snapshot.status === "running"
-            )
-                return;
-            snapshot = { ...snapshot, importing: itemId };
+            if (!item || !pick || !takeable(item) || busy()) return;
+            snapshot = { ...snapshot, importing: [itemId] };
             post("import", importBody([[itemId, pick.scope]]));
+        },
+        itemsImport(itemIds) {
+            if (busy()) return;
+            const chosen = snapshot.items.flatMap((item) => {
+                const pick = snapshot.picks.get(item.id);
+                return pick && itemIds.includes(item.id) && takeable(item)
+                    ? [[item.id, pick.scope] as const]
+                    : [];
+            });
+            if (chosen.length === 0) return;
+            const sent = chosen.slice(0, 32);
+            snapshot = { ...snapshot, importing: sent.map(([id]) => id) };
+            post("import", importBody(sent));
         },
         manualUpdate(value) {
             if (value !== snapshot.manual) set({ manual: value });

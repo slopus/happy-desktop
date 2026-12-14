@@ -30,7 +30,7 @@ import {
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
-    appCloudDiscoveredItems,
+    appCloudDiscovered,
     appCloudProviderDialogProps,
     appCloudProviderRows,
 } from "./appCloudProviderConnect";
@@ -433,21 +433,8 @@ export function AppCloudOnboarding(props: {
                             : undefined,
                     },
                 );
-                const looking =
-                    discovery?.mode === "search" &&
-                    (discovery.sending === "search" ||
-                        discovery.status === "waiting" ||
-                        discovery.status === "running");
-                const discovered =
-                    discovery && discoveryStore && discovery.status !== "unavailable"
-                        ? {
-                              searching: looking === true,
-                              // A finished look that found nothing says so.
-                              empty: discovery.mode === "search" && discovery.status === "done",
-                              items: appCloudDiscoveredItems(discovery, discoveryStore),
-                              onSearch: () => discoveryStore.searchStart(),
-                          }
-                        : undefined;
+                // What a look at this computer found goes under its provider.
+                const discovered = appCloudDiscovered(rows, providers, discovery, discoveryStore);
                 const error =
                     gateError ??
                     providers?.saveError?.message ??
@@ -456,8 +443,7 @@ export function AppCloudOnboarding(props: {
                 return {
                     view: {
                         kind: "inference",
-                        rows,
-                        ...(discovered ? { discovered } : {}),
+                        ...discovered,
                         ...(dialog ? { dialog } : {}),
                         ...(error ? { error } : {}),
                     },

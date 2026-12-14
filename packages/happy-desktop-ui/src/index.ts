@@ -757,9 +757,10 @@ export {
     type CloudOnboardingView,
 } from "./CloudOnboardingScreen";
 export {
-    CloudOnboardingDiscovered,
+    CloudOnboardingDiscoverControl,
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
+    type CloudOnboardingDiscover,
     type CloudOnboardingDiscoveredItem,
     type CloudOnboardingDiscoveredState,
     cloudOnboardingProviderName,

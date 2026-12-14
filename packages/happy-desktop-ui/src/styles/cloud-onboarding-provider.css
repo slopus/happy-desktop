@@ -176,55 +176,26 @@
     max-width: 40%;
 }
 
-/* ---- Discovered on this computer: below the providers, same column and ink. */
+/* ---- Found on this computer: under its provider, with its own Import. ---- */
 
-.happy-cloud-discovered {
-    display: flex;
+.happy-cloud-provider-account[data-found] {
+    height: 36px;
+    padding-inline-end: 10px;
+}
+
+.happy-cloud-provider-account[data-found] .happy-cloud-provider-account__name {
     flex: none;
-    flex-direction: column;
-    align-self: center;
-    gap: 8px;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 480px;
-    color: var(--onboarding-foreground);
-    font-family: var(--happy-font-ui);
+    font-weight: 500;
 }
 
-.happy-cloud-discovered--ask {
-    align-items: center;
+.happy-cloud-provider-account[data-found] .happy-cloud-provider-account__detail {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
 }
 
-.happy-cloud-discovered__none {
-    margin: 0;
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-size: 13px;
-    line-height: 20px;
-}
-
-.happy-cloud-discovered__heading {
-    margin: 0;
-    padding-inline: 4px;
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 16px;
-}
-
-.happy-cloud-discovered__searching {
-    font-weight: 400;
-}
-
-.happy-cloud-discovered__row {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 12px;
-    box-sizing: border-box;
-    height: 52px;
-    padding: 0 10px 0 16px;
-    border-radius: 10px;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+.happy-cloud-provider-account[data-found] > :last-child {
+    margin-inline-start: auto;
 }
 
 .happy-cloud-discovered__status {
@@ -238,15 +209,67 @@
     line-height: 20px;
 }
 
+/* The control above the action: its room is held whatever it says. */
+.happy-cloud-discover {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 36px;
+    vertical-align: top;
+}
+
+.happy-cloud-discover__none {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+/*
+ * The AI step's body grows while it is read: an account connects, a look at
+ * this computer adds what it found. The centring therefore measures the rows
+ * at rest, not what is under them, so the title and the rows above a new line
+ * never move: the band above the words and the scrollport share what is left
+ * equally, and whatever the body gains extends it downward and scrolls.
+ */
+.happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows)
+    .happy-setup-page__body::before {
+    flex: 1 1 0;
+    content: "";
+}
+
+.happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows) .happy-setup-page__header {
+    margin-top: 0;
+}
+
+.happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows) .happy-setup-page__core {
+    --happy-cloud-provider-row: 52px;
+    --happy-cloud-provider-gap: 8px;
+    /* The rows and the gaps between them, inside the scrollport's 16px and 24px. */
+    flex: 1 1
+        calc(
+            var(--happy-cloud-provider-count, 5) *
+                (var(--happy-cloud-provider-row) + var(--happy-cloud-provider-gap)) -
+                var(--happy-cloud-provider-gap) + 40px
+        );
+    margin-bottom: 0;
+}
+
 /* Keep the last provider clear of the pinned action and its 24px fade. */
 @container (max-height: 799px) {
+    .happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows) .happy-setup-page__core {
+        --happy-cloud-provider-row: 48px;
+        --happy-cloud-provider-gap: 6px;
+    }
     .happy-cloud-provider-rows {
         gap: 6px;
     }
     .happy-cloud-provider-row {
         height: 48px;
     }
-    .happy-cloud-provider-group:has(.happy-cloud-provider-account) .happy-cloud-provider-row {
+    .happy-cloud-provider-group:has(.happy-cloud-provider-account:not([data-found]))
+        .happy-cloud-provider-row {
         height: 42px;
     }
     .happy-cloud-provider-account {
@@ -255,13 +278,18 @@
 }
 
 @container (max-height: 709px) {
+    .happy-cloud-onboarding[data-stack]:has(.happy-cloud-provider-rows) .happy-setup-page__core {
+        --happy-cloud-provider-row: 44px;
+        --happy-cloud-provider-gap: 4px;
+    }
     .happy-cloud-provider-rows {
         gap: 4px;
     }
     .happy-cloud-provider-row {
         height: 44px;
     }
-    .happy-cloud-provider-group:has(.happy-cloud-provider-account) .happy-cloud-provider-row {
+    .happy-cloud-provider-group:has(.happy-cloud-provider-account:not([data-found]))
+        .happy-cloud-provider-row {
         height: 36px;
     }
     .happy-cloud-provider-row__text {

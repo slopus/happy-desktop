@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { ConfirmPopover } from "./ConfirmPopover";
 import { ModalOverlay } from "./ModalOverlay";
 import useThisComputerPicture from "./assets/onboarding/use-this-computer.webp?inline";
@@ -27,9 +27,9 @@ import {
 } from "./ProfileSetupScreen";
 import { SegmentedProgress } from "./SegmentedProgress";
 import {
-    CloudOnboardingDiscovered,
+    CloudOnboardingDiscoverControl,
     CloudOnboardingProviderRows,
-    type CloudOnboardingDiscoveredItem,
+    type CloudOnboardingDiscover,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
 import {
@@ -96,13 +96,11 @@ export type CloudOnboardingView =
           /** One row per provider, plans first. */
           readonly rows: readonly CloudOnboardingProviderRow[];
           readonly error?: string;
-          /** What a look at this computer found, each with its own Import. */
-          readonly discovered?: {
-              readonly empty: boolean;
-              onSearch(): void;
-              readonly searching: boolean;
-              readonly items: readonly CloudOnboardingDiscoveredItem[];
-          };
+          /**
+           * Above the action: asks for a look at this computer, then imports
+           * all it found. What it found is in the rows, under its provider.
+           */
+          readonly discover?: CloudOnboardingDiscover;
           readonly dialog?: CloudOnboardingProviderDialogProps;
       }
     | ({
@@ -472,8 +470,6 @@ function page(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
-    /** Found under the body without moving it; see SetupPage's `after`. */
-    readonly after?: ReactNode;
 } {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
@@ -502,7 +498,6 @@ function page(
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
                 ),
-                after: view.discovered ? <CloudOnboardingDiscovered {...view.discovered} /> : null,
             };
         case "plugins":
             return {
@@ -947,37 +942,41 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     const untell = (id: string) =>
         setTold((before) => new Set([...before].filter((key) => !key.startsWith(`${id}\n`))));
     const view: CloudOnboardingView =
-        props.view.kind === "inference" && props.view.discovered
+        props.view.kind === "inference"
             ? {
                   ...props.view,
-                  discovered: {
-                      ...props.view.discovered,
-                      items: props.view.discovered.items.map((item) =>
-                          item.state.kind === "ready" || item.state.kind === "failed"
-                              ? {
-                                    ...item,
-                                    state: {
-                                        ...item.state,
-                                        onImport: () => {
-                                            untell(item.id);
-                                            if (
-                                                item.state.kind === "ready" ||
-                                                item.state.kind === "failed"
-                                            )
-                                                item.state.onImport();
-                                        },
-                                    },
-                                }
-                              : item,
-                      ),
-                  },
+                  rows: props.view.rows.map((row) =>
+                      row.found?.length
+                          ? {
+                                ...row,
+                                found: row.found.map((item) => {
+                                    const state = item.state;
+                                    return state.kind === "ready" || state.kind === "failed"
+                                        ? {
+                                              ...item,
+                                              state: {
+                                                  ...state,
+                                                  onImport: () => {
+                                                      untell(item.id);
+                                                      state.onImport();
+                                                  },
+                                              },
+                                          }
+                                        : item;
+                                }),
+                            }
+                          : row,
+                  ),
               }
             : props.view;
     const current = page(view, props.serverLabel, setRemoving, props.onExternalOpen);
     const ai = view.kind === "inference" ? view : undefined;
-    const failure = ai?.discovered?.items.find(
-        (item) => item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`),
-    );
+    const failure = ai?.rows
+        .flatMap((row) => row.found ?? [])
+        .find(
+            (item) =>
+                item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`),
+        );
     const dialog = ai?.dialog;
     const account = removing
         ? ai?.rows.flatMap((row) => row.accounts).find((item) => item.id === removing)
@@ -1029,7 +1028,15 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                         : "happy-cloud-onboarding"
                 }
                 {...(current.art === undefined ? {} : { art: current.art })}
-                {...(current.after === undefined ? {} : { after: current.after })}
+                // The control's room is held on the AI step whether or not it says anything.
+                {...(ai
+                    ? {
+                          actionLead: <CloudOnboardingDiscoverControl discover={ai.discover} />,
+                          style: {
+                              "--happy-cloud-provider-count": ai.rows.length,
+                          } as CSSProperties,
+                      }
+                    : {})}
                 copy={current.copy}
                 data-testid="cloud-onboarding-screen"
                 help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}

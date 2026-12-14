@@ -13,6 +13,7 @@ import type {
     HappyAgentProvidersSnapshot,
 } from "happy-desktop-state";
 import type {
+    CloudOnboardingDiscover,
     CloudOnboardingDiscoveredItem,
     CloudOnboardingProvider,
     CloudOnboardingProviderAccount,
@@ -153,13 +154,20 @@ function discoveredMark(item: HappyAgentInferenceDiscoveryItem): CloudOnboarding
     }
 }
 
+/** A credential the rows list as an account, as `appCloudProviderRows` decides it. */
+function credentialListed(credential: { readonly enabled: boolean; readonly state: string }) {
+    return credential.enabled && credential.state !== "disabled" && credential.state !== "invalid";
+}
+
 /**
  * What a look at this computer found, each with its own Import. Findings the
- * server cannot take are left out; one already imported or held says so.
+ * server cannot take are left out, and so is one imported or already held
+ * once the rows list its credential as an account: the account says it then.
  */
-export function appCloudDiscoveredItems(
+function discoveredItems(
     snapshot: HappyAgentInferenceDiscoverySnapshot,
     store: HappyAgentInferenceDiscoveryStore,
+    listed: ReadonlySet<string>,
 ): readonly CloudOnboardingDiscoveredItem[] {
     const busy =
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
@@ -171,10 +179,10 @@ export function appCloudDiscoveredItems(
             id: item.id,
             provider: discoveredMark(item),
             label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
-            detail: item.origin ? name.title : name.from,
+            detail: item.origin ? name.about || name.title : name.from,
         };
         if (
-            snapshot.importing === item.id ||
+            snapshot.importing.includes(item.id) ||
             (snapshot.mode === "import" && result.kind === "checking")
         )
             return [{ ...base, state: { kind: "importing" } }];
@@ -182,9 +190,10 @@ export function appCloudDiscoveredItems(
             case "checking":
                 return [{ ...base, state: { kind: "checking" } }];
             case "imported":
-                return [{ ...base, state: { kind: "imported" } }];
             case "duplicate":
-                return [{ ...base, state: { kind: "duplicate" } }];
+                return result.credentialId !== undefined && listed.has(result.credentialId)
+                    ? []
+                    : [{ ...base, state: { kind: result.kind } }];
             case "failed":
                 return [
                     {
@@ -211,6 +220,67 @@ export function appCloudDiscoveredItems(
                 ];
         }
     });
+}
+
+/**
+ * The AI step's rows with what a look at this computer found under each
+ * provider, and the control above the action: it asks for the look, then
+ * imports all that is listed. A finding whose provider has no row is not
+ * listed, and so is never imported by that control.
+ */
+export function appCloudDiscovered(
+    rows: readonly CloudOnboardingProviderRow[],
+    providers: HappyAgentCloudProvidersSnapshot | undefined,
+    snapshot: HappyAgentInferenceDiscoverySnapshot | undefined,
+    store: HappyAgentInferenceDiscoveryStore | undefined,
+): {
+    readonly rows: readonly CloudOnboardingProviderRow[];
+    readonly discover?: CloudOnboardingDiscover;
+} {
+    if (!snapshot || !store || snapshot.status === "unavailable") return { rows };
+    const listed = new Set(
+        (providers?.connections ?? []).flatMap((connection) =>
+            (connection.credentials ?? []).filter(credentialListed).map(({ id }) => id),
+        ),
+    );
+    const items = discoveredItems(snapshot, store, listed);
+    const filled = rows.map((row) => {
+        const found = items.filter((item) => item.provider === row.id);
+        return found.length > 0 ? { ...row, found } : row;
+    });
+    const shown = filled.flatMap((row) => row.found ?? []);
+    const open = shown.filter(
+        (item) => item.state.kind === "ready" || item.state.kind === "failed",
+    );
+    const searching =
+        snapshot.mode === "search"
+            ? snapshot.sending === "search" ||
+              snapshot.status === "waiting" ||
+              snapshot.status === "running"
+            : snapshot.sending === "search";
+    const importing = shown.some((item) => item.state.kind === "importing");
+    return {
+        rows: filled,
+        discover: searching
+            ? { kind: "searching" }
+            : open.length > 0
+              ? {
+                    kind: "found",
+                    busy: importing,
+                    onImportAll: () => store.itemsImport(open.map(({ id }) => id)),
+                }
+              : importing
+                ? { kind: "importing" }
+                : {
+                      kind: "ask",
+                      // A finished look that listed nothing says so.
+                      none:
+                          snapshot.mode === "search" &&
+                          snapshot.status === "done" &&
+                          shown.length === 0,
+                      onSearch: () => store.searchStart(),
+                  },
+    };
 }
 
 /**
@@ -250,13 +320,7 @@ export function appCloudProviderRows(
                 continue;
             }
             for (const credential of connection.credentials) {
-                if (
-                    !vendors.includes(credential.vendor) ||
-                    !credential.enabled ||
-                    credential.state === "disabled" ||
-                    credential.state === "invalid"
-                )
-                    continue;
+                if (!vendors.includes(credential.vendor) || !credentialListed(credential)) continue;
                 accounts.push({
                     id: `${connection.id}/${credential.id}`,
                     label: credential.label || label,
