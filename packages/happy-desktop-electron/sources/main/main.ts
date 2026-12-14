@@ -32,6 +32,7 @@ import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import { happyCloudCreate } from "./happyCloud";
+import { happyCloudDeviceCreate } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
 import { happyCloudVaultCreate } from "./happyCloudVault";
@@ -503,9 +504,12 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
  * stay in memory like every team server's; the servers the person added are
  * remembered in a file.
  */
+const cloudDevice = happyCloudDeviceCreate(app.getVersion(), (input, init) =>
+    net.fetch(input instanceof URL ? input.href : input, init),
+);
 const happyCloud = happyCloudCreate({
     listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
-    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    fetch: cloudDevice.fetch,
     sessions: () => serverSessions,
     vault: happyCloudVaultCreate({
         path: join(app.getPath("userData"), "happy-cloud-sessions.bin"),
@@ -2417,9 +2421,9 @@ void app
             // keys, the phone's grant and the server's tokens stay here; a
             // window that closes, crashes or loads another page cancels it.
             const deviceSignIn = happyCloudDeviceSignInCreate({
-                fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+                fetch: cloudDevice.fetch,
                 hold: (name, token) => cloud.serverTokenHold(name, token),
-                appVersion: app.getVersion(),
+                appVersion: cloudDevice.appVersion,
             });
             const deviceSignInWatched = new Set<number>();
             const deviceSignInOwner = (event: Electron.IpcMainInvokeEvent): number => {

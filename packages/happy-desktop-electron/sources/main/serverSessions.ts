@@ -86,6 +86,8 @@ export interface ServerSessionsDeps {
          * is forgotten at launch without being sent anywhere.
          */
         readonly refreshUrl: string;
+        /** The native device header is for Happy Cloud refreshes alone. */
+        readonly refreshFetch?: typeof globalThis.fetch;
     };
     now?(): number;
 }
@@ -215,12 +217,17 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
      * A refresh answered 5xx or 429 is a fault on the way, not a refusal: it
      * fails like an unreachable server, so the token is kept and asked again.
      */
-    const refreshFetch: typeof globalThis.fetch = async (input, init) => {
-        const response = await deps.fetch(input, init);
-        if (response.status >= 500 || response.status === 429)
-            throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
-        return response;
-    };
+    const refreshFetch =
+        (connectionId: string): typeof globalThis.fetch =>
+        async (input, init) => {
+            const send = direct?.servers().has(connectionId)
+                ? (direct.refreshFetch ?? deps.fetch)
+                : deps.fetch;
+            const response = await send(input, init);
+            if (response.status >= 500 || response.status === 429)
+                throw new TypeError(`The sign-in server answered ${String(response.status)}.`);
+            return response;
+        };
     /** Kept sign-ins being refreshed, by connection, until they are held or dropped. */
     const restoring = new Map<string, { timer?: ReturnType<typeof setTimeout> }>();
     /** Whether the kept sign-ins were read: until then nothing may overwrite them. */
@@ -316,7 +323,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
             resource: stored.resource,
             serverUrl: stored.serverUrl,
         };
-        void refreshOAuthCredential(credential, { fetch: refreshFetch }).then(
+        void refreshOAuthCredential(credential, { fetch: refreshFetch(stored.connectionId) }).then(
             (fresh) => {
                 if (closed || !restoring.has(stored.connectionId)) return;
                 restoring.delete(stored.connectionId);
@@ -504,7 +511,7 @@ export function serverSessionsCreate(deps: ServerSessionsDeps): ServerSessions {
                 if (!directIs(connectionId)) rosterReconcile(servers);
                 if (sessions.get(connectionId) !== session) return undefined;
                 const credential = await refreshOAuthCredential(session.credential, {
-                    fetch: refreshFetch,
+                    fetch: refreshFetch(connectionId),
                 });
                 if (sessions.get(connectionId) !== session) return undefined;
                 // A refreshed token for another server ends the sign-in like a refusal.

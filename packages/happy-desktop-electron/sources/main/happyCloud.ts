@@ -346,6 +346,7 @@ export function happyCloudCreate(input: {
             servers,
             ...(input.vault ? { vault: input.vault } : {}),
             refreshUrl: new URL("token", HAPPY_CLOUD_API_URL).href,
+            refreshFetch: input.fetch,
             account: {
                 connectionId: HAPPY_CLOUD_ACCOUNT_ID,
                 serverUrl: HAPPY_CLOUD_API_URL,
