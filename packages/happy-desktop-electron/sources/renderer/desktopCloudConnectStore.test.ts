@@ -599,3 +599,60 @@ it("shows a kept server whose own sign-in ended as itself, to sign in again, sig
     expect(w.cloud.accountSignOut).not.toHaveBeenCalled();
     expect(w.token.waiting).toEqual([]);
 });
+
+it("never opens a cancelled phone login over a new QR approval while waiting for the shell", async () => {
+    const listeners = new Set<() => void>();
+    const sessions = new Map<string, { connectionId: string; state: "signedIn" }>();
+    const ask = vi.fn(NO_SERVERS.ask);
+    const store = desktopCloudConnectStoreCreate({
+        cloud: {
+            ...cloudCreate(vi.fn()),
+            deviceSignIn: {
+                begin: vi
+                    .fn()
+                    .mockResolvedValueOnce({
+                        attemptId: "first",
+                        version: 1,
+                        state: { kind: "signedIn", connectionId: "cloud-alpha" },
+                    })
+                    .mockResolvedValueOnce({
+                        attemptId: "second",
+                        version: 1,
+                        state: {
+                            kind: "answered",
+                            accountLabel: "second account",
+                            serverName: "beta",
+                            expiresAt: Date.now() + 60_000,
+                        },
+                    }),
+                wait: () => new Promise(() => undefined),
+                cancel: vi.fn(async () => undefined),
+                confirm: vi.fn(async () => undefined),
+            },
+        },
+        bridge: {},
+        sessions: {
+            get: () => ({ loaded: true, sessions }),
+            subscribe(listener) {
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+            },
+        },
+        servers: { ...NO_SERVERS, ask },
+    });
+    await welcomeOpen(store);
+    store.deviceSignInOpen();
+    await vi.waitFor(() => expect(listeners.size).toBe(1));
+    store.connectCancel();
+    const waiting = listeners.size;
+    await welcomeOpen(store);
+    store.deviceSignInOpen();
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("deviceConfirm"));
+    sessions.set("cloud-alpha", { connectionId: "cloud-alpha", state: "signedIn" });
+    for (const listener of listeners) listener();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(ask).not.toHaveBeenCalled();
+    expect(store.get()).toMatchObject({ kind: "deviceConfirm", serverName: "beta" });
+    expect(waiting).toBe(0);
+    store.connectCancel();
+});

@@ -6,7 +6,8 @@ const opened = vi.hoisted(
         [] as {
             happyAgentId: string;
             client: import("happy-desktop-state").HappyAgentClient;
-            deps: { changed(): void; unavailable?(error: unknown): void };
+            deps: { changed(): void; unavailable?(error: unknown): void; sessionChanged?(): void };
+            read: ReturnType<typeof vi.fn>;
             failure: string | undefined;
             session: unknown;
             disposed: boolean;
@@ -24,13 +25,20 @@ vi.mock("./happyAgentConnection", () => ({
             happyAgentId: input.happyAgentId,
             client: input.client,
             deps: input.deps,
+            read: vi.fn(),
             failure: undefined,
             session: undefined,
             disposed: false,
         };
         opened.push(record);
         return {
-            setup: undefined,
+            setup: {
+                onboarding: {
+                    onboardingRead: record.read,
+                    onboardingShow: vi.fn(),
+                    get: () => ({ state: { desktopHandoff: { sessionBinding: "a".repeat(43) } } }),
+                },
+            },
             sync: {
                 follow: ({ signal }: { signal: AbortSignal }) => ({
                     async *[Symbol.asyncIterator]() {
@@ -122,7 +130,7 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals());
 
-function directory() {
+function directory(extra: Partial<HappyAgentDirectoryDeps> = {}) {
     const runtime: DesktopRuntimeStore = {
         get: () => ({
             phase: "ready",
@@ -148,6 +156,7 @@ function directory() {
         quiet<HappyDesktopBridge>({ happyCloud: undefined }),
         runtime,
         {
+            ...extra,
             cloudHostFor: () => quiet(),
             conversationOpen: () => undefined,
             groupOpen: () => undefined,
@@ -317,4 +326,45 @@ it("connects afresh once the server lets its member in", async () => {
     expect(connections()).toHaveLength(2);
     expect(connections()[1]?.disposed).toBe(false);
     unsubscribe();
+});
+
+it("checks signed-in broadcasts and forgets only the replaced sign-in, even at the same server", () => {
+    const connectionDataErase = vi.fn();
+    const listeners = new Set<() => void>();
+    const { connection, unsubscribe } = directory({
+        cloud: true,
+        connectionDataErase,
+        serverSessions: {
+            get: () => ({
+                loaded: true,
+                sessions: new Map(
+                    ["cloud-happy3", "cloud-elsewhere"].map((connectionId) => [
+                        connectionId,
+                        { connectionId, state: "signedIn" },
+                    ]),
+                ),
+            }),
+            subscribe(listener) {
+                listeners.add(listener);
+                return () => listeners.delete(listener);
+            },
+            [Symbol.dispose]() {},
+        },
+    });
+    const first = connection();
+    const other = opened.find((record) => record.happyAgentId === "connection:cloud-elsewhere")!;
+    for (const listener of listeners) listener();
+    expect(first.read).toHaveBeenCalledOnce();
+    expect(other.read).toHaveBeenCalledOnce();
+    expect(connectionDataErase).not.toHaveBeenCalled();
+    first.deps.sessionChanged?.();
+    const replacement = connection();
+    expect(replacement).not.toBe(first);
+    expect(first.disposed).toBe(true);
+    expect(other.disposed).toBe(false);
+    first.deps.sessionChanged?.();
+    expect(replacement.disposed).toBe(false);
+    expect(connectionDataErase).toHaveBeenCalledExactlyOnceWith(SERVER);
+    unsubscribe();
+    expect(listeners.size).toBe(0);
 });

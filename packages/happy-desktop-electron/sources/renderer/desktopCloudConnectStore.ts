@@ -342,6 +342,7 @@ export function desktopCloudConnectStoreCreate(input: {
         : undefined;
     let deviceOffered = false;
     let device = false;
+    let deviceWait: AbortController | undefined;
     let deviceAccount: { readonly accountLabel: string; readonly serverName: string } | undefined;
     // A publish held back while the flow passes through a screen nobody should see.
     let quiet = false;
@@ -749,6 +750,8 @@ export function desktopCloudConnectStoreCreate(input: {
         signInView = undefined;
         if (device) {
             device = false;
+            deviceWait?.abort();
+            deviceWait = undefined;
             deviceStore?.signInCancel();
         }
         logoPresses = [];
@@ -1034,7 +1037,7 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /** Whether the server's sign-in shows here, waiting up to `DEVICE_SESSION_MS` for it. */
-    const sessionReady = (connectionId: string): Promise<void> => {
+    const sessionReady = (connectionId: string, signal: AbortSignal): Promise<void> => {
         const sessions = input.sessions;
         if (!sessions) return Promise.resolve();
         return new Promise<void>((resolve) => {
@@ -1045,8 +1048,10 @@ export function desktopCloudConnectStoreCreate(input: {
             };
             const timer = setTimeout(() => done(), DEVICE_SESSION_MS);
             const unsubscribe = sessions.subscribe(() => void check());
+            signal.addEventListener("abort", done, { once: true });
             function done(): void {
                 clearTimeout(timer);
+                signal.removeEventListener("abort", done);
                 unsubscribe();
                 resolve();
             }
@@ -1065,9 +1070,12 @@ export function desktopCloudConnectStoreCreate(input: {
         const signedInSurface = surface;
         if (server === undefined) return;
         report({ kind: "signInCompleted", surface: signedInSurface });
-        void sessionReady(connectionId).then(() => {
+        const active = new AbortController();
+        deviceWait = active;
+        void sessionReady(connectionId, active.signal).then(() => {
             // Cancelled or closed meanwhile: the server stays in this app, unopened.
-            if (!device || flow.screen.kind !== "signedOut") return;
+            if (active.signal.aborted || !device || flow.screen.kind !== "signedOut") return;
+            deviceWait = undefined;
             const inPlace = fromStart;
             quiet = true;
             send({ type: "dismissed" });

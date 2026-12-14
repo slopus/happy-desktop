@@ -1122,7 +1122,7 @@ export function happyAgentDirectoryStoreCreate(
      * one without a sign-in wants one, and one signed in again elsewhere, in
      * another window or by a refresh, has its connection's state back.
      */
-    const sessionsReconcile = (): void => {
+    const sessionsReconcile = (notified = false): void => {
         const sessions = deps.serverSessions?.get();
         if (!sessions?.loaded) return;
         if (deps.cloud) {
@@ -1147,6 +1147,13 @@ export function happyAgentDirectoryStoreCreate(
                         : { message: session.message },
                 );
                 continue;
+            }
+            // A replacement and a routine token refresh both say signedIn.
+            // The server distinguishes them by a binding stable on refresh.
+            if (notified && remote.entry.happyCloud) {
+                const onboarding = remote.entry.setup?.onboarding;
+                if (onboarding?.get().state?.desktopHandoff?.sessionBinding)
+                    onboarding.onboardingRead();
             }
             if (remote.entry.signIn?.phase !== "required") continue;
             const { signIn: _signIn, ...entry } = remote.entry;
@@ -1381,7 +1388,7 @@ export function happyAgentDirectoryStoreCreate(
                         deps.waitlist?.admitted(remoteId);
                 })
                 .catch(() => undefined);
-        happyAgent.connection = happyAgentConnectionOpen({
+        const connection: HappyAgentConnectionHandle = happyAgentConnectionOpen({
             cloudHost: deps.cloudHostFor(happyAgent.entry.id),
             guidedMobileSetup: happyAgent.entry.id === LOCAL_HAPPY_AGENT_ID,
             // The local daemon is the one this app installed and runs solo;
@@ -1450,6 +1457,15 @@ export function happyAgentDirectoryStoreCreate(
                     : {}),
                 sessionFinished: (sessionId, stillCurrent) =>
                     deps.sessionFinished?.(happyAgent.entry.id, sessionId, stillCurrent),
+                sessionChanged: () => {
+                    if (!happyAgent.entry.happyCloud || happyAgent.connection !== connection)
+                        return;
+                    connectionClose(happyAgent);
+                    happyAgent.picturePending = undefined;
+                    deps.connectionDataErase?.(happyAgent.entry.id);
+                    happyAgent.reopen?.();
+                    publish();
+                },
                 messagingMessageArrived: (channelId) =>
                     deps.messagingMessageArrived?.(happyAgent.entry.id, channelId),
                 compatibility: (mismatch) => {
@@ -1667,6 +1683,7 @@ export function happyAgentDirectoryStoreCreate(
                 },
             },
         });
+        happyAgent.connection = connection;
         // Setup stores open nothing until they are watched, so they are
         // offered at once rather than after the daemon first answers: first-run
         // mobile pairing must not wait on anything the workspace needs.
@@ -1913,7 +1930,7 @@ export function happyAgentDirectoryStoreCreate(
             listeners.add(listener);
             if (listeners.size === 1) {
                 runtimeUnsubscribe = runtime.subscribe(localReconcile);
-                sessionsUnsubscribe = deps.serverSessions?.subscribe(sessionsReconcile);
+                sessionsUnsubscribe = deps.serverSessions?.subscribe(() => sessionsReconcile(true));
                 browserOpenUnsubscribe = bridge.browserOpenSubscribe((url) => {
                     if (deps.appLinkTake?.(url)) return;
                     // A share link, or a web link to a Happy Cloud server

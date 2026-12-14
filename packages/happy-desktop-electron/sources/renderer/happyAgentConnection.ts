@@ -283,6 +283,8 @@ export interface HappyAgentSessionDeps {
     readonly messagingMessageArrived?: (channelId: string) => void;
     /** Announces that this connection's session is ready or has been replaced. */
     readonly changed: () => void;
+    /** Another sign-in is now answering at the same Happy Cloud address. */
+    readonly sessionChanged?: () => void;
     readonly unavailable?: (error: unknown) => void;
     readonly compatibility?: (mismatch: HappyAgentProtocolMismatch | undefined) => void;
 }
@@ -599,6 +601,7 @@ export function happyAgentConnectionOpen(input: {
         ...(cloudRequest
             ? {
                   cloudRequest,
+                  onSessionChanged: input.deps.sessionChanged,
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   ...(input.phonePairingHost ? { phonePairing: input.phonePairingHost } : {}),
                   plugins: () => client.plugins(),

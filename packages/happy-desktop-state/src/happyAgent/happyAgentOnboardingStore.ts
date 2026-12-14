@@ -32,7 +32,10 @@ import {
     type HappyAgentOnboardingGate,
     type HappyAgentOnboardingLanding,
 } from "./happyAgentOnboardingGates.js";
-import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
 import { HAPPY_AGENT_PROVIDER_SIGN_IN_EVENT } from "./happyAgentProviderSignIn.js";
 import { HAPPY_AGENT_PLUGIN_GITHUB, type HappyAgentPluginJob } from "./happyAgentPluginJobs.js";
 import {
@@ -273,6 +276,28 @@ const PAIRED_POLL_LIMIT = 15;
 const COMPLETE_OWED_RETRY_MIN_MS = 2_000;
 const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
 
+/** Release the read queue even if a disconnected transport ignores cancellation. */
+async function bounded<T>(
+    parent: AbortSignal,
+    request: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+    parent.throwIfAborted();
+    const timeout = new AbortController();
+    const timer = setTimeout(() => timeout.abort(), 10_000);
+    const signal = AbortSignal.any([parent, timeout.signal]);
+    let rejectAbort!: () => void;
+    const cancelled = new Promise<never>((_, reject) => {
+        rejectAbort = () => reject(signal.reason);
+        signal.addEventListener("abort", rejectAbort, { once: true });
+    });
+    try {
+        return await Promise.race([request(signal), cancelled]);
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", rejectAbort);
+    }
+}
+
 /** Remote onboarding follows the daemon's state without scanning providers or requiring a project. */
 export function happyAgentOnboardingStoreCreate(
     client: HappyAgentClient,
@@ -304,6 +329,8 @@ export function happyAgentOnboardingStoreCreate(
         readonly initialState?: HappyAgentOnboardingState;
         /** The server answered a different onboarding: what the window keeps for the next start. */
         readonly onStateChange?: (state: HappyAgentOnboardingState) => void;
+        /** Another sign-in took this connection's place, even if both are for the same person. */
+        readonly onSessionChanged?: () => void;
         /**
          * Whether the reader created this server, here or on an earlier run
          * of this window: shown in the setup progress bar.
@@ -326,16 +353,22 @@ export function happyAgentOnboardingStoreCreate(
         }) => void;
     } = {},
 ): HappyAgentOnboardingStore {
+    // A window can restart after another window changed the sign-in. A kept
+    // binding identifies the old connection, but cannot authorize its steps.
+    let sessionBinding = options.initialState?.desktopHandoff?.sessionBinding;
     let snapshot: HappyAgentOnboardingSnapshot = {
         available: false,
         pending: false,
         invites: { email: "", sent: [] },
-        ...(options.initialState ? { state: options.initialState } : {}),
+        ...(options.initialState && !sessionBinding ? { state: options.initialState } : {}),
     };
     const listeners = new Set<() => void>();
     let controller: AbortController | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
+    let replaced = false;
+    let signInRequired = false;
+    let authorization = new AbortController();
 
     let setupActive = options.setupActive === true;
     let completion: AbortController | undefined;
@@ -374,6 +407,42 @@ export function happyAgentOnboardingStoreCreate(
     let landing: AbortController | undefined;
     let handoffRetry: ReturnType<typeof setTimeout> | "ready" | undefined;
     let handoffDelay = COMPLETE_OWED_RETRY_MIN_MS;
+
+    function sessionChanged() {
+        if (disposed || replaced) return;
+        replaced = true;
+        stop();
+        walk = initialFlow;
+        snapshot = { available: false, pending: false, invites: { email: "", sent: [] } };
+        options.onSessionChanged?.();
+    }
+    function signInWait() {
+        signInRequired = true;
+        revision++;
+        reading?.abort();
+        authorization.abort();
+        authorization = new AbortController();
+        landing?.abort();
+        landing = undefined;
+        send({ type: "landed" });
+        clearTimeout(gatePoll);
+        if (handoffRetry) {
+            clearTimeout(handoffRetry);
+            handoffRetry = "ready";
+        }
+    }
+    function refused(error: unknown): boolean {
+        if (!(error instanceof HappyAgentApiError || error instanceof HappyCloudRequestRefusal))
+            return false;
+        if (error.status === 409 && error.code === "onboarding_session_changed") {
+            sessionChanged();
+            return true;
+        }
+        if (error.status !== 401 && (error.status !== 403 || error.code === "profile_required"))
+            return false;
+        signInWait();
+        return true;
+    }
 
     function read(state: HappyAgentOnboardingState, cached = false) {
         const gates = happyAgentOnboardingGatesRead(state);
@@ -517,7 +586,7 @@ export function happyAgentOnboardingStoreCreate(
         const flow = snapshot.flow;
         clearTimeout(gatePoll);
         if (walk.handoff !== "phone" || walk.top === "other") pairedPolls = 0;
-        if (!controller || walk.top === "other") return;
+        if (!controller || signInRequired || walk.top === "other") return;
         // A phone can finish pairing without a hint reaching this connection.
         // Check briefly while selected, then rely on SSE and reconnect again.
         if (walk.handoff === "phone" && !walk.answer?.cached && pairedPolls < PAIRED_POLL_LIMIT) {
@@ -547,24 +616,50 @@ export function happyAgentOnboardingStoreCreate(
         if (!signal || signal.aborted) return;
         reads = reads.then(() => (signal.aborted ? undefined : work(signal)));
     }
-    let queued = false;
+    let queued: number | undefined;
+    let reading: AbortController | undefined;
+    let revision = 0;
+    function inputReceived(state: HappyAgentOnboardingState) {
+        const current = ++revision;
+        reading?.abort();
+        enqueue(() => {
+            if (revision !== current) return;
+            // A bootstrap started before a completion can arrive after its
+            // confirmation. A fresh read distinguishes that from a promotion.
+            if (
+                walk.handoff === "complete" &&
+                !walk.answer?.cached &&
+                state.desktopHandoff?.state !== "complete"
+            ) {
+                refresh();
+                return;
+            }
+            receive(state);
+        });
+    }
     function refresh() {
-        if (queued || !controller) return;
-        queued = true;
+        if (queued === revision || !controller) return;
+        const current = revision;
+        queued = current;
         enqueue(async (signal) => {
-            queued = false;
+            if (current !== revision) return;
+            queued = undefined;
+            const active = new AbortController();
+            reading = active;
             try {
-                const state: HappyAgentOnboardingState = await client.getOnboarding({ signal });
+                const state = await bounded(AbortSignal.any([signal, active.signal]), (signal) =>
+                    client.getOnboarding({ signal }),
+                );
                 // A hint that arrived during this read has already queued a
                 // fresher answer. Do not complete from the superseded one.
-                if (
-                    !signal.aborted &&
-                    (!queued || !walk.handoff || state.desktopHandoff?.state === "complete")
-                )
+                if (!signal.aborted && !active.signal.aborted && queued !== revision)
                     receive(state);
             } catch (error) {
-                if (signal.aborted) return;
+                if (signal.aborted || active.signal.aborted) return;
+                const denied = refused(error);
+                if (replaced) return;
                 publish({ ...snapshot, available: false, error: onboardingErrorOf(error) });
+                if (denied || signInRequired) return;
                 // publish already rescheduled the handoff fallback. A failed
                 // read must not extend it past selection, its limit or setup.
                 if (
@@ -579,18 +674,21 @@ export function happyAgentOnboardingStoreCreate(
                     return;
                 clearTimeout(gatePoll);
                 gatePoll = setTimeout(refresh, GATE_POLL_INTERVAL_MS);
+            } finally {
+                if (reading === active) reading = undefined;
             }
         });
     }
     function receive(state: HappyAgentOnboardingState) {
-        // A bootstrap in flight alongside our read can arrive after it. The
-        // handoff's durable end cannot be undone by an older target answer.
+        const binding = state.desktopHandoff?.sessionBinding;
+        if (sessionBinding !== undefined && binding !== sessionBinding) return sessionChanged();
         if (
-            walk.handoff === "complete" &&
-            !walk.answer?.cached &&
-            (state.desktopHandoff?.state === "desktop" || state.desktopHandoff?.state === "paired")
+            binding !== undefined &&
+            (typeof binding !== "string" || !/^[A-Za-z0-9_-]{43}$/u.test(binding))
         )
             return;
+        sessionBinding = binding;
+        signInRequired = false;
         const changed = !deepEqual(snapshot.state, state);
         if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
@@ -671,32 +769,48 @@ export function happyAgentOnboardingStoreCreate(
     /** A single answer even if the transport ignores cancellation. */
     async function complete(ticket: number) {
         const unfinished = walk.answer?.finished !== true;
-        const timeout = AbortSignal.timeout(10_000);
-        const signal = controller ? AbortSignal.any([controller.signal, timeout]) : timeout;
+        const active = controller;
+        const authorized = authorization.signal;
         let agent: string | undefined;
         let completed = false;
         try {
-            const answer = await Promise.race([
-                client.completeOnboarding({ signal }),
-                new Promise<never>((_, reject) =>
-                    signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
-                ),
-            ]);
-            if (answer.completed && !signal.aborted) {
+            const answer =
+                active &&
+                !signInRequired &&
+                (await bounded(AbortSignal.any([active.signal, authorized]), (signal) =>
+                    sessionBinding
+                        ? cloud()(
+                              "POST",
+                              "v0/onboarding/complete",
+                              { sessionBinding },
+                              undefined,
+                              signal,
+                          )
+                        : client.completeOnboarding({ signal }),
+                ));
+            if (
+                typeof answer === "object" &&
+                answer &&
+                "completed" in answer &&
+                answer.completed === true &&
+                active &&
+                !active.signal.aborted &&
+                !authorized.aborted
+            ) {
                 completed = true;
                 const { landing, first } = happyAgentOnboardingCompletion(answer);
                 agent = landing?.agentId;
                 options.onCompleted?.({ landing, first: first ?? unfinished });
             }
-        } catch {
-            /* Refusal, timeout and cancellation all answer home. */
+        } catch (error) {
+            if (!active?.signal.aborted && !authorized.aborted) refused(error);
         }
-        if (disposed) return;
+        if (disposed || replaced || active?.signal.aborted) return;
         send({ type: "completed", ticket, agent });
         if (walk.handoff === "submitted" && !completed && ticket === walk.tickets) {
             // The write may have succeeded despite a lost response. Always
             // reconcile it before another attempt, even on an identical read.
-            if (!controller) handoffRetry = "ready";
+            if (!controller || signInRequired) handoffRetry = "ready";
             else {
                 handoffRetry = setTimeout(() => {
                     handoffRetry = "ready";
@@ -706,7 +820,7 @@ export function happyAgentOnboardingStoreCreate(
             }
         }
         publish(snapshot);
-        refresh();
+        if (!signInRequired) refresh();
         void land();
     }
     async function land() {
@@ -733,6 +847,7 @@ export function happyAgentOnboardingStoreCreate(
     function gateContinue(gateId: string) {
         if (
             gatePending ||
+            signInRequired ||
             walk.answer?.cached ||
             walk.screen.kind !== "walking" ||
             walk.pinned !== gateId ||
@@ -741,9 +856,12 @@ export function happyAgentOnboardingStoreCreate(
             return;
         gatePending = gateId;
         gateError = undefined;
+        const authorized = authorization.signal;
+        const current = revision;
         publish(snapshot);
         enqueue(async (signal) => {
             try {
+                if (authorized.aborted || current !== revision) return;
                 const gate = snapshot.flow?.current;
                 if (!gate || gate.id !== gateId) return;
                 if (gate.blocking || (gate.status !== "done" && gate.status !== "skipped")) {
@@ -751,21 +869,26 @@ export function happyAgentOnboardingStoreCreate(
                         !gate.blocking &&
                         gate.requirement === "optional" &&
                         gate.kind !== "unknown";
-                    const state = skip
-                        ? ((await cloud()(
-                              "POST",
-                              `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
-                              {},
-                          )) as HappyAgentOnboardingState)
-                        : await client.getOnboarding({ signal });
-                    if (signal.aborted) return;
+                    const state = await bounded(AbortSignal.any([signal, authorized]), (signal) =>
+                        skip
+                            ? (cloud()(
+                                  "POST",
+                                  `v0/onboarding/gates/${encodeURIComponent(gateId)}/skip`,
+                                  sessionBinding ? { sessionBinding } : {},
+                                  undefined,
+                                  signal,
+                              ) as Promise<HappyAgentOnboardingState>)
+                            : client.getOnboarding({ signal }),
+                    );
+                    if (signal.aborted || authorized.aborted || current !== revision) return;
                     receive(state);
+                    if (signal.aborted) return;
                     if (skip) refresh();
                     if (snapshot.flow?.current?.blocking) return;
                 }
                 send({ type: "leave", gate: gateId });
             } catch (error) {
-                if (!signal.aborted)
+                if (!signal.aborted && !authorized.aborted && !refused(error))
                     gateError = { gate: gateId, message: happyAgentUserError(error).message };
             } finally {
                 if (!signal.aborted) {
@@ -911,7 +1034,7 @@ export function happyAgentOnboardingStoreCreate(
             });
     }
     const start = (): void => {
-        if (controller || disposed || !listeners.size) return;
+        if (controller || disposed || replaced || !listeners.size) return;
         const active = new AbortController();
         controller = active;
         const failed = (error: unknown) => {
@@ -937,7 +1060,7 @@ export function happyAgentOnboardingStoreCreate(
                     "compute.nodes.updated",
                 ],
                 onOnboarding: (input) => {
-                    if (input) enqueue(() => receive(input.onboarding));
+                    if (input) inputReceived(input.onboarding);
                     else publish({ ...snapshot, available: false, error: undefined });
                 },
             })) {
@@ -946,11 +1069,11 @@ export function happyAgentOnboardingStoreCreate(
                     failed(input.error);
                 } else if (input.kind === "bootstrap") {
                     dropped = false;
-                    enqueue(() => receive(input.bootstrap.onboarding));
+                    inputReceived(input.bootstrap.onboarding);
                 } else if (input.kind === "reconcile" || input.update.kind === "event") refresh();
                 else if (input.update.kind === "connected") {
                     publish({ ...snapshot, available: true });
-                    if (snapshot.error || (dropped && walk.handoff)) refresh();
+                    if (signInRequired || snapshot.error || (dropped && walk.handoff)) refresh();
                     dropped = false;
                 } else if (input.update.kind === "state_lost") {
                     dropped = true;
@@ -960,6 +1083,8 @@ export function happyAgentOnboardingStoreCreate(
                     input.update.kind === "draining"
                 ) {
                     dropped = true;
+                    if (input.update.kind === "disconnected" && input.update.signInRequired)
+                        signInWait();
                     publish({ ...snapshot, available: false });
                 }
             }
@@ -974,13 +1099,17 @@ export function happyAgentOnboardingStoreCreate(
     const stop = (): void => {
         controller?.abort();
         controller = undefined;
+        if (walk.screen.kind === "finishing") {
+            walk = { ...walk, screen: { kind: "away" }, covered: false, pinned: undefined };
+        }
+        if (walk.handoff === "submitted") handoffRetry ??= "ready";
         completion?.abort();
         completion = undefined;
         if (completionRetry) clearTimeout(completionRetry);
         completionRetry = undefined;
         completeOwedStop();
         reads = Promise.resolve();
-        queued = false;
+        queued = undefined;
         gatePending = undefined;
         discoveryUnsubscribe?.();
         discoveryUnsubscribe = undefined;
