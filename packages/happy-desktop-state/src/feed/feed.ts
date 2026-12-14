@@ -9,6 +9,7 @@ import type {
     HappyAgentActivityId,
     HappyAgentActivityReferencesStore,
 } from "../activities/activityTypes.js";
+import { happyAgentActivityIdRead } from "../activities/activityRead.js";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
@@ -270,8 +271,11 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             }
             if (entry.subject.type === "artifact")
                 artifactIds.push(entry.subject.id as HappyAgentArtifactId);
-            if (entry.subject.type === "activity")
-                activityIds.push(entry.subject.id as HappyAgentActivityId);
+            const activityId =
+                entry.subject.type === "activity"
+                    ? happyAgentActivityIdRead(entry.subject.id)
+                    : undefined;
+            if (activityId) activityIds.push(activityId);
             if (entry.todo !== undefined) todos.push(entry.todo);
         }
         references.request({ userIds, agentIds, todos });
@@ -299,9 +303,10 @@ export function happyAgentFeedCreate(deps: HappyAgentFeedDeps): HappyAgentFeed {
             return false;
         if (entry.todo !== undefined && !held.todos.has(feedTodoKey(entry.todo))) return false;
         if (entry.subject.type === "activity") {
+            // An id that is not an activity's is never read, so it holds nothing back.
+            const activityId = happyAgentActivityIdRead(entry.subject.id);
             const activities = deps.activityReferences?.();
-            if (activities && !activities.get().has(entry.subject.id as HappyAgentActivityId))
-                return false;
+            if (activityId && activities && !activities.get().has(activityId)) return false;
         }
         return true;
     };

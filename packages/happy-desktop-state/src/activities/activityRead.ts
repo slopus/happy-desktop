@@ -113,15 +113,24 @@ function renderRead(value: unknown): ConversationGenUiDocument | undefined {
     return document as ConversationGenUiDocument;
 }
 
+const ACTIVITY_ID = /^[a-z][a-z0-9]+$/;
+
+/** An activity id, or undefined when the value is not one. */
+export function happyAgentActivityIdRead(value: unknown): HappyAgentActivityId | undefined {
+    return isString(value) && value.length === 24 && ACTIVITY_ID.test(value)
+        ? (value as HappyAgentActivityId)
+        : undefined;
+}
+
 /** An activity without its card, or undefined when the value is not one. */
 export function happyAgentLiveActivityHeadRead(
     value: unknown,
 ): HappyAgentLiveActivityHead | undefined {
     const activity = recordOf(value);
+    const id = happyAgentActivityIdRead(activity?.id);
     if (
         !activity ||
-        !isString(activity.id) ||
-        activity.id === "" ||
+        !id ||
         !isString(activity.agentId) ||
         !isString(activity.rootAgentId) ||
         !isString(activity.title) ||
@@ -142,7 +151,7 @@ export function happyAgentLiveActivityHeadRead(
     if ((state === "completed") !== (outcome !== null)) return undefined;
     const completedAt = isNumber(activity.completedAt) ? activity.completedAt : null;
     return {
-        id: activity.id as HappyAgentActivityId,
+        id,
         agentId: activity.agentId,
         rootAgentId: activity.rootAgentId,
         title: activity.title,
@@ -181,10 +190,10 @@ export function happyAgentActivityEventRead(
     payload: unknown,
 ): HappyAgentActivityEvent | undefined {
     const body = recordOf(payload);
-    if (type === "activity.removed")
-        return isString(body?.activityId) && body.activityId !== ""
-            ? { kind: "removed", activityId: body.activityId as HappyAgentActivityId }
-            : undefined;
+    if (type === "activity.removed") {
+        const activityId = happyAgentActivityIdRead(body?.activityId);
+        return activityId ? { kind: "removed", activityId } : undefined;
+    }
     const activity = happyAgentLiveActivityHeadRead(body?.activity);
     return activity ? { kind: "changed", activity } : undefined;
 }
