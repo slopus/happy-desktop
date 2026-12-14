@@ -364,17 +364,13 @@
     opacity: 0.48;
 }
 
-/* A model's lightning, one for Fast and two drawn close for Ultrafast, in
- * the quiet ink of what the row says beside its name. */
+/* The lightning of a model the account can run Ultrafast, in the quiet ink
+ * of what the row says beside its name. */
 .happy-composer-model-control__speed {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
     color: var(--text-secondary);
-}
-
-.happy-composer-model-control__speed > .happy-icon + .happy-icon {
-    margin-left: -5px;
 }
 
 /* A label and the check that follows it travel together; the check never shrinks. */

@@ -29,10 +29,10 @@ export type ComposerModelChoice = {
     /** The effort the model starts on when picked without one. */
     effort?: string;
     /**
-     * The fastest speed the account offers it beyond its default, marked beside
-     * its name in the model list only: quick picks and the pill name it bare.
+     * The account offers it at Ultrafast, marked beside its name in the model
+     * list only: quick picks and the pill name it bare.
      */
-    speed?: "fast" | "ultrafast";
+    ultrafast?: boolean;
     disabled?: boolean;
 };
 export type ComposerModelUsageWindow = {
@@ -466,17 +466,11 @@ function Check() {
 }
 
 /** One of the menu's two rows: its name, its current choice, and a chevron to its list. */
-/** One lightning for a model that can run Fast, two for one that can run Ultrafast. */
-function Speed(props: { speed: "fast" | "ultrafast" }) {
+/** The lightning beside a model the account can run Ultrafast. */
+function Ultrafast() {
     return (
-        <span
-            aria-label={props.speed === "fast" ? "Fast" : "Ultrafast"}
-            className="happy-composer-model-control__speed"
-            data-speed={props.speed}
-            role="img"
-        >
+        <span aria-label="Ultrafast" className="happy-composer-model-control__speed" role="img">
             <Icon name="zap" size={12} />
-            {props.speed === "ultrafast" ? <Icon name="zap" size={12} /> : null}
         </span>
     );
 }
@@ -1522,7 +1516,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             type="button"
         >
             <span className="happy-composer-model-control__name">{row.model.label}</span>
-            {row.model.speed === undefined ? null : <Speed speed={row.model.speed} />}
+            {row.model.ultrafast ? <Ultrafast /> : null}
             {row.selected ? <Check /> : null}
         </button>
     );

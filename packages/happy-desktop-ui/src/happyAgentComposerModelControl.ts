@@ -91,9 +91,7 @@ function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
             ...(effort.level === "xhigh" ? { shortLabel: "Extra" } : {}),
         })),
         effort: option.rememberedEffort ?? option.defaultEffort,
-        ...(option.fasterServiceTiers === undefined
-            ? {}
-            : { speed: option.fasterServiceTiers === 1 ? "fast" : "ultrafast" }),
+        ...(option.ultrafast ? { ultrafast: true } : {}),
         disabled: option.disabled,
     };
 }

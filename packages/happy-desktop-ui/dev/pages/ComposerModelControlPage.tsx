@@ -41,14 +41,13 @@ const CODEX_MODELS: readonly ComposerModelChoice[] = [
         label: "GPT-6.3 Astra",
         efforts: efforts("low", "medium", "high", "xhigh", "max", "persistent"),
         effort: "high",
-        speed: "ultrafast",
+        ultrafast: true,
     },
     {
         id: "gpt-6-sol",
         label: "GPT-6 Sol",
         efforts: efforts("minimal", "low", "medium", "high", "xhigh"),
         effort: "high",
-        speed: "fast",
     },
     {
         id: "gpt-6-luna",
@@ -668,7 +667,7 @@ export function ComposerModelControlPage() {
             <Specimen
                 number="03"
                 label="Model list"
-                detail="Model opens the catalog beside the menu, bottom edges level. Astra is chosen: its check follows its name. One lightning marks a model the account can run Fast, two one it can run Ultrafast, as Sol and Astra here. Each header reads its service and account, such as Codex (Current CLI), with a chevron centred on the text."
+                detail="Model opens the catalog beside the menu, bottom edges level. Astra is chosen: its check follows its name. A lightning marks a model the account can run Ultrafast, as Astra here. Each header reads its service and account, such as Codex (Current CLI), with a chevron centred on the text."
                 stage="surface"
             >
                 <Open />
