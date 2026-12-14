@@ -1740,6 +1740,7 @@ export { CloudWebSignInScreen, type CloudWebSignInScreenProps } from "./CloudWeb
 export {
     CloudWebServerPage,
     type CloudWebServer,
+    type CloudWebPerson,
     type CloudWebServerPageDevice,
     type CloudWebServerPageProps,
 } from "./CloudWebServerPage";

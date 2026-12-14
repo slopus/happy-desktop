@@ -15,7 +15,9 @@ const COMPUTER = { width: 1100, height: 760 } as const;
 const noop = () => undefined;
 const pictureUrl = new URL("../assets/cloud-web-server-picture.webp", import.meta.url).href;
 /** A server with a picture, and one without, which wears its name's letter. */
-const PICTURED: CloudWebServer = { name: "Core Labs", imageUrl: pictureUrl };
+const photoUrl = new URL("../assets/profile-photo.webp", import.meta.url).href;
+const PICTURED: CloudWebServer = { name: "Core Labs", imageUrl: pictureUrl, handle: "corelabs" };
+const INVITER = { name: "Kirill Korshakov", imageUrl: photoUrl };
 const LETTERED: CloudWebServer = { name: "Northwind" };
 
 const SPECIMENS: readonly {
@@ -23,7 +25,7 @@ const SPECIMENS: readonly {
     readonly label: string;
     readonly device: CloudWebServerPageDevice;
     readonly appearance: "light" | "dark";
-    readonly page: "link" | "signIn";
+    readonly page: "link" | "signIn" | "joinSignedOut" | "joinSignedIn";
 }[] = [
     {
         slug: "phone-link-light",
@@ -67,6 +69,27 @@ const SPECIMENS: readonly {
         appearance: "dark",
         page: "signIn",
     },
+    {
+        slug: "phone-join-light",
+        label: "Invitation on an iPhone, light",
+        device: "ios",
+        appearance: "light",
+        page: "joinSignedOut",
+    },
+    {
+        slug: "computer-join-signed-out-light",
+        label: "Invitation on a computer, signed out, light",
+        device: "computer",
+        appearance: "light",
+        page: "joinSignedOut",
+    },
+    {
+        slug: "computer-join-signed-in-dark",
+        label: "Invitation on a computer, signed in, dark",
+        device: "computer",
+        appearance: "dark",
+        page: "joinSignedIn",
+    },
 ];
 
 export function CloudWebServerPagePage() {
@@ -86,7 +109,27 @@ export function CloudWebServerPagePage() {
                     window={specimen.device === "computer" ? COMPUTER : PHONE}
                 >
                     <ThemeScope mode={specimen.appearance}>
-                        {specimen.page === "link" ? (
+                        {specimen.page === "joinSignedOut" || specimen.page === "joinSignedIn" ? (
+                            <CloudWebServerPage
+                                appearance={specimen.appearance}
+                                copy={
+                                    specimen.device !== "computer"
+                                        ? "Open it in the Happy app to join."
+                                        : specimen.page === "joinSignedIn"
+                                          ? "You’re signed in. Join to start working with your team."
+                                          : "Sign in with your Happy account to join."
+                                }
+                                detail="Expires January 13, 2027."
+                                device={specimen.device}
+                                inviter={INVITER}
+                                openHref="happy://cloud/join#example"
+                                server={PICTURED}
+                                title="Join Core Labs"
+                                {...(specimen.page === "joinSignedIn"
+                                    ? { onJoin: noop }
+                                    : { onSignIn: noop, signInFirst: true })}
+                            />
+                        ) : specimen.page === "link" ? (
                             <CloudWebServerPage
                                 appearance={specimen.appearance}
                                 copy={

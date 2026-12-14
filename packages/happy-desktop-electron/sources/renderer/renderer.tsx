@@ -9,6 +9,8 @@ import {
     cloudWebPaymentsReturn,
     cloudWebSessionEndSubscribe,
     cloudWebHealthRead,
+    cloudWebFetch,
+    cloudWebSessionRead,
     cloudWebSignIn,
     type CloudWebHealth,
     cloudWebSignOut,
@@ -200,6 +202,12 @@ import {
     type CloudWebOpenInAppStore,
 } from "./cloudWebOpenInApp";
 import { happyShareLinkClicksRoute } from "./happyShareLinkClicks";
+import {
+    cloudWebInviteOpen,
+    cloudWebJoinRead,
+    cloudWebJoinStoreCreate,
+    type CloudWebJoinStore,
+} from "./cloudWebJoin";
 import { startupValuesStoreCreate, type StartupValuesStore } from "./startupValuesStore";
 import { browserDevBridgeCreate } from "./browserDevBridge";
 import { cloudWebBridgeCreate } from "./cloudWebBridge";
@@ -1794,8 +1802,11 @@ function cloudWebServerShown(health: CloudWebHealth | undefined): CloudWebServer
     return {
         name: health.name,
         ...(health.imageUrl === undefined ? {} : { imageUrl: health.imageUrl }),
+        ...(cloudWebSession ? { handle: cloudWebSession.serverName } : {}),
     };
 }
+/** An invitation this page was opened at, `/join#<token>`: its page is all there is. */
+const cloudWebJoinOpened = cloudWeb ? cloudWebJoinRead() : undefined;
 /** A phone opened a link: the page that hands it to the app is all there is. */
 const cloudWebLinkPageOnly = cloudWebLinkOpened !== undefined && cloudWebDeviceIs !== "computer";
 if (cloudWebLinkOpened && !cloudWebLinkPageOnly) cloudWebLinkTake(cloudWebLinkOpened);
@@ -2162,7 +2173,19 @@ const mediaPreviewBridge =
     new URLSearchParams(location.search).get(mediaPreviewView.key) === mediaPreviewView.value
         ? window.happyMediaPreview
         : undefined;
-if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
+if (cloudWebJoinOpened) {
+    root.render(
+        <DesktopAppearance appearance={appearanceStoreCreate()}>
+            <CloudWebJoinPage
+                store={cloudWebJoinStoreCreate({
+                    opened: cloudWebJoinOpened,
+                    fetch: cloudWebFetch,
+                    sessionRead: cloudWebSessionRead,
+                })}
+            />
+        </DesktopAppearance>,
+    );
+} else if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
     root.render(
         <DesktopAppearance appearance={appearanceStoreCreate()}>
             <CloudWebLinkPage target={cloudWebLinkOpened} />
@@ -3043,7 +3066,11 @@ if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
                               cloudServerShow(happyCloudConnectionId(name)),
                       }
                     : {}),
-                ...(cloudInvite ? { cloudInvite: cloudInvite.inviteOpen } : {}),
+                ...(cloudInvite
+                    ? { cloudInvite: cloudInvite.inviteOpen }
+                    : cloudWeb
+                      ? { cloudInvite: (invite) => cloudWebInviteOpen(invite, cloudWebFetch) }
+                      : {}),
                 other: happyLinkInbox.linkReceive,
             });
         // An invite link met inside the window's own browser never becomes a
@@ -3061,6 +3088,7 @@ if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
         appDisposers.push(
             happyShareLinkClicksRoute(document, externalLinkReceive, {
                 invites: cloudInvite !== undefined,
+                inviteLinks: cloudWeb,
                 cloudWebHeld: (webOrigin) =>
                     happyAgents.get().happyAgents.some((entry) => entry.webOrigin === webOrigin),
             }),
@@ -3333,6 +3361,90 @@ function CloudWebLinkPage(props: { readonly target: HappyCloudWebLinkTarget }) {
             {...(openHref === undefined ? {} : { openHref })}
             {...(server === undefined ? {} : { server })}
             title={`Someone shared ${happyCloudWebLinkNoun(props.target)} with you`}
+        />
+    );
+}
+
+/** What a refused invitation is called, by Happy Cloud's reason. */
+const CLOUD_WEB_JOIN_CLOSED = {
+    invalid: "This invitation isn’t valid",
+    expired: "This invitation has expired",
+    revoked: "This invitation was revoked",
+    exhausted: "This invitation has been used up",
+    accepted: "This invitation was already accepted",
+} as const;
+
+/**
+ * An invitation to this server, `/join#<token>`: the server's picture, name
+ * and handle, who invited the visitor, and the way in: Join signed in, Sign in
+ * to join signed out, Open in Happy everywhere, the store's badge on a phone.
+ * Never the role it joins as.
+ */
+function CloudWebJoinPage(props: { readonly store: CloudWebJoinStore }) {
+    const view = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const health = cloudWebServerShown(
+        useSyncExternalStore(cloudWebHealth.subscribe, cloudWebHealth.get, cloudWebHealth.get),
+    );
+    const preview = view.kind === "invite" ? view.preview : undefined;
+    const name = preview?.server.displayName ?? health?.name;
+    const imageUrl = preview?.server.imageUrl ?? health?.imageUrl;
+    const handle = preview?.server.handle ?? health?.handle;
+    const server =
+        name === undefined
+            ? undefined
+            : {
+                  name,
+                  ...(imageUrl === undefined ? {} : { imageUrl }),
+                  ...(handle === undefined ? {} : { handle }),
+              };
+    const common = {
+        appearance: "system",
+        device: cloudWebDeviceIs,
+        ...(server === undefined ? {} : { server }),
+    } as const;
+    if (view.kind === "closed")
+        return (
+            <CloudWebServerPage
+                {...common}
+                copy="Ask whoever sent it for a new one."
+                title={CLOUD_WEB_JOIN_CLOSED[view.code]}
+            />
+        );
+    const title = name === undefined ? "You’re invited" : `Join ${name}`;
+    if (view.kind !== "invite")
+        return (
+            <CloudWebServerPage
+                {...common}
+                copy={view.kind === "joined" ? "Opening it now…" : "\u00a0"}
+                title={title}
+            />
+        );
+    const computer = cloudWebDeviceIs === "computer";
+    const expires =
+        preview?.expiresAt === undefined
+            ? undefined
+            : new Intl.DateTimeFormat(undefined, { dateStyle: "long" }).format(
+                  new Date(preview.expiresAt),
+              );
+    return (
+        <CloudWebServerPage
+            {...common}
+            {...(expires === undefined ? {} : { detail: `Expires ${expires}.` })}
+            copy={
+                !computer
+                    ? "Open it in the Happy app to join."
+                    : view.signedIn
+                      ? "You’re signed in. Join to start working with your team."
+                      : "Sign in with your Happy account to join."
+            }
+            joining={view.joining}
+            title={title}
+            {...(preview?.inviter === undefined ? {} : { inviter: preview.inviter })}
+            {...(props.store.appHref === undefined ? {} : { openHref: props.store.appHref })}
+            {...(view.note === undefined ? {} : { note: view.note })}
+            {...(view.signedIn
+                ? { onJoin: props.store.join }
+                : { onSignIn: props.store.signIn, signInFirst: true })}
         />
     );
 }

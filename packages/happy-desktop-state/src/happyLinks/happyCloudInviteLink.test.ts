@@ -25,6 +25,8 @@ it("reads every address an invitation is at", () => {
         "HTTPS://JOIN.Happy.Engineering/",
         "happy://cloud/join",
         "https://happybases.com/join",
+        "https://acme.happybases.com/join",
+        "HTTPS://Acme.HappyBases.com/join",
     ]) {
         expect(happyCloudInviteLinkParse(`${address}#${TOKEN}`)).toEqual({
             kind: "invite",
@@ -67,7 +69,9 @@ it("leaves every other path, host and scheme to whatever else reads links", () =
         `https://:pass@happybases.com/join#${TOKEN}`,
         // No letter outside ASCII folds onto the host: a long s is not an s.
         `https://happyba\u017fes.com/join#${TOKEN}`,
-        `https://acme.happybases.com/join#${TOKEN}`,
+        `https://acme.happybases.com/Join#${TOKEN}`,
+        `https://acme.happybases.com:443/join#${TOKEN}`,
+        `https://acme.happybases.com.example.com/join#${TOKEN}`,
         `https://join.happybases.com/#${TOKEN}`,
         `https://join.happy.engineering/join#${TOKEN}`,
         `https://join.happy.engineering//#${TOKEN}`,

@@ -147,6 +147,9 @@ export async function cloudWebSessionRead(): Promise<boolean> {
 
 const originalFetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis);
 
+/** The page's own fetch, before the session's handling wraps it: for calls that need no sign-in. */
+export const cloudWebFetch: typeof globalThis.fetch = originalFetch;
+
 /**
  * What this server's health tells anyone, without a sign-in: the instance an
  * instance link, `happy://<instanceId>/…`, names, and the server's display

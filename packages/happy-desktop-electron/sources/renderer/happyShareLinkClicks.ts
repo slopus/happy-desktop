@@ -22,6 +22,8 @@ export function happyShareLinkClicksRoute(
     receive: (url: string) => void,
     options: {
         readonly invites?: boolean;
+        /** Takes invite links alone, for a shell that opens them on their server's page. */
+        readonly inviteLinks?: boolean;
         readonly cloudWebHeld?: (webOrigin: string) => boolean;
     } = {},
 ): () => void {
@@ -35,6 +37,7 @@ export function happyShareLinkClicksRoute(
         const taken =
             happyShareLinkParse(href) !== undefined ||
             (web !== undefined && options.cloudWebHeld?.(web.webOrigin) === true) ||
+            (options.inviteLinks === true && happyCloudInviteLinkParse(href) !== undefined) ||
             (options.invites === true &&
                 (happyCloudInviteLinkParse(href) !== undefined ||
                     happyCloudServerLinkParse(href) !== undefined));

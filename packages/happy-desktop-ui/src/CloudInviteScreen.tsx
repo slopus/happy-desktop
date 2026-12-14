@@ -122,7 +122,7 @@ function CloudInviteFacts(props: {
  * C-358 CloudInviteScreen — an invitation to a Happy Cloud server, opened
  * from its link, full window on the onboarding sky like the screen that adds
  * a server. It shows what the invitation is to before anything is asked of
- * the person: the server, the role, who invited them and until when. One
+ * the person: the server, who invited them and until when. One
  * press joins, or signs in and then joins; nothing is accepted without it.
  *
  * Every state is one `SetupPage` on the scene line, so the title holds one
@@ -160,7 +160,7 @@ export function CloudInviteScreen(props: CloudInviteScreenProps) {
             {...(rest.action ? { action: rest.action } : {})}
             {...(rest.secondary ? { secondary: rest.secondary } : {})}
             art={<CloudInviteServerArt server={invite.server} />}
-            copy={`@${invite.server.name} · You’ll join as ${invite.roleName}.`}
+            copy={`@${invite.server.name}`}
             title={`Join ${invite.server.displayName ?? invite.server.name}`}
             transitionKey="invitation"
         >

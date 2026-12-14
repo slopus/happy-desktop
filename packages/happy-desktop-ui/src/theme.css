@@ -1164,6 +1164,9 @@
     --onboarding-panel-edge: rgb(255 255 255 / 0.9);
     --onboarding-muted: rgb(20 17 46 / 0.62);
     --onboarding-panel-shadow: rgb(40 30 120 / 0.45);
+    /* A server's handle under its name: its address, as a tinted chip. */
+    --onboarding-handle: #5b21b6;
+    --onboarding-handle-back: rgb(124 58 237 / 0.14);
     /* The store badges' own frame, as happy.engineering draws it. */
     --onboarding-badge-back: #000000;
     --onboarding-badge-edge: #a2a2a1;
@@ -1191,6 +1194,8 @@
         --onboarding-panel-edge: rgb(255 255 255 / 0.12);
         --onboarding-muted: rgb(255 255 255 / 0.64);
         --onboarding-panel-shadow: rgb(0 0 0 / 0.8);
+        --onboarding-handle: #ddd6fe;
+        --onboarding-handle-back: rgb(167 139 250 / 0.2);
     }
 }
 
@@ -1218,6 +1223,8 @@
     --onboarding-panel-edge: rgb(255 255 255 / 0.12);
     --onboarding-muted: rgb(255 255 255 / 0.64);
     --onboarding-panel-shadow: rgb(0 0 0 / 0.8);
+    --onboarding-handle: #ddd6fe;
+    --onboarding-handle-back: rgb(167 139 250 / 0.2);
 }
 
 /* ThemeScope intentionally has no layout box. */

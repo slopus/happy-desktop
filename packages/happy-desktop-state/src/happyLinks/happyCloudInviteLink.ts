@@ -2,7 +2,8 @@
  * Happy Cloud invite links. An invitation is one secret token, carried only in
  * the fragment of one of these addresses:
  *
- *     https://join.happy.engineering/#<token>    the link people are sent
+ *     https://<name>.happybases.com/join#<token> the link people are sent: the server's own page
+ *     https://join.happy.engineering/#<token>    the link people used to be sent
  *     https://happybases.com/join#<token>        the link people used to be sent
  *     happy://cloud/join#<token>                 what the web join page opens
  *
@@ -38,6 +39,9 @@ const ADDRESSES = [
     { origin: "https://happybases.com", paths: ["/join"] },
 ] as const;
 
+/** A server's own web app, `https://<name>.happybases.com`, whose invitations live at `/join`. */
+const SERVER_ORIGIN = /^https:\/\/([a-z0-9](?:[a-z0-9-]{1,30}[a-z0-9]))\.happybases\.com/u;
+
 /** The longest link read at all: the app's cap on any Happy address. */
 const LENGTH_MAX = 4096;
 
@@ -67,6 +71,13 @@ function asciiLower(text: string): string {
  * both. Nothing is answered for an address that is not an invite's.
  */
 function inviteRest(url: string): string | undefined {
+    const server = SERVER_ORIGIN.exec(asciiLower(url.slice(0, 64)));
+    if (server !== null) {
+        const after = url.slice(server[0].length);
+        if (!after.startsWith("/join")) return undefined;
+        const rest = after.slice("/join".length);
+        return rest === "" || rest.startsWith("#") || rest.startsWith("?") ? rest : undefined;
+    }
     for (const { origin, paths } of ADDRESSES) {
         if (asciiLower(url.slice(0, origin.length)) !== origin) continue;
         for (const path of paths) {
