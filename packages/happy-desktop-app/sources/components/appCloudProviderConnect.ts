@@ -173,6 +173,11 @@ export function appCloudDiscoveredItems(
             label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
             detail: item.origin ? name.title : name.from,
         };
+        if (
+            snapshot.importing === item.id ||
+            (snapshot.mode === "import" && result.kind === "checking")
+        )
+            return [{ ...base, state: { kind: "importing" } }];
         switch (result.kind) {
             case "checking":
                 return [{ ...base, state: { kind: "checking" } }];

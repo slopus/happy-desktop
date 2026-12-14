@@ -2,6 +2,7 @@ import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /** The providers Happy Cloud onboarding's AI step offers, in the order it lists them: plans first. */
@@ -208,6 +209,7 @@ function accountCount(count: number): string {
 /** Where a finding on this computer stands, and what its row offers. */
 export type CloudOnboardingDiscoveredState =
     | { readonly kind: "checking" }
+    | { readonly kind: "importing" }
     | { readonly kind: "ready"; readonly busy: boolean; onImport(): void }
     | { readonly kind: "imported" }
     | { readonly kind: "duplicate" }
@@ -235,6 +237,12 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
     switch (state.kind) {
         case "checking":
             return <span className="happy-cloud-discovered__status">Checking…</span>;
+        case "importing":
+            return (
+                <span className="happy-cloud-discovered__status" role="status">
+                    <Spinner label={`Importing ${label}`} size={14} /> Importing…
+                </span>
+            );
         case "imported":
             return (
                 <span className="happy-cloud-discovered__status">
@@ -253,7 +261,7 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
                     size="small"
                     variant="secondary"
                 >
-                    {state.kind === "failed" ? "Try again" : "Import"}
+                    Import
                 </Button>
             );
     }
@@ -284,7 +292,7 @@ export function CloudOnboardingDiscovered(props: {
                     <span className="happy-cloud-provider-row__text">
                         <span className="happy-cloud-provider-row__name">{item.label}</span>
                         <span className="happy-cloud-provider-row__line" title={item.detail}>
-                            {item.state.kind === "failed" ? item.state.message : item.detail}
+                            {item.detail}
                         </span>
                     </span>
                     <DiscoveredEnd item={item} />

@@ -121,6 +121,8 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly manual: boolean;
     /** A search or import that was asked for and the server has not answered yet. */
     readonly sending: "search" | "import" | null;
+    /** The one finding `itemImport` is importing, until its import settles. */
+    readonly importing: string | null;
     /** Why the run, or the last request about it, failed. */
     readonly error?: string;
 }
@@ -404,6 +406,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
         missing: [],
         manual: false,
         sending: null,
+        importing: null,
     });
     let snapshot = empty();
     const listeners = new Set<() => void>();
@@ -504,8 +507,11 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             }
             picks = next;
         }
+        const settled =
+            read.mode !== "import" || read.status === "done" || read.status === "failed";
         snapshot = {
             ...rest,
+            ...(settled ? { importing: null } : {}),
             status: read.status,
             mode: read.mode,
             items,
@@ -556,7 +562,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             },
             (error: unknown) => {
                 if (disposed || id !== computerId) return;
-                snapshot = { ...snapshot, sending: null };
+                snapshot = { ...snapshot, sending: null, importing: null };
                 // One already going is read instead.
                 if (unavailable(error)) set({ ...empty(), status: "unavailable" });
                 else if (error instanceof HappyCloudRequestRefusal && error.status === 409) read();
@@ -639,6 +645,7 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
                 snapshot.status === "running"
             )
                 return;
+            snapshot = { ...snapshot, importing: itemId };
             post("import", importBody([[itemId, pick.scope]]));
         },
         manualUpdate(value) {

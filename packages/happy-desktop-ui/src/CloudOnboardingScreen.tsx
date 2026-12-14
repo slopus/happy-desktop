@@ -940,8 +940,42 @@ export function cloudOnboardingStepsBar(
  */
 export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     const [removing, setRemoving] = useState<string>();
-    const current = page(props.view, props.serverLabel, setRemoving, props.onExternalOpen);
-    const ai = props.view.kind === "inference" ? props.view : undefined;
+    // A failed import is told once in a dialog; importing it again may tell it again.
+    const [told, setTold] = useState<ReadonlySet<string>>(new Set());
+    const untell = (id: string) =>
+        setTold((before) => new Set([...before].filter((key) => !key.startsWith(`${id}\n`))));
+    const view: CloudOnboardingView =
+        props.view.kind === "inference" && props.view.discovered
+            ? {
+                  ...props.view,
+                  discovered: {
+                      ...props.view.discovered,
+                      items: props.view.discovered.items.map((item) =>
+                          item.state.kind === "ready" || item.state.kind === "failed"
+                              ? {
+                                    ...item,
+                                    state: {
+                                        ...item.state,
+                                        onImport: () => {
+                                            untell(item.id);
+                                            if (
+                                                item.state.kind === "ready" ||
+                                                item.state.kind === "failed"
+                                            )
+                                                item.state.onImport();
+                                        },
+                                    },
+                                }
+                              : item,
+                      ),
+                  },
+              }
+            : props.view;
+    const current = page(view, props.serverLabel, setRemoving, props.onExternalOpen);
+    const ai = view.kind === "inference" ? view : undefined;
+    const failure = ai?.discovered?.items.find(
+        (item) => item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`),
+    );
     const dialog = ai?.dialog;
     const account = removing
         ? ai?.rows.flatMap((row) => row.accounts).find((item) => item.id === removing)
@@ -1004,6 +1038,26 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {current.body}
             </SetupPage>
             {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
+            {failure && failure.state.kind === "failed" && !dialog && !account
+                ? ((state) => {
+                      const close = () =>
+                          setTold((before) =>
+                              new Set(before).add(`${failure.id}\n${state.message}`),
+                          );
+                      return (
+                          <ModalOverlay onDismiss={close}>
+                              <ConfirmPopover
+                                  title={`Couldn’t import ${failure.label}`}
+                                  message={state.message}
+                                  confirmLabel="Try again"
+                                  cancelLabel="Close"
+                                  onCancel={close}
+                                  onConfirm={state.onImport}
+                              />
+                          </ModalOverlay>
+                      );
+                  })(failure.state)
+                : null}
             {account && removal && removal.kind !== "suggestion" && !dialog ? (
                 <ModalOverlay onDismiss={cancel}>
                     <ConfirmPopover
