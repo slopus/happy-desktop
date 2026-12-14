@@ -51,11 +51,16 @@ The phone step signs a phone in from here when the shell can. While the step
 is on screen and the gate is open, the onboarding store asks the shell for a
 code (`happyAgentPhonePairing.ts`). Main proves the sign-in to the accounts API
 with the server's current refresh token, which never reaches the window, and
-shows `https://link.happy.page/#1/phone?<code>`. Once a phone claims the code,
-both screens show the same four emoji, and **Don't match** and **Emoji match**
-sit side by side with the same weight. Only Desktop approves, and only the
-claim it showed. It then waits until the phone redeems, and the gate's own
-poll moves the step on. Don't match, Skip and leaving cancel the pairing.
+shows `https://link.happy.page/#1/phone?<code>`. Main asks
+for `confirmation: "phone"`. Once a phone claims the code, the QR gives way to
+the four emoji, which Desktop only shows: the phone confirms, and Desktop
+follows the pairing through approved until the phone redeems, with Cancel and
+no approval of its own. A redemption moves an optional step on at once, so a
+phone that registers no push token never leaves the step stuck. Cancel, Skip
+and leaving cancel the pairing. A Happy Cloud that refuses the field (400
+`invalid`) gets the manual steps; no desktop-approved code is made instead.
+The code page tells the reader to keep it private: anyone who scans it signs
+in.
 Where the accounts API has no pairing, or the sign-in can't add a phone, the
 step lists manual steps and the store links instead of drawing any code.
 
@@ -65,3 +70,15 @@ session's own `phoneLink` store holds it, separate from the phone step's.
 Closing the dialog, leaving Settings or opening another server stops any code
 still waiting. Opening it again, even after a phone signed in, makes a new
 code. A shell without the pairing bridge shows the manual steps on the row.
+
+The welcome's toggle reads **Self Hosted | Cloud**, Self Hosted first.
+**Resume mobile onboarding** sits under either way's action after "or", on a
+shell that has the phone sign-in: a phone that already set a server up signs
+this computer in (`happyCloudPhoneSignIn.ts`, `/v1/desktop-signin/register`
+and `/redeem`, `link.happy.page/#1/signin?…`). Register must name four emoji,
+shown under the QR for comparing on the phone; without them no code is shown.
+Happy Cloud does not say when the phone scans, so the QR and emoji stand
+together until the phone confirms. The server it opens is marked resumed, and
+its setup here skips the computer and AI steps unless the server requires
+one. Self Hosted's AI step offers Skip for now whenever the Happy Agent runs
+without a provider.

@@ -25,8 +25,21 @@ export type CloudOnboardingPhoneSignIn =
           readonly expiresAt: number;
           readonly now: number;
       }
+    /**
+     * The phone confirms: the four emoji shown here for comparing there, and
+     * Cancel, which stops the code. A phone whose Happy is too old to ask
+     * never confirms, so the page says to update it and show a new code.
+     */
     | {
           readonly kind: "claimed";
+          readonly confirmation: "phone";
+          readonly emoji: readonly string[];
+          onCancel(): void;
+      }
+    /** A shell from before the phone confirmed: this computer answers. */
+    | {
+          readonly kind: "claimed";
+          readonly confirmation?: undefined;
           readonly emoji: readonly string[];
           /** Emoji match was pressed and is on its way. */
           readonly approving?: boolean;
@@ -74,13 +87,14 @@ export function cloudPhoneLinkPage(
     phone: CloudOnboardingPhoneSignIn,
     server: string,
 ): CloudPhoneLinkPage {
-    const frame = (body: ReactNode) => (
+    const frame = (body: ReactNode, note?: ReactNode) => (
         <div
             className="happy-cloud-onboarding__phone"
             data-happy-desktop-ui="cloud-onboarding-phone"
             data-state={phone.kind}
         >
             {body}
+            {note}
         </div>
     );
     switch (phone.kind) {
@@ -102,9 +116,48 @@ export function cloudPhoneLinkPage(
                             testId="cloud-onboarding-phone-code"
                         />
                     ),
+                    <span className="happy-cloud-onboarding__phone-private" role="note">
+                        Keep this code private. Anyone who scans it can sign in to {server}.
+                    </span>,
                 ),
             };
         case "claimed":
+            if (phone.confirmation === "phone")
+                return {
+                    title: "Confirm on your phone",
+                    copy: "Check that your phone shows these four emoji, in this order, then confirm there. If they don't match, cancel.",
+                    body: frame(
+                        <>
+                            <span className="happy-cloud-onboarding__phone-devices">
+                                <span className="happy-cloud-onboarding__phone-device">
+                                    <Ionicon name="server-outline" size={16} />
+                                    {server}
+                                </span>
+                                <Ionicon name="arrow-forward" size={14} />
+                                <span className="happy-cloud-onboarding__phone-device">
+                                    <Ionicon name="phone-portrait-outline" size={16} />
+                                    Phone
+                                </span>
+                            </span>
+                            <MobileDirectEmoji emoji={phone.emoji} size={64} />
+                            <span className="happy-cloud-onboarding__row-detail" role="status">
+                                <Spinner size={14} />
+                                Waiting for your phone…
+                            </span>
+                            <Button
+                                data-testid="cloud-onboarding-phone-cancel"
+                                onClick={phone.onCancel}
+                                size="medium"
+                                variant="ghost"
+                            >
+                                Cancel
+                            </Button>
+                            <span className="happy-cloud-onboarding__phone-private">
+                                Phone not asking? Update Happy on it, then show a new code.
+                            </span>
+                        </>,
+                    ),
+                };
             return {
                 title: "Do the emoji match?",
                 copy: "Check all four on your own phone, in the same order. If they don't match, someone else scanned the code.",

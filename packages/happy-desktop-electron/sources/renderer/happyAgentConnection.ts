@@ -81,6 +81,10 @@ import {
     desktopCloudServerCreatedUpdate,
 } from "./desktopCloudServerCreated";
 import {
+    desktopCloudResumedFromPhone,
+    desktopCloudResumedFromPhoneUpdate,
+} from "./desktopCloudResumedFromPhone";
+import {
     desktopHappyMobileOnboardingSkip,
     desktopHappyMobileOnboardingSkipped,
 } from "./desktopHappyMobileOnboarding";
@@ -488,7 +492,12 @@ export function happyAgentConnectionOpen(input: {
     /** The shell's way to sign a phone in to this Happy Cloud server, from setup's phone step. */
     readonly phonePairingHost?: HappyAgentPhonePairingHost;
     /** Drops this Happy Cloud server from the window, after leaving or deleting it. */
-    readonly cloudServer?: { readonly name: string; readonly forget: () => Promise<void> };
+    readonly cloudServer?: {
+        readonly name: string;
+        readonly forget: () => Promise<void>;
+        /** Its connection ID, under which Resume mobile onboarding marks it. */
+        readonly connectionId?: string;
+    };
     /** Whether this is a Happy Cloud server, in the desktop or on the web. */
     readonly happyCloud?: boolean;
     /**
@@ -598,6 +607,7 @@ export function happyAgentConnectionOpen(input: {
     const phonePairingHost = input.phonePairingHost;
     let phoneLink: HappyAgentPhonePairingStore | undefined;
     const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
+    const cloudConnectionId = input.cloudServer?.connectionId;
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
         ...(cachedOnboarding ? { initialState: cachedOnboarding } : {}),
@@ -611,6 +621,9 @@ export function happyAgentConnectionOpen(input: {
                   cloudRequest,
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   ...(input.phonePairingHost ? { phonePairing: input.phonePairingHost } : {}),
+                  ...(cloudConnectionId !== undefined
+                      ? { resumedFromPhone: () => desktopCloudResumedFromPhone(cloudConnectionId) }
+                      : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   ...(input.deps.cloudObserve
@@ -632,6 +645,8 @@ export function happyAgentConnectionOpen(input: {
                           signal,
                       );
                       desktopCloudServerCreatedUpdate(input.happyAgentId, false);
+                      if (cloudConnectionId !== undefined)
+                          desktopCloudResumedFromPhoneUpdate(cloudConnectionId, false);
                   },
               }
             : {}),
@@ -926,9 +941,8 @@ export function happyAgentConnectionOpen(input: {
                     ...(phonePairingHost
                         ? {
                               phoneLink: () =>
-                                  (phoneLink ??= happyAgentPhonePairingStoreCreate(
-                                      phonePairingHost,
-                                  )),
+                                  (phoneLink ??=
+                                      happyAgentPhonePairingStoreCreate(phonePairingHost)),
                           }
                         : {}),
                     models: client.models,

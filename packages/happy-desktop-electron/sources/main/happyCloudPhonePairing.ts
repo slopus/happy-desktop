@@ -12,10 +12,11 @@ import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud";
  * this process proves the sign-in with the server's current refresh token,
  * which Happy Cloud checks without rotating:
  *
- *     POST v1/phone-pairing/start   {refreshToken}          → 201 {code, desktopSecret, expiresAt}
+ *     POST v1/phone-pairing/start   {refreshToken, confirmation: "phone"} → 201 {code, desktopSecret, expiresAt}
  *     POST v1/phone-pairing/status  {code, desktopSecret}   → 200 {state: waiting | claimed | approved | redeemed}
- *     POST v1/phone-pairing/approve {code, desktopSecret, claimId, refreshToken} → 200
  *     POST v1/phone-pairing/cancel  {code, desktopSecret}   → 204
+ *
+ * Approving is the phone's own call; this computer never makes it.
  *
  * Every call goes to the accounts API's fixed address, never one taken from
  * an answer or the code, and a redirect is refused. The refresh token and
@@ -27,10 +28,14 @@ import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud";
  * a sign-in Happy Cloud says can never add a phone (403 `ineligible`), one
  * that itself came from another device.
  *
- * Only this computer approves, and only the claim whose emoji the person saw:
- * the window names it, and an approval for any other is refused here before
- * Happy Cloud refuses it too. Approving is not the end: the pairing is
- * followed until the phone has taken its sign-in.
+ * The phone confirms: the code asks for that (`confirmation: "phone"`), so a
+ * claim is reported with `confirmation: "phone"` and its emoji are only shown
+ * here, and the pairing is followed through approved until the phone has
+ * taken its sign-in. A Happy Cloud from before that refuses the unknown field
+ * (400 `invalid`): the window is told it is unsupported and offers the
+ * phone's own sign-in, and no code for this computer to approve is ever made
+ * in its place. `approve` stays for a window from before and always refuses:
+ * the phone confirms.
  */
 export interface HappyCloudPhonePairing {
     begin(owner: number, connectionId: string): Promise<HappyAgentPhonePairingHostUpdate>;
@@ -39,6 +44,7 @@ export interface HappyCloudPhonePairing {
         attemptId: string,
         version: number,
     ): Promise<HappyAgentPhonePairingHostUpdate>;
+    /** Refused: the phone confirms. Kept for a window from before that offers it. */
     approve(
         owner: number,
         attemptId: string,
@@ -62,7 +68,6 @@ const STALE_RETRIES = 2;
 
 const START_URL = new URL("v1/phone-pairing/start", HAPPY_CLOUD_API_URL);
 const STATUS_URL = new URL("v1/phone-pairing/status", HAPPY_CLOUD_API_URL);
-const APPROVE_URL = new URL("v1/phone-pairing/approve", HAPPY_CLOUD_API_URL);
 const CANCEL_URL = new URL("v1/phone-pairing/cancel", HAPPY_CLOUD_API_URL);
 
 /** What Happy Cloud's codes, secrets and claim IDs are: 32 bytes as unpadded base64url. */
@@ -72,8 +77,8 @@ const UNREACHABLE = "Happy Cloud isn't reachable right now. Try again.";
 const SIGNED_OUT = "Your sign-in to this server ended. Sign in again, then try again.";
 const REFUSED = "Happy Cloud couldn't make a code for your phone. Try again.";
 const RATE_LIMITED = "Too many codes. Try again in a minute.";
-const CLAIM_CHANGED = "Another phone scanned the code. Check the emoji again.";
 const NOT_APPROVED = "Happy Cloud couldn't sign your phone in. Try again.";
+const CONFIRM_ON_PHONE = "Confirm the emoji on your phone.";
 
 interface Attempt {
     readonly id: string;
@@ -240,14 +245,14 @@ export function happyCloudPhonePairingCreate(input: {
             let response: Response | "signedOut";
             try {
                 response = await proven(connectionId, (refreshToken) =>
-                    post(START_URL, { refreshToken }),
+                    post(START_URL, { refreshToken, confirmation: "phone" }),
                 );
                 // Two starts for one sign-in at once: the one that lost asks once more.
                 if (response !== "signedOut" && response.status === 429) {
                     void response.body?.cancel().catch(() => undefined);
                     await new Promise((resolve) => setTimeout(resolve, BACKOFF_MS));
                     response = await proven(connectionId, (refreshToken) =>
-                        post(START_URL, { refreshToken }),
+                        post(START_URL, { refreshToken, confirmation: "phone" }),
                     );
                 }
             } catch {
@@ -259,9 +264,11 @@ export function happyCloudPhonePairingCreate(input: {
                 // A Happy Cloud from before phone pairing has no such route,
                 // and a sign-in that itself came from another device can never
                 // add a phone: both leave the person to sign in on the phone.
+                // One that cannot let the phone confirm refuses the field.
                 if (
                     ((response.status === 404 || response.status === 405) && !json?.code) ||
-                    (response.status === 403 && json?.code === "ineligible")
+                    (response.status === 403 && json?.code === "ineligible") ||
+                    (response.status === 400 && json?.code === "invalid")
                 )
                     return failed({ kind: "unsupported" });
                 return failed({
@@ -321,52 +328,11 @@ export function happyCloudPhonePairingCreate(input: {
             await new Promise<void>((resolve) => attempt.waiters.add(resolve));
             return updateOf(attempt);
         },
-        async approve(owner, attemptId, claimId) {
-            const attempt = owned(owner, attemptId);
-            // Only the claim on screen: one that changed since is not approved.
-            if (!attempt || attempt.state.kind !== "claimed" || attempt.state.claimId !== claimId)
-                return { ok: false, message: CLAIM_CHANGED };
-            const secret = attempt.desktopSecret;
-            if (secret === undefined) return { ok: false, message: NOT_APPROVED };
-            let response: Response | "signedOut";
-            try {
-                response = await proven(attempt.connectionId, (refreshToken) =>
-                    post(
-                        APPROVE_URL,
-                        { code: attempt.code, desktopSecret: secret, claimId, refreshToken },
-                        attempt.abort.signal,
-                    ),
-                );
-            } catch {
-                return { ok: false, message: UNREACHABLE };
-            }
-            if (response === "signedOut") return { ok: false, message: SIGNED_OUT };
-            const json = await jsonRead(response);
-            if (response.status === 200 && json?.approved === true) {
-                publish(attempt, { kind: "approved" });
-                return { ok: true };
-            }
-            if (response.status === 410) {
-                publish(attempt, { kind: json?.code === "cancelled" ? "cancelled" : "expired" });
-                return { ok: false, message: NOT_APPROVED };
-            }
-            if (response.status === 403 && json?.code === "ineligible") {
-                publish(attempt, { kind: "unsupported" });
-                return { ok: false, message: NOT_APPROVED };
-            }
-            return {
-                ok: false,
-                message:
-                    response.status === 409
-                        ? CLAIM_CHANGED
-                        : response.status === 401
-                          ? SIGNED_OUT
-                          : response.status === 429
-                            ? RATE_LIMITED
-                            : response.status >= 500
-                              ? UNREACHABLE
-                              : NOT_APPROVED,
-            };
+        async approve(owner, attemptId) {
+            // Every code asks the phone to confirm: this computer approves
+            // nothing, even for a window from before that still offers it.
+            owned(owner, attemptId);
+            return { ok: false, message: CONFIRM_ON_PHONE };
         },
         async cancel(owner, attemptId) {
             const attempt = owned(owner, attemptId);
@@ -405,6 +371,7 @@ function statusRead(
                 claimId,
                 emoji: emoji as string[],
                 expiresAt: attempt.expiresAt,
+                confirmation: "phone",
             };
         }
         case "approved":

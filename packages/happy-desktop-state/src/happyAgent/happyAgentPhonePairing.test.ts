@@ -188,4 +188,58 @@ describe("happyAgentPhonePairingStore", () => {
         await settle();
         expect(host.begin).toHaveBeenCalledTimes(1);
     });
+
+    it("where the phone confirms, only shows its emoji: no approval, Cancel ends it", async () => {
+        const { host, move } = shell();
+        const store = happyAgentPhonePairingStoreCreate(host);
+        store.pairingEnsure();
+        await settle();
+        await move("attempt-1", {
+            ...claim("claim-a", ["🦊", "🌵", "🚲", "🍋"]),
+            confirmation: "phone",
+        });
+        expect(store.get()).toMatchObject({
+            kind: "claimed",
+            confirmation: "phone",
+            emoji: ["🦊", "🌵", "🚲", "🍋"],
+        });
+        // An Emoji match from anywhere is never sent: the phone answers.
+        store.emojiMatchConfirm("claim-a");
+        await settle();
+        expect(host.approve).not.toHaveBeenCalled();
+        store.pairingCancel();
+        expect(host.cancel).toHaveBeenCalledWith("attempt-1");
+        expect(store.get()).toEqual({ kind: "ended", reason: "cancelled" });
+        // A new code after Cancel is a new pairing.
+        store.pairingRetry();
+        await settle();
+        expect(host.begin).toHaveBeenCalledTimes(2);
+        expect(store.get()).toMatchObject({ kind: "code" });
+    });
+
+    it("follows the phone's confirmation through approved until it redeems", async () => {
+        const { host, move } = shell();
+        const redeemed = vi.fn();
+        const store = happyAgentPhonePairingStoreCreate(host, redeemed);
+        store.pairingEnsure();
+        await settle();
+        await move("attempt-1", { ...claim("claim-a"), confirmation: "phone" });
+        await move("attempt-1", { kind: "approved" });
+        expect(store.get()).toEqual({ kind: "approved" });
+        expect(redeemed).not.toHaveBeenCalled();
+        await move("attempt-1", { kind: "redeemed" });
+        expect(store.get()).toEqual({ kind: "redeemed" });
+        expect(redeemed).toHaveBeenCalledWith({ type: "pairingRedeemed" });
+        expect(host.approve).not.toHaveBeenCalled();
+    });
+
+    it("Cancel while the code waits stops it at the shell", async () => {
+        const { host } = shell();
+        const store = happyAgentPhonePairingStoreCreate(host);
+        store.pairingEnsure();
+        await settle();
+        store.pairingCancel();
+        expect(host.cancel).toHaveBeenCalledWith("attempt-1");
+        expect(store.get()).toEqual({ kind: "ended", reason: "cancelled" });
+    });
 });

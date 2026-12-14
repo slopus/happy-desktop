@@ -29,6 +29,7 @@ function storeCreate(
         read?: () => object;
         joined?: boolean;
         phonePairing?: HappyAgentPhonePairingHost;
+        resumedFromPhone?: boolean;
     } = {},
 ) {
     const calls: string[] = [];
@@ -58,6 +59,7 @@ function storeCreate(
         setupActive: true,
         ...(onFinished ? { onFinished } : {}),
         ...(overrides.phonePairing ? { phonePairing: overrides.phonePairing } : {}),
+        ...(overrides.resumedFromPhone ? { resumedFromPhone: () => true } : {}),
         cloudRequest: async (method, path) => {
             calls.push(`${method} ${path}`);
             // A skip answers with the onboarding, that gate now skipped.
@@ -435,4 +437,66 @@ it("makes the phone's code on the phone step and stops it once the step is passe
     expect(store.phonePairing?.get().kind).toBe("idle");
     unsubscribe();
     store[Symbol.dispose]();
+});
+
+it("goes on from the optional phone step once the phone redeemed, without a push registration", async () => {
+    let follow: ((update: object) => void) | undefined;
+    const phonePairing = {
+        begin: vi.fn(async () => ({
+            attemptId: "attempt-1",
+            version: 1,
+            state: { kind: "code", link: "https://example.invalid/inert", expiresAt: 1 } as const,
+        })),
+        wait: vi.fn(() => new Promise<never>((resolve) => (follow = resolve as never))),
+        approve: vi.fn(async () => ({ ok: true }) as const),
+        cancel: vi.fn(async () => undefined),
+    };
+    // The phone signed in but registered no push token: the gate stays open.
+    const { store, calls, unsubscribe } = storeCreate(
+        { finished: false, completed: false, gates: [mobileOpen], steps },
+        undefined,
+        "home",
+        { phonePairing },
+    );
+    await vi.waitFor(() => expect(store.phonePairing?.get().kind).toBe("code"));
+    follow?.({ attemptId: "attempt-1", version: 2, state: { kind: "redeemed" } });
+    await vi.waitFor(() => expect(calls).toContain("POST v0/onboarding/gates/mobileApp/skip"));
+    await vi.waitFor(() => expect(happyAgentOnboardingCovers(store.get())).toBe(false));
+    expect(phonePairing.approve).not.toHaveBeenCalled();
+    unsubscribe();
+    store[Symbol.dispose]();
+});
+
+it("does not ask again for the computer or AI a phone already covered, unless required", async () => {
+    const computerOpen = { ...mobileOpen, id: "computer", data: {} };
+    const inferenceOpen = { ...mobileOpen, id: "inference", data: {} };
+    const { store, unsubscribe } = storeCreate(
+        {
+            finished: false,
+            completed: false,
+            gates: [computerOpen, inferenceOpen, mobileOpen],
+            steps,
+        },
+        undefined,
+        "home",
+        { resumedFromPhone: true },
+    );
+    await vi.waitFor(() => expect(store.get().flow?.current?.id).toBe("mobileApp"));
+    unsubscribe();
+    store[Symbol.dispose]();
+
+    const required = storeCreate(
+        {
+            finished: false,
+            completed: false,
+            gates: [{ ...inferenceOpen, requirement: "required", blocking: true }, mobileOpen],
+            steps,
+        },
+        undefined,
+        "home",
+        { resumedFromPhone: true },
+    );
+    await vi.waitFor(() => expect(required.store.get().flow?.current?.id).toBe("inference"));
+    required.unsubscribe();
+    required.store[Symbol.dispose]();
 });

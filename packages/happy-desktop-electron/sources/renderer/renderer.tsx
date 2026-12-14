@@ -25,6 +25,7 @@ import {
     happyAgentRoutePathParse,
     happyAgentWelcomeWayCloud,
     happyAgentWelcomeWayCloudWaitlistedTag,
+    happyAgentWelcomeResume,
     happyAgentWelcomeWayLocal,
     happyAgentWelcomeWayLocalReady,
     happyAgentWelcomeWaysLabel,
@@ -129,6 +130,8 @@ import {
     CloudWebServerPage,
     CloudWebSignInScreen,
     type CloudWebServer,
+    CloudPhoneSignInScreen,
+    OnboardingHelp,
     OnboardingMore,
     WelcomeScreen,
     WindowZoomProvider,
@@ -233,6 +236,11 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import {
+    desktopCloudPhoneSignInCreate,
+    type DesktopCloudPhoneSignIn,
+} from "./desktopCloudPhoneSignIn";
+import { desktopCloudPhoneSignInBridge } from "./desktopCloudPhoneSignInStore";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
@@ -1027,6 +1035,12 @@ interface DesktopRendererProps {
     usageAnalytics: UsageAnalyticsStore;
     /** Happy Cloud's screens; absent on a shell that cannot sign in to servers. */
     cloudConnect?: DesktopCloudConnectStore;
+    /**
+     * Resume mobile onboarding: a phone that set a server up signs this
+     * computer in, drawn over this tree by `DesktopCloudPhoneSignInScreen`.
+     * Absent on a shell that cannot, where the welcome offers no Resume.
+     */
+    cloudPhoneSignIn?: Pick<DesktopCloudPhoneSignIn, "open">;
     /** The sidebar's "+": the welcome's ways over the app. */
     ways: DesktopWaysStore;
     localHappy: DesktopLocalHappy;
@@ -1104,6 +1118,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
     );
     const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const cloudConnect = props.cloudConnect;
+    const cloudPhoneSignIn = props.cloudPhoneSignIn;
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
@@ -1142,6 +1157,18 @@ function DesktopRenderer(props: DesktopRendererProps) {
                           ways: {
                               label: happyAgentWelcomeWaysLabel,
                               status: setupProgress.status,
+                              // Under either way: a setup begun on a phone.
+                              ...(cloudPhoneSignIn
+                                  ? {
+                                        resume: {
+                                            ...happyAgentWelcomeResume,
+                                            onAction: () => {
+                                                props.analytics.wayChosen("happy_cloud", "start");
+                                                cloudPhoneSignIn.open("start");
+                                            },
+                                        },
+                                    }
+                                  : {}),
                               ways: [
                                   {
                                       ...happyAgentWelcomeWayLocal,
@@ -1909,11 +1936,14 @@ function DesktopWays(props: {
     runtime: DesktopRuntimeStore;
     happyAgents: HappyAgentDirectoryStore;
     cloudConnect: DesktopCloudConnectStore;
+    /** Resume mobile onboarding; absent on a shell that cannot. */
+    cloudPhoneSignIn?: Pick<DesktopCloudPhoneSignIn, "open">;
     onboarding: LocalOnboardingStore;
     localHappy: DesktopLocalHappy;
     externalOpen?: (url: string) => void;
 }): ReactNode {
     const { open } = useSyncExternalStore(props.ways.subscribe, props.ways.get, props.ways.get);
+    const cloudPhoneSignIn = props.cloudPhoneSignIn;
     const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const appearance = useSyncExternalStore(
         props.appearance.subscribe,
@@ -1942,6 +1972,18 @@ function DesktopWays(props: {
             ways={{
                 label: happyAgentWelcomeWaysLabel,
                 status: localSetUp ? null : setupProgress.status,
+                ...(cloudPhoneSignIn
+                    ? {
+                          resume: {
+                              ...happyAgentWelcomeResume,
+                              onAction: () => {
+                                  props.analytics.wayChosen("happy_cloud", "add");
+                                  props.ways.waysClose();
+                                  cloudPhoneSignIn.open("add");
+                              },
+                          },
+                      }
+                    : {}),
                 ways: [
                     {
                         ...happyAgentWelcomeWayLocal,
@@ -1962,6 +2004,36 @@ function DesktopWays(props: {
                     },
                 ],
             }}
+        />
+    );
+}
+/**
+ * Resume mobile onboarding, full window over everything under it: the start
+ * page, or, from the sidebar's "+", the app, which stays as it is behind it
+ * and can be closed back to.
+ */
+function DesktopCloudPhoneSignInScreen(props: {
+    signIn: DesktopCloudPhoneSignIn;
+    appearance: AppearanceStore;
+    externalOpen: (url: string) => void;
+}): ReactNode {
+    const { store } = props.signIn;
+    const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const appearance = useSyncExternalStore(
+        props.appearance.subscribe,
+        props.appearance.get,
+        props.appearance.get,
+    );
+    if (snapshot.kind === "closed") return null;
+    return (
+        <CloudPhoneSignInScreen
+            appearance={appearance.mode}
+            help={<OnboardingHelp onExternalOpen={props.externalOpen} />}
+            onCancel={props.signIn.cancel}
+            onContinue={props.signIn.continue}
+            onRetry={store.retry}
+            {...(snapshot.origin === "add" ? { onClose: props.signIn.cancel } : {})}
+            view={snapshot}
         />
     );
 }
@@ -2739,6 +2811,33 @@ if (cloudWebJoinOpened) {
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
                   })
                 : undefined;
+        // Resume mobile onboarding, where the shell can: a phone that set a
+        // server up signs this computer in to it.
+        const cloudPhoneBridge = desktopCloudPhoneSignInBridge(desktopBridge.happyCloud);
+        const cloudPhoneSignIn: DesktopCloudPhoneSignIn | undefined =
+            cloudConnect &&
+            cloudPhoneBridge &&
+            happyAgentCloudAsk &&
+            happyAgentCloudKeep &&
+            happyAgentCloudEnter
+                ? desktopCloudPhoneSignInCreate({
+                      bridge: cloudPhoneBridge,
+                      cloudConnect,
+                      ask: happyAgentCloudAsk,
+                      keep: happyAgentCloudKeep,
+                      enter: happyAgentCloudEnter,
+                      serversInApp: () =>
+                          happyAgents
+                              .get()
+                              .happyAgents.flatMap((entry) =>
+                                  entry.remoteId === undefined ? [] : [entry.remoteId],
+                              ),
+                      // Declared further down; a way is only ever taken later.
+                      waysOpen: () => ways.waysOpen(),
+                      serverOpen: cloudServerOpen,
+                  })
+                : undefined;
+        if (cloudPhoneSignIn) appDisposers.push(() => cloudPhoneSignIn[Symbol.dispose]());
         // An invitation opened from its link: shown over whatever the window
         // holds, the Cloud's own screens included, and finished here.
         const cloudInviteConnect = cloudConnectAction
@@ -3265,6 +3364,7 @@ if (cloudWebJoinOpened) {
                                     gptLive={gptLive}
                                     usageAnalytics={analytics.preference}
                                     {...(cloudConnect ? { cloudConnect } : {})}
+                                    {...(cloudPhoneSignIn ? { cloudPhoneSignIn } : {})}
                                     keepAwake={keepAwake}
                                     navigationOrder={navigationOrder}
                                     sidebarCollapse={sidebarCollapse}
@@ -3301,6 +3401,7 @@ if (cloudWebJoinOpened) {
                             analytics={analytics}
                             appearance={appearance}
                             cloudConnect={cloudConnect}
+                            {...(cloudPhoneSignIn ? { cloudPhoneSignIn } : {})}
                             onboarding={onboarding}
                             happyAgents={happyAgents}
                             localHappy={localHappy}
@@ -3321,6 +3422,17 @@ if (cloudWebJoinOpened) {
                             {...(browserLocal
                                 ? {}
                                 : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
+                        />
+                    ) : null}
+                    {cloudPhoneSignIn ? (
+                        <DesktopCloudPhoneSignInScreen
+                            appearance={appearance}
+                            externalOpen={
+                                browserLocal
+                                    ? (url) => window.open(url, "_blank", "noopener,noreferrer")
+                                    : desktopExternalLinkOpen(desktopBridge)
+                            }
+                            signIn={cloudPhoneSignIn}
                         />
                     ) : null}
                     {/* Last, so an invitation stands over the Cloud's own screen. */}

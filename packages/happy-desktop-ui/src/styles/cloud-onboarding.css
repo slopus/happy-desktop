@@ -561,3 +561,14 @@
     height: 150px;
     user-select: none;
 }
+
+/* A quiet line under the phone's code or emoji: keep the code private, or what to do with an older phone. */
+.happy-cloud-onboarding__phone-private {
+    max-width: 320px;
+    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    text-align: center;
+}

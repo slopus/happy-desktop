@@ -33,6 +33,7 @@ import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import { happyCloudCreate } from "./happyCloud";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
+import { happyCloudPhoneSignInCreate } from "./happyCloudPhoneSignIn";
 import { happyCloudVaultCreate } from "./happyCloudVault";
 import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
 import { browserPermissionsClear, browserPermissionsInstall } from "./browserPermissions";
@@ -2343,6 +2344,48 @@ void app
             ipcMain.handle(desktopIpc.happyCloudInviteAccept, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.inviteAccept(inviteToken(value));
+            });
+            // Signing in from a phone. Only Happy's own page, in the window's
+            // main frame, may start, wait on or stop a code, and only its own.
+            // The secrets stay here; a window that closes, crashes or loads
+            // another page stops the code it started.
+            const phoneSignIn = happyCloudPhoneSignInCreate({
+                fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+                cloud,
+                computerName: hostname(),
+            });
+            const phoneSignInWatched = new Set<number>();
+            const phoneSignInOwner = (event: Electron.IpcMainInvokeEvent): number => {
+                desktopDaemonSenderRequire(event.sender);
+                const frame = event.senderFrame;
+                if (!frame || frame !== event.sender.mainFrame || !localRendererUrlIs(frame.url))
+                    throw new Error("Only Happy can sign this computer in.");
+                return event.sender.id;
+            };
+            const phoneSignInAttempt = (value: unknown): string => {
+                if (typeof value !== "string" || value.length === 0 || value.length > 64)
+                    throw new Error("Happy asked about an invalid sign-in.");
+                return value;
+            };
+            ipcMain.handle(desktopIpc.happyCloudPhoneSignInBegin, (event) => {
+                const owner = phoneSignInOwner(event);
+                if (!phoneSignInWatched.has(owner)) {
+                    phoneSignInWatched.add(owner);
+                    const gone = () => phoneSignIn.ownerGone(owner);
+                    event.sender.on("did-navigate", gone);
+                    event.sender.on("render-process-gone", gone);
+                    event.sender.once("destroyed", () => {
+                        phoneSignInWatched.delete(owner);
+                        gone();
+                    });
+                }
+                return phoneSignIn.begin(owner);
+            });
+            ipcMain.handle(desktopIpc.happyCloudPhoneSignInWait, (event, value: unknown) =>
+                phoneSignIn.wait(phoneSignInOwner(event), phoneSignInAttempt(value)),
+            );
+            ipcMain.handle(desktopIpc.happyCloudPhoneSignInCancel, (event, value: unknown) => {
+                phoneSignIn.cancel(phoneSignInOwner(event), phoneSignInAttempt(value));
             });
             // Signing a phone in to a server from setup's phone step. Only
             // Happy's own page, in the window's main frame, may start, follow,

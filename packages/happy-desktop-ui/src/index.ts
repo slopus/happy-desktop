@@ -903,6 +903,13 @@ export {
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
 export {
+    cloudPhoneSignInPage,
+    CloudPhoneSignInScreen,
+    type CloudPhoneSignInProps,
+    type CloudPhoneSignInScreenProps,
+    type CloudPhoneSignInState,
+} from "./CloudPhoneSignIn";
+export {
     AgentUpdateCard,
     type AgentUpdateCardAgent,
     type AgentUpdateCardProps,
@@ -916,11 +923,13 @@ export {
     WelcomeScreen,
     type WelcomeScreenBackdrop,
     type WelcomeScreenProps,
+    type WelcomeScreenResume,
     type WelcomeScreenWay,
 } from "./WelcomeScreen";
 export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
 export { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
+export { HappyCloudMark, type HappyCloudMarkProps } from "./HappyCloudMark";
 export {
     WelcomeDeck,
     type WelcomeDeckProps,

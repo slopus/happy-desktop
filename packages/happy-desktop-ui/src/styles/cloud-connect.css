@@ -410,3 +410,25 @@
     line-height: 16px;
     pointer-events: none;
 }
+
+/*
+ * C-397: the four emoji the phone shows once it scans, under the code's room,
+ * for the person to compare on the phone. Nothing here answers them.
+ */
+.happy-cloud-phone-sign-in__emoji {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.happy-cloud-phone-sign-in__emoji-label {
+    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    text-align: center;
+}

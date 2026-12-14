@@ -187,6 +187,12 @@ export type LocalOnboardingView =
            * not make a subscription that already works any less usable.
            */
           readonly kind: "provider-authentication";
+          /**
+           * The Happy Agent runs without a provider, so AI can be added later
+           * in Settings: Skip for now goes on. Absent where it refuses to run
+           * until one is signed in.
+           */
+          readonly skippable?: boolean;
           readonly assistants: readonly LocalOnboardingAssistant[];
           readonly custom: LocalOnboardingCustom;
           /** Which of each vendor's install commands this machine can run. */
@@ -563,6 +569,14 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                         label: "Continue",
                         onSelect: props.onAssistantsContinue,
                     },
+                    ...(!ready && view.kind === "provider-authentication" && view.skippable
+                        ? {
+                              secondary: {
+                                  label: "Skip for now",
+                                  onSelect: props.onAssistantsContinue,
+                              },
+                          }
+                        : {}),
                     // The same centred provider list as Happy Cloud’s AI step.
                     className:
                         "happy-local-onboarding__ai happy-cloud-onboarding happy-cloud-onboarding--wide",

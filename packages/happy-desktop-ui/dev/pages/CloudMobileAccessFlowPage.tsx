@@ -84,6 +84,11 @@ const screens: readonly {
         props: code({ kind: "claimed", emoji: EMOJI, onMatch: noop, onMismatch: noop }),
     },
     {
+        id: "phone-confirms",
+        label: "The phone confirms the emoji",
+        props: code({ kind: "claimed", confirmation: "phone", emoji: EMOJI, onCancel: noop }),
+    },
+    {
         id: "approving",
         label: "Emoji match pressed",
         props: code({

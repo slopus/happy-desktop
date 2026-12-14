@@ -26,6 +26,13 @@ export function appCloudPhoneSignIn(
             return { kind: "code", link: pairing.link, expiresAt: pairing.expiresAt, now };
         case "claimed": {
             const { claimId } = pairing;
+            if (pairing.confirmation === "phone")
+                return {
+                    kind: "claimed",
+                    confirmation: "phone",
+                    emoji: pairing.emoji,
+                    onCancel: store.pairingCancel,
+                };
             return {
                 kind: "claimed",
                 emoji: pairing.emoji,

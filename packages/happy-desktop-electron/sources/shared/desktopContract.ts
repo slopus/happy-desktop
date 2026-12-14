@@ -142,6 +142,35 @@ export interface DesktopHappyCloudAccount {
     readonly serverWaitlist?: boolean;
 }
 
+/**
+ * A code a phone signed in to Happy Cloud scans to sign this computer in: the
+ * link the code carries, when it stops working (epoch ms), and the four emoji
+ * the phone shows once it scans, in order. `attemptId` names it to the shell,
+ * which keeps the secret that redeems it.
+ */
+export type DesktopHappyCloudPhoneSignIn = DesktopServerSignInResult<{
+    readonly attemptId: string;
+    readonly link: string;
+    readonly expiresAt: number;
+    readonly emoji: readonly string[];
+}>;
+
+/**
+ * How a phone sign-in ended. Signed in, the server is listed in this app and
+ * its sign-in held by the shell like any other; the window is told only which
+ * server and who approved it.
+ */
+export type DesktopHappyCloudPhoneSignInResult =
+    | {
+          readonly kind: "signedIn";
+          readonly connectionId: string;
+          readonly serverName: string;
+          /** Who approved it, as Happy Cloud names the account. */
+          readonly accountLabel: string;
+      }
+    | { readonly kind: "expired" | "cancelled" }
+    | { readonly kind: "failed"; readonly message: string };
+
 /** The shell's phone pairing; see `HappyAgentPhonePairingHost`, which names one server. */
 export interface DesktopHappyCloudPhonePairing {
     /** Makes a code for the server; any code this window had before is stopped. */
@@ -216,6 +245,17 @@ export interface DesktopHappyCloud {
      * stores' codes.
      */
     readonly phonePairing?: DesktopHappyCloudPhonePairing;
+    /**
+     * Makes a code a phone signed in to Happy Cloud scans to sign this
+     * computer in (Resume mobile onboarding); any code this window had before
+     * is stopped. Absent on a shell from before it could, where the welcome
+     * offers no Resume.
+     */
+    phoneSignInBegin?(): Promise<DesktopHappyCloudPhoneSignIn>;
+    /** Answers once the code is used, expires, is stopped or fails. Absent with `phoneSignInBegin`. */
+    phoneSignInWait?(attemptId: string): Promise<DesktopHappyCloudPhoneSignInResult>;
+    /** Stops a code: the shell no longer asks Happy Cloud about it. Absent with `phoneSignInBegin`. */
+    phoneSignInCancel?(attemptId: string): Promise<void>;
     /**
      * Happy's runner on this computer. Absent on a shell from before it ran
      * one, where the window copies the setup command instead.
@@ -1457,6 +1497,9 @@ export const desktopIpc = {
     happyCloudEmailCodeVerify: "happy:happy-cloud:email-code-verify",
     happyCloudInvitePreview: "happy:happy-cloud:invite-preview",
     happyCloudInviteAccept: "happy:happy-cloud:invite-accept",
+    happyCloudPhoneSignInBegin: "happy:happy-cloud:phone-sign-in-begin",
+    happyCloudPhoneSignInWait: "happy:happy-cloud:phone-sign-in-wait",
+    happyCloudPhoneSignInCancel: "happy:happy-cloud:phone-sign-in-cancel",
     happyCloudPhonePairingBegin: "happy:happy-cloud:phone-pairing-begin",
     happyCloudPhonePairingWait: "happy:happy-cloud:phone-pairing-wait",
     happyCloudPhonePairingApprove: "happy:happy-cloud:phone-pairing-approve",

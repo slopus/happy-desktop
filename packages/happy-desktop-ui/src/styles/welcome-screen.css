@@ -187,6 +187,54 @@
     font-weight: 600;
 }
 
+/* The Happy Cloud mark stands before the words, 8 from them, as one centred row. */
+.happy-welcome-screen .happy-button__label:has(> .happy-cloud-mark) {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/*
+ * Resuming a setup begun on a phone: "or" under the way's action, then a
+ * quieter button as wide as it. It stands whichever way the toggle is on, so
+ * choosing moves nothing.
+ */
+.happy-welcome-screen__resume {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: -4px;
+}
+
+.happy-welcome-screen__or {
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-welcome-screen__resume-action {
+    width: 280px;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__or {
+    color: color-mix(in srgb, var(--onboarding-foreground) 64%, transparent);
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-welcome-screen__resume-action {
+    border-color: color-mix(in srgb, var(--onboarding-foreground) 16%, transparent);
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    color: color-mix(in srgb, var(--onboarding-foreground) 88%, transparent);
+}
+
+.happy-welcome-screen[data-backdrop="sky"]
+    .happy-welcome-screen__resume-action:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+}
+
 /* The second way forward, as wide as the first. */
 .happy-welcome-screen__alternate {
     flex: none;

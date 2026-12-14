@@ -1769,6 +1769,11 @@ export function localOnboardingView(
                 accountsAddable: snapshot.providerAccounts === true,
                 custom: customProject(snapshot),
                 kind: "provider-authentication",
+                // A Happy Agent that answers runs without a provider; one that
+                // refused to start until one is signed in cannot be skipped past.
+                ...(onboarding.stage === "providersMissing" && snapshot.runtime?.phase === "error"
+                    ? {}
+                    : { skippable: true }),
                 installShell: onboarding.installShell ?? rendererInstallShell(),
             };
         case "agentReady":

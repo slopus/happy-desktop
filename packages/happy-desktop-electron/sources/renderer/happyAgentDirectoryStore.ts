@@ -1427,6 +1427,7 @@ export function happyAgentDirectoryStoreCreate(
                       cloudServer: {
                           name: cloudName,
                           forget: cloudServerForgetOf(happyAgent.entry.remoteId),
+                          connectionId: happyAgent.entry.remoteId,
                       },
                   }
                 : {}),

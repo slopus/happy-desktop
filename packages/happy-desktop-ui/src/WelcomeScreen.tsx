@@ -2,6 +2,7 @@ import { partitionComponentProps } from "./componentProps";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Badge } from "./Badge";
 import { Button } from "./Button";
+import { HappyCloudMark } from "./HappyCloudMark";
 import { Icon } from "./Icon";
 import { NightSkyShader, type NightSkyShaderMotion } from "./NightSkyShader";
 import { OnboardingSky } from "./OnboardingSky";
@@ -40,6 +41,21 @@ export interface WelcomeScreenWay extends WelcomeWay {
      * any way has one, so choosing moves nothing.
      */
     readonly note?: string;
+    /** The Happy Cloud mark before the action's words, for a way into Happy Cloud. */
+    readonly actionMark?: "happy-cloud";
+    onAction(): void;
+}
+
+/**
+ * A way back into a setup begun elsewhere, such as on a phone: under the
+ * chosen way's action after "or", quieter than it, and the same whichever
+ * way the toggle is on.
+ */
+export interface WelcomeScreenResume {
+    readonly label: string;
+    /** The Happy Cloud mark before the words, as on the way it resumes. */
+    readonly mark?: "happy-cloud";
+    readonly disabled?: boolean;
     onAction(): void;
 }
 
@@ -80,6 +96,8 @@ export interface WelcomeScreenProps {
          * room with nothing in it, so the line arriving moves nothing.
          */
         readonly status?: { readonly text: string; readonly tone?: "problem" } | null;
+        /** Resuming a setup begun on another device, under the action whichever way is chosen. */
+        readonly resume?: WelcomeScreenResume;
     };
     /** The window's top-right corner, for the ⋯ menu of what is not the point of the screen. */
     readonly menu?: ReactNode;
@@ -310,8 +328,41 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                     onClick={way.onAction}
                                     size="large"
                                 >
+                                    {way.actionMark === "happy-cloud" ? (
+                                        <HappyCloudMark
+                                            className="happy-welcome-screen__action-mark"
+                                            size={20}
+                                        />
+                                    ) : null}
                                     {way.actionLabel}
                                 </Button>
+                                {local.ways.resume ? (
+                                    <div
+                                        className="happy-welcome-screen__resume"
+                                        data-happy-desktop-ui="welcome-resume"
+                                    >
+                                        <span
+                                            aria-hidden="true"
+                                            className="happy-welcome-screen__or"
+                                        >
+                                            or
+                                        </span>
+                                        <Button
+                                            className="happy-welcome-screen__resume-action"
+                                            disabled={local.ways.resume.disabled}
+                                            onClick={local.ways.resume.onAction}
+                                            variant="secondary"
+                                        >
+                                            {local.ways.resume.mark === "happy-cloud" ? (
+                                                <HappyCloudMark
+                                                    className="happy-welcome-screen__action-mark"
+                                                    size={18}
+                                                />
+                                            ) : null}
+                                            {local.ways.resume.label}
+                                        </Button>
+                                    </div>
+                                ) : null}
                                 {local.ways.status === undefined ? null : (
                                     <p
                                         className="happy-welcome-screen__way-status"

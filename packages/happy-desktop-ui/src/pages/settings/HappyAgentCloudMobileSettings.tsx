@@ -102,7 +102,7 @@ export function HappyAgentCloudMobileSettings(props: HappyAgentCloudMobileSettin
                             }
                             description={
                                 props.unavailable ??
-                                `Scan with your phone to sign in to ${props.serverLabel}. You confirm the emoji here.`
+                                `Scan with your phone to sign in to ${props.serverLabel}. Your phone confirms the emoji.`
                             }
                             icon={<IconTile ionicon="qr-code-outline" tone="green" />}
                             label="Sign in on your phone"

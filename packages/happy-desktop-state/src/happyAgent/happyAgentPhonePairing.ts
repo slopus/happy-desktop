@@ -6,14 +6,20 @@
 export type HappyAgentPhonePairingHostState =
     /** The code is on screen until `expiresAt` (epoch ms). */
     | { readonly kind: "code"; readonly link: string; readonly expiresAt: number }
-    /** A phone scanned it and shows these four emoji; `claimId` names that phone's claim. */
+    /**
+     * A phone scanned it and shows these four emoji; `claimId` names that
+     * phone's claim. `confirmation: "phone"`: the phone confirms them and
+     * this computer only shows them; a shell from before says nothing, and
+     * this computer approves.
+     */
     | {
           readonly kind: "claimed";
           readonly claimId: string;
           readonly emoji: readonly string[];
           readonly expiresAt: number;
+          readonly confirmation?: "phone";
       }
-    /** This computer approved; the phone has not yet taken its sign-in. */
+    /** Approved, here or on the phone; the phone has not yet taken its sign-in. */
     | { readonly kind: "approved" }
     /** The phone is signed in. */
     | { readonly kind: "redeemed" }
@@ -60,6 +66,8 @@ export type HappyAgentPhonePairingSnapshot =
           readonly claimId: string;
           readonly emoji: readonly string[];
           readonly expiresAt: number;
+          /** The phone confirms; this computer shows the emoji and may only cancel. */
+          readonly confirmation?: "phone";
           /** Emoji match was pressed and the approval is on its way. */
           readonly approving?: true;
           /** Why the last approval did not go through. */
@@ -75,9 +83,11 @@ export type HappyAgentPhonePairingSnapshot =
 export type HappyAgentPhonePairingOutput = { readonly type: "pairingRedeemed" };
 
 /**
- * Signing a phone in to this server from the setup's last step: the code,
- * the four emoji both screens show, and this computer's answer. Only this
- * computer approves, and only the claim it showed.
+ * Signing a phone in to this server from the setup's last step or Settings:
+ * the code, the four emoji both screens show, and who answers them. On a
+ * shell that says so the phone confirms, and this computer follows the
+ * pairing until the phone redeems; on an older shell only this computer
+ * approves, and only the claim it showed.
  */
 export interface HappyAgentPhonePairingStore {
     get(): HappyAgentPhonePairingSnapshot;
@@ -88,6 +98,8 @@ export interface HappyAgentPhonePairingStore {
     pairingRetry(): void;
     /** Stops any pairing and forgets it, as on leaving the step. */
     pairingStop(): void;
+    /** Cancel, while a code or a phone's claim is on screen: stopped, and a new code a press away. */
+    pairingCancel(): void;
     /** Emoji match, for the claim on screen. */
     emojiMatchConfirm(claimId: string): void;
     /** Don't match: the pairing is stopped. */
@@ -135,6 +147,9 @@ export function happyAgentPhonePairingStoreCreate(
                           claimId: state.claimId,
                           emoji: state.emoji,
                           expiresAt: state.expiresAt,
+                          ...(state.confirmation === "phone"
+                              ? { confirmation: "phone" as const }
+                              : {}),
                       };
             case "expired":
                 return { kind: "ended", reason: "expired" };
@@ -212,11 +227,27 @@ export function happyAgentPhonePairingStoreCreate(
             stop();
             set(IDLE);
         },
+        pairingCancel() {
+            if (
+                snapshot.kind !== "code" &&
+                snapshot.kind !== "claimed" &&
+                snapshot.kind !== "making"
+            )
+                return;
+            stop();
+            set({ kind: "ended", reason: "cancelled" });
+        },
         emojiMatchConfirm(claimId) {
             const pairing = current;
             const attemptId = pairing?.attemptId;
             if (!pairing || !attemptId) return;
-            if (snapshot.kind !== "claimed" || snapshot.claimId !== claimId || snapshot.approving)
+            if (
+                snapshot.kind !== "claimed" ||
+                snapshot.claimId !== claimId ||
+                snapshot.approving ||
+                // The phone confirms its own claim; this computer never approves it.
+                snapshot.confirmation === "phone"
+            )
                 return;
             const { problem: _problem, ...shown } = snapshot;
             set({ ...shown, approving: true });

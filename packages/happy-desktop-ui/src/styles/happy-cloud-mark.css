@@ -1,0 +1,9 @@
+/* C-401 HappyCloudMark: the brand's cloud as a mask over the current ink. */
+.happy-cloud-mark {
+    display: block;
+    flex: none;
+    width: var(--happy-cloud-mark-size);
+    height: var(--happy-cloud-mark-size);
+    background: currentColor;
+    mask: var(--happy-cloud-mark-image) center / contain no-repeat;
+}

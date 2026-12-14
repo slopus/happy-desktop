@@ -320,6 +320,28 @@ const screens: readonly Screen[] = [
         },
     },
     {
+        id: "mobile-phone-confirms",
+        label: "Phone · the phone confirms the emoji",
+        props: {
+            currentStep: "mobileApp",
+            serverLabel: "Acme",
+            action: { label: "Continue", disabled: true, onSelect: noop },
+            skip: { onSelect: noop },
+            view: {
+                kind: "mobileApp",
+                appStoreUrl: APP_STORE,
+                playStoreUrl: PLAY_STORE,
+                registered: false,
+                phone: {
+                    kind: "claimed",
+                    confirmation: "phone",
+                    emoji: PHONE_EMOJI,
+                    onCancel: noop,
+                },
+            },
+        },
+    },
+    {
         id: "mobile-claimed-approving",
         label: "Phone · Emoji match pressed",
         props: {

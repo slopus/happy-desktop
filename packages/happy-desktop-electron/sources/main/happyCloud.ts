@@ -73,6 +73,21 @@ export interface HappyCloud {
      * The token goes to the account API in the request's body and nowhere else.
      */
     inviteAccept(token: string): Promise<HappyCloudInviteAcceptResult>;
+    /**
+     * Lists a server this computer was signed in to from a phone and holds the
+     * server's own tokens from that answer: the same sign-in `serverConnect`
+     * holds, issued for this computer alone. The server's address is this
+     * build's, from `name`, and the access token must name exactly that
+     * address as an audience. A server this computer is already signed in to
+     * keeps the sign-in it has, and the new one is refused. Tokens that are
+     * refused, or that `wanted` says nobody waits for any more, are revoked
+     * instead of held. Returns the connection ID.
+     */
+    serverSignedIn(
+        name: string,
+        tokens: Record<string, unknown>,
+        wanted: () => boolean,
+    ): Promise<DesktopServerSignInResult<string>>;
 }
 
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
@@ -627,6 +642,48 @@ export function happyCloudCreate(input: {
             // sign-in; it is never kept or reused after that.
             void signOut(HAPPY_CLOUD_ACCOUNT_ID);
             return serverHold(server.name, issued);
+        },
+        async serverSignedIn(name, tokens, wanted) {
+            // Tokens that are not held are not left standing either.
+            const refused = (failure: Failure): Failure => {
+                if (typeof tokens.refresh_token === "string" && tokens.refresh_token !== "")
+                    void revoke(tokens.refresh_token);
+                return failure;
+            };
+            const unreadable: Failure = {
+                ok: false,
+                message: "The server's sign-in couldn't be read.",
+                code: "failed",
+            };
+            if (!happyCloudServerNameValid(name)) return refused(unreadable);
+            // The address is this build's, from the name: never one handed over.
+            const url = happyCloudServerUrl(name);
+            const issued = serverTokenRead(tokens, url);
+            // A sign-in that cannot be refreshed, or kept across a restart, is not one.
+            if (!issued || issued.refreshToken === null || !tokenForServer(issued.accessToken, url))
+                return refused(unreadable);
+            // A sign-in this computer already has for the server stays as it
+            // is, one still being taken back from an earlier run included.
+            // Whoever holds it is not known to be who approved this one, and
+            // an approval never replaces another account's sign-in.
+            const connectionId = happyCloudConnectionId(name);
+            const held = input
+                .sessions()
+                .get()
+                .find((session) => session.connectionId === connectionId);
+            if (held !== undefined && held.state !== "signedOut")
+                return refused({
+                    ok: false,
+                    message: `This computer is already signed in to ${name}. To use another account, sign out of ${name} here first.`,
+                    code: "already_signed_in",
+                });
+            if (!wanted())
+                return refused({
+                    ok: false,
+                    message: "Signing in was cancelled.",
+                    code: "cancelled",
+                });
+            return serverHold(name, issued);
         },
     };
 }

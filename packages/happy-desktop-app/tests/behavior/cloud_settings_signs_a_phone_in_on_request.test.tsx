@@ -109,6 +109,60 @@ it("makes a code only when asked, and asks about the emoji with two equal answer
     view.unmount();
 });
 
+it("where the phone confirms, shows the emoji to compare with no answer here, and Cancel retries", async () => {
+    const { host, move } = shell();
+    const store = happyAgentPhonePairingStoreCreate(host);
+    const view = render(<Page store={store} />);
+    fireEvent.click(view.getByRole("button", { name: "Show QR code" }));
+    await settle();
+    // The signed-in computer's code lets anyone who scans it in: the page says to keep it private.
+    expect(view.getByRole("dialog").textContent).toContain("Keep this code private");
+
+    await move("attempt-1", {
+        kind: "claimed",
+        claimId: "claim-a",
+        emoji: ["🦊", "🌵", "🚲", "🍋"],
+        expiresAt: 300_000,
+        confirmation: "phone",
+    });
+    const dialog = view.getByRole("dialog");
+    expect(dialog.textContent).toContain("Confirm on your phone");
+    expect(view.getByLabelText("Verification emoji: 🦊 🌵 🚲 🍋")).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Emoji match" })).toBeNull();
+    expect(view.queryByRole("button", { name: "Don't match" })).toBeNull();
+
+    // The phone's own approval moves on, through approved to redeemed.
+    await move("attempt-1", { kind: "approved" });
+    expect(view.getByRole("dialog").textContent).toContain("Waiting for your phone");
+    await move("attempt-1", { kind: "redeemed" });
+    expect(view.getByRole("dialog").textContent).toContain("Signed in on your phone");
+    expect(host.approve).not.toHaveBeenCalled();
+    view.unmount();
+});
+
+it("Cancel on the phone's emoji stops the code, and a new one can be made", async () => {
+    const { host, move } = shell();
+    const store = happyAgentPhonePairingStoreCreate(host);
+    const view = render(<Page store={store} />);
+    fireEvent.click(view.getByRole("button", { name: "Show QR code" }));
+    await settle();
+    await move("attempt-1", {
+        kind: "claimed",
+        claimId: "claim-a",
+        emoji: ["🦊", "🌵", "🚲", "🍋"],
+        expiresAt: 300_000,
+        confirmation: "phone",
+    });
+    fireEvent.click(view.getByRole("button", { name: "Cancel" }));
+    await settle();
+    expect(host.cancel).toHaveBeenCalledWith("attempt-1");
+    expect(host.approve).not.toHaveBeenCalled();
+    fireEvent.click(view.getByRole("button", { name: "Show a new code" }));
+    await settle();
+    expect(host.begin).toHaveBeenCalledTimes(2);
+    view.unmount();
+});
+
 it("Don't match stops the code, and a new one can be made", async () => {
     const { host, move } = shell();
     const store = happyAgentPhonePairingStoreCreate(host);

@@ -290,6 +290,12 @@ export function happyAgentOnboardingStoreCreate(
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
         /** The desktop shell's way to sign a phone in to this server from the phone step. */
         readonly phonePairing?: HappyAgentPhonePairingHost;
+        /**
+         * This computer was signed in from a phone that already walked the
+         * setup (Resume mobile onboarding): the computer and AI steps are not
+         * asked again here, unless the server requires one.
+         */
+        readonly resumedFromPhone?: () => boolean;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -356,8 +362,16 @@ export function happyAgentOnboardingStoreCreate(
         thisComputer: options.thisComputer,
     });
     // A phone that finished signing in completes the step on the server: read it now.
+    // One that signed in without registering for notifications may leave the
+    // gate open, so the step is also gone on from once: the phone is in.
+    let phoneRedeemed = false;
     const phonePairing = options.phonePairing
-        ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => refresh())
+        ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => {
+              phoneRedeemed = true;
+              // An answer unchanged by the redemption publishes nothing: go on now.
+              publish(snapshot);
+              refresh();
+          })
         : undefined;
     let walk = initialFlow;
     let gatePending: string | undefined;
@@ -368,7 +382,14 @@ export function happyAgentOnboardingStoreCreate(
     let landing: AbortController | undefined;
 
     function read(state: HappyAgentOnboardingState) {
-        const gates = happyAgentOnboardingGatesRead(state);
+        const read = happyAgentOnboardingGatesRead(state);
+        const gates =
+            read && options.resumedFromPhone?.()
+                ? read.filter(
+                      (gate) =>
+                          gate.blocking || (gate.kind !== "computer" && gate.kind !== "inference"),
+                  )
+                : read;
         send({
             type: "read",
             gates:
@@ -449,6 +470,21 @@ export function happyAgentOnboardingStoreCreate(
         ) {
             importUnsubscribe();
             importUnsubscribe = undefined;
+        }
+        // The phone signed in here: an optional step goes on, done or not,
+        // once, without waiting for a notification registration that may
+        // never come. A required one waits for the server.
+        if (
+            phoneRedeemed &&
+            gate?.kind === "mobileApp" &&
+            !gate.blocking &&
+            (gate.status !== "open" || gate.requirement === "optional") &&
+            flow?.screen === "walking" &&
+            walk.top !== "other" &&
+            gatePending === undefined
+        ) {
+            phoneRedeemed = false;
+            queueMicrotask(() => gateContinue(gate.id));
         }
         // The phone step's code is made while the step is on screen and a
         // phone is still wanted, and stopped once it is not.

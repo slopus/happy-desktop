@@ -85,7 +85,7 @@ describe("happyCloudPhonePairing", () => {
         expect(shown).not.toContain("refresh-1");
         const start = api.calls[0]!;
         expect(start.path).toBe("/v1/phone-pairing/start");
-        expect(start.body).toEqual({ refreshToken: "refresh-1" });
+        expect(start.body).toEqual({ refreshToken: "refresh-1", confirmation: "phone" });
         expect(start.init.redirect).toBe("error");
         expect(start.init.credentials).toBe("omit");
     });
@@ -143,7 +143,7 @@ describe("happyCloudPhonePairing", () => {
         expect(api.calls.map((call) => call.body.refreshToken)).toEqual(["refresh-1", "refresh-2"]);
     });
 
-    it("approves only the claim on screen, and refuses one that changed since", async () => {
+    it("shows the phone's emoji for it to confirm, and never approves from here", async () => {
         const { api, host } = pairing();
         const begun = await host.begin(1, "cloud:acme");
         status = json(200, {
@@ -153,33 +153,20 @@ describe("happyCloudPhonePairing", () => {
             expiresAt: Date.now() + 300_000,
         });
         await vi.advanceTimersByTimeAsync(2_000);
-        const claimedA = await host.wait(1, begun.attemptId, begun.version);
-        expect(claimedA.state).toMatchObject({ kind: "claimed", claimId: CLAIM_A, emoji: EMOJI_A });
-
-        // Another phone claims before the person answers: the old answer is stale.
-        status = json(200, {
-            state: "claimed",
-            claimId: CLAIM_B,
-            emoji: EMOJI_B,
-            expiresAt: Date.now() + 300_000,
+        const claimed = await host.wait(1, begun.attemptId, begun.version);
+        expect(claimed.state).toMatchObject({
+            kind: "claimed",
+            claimId: CLAIM_A,
+            emoji: EMOJI_A,
+            confirmation: "phone",
         });
-        await vi.advanceTimersByTimeAsync(2_000);
-        const stale = await host.approve(1, begun.attemptId, CLAIM_A);
-        expect(stale.ok).toBe(false);
+        // A window from before that still offers Emoji match is refused here.
+        expect((await host.approve(1, begun.attemptId, CLAIM_A)).ok).toBe(false);
         expect(api.calls.some((call) => call.path === "/v1/phone-pairing/approve")).toBe(false);
-
-        expect(await host.approve(1, begun.attemptId, CLAIM_B)).toEqual({ ok: true });
-        const approve = api.calls.find((call) => call.path === "/v1/phone-pairing/approve")!;
-        expect(approve.body).toEqual({
-            code: CODE,
-            desktopSecret: SECRET,
-            claimId: CLAIM_B,
-            refreshToken: "refresh-1",
-        });
     });
 
-    it("follows an approval until the phone has redeemed it", async () => {
-        const { host } = pairing();
+    it("follows the phone's own confirmation through approved until it redeems", async () => {
+        const { api, host } = pairing();
         const begun = await host.begin(1, "cloud:acme");
         status = json(200, {
             state: "claimed",
@@ -188,29 +175,25 @@ describe("happyCloudPhonePairing", () => {
             expiresAt: Date.now() + 300_000,
         });
         await vi.advanceTimersByTimeAsync(2_000);
-        await host.approve(1, begun.attemptId, CLAIM_A);
-        const approved = await host.wait(1, begun.attemptId, 0);
+        const claimed = await host.wait(1, begun.attemptId, begun.version);
+        status = json(200, { state: "approved" });
+        await vi.advanceTimersByTimeAsync(2_000);
+        const approved = await host.wait(1, begun.attemptId, claimed.version);
         expect(approved.state.kind).toBe("approved");
         status = json(200, { state: "redeemed" });
         await vi.advanceTimersByTimeAsync(2_000);
         expect((await host.wait(1, begun.attemptId, approved.version)).state.kind).toBe("redeemed");
+        expect(api.calls.some((call) => call.path === "/v1/phone-pairing/approve")).toBe(false);
     });
 
-    it("refuses an approval Happy Cloud says is for another claim", async () => {
-        const { host } = pairing((path) =>
-            path === "/v1/phone-pairing/approve"
-                ? json(409, { code: "conflict", error: "claim mismatch" })
-                : undefined,
+    it("says unsupported, and asks no more, where Happy Cloud refuses phone confirmation", async () => {
+        const { api, host } = pairing((path) =>
+            path === "/v1/phone-pairing/start" ? json(400, { code: "invalid" }) : undefined,
         );
         const begun = await host.begin(1, "cloud:acme");
-        status = json(200, {
-            state: "claimed",
-            claimId: CLAIM_A,
-            emoji: EMOJI_A,
-            expiresAt: Date.now() + 300_000,
-        });
-        await vi.advanceTimersByTimeAsync(2_000);
-        expect((await host.approve(1, begun.attemptId, CLAIM_A)).ok).toBe(false);
+        expect(begun.state).toEqual({ kind: "unsupported" });
+        // Never a code this computer would approve in its place.
+        expect(api.calls.map((call) => call.path)).toEqual(["/v1/phone-pairing/start"]);
     });
 
     it("cancels at Happy Cloud, and a new code after that is a new pairing", async () => {
