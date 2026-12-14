@@ -79,7 +79,7 @@ function welcome(initial: "local" | "cloud") {
                 initial,
                 label: "Where Happy runs",
                 status: null,
-                resume: { label: "Resume mobile onboarding", mark: "happy-cloud", onAction: noop },
+                resume: { label: "Resume mobile onboarding", onAction: noop },
                 ways: [
                     {
                         actionLabel: "Self host on this computer",

@@ -28,7 +28,6 @@ export const happyAgentWelcomeWayCloud = {
  */
 export const happyAgentWelcomeResume = {
     label: "Resume mobile onboarding",
-    mark: "happy-cloud",
 } as const;
 
 /** Local, once this computer already runs Happy: the way into it instead of its setup. */

@@ -73,7 +73,7 @@ function welcome(
             ways={{
                 initial,
                 label: "Where Happy runs",
-                resume: { label: "Resume mobile onboarding", mark: "happy-cloud", onAction: noop },
+                resume: { label: "Resume mobile onboarding", onAction: noop },
                 status:
                     options.setup === "failed"
                         ? {
