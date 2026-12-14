@@ -405,7 +405,9 @@
     text-align: center;
 }
 
-.happy-cloud-onboarding__phone .happy-mobile-pairing__code-side > .happy-copy-button[data-captioned] {
+.happy-cloud-onboarding__phone
+    .happy-mobile-pairing__code-side
+    > .happy-copy-button[data-captioned] {
     margin-inline-start: 0;
 }
 
