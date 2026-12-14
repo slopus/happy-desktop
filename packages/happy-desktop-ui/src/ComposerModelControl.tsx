@@ -28,7 +28,10 @@ export type ComposerModelChoice = {
     efforts: readonly ComposerModelEffort[];
     /** The effort the model starts on when picked without one. */
     effort?: string;
-    /** The fastest speed the account offers it beyond its default, marked beside its name. */
+    /**
+     * The fastest speed the account offers it beyond its default, marked beside
+     * its name in the model list only: quick picks and the pill name it bare.
+     */
     speed?: "fast" | "ultrafast";
     disabled?: boolean;
 };
@@ -1882,18 +1885,9 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                     role="menuitemradio"
                                     type="button"
                                 >
-                                    {pick.row.model.speed === undefined ? (
-                                        <span className="happy-composer-model-control__name">
-                                            {pick.row.model.label}
-                                        </span>
-                                    ) : (
-                                        <span className="happy-composer-model-control__option-main">
-                                            <span className="happy-composer-model-control__name">
-                                                {pick.row.model.label}
-                                            </span>
-                                            <Speed speed={pick.row.model.speed} />
-                                        </span>
-                                    )}
+                                    <span className="happy-composer-model-control__name">
+                                        {pick.row.model.label}
+                                    </span>
                                     {pick.effort ? (
                                         <span className="happy-composer-model-control__quick-pick-effort">
                                             {pick.effort.shortLabel ?? pick.effort.label}
