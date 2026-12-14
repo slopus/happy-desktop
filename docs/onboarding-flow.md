@@ -58,3 +58,10 @@ claim it showed. It then waits until the phone redeems, and the gate's own
 poll moves the step on. Don't match, Skip and leaving cancel the pairing.
 Where the accounts API has no pairing, or the sign-in can't add a phone, the
 step lists manual steps and the store links instead of drawing any code.
+
+Settings › Mobile access offers the same pairing on every Happy Cloud server,
+apart from onboarding. **Show QR code** makes a code only when pressed. The
+session's own `phoneLink` store holds it, separate from the phone step's.
+Closing the dialog, leaving Settings or opening another server stops any code
+still waiting. Opening it again, even after a phone signed in, makes a new
+code. A shell without the pairing bridge shows the manual steps on the row.

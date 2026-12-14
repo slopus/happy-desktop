@@ -13,8 +13,6 @@ import {
     type HappyAgentProfileSnapshot,
     type HappyAgentProfileStore,
     type HappyAgentClockStore,
-    type HappyAgentPhonePairingSnapshot,
-    type HappyAgentPhonePairingStore,
 } from "happy-desktop-state";
 import {
     type CloudOnboardingComputerCommand,
@@ -25,13 +23,13 @@ import {
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
     type CloudOnboardingStepGroup,
-    type CloudOnboardingPhoneSignIn,
     type ThemeMode,
 } from "happy-desktop-ui";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import { appCloudProviderDialogProps, appCloudProviderRows } from "./appCloudProviderConnect";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
+import { appCloudPhoneSignIn } from "./appCloudPhoneSignIn";
 
 const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = {
     profile: "Profile",
@@ -93,44 +91,6 @@ export const appCloudServerCreateSteps: readonly CloudOnboardingStep[] = [
         ...STEP_BAR[kind],
     })),
 ];
-
-/**
- * The phone step's code and emoji as the page draws them, or nothing where
- * Happy Cloud cannot sign a phone in this way and the stores' codes stand.
- * Each answer names the claim it was shown for.
- */
-function phoneSignIn(
-    store: HappyAgentPhonePairingStore,
-    pairing: HappyAgentPhonePairingSnapshot,
-    now: number,
-): CloudOnboardingPhoneSignIn | undefined {
-    switch (pairing.kind) {
-        case "idle":
-        case "unsupported":
-            return undefined;
-        case "making":
-        case "approved":
-        case "redeemed":
-            return { kind: pairing.kind };
-        case "code":
-            return { kind: "code", link: pairing.link, expiresAt: pairing.expiresAt, now };
-        case "claimed": {
-            const { claimId } = pairing;
-            return {
-                kind: "claimed",
-                emoji: pairing.emoji,
-                ...(pairing.approving ? { approving: true } : {}),
-                ...(pairing.problem ? { problem: pairing.problem } : {}),
-                onMatch: () => store.emojiMatchConfirm(claimId),
-                onMismatch: () => store.emojiMismatchReport(claimId),
-            };
-        }
-        case "ended":
-            return { kind: "ended", reason: pairing.reason, onRetry: store.pairingRetry };
-        case "failed":
-            return { kind: "failed", message: pairing.message, onRetry: store.pairingRetry };
-    }
-}
 
 const noopSubscribe = () => () => undefined;
 const noSnapshot = () => undefined;
@@ -590,7 +550,7 @@ export function AppCloudOnboarding(props: {
                         playStoreUrl: gate.playStoreUrl,
                         registered: gate.registered || gate.status === "done",
                         ...(phoneStore && phonePairing
-                            ? { phone: phoneSignIn(phoneStore, phonePairing, now) }
+                            ? { phone: appCloudPhoneSignIn(phoneStore, phonePairing, now) }
                             : {}),
                     },
                     action: proceed,

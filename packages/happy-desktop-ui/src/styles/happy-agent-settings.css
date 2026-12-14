@@ -2865,3 +2865,34 @@ button.happy-agent-members__row:focus-visible {
     align-items: center;
     gap: 4px;
 }
+
+/*
+ * Signing a phone in to a Happy Cloud server from Mobile access: the same code,
+ * emoji and answers as setup's phone step, in the dialog's own ink, centred
+ * under one line of what to do.
+ */
+.happy-agent-cloud-mobile-settings__link-body {
+    --onboarding-foreground: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 8px;
+}
+
+.happy-agent-cloud-mobile-settings__copy {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    text-align: center;
+}
+
+/* The steps by hand, under their row, where no code can be made. */
+.happy-agent-cloud-mobile-settings__manual {
+    --onboarding-foreground: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 16px 16px 60px;
+}

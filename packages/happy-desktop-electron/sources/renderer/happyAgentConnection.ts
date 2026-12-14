@@ -66,6 +66,8 @@ import {
     happyAgentProfileRead,
     happyAgentProfileWireSaved,
     type HappyAgentPhonePairingHost,
+    type HappyAgentPhonePairingStore,
+    happyAgentPhonePairingStoreCreate,
 } from "happy-desktop-state";
 import { imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -143,6 +145,11 @@ export interface HappyAgentSession {
     readonly happyIntegration: () => HappyAgentIntegrationStore;
     /** Phones paired directly with this Happy Agent, and the pairing that adds one. */
     readonly mobileConnector: () => HappyAgentMobileConnectorStore;
+    /**
+     * Signing a phone in to this Happy Cloud server from Settings, apart from
+     * setup's phone step. Absent where the shell cannot.
+     */
+    readonly phoneLink?: () => HappyAgentPhonePairingStore;
     readonly profile: () => HappyAgentProfileStore | undefined;
     readonly providerUsage: HappyAgentProviderUsageStore | undefined;
     /** Which model configurations this window sends with, for the picker's quick picks. */
@@ -587,6 +594,9 @@ export function happyAgentConnectionOpen(input: {
               token: "happy-local-capability",
           })
         : undefined;
+    // Settings' own phone pairing, apart from setup's, made when first asked for.
+    const phonePairingHost = input.phonePairingHost;
+    let phoneLink: HappyAgentPhonePairingStore | undefined;
     const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
@@ -913,6 +923,14 @@ export function happyAgentConnectionOpen(input: {
                             ? pairingObserve.integration(client.happyIntegration())
                             : client.happyIntegration()),
                     mobileConnector: () => client.mobileConnector(),
+                    ...(phonePairingHost
+                        ? {
+                              phoneLink: () =>
+                                  (phoneLink ??= happyAgentPhonePairingStoreCreate(
+                                      phonePairingHost,
+                                  )),
+                          }
+                        : {}),
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
@@ -1087,6 +1105,7 @@ export function happyAgentConnectionOpen(input: {
             for (const unsubscribe of accountKeepWarm) unsubscribe();
             window.removeEventListener("focus", onboardingFocusRead);
             onboarding[Symbol.dispose]();
+            phoneLink?.[Symbol.dispose]();
             client[Symbol.dispose]();
             mobileConnector[Symbol.dispose]();
             clock[Symbol.dispose]();
