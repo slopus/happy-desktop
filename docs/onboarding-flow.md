@@ -22,8 +22,10 @@ analytics. A refusal or timeout returns home and triggers a fresh read.
 For a phone-to-desktop sign-in, the server supplies `desktopHandoff` with the
 gates in bootstrap, reads and skips. Desktop walks only required blockers,
 then, while still open, its compute step and then AI (optional ones keep their
-Skip); nothing the phone finished or skipped is asked again. A `desktop`
-target owes Complete even if it resumes with none left. A `paired` target
+Skip); nothing the phone finished or skipped is asked again. On a `paired`
+target whose only open steps are these, Desktop takes completion over from the
+phone for that walk. A `desktop` target owes Complete even if it resumes with
+none left. A `paired` target
 opens the workspace and leaves completion to the phone unless a new blocker
 appears. After a failed write, Desktop backs off and reads again before retrying
 in the background. `complete` ends the walk even if a step was pinned. A cached

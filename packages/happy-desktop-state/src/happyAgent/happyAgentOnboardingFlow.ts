@@ -77,6 +77,26 @@ function handoffOffered(gate: HappyAgentOnboardingGate, passed: ReadonlySet<stri
     );
 }
 
+/**
+ * A phone that keeps completion for itself has nothing left to do but what
+ * this desktop offers: its compute or AI is still open here, and every other
+ * step the phone could act on is finished or skipped. This desktop then
+ * finishes the walk and owes Complete, once, instead of the phone.
+ */
+function desktopFinishes(
+    gates: readonly HappyAgentOnboardingGate[] | undefined,
+    passed: ReadonlySet<string>,
+): boolean {
+    if (!gates?.some((gate) => handoffOffered(gate, passed))) return false;
+    return !gates.some(
+        (gate) =>
+            gate.kind !== "computer" &&
+            gate.kind !== "inference" &&
+            gate.status === "open" &&
+            happyAgentOnboardingGateShown(gate),
+    );
+}
+
 export function plan({ answer, pinned, passed, handoff }: OnboardingFlow) {
     const gates = answer?.gates ?? [];
     if (handoff) {
@@ -222,7 +242,8 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 (handoff === "phone" &&
                     (state === "desktop" ||
                         event.desktopHandoff?.required ||
-                        event.gates?.some(requiredBlocker)))
+                        event.gates?.some(requiredBlocker) ||
+                        (state === "paired" && desktopFinishes(event.gates, passed))))
             )
                 handoff = "desktop";
             return settle({
