@@ -193,7 +193,9 @@ it("reads the browser's actual text baseline and resulting vertical offset", asy
     );
 
     await view.ready();
-    expect(document.fonts.check('20px "JetBrains Mono Variable"')).toBe(true);
+    const font = '500 20px "JetBrains Mono Variable"';
+    expect(await document.fonts.load(font, "Hgx")).toHaveLength(1);
+    expect(document.fonts.check(font, "Hgx")).toBe(true);
 
     const text = view.$('[data-testid="baseline-text"]');
     const expectedBaseline = view.$('[data-testid="expected-baseline"]').bounds().y;
@@ -318,7 +320,11 @@ it("keeps baseline, font metrics, visible bounds, and optical center independent
     // Visible bounds use the shared backing-pixel grid, even though the
     // centered text element itself begins at a fractional CSS coordinate.
     expect(textBounds.x % 1).not.toBe(0);
-    const inkLeft = textBounds.x - hostBounds.x + visible.bounds.x;
+    // The two offsets are reported to 0.001px separately. Recover the actual
+    // backing-pixel edge before centring (5.688 + 0.813 is really 6.5px).
+    const reportedLeft = textBounds.x - hostBounds.x + visible.bounds.x;
+    const inkLeft = Math.round(reportedLeft * devicePixelRatio) / devicePixelRatio;
+    expect(Math.abs(reportedLeft - inkLeft)).toBeLessThanOrEqual(0.001 + Number.EPSILON * 10);
     const inkTop = textBounds.y - hostBounds.y + visible.bounds.y;
     const inkCenterX = inkLeft + visible.bounds.width / 2;
     const inkCenterY = inkTop + visible.bounds.height / 2;
@@ -332,7 +338,14 @@ it("keeps baseline, font metrics, visible bounds, and optical center independent
     const opticalX = textBounds.x - hostBounds.x + visible.center.x;
     const opticalY = textBounds.y - hostBounds.y + visible.center.y;
     expect(Math.abs(opticalX - 9)).toBeLessThanOrEqual(0.25);
-    const expectedOpticalY = server.browser === "webkit" ? -0.082 : -0.08;
+    const expectedOpticalY =
+        server.platform === "linux"
+            ? server.browser === "webkit"
+                ? -0.018
+                : 0.033
+            : server.browser === "webkit"
+              ? -0.082
+              : -0.08;
     expect(Math.abs(opticalY - 9 - expectedOpticalY)).toBeLessThanOrEqual(0.005);
     expect(opticalY).not.toBe(inkCenterY);
 
@@ -403,6 +416,20 @@ it("measures 0.05px font-size rasterization steps in every browser", async () =>
         const at = (size: number) => values.find((value) => value.size === size)!;
         expect(values).toHaveLength(21);
         expect(Math.abs(at(10.75).optical - at(10.8).optical)).toBeGreaterThan(0.005);
+        // FreeType puts the nearest whole-pixel ink centre at 11px in this
+        // pair. Chromium's geometricPrecision moves the baseline up by 1px.
+        if (server.platform === "linux") {
+            const precision = server.browser === "chromium" && mode === "precision";
+            if (mode === "normal") {
+                expect(Math.abs(at(11).optical)).toBeLessThan(Math.abs(at(10.8).optical));
+            }
+            expect(at(10.8).optical).toBeCloseTo(
+                server.browser === "webkit" ? 0.057 : precision ? -0.906 : 0.094,
+                3,
+            );
+            expect(at(10.8).bounds).toBe(precision ? -0.75 : 0.25);
+            continue;
+        }
         if (mode === "normal") {
             expect(Math.abs(at(10.8).optical)).toBeLessThan(Math.abs(at(11).optical));
         }
