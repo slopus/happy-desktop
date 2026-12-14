@@ -119,36 +119,6 @@ export function happyCloudWebPathParse(
     return { serverName, webOrigin, url: candidate, link };
 }
 
-/** Where the apps' own form of a server's web link lives, scheme and host and path, in lower case. */
-const APP_PREFIX = "happy://cloud/servers/";
-
-/**
- * The apps' own form of a Happy Cloud server's web link, which a page can
- * hand to an installed app where an https link would only reload the page:
- *
- *     https://<name>.happybases.com/<rest>  ⇄  happy://cloud/servers/<name>/<rest>
- */
-export function happyCloudWebAppLinkFormat(target: HappyCloudWebLinkTarget): string {
-    return `${APP_PREFIX}${target.serverName}/${target.url.slice(HAPPY_PREFIX.length)}`;
-}
-
-/**
- * What the apps' own form of a server's web link opens, read as strictly as
- * the web link itself; undefined for anything else, `happy://cloud/servers/<name>`
- * alone included (the server's own link).
- */
-export function happyCloudWebAppLinkParse(url: string): HappyCloudWebLinkTarget | undefined {
-    if (url.length > LENGTH_MAX) return undefined;
-    const prefix = url
-        .slice(0, APP_PREFIX.length)
-        .replace(/[A-Z]/gu, (letter) => String.fromCharCode(letter.charCodeAt(0) + 32));
-    if (prefix !== APP_PREFIX) return undefined;
-    const rest = url.slice(APP_PREFIX.length);
-    const slash = rest.indexOf("/");
-    if (slash <= 0) return undefined;
-    return happyCloudWebPathParse(rest.slice(0, slash), rest.slice(slash));
-}
-
 /** What each kind of thing is called to a person, with its article. */
 const NOUNS = {
     agent: "an agent",

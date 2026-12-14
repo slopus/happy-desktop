@@ -1,7 +1,7 @@
 /*
  * C-400 CloudWebServerPage — a Happy Cloud server's web address for a browser
  * that cannot show its work, in link.happy.page's look: the onboarding sky,
- * IBM Plex Sans, the server's letter and name, and one frosted card.
+ * IBM Plex Sans, the server's picture and name, and one frosted card.
  */
 
 /* IBM Plex Sans, as happy.engineering and link.happy.page set their words.
@@ -73,6 +73,11 @@
     height: 72px;
     border-radius: 20px;
     font-size: 32px;
+}
+
+/* The server's place before its health says who it is: kept, not drawn. */
+.happy-cloud-web-page [data-pending] {
+    visibility: hidden;
 }
 
 /* The server's name, as link.happy.page sets "Happy". */

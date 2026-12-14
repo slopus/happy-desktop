@@ -1,13 +1,17 @@
 import { Box } from "./Box";
 import { Button } from "./Button";
-import { CloudWebServerPage, type CloudWebServerPageDevice } from "./CloudWebServerPage";
+import {
+    CloudWebServerPage,
+    type CloudWebServer,
+    type CloudWebServerPageDevice,
+} from "./CloudWebServerPage";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
 
 export interface CloudWebSignInScreenProps {
     readonly appearance: ThemeMode;
-    /** The server this page is, by its name. */
-    readonly server: string;
+    /** The server this page is, once its health said; its name is never the handle. */
+    readonly server?: CloudWebServer;
     readonly device: CloudWebServerPageDevice;
     /**
      * What a shared link that brought the reader here names, with its
@@ -48,14 +52,18 @@ export function CloudWebSignInScreen(props: CloudWebSignInScreenProps) {
         <CloudWebServerPage
             appearance={props.appearance}
             copy={
-                waiting === undefined
-                    ? `Sign in to ${props.server} with your Happy account.`
-                    : `Sign in to ${props.server} to see it.`
+                props.server === undefined
+                    ? waiting === undefined
+                        ? "Sign in with your Happy account."
+                        : "Sign in to see it."
+                    : waiting === undefined
+                      ? `Sign in to ${props.server.name} with your Happy account.`
+                      : `Sign in to ${props.server.name} to see it.`
             }
             device={props.device}
             onScreenPress={props.onScreenPress}
             onSignIn={props.onSignIn}
-            server={props.server}
+            {...(props.server === undefined ? {} : { server: props.server })}
             title={
                 waiting === undefined
                     ? "Sign in to see your team’s work"

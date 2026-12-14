@@ -1748,6 +1748,7 @@ export {
 export { CloudWebSignInScreen, type CloudWebSignInScreenProps } from "./CloudWebSignInScreen";
 export {
     CloudWebServerPage,
+    type CloudWebServer,
     type CloudWebServerPageDevice,
     type CloudWebServerPageProps,
 } from "./CloudWebServerPage";

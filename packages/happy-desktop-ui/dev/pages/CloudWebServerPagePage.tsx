@@ -1,4 +1,8 @@
-import { CloudWebServerPage, type CloudWebServerPageDevice } from "../../src/CloudWebServerPage";
+import {
+    CloudWebServerPage,
+    type CloudWebServer,
+    type CloudWebServerPageDevice,
+} from "../../src/CloudWebServerPage";
 import { CloudWebSignInScreen } from "../../src/CloudWebSignInScreen";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -9,6 +13,10 @@ export const componentNumber = "C-400";
 const PHONE = { width: 390, height: 844 } as const;
 const COMPUTER = { width: 1100, height: 760 } as const;
 const noop = () => undefined;
+const pictureUrl = new URL("../assets/cloud-web-server-picture.webp", import.meta.url).href;
+/** A server with a picture, and one without, which wears its name's letter. */
+const PICTURED: CloudWebServer = { name: "Core Labs", imageUrl: pictureUrl };
+const LETTERED: CloudWebServer = { name: "Northwind" };
 
 const SPECIMENS: readonly {
     readonly slug: string;
@@ -70,7 +78,7 @@ export function CloudWebServerPagePage() {
         >
             {SPECIMENS.map((specimen, index) => (
                 <FullScreenSpecimen
-                    detail="onboarding sky · IBM Plex Sans · 72px server letter · 420px card · 50px pill buttons"
+                    detail="onboarding sky · IBM Plex Sans · 72px server picture or letter · 420px card · 50px pill buttons"
                     key={specimen.slug}
                     label={specimen.label}
                     number={String(index + 1).padStart(2, "0")}
@@ -81,11 +89,15 @@ export function CloudWebServerPagePage() {
                         {specimen.page === "link" ? (
                             <CloudWebServerPage
                                 appearance={specimen.appearance}
-                                copy="Open it in the Happy app, or sign in to see it here."
+                                copy={
+                                    specimen.device === "computer"
+                                        ? "Open it in the Happy app, or sign in to see it here."
+                                        : "Open it in the Happy app."
+                                }
                                 device={specimen.device}
                                 onSignIn={noop}
-                                openHref="happy://cloud/servers/core/agents/x1"
-                                server="core"
+                                openHref="happy://4f2c9a7e-1b3d-4e8f-9a6c-2d7b5e1f0c83/agents/x1"
+                                server={PICTURED}
                                 title="Someone shared an agent with you"
                             />
                         ) : (
@@ -97,7 +109,7 @@ export function CloudWebServerPagePage() {
                                 onTestLoginChange={noop}
                                 onTestPasswordChange={noop}
                                 onTestSignIn={noop}
-                                server="core"
+                                server={LETTERED}
                                 {...(specimen.appearance === "light"
                                     ? { waiting: "an artifact" }
                                     : {})}

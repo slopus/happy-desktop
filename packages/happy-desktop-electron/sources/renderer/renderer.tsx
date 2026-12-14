@@ -8,7 +8,9 @@ import {
     cloudWebLinkTake,
     cloudWebPaymentsReturn,
     cloudWebSessionEndSubscribe,
+    cloudWebHealthRead,
     cloudWebSignIn,
+    type CloudWebHealth,
     cloudWebSignOut,
 } from "./cloudWeb";
 import { useSyncExternalStore, type ReactNode } from "react";
@@ -77,7 +79,6 @@ import {
     happyAgentAttentionStoreOwnedCreate,
     happyAgentClockStoreCreate,
     happyLinkInboxStoreCreate,
-    happyCloudWebAppLinkFormat,
     happyCloudWebLinkFormat,
     happyCloudWebLinkNoun,
     happyCloudWebOrigin,
@@ -125,6 +126,7 @@ import {
     ThemeScope,
     CloudWebServerPage,
     CloudWebSignInScreen,
+    type CloudWebServer,
     CloudPhoneSignInScreen,
     OnboardingHelp,
     OnboardingMore,
@@ -194,6 +196,7 @@ import {
 } from "./happyAgentDirectoryLinkTarget";
 import {
     cloudWebDevice,
+    cloudWebHealthStoreCreate,
     cloudWebOpenInAppHref,
     cloudWebOpenInAppStoreCreate,
     type CloudWebOpenInAppStore,
@@ -1831,6 +1834,17 @@ const cloudWebLinkOpened = cloudWebSession
     : undefined;
 /** The device the cloud web app runs on; a phone has no web app, only its link page. */
 const cloudWebDeviceIs = cloudWebDevice(navigator);
+/** What this page's server tells anyone: its instance, which Open in Happy names, its name and picture. */
+const cloudWebHealth = cloudWebHealthStoreCreate(cloudWebHealthRead);
+
+/** The server as a visitor sees it, once its health named it; never by its handle. */
+function cloudWebServerShown(health: CloudWebHealth | undefined): CloudWebServer | undefined {
+    if (health?.name === undefined) return undefined;
+    return {
+        name: health.name,
+        ...(health.imageUrl === undefined ? {} : { imageUrl: health.imageUrl }),
+    };
+}
 /** A phone opened a link: the page that hands it to the app is all there is. */
 const cloudWebLinkPageOnly = cloudWebLinkOpened !== undefined && cloudWebDeviceIs !== "computer";
 if (cloudWebLinkOpened && !cloudWebLinkPageOnly) cloudWebLinkTake(cloudWebLinkOpened);
@@ -2166,7 +2180,7 @@ function CloudWebOpenInApp(props: {
     const instanceId = directory.happyAgents.find(
         (entry) => entry.webOrigin === props.target.webOrigin,
     )?.instanceId;
-    const href = cloudWebOpenInAppHref(props.target, instanceId, cloudWebDeviceIs);
+    const href = cloudWebOpenInAppHref(props.target, instanceId);
     if (href === undefined) return null;
     return (
         <OpenInAppPill
@@ -3459,18 +3473,27 @@ if (cloudWebLinkPageOnly && cloudWebLinkOpened) {
  * to it in the app, or to sign in on a computer.
  */
 function CloudWebLinkPage(props: { readonly target: HappyCloudWebLinkTarget }) {
+    const health = useSyncExternalStore(
+        cloudWebHealth.subscribe,
+        cloudWebHealth.get,
+        cloudWebHealth.get,
+    );
+    const openHref = cloudWebOpenInAppHref(props.target, health?.instanceId);
+    const server = cloudWebServerShown(health);
     return (
         <CloudWebServerPage
             appearance="system"
             copy={
-                cloudWebDeviceIs === "computer"
-                    ? "Open it in the Happy app, or sign in to see it here."
-                    : "Open it in the Happy app."
+                openHref === undefined
+                    ? "Sign in to see it here."
+                    : cloudWebDeviceIs === "computer"
+                      ? "Open it in the Happy app, or sign in to see it here."
+                      : "Open it in the Happy app."
             }
             device={cloudWebDeviceIs}
             onSignIn={cloudWebSignIn}
-            openHref={happyCloudWebAppLinkFormat(props.target)}
-            server={props.target.serverName}
+            {...(openHref === undefined ? {} : { openHref })}
+            {...(server === undefined ? {} : { server })}
             title={`Someone shared ${happyCloudWebLinkNoun(props.target)} with you`}
         />
     );
@@ -3479,11 +3502,14 @@ function CloudWebLinkPage(props: { readonly target: HappyCloudWebLinkTarget }) {
 /** The cloud web app's page while it has no sign-in. */
 function CloudWebSignedOut(props: { readonly store: CloudWebSignInStore }) {
     const { test } = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const server = cloudWebServerShown(
+        useSyncExternalStore(cloudWebHealth.subscribe, cloudWebHealth.get, cloudWebHealth.get),
+    );
     return (
         <CloudWebSignInScreen
             appearance="system"
             device={cloudWebDeviceIs}
-            server={cloudWebSession?.serverName ?? window.location.hostname}
+            {...(server === undefined ? {} : { server })}
             {...(cloudWebLinkOpened ? { waiting: happyCloudWebLinkNoun(cloudWebLinkOpened) } : {})}
             onScreenPress={props.store.screenPress}
             onSignIn={cloudWebSignIn}

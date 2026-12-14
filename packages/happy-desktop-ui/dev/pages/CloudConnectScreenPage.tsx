@@ -489,7 +489,7 @@ export function CloudConnectScreenPage() {
                                 appearance="system"
                                 device="computer"
                                 onScreenPress={noop}
-                                server="acme"
+                                server={{ name: "Acme" }}
                                 onSignIn={noop}
                                 onTestLoginChange={noop}
                                 onTestPasswordChange={noop}

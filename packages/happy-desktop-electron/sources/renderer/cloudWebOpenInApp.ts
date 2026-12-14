@@ -1,8 +1,4 @@
-import {
-    happyCloudWebAppLinkFormat,
-    happyExternalLinkFormat,
-    type HappyCloudWebLinkTarget,
-} from "happy-desktop-state";
+import { happyExternalLinkFormat, type HappyCloudWebLinkTarget } from "happy-desktop-state";
 
 /** Whether the person dismissed the offer, which lasts as long as the page. */
 export interface CloudWebOpenInAppStore {
@@ -47,19 +43,45 @@ export function cloudWebDevice(browser: {
     return "computer";
 }
 
+/** What this server's public health said, once it has; asked at most once. */
+export interface CloudWebHealthStore<Health> {
+    get(): Health | undefined;
+    subscribe(listener: () => void): () => void;
+}
+
+export function cloudWebHealthStoreCreate<Health>(
+    read: () => Promise<Health | undefined>,
+): CloudWebHealthStore<Health> {
+    const listeners = new Set<() => void>();
+    let health: Health | undefined;
+    let asked = false;
+    return {
+        get: () => health,
+        subscribe(listener) {
+            listeners.add(listener);
+            if (!asked) {
+                asked = true;
+                void read().then((read) => {
+                    if (read === undefined) return;
+                    health = read;
+                    for (const each of listeners) each();
+                });
+            }
+            return () => listeners.delete(listener);
+        },
+    };
+}
+
 /**
- * Where "Open in app" sends the link this page was opened at. On a phone it
- * is the apps' own form, `happy://cloud/servers/<name>/<link>`: a link to
- * the page's own address would only reload it. On a computer it is the instance link the desktop app opens on
- * this server, `happy://<instanceId>/…`, which needs the instance this
- * server's health reports; nothing until it has.
+ * Where "Open in Happy" sends the link this page was opened at, on phones and
+ * computers alike: the instance link the apps open on this server,
+ * `happy://<instanceId>/…`. A link to the page's own address would only
+ * reload it, so without the instance there is nothing to open.
  */
 export function cloudWebOpenInAppHref(
     target: HappyCloudWebLinkTarget,
     instanceId: string | undefined,
-    device: CloudWebDevice,
 ): string | undefined {
-    if (device !== "computer") return happyCloudWebAppLinkFormat(target);
     if (instanceId === undefined) return undefined;
     const href = happyExternalLinkFormat(instanceId, target.url);
     return href === target.url ? undefined : href;

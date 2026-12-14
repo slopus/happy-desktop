@@ -147,6 +147,52 @@ export async function cloudWebSessionRead(): Promise<boolean> {
 
 const originalFetch: typeof globalThis.fetch = globalThis.fetch.bind(globalThis);
 
+/**
+ * What this server's health tells anyone, without a sign-in: the instance an
+ * instance link, `happy://<instanceId>/…`, names, and the server's display
+ * name and picture. Each is there only when the server says it.
+ */
+export interface CloudWebHealth {
+    readonly instanceId?: string;
+    readonly name?: string;
+    readonly imageUrl?: string;
+}
+
+/** Reads this server's public health; nothing when it does not answer. */
+export async function cloudWebHealthRead(): Promise<CloudWebHealth | undefined> {
+    const response = await originalFetch("/v0/health", {
+        credentials: "same-origin",
+        headers: { accept: "application/json" },
+    }).catch(() => undefined);
+    if (!response?.ok) return undefined;
+    const body = (await response.json().catch(() => undefined)) as
+        | { readonly instanceId?: unknown; readonly name?: unknown; readonly image?: unknown }
+        | undefined;
+    const text = (value: unknown) =>
+        typeof value === "string" && value.trim() !== "" ? value.trim() : undefined;
+    const instanceId = text(body?.instanceId);
+    const name = text(body?.name);
+    const imageUrl = pictureUrl(text(body?.image));
+    return {
+        ...(instanceId === undefined ? {} : { instanceId }),
+        ...(name === undefined ? {} : { name }),
+        ...(imageUrl === undefined ? {} : { imageUrl }),
+    };
+}
+
+/** A picture's address, resolved against this page, when it is a web address at all. */
+function pictureUrl(value: string | undefined): string | undefined {
+    if (value === undefined) return undefined;
+    try {
+        const url = new URL(value, window.location.origin);
+        return url.protocol === "https:" || url.origin === window.location.origin
+            ? url.href
+            : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 const refresh = cloudWebRefreshCreate({
     post: () =>
         originalFetch(REFRESH_PATH, { method: "POST", credentials: "same-origin" }).then(

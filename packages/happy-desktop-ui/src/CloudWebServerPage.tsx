@@ -29,10 +29,21 @@ const OPEN_TIMEOUT_MS = 2500;
 
 export type CloudWebServerPageDevice = "ios" | "android" | "computer";
 
+/** A Happy Cloud server as its own health shows it to anyone: its name and picture. */
+export interface CloudWebServer {
+    /** Its display name, never its address's handle. */
+    readonly name: string;
+    /** Its picture; without one it wears its name's letter. */
+    readonly imageUrl?: string;
+}
+
 export interface CloudWebServerPageProps {
     readonly appearance: ThemeMode;
-    /** The Happy Cloud server, by its name: shown big, with its letter. */
-    readonly server: string;
+    /**
+     * The Happy Cloud server, shown big with its picture; until it is known
+     * its place stays empty, so nothing moves when it arrives.
+     */
+    readonly server?: CloudWebServer;
     /** The one sentence the page is: "Someone shared a task with you". */
     readonly title: string;
     /** What to do about it, in a line. */
@@ -51,7 +62,7 @@ export interface CloudWebServerPageProps {
 /**
  * C-400 CloudWebServerPage — a Happy Cloud server's web address, for a
  * browser that cannot show its work: signed out, or a phone, which has no web
- * app. link.happy.page's sky and typeface, the server's letter and name big,
+ * app. link.happy.page's sky and typeface, the server's picture and name big,
  * one sentence of what is here, one line of what to do, and the buttons:
  * Open in Happy when a link was shared, Sign in on a computer, and the
  * store's badge on a phone. It says nothing technical: no IDs, no paths.
@@ -59,6 +70,7 @@ export interface CloudWebServerPageProps {
 export function CloudWebServerPage(props: CloudWebServerPageProps) {
     const [hint, setHint] = useState(false);
     const waiting = useRef<number | undefined>(undefined);
+    const server = props.server;
     const phone = props.device !== "computer";
     const store = props.device === "computer" ? undefined : STORES[props.device];
     // On a phone a shared link opens in the app, which has its own sign-in.
@@ -92,12 +104,20 @@ export function CloudWebServerPage(props: CloudWebServerPageProps) {
             <OnboardingSky appearance={props.appearance} className="happy-cloud-web-page__sky" />
             <main className="happy-cloud-web-page__stage">
                 <Avatar
+                    aria-hidden={server === undefined ? true : undefined}
                     className="happy-cloud-web-page__server-art"
-                    initials={props.server.slice(0, 1).toUpperCase()}
+                    data-pending={server === undefined ? "" : undefined}
+                    initials={server?.name.slice(0, 1).toUpperCase() ?? ""}
                     size="lg"
                     type="agent"
+                    {...(server?.imageUrl === undefined ? {} : { imageUrl: server.imageUrl })}
                 />
-                <p className="happy-cloud-web-page__server">{props.server}</p>
+                <p
+                    className="happy-cloud-web-page__server"
+                    data-pending={server === undefined ? "" : undefined}
+                >
+                    {server?.name ?? "\u00a0"}
+                </p>
                 <section
                     className="happy-cloud-web-page__card"
                     data-happy-desktop-ui="cloud-web-server-card"
