@@ -1964,7 +1964,10 @@ export function happyAgentDirectoryStoreCreate(
             if (snapshot.activeHappyAgentId === id) {
                 const current = snapshot.happyAgents.find((entry) => entry.id === id)?.setup
                     ?.onboarding;
-                if (current && (joined || current.get().flow?.screen === "leaving")) {
+                const flow = current?.get().flow;
+                // Selecting the server on screen again reopens the setup its
+                // reader closed while it was still required.
+                if (current && (joined || (flow?.screen === "away" && flow.offered))) {
                     joining = undefined;
                     current.onboardingShow(true, joined);
                 }

@@ -7,7 +7,7 @@ import {
 /** The connection's walk. See docs/onboarding-flow.md for how Desktop presents it. */
 type Top = "home" | "walk" | "other";
 type Screen =
-    | { readonly kind: "away" | "walking" | "leaving" }
+    | { readonly kind: "away" | "walking" }
     | { readonly kind: "finishing"; readonly ticket: number }
     | { readonly kind: "landing"; readonly agent: string };
 
@@ -22,7 +22,7 @@ export type OnboardingEvent =
       }
     | { type: "leave"; gate: string }
     | { type: "completed"; ticket: number; agent?: string }
-    | { type: "back" | "exit" | "settled" | "landed" };
+    | { type: "exit" | "settled" | "landed" };
 
 export interface OnboardingFlow {
     readonly screen: Screen;
@@ -32,6 +32,8 @@ export interface OnboardingFlow {
     readonly passed: ReadonlySet<string>;
     readonly joined: boolean;
     readonly later: boolean;
+    /** Closed with a blocker open: it stays closed until the server is opened again. */
+    readonly closed: boolean;
     readonly covered: boolean;
     readonly tickets: number;
 }
@@ -42,6 +44,7 @@ export const start: OnboardingFlow = {
     passed: new Set(),
     joined: false,
     later: false,
+    closed: false,
     covered: false,
     tickets: 0,
 };
@@ -62,7 +65,6 @@ export function plan({ answer, pinned, passed }: OnboardingFlow) {
         gates,
         current,
         sequence,
-        previous: current && sequence[sequence.indexOf(current.id) - 1],
         blocked: !!blocker,
     };
 }
@@ -73,12 +75,12 @@ interface Next {
 }
 
 function settle(flow: OnboardingFlow, last = flow.pinned): Next {
-    const { screen, top, answer, joined, later, tickets } = flow;
+    const { screen, top, answer, joined, later, closed, tickets } = flow;
     if (!answer || (screen.kind !== "walking" && (screen.kind !== "away" || top === "other")))
         return { flow };
     const { current, blocked } = plan(flow);
     if (current) {
-        if (screen.kind === "away" && later && !blocked)
+        if (screen.kind === "away" && (closed || (later && !blocked)))
             return { flow: { ...flow, covered: false } };
         return { flow: { ...flow, screen: { kind: "walking" }, pinned: current.id } };
     }
@@ -109,9 +111,7 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 ...flow,
                 joined: flow.joined || !!event.joined,
                 passed: event.profiled ? new Set(passed).add("profile") : passed,
-                ...(screen.kind === "leaving"
-                    ? { screen: { kind: "away" }, pinned: undefined }
-                    : {}),
+                closed: false,
             };
             const { current, blocked } = plan(opened);
             return settle({
@@ -130,22 +130,20 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                 pinned,
             );
         case "exit":
-        case "back": {
+            // Closing never leaves the server: the reader stays on it, and
+            // onboarding returns when the server is opened again.
             if (screen.kind !== "walking") return { flow };
-            const { previous, blocked } = plan(flow);
-            if (event.type === "back" && previous) return { flow: { ...flow, pinned: previous } };
-            if (blocked) return { flow: { ...flow, screen: { kind: "leaving" } } };
             return {
                 flow: {
                     ...flow,
                     screen: { kind: "away" },
                     pinned: undefined,
                     later: true,
+                    closed: plan(flow).blocked,
                     joined: false,
                     covered: false,
                 },
             };
-        }
         case "completed":
             if (screen.kind !== "finishing" || screen.ticket !== event.ticket) return { flow };
             return settle({

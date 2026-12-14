@@ -40,9 +40,7 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly placeholderSeed: string;
     readonly onRetry: () => void;
     readonly onExternalOpen?: (url: string) => void;
-    /** Back from the setup's first step: the Happy Cloud account's servers. */
-    readonly onServersShow?: () => void;
-    /** Save and exit: out of setup, onto the server last opened that is ready to use. */
+    /** Exit from a profile-only setup: onto the server last opened that is ready to use. */
     readonly onSetupExit?: () => void;
     /** A Happy Cloud server's AI connections, plugins and payments, for its gates. */
     readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
@@ -94,8 +92,8 @@ export function HappyAgentOnboardingBoundary(props: {
             </SetupCover>
         );
     if (snapshot.flow) {
-        // Setup takes the whole window, the connection rail included, and
-        // gives it back when the reader finishes.
+        // Setup takes the server's place beside the connection rail, which
+        // stays usable, and gives it back when the reader finishes or closes it.
         return (
             <SetupCover>
                 <AppCloudOnboarding
@@ -112,8 +110,6 @@ export function HappyAgentOnboardingBoundary(props: {
                     {...(props.providers ? { providers: props.providers } : {})}
                     {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                     {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
-                    {...(props.onServersShow ? { onServersShow: props.onServersShow } : {})}
-                    {...(props.onSetupExit ? { onSetupExit: props.onSetupExit } : {})}
                 />
             </SetupCover>
         );

@@ -390,8 +390,6 @@ export interface HappyAgentOnboardingFlow {
     readonly sequence: readonly string[];
     /** The gate on screen, or `undefined` once nothing is left to show. */
     readonly current?: HappyAgentOnboardingGate;
-    /** The step Back returns to: the one before the gate on screen. Absent on the first. */
-    readonly previous?: string;
     /** A required step is still open, so the server refuses work until it is done. */
     readonly blocked: boolean;
     readonly screen: import("./happyAgentOnboardingFlow.js").OnboardingFlow["screen"]["kind"];

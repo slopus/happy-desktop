@@ -47,8 +47,6 @@ export interface DesktopCloudConnectStore {
     connectOpen(): void;
     /** The start page's way to Happy Cloud, in its place; Back returns to it. */
     welcomeConnectOpen(): void;
-    /** Back from the first step of a server's setup: the account's servers in its place. */
-    setupServersOpen(): void;
     /** A waitlisted server picked in the sidebar: its reservation, asked again every few seconds. */
     waitlistShow(name: string): void;
     /** The close button, Esc and Cancel. */
@@ -978,7 +976,6 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         surface: () => surface,
         connectOpen: () => flowOpen(false, OPENED),
-        setupServersOpen: () => flowOpen(true, OPENED),
         welcomeConnectOpen: () => flowOpen(true, OPENED, true),
         waitlistShow: (server) => flowOpen(false, { type: "openedKept", server }),
         connectCancel: () => void send({ type: "dismissed" }),

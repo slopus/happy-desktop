@@ -699,7 +699,6 @@ function Step(props: { readonly mode: ThemeMode; readonly shot: Shot }) {
             <CloudOnboardingScreen
                 action={{ label: "Continue", disabled: !done, onSelect: noop }}
                 appearance={props.mode}
-                back={{ onSelect: noop }}
                 currentStep="plugins"
                 exit={{ onSelect: noop }}
                 footnote="Connect a plugin to continue."

@@ -274,7 +274,6 @@ function Step(props: {
                           ? "Run the command on a machine to continue."
                           : "Can’t connect one? Ask Olga.",
               }),
-        back: { onSelect: noop },
         exit: { onSelect: noop },
     };
     return (
@@ -483,7 +482,6 @@ function Journey(props: {
             <SetupCover>
                 <CloudOnboardingScreen
                     appearance={props.mode}
-                    back={{ onSelect: noop }}
                     currentStep={props.current}
                     exit={{ onSelect: noop }}
                     serverLabel={SERVER}

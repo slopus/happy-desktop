@@ -1,9 +1,11 @@
 # Happy Cloud onboarding on Desktop
 
 Desktop follows `happy/docs/onboarding-flow.md`. The [traces](onboarding-flow/vectors.json)
-are a byte-for-byte copy of `happy/docs/onboarding-flow/vectors.json` at
-`f8e2e142322b89c9330217103d634e7f0bcccd07`. To update them from a sibling
-`happy` checkout, copy the file, record its revision here and replay the suite.
+are a copy of `happy/docs/onboarding-flow/vectors.json` at
+`f8e2e142322b89c9330217103d634e7f0bcccd07`, edited here for ✕ staying on the
+server and no Back until happy's copy carries the same rules. To update them
+from a sibling `happy` checkout, copy the file, record its revision here and
+replay the suite.
 
 ```sh
 cp ../happy/docs/onboarding-flow/vectors.json docs/onboarding-flow/
@@ -20,7 +22,9 @@ analytics. A refusal or timeout returns home and triggers a fresh read.
 - **Away** leaves the workspace available. Selecting a connection sends Opened
   and Shown(home). Creation, fresh joins and invite entry signal a join. Desktop
   saves profiles inside the walk, so only the replay uses Opened(profiled).
-- **Walking** replaces the workspace with `SetupCover`. Desktop has no separate
+- **Walking** replaces the workspace with `SetupCover`, beside the connection
+  rail, which stays usable. The rail hides only while the server has nowhere
+  else to switch to, as for the first server. Desktop has no separate
   walk route to restore. Its selected workspace stays home in the reducer even
   under the cover. Switching away sends Shown(other). A background connection
   can report that a step is ready without presenting it.
@@ -29,9 +33,13 @@ analytics. A refusal or timeout returns home and triggers a fresh read.
   after three seconds offline.
 - **Landing** waits for selection and opens the addressed conversation under the
   cover. Landed releases it. A failed handoff returns to the workspace.
-- **Leaving** sends a blocked reader to the most recently used ready connection,
-  another ready one or the start screen. Reopening clears the old pin. Exiting
-  an optional walk defers it on this connection until a blocker appears.
+- **Exit** (✕) closes the walk and keeps the reader on this server, blocked or
+  not; it never leaves the server or returns to the start screen. A blocked
+  walk comes back when the server is opened again, by selecting it (even when
+  it is already on screen) or on the next launch. Exiting an optional walk
+  defers it on this connection until a blocker appears.
+- There is no Back between steps. A page pushed inside a step, such as a
+  plugin's dialog, keeps its own way back to that step.
 
 Desktop keeps its computer step, moving it ahead of AI when the shell can find
 local sign-ins. The existing parser filters retired avatar and both payment IDs

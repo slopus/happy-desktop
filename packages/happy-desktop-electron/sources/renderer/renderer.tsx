@@ -655,9 +655,7 @@ function HappyAgentBoundary(props: {
     update?: WorkspaceUpdate;
     appVersions: AppHappyAgentAppVersions;
     windowState: HappyAgentWindowStore;
-    /** A Happy Cloud server's: its account's servers, from its setup's first step. */
-    cloudServersShow?: () => void;
-    /** A Happy Cloud server's: Save and exit from its setup. */
+    /** A Happy Cloud server's: exit from its profile-only setup. */
     cloudSetupExit?: () => void;
     /** News on the sidebar footer's row, such as a server let off Happy Cloud's waitlist. */
     sidebarAnnouncement?: AppSidebarAnnouncementStore;
@@ -700,7 +698,6 @@ function HappyAgentBoundary(props: {
                 ...(props.platform === "desktop"
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
-                ...(props.cloudServersShow ? { cloudServersShow: props.cloudServersShow } : {}),
                 ...(props.cloudSetupExit ? { cloudSetupExit: props.cloudSetupExit } : {}),
                 appVersions: props.appVersions,
                 ...(update
@@ -921,6 +918,8 @@ type DesktopDirectoryEntry = HappyAgentDirectorySnapshot["happyAgents"][number];
 function desktopRemoteShownAsItself(entry: DesktopDirectoryEntry): boolean {
     return entry.access === undefined || entry.signIn !== undefined;
 }
+
+const desktopNoSubscribe = (): (() => void) => () => undefined;
 
 /** Whether a server other than this computer is something to work in. */
 function desktopRemoteUsable(directory: HappyAgentDirectorySnapshot): boolean {
@@ -1236,13 +1235,6 @@ function DesktopScreens(props: DesktopRendererProps) {
         () => desktopLocalSetupShown(props.onboarding.get()),
         () => desktopLocalSetupShown(props.onboarding.get()),
     );
-    // First-run setup owns the window. With no other machine to switch to, the
-    // rail would only offer Home and a "+" beside it, so it stays away until
-    // setup hands over to the workspace.
-    // Servers waiting their turn or banned are no other machine to switch to
-    // either: only one that lets its member in keeps the rail beside setup.
-    const railHidden =
-        sidebarVisibility.hidden || (localSetupShown && !desktopRemoteUsable(directory));
     // Someone who only uses Happy Cloud never set this computer up to run a
     // Happy Agent; while a Cloud server is there, this computer has no place in
     // the rail and the first server stands in for it.
@@ -1268,6 +1260,30 @@ function DesktopScreens(props: DesktopRendererProps) {
         : LOCAL_HAPPY_AGENT_ID;
     const activeId =
         wantedWaiting || (localHidden && wantedId === LOCAL_HAPPY_AGENT_ID) ? fallbackId : wantedId;
+    // Only whether the server on screen is in its setup, not each step of it.
+    const serverSetup = directory.happyAgents.find(
+        (entry) => entry.id === activeId && entry.id !== LOCAL_HAPPY_AGENT_ID,
+    )?.setup?.onboarding;
+    const serverSetupShown = useSyncExternalStore(
+        serverSetup?.subscribe ?? desktopNoSubscribe,
+        () => serverSetup !== undefined && happyAgentOnboardingCovers(serverSetup.get()),
+        () => serverSetup !== undefined && happyAgentOnboardingCovers(serverSetup.get()),
+    );
+    // Setup stands beside the rail, which stays usable, whenever there is
+    // another place to switch to. First-run setup owns the window: with no
+    // other machine, the rail would only offer the one in setup and a "+"
+    // beside it, so it stays away until setup hands over to the workspace.
+    // Servers waiting their turn or banned are no other machine to switch to
+    // either: only one that lets its member in keeps the rail beside setup.
+    const elsewhere = directory.happyAgents.some((entry) =>
+        entry.id === LOCAL_HAPPY_AGENT_ID
+            ? !localOff && entry.id !== activeId
+            : entry.id !== activeId && desktopRemoteShownAsItself(entry),
+    );
+    const railHidden =
+        sidebarVisibility.hidden ||
+        (localSetupShown && !desktopRemoteUsable(directory)) ||
+        (serverSetupShown && !elsewhere);
     const main = props.connectionUis.get(LOCAL_HAPPY_AGENT_ID);
     const surfaceWindowState = props.surfaceWindowState;
     // An update of the local daemon does not take the window: the shell stays
@@ -1436,16 +1452,11 @@ function DesktopScreens(props: DesktopRendererProps) {
                                             ? { sidebarAnnouncement: props.cloudWaitlist }
                                             : {})}
                                         {...(props.cloudConnect &&
+                                        props.cloudSetupExit &&
                                         cloudServerConnectionOf(entry.id) !== undefined
                                             ? {
-                                                  cloudServersShow:
-                                                      props.cloudConnect.setupServersOpen,
-                                                  ...(props.cloudSetupExit
-                                                      ? {
-                                                            cloudSetupExit: () =>
-                                                                props.cloudSetupExit?.(entry.id),
-                                                        }
-                                                      : {}),
+                                                  cloudSetupExit: () =>
+                                                      props.cloudSetupExit?.(entry.id),
                                               }
                                             : {})}
                                         experiments={props.experiments}
@@ -2645,7 +2656,7 @@ if (cloudWebJoinOpened) {
         appDisposers.push(happyAgents.subscribe(openedFollow));
         openedFollow();
         /**
-         * Save and exit from a Happy Cloud server's setup: what was done stays
+         * Exit from a Happy Cloud server's profile-only setup: what was done stays
          * done, and the window goes to the server opened most recently that is
          * ready to use — this computer while it runs Happy, or another server
          * that lets its member in and has no setup left. With none, as for

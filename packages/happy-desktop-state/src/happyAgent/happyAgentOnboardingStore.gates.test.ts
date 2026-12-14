@@ -359,7 +359,6 @@ it("resumes at the first step still open, past a profile already saved", async (
     });
     await settle();
     expect(store.get().flow?.current?.id).toBe("teammates");
-    expect(store.get().flow?.previous).toBe("mobileApp");
     unsubscribe();
 });
 

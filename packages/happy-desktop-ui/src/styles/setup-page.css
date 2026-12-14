@@ -83,10 +83,9 @@
     --happy-setup-pairing-single-qr-size: clamp(112px, var(--happy-setup-below) - 188px, 184px);
 }
 
-/* Fixed to the window from the cover lane, which no connection contains.
-   One step under `--happy-z-overlay`: above the rail, whose tiles and marks
-   stack on small z-indexes of their own, and below a modal-class overlay hung
-   from the same lane. */
+/* Fixed to its connection's surface, whose layout containment holds it beside
+   the rail (connections.css), or to the window where there is no shell. One
+   step under `--happy-z-overlay`: below a modal-class overlay it opens. */
 .happy-setup-cover {
     position: fixed;
     inset: 0;

@@ -140,14 +140,9 @@ export interface HappyAgentRouterContext {
      */
     readonly externalLinkOpen?: (url: string) => void;
     /**
-     * Shows the Happy Cloud account's servers in place of this server's setup,
-     * as Back from its first step. Present only for a Happy Cloud server in a
-     * shell that signs in to Happy Cloud.
-     */
-    readonly cloudServersShow?: () => void;
-    /**
-     * Save and exit from a Happy Cloud server's setup: out of it, onto the
-     * server last opened that is ready to use. Present with `cloudServersShow`.
+     * Exit from a Happy Cloud server's profile-only setup: out of it, onto the
+     * server last opened that is ready to use. Present only for a Happy Cloud
+     * server in a shell that signs in to Happy Cloud.
      */
     readonly cloudSetupExit?: () => void;
     readonly debug?: AppHappyAgentDebugStore;
@@ -363,7 +358,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             {...(setup.payments ? { payments: setup.payments } : {})}
             {...(setup.providers ? { providers: setup.providers } : {})}
             {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
-            {...(context.cloudServersShow ? { onServersShow: context.cloudServersShow } : {})}
             {...(context.cloudSetupExit ? { onSetupExit: context.cloudSetupExit } : {})}
         >
             {content}

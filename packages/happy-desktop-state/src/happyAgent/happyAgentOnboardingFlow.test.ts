@@ -40,7 +40,6 @@ function parse(event: string): OnboardingEvent {
             return { type, top: arg as OnboardingFlow["top"] };
         case "completed":
             return { type, ticket: Number(arg), agent };
-        case "back":
         case "exit":
         case "settled":
         case "landed":

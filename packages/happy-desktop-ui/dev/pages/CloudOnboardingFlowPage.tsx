@@ -594,12 +594,7 @@ export function CloudOnboardingFlowPage() {
                                             steps={stepsBefore(screen.props.currentStep)}
                                             {...(screen.id.startsWith("opening-conversation")
                                                 ? {}
-                                                : {
-                                                      exit: { onSelect: noop },
-                                                      ...(screen.props.currentStep === STEPS[1]?.id
-                                                          ? {}
-                                                          : { back: { onSelect: noop } }),
-                                                  })}
+                                                : { exit: { onSelect: noop } })}
                                             {...screen.props}
                                         />
                                         {screen.dialog}

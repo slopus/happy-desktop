@@ -214,9 +214,8 @@ export interface HappyAgentOnboardingStore {
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
     gateContinue(gateId: string, importFromHappyAgent?: boolean): void;
-    /** True when a blocked walk asks the host to switch connections. */
-    gateBack(): boolean;
-    gateExit(): boolean;
+    /** Closes onboarding and leaves the reader on this server, blocked or not. */
+    gateExit(): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
     inviteEmailSend(): void;
@@ -631,12 +630,11 @@ export function happyAgentOnboardingStoreCreate(
         send({ type: "settled" });
         publish(snapshot);
     }
-    function gateNavigate(type: "back" | "exit") {
-        if (gatePending || walk.screen.kind !== "walking") return false;
+    function gateExit() {
+        if (gatePending || walk.screen.kind !== "walking") return;
         gateError = undefined;
-        send({ type });
+        send({ type: "exit" });
         publish(snapshot);
-        return snapshot.flow?.screen === "leaving";
     }
     function gateContinue(gateId: string, importFromHappyAgent = false) {
         if (
@@ -988,8 +986,7 @@ export function happyAgentOnboardingStoreCreate(
             void land();
         },
         gateContinue,
-        gateBack: () => gateNavigate("back"),
-        gateExit: () => gateNavigate("exit"),
+        gateExit,
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;
             publish({ ...snapshot, invites: { ...invites, email: value } });

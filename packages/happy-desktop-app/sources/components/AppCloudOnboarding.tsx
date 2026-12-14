@@ -256,16 +256,6 @@ export function AppCloudOnboarding(props: {
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
-    /**
-     * Back from the first step: the account's servers, in this setup's place.
-     * Nothing is undone; opening the server again resumes here.
-     */
-    readonly onServersShow?: () => void;
-    /**
-     * Save and exit: out of setup, onto the server last opened that is ready
-     * to use. Without it, leaving goes to the account's servers.
-     */
-    readonly onSetupExit?: () => void;
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
@@ -375,7 +365,7 @@ export function AppCloudOnboarding(props: {
         switch (gate.kind) {
             case "profile": {
                 const create = async () => {
-                    // Back on a saved profile with nothing changed, there is nothing to send.
+                    // On a saved profile with nothing changed, there is nothing to send.
                     if (
                         !profileSnapshot.saved ||
                         profileSnapshot.dirty ||
@@ -541,7 +531,7 @@ export function AppCloudOnboarding(props: {
                             onUse: store.computer.thisComputerUse,
                             onRemote: () => store.computer.remoteUpdate(true),
                         },
-                        // Back on a step already done, Continue; otherwise the
+                        // On a step already done, Continue; otherwise the
                         // step's own button, which moves on once connected.
                         ...(progress.kind === "connected" && done && !pending
                             ? { action: proceed }
@@ -686,13 +676,6 @@ export function AppCloudOnboarding(props: {
                 };
         }
     })();
-    const exit = props.onSetupExit ?? props.onServersShow;
-    const navigate = (action: () => boolean) => ({
-        disabled: pending,
-        onSelect: () => {
-            if (action()) exit?.();
-        },
-    });
     return (
         <>
             <CloudOnboardingScreen
@@ -726,12 +709,10 @@ export function AppCloudOnboarding(props: {
                           alternative: undefined,
                           completionStatus: "Finishing setup…",
                       }
-                    : {
-                          ...(flow.previous || exit || !flow.blocked
-                              ? { back: navigate(store.gateBack) }
-                              : {}),
-                          ...(exit || !flow.blocked ? { exit: navigate(store.gateExit) } : {}),
-                      })}
+                    : // No step goes back to another. Closing keeps the reader
+                      // on this server, blocked or not; setup returns when it
+                      // is opened again.
+                      { exit: { disabled: pending, onSelect: store.gateExit } })}
             />
             {tools
                 ? cloudOnboardingToolsDialog({

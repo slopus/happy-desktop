@@ -304,7 +304,6 @@ function Screen(props: {
                     <CloudOnboardingScreen
                         action={{ label: "Continue", disabled: !connected, onSelect: noop }}
                         appearance={props.mode}
-                        back={{ onSelect: noop }}
                         currentStep="inference"
                         exit={{ onSelect: noop }}
                         serverLabel="Acme"

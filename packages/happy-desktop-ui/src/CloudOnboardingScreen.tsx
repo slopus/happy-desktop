@@ -51,7 +51,7 @@ export interface CloudOnboardingStep {
     /**
      * Finished or skipped, wherever the reader stands. The bar draws what is
      * finished and where the reader is as two separate things, so someone who
-     * steps back sees the steps ahead they already finished.
+     * resumes at a required step sees the steps after it they already finished.
      */
     readonly done: boolean;
     /**
@@ -219,9 +219,10 @@ export interface CloudOnboardingScreenProps {
     readonly alternative?: SetupPageSecondaryAction;
     /** A message shown throughout the final handoff, independent of the gate's action. */
     readonly completionStatus?: string;
-    /** Returns to the step before this one. Omitted on the first step. */
-    readonly back?: Omit<SetupPageCornerAction, "label">;
-    /** Leaves setup to finish later; what is done stays done. */
+    /**
+     * Closes setup to finish later and keeps the reader on this server; what
+     * is done stays done. No step goes back to an earlier one.
+     */
     readonly exit?: Omit<SetupPageCornerAction, "label">;
     onExternalOpen?(url: string): void;
 }
@@ -975,7 +976,6 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                       : {})}
                 {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
-                {...(props.back ? { back: { ...props.back, label: "Back" } } : {})}
                 {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}
                 className={
