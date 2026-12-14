@@ -123,13 +123,7 @@ export function CloudOnboardingProviderRows(props: {
                 ).length;
                 const connected = count > 0;
                 const descriptionId = `${descriptionPrefix}-${row.id}`;
-                const action = connected
-                    ? "Add another"
-                    : row.id === "custom" || row.id === "claude"
-                      ? "Set up"
-                      : row.id === "bedrock" || (row.id === "xai" && !row.offer)
-                        ? "Connect"
-                        : "Sign in";
+                const action = connected ? "Add another" : "Connect";
                 const line =
                     list && connected
                         ? accountCount(row.accounts.length)
