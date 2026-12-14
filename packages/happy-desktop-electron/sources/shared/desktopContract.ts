@@ -8,6 +8,7 @@ import type {
 import type {
     CustomTheme,
     HappyAgentPhonePairingHostUpdate,
+    HappyCloudDeviceSignInHostUpdate,
     HappyCloudInviteAcceptResult,
     HappyCloudInvitePreviewResult,
 } from "happy-desktop-state";
@@ -154,6 +155,15 @@ export interface DesktopHappyCloudPhonePairing {
     cancel(attemptId: string): Promise<void>;
 }
 
+/** The shell's sign-in of this computer from a phone; see `HappyCloudDeviceSignInHost`. */
+export interface DesktopHappyCloudDeviceSignIn {
+    /** Makes a new request and its code; any request this window had is cancelled. */
+    begin(): Promise<HappyCloudDeviceSignInHostUpdate>;
+    wait(attemptId: string, version: number): Promise<HappyCloudDeviceSignInHostUpdate>;
+    confirm(attemptId: string): Promise<void>;
+    cancel(attemptId: string): Promise<void>;
+}
+
 export interface DesktopHappyCloud {
     /**
      * Who the signed-in account is. Absent on a shell from before it could
@@ -216,6 +226,15 @@ export interface DesktopHappyCloud {
      * stores' codes.
      */
     readonly phonePairing?: DesktopHappyCloudPhonePairing;
+    /**
+     * Signs this computer in to a Happy Cloud server by a QR code a signed-in
+     * phone approves. The shell keeps the request's keys, the phone's grant
+     * and the server's tokens; the window gets the code's link, the emoji,
+     * the account and server to confirm, and how it ends. Absent on a shell
+     * from before it could, where the welcome offers only this computer's
+     * own sign-in.
+     */
+    readonly deviceSignIn?: DesktopHappyCloudDeviceSignIn;
     /**
      * Happy's runner on this computer. Absent on a shell from before it ran
      * one, where the window copies the setup command instead.
@@ -1461,6 +1480,10 @@ export const desktopIpc = {
     happyCloudPhonePairingWait: "happy:happy-cloud:phone-pairing-wait",
     happyCloudPhonePairingApprove: "happy:happy-cloud:phone-pairing-approve",
     happyCloudPhonePairingCancel: "happy:happy-cloud:phone-pairing-cancel",
+    happyCloudDeviceSignInBegin: "happy:happy-cloud:device-sign-in-begin",
+    happyCloudDeviceSignInWait: "happy:happy-cloud:device-sign-in-wait",
+    happyCloudDeviceSignInConfirm: "happy:happy-cloud:device-sign-in-confirm",
+    happyCloudDeviceSignInCancel: "happy:happy-cloud:device-sign-in-cancel",
     happyCloudSupervisorGet: "happy:happy-cloud:supervisor-get",
     happyCloudSupervisorLinkAdd: "happy:happy-cloud:supervisor-link-add",
     /** Main → renderer: the runner or one of its links changed. */

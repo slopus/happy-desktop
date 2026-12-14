@@ -108,6 +108,66 @@ const SPECIMENS: readonly {
         view: { kind: "welcome", emailSignIn: true },
     },
     {
+        label: "Welcome with QR",
+        detail: "signing in from a phone is offered · Show QR code or Sign in on this computer",
+        view: { kind: "welcome", emailSignIn: true, deviceSignIn: {} },
+    },
+    {
+        label: "Welcome ways",
+        detail: "Sign in on this computer · its ways in, Back to the choice",
+        view: { kind: "welcome", emailSignIn: true, deviceSignIn: { ways: true } },
+    },
+    {
+        label: "QR code coming",
+        detail: "Show QR code · the code's square and the emoji held while it is on its way",
+        view: { kind: "deviceCode" },
+    },
+    {
+        label: "QR code",
+        detail: "the code a signed-in phone scans, over the four emoji it will show",
+        view: {
+            kind: "deviceCode",
+            code: {
+                link: "https://link.happy.page/#1/sign-in?Qw2v8n0p1aZ3xK4cR7tY5uE6iO9pL2sD8fG1hJ3kM0n",
+                emoji: ["🦊", "🌵", "🚀", "🍩"],
+            },
+        },
+    },
+    {
+        label: "QR claimed",
+        detail: "a phone scanned it · Confirm on your phone, the emoji to check",
+        view: { kind: "deviceClaimed", emoji: ["🦊", "🌵", "🚀", "🍩"] },
+    },
+    {
+        label: "QR confirm",
+        detail: "the phone approved · Sign in as its account to its server, or Cancel",
+        view: { kind: "deviceConfirm", accountLabel: "steve@example.com", serverName: "acme" },
+    },
+    {
+        label: "QR signing in",
+        detail: "Sign in pressed · signing in, then into the server",
+        view: {
+            kind: "deviceConfirm",
+            accountLabel: "steve@example.com",
+            serverName: "acme",
+            busy: true,
+        },
+    },
+    {
+        label: "QR expired",
+        detail: "the code ran out · Get a new code, or Back",
+        view: { kind: "deviceEnded", reason: "expired" },
+    },
+    {
+        label: "QR failed",
+        detail: "the phone's answer could not be checked or redeemed · Get a new code, or Back",
+        view: {
+            kind: "deviceEnded",
+            reason: "failed",
+            message: "Your phone's answer couldn't be checked. Try again with a new code.",
+        },
+    },
+    {
         label: "Email",
         detail: "Continue with email · the address a code goes to",
         view: { kind: "email", email: "steve@example.com" },
@@ -441,6 +501,10 @@ export function CloudConnectScreenPage() {
                                     onEmailChangeOpen={noop}
                                     onServerPick={noop}
                                     onServersRetry={noop}
+                                    onDeviceSignInOpen={noop}
+                                    onWaysOpen={noop}
+                                    onDeviceSignInConfirm={noop}
+                                    onDeviceCodeRenew={noop}
                                     {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture

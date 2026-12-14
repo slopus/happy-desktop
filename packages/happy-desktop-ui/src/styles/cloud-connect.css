@@ -410,3 +410,24 @@
     line-height: 16px;
     pointer-events: none;
 }
+
+/*
+ * Signing in from a phone: the code over the four emoji the phone shows too,
+ * one centred column. The code's square is held while it is on its way, so
+ * the emoji never move when it arrives.
+ */
+.happy-cloud-connect__device {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+}
+
+.happy-cloud-connect__device-placeholder {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+}

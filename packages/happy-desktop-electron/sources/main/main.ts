@@ -32,6 +32,7 @@ import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
 import { happyCloudCreate } from "./happyCloud";
+import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
 import { happyCloudVaultCreate } from "./happyCloudVault";
 import { happyCloudConnectionId, happyCloudServerNameOf } from "../shared/happyCloud";
@@ -2409,6 +2410,61 @@ void app
             );
             ipcMain.handle(desktopIpc.happyCloudPhonePairingCancel, (event, attemptId: unknown) =>
                 phonePairing.cancel(phonePairingOwner(event), phonePairingId(attemptId)),
+            );
+            // Signing this computer in by a QR code a signed-in phone approves.
+            // Only Happy's own page, in the window's main frame, may start,
+            // follow, confirm or stop one, and only its own. The request's
+            // keys, the phone's grant and the server's tokens stay here; a
+            // window that closes, crashes or loads another page cancels it.
+            const deviceSignIn = happyCloudDeviceSignInCreate({
+                fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+                hold: (name, token) => cloud.serverTokenHold(name, token),
+                appVersion: app.getVersion(),
+            });
+            const deviceSignInWatched = new Set<number>();
+            const deviceSignInOwner = (event: Electron.IpcMainInvokeEvent): number => {
+                desktopDaemonSenderRequire(event.sender);
+                const frame = event.senderFrame;
+                if (!frame || frame !== event.sender.mainFrame || !localRendererUrlIs(frame.url))
+                    throw new Error("Only Happy can sign this computer in.");
+                return event.sender.id;
+            };
+            const deviceSignInId = (value: unknown): string => {
+                if (typeof value !== "string" || value.length === 0 || value.length > 64)
+                    throw new Error("Happy asked about an invalid sign-in.");
+                return value;
+            };
+            ipcMain.handle(desktopIpc.happyCloudDeviceSignInBegin, (event) => {
+                const owner = deviceSignInOwner(event);
+                if (!deviceSignInWatched.has(owner)) {
+                    deviceSignInWatched.add(owner);
+                    const gone = () => deviceSignIn.ownerGone(owner);
+                    event.sender.on("did-navigate", gone);
+                    event.sender.on("render-process-gone", gone);
+                    event.sender.once("destroyed", () => {
+                        deviceSignInWatched.delete(owner);
+                        gone();
+                    });
+                }
+                return deviceSignIn.begin(owner);
+            });
+            ipcMain.handle(
+                desktopIpc.happyCloudDeviceSignInWait,
+                (event, attemptId: unknown, version: unknown) => {
+                    if (typeof version !== "number" || !Number.isSafeInteger(version))
+                        throw new Error("Happy asked about an invalid sign-in.");
+                    return deviceSignIn.wait(
+                        deviceSignInOwner(event),
+                        deviceSignInId(attemptId),
+                        version,
+                    );
+                },
+            );
+            ipcMain.handle(desktopIpc.happyCloudDeviceSignInConfirm, (event, attemptId: unknown) =>
+                deviceSignIn.confirm(deviceSignInOwner(event), deviceSignInId(attemptId)),
+            );
+            ipcMain.handle(desktopIpc.happyCloudDeviceSignInCancel, (event, attemptId: unknown) =>
+                deviceSignIn.cancel(deviceSignInOwner(event), deviceSignInId(attemptId)),
             );
             const supervisorConnection = (connectionId: unknown): string => {
                 if (
