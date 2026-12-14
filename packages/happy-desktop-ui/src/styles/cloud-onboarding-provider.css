@@ -621,7 +621,14 @@
 .happy-device-setup .happy-cloud-provider-code {
     position: relative;
     justify-content: center;
-    padding-inline: 96px;
+    padding: 8px 96px;
+}
+
+.happy-device-setup .happy-cloud-provider-code__value {
+    height: 24px;
+    font-size: 18px;
+    letter-spacing: 0.06em;
+    line-height: 24px;
 }
 
 .happy-device-setup .happy-cloud-provider-code .happy-copy-button {
