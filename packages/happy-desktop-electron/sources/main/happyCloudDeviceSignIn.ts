@@ -12,6 +12,7 @@ import {
 } from "node:crypto";
 import { hostname } from "node:os";
 import { execFileHiddenAsync } from "./childProcess";
+import { happyCloudDevicePlatform } from "./happyCloudDevice";
 import {
     HAPPY_SHARE_LINK_ORIGIN,
     happyCloudDeviceSignInEmoji,
@@ -96,8 +97,6 @@ type GrantProblem = "open" | "jwks" | "signature" | "claims" | "expired";
 const grantBad = (problem: GrantProblem): string =>
     `Your phone's answer couldn't be checked (${problem}). Try again with a new code.`;
 const NOT_SIGNED_IN = "Happy Cloud couldn't sign this computer in. Try again with a new code.";
-
-type Platform = "macos" | "windows" | "linux";
 
 interface Attempt {
     readonly id: string;
@@ -448,7 +447,7 @@ export function happyCloudDeviceSignInCreate(input: {
                     v: 1,
                     encryptionKey: rawPublic(encryption.publicKey).toString("base64url"),
                     name: await deviceName(),
-                    platform: platformOf(process.platform),
+                    platform: happyCloudDevicePlatform,
                     appVersion: Array.from(input.appVersion).slice(0, 40).join(""),
                 }),
                 "utf8",
@@ -645,10 +644,6 @@ export function deviceNameClean(raw: string): string | undefined {
     const cleaned = raw.normalize("NFC").replace(INVISIBLE, " ").replace(/\s+/gu, " ").trim();
     const capped = Array.from(cleaned).slice(0, DEVICE_NAME_LENGTH_MAX).join("").trim();
     return capped === "" ? undefined : capped;
-}
-
-function platformOf(platform: NodeJS.Platform): Platform {
-    return platform === "darwin" ? "macos" : platform === "win32" ? "windows" : "linux";
 }
 
 /** An Ed25519 or X25519 public key's 32 raw bytes. */
