@@ -717,7 +717,6 @@ function presentationEqual(
         );
     if (left.type === "media" && right.type === "media")
         return (
-            left.read === right.read &&
             mediaLayoutEqual(left.layout, right.layout) &&
             left.items.length === right.items.length &&
             left.items.every((item, index) => mediaItemEqual(item, right.items[index]))

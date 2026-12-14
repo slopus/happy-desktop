@@ -264,7 +264,7 @@ function toolVerb(
     /* A read that turned out to be a picture still says it read it; every
        other call that presents files is named by what it presented. */
     if (presentation?.type === "media")
-        return presentation.read ? "Read" : mediaNoun(presentation.items);
+        return /(read|view)/.test(lower) ? "Read" : mediaNoun(presentation.items);
     // An artifact's tools say what they did to it in their own words: the
     // generic family below would read `edit_artifact_files` as an edit of a
     // file called "Edit artifact files".

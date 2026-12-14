@@ -475,11 +475,6 @@ export type ConversationActivityPresentation =
           readonly type: "media";
           readonly items: readonly ConversationMediaItem[];
           readonly layout?: ConversationMediaLayout;
-          /**
-           * The agent read these to look at them: a step of the work, which folds
-           * away with the turn's trace, rather than a result the turn presents.
-           */
-          readonly read?: true;
       }
     /**
      * Direct message content, with no artifact identity. Its pictures are the

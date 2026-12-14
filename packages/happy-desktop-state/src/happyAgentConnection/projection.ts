@@ -2367,7 +2367,6 @@ function projectToolPresentation(
                 ...((layout) => (layout === undefined ? {} : { layout }))(
                     mediaLayoutProjectSafe(presentation.layout, presentation.items.length),
                 ),
-                ...(presentation.read === true ? { read: true as const } : {}),
             };
         case "gen_ui": {
             const images = genUiImagesProject(presentation.images, mediaUrl);

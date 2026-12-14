@@ -1330,13 +1330,11 @@ function happyAgentConnectGroupProject(
             // standing over nothing.
             (entry.kind === "agentActivity" && entry.activity.kind === "agentMessage") ||
             // Presented media, Spaces and artifacts are results the reader
-            // can open, even when execution traces are folded. A file edit, or
-            // a picture the agent only read to look at, is a step like any
-            // other and folds with the run it belongs to.
+            // can open, even when execution traces are folded. A file edit is a
+            // step like any other and folds with the run it belongs to.
             (entry.kind === "agentActivity" &&
                 entry.activity.kind === "tool" &&
-                ((entry.activity.tool.presentation?.type === "media" &&
-                    entry.activity.tool.presentation.read === undefined) ||
+                (entry.activity.tool.presentation?.type === "media" ||
                     entry.activity.tool.presentation?.type === "gen_ui" ||
                     entry.activity.tool.presentation?.type === "artifact" ||
                     entry.activity.tool.presentation?.type === "space" ||
@@ -1742,7 +1740,6 @@ function presentationProject(
                 type: "media",
                 items: presentation.items,
                 ...(presentation.layout === undefined ? {} : { layout: presentation.layout }),
-                ...(presentation.read === undefined ? {} : { read: presentation.read }),
             };
         case "gen_ui":
             return {

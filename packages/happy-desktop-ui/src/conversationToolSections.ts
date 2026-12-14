@@ -47,8 +47,7 @@ const heldSections = new WeakMap<ConversationEntry, ConversationToolSection>();
  * Whether a call is one line and nothing else, and so can share a section. A call
  * that shows something under its line — files it presented, an artifact, a
  * page, a preview, a checkout's failure, what it handed another agent — keeps
- * a row of its own. A picture the agent only read is a step like reading a
- * file: it shares the section, and shows when that call is opened.
+ * a row of its own.
  */
 function toolSectionCall(
     entry: ConversationEntry | undefined,
@@ -57,7 +56,7 @@ function toolSectionCall(
     const tool = entry.activity.tool;
     const presentation = tool.presentation?.type;
     return (
-        (tool.presentation?.type !== "media" || tool.presentation.read === true) &&
+        presentation !== "media" &&
         presentation !== "gen_ui" &&
         presentation !== "artifact" &&
         presentation !== "space" &&

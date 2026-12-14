@@ -590,7 +590,6 @@ export const messageCheck = (() => {
                         }
                     return true;
                 })(value["items"]) &&
-                (value["read"] !== undefined ? value["read"] === true : true) &&
                 (value["layout"] !== undefined
                     ? (typeof value["layout"] === "object" &&
                           value["layout"] !== null &&
