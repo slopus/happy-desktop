@@ -617,6 +617,20 @@
     color: var(--onboarding-foreground);
 }
 
+/* The device code sits on the box's center line; Copy keeps the right edge. */
+.happy-device-setup .happy-cloud-provider-code {
+    position: relative;
+    justify-content: center;
+    padding-inline: 96px;
+}
+
+.happy-device-setup .happy-cloud-provider-code .happy-copy-button {
+    position: absolute;
+    inset-inline-end: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
 .happy-device-setup__instructions {
     padding: 0;
     margin: 0;
