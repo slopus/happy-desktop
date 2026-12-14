@@ -109,13 +109,18 @@ const SPECIMENS: readonly {
     },
     {
         label: "Welcome with QR",
-        detail: "signing in from a phone is offered · Show QR code or Sign in on this computer",
-        view: { kind: "welcome", emailSignIn: true, deviceSignIn: {} },
+        detail: "signing in from a phone is offered · the ways, an or, then Continue mobile onboarding",
+        view: { kind: "welcome", emailSignIn: true, deviceSignIn: true },
     },
     {
-        label: "Welcome ways",
-        detail: "Sign in on this computer · its ways in, Back to the choice",
-        view: { kind: "welcome", emailSignIn: true, deviceSignIn: { ways: true } },
+        label: "Welcome with QR remembered",
+        detail: "the same, with the last sign-in's way marked",
+        view: {
+            kind: "welcome",
+            emailSignIn: true,
+            deviceSignIn: true,
+            remembered: { email: "steve@example.com", method: "github" },
+        },
     },
     {
         label: "QR code coming",
@@ -157,6 +162,11 @@ const SPECIMENS: readonly {
         label: "QR expired",
         detail: "the code ran out · Get a new code, or Back",
         view: { kind: "deviceEnded", reason: "expired" },
+    },
+    {
+        label: "QR cancelled",
+        detail: "the phone cancelled · Cancelled on your phone, Get a new code, or Back",
+        view: { kind: "deviceEnded", reason: "cancelled" },
     },
     {
         label: "QR failed",
@@ -502,7 +512,6 @@ export function CloudConnectScreenPage() {
                                     onServerPick={noop}
                                     onServersRetry={noop}
                                     onDeviceSignInOpen={noop}
-                                    onWaysOpen={noop}
                                     onDeviceSignInConfirm={noop}
                                     onDeviceCodeRenew={noop}
                                     {...(specimen.usable ? {} : { local: { onOpen: noop } })}

@@ -273,6 +273,7 @@ function DirectPairingBody(props: MobileDirectPairingPanelProps & { readonly blo
                     data={pairing.qr}
                     expiresAt={pairing.expiresAt}
                     label="QR code to connect a phone directly"
+                    mark="happy"
                     now={props.now}
                     size={props.codeSize ?? 200}
                     testId="happy-mobile-direct"

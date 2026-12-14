@@ -431,3 +431,87 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
 }
+
+/*
+ * Continue mobile onboarding, under the ways to sign in: the ways' pill, its
+ * words centred, on a rainbow that drifts like a shader. The gradient is
+ * twice the pill's width and slides along it; a soft sheen sweeps over it
+ * from the top so it reads as lit glass, not a flat stripe. Still where the
+ * person asks for less motion.
+ */
+.happy-welcome-screen[data-backdrop="sky"]
+    .happy-cloud-connect__mobile.happy-button[data-size="large"] {
+    position: relative;
+    justify-content: center;
+    width: 280px;
+    overflow: hidden;
+    border-color: transparent;
+    background: linear-gradient(
+            100deg,
+            var(--onboarding-rainbow-0),
+            var(--onboarding-rainbow-1),
+            var(--onboarding-rainbow-2),
+            var(--onboarding-rainbow-3),
+            var(--onboarding-rainbow-4),
+            var(--onboarding-rainbow-5),
+            var(--onboarding-rainbow-6),
+            var(--onboarding-rainbow-0)
+        )
+        0 50% / 200% 100%;
+    color: var(--onboarding-rainbow-label);
+    font-weight: 700;
+    text-shadow: 0 1px 2px var(--onboarding-rainbow-shade);
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__mobile::after {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+        120% 90% at 50% -20%,
+        color-mix(in srgb, var(--onboarding-rainbow-label) 28%, transparent),
+        transparent 60%
+    );
+    content: "";
+    pointer-events: none;
+}
+
+.happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__mobile:hover:not(:disabled) {
+    filter: brightness(1.06) saturate(1.1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .happy-welcome-screen[data-backdrop="sky"]
+        .happy-cloud-connect__mobile.happy-button[data-size="large"] {
+        animation: happy-cloud-connect-rainbow 6s linear infinite;
+    }
+}
+
+@keyframes happy-cloud-connect-rainbow {
+    to {
+        background-position: 200% 50%;
+    }
+}
+
+/* The welcome's "or" between the ways to sign in and signing in from a phone:
+   a hairline either side, as wide as the pills. */
+.happy-cloud-connect__or {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    width: 280px;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 16px;
+    opacity: 0.7;
+}
+
+.happy-cloud-connect__or::before,
+.happy-cloud-connect__or::after {
+    flex: 1;
+    height: 1px;
+    background: color-mix(in srgb, var(--onboarding-foreground) 24%, transparent);
+    content: "";
+}

@@ -83,8 +83,6 @@ export interface DesktopCloudConnectStore {
     emailChangeOpen(): void;
     /** The welcome's Show QR code: a code a signed-in phone scans to sign this computer in. */
     deviceSignInOpen(): void;
-    /** The welcome's Sign in on this computer: its ways in. */
-    waysOpen(): void;
     /** Sign in, as the account the phone approved, to its server. */
     deviceSignInConfirm(): void;
     /** A fresh code, after one ran out or failed. */
@@ -334,8 +332,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let logoPresses: number[] = [];
     let signInWork: object | undefined;
     // Signing in from a phone: whether the welcome offers it (wherever the
-    // shell can); whether its ways in, Sign in on this computer, are
-    // open; whether its steps are on screen; and the account and server it
+    // shell can); whether its steps are on screen; and the account and server it
     // signed in to, drawn while that server is entered.
     const deviceStore = cloud.deviceSignIn
         ? happyCloudDeviceSignInStoreCreate({
@@ -344,7 +341,6 @@ export function desktopCloudConnectStoreCreate(input: {
           })
         : undefined;
     let deviceOffered = false;
-    let waysShown = false;
     let device = false;
     let deviceAccount: { readonly accountLabel: string; readonly serverName: string } | undefined;
     // A publish held back while the flow passes through a screen nobody should see.
@@ -361,7 +357,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const remembered = memory?.get();
         return {
             kind: "welcome",
-            ...(deviceOffered ? { deviceSignIn: waysShown ? { ways: true as const } : {} } : {}),
+            ...(deviceOffered ? { deviceSignIn: true as const } : {}),
             ...(emailSignIn ? { emailSignIn: true } : {}),
             ...(remembered ? { remembered } : {}),
             ...(testSignIn ? { testSignIn } : {}),
@@ -444,6 +440,8 @@ export function desktopCloudConnectStoreCreate(input: {
                     : { kind: "deviceCode" };
             case "expired":
                 return { kind: "deviceEnded", reason: "expired" };
+            case "cancelled":
+                return { kind: "deviceEnded", reason: "cancelled" };
             case "failed":
                 return { kind: "deviceEnded", reason: "failed", message: state.message };
         }
@@ -1090,7 +1088,6 @@ export function desktopCloudConnectStoreCreate(input: {
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
         drawnAs = "row";
-        waysShown = false;
         deviceOffered = deviceStore !== undefined;
         fromStart = inPlace;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
@@ -1143,15 +1140,9 @@ export function desktopCloudConnectStoreCreate(input: {
             // The sign-in's own steps lead back to each other, and to the
             // welcome: from the code to the email, still typed in.
             const signedOut = flow.screen.kind === "signedOut";
-            // From a phone's steps back to the welcome; from the ways in back to the choice.
+            // From a phone's steps back to the welcome.
             if (signedOut && device) {
                 signInReset();
-                return publish();
-            }
-            if (signedOut && waysShown && (signInView ?? welcome()).kind === "welcome") {
-                if (signInView?.kind === "welcome" && signInView.testSignIn?.busy) return;
-                waysShown = false;
-                signInView = undefined;
                 return publish();
             }
             const shown = signedOut ? signInView : undefined;
@@ -1309,12 +1300,6 @@ export function desktopCloudConnectStoreCreate(input: {
             signInView = undefined;
             device = true;
             deviceStore.codeShow();
-            publish();
-        },
-        waysOpen() {
-            if (view?.kind !== "welcome" || !view.deviceSignIn || view.deviceSignIn.ways) return;
-            waysShown = true;
-            if (signInView?.kind === "welcome") signInView = welcome(signInView.testSignIn);
             publish();
         },
         deviceSignInConfirm() {

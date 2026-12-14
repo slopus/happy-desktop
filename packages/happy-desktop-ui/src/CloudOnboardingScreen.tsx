@@ -345,6 +345,7 @@ function phonePage(
                             data={phone.link}
                             expiresAt={phone.expiresAt}
                             label="Sign-in code for your phone"
+                            mark="happy"
                             now={phone.now}
                             size={PHONE_CODE_SIZE}
                             testId="cloud-onboarding-phone-code"

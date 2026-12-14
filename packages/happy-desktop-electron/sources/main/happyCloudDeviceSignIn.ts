@@ -11,6 +11,7 @@ import {
     type KeyObject,
 } from "node:crypto";
 import { hostname } from "node:os";
+import { execFileHiddenAsync } from "./childProcess";
 import {
     HAPPY_SHARE_LINK_ORIGIN,
     happyCloudDeviceSignInEmoji,
@@ -439,7 +440,7 @@ export function happyCloudDeviceSignInCreate(input: {
                 JSON.stringify({
                     v: 1,
                     encryptionKey: rawPublic(encryption.publicKey).toString("base64url"),
-                    name: deviceName(),
+                    name: await deviceName(),
                     platform: platformOf(process.platform),
                     appVersion: Array.from(input.appVersion).slice(0, 40).join(""),
                 }),
@@ -557,18 +558,86 @@ export function happyCloudDeviceSignInCreate(input: {
     };
 }
 
-/** This computer's name as the phone shows it: its host name, 1–100 characters. */
-function deviceName(): string {
+/** How long macOS may take to say the computer's name. */
+const COMPUTER_NAME_TIMEOUT_MS = 2_000;
+const DEVICE_NAME_LENGTH_MAX = 100;
+
+/**
+ * This computer's name as the phone shows it: on macOS the name the person
+ * gave it in System Settings (`scutil --get ComputerName`), elsewhere the
+ * host name; cleaned by `deviceNameClean`, else "Mac" or "Computer".
+ */
+async function deviceName(): Promise<string> {
+    if (process.platform === "darwin") {
+        const named = await execFileHiddenAsync("/usr/sbin/scutil", ["--get", "ComputerName"], {
+            timeout: COMPUTER_NAME_TIMEOUT_MS,
+        }).then(
+            ({ stdout }) => deviceNameClean(stdout),
+            () => undefined,
+        );
+        return named ?? "Mac";
+    }
     let name: string;
     try {
         name = hostname();
     } catch {
-        name = "";
+        return "Computer";
     }
-    const trimmed = Array.from(name.replace(/\.local$/iu, "").trim())
-        .slice(0, 100)
-        .join("");
-    return trimmed === "" ? "Computer" : trimmed;
+    return deviceNameClean(name.replace(/\.local$/iu, "")) ?? "Computer";
+}
+
+/** Windows-1252's characters for the bytes 0x80–0x9F that Latin-1 leaves as controls. */
+const CP1252_HIGH = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008DŽ\u008F\u0090‘’“”•–—˜™š›œ\u009DžŸ";
+
+/** The byte a character is in Latin-1 or Windows-1252, or none. */
+function cp1252Byte(char: string): number | undefined {
+    const code = char.codePointAt(0)!;
+    if (code < 0x80 || (code >= 0xa0 && code <= 0xff)) return code;
+    const high = CP1252_HIGH.indexOf(char);
+    return high >= 0 ? 0x80 + high : code <= 0x9f ? code : undefined;
+}
+
+/**
+ * Whether the text is UTF-8 read as Latin-1 or Windows-1252: somewhere a
+ * lead byte's character is followed by exactly the continuation bytes a
+ * UTF-8 sequence needs. "Zoë’s" is not ("ë" wants two more); "Ã©" is.
+ */
+function mojibake(text: string): boolean {
+    const bytes = Array.from(text, cp1252Byte);
+    for (let at = 0; at < bytes.length; at++) {
+        const lead = bytes[at];
+        if (lead === undefined || lead < 0xc2 || lead > 0xf4) continue;
+        const length = lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
+        let continued = true;
+        for (let next = 1; next < length; next++) {
+            const byte = bytes[at + next];
+            if (byte === undefined || byte < 0x80 || byte > 0xbf) continued = false;
+        }
+        if (continued) return true;
+    }
+    return false;
+}
+
+/**
+ * Characters that draw nothing or reorder what is around them: controls
+ * (C0 and C1), formats (bidi marks and overrides, zero-width spaces and
+ * joiners, the BOM), unassigned and private-use code points, and the
+ * blank letters (Hangul fillers, the blank Braille pattern).
+ */
+const INVISIBLE = /[\p{Cc}\p{Cf}\p{Cn}\p{Co}\p{Cs}\u115F\u1160\u3164\uFFA0\u2800]/gu;
+
+/**
+ * A computer's name the cluster takes and a person can read: none at all
+ * when it is not valid text or was decoded in the wrong encoding, else with
+ * invisible and reordering characters removed, whitespace collapsed, and at
+ * most 100 characters. Nothing left is none.
+ */
+export function deviceNameClean(raw: string): string | undefined {
+    // A lone surrogate is not text.
+    if (/\p{Cs}/u.test(raw) || raw.includes("\uFFFD") || mojibake(raw)) return undefined;
+    const cleaned = raw.normalize("NFC").replace(INVISIBLE, " ").replace(/\s+/gu, " ").trim();
+    const capped = Array.from(cleaned).slice(0, DEVICE_NAME_LENGTH_MAX).join("").trim();
+    return capped === "" ? undefined : capped;
 }
 
 function platformOf(platform: NodeJS.Platform): Platform {

@@ -136,7 +136,8 @@ export type HappyCloudDeviceSignInState =
     | { readonly kind: "idle" }
     /** Asking the relay for a code. */
     | { readonly kind: "starting" }
-    | Exclude<HappyCloudDeviceSignInHostState, { readonly kind: "cancelled" }>;
+    /** `cancelled` here is only ever the phone's: one stopped here leaves the store idle. */
+    | HappyCloudDeviceSignInHostState;
 
 export interface HappyCloudDeviceSignInStore {
     get(): HappyCloudDeviceSignInState;
@@ -153,8 +154,8 @@ const UNREACHABLE = "Happy Cloud isn't reachable right now. Try again.";
 
 /**
  * Follows one request at a time through the shell. A request the phone
- * cancelled starts over with a fresh code; one that expired waits for the
- * person to ask for another. Nothing here holds a key, a grant or a token.
+ * cancelled, or that expired or failed, waits for the person to ask for a
+ * new code. Nothing here holds a key, a grant or a token.
  */
 export function happyCloudDeviceSignInStoreCreate(input: {
     readonly host: HappyCloudDeviceSignInHost;
@@ -176,11 +177,7 @@ export function happyCloudDeviceSignInStoreCreate(input: {
     const follow = (token: object, update: HappyCloudDeviceSignInHostUpdate): void => {
         if (run !== token) return;
         const next = update.state;
-        if (next.kind === "cancelled") {
-            // Stopped on the phone: a fresh code, as a new request.
-            current = undefined;
-            return codeShow();
-        }
+        // A request stopped here is no longer followed, so a cancellation heard is the phone's.
         set(next);
         if (next.kind === "signedIn") {
             current = undefined;
@@ -188,7 +185,7 @@ export function happyCloudDeviceSignInStoreCreate(input: {
             input.onSignedIn?.(next.connectionId);
             return;
         }
-        if (next.kind === "expired" || next.kind === "failed") {
+        if (next.kind === "expired" || next.kind === "failed" || next.kind === "cancelled") {
             current = undefined;
             run = undefined;
             return;

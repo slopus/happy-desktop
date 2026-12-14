@@ -72,9 +72,14 @@
     font-weight: 500;
 }
 
-/* 22px on a 136px pairing code. */
-.happy-qr-code__mark-devices {
+/*
+ * Happy's H, the app's own logo, 21px on a 136px pairing code, in the
+ * modules' own black, alone in its cleared square.
+ */
+.happy-qr-code__mark-happy {
     display: block;
-    width: calc(22 / 136 * 100cqw);
-    height: calc(22 / 136 * 100cqw);
+    width: calc(21 / 136 * 100cqw);
+    height: calc(21 / 136 * 100cqw);
+    background: var(--qr-code-module);
+    mask: url("../assets/brand/logo-black.png") center / contain no-repeat;
 }

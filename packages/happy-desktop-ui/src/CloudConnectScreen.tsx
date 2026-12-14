@@ -89,11 +89,10 @@ export type CloudConnectView = (
               readonly error?: string;
           };
           /**
-           * Signing in from a phone is offered: the welcome asks how, Show QR
-           * code or Sign in on this computer, and `ways` shows the latter's
-           * ways in. Absent, the ways show at once.
+           * Signing in from a phone is offered: under the ways to sign in, an
+           * "or" and Continue mobile onboarding. Absent, only the ways show.
            */
-          readonly deviceSignIn?: { readonly ways?: true };
+          readonly deviceSignIn?: true;
       }
     /**
      * Signing this computer in from a phone: the code it scans, with the four
@@ -113,10 +112,13 @@ export type CloudConnectView = (
           /** Sign in was pressed: signing in, then into the server. */
           readonly busy?: true;
       }
-    /** The code ran out, or signing in from the phone did not go through: a fresh code. */
+    /**
+     * The code ran out, the phone cancelled, or signing in from the phone did
+     * not go through: a fresh code.
+     */
     | {
           readonly kind: "deviceEnded";
-          readonly reason: "expired" | "failed";
+          readonly reason: "expired" | "cancelled" | "failed";
           readonly message?: string;
       }
     /** The account sign-in is open in the browser. */
@@ -264,10 +266,8 @@ export interface CloudConnectScreenProps {
     onTestLoginChange(login: string): void;
     onTestPasswordChange(password: string): void;
     onTestSignIn(): void;
-    /** The welcome's Show QR code: a code a signed-in phone scans. */
+    /** The welcome's Continue mobile onboarding: a code a signed-in phone scans. */
     onDeviceSignInOpen?(): void;
-    /** The welcome's Sign in on this computer: its ways in. */
-    onWaysOpen?(): void;
     /** Sign in, as the account the phone approved. */
     onDeviceSignInConfirm?(): void;
     /** A fresh code, after one ran out or failed. */
@@ -415,46 +415,31 @@ function CloudSignInWays(props: {
 }
 
 /**
- * The welcome's two ways in when signing in from a phone is offered: a code
- * a signed-in phone scans, or this computer's own sign-in.
+ * Under the ways to sign in, where the shell can sign in from a phone: a
+ * centred "or", then Continue mobile onboarding on a drifting rainbow, which
+ * shows the code a signed-in phone scans.
  */
-function CloudSignInChoice(props: {
-    readonly autoFocus: boolean;
-    readonly disabled?: boolean;
-    onDeviceSignInOpen?(): void;
-    onWaysOpen?(): void;
-}) {
+function CloudDeviceSignInWay(props: { readonly disabled?: boolean; onOpen?(): void }) {
     return (
         <>
-            <div className="happy-cloud-connect__way">
-                <Button
-                    autoFocus={props.autoFocus}
-                    className="happy-cloud-connect__way-button"
-                    data-method="device"
-                    disabled={props.disabled || !props.onDeviceSignInOpen}
-                    onClick={props.onDeviceSignInOpen}
-                    size="large"
-                    variant="secondary"
-                >
-                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
-                        <Ionicon name="qr-code-outline" size={18} />
-                    </span>
-                    Show QR code
-                </Button>
+            <div
+                aria-hidden="true"
+                className="happy-cloud-connect__or"
+                data-happy-desktop-ui="cloud-connect-or"
+            >
+                or
             </div>
             <div className="happy-cloud-connect__way">
                 <Button
-                    className="happy-cloud-connect__way-button"
-                    data-method="computer"
-                    disabled={props.disabled || !props.onWaysOpen}
-                    onClick={props.onWaysOpen}
+                    className="happy-cloud-connect__mobile"
+                    data-happy-desktop-ui="cloud-connect-mobile"
+                    data-method="device"
+                    disabled={props.disabled || !props.onOpen}
+                    onClick={props.onOpen}
                     size="large"
                     variant="secondary"
                 >
-                    <span aria-hidden="true" className="happy-cloud-connect__way-mark">
-                        <Ionicon name="laptop-outline" size={18} />
-                    </span>
-                    Sign in on this computer
+                    Continue mobile onboarding
                 </Button>
             </div>
         </>
@@ -482,7 +467,7 @@ function CloudDeviceCode(props: {
                     data={props.code.link}
                     data-testid="cloud-connect-device-qr"
                     label="Sign-in code for this computer"
-                    mark="link"
+                    mark="happy"
                     size={DEVICE_CODE_SIZE}
                 />
             ) : (
@@ -644,14 +629,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                             return (
                                 <WelcomeScreen
                                     actions={
-                                        view.deviceSignIn && !view.deviceSignIn.ways ? (
-                                            <CloudSignInChoice
-                                                autoFocus={!test}
-                                                disabled={test?.busy}
-                                                onDeviceSignInOpen={props.onDeviceSignInOpen}
-                                                onWaysOpen={props.onWaysOpen}
-                                            />
-                                        ) : (
+                                        <>
                                             <CloudSignInWays
                                                 autoFocus={!test}
                                                 disabled={test?.busy}
@@ -660,7 +638,13 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                                 onSignIn={props.onSignIn}
                                                 remembered={view.remembered}
                                             />
-                                        )
+                                            {view.deviceSignIn ? (
+                                                <CloudDeviceSignInWay
+                                                    disabled={test?.busy}
+                                                    onOpen={props.onDeviceSignInOpen}
+                                                />
+                                            ) : null}
+                                        </>
                                     }
                                     appearance={props.appearance}
                                     backdrop={{ kind: "sky" }}
@@ -672,9 +656,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         label: "Back",
                                         // The welcome is the first step: Back sinks the
                                         // sheet onto the start page or the app, or the
-                                        // page the welcome was opened from. From the
-                                        // ways in, it returns to the choice of how.
-                                        onAction: view.deviceSignIn?.ways ? props.onBack : dismiss,
+                                        // page the welcome was opened from.
+                                        onAction: dismiss,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
@@ -820,8 +803,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     copy={
                                         view.reason === "expired"
                                             ? "The code ran out before your phone finished. Get a new one to try again."
-                                            : (view.message ??
-                                              "Signing in from your phone didn’t work. Get a new code to try again.")
+                                            : view.reason === "cancelled"
+                                              ? "Signing in was cancelled on your phone. Get a new code to try again."
+                                              : (view.message ??
+                                                "Signing in from your phone didn’t work. Get a new code to try again.")
                                     }
                                     placement="top"
                                     scene="snail"
@@ -829,7 +814,9 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     title={
                                         view.reason === "expired"
                                             ? "The code expired"
-                                            : "Couldn’t sign in"
+                                            : view.reason === "cancelled"
+                                              ? "Cancelled on your phone"
+                                              : "Couldn’t sign in"
                                     }
                                 />
                             );

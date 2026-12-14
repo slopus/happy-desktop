@@ -3,9 +3,9 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /**
  * What sits in the cleared centre of a symbol: the store a code leads to, or
- * the two devices a pairing code links.
+ * Happy's H on a pairing or sign-in code.
  */
-export type QRCodeMark = "app-store" | "google-play" | "link";
+export type QRCodeMark = "app-store" | "google-play" | "happy";
 
 export interface QRCodeProps {
     readonly className?: string;
@@ -26,12 +26,13 @@ const MARK_MARGIN = 1.5;
  * Each mark's box as a share of the whole symbol, quiet zone included, so the
  * cleared area is the same number of modules at every display size and the
  * mark scales with the code. Measured from the approved artwork: the store
- * marks at a 176px code, the pairing mark at a 136px one.
+ * marks at a 176px code. Happy's H is kept small, 30px of clearing on a 136px
+ * code, so most of the symbol's error correction is left for the camera.
  */
 const MARK_BOX: Record<QRCodeMark, { readonly width: number; readonly height: number }> = {
     "app-store": { width: 55 / 176, height: 42 / 176 },
     "google-play": { width: 60 / 176, height: 46 / 176 },
-    link: { width: 36 / 136, height: 36 / 136 },
+    happy: { width: 30 / 136, height: 30 / 136 },
 };
 
 /** The odd module count nearest to `value`, so a cleared run centres on the middle module. */
@@ -166,32 +167,11 @@ export function QRCode(props: QRCodeProps) {
     );
 }
 
-/** Lucide `monitor-smartphone` (ISC), the approved pairing mark. */
-function LinkMarkIcon() {
-    return (
-        <svg
-            className="happy-qr-code__mark-devices"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            // 1.4px at the 22px reference size, the weight of an Ionicons outline.
-            strokeWidth={(1.4 * 24) / 22}
-            viewBox="0 0 24 24"
-        >
-            <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8" />
-            <path d="M10 19v-3.96 3.15" />
-            <path d="M7 19h5" />
-            <rect height="10" rx="2" width="6" x="16" y="12" />
-        </svg>
-    );
-}
-
 function QRCodeMarkView(props: { readonly mark: QRCodeMark }) {
-    if (props.mark === "link")
+    if (props.mark === "happy")
         return (
-            <span aria-hidden className="happy-qr-code__mark" data-mark="link">
-                <LinkMarkIcon />
+            <span aria-hidden className="happy-qr-code__mark" data-mark="happy">
+                <span className="happy-qr-code__mark-happy" />
             </span>
         );
     return (

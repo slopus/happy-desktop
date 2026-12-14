@@ -2043,7 +2043,6 @@ function DesktopCloudConnect(props: {
             onServerPick={props.store.serverPick}
             onServersRetry={props.store.serversRetry}
             onDeviceSignInOpen={props.store.deviceSignInOpen}
-            onWaysOpen={props.store.waysOpen}
             onDeviceSignInConfirm={props.store.deviceSignInConfirm}
             onDeviceCodeRenew={props.store.deviceCodeRenew}
             view={view}

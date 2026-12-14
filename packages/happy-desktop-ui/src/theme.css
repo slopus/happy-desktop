@@ -1143,6 +1143,18 @@
 .happy-onboarding-sky[data-appearance="light"] {
     --happy-brand-logo-source: url("./assets/brand/logo-black.png");
     --onboarding-grain-back: #f4f2ff;
+    /* The rainbow Continue mobile onboarding drifts through, the same in every
+       appearance: deep enough at every hue for its white words to read on
+       the dark sky as on the light one. */
+    --onboarding-rainbow-0: #e11d48;
+    --onboarding-rainbow-1: #ea580c;
+    --onboarding-rainbow-2: #b45309;
+    --onboarding-rainbow-3: #15803d;
+    --onboarding-rainbow-4: #0369a1;
+    --onboarding-rainbow-5: #6d28d9;
+    --onboarding-rainbow-6: #be185d;
+    --onboarding-rainbow-label: #ffffff;
+    --onboarding-rainbow-shade: rgb(0 0 0 / 0.45);
     --onboarding-grain-0: #818cf8;
     --onboarding-grain-1: #c4b5fd;
     --onboarding-grain-2: #93c5fd;
