@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { Modal } from "./Modal";
+import { ModalOverlay } from "./ModalOverlay";
 import { SegmentedControl } from "./SegmentedControl";
 import { SetupCommand } from "./SetupCommand";
 import { Spinner } from "./Spinner";
@@ -325,10 +327,15 @@ const USE_THIS: Readonly<Record<CloudOnboardingComputerOs, string>> = {
 /**
  * The app runs this computer itself: "Use this Mac" right under the title,
  * its spinner the only sign of setting up, and "Advanced" under it. Why it
- * stopped takes one line under those, only once it has.
+ * stopped opens in a dialog over the page, whatever the window's size, so the
+ * step never grows for it. Closed, the button under the title says "Try
+ * again"; the next failure opens it again.
  */
 function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
     const progress = props.progress ?? { kind: "idle" };
+    const [failureClosed, failureClosedSet] = useState(false);
+    if (failureClosed && progress.kind !== "failed") failureClosedSet(false);
+    const failureClose = () => failureClosedSet(true);
     return (
         <div
             className="happy-computer-step"
@@ -351,9 +358,31 @@ function ThisComputerAsk(props: CloudOnboardingComputerBodyProps) {
             <Button onClick={props.onRemote} size="small" variant="ghost">
                 Advanced
             </Button>
-            <p className="happy-computer-step__failure" role="status">
-                {progress.kind === "failed" ? progress.reason : null}
-            </p>
+            {progress.kind === "failed" && !failureClosed ? (
+                <ModalOverlay onEscape={failureClose}>
+                    <Modal
+                        footer={
+                            <>
+                                <Button onClick={failureClose} variant="ghost">
+                                    Close
+                                </Button>
+                                <Button onClick={props.onUse} variant="primary">
+                                    Try again
+                                </Button>
+                            </>
+                        }
+                        icon="alert"
+                        onClose={failureClose}
+                        size="small"
+                        title={`Couldn’t set up ${HERE[props.hostOs]}`}
+                        tone="danger"
+                    >
+                        <p className="happy-computer-step__failure" role="alert">
+                            {progress.reason}
+                        </p>
+                    </Modal>
+                </ModalOverlay>
+            ) : null}
         </div>
     );
 }

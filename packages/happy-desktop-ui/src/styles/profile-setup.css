@@ -38,6 +38,12 @@
     text-align: center;
 }
 
+/* Nothing sits under the hint, so it takes no room until it says something:
+   held empty, it overflowed the body's scrollport in a short window. */
+.happy-profile-setup__hint:empty {
+    min-height: 0;
+}
+
 .happy-profile-setup__hint[data-tone="attention"] {
     color: var(--onboarding-foreground);
     font-weight: 600;

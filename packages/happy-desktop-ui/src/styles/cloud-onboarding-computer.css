@@ -20,8 +20,10 @@
 /* ---- Connecting another machine ------------------------------------------- */
 
 /* A few plain lines, the command under them, the other ways in, then the
-   list, each 16px apart. */
+   list, each 16px apart. The step takes the whole body, so the list can have
+   what the rest leaves. */
 .happy-computer-step[data-setup="command"] {
+    flex: 1 0 auto;
     gap: 16px;
 }
 
@@ -133,18 +135,20 @@
  * nothing until a computer joins. 32px rows 4px apart. The scrollport fades
  * through 16px at each end, as the step body does, and pads its rows by the
  * same 16px, so at rest the first row and, scrolled to the end, the last row
- * sit whole and unfaded; only rows scrolled beyond fade. Two rows in a regular
- * window, with the top of a third in the fade; one in a compact window.
+ * sit whole and unfaded; only rows scrolled beyond fade. It holds one row,
+ * and grows into whatever room the body has left, up to two rows with the top
+ * of a third in the fade, so the step fits the window without a scrollbar.
  */
 .happy-computer-step__list {
     --cs-row: 32px;
     --cs-row-gap: 4px;
     --cs-fade: 16px;
-    flex: none;
+    flex: 1 0 auto;
     align-self: center;
     box-sizing: border-box;
     width: 240px;
-    height: calc(2 * var(--cs-row) + var(--cs-row-gap) + 2 * var(--cs-fade));
+    height: calc(var(--cs-row) + 2 * var(--cs-fade));
+    max-height: calc(2 * var(--cs-row) + var(--cs-row-gap) + 2 * var(--cs-fade));
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-mask-image: linear-gradient(
@@ -285,20 +289,21 @@
 
 /* ---- The app's own runner --------------------------------------------------- */
 
-/* Asking to use this computer: the button right under the title, "Advanced"
-   under it, and one line held for why it stopped. */
+/* Asking to use this computer: the button right under the title, and
+   "Advanced" under it. Why it stopped opens in a dialog, so nothing is held
+   under them. */
 .happy-computer-step[data-setup="app"] {
     align-items: center;
     gap: 8px;
 }
 
+/* Why it stopped, in the dialog's body, in full. */
 .happy-computer-step__failure {
-    min-height: 20px;
     margin: 0;
-    color: var(--text-destructive);
+    color: var(--text-secondary);
     font-size: 13px;
     line-height: 20px;
-    text-align: center;
+    overflow-wrap: anywhere;
 }
 
 /* In the remote setup: the way back to using this computer. */
@@ -312,10 +317,6 @@
 /* The page is measured on the setup page, which is the window. */
 @container (max-height: 759px) {
     .happy-computer-step[data-setup="command"] {
-        gap: 8px;
-    }
-
-    .happy-computer-step__list {
-        height: calc(var(--cs-row) + 2 * var(--cs-fade));
+        gap: 4px;
     }
 }
