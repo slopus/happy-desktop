@@ -351,12 +351,14 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                                             className="happy-welcome-screen__resume-action"
                                             disabled={local.ways.resume.disabled}
                                             onClick={local.ways.resume.onAction}
+                                            // The same box and type as the way's action, so the two read as equals.
+                                            size="large"
                                             variant="secondary"
                                         >
                                             {local.ways.resume.mark === "happy-cloud" ? (
                                                 <HappyCloudMark
                                                     className="happy-welcome-screen__action-mark"
-                                                    size={18}
+                                                    size={20}
                                                 />
                                             ) : null}
                                             {local.ways.resume.label}
