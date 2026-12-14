@@ -445,3 +445,13 @@
     line-height: 16px;
     font-variant-numeric: tabular-nums;
 }
+
+/* What is live now, above the entries in the same column. Its height is
+   measured by FeedVirtualList, which starts the list under it. */
+.happy-agent-feed__leading {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+}

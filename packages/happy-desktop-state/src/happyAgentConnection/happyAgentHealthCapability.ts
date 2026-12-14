@@ -4,7 +4,8 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * Capabilities a surface gates on: artifact covers, the feed's highlights, Gen UI secret forms (in artifacts and in inline cards), Gen UI action results, plugins, payments, pipelines, feature
  * plugins, provider sign-in, the repositories of joined tasks, who else
  * views a target, whether the person is at a device, the team's handbook and its security pages, documents, todo
- * lists and calendars kept as artifacts, each person's activity in Settings › Usage, and Gen UI forms.
+ * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
+ * and agents' live activities.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -26,7 +27,8 @@ export type HappyAgentHealthCapabilityName =
     | "artifactImages"
     | "taskDrafts"
     | "memberActivity"
-    | "forms";
+    | "forms"
+    | "activities";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

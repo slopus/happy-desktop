@@ -102,6 +102,11 @@ export type GenUiRenderViewProps = {
      * root card then keeps its content but not a second frame.
      */
     readonly framed?: boolean;
+    /**
+     * The host draws the card's frame around the document itself, such as an
+     * activity card: a root card keeps its content but not a frame of its own.
+     */
+    readonly inCard?: boolean;
 };
 
 /** Where "regular" layouts begin, in CSS pixels of the document's own width. */
@@ -1111,6 +1116,10 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
                                 <Node node={document.root} />
                             </InCardContext>
                         </div>
+                    ) : document.root && props.inCard ? (
+                        <InCardContext value>
+                            <Node node={document.root} />
+                        </InCardContext>
                     ) : document.root ? (
                         <Node node={document.root} />
                     ) : document.fallback !== undefined ? (

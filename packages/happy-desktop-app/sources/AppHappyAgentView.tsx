@@ -576,6 +576,7 @@ import {
     userProfileIdentityOf,
 } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
+import { HappyAgentActivityGroupsSurface } from "./views/HappyAgentActivityGroupsSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
@@ -1149,6 +1150,12 @@ export interface AppHappyAgentSession {
      * says so through each store's availability, and the Feed page says so.
      */
     readonly feed?: import("happy-desktop-state").HappyAgentFeed;
+    /**
+     * Agents' live activities on a Happy Cloud server. Each store says
+     * through its availability whether the server keeps them
+     * (`capabilities.activities`); absent or undefined elsewhere.
+     */
+    readonly activities?: () => import("happy-desktop-state").HappyAgentActivities | undefined;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -3693,6 +3700,7 @@ function happyAgentTopSection(
     happyAgent: AppHappyAgentEntry | undefined,
     catalog: HappyAgentSurfaceCatalogSnapshot,
     feedUnread: number,
+    activitiesLive: number,
     pipelinesAvailable: boolean,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
@@ -3708,13 +3716,37 @@ function happyAgentTopSection(
                   error: `Could not join “${refused ?? "this Surface"}”. ${failure.error.message}`,
               }),
         items: [
-            { ...FEED_SIDEBAR_ITEM, ...(feedUnread > 0 ? { badge: feedUnread } : {}) },
+            {
+                ...FEED_SIDEBAR_ITEM,
+                ...(feedUnread > 0 ? { badge: feedUnread } : {}),
+                ...(activitiesLive > 0 ? { meta: `${String(activitiesLive)} live` } : {}),
+            },
             ARTIFACTS_SIDEBAR_ITEM,
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
         ],
     };
+}
+
+/**
+ * Opens the conversation of the agent an activity belongs to: a bot's, a
+ * task's, or a subtask's the sidebar lists. Any other agent, such as a
+ * helper, has no conversation to open here.
+ */
+function activityAgentDestination(
+    happyAgent: AppHappyAgentEntry,
+    agentId: string,
+): { readonly groupId: string; readonly chatId: string } | undefined {
+    const tasks = tasksShown(happyAgent);
+    const root =
+        happyAgent.bots.find((bot) => bot.conversation.id === agentId) ??
+        tasks.find((task) => task.conversation.id === agentId);
+    if (root) return { groupId: root.workspaceId, chatId: root.conversation.id };
+    const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...tasks]).find(
+        (task) => task.conversation.id === agentId,
+    );
+    return subtask && { groupId: subtask.workspaceId, chatId: subtask.conversation.id };
 }
 
 /**
@@ -4492,6 +4524,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         feedUnreadStore.subscribe,
         () => feedUnreadStore.get().unread,
         () => feedUnreadStore.get().unread,
+    );
+    // The Activity row says how many activities are live, on a server that keeps them.
+    const activitiesLiveStore = active?.session?.activities?.()?.live();
+    const activitiesLiveCount = () => {
+        const live = activitiesLiveStore?.get();
+        return live?.availability === "available" ? live.items.size : 0;
+    };
+    const activitiesLive = useSyncExternalStore(
+        activitiesLiveStore?.subscribe ?? SUBSCRIBE_NONE,
+        activitiesLiveCount,
+        activitiesLiveCount,
     );
     // Pipelines the person uninstalled leave this window as they uninstall
     // them, wherever they do; the router leaves an open one.
@@ -5536,6 +5579,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     active,
                     surfaceCatalog,
                     feedUnread,
+                    activitiesLive,
                     pipelinesAvailable,
                 ),
                 ...messagingSections(messaging),
@@ -6088,6 +6132,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         props.onPluginOpen,
                         props.onSettingsSectionOpen,
                     )}
+                    {...(active.session.activities?.()
+                        ? { activities: active.session.activities() }
+                        : {})}
+                    onActivityAgentOpen={(agentId) => activityAgentOpen(active, agentId)}
                     {...(active.taskRepositories
                         ? { taskRepositories: active.taskRepositories }
                         : {})}
@@ -6202,11 +6250,23 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
      * whatever arrived meanwhile already in place, rather than building the
      * list anew. Only the addressed machine's Activity is kept.
      */
+    const activityAgentOpen = (happyAgent: AppHappyAgentEntry, agentId: string): void => {
+        const destination = activityAgentDestination(happyAgent, agentId);
+        if (destination) props.onChatSelect(happyAgent.id, destination.groupId, destination.chatId);
+    };
     const feedViews = (routed: boolean): ReactNode => {
         const session = active?.session;
         if (!active || !session?.feed) return null;
         const id = `feed:${active.id}`;
         if (!routed) return <RetainedViews views={[{ id }]} />;
+        const activities = session.activities?.();
+        // An activity card opens links and copies text; it sends no messages from here.
+        const activityActions = genUiInlineHostCreate({
+            linkOpen: (url) =>
+                isHappyUrl(url)
+                    ? props.onHappyLinkOpen?.(url)
+                    : (props.onExternalLinkOpen ?? openExternalLink)(url),
+        });
         return (
             <RetainedViews
                 activeId={id}
@@ -6215,8 +6275,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         id,
                         content: (
                             <HappyAgentFeedSurface
+                                {...(activities ? { activities } : {})}
+                                activityActions={activityActions}
                                 clock={session.clock}
                                 feed={session.feed}
+                                onAgentOpen={(agentId) => activityAgentOpen(active, agentId)}
                                 onSubjectOpen={(subject) => {
                                     switch (subject.type) {
                                         case "artifact":
@@ -8956,6 +9019,13 @@ interface HappyAgentWorkspaceSurfaceProps {
     taskCheckoutsOf?: (agentIds: readonly string[]) => HappyAgentCheckoutsStore | undefined;
     /** Settings' own dialogs, which the Activity tab opens for its computer and repositories. */
     settingsDialogs?: ActivitySettingsDialogs;
+    /**
+     * Agents' live activities on a server that keeps them, which the Activity
+     * tab lists for the open conversation's agent.
+     */
+    activities?: import("happy-desktop-state").HappyAgentActivities;
+    /** Opens the conversation of the agent an activity belongs to. */
+    onActivityAgentOpen?: (agentId: string) => void;
     /** Shows an HTML artifact opened beside the conversation as a site of its own. */
     artifactPage?: HtmlPreviewRenderer;
     /** Opens one artifact in the viewer. */
@@ -10010,6 +10080,21 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // What the work changed and published leads the panel's Activity tab, above
     // the session's own agents and terminals. Every row opens beside the chat,
     // which stays where it was: a place as its changes, an artifact as itself.
+    // The open conversation's agent's activities, on a server that keeps them.
+    const activityStore =
+        props.activities?.availability() === "available" && props.chatId
+            ? props.activities.agent(props.chatId)
+            : undefined;
+    const activityGroupsOf = (
+        store: import("happy-desktop-state").HappyAgentActivitiesAgentStore,
+    ) => (
+        <HappyAgentActivityGroupsSurface
+            clock={props.clock}
+            {...(props.onActivityAgentOpen ? { onAgentOpen: props.onActivityAgentOpen } : {})}
+            store={store}
+            workspace={props.workspace}
+        />
+    );
     const workList =
         floatyPlaces.length > 0 || floatyOutputs.length > 0 ? (
             <WorkFloaty
@@ -11795,6 +11880,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   }
                                 : {})}
                             {...(workList ? { work: workList } : {})}
+                            {...(activityStore
+                                ? { activityGroups: activityGroupsOf(activityStore) }
+                                : {})}
                             canStartBrowser={
                                 availability.online &&
                                 openGroup !== undefined &&
@@ -15939,6 +16027,8 @@ function HappyAgentPanelBody(
         settingsDialogs?: ActivitySettingsDialogs;
         /** What the work changed and published, leading the Activity tab when there is any. */
         work?: ReactNode;
+        /** The open conversation's agent's activities, leading the Activity tab. */
+        activityGroups?: ReactNode;
         /**
          * What the open chat has published, offered only where the machine keeps
          * artifacts: the machine's artifact stores, the chat the list narrows to,
@@ -16512,7 +16602,16 @@ function HappyAgentPanelBody(
                                   }
                                 : {})}
                             {...(props.activity?.goal ? { goal: props.activity.goal } : {})}
-                            {...(props.work === undefined ? {} : { leading: props.work })}
+                            {...(props.work === undefined && props.activityGroups === undefined
+                                ? {}
+                                : {
+                                      leading: (
+                                          <>
+                                              {props.activityGroups}
+                                              {props.work}
+                                          </>
+                                      ),
+                                  })}
                             now={props.now}
                             onBackgroundProcessStop={props.onActivityProcessStop}
                             onSubagentSelect={props.onSubagentSelect}

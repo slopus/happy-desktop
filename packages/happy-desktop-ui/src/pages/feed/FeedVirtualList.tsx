@@ -20,6 +20,8 @@ import { Spinner } from "../../Spinner";
  * told of it so the slots it draws are the ones on screen.
  */
 const LIST_INSET = 8;
+/** The content wrapper's gap between the leading content and the list, in `happy-agent-feed.css`. */
+const LEAD_GAP = 12;
 /** How close to the end of what is held the reader may scroll before older slots are read. */
 const LOAD_AHEAD = 8;
 /** How many slots beyond the screen stay drawn on either side, as a transcript keeps. */
@@ -53,6 +55,11 @@ export interface FeedVirtualListProps<Slot extends { readonly id: string }> {
     onLoadMore?: () => void;
     /** Drawn in place of the slots when there are none. */
     empty?: ReactNode;
+    /**
+     * Drawn above the slots, inside the same scrolled column, such as what is
+     * live now. Its height is measured, and the slots start under it.
+     */
+    leading?: ReactNode;
     /**
      * Where the reader left this list, which it opens at: read once, as
      * it appears, and applied as soon as that slot is held.
@@ -111,6 +118,18 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
     // glide there, until the slots themselves next change.
     const [measured, measuredSet] = useState({ width: 0, resized: false });
     const width = measured.width;
+    // The leading content's height, read as it appears and whenever it changes:
+    // the slots start one gap under it.
+    const [leadHeight, leadHeightSet] = useState(0);
+    const leadMeasure = useCallback((element: HTMLDivElement | null) => {
+        if (element === null) return;
+        const read = () => leadHeightSet(element.getBoundingClientRect().height);
+        read();
+        const observer = new ResizeObserver(read);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, []);
+    const inset = props.leading === undefined ? LIST_INSET : LIST_INSET + leadHeight + LEAD_GAP;
     // Stable so the observer is made once for the list's element rather than
     // again at every render.
     const listMeasure = useCallback((element: HTMLDivElement | null) => {
@@ -161,7 +180,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
         getScrollElement: () => scrollElement.current,
         initialRect: { width: 0, height: 640 },
         overscan: OVERSCAN,
-        scrollMargin: LIST_INSET,
+        scrollMargin: inset,
         onChange: (instance) => loadNear(instance.getVirtualItems().at(-1)?.index),
         useFlushSync: false,
     });
@@ -181,7 +200,9 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
         readonly order: readonly string[];
         readonly starts: ReadonlyMap<string, number>;
         readonly heights: ReadonlyMap<string, number>;
-    }>({ order: [], starts: new Map(), heights: new Map() });
+        /** Where the list began in the scrolled content, under any leading content. */
+        readonly inset: number;
+    }>({ order: [], starts: new Map(), heights: new Map(), inset: LIST_INSET });
     // Where the list opens, until it has been put there or cannot be.
     const restore = useRef(props.scrollPosition ?? null);
     // How far the reader has scrolled, kept here as they scroll and reported
@@ -192,7 +213,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
     useLayoutEffect(
         () => () => {
             if (!leave || restore.current !== null) return;
-            const top = scrolled.current - LIST_INSET;
+            const top = scrolled.current - held.current.inset;
             if (scrolled.current <= 0) {
                 leave(null);
                 return;
@@ -211,8 +232,20 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
     useLayoutEffect(() => {
         const before = held.current;
         const { starts, heights } = placesOf(props.slots, (slot) => heightAt(slot, width));
-        held.current = { order: props.slots.map((slot) => slot.id), starts, heights };
+        held.current = { order: props.slots.map((slot) => slot.id), starts, heights, inset };
         const element = scrollElement.current;
+        // Leading content that grew or shrank while the reader was down in the
+        // list moves the list under them by as much: they are held where they were.
+        if (
+            element !== null &&
+            inset !== before.inset &&
+            before.order.length > 0 &&
+            element.scrollTop > before.inset
+        ) {
+            element.scrollTop += inset - before.inset;
+            scrolled.current = element.scrollTop;
+            return;
+        }
         // Coming back to the list puts the reader where they left it, once
         // the slots and the width their heights follow are known. A slot
         // that is no longer here leaves the list at its top.
@@ -220,12 +253,12 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
         if (leftAt !== null && element !== null && width > 0 && props.slots.length > 0) {
             restore.current = null;
             const start = starts.get(leftAt.rowId);
-            if (start !== undefined) element.scrollTop = start + leftAt.offset + LIST_INSET;
+            if (start !== undefined) element.scrollTop = start + leftAt.offset + inset;
             scrolled.current = element.scrollTop;
             return;
         }
         if (element === null || element.scrollTop <= 0 || before.order.length === 0) return;
-        const top = element.scrollTop - LIST_INSET;
+        const top = element.scrollTop - inset;
         const first = before.order.findIndex((id) => (before.starts.get(id) ?? 0) >= top);
         if (first < 0) return;
         const delta = (id: string | undefined): number | undefined => {
@@ -256,7 +289,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
             return;
         }
         if (fallback) element.scrollTop += fallback;
-    }, [props.slots, heightAt, width, fonts]);
+    }, [props.slots, heightAt, width, fonts, inset]);
     // No slot is drawn before the list's width is known: a slot drawn at no
     // width would be laid out at heights it never has, and move once it is.
     const drawn = width > 0 ? virtualizer.getVirtualItems() : [];
@@ -275,6 +308,15 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
             viewportRef={scrollElement}
         >
             <div className="happy-agent-feed__content">
+                {props.leading === undefined ? null : (
+                    <div
+                        className="happy-agent-feed__leading"
+                        data-happy-desktop-ui="happy-agent-feed-leading"
+                        ref={leadMeasure}
+                    >
+                        {props.leading}
+                    </div>
+                )}
                 {count === 0 && !props.hasMore ? (
                     props.empty
                 ) : (
@@ -298,7 +340,7 @@ export function FeedVirtualList<Slot extends { readonly id: string }>(
                                     role="listitem"
                                     style={{
                                         height: entry.size,
-                                        transform: `translateY(${String(entry.start - LIST_INSET)}px)`,
+                                        transform: `translateY(${String(entry.start - inset)}px)`,
                                     }}
                                 >
                                     {props.renderSlot(slot, width)}

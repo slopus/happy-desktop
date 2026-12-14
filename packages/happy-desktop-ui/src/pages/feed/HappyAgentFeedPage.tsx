@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
 import { EmptyState } from "../../EmptyState";
@@ -47,6 +47,11 @@ export interface HappyAgentFeedPageProps {
     onScrollPositionChange?: (position: FeedScrollPosition | null) => void;
     /** Why the Happy Agent cannot take the reader's changes right now. */
     unavailable?: string;
+    /**
+     * Drawn above the entries in the same scrolled column, such as the
+     * activities live now. Absent, the page is the Feed alone.
+     */
+    leading?: ReactNode;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -127,6 +132,7 @@ function FeedEntryCards(props: {
     onLoadMore: () => void;
     scrollPosition?: FeedScrollPosition | null;
     onScrollPositionChange?: (position: FeedScrollPosition | null) => void;
+    leading?: ReactNode;
 }) {
     const list = props.list;
     const [expanded, expandedSet] = useState<ReadonlySet<string>>(
@@ -153,6 +159,7 @@ function FeedEntryCards(props: {
             // While the list is still being read, it shows as loading rather
             // than as a list with nothing in it yet.
             hasMore={list.loading ? false : list.hasMore}
+            {...(props.leading === undefined ? {} : { leading: props.leading })}
             loadingMore={list.loading ? false : list.loadingMore}
             onLoadMore={props.onLoadMore}
             {...(props.scrollPosition === undefined
@@ -198,6 +205,7 @@ function FeedActivity(props: HappyAgentFeedPageProps) {
                         "New tasks, bots, documents, todo lists, and artifacts appear here, with every change to them.",
                 }}
                 label="Activity"
+                {...(props.leading === undefined ? {} : { leading: props.leading })}
                 list={feed}
                 {...(props.defaultExpanded ? { defaultExpanded: props.defaultExpanded } : {})}
                 loadingTitle="Loading activity…"

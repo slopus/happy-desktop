@@ -1,0 +1,271 @@
+import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
+import type {
+    HappyAgentLiveActivity,
+    HappyAgentLiveActivityHead,
+    HappyAgentActivityId,
+    HappyAgentActivityOutcome,
+    HappyAgentActivityState,
+    HappyAgentActivityStatus,
+} from "./activityTypes.js";
+
+/*
+ * Activities (happy-cluster, "Activities"): a live Gen UI card an agent owns
+ * and draws its progress on. The published `@slopus/happy-agent-client` names
+ * neither the routes nor the `activity.*` events yet, so this file is the one
+ * place their wire shape is read. Everything past it is the typed
+ * `HappyAgentLiveActivity`.
+ */
+
+/** The SSE events about activities. Each is a hint: the copy is read again by id. */
+export const HAPPY_AGENT_ACTIVITY_EVENTS = [
+    "activity.created",
+    "activity.updated",
+    "activity.completed",
+    "activity.removed",
+] as const;
+
+export type HappyAgentActivityEventType = (typeof HAPPY_AGENT_ACTIVITY_EVENTS)[number];
+
+/** Which of the reader's audiences a list reads: their own, or followed tasks of others. */
+export type HappyAgentActivityView = "main" | "team";
+
+/** One page of a list of activities. */
+export interface HappyAgentActivityPage {
+    readonly items: readonly HappyAgentLiveActivity[];
+    readonly nextCursor: string | null;
+}
+
+/** What an `activity.*` event says, before the copy it names is read again. */
+export type HappyAgentActivityEvent =
+    | { readonly kind: "changed"; readonly activity: HappyAgentLiveActivityHead }
+    | { readonly kind: "removed"; readonly activityId: HappyAgentActivityId };
+
+const STATES: ReadonlySet<string> = new Set<HappyAgentActivityState>([
+    "ongoing",
+    "paused",
+    "blocked",
+    "completed",
+]);
+const OUTCOMES: ReadonlySet<string> = new Set<HappyAgentActivityOutcome>([
+    "success",
+    "failure",
+    "canceled",
+]);
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+        ? (value as Record<string, unknown>)
+        : undefined;
+}
+
+const isString = (value: unknown): value is string => typeof value === "string";
+const isNumber = (value: unknown): value is number =>
+    typeof value === "number" && Number.isFinite(value);
+
+function statusRead(value: unknown): HappyAgentActivityStatus | null {
+    const status = recordOf(value);
+    if (!status) return null;
+    const label = isString(status.label) && status.label !== "" ? status.label : undefined;
+    const icon = isString(status.icon) && status.icon !== "" ? status.icon : undefined;
+    if (label === undefined && icon === undefined) return null;
+    return {
+        ...(label === undefined ? {} : { label }),
+        ...(icon === undefined ? {} : { icon }),
+    };
+}
+
+/**
+ * A compiled Gen UI render document, checked to its envelope: the renderer
+ * checks each element's props itself and draws an unknown one leniently.
+ */
+function renderRead(value: unknown): ConversationGenUiDocument | undefined {
+    const document = recordOf(value);
+    const elements = recordOf(document?.elements);
+    if (
+        !document ||
+        !elements ||
+        document.genuiRender !== 1 ||
+        !isString(document.compiler) ||
+        !isString(document.root) ||
+        (document.fallback !== undefined && !isString(document.fallback))
+    )
+        return undefined;
+    for (const element of Object.values(elements)) {
+        const entry = recordOf(element);
+        if (!entry || !isString(entry.type) || !recordOf(entry.props)) return undefined;
+        if (
+            entry.children !== undefined &&
+            (!Array.isArray(entry.children) || !entry.children.every(isString))
+        )
+            return undefined;
+        const slots = entry.slots === undefined ? undefined : recordOf(entry.slots);
+        if (entry.slots !== undefined && !slots) return undefined;
+        if (
+            slots &&
+            !Object.values(slots).every((slot) => Array.isArray(slot) && slot.every(isString))
+        )
+            return undefined;
+    }
+    return document as ConversationGenUiDocument;
+}
+
+/** An activity without its card, or undefined when the value is not one. */
+export function happyAgentLiveActivityHeadRead(
+    value: unknown,
+): HappyAgentLiveActivityHead | undefined {
+    const activity = recordOf(value);
+    if (
+        !activity ||
+        !isString(activity.id) ||
+        activity.id === "" ||
+        !isString(activity.agentId) ||
+        !isString(activity.rootAgentId) ||
+        !isString(activity.title) ||
+        !isString(activity.summary) ||
+        !isString(activity.state) ||
+        !STATES.has(activity.state) ||
+        !isString(activity.version) ||
+        !isNumber(activity.createdAt) ||
+        !isNumber(activity.updatedAt)
+    )
+        return undefined;
+    const state = activity.state as HappyAgentActivityState;
+    const outcome =
+        isString(activity.outcome) && OUTCOMES.has(activity.outcome)
+            ? (activity.outcome as HappyAgentActivityOutcome)
+            : null;
+    // Completed and an outcome come together; either without the other is not an activity.
+    if ((state === "completed") !== (outcome !== null)) return undefined;
+    const completedAt = isNumber(activity.completedAt) ? activity.completedAt : null;
+    return {
+        id: activity.id as HappyAgentActivityId,
+        agentId: activity.agentId,
+        rootAgentId: activity.rootAgentId,
+        title: activity.title,
+        summary: activity.summary,
+        state,
+        outcome,
+        status: statusRead(activity.status),
+        version: activity.version,
+        createdAt: activity.createdAt,
+        updatedAt: activity.updatedAt,
+        completedAt: state === "completed" ? (completedAt ?? activity.updatedAt) : null,
+    };
+}
+
+/** An activity with its card, or undefined when the value is not one. */
+export function happyAgentActivityRead(value: unknown): HappyAgentLiveActivity | undefined {
+    const head = happyAgentLiveActivityHeadRead(value);
+    const render = renderRead(recordOf(value)?.render);
+    return head && render ? { ...head, render } : undefined;
+}
+
+function pageRead(value: unknown): HappyAgentActivityPage {
+    const page = recordOf(value);
+    if (!page || !Array.isArray(page.items))
+        throw new Error("Happy Cloud answered without a list of activities.");
+    return {
+        // One the window cannot read is left out rather than failing the list.
+        items: page.items.flatMap((item) => happyAgentActivityRead(item) ?? []),
+        nextCursor: isString(page.nextCursor) ? page.nextCursor : null,
+    };
+}
+
+/** What an `activity.*` event names, or undefined for one this window cannot read. */
+export function happyAgentActivityEventRead(
+    type: HappyAgentActivityEventType,
+    payload: unknown,
+): HappyAgentActivityEvent | undefined {
+    const body = recordOf(payload);
+    if (type === "activity.removed")
+        return isString(body?.activityId) && body.activityId !== ""
+            ? { kind: "removed", activityId: body.activityId as HappyAgentActivityId }
+            : undefined;
+    const activity = happyAgentLiveActivityHeadRead(body?.activity);
+    return activity ? { kind: "changed", activity } : undefined;
+}
+
+const query = (entries: Record<string, string | number | boolean | undefined>): string => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(entries))
+        if (value !== undefined) params.set(key, String(value));
+    const text = params.toString();
+    return text === "" ? "" : `?${text}`;
+};
+
+/** The activity routes over a connection's own, already authenticated transport. */
+export interface HappyAgentActivitiesApi {
+    /** `GET /v0/activities`: the reader's activities in one view. */
+    list(
+        options: {
+            readonly state: "open" | "completed";
+            readonly view: HappyAgentActivityView;
+            readonly limit?: number;
+            readonly cursor?: string;
+        },
+        signal?: AbortSignal,
+    ): Promise<HappyAgentActivityPage>;
+    /** `GET /v0/activities/:id`: the activity, or `null` when it is gone or not the reader's to see. */
+    read(id: HappyAgentActivityId, signal?: AbortSignal): Promise<HappyAgentLiveActivity | null>;
+    /** `GET /v0/agents/:agentId/activities`: one agent's activities, its descendants' with `tree`. */
+    agentList(
+        agentId: string,
+        options: {
+            readonly state: "open" | "completed" | "all";
+            readonly tree: boolean;
+            readonly limit?: number;
+            readonly cursor?: string;
+        },
+        signal?: AbortSignal,
+    ): Promise<HappyAgentActivityPage>;
+}
+
+export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): HappyAgentActivitiesApi {
+    return {
+        list: async (options, signal) =>
+            pageRead(
+                await request(
+                    "GET",
+                    `v0/activities${query(options)}`,
+                    undefined,
+                    undefined,
+                    signal,
+                ),
+            ),
+        read: async (id, signal) => {
+            try {
+                const answer = await request(
+                    "GET",
+                    `v0/activities/${encodeURIComponent(id)}`,
+                    undefined,
+                    undefined,
+                    signal,
+                );
+                const activity = happyAgentActivityRead(answer);
+                if (!activity) throw new Error("Happy Cloud answered without the activity.");
+                return activity;
+            } catch (error) {
+                if (
+                    error instanceof HappyCloudRequestRefusal &&
+                    (error.status === 403 || error.status === 404 || error.status === 410)
+                )
+                    return null;
+                throw error;
+            }
+        },
+        agentList: async (agentId, options, signal) =>
+            pageRead(
+                await request(
+                    "GET",
+                    `v0/agents/${encodeURIComponent(agentId)}/activities${query(options)}`,
+                    undefined,
+                    undefined,
+                    signal,
+                ),
+            ),
+    };
+}

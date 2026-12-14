@@ -1,0 +1,440 @@
+/*
+ * Activities — an agent's live progress card (HappyAgentActivityCard), its
+ * status pill, the masonry of live cards on the Activity page, a completed
+ * activity's history row, and the groups of the side panel's Activity tab.
+ *
+ *   card        1px rim, 10px radius, 16px from the frame to the ink on every side
+ *   header      28px face · name 13/18 600 · place 12/16 · pill 22px
+ *   rows        header, body, footer 12px apart
+ *   masonry     1–3 columns by its width, 16px between columns and cards
+ */
+
+.happy-agent-activity-card,
+.happy-agent-activity-card *,
+.happy-agent-activity-pill,
+.happy-agent-activity-pill *,
+.happy-agent-activity-history,
+.happy-agent-activity-history * {
+    box-sizing: border-box;
+}
+
+/* ---- Card ---------------------------------------------------------------- */
+
+.happy-agent-activity-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    /* What the agent draws steps off the card's face, as a Gen UI card's does. */
+    --surface: var(--gen-ui-card);
+    --surface-highest: var(--gen-ui-card-well);
+    --divider: var(--gen-ui-card-divider);
+    --gen-ui-well: var(--gen-ui-card-well);
+    --gen-ui-grid: var(--gen-ui-card-divider);
+}
+
+/* A blocked activity waits on someone: its rim is the warning's amber. */
+.happy-agent-activity-card[data-state="blocked"] {
+    border-color: var(--box-warning-border);
+}
+
+.happy-agent-activity-card__header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-agent-activity-card__agent {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+}
+
+button.happy-agent-activity-card__agent {
+    border-radius: var(--happy-radius-sm);
+    cursor: pointer;
+}
+
+button.happy-agent-activity-card__agent:hover .happy-agent-activity-card__name {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+button.happy-agent-activity-card__agent:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: 2px;
+}
+
+.happy-agent-activity-card__who {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-activity-card__name,
+.happy-agent-activity-card__place {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-activity-card__name {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-agent-activity-card__place {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-agent-activity-card__body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-activity-card__footer {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* ---- Status pill --------------------------------------------------------- */
+
+.happy-agent-activity-pill {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    max-width: 180px;
+    padding: 0 8px;
+    border-radius: var(--happy-radius-pill);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-agent-activity-pill__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+}
+
+.happy-agent-activity-pill__dot {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--happy-radius-pill);
+    background: currentColor;
+}
+
+.happy-agent-activity-pill__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.happy-agent-activity-pill[data-tone="accent"] {
+    background: color-mix(in srgb, var(--text-link) 14%, transparent);
+    color: var(--text-link);
+}
+
+.happy-agent-activity-pill[data-tone="warning"] {
+    background: var(--box-warning-background);
+    color: var(--box-warning-text);
+}
+
+.happy-agent-activity-pill[data-tone="neutral"] {
+    background: var(--input-background);
+    color: var(--text-secondary);
+}
+
+.happy-agent-activity-pill[data-tone="success"] {
+    background: color-mix(in srgb, var(--success) 14%, transparent);
+    color: var(--success);
+}
+
+.happy-agent-activity-pill[data-tone="danger"] {
+    background: var(--box-error-background);
+    color: var(--box-error-text);
+}
+
+/* ---- Masonry ------------------------------------------------------------- */
+
+.happy-agent-activity-masonry {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    width: 100%;
+    min-width: 0;
+}
+
+.happy-agent-activity-masonry__lane {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-agent-activity-masonry__card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* A card that arrives fades in where it lands; nothing else moves for it. */
+.happy-agent-activity-masonry__card[data-entering] {
+    animation: happy-agent-activity-enter 200ms var(--happy-motion-ease-out) both;
+}
+
+/* A card that leaves fades out where it stands, then closes: the cards below
+   it glide up once, by its height and the gap above it. */
+.happy-agent-activity-masonry__card[data-leaving] {
+    overflow: hidden;
+    pointer-events: none;
+    animation: happy-agent-activity-leave 520ms var(--happy-motion-ease-out) forwards;
+}
+
+@keyframes happy-agent-activity-enter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes happy-agent-activity-leave {
+    0% {
+        height: var(--happy-activity-leave-height, auto);
+        margin-block-end: 0;
+        opacity: 1;
+    }
+    45% {
+        height: var(--happy-activity-leave-height, auto);
+        margin-block-end: 0;
+        opacity: 0;
+    }
+    100% {
+        height: 0;
+        margin-block-end: -16px;
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-agent-activity-masonry__card[data-entering] {
+        animation: none;
+    }
+
+    /* Still ended through its animation, so the card leaves; just at once. */
+    .happy-agent-activity-masonry__card[data-leaving] {
+        animation-duration: 1ms;
+    }
+}
+
+/* ---- History row --------------------------------------------------------- */
+
+.happy-agent-activity-history {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px var(--happy-panel-row-padding);
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: none;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    text-align: start;
+}
+
+button.happy-agent-activity-history {
+    cursor: pointer;
+}
+
+button.happy-agent-activity-history:hover {
+    background: var(--happy-hover-fill);
+}
+
+button.happy-agent-activity-history:focus-visible {
+    outline: 2px solid var(--surface-selected);
+    outline-offset: -2px;
+}
+
+.happy-agent-activity-history__dot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--happy-radius-pill);
+}
+
+.happy-agent-activity-history__dot[data-tone="success"] {
+    background: color-mix(in srgb, var(--success) 16%, transparent);
+    color: var(--success);
+}
+
+.happy-agent-activity-history__dot[data-tone="danger"] {
+    background: var(--box-error-background);
+    color: var(--box-error-text);
+}
+
+.happy-agent-activity-history__dot[data-tone="neutral"] {
+    background: var(--input-background);
+    color: var(--text-secondary);
+}
+
+.happy-agent-activity-history__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-activity-history__title,
+.happy-agent-activity-history__summary {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-activity-history__title {
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-agent-activity-history__summary {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* ---- Side panel groups --------------------------------------------------- */
+
+.happy-agent-activity-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-agent-activity-groups__group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-agent-activity-groups__heading {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    height: 24px;
+    margin: 0;
+    padding: 0 var(--happy-panel-row-padding);
+    font-size: 13px;
+    line-height: 24px;
+}
+
+.happy-agent-activity-groups__label {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-agent-activity-groups__detail {
+    color: var(--text-secondary);
+    font-weight: 400;
+}
+
+.happy-agent-activity-groups__cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-activity-groups__rows {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-agent-activity-groups__more {
+    display: flex;
+    padding: 0 var(--happy-panel-row-padding);
+}
+
+/* ---- Live now, on the Activity page ---------------------------------------- */
+
+.happy-agent-feed-live {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+}
+
+.happy-agent-feed-live__heading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 24px;
+    margin: 0;
+    padding: 0 16px;
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-agent-feed-live__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--text-link);
+}
+
+.happy-agent-feed-live__label {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-agent-feed-live__detail {
+    color: var(--text-secondary);
+}
