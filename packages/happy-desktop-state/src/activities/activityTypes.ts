@@ -3,7 +3,10 @@ import type { UserError } from "../types.js";
 
 declare const happyAgentActivityIdBrand: unique symbol;
 
-/** An activity's id, as the server minted it. */
+/**
+ * An activity's id, as the server minted it: a CUID2, 24 lowercase letters
+ * and digits starting with a letter, like agent and artifact ids.
+ */
 export type HappyAgentActivityId = string & { readonly [happyAgentActivityIdBrand]: true };
 
 /**
@@ -44,7 +47,10 @@ export interface HappyAgentLiveActivityHead {
     /** `null` while open; how it ended once `completed`. */
     readonly outcome: HappyAgentActivityOutcome | null;
     readonly status: HappyAgentActivityStatus | null;
-    /** New on every write: a copy with another version is out of date. */
+    /**
+     * New on every write (a UUIDv7 on the wire): a copy with another version
+     * is out of date. Compared for equality only, never parsed or ordered.
+     */
     readonly version: string;
     readonly createdAt: number;
     readonly updatedAt: number;

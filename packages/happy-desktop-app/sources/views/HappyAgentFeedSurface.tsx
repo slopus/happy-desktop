@@ -11,6 +11,7 @@ import {
     type HappyAgentActivities,
     type HappyAgentActivitiesLiveSnapshot,
     type HappyAgentActivityId,
+    happyAgentActivityIdRead,
     type HappyAgentActivityReference,
     type HappyAgentBot,
     type HappyAgentClockStore,
@@ -237,7 +238,8 @@ function feedSubjectOf(subject: FeedSubject, world: FeedWorld): FeedSubjectShown
             };
         }
         case "activity": {
-            const read = world.activities.get(id as HappyAgentActivityId);
+            const activityId = happyAgentActivityIdRead(id);
+            const read = activityId ? world.activities.get(activityId) : undefined;
             if (read?.type !== "ready") return undefined;
             const activity = read.value;
             // Only a completed activity has an entry; an open one is live above.
@@ -414,7 +416,8 @@ export function HappyAgentFeedSurface(props: {
                 if (!item) return;
                 pageStore.entryOpen(itemId);
                 if (item.subject.type === "activity") {
-                    const read = activityReferences.get(item.subject.id as HappyAgentActivityId);
+                    const activityId = happyAgentActivityIdRead(item.subject.id);
+                    const read = activityId ? activityReferences.get(activityId) : undefined;
                     if (read?.type === "ready") props.onAgentOpen?.(read.value.agentId);
                     return;
                 }

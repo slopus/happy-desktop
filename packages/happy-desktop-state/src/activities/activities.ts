@@ -8,6 +8,7 @@ import { activityReferencesStoreCreate } from "./activityReferencesStore.js";
 import type { HappyAgentActivities } from "./activityTypes.js";
 
 export * from "./activityTypes.js";
+export { happyAgentActivityIdRead } from "./activityRead.js";
 
 /**
  * One server's activities over its connection's own transport. Every store
