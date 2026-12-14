@@ -3,6 +3,7 @@ import {
     happyAgentInferenceDiscoveryName,
 } from "happy-desktop-state";
 import type {
+    HappyAgentCloudCredential,
     HappyAgentInferenceDiscoveryItem,
     HappyAgentInferenceDiscoveryOrigin,
     HappyAgentInferenceDiscoverySnapshot,
@@ -159,67 +160,89 @@ function credentialListed(credential: { readonly enabled: boolean; readonly stat
     return credential.enabled && credential.state !== "disabled" && credential.state !== "invalid";
 }
 
+/** A finding whose credential the rows already list, by that account's ID in its row. */
+type DiscoveredConnected = Omit<CloudOnboardingDiscoveredItem, "state"> & {
+    readonly accountId: string;
+};
+
 /**
  * What a look at this computer found, each with its own Import. Findings the
- * server cannot take are left out, and so is one imported or already held
- * once the rows list its credential as an account: the account says it then.
+ * server cannot take are left out; one whose credential the rows list as an
+ * account names that account, which then stands in its line.
  */
 function discoveredItems(
     snapshot: HappyAgentInferenceDiscoverySnapshot,
     store: HappyAgentInferenceDiscoveryStore,
-    listed: ReadonlySet<string>,
-): readonly CloudOnboardingDiscoveredItem[] {
+    listed: readonly {
+        readonly accountId: string;
+        readonly credential: HappyAgentCloudCredential;
+    }[],
+): readonly (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] {
     const busy =
         snapshot.sending !== null || snapshot.status === "waiting" || snapshot.status === "running";
-    return snapshot.items.flatMap((item): CloudOnboardingDiscoveredItem[] => {
-        const result = item.result;
-        if (result.kind === "unsupported") return [];
-        const name = happyAgentInferenceDiscoveryName(item);
-        const base = {
-            id: item.id,
-            provider: discoveredMark(item),
-            label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
-            detail: item.origin ? name.about || name.title : name.from,
-        };
-        if (
-            snapshot.importing.includes(item.id) ||
-            (snapshot.mode === "import" && result.kind === "checking")
-        )
-            return [{ ...base, state: { kind: "importing" } }];
-        switch (result.kind) {
-            case "checking":
-                return [{ ...base, state: { kind: "checking" } }];
-            case "imported":
-            case "duplicate":
-                return result.credentialId !== undefined && listed.has(result.credentialId)
-                    ? []
-                    : [{ ...base, state: { kind: result.kind } }];
-            case "failed":
-                return [
-                    {
-                        ...base,
-                        state: {
-                            kind: "failed",
-                            message: result.message,
-                            busy,
-                            onImport: () => store.itemImport(item.id),
+    return snapshot.items.flatMap(
+        (item): (CloudOnboardingDiscoveredItem | DiscoveredConnected)[] => {
+            const result = item.result;
+            if (result.kind === "unsupported") return [];
+            const name = happyAgentInferenceDiscoveryName(item);
+            const base = {
+                id: item.id,
+                provider: discoveredMark(item),
+                label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
+                detail: item.origin ? name.about || name.title : name.from,
+            };
+            // The account takes this line's place the moment the rows list it,
+            // whichever of the two answers arrives first: the server says where
+            // each credential was imported from.
+            const account = listed.find(
+                ({ credential }) =>
+                    ((result.kind === "imported" || result.kind === "duplicate") &&
+                        credential.id === result.credentialId) ||
+                    (credential.vendor === item.provider &&
+                        credential.importedFrom !== undefined &&
+                        credential.importedFrom.computerId === snapshot.computerId &&
+                        credential.importedFrom.sourceKind === item.origin &&
+                        credential.importedFrom.sourceDetail === item.source),
+            );
+            if (account) return [{ ...base, accountId: account.accountId }];
+            if (
+                snapshot.importing.includes(item.id) ||
+                (snapshot.mode === "import" && result.kind === "checking")
+            )
+                return [{ ...base, state: { kind: "importing" } }];
+            switch (result.kind) {
+                case "checking":
+                    return [{ ...base, state: { kind: "checking" } }];
+                case "imported":
+                case "duplicate":
+                    return [{ ...base, state: { kind: result.kind } }];
+                case "failed":
+                    return [
+                        {
+                            ...base,
+                            state: {
+                                kind: "failed",
+                                message: result.message,
+                                busy,
+                                onImport: () => store.itemImport(item.id),
+                            },
                         },
-                    },
-                ];
-            case "works":
-            case "available":
-                return [
-                    {
-                        ...base,
-                        state: {
-                            kind: "ready",
-                            busy,
-                            onImport: () => store.itemImport(item.id),
+                    ];
+                case "works":
+                case "available":
+                    return [
+                        {
+                            ...base,
+                            state: {
+                                kind: "ready",
+                                busy,
+                                onImport: () => store.itemImport(item.id),
+                            },
                         },
-                    },
-                ];
-        }
-    });
+                    ];
+            }
+        },
+    );
 }
 
 /**
@@ -238,14 +261,23 @@ export function appCloudDiscovered(
     readonly discover?: CloudOnboardingDiscover;
 } {
     if (!snapshot || !store || snapshot.status === "unavailable") return { rows };
-    const listed = new Set(
-        (providers?.connections ?? []).flatMap((connection) =>
-            (connection.credentials ?? []).filter(credentialListed).map(({ id }) => id),
-        ),
+    const listed = (providers?.connections ?? []).flatMap((connection) =>
+        (connection.credentials ?? []).filter(credentialListed).map((credential) => ({
+            // As `appCloudProviderRows` names an account.
+            accountId: `${connection.id}/${credential.id}`,
+            credential,
+        })),
     );
     const items = discoveredItems(snapshot, store, listed);
     const filled = rows.map((row) => {
-        const found = items.filter((item) => item.provider === row.id);
+        const found = items
+            .filter((item) => item.provider === row.id)
+            .flatMap((item): CloudOnboardingDiscoveredItem[] => {
+                if (!("accountId" in item)) return [item];
+                const { accountId, ...base } = item;
+                const account = row.accounts.find((entry) => entry.id === accountId);
+                return account ? [{ ...base, state: { kind: "connected", account } }] : [];
+            });
         return found.length > 0 ? { ...row, found } : row;
     });
     const shown = filled.flatMap((row) => row.found ?? []);
@@ -258,7 +290,14 @@ export function appCloudDiscovered(
               snapshot.status === "waiting" ||
               snapshot.status === "running"
             : snapshot.sending === "search";
-    const importing = shown.some((item) => item.state.kind === "importing");
+    // The run is the store's: an import whose account the rows already list is
+    // gone from them while the server has not settled the run yet.
+    const importing =
+        shown.some((item) => item.state.kind === "importing") ||
+        (snapshot.mode === "import" &&
+            (snapshot.sending !== null ||
+                snapshot.status === "waiting" ||
+                snapshot.status === "running"));
     return {
         rows: filled,
         discover: searching

@@ -946,6 +946,19 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
         props.view.kind === "inference"
             ? {
                   ...props.view,
+                  // Importing again may tell the same failure again.
+                  ...((discover) =>
+                      discover?.kind === "found"
+                          ? {
+                                discover: {
+                                    ...discover,
+                                    onImportAll: () => {
+                                        setTold(new Set());
+                                        discover.onImportAll();
+                                    },
+                                },
+                            }
+                          : {})(props.view.discover),
                   rows: props.view.rows.map((row) =>
                       row.found?.length
                           ? {

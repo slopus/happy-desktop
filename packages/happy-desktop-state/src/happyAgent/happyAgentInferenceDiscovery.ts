@@ -103,6 +103,8 @@ export interface HappyAgentInferenceDiscoveryPick {
 }
 
 export interface HappyAgentInferenceDiscoverySnapshot {
+    /** The computer looked at, as the server names it; absent before this app joined as one. */
+    readonly computerId?: string;
     readonly status: HappyAgentInferenceDiscoveryStatus;
     /** What the last run was: a search, which keeps nothing, or an import. */
     readonly mode: "search" | "import" | null;
@@ -686,7 +688,11 @@ export function happyAgentInferenceDiscoveryCreate(deps: {
             touched = new Set();
             const wanted = searchWanted;
             searched = false;
-            snapshot = { ...empty(), manual: snapshot.manual };
+            snapshot = {
+                ...empty(),
+                ...(next === undefined ? {} : { computerId: next }),
+                manual: snapshot.manual,
+            };
             for (const listener of listeners) listener();
             if (next !== undefined && wanted) search();
             else if (listeners.size > 0) read();

@@ -148,10 +148,13 @@
 
 /* Keep the branch under the provider mark and the × under the chevron.
    Reserve the button's space so hovering never shifts the name or scope. */
+/* One height for every line under a provider, in every window: a finding with
+   its Import and the account that takes its place once imported are the same
+   box, so importing moves nothing. */
 .happy-cloud-provider-account {
     gap: 10px;
     padding-inline: 30px 11px;
-    height: 30px;
+    height: 36px;
 }
 
 /* Leave the sidebar's 5px between the provider card and the first elbow. */
@@ -179,7 +182,6 @@
 /* ---- Found on this computer: under its provider, with its own Import. ---- */
 
 .happy-cloud-provider-account[data-found] {
-    height: 36px;
     padding-inline-end: 10px;
 }
 
@@ -293,9 +295,6 @@
     .happy-cloud-provider-row {
         height: 48px;
     }
-    .happy-cloud-provider-account {
-        height: 28px;
-    }
 }
 
 @container (max-height: 709px) {
@@ -311,9 +310,6 @@
     }
     .happy-cloud-provider-row__text {
         gap: 0;
-    }
-    .happy-cloud-provider-account {
-        height: 24px;
     }
     .happy-setup-page[data-placement="top"]:has(.happy-cloud-provider-rows)
         .happy-setup-page__header {

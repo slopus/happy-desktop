@@ -126,6 +126,12 @@ export function CloudOnboardingProviderRows(props: {
                 ).length;
                 const connected = count > 0;
                 const descriptionId = `${descriptionPrefix}-${row.id}`;
+                // Accounts a finding's line shows in its own place, not here twice.
+                const carried = new Set(
+                    (row.found ?? []).flatMap((item) =>
+                        item.state.kind === "connected" ? [item.state.account.id] : [],
+                    ),
+                );
                 const action = connected ? "Add another" : "Connect";
                 const line =
                     list && connected
@@ -187,16 +193,20 @@ export function CloudOnboardingProviderRows(props: {
                         </button>
                         {list
                             ? null
-                            : row.accounts.map((account) => (
-                                  <Account
-                                      account={account}
-                                      key={account.id}
-                                      onConfirm={props.onConfirm}
-                                  />
-                              ))}
+                            : row.accounts
+                                  .filter((account) => !carried.has(account.id))
+                                  .map((account) => (
+                                      <Account
+                                          account={account}
+                                          key={account.id}
+                                          onConfirm={props.onConfirm}
+                                      />
+                                  ))}
                         {list
                             ? null
-                            : row.found?.map((item) => <Found item={item} key={item.id} />)}
+                            : row.found?.map((item) => (
+                                  <Found item={item} key={item.id} onConfirm={props.onConfirm} />
+                              ))}
                     </div>
                 );
             })}
@@ -215,6 +225,11 @@ export type CloudOnboardingDiscoveredState =
     | { readonly kind: "ready"; readonly busy: boolean; onImport(): void }
     | { readonly kind: "imported" }
     | { readonly kind: "duplicate" }
+    /**
+     * Its credential is one of the row's accounts: that account stands in this
+     * line, where the finding was, instead of among the row's other accounts.
+     */
+    | { readonly kind: "connected"; readonly account: CloudOnboardingProviderAccount }
     | {
           readonly kind: "failed";
           readonly message: string;
@@ -253,6 +268,8 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
             );
         case "duplicate":
             return <span className="happy-cloud-discovered__status">Already added</span>;
+        case "connected":
+            return null;
         case "ready":
         case "failed":
             return (
@@ -270,8 +287,13 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
 }
 
 /** A finding under its provider: where it was kept, what it is, and its Import. */
-function Found(props: { readonly item: CloudOnboardingDiscoveredItem }) {
-    const { label, detail } = props.item;
+function Found(props: {
+    readonly item: CloudOnboardingDiscoveredItem;
+    onConfirm?: (id: string) => void;
+}) {
+    const { label, detail, state } = props.item;
+    if (state.kind === "connected")
+        return <Account account={state.account} onConfirm={props.onConfirm} />;
     return (
         <div
             className="happy-cloud-provider-account"

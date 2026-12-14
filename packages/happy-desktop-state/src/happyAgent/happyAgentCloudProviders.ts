@@ -38,6 +38,19 @@ export interface HappyAgentCloudCredential {
      * working, and signing in directly is better.
      */
     readonly imported?: HappyAgentCloudImported;
+    /**
+     * Where the server says this credential was imported from, whatever its
+     * kind: the computer, what kept it there (`codex`, `shell_env`, …) and the
+     * place. Absent for one added by hand or signed in here.
+     */
+    readonly importedFrom?: HappyAgentCloudImportedFrom;
+}
+
+/** The computer and place a credential was imported from, as the server recorded it. */
+export interface HappyAgentCloudImportedFrom {
+    readonly computerId: string;
+    readonly sourceKind: string;
+    readonly sourceDetail: string;
 }
 
 /** Where an imported sign-in came from, and what the server says about it. */
@@ -285,6 +298,20 @@ function importedRead(entry: Record<string, unknown>): HappyAgentCloudImported {
     };
 }
 
+function importedFromRead(entry: Record<string, unknown>): HappyAgentCloudImportedFrom | undefined {
+    const imported = recordOf(entry.imported);
+    const source = recordOf(imported?.source);
+    return typeof imported?.computerId === "string" &&
+        typeof source?.kind === "string" &&
+        typeof source.detail === "string"
+        ? {
+              computerId: imported.computerId,
+              sourceKind: source.kind,
+              sourceDetail: source.detail,
+          }
+        : undefined;
+}
+
 function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
     const entry = recordOf(value);
     // An imported sign-in is a sign-in, whatever older fields say.
@@ -317,6 +344,7 @@ function credentialRead(value: unknown): HappyAgentCloudCredential | undefined {
                 : null,
         ...(entry.usage === undefined ? {} : { usage: entry.usage }),
         ...(entry.type === "imported_oauth" ? { imported: importedRead(entry) } : {}),
+        ...((from) => (from ? { importedFrom: from } : {}))(importedFromRead(entry)),
         ...(typeof entry.baseUrl === "string" && entry.baseUrl !== ""
             ? { baseUrl: entry.baseUrl }
             : {}),
