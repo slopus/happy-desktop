@@ -923,6 +923,13 @@ export {
     type WelcomeScreenWay,
 } from "./WelcomeScreen";
 export { WelcomeWayToggle, type WelcomeWay, type WelcomeWayToggleProps } from "./WelcomeWayToggle";
+export { HappyScanCode, type HappyScanCodeProps } from "./HappyScanCode";
+export {
+    WelcomeEntryCards,
+    type WelcomeEntryCard,
+    type WelcomeEntryCardsProps,
+    type WelcomeHandoffCode,
+} from "./WelcomeEntryCards";
 export { OnboardingHelp, OnboardingMore } from "./OnboardingHelp";
 export { LiquidMetalMark, type LiquidMetalMarkProps } from "./LiquidMetalMark";
 export {

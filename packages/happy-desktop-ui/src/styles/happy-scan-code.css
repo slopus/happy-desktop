@@ -1,0 +1,94 @@
+/*
+ * C-402 HappyScanCode: a paper disc, its symbol in deep ink, an orbit of faint
+ * particles and a slow light round its edge. The symbol never moves.
+ */
+.happy-scan-code {
+    position: relative;
+    display: block;
+    flex: none;
+    border-radius: 50%;
+}
+
+/* The light round the disc's edge: a soft conic glow just outside it. */
+.happy-scan-code__halo {
+    position: absolute;
+    inset: -6px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #a78bfa, #60a5fa, #f0abfc, #fde68a, #a78bfa);
+    filter: blur(6px);
+    opacity: 0.85;
+}
+
+.happy-scan-code__disc {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.happy-scan-code__paper {
+    fill: #ffffff;
+}
+
+.happy-scan-code__modules {
+    fill: #14112e;
+}
+
+.happy-scan-code__mark {
+    fill: #6d28d9;
+}
+
+/* Faint enough that a reader's binariser takes them for paper. */
+.happy-scan-code__particles {
+    fill: #c4b5fd;
+    opacity: 0.55;
+}
+
+.happy-scan-code__particles[data-ring="1"],
+.happy-scan-code__particles[data-ring="3"] {
+    fill: #93c5fd;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .happy-scan-code__halo {
+        animation: happy-scan-code-turn 9s linear infinite;
+    }
+
+    /* The orbit glimmers ring by ring; it never moves into the quiet zone. */
+    .happy-scan-code__particles {
+        animation: happy-scan-code-glimmer 4s ease-in-out infinite alternate;
+    }
+
+    .happy-scan-code__particles[data-ring="1"] {
+        animation-delay: -0.8s;
+    }
+
+    .happy-scan-code__particles[data-ring="2"] {
+        animation-delay: -1.6s;
+    }
+
+    .happy-scan-code__particles[data-ring="3"] {
+        animation-delay: -2.4s;
+    }
+
+    .happy-scan-code__particles[data-ring="4"] {
+        animation-delay: -3.2s;
+    }
+}
+
+@keyframes happy-scan-code-glimmer {
+    from {
+        opacity: 0.25;
+    }
+
+    to {
+        opacity: 0.7;
+    }
+}
+
+@keyframes happy-scan-code-turn {
+    to {
+        transform: rotate(360deg);
+    }
+}

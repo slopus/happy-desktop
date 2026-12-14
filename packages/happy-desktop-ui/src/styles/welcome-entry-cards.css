@@ -1,0 +1,166 @@
+/*
+ * C-403 WelcomeEntryCards: three equal panes of the foreground over the sky,
+ * one row while the window has room for it, each ending level with the others.
+ */
+.happy-welcome-entry,
+.happy-welcome-entry__card {
+    box-sizing: border-box;
+}
+
+.happy-welcome-entry {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: center;
+    gap: 16px;
+    width: 100%;
+    max-width: 856px;
+}
+
+.happy-welcome-entry__card {
+    position: relative;
+    display: flex;
+    flex: 1 1 248px;
+    flex-direction: column;
+    gap: 16px;
+    max-width: 272px;
+    min-width: 232px;
+    padding: 20px;
+    border: 1px solid color-mix(in srgb, var(--onboarding-foreground, var(--text)) 16%, transparent);
+    border-radius: 20px;
+    background: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 6%, transparent);
+    color: var(--onboarding-foreground, var(--text));
+    font-family: var(--happy-font-ui);
+    text-align: center;
+    backdrop-filter: blur(12px);
+}
+
+/* The card with the code to scan reads first: a little more light on it. */
+.happy-welcome-entry__card[data-card="handoff"] {
+    border-color: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 28%, transparent);
+    background: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 10%, transparent);
+}
+
+.happy-welcome-entry__head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.happy-welcome-entry__title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 24px;
+    text-wrap: balance;
+}
+
+/* Beta, as the welcome's other tags: the violet pill, on the card's top edge so the title keeps its line. */
+.happy-welcome-entry__tag {
+    position: absolute;
+    top: -8px;
+    right: 16px;
+    display: flex;
+}
+
+.happy-welcome-entry__tag > .happy-badge {
+    height: 16px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: var(--onboarding-tag, #7c3aed);
+    color: var(--onboarding-tag-label, #ffffff);
+    font-size: 11px;
+    letter-spacing: 0;
+    line-height: 16px;
+    text-transform: none;
+}
+
+.happy-welcome-entry__copy {
+    min-height: 40px;
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 78%, transparent);
+    font-size: 14px;
+    line-height: 20px;
+    text-wrap: pretty;
+}
+
+/* The code, or what holds its room, centred, with one line under it. */
+.happy-welcome-entry__code {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.happy-welcome-entry__code-room {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+}
+
+.happy-welcome-entry__code-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 8%, transparent);
+}
+
+.happy-welcome-entry__code-note {
+    max-width: 200px;
+    color: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 78%, transparent);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-welcome-entry__caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+/* The two actions stand level at the cards' foot, with a held status line. */
+.happy-welcome-entry__foot {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.happy-welcome-entry__action.happy-button {
+    width: 100%;
+    background: var(--onboarding-foreground, var(--text));
+    color: var(--onboarding-action-label, var(--surface));
+}
+
+.happy-welcome-entry__action.happy-button:hover:not(:disabled) {
+    background: color-mix(
+        in srgb,
+        var(--onboarding-action-label, var(--surface)) 8%,
+        var(--onboarding-foreground, var(--text))
+    );
+}
+
+.happy-welcome-entry__status {
+    min-height: 32px;
+    margin: 0;
+    color: color-mix(in srgb, var(--onboarding-foreground, var(--text)) 72%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-welcome-entry__status[data-tone="problem"] {
+    color: var(--onboarding-problem, var(--danger));
+    font-weight: 600;
+}

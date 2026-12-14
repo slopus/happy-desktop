@@ -28,3 +28,25 @@ export const happyAgentWelcomeWayLocalReady = {
 
 /** The Happy Cloud half's tag while one of this app's servers waits its turn. */
 export const happyAgentWelcomeWayCloudWaitlistedTag = "Beta · Waitlist";
+
+/** The first launch's card for a setup begun on a phone, with its live code. */
+export const happyAgentWelcomeEntryHandoff = {
+    caption: "Scan in Happy on your phone",
+    copy: "Finish the setup you began on your phone.",
+    title: "I started from mobile",
+} as const;
+
+/** The first launch's card for Happy on this computer. */
+export const happyAgentWelcomeEntrySelfHost = {
+    actionLabel: "Self host on this computer",
+    copy: "Runs on this computer. No cloud account, your data stays here.",
+    title: "Self-host Happy",
+} as const;
+
+/** The first launch's card for a new Happy Cloud server. */
+export const happyAgentWelcomeEntryCloud = {
+    actionLabel: "Setup Happy Cloud",
+    copy: "Managed by Happy Cloud. Agents keep working with your laptop closed.",
+    tag: "Beta",
+    title: "Start a new cloud server",
+} as const;

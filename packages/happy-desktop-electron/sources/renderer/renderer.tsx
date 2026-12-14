@@ -23,6 +23,9 @@ import {
     useAppMobilePairingOptions,
     happyAgentHistoryCreate,
     happyAgentRoutePathParse,
+    happyAgentWelcomeEntryCloud,
+    happyAgentWelcomeEntryHandoff,
+    happyAgentWelcomeEntrySelfHost,
     happyAgentWelcomeWayCloud,
     happyAgentWelcomeWayCloudWaitlistedTag,
     happyAgentWelcomeWayLocal,
@@ -132,7 +135,9 @@ import {
     CloudWebSignInScreen,
     type CloudWebServer,
     OnboardingMore,
+    WelcomeEntryCards,
     WelcomeScreen,
+    type WelcomeHandoffCode,
     WindowZoomProvider,
     ZoomIndicator,
     ConnectionShell,
@@ -235,6 +240,7 @@ import { desktopCloudAuthRouterCreate, type DesktopCloudAuthEvent } from "./desk
 import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
+    type DesktopWelcomeCode,
 } from "./desktopCloudConnectStore";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
@@ -1005,6 +1011,51 @@ interface DesktopLocalHappy {
     open(): void;
 }
 
+/**
+ * The shell's computer sign-in link, strictly: its fixed origin and the
+ * request's 32-byte key in canonical unpadded base64url, whose last character
+ * carries no stray bits.
+ */
+const DESKTOP_SIGN_IN_LINK =
+    /^https:\/\/link\.happy\.page\/#1\/sign-in\?([A-Za-z0-9_-]{42}[AEIMQUYcgkosw048])$/u;
+
+/**
+ * The welcome card's code: the same sign-in request, its key as the plain
+ * `HAPPY1:sign-in:<key>` Happy's own scanner reads, never a link a camera
+ * would open. A link of any other shape is not drawn.
+ */
+function desktopWelcomeHandoffData(link: string): string | undefined {
+    const key = DESKTOP_SIGN_IN_LINK.exec(link)?.[1];
+    return key === undefined ? undefined : `HAPPY1:sign-in:${key}`;
+}
+
+/** The start page's own code as its card draws it. */
+function desktopWelcomeHandoffCode(
+    code: DesktopWelcomeCode,
+    onRetry: () => void,
+): WelcomeHandoffCode {
+    switch (code.kind) {
+        case "loading":
+            return code;
+        case "code": {
+            const data = desktopWelcomeHandoffData(code.link);
+            return data === undefined
+                ? {
+                      kind: "offline",
+                      message: "This code can’t be shown here. Use Setup Happy Cloud instead.",
+                      onRetry,
+                  }
+                : { kind: "code", data };
+        }
+        case "claimed":
+            return code;
+        case "offline":
+            return { kind: "offline", message: code.message, onRetry };
+    }
+}
+
+const desktopWelcomeCodeNone = (): undefined => undefined;
+
 interface DesktopRendererProps {
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
     analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
@@ -1107,6 +1158,12 @@ function DesktopRenderer(props: DesktopRendererProps) {
     );
     const setupProgress = useDesktopLocalSetupProgress(props.onboarding);
     const cloudConnect = props.cloudConnect;
+    // The start page's own phone code, where this shell signs in from a phone.
+    const welcomeCode = useSyncExternalStore(
+        cloudConnect?.subscribe ?? desktopNoSubscribe,
+        cloudConnect?.welcomeCode ?? desktopWelcomeCodeNone,
+        cloudConnect?.welcomeCode ?? desktopWelcomeCodeNone,
+    );
     // A first launch opens on the welcome itself. It needs nothing from the
     // machine, so it is not held behind the boot cover while the main process
     // works out what this machine still owes. Entering setup acknowledges it and
@@ -1118,13 +1175,15 @@ function DesktopRenderer(props: DesktopRendererProps) {
             props.analytics.wayChosen("my_computer", "start");
             props.localHappy.open();
         };
-        // Where Happy runs, as the phones ask it: Local sets this computer up;
-        // Happy Cloud signs in, and this computer is never set up to run a
-        // Happy Agent. The start page stays behind the sheet until a team is
-        // connected, so Back lands on it again. Every desktop shell reaches
-        // Happy Cloud; only a renderer without that bridge (the browser
-        // renderer, or this renderer on a shell from before every build
-        // offered Happy Cloud) goes without the toggle.
+        // Three ways in: finishing on this computer a setup begun on a phone,
+        // whose code is already up to scan; Self-host, which sets this
+        // computer up; and a new Happy Cloud server, which signs in, and this
+        // computer is never set up to run a Happy Agent. The start page stays
+        // behind the sheet until a team is connected, so Back lands on it
+        // again. Every desktop shell reaches Happy Cloud; only a renderer
+        // without that bridge (the browser renderer, or this renderer on a
+        // shell from before every build offered Happy Cloud) goes without
+        // the cards.
         return (
             <WelcomeScreen
                 appearance={appearance.mode}
@@ -1142,17 +1201,31 @@ function DesktopRenderer(props: DesktopRendererProps) {
                 slides={happyAgentWelcomeSlides}
                 {...(cloudConnect
                     ? {
-                          ways: {
-                              label: happyAgentWelcomeWaysLabel,
-                              status: setupProgress.status,
-                              ways: [
-                                  {
-                                      ...happyAgentWelcomeWayLocal,
-                                      ...(setupProgress.busy ? { actionBusy: true } : {}),
+                          actions: (
+                              <WelcomeEntryCards
+                                  {...(welcomeCode
+                                      ? {
+                                            handoff: {
+                                                ...happyAgentWelcomeEntryHandoff,
+                                                attach: cloudConnect.welcomeCodeAttach,
+                                                code: desktopWelcomeHandoffCode(
+                                                    welcomeCode,
+                                                    cloudConnect.welcomeCodeRetry,
+                                                ),
+                                            },
+                                        }
+                                      : {})}
+                                  selfHost={{
+                                      ...happyAgentWelcomeEntrySelfHost,
+                                      ...(setupProgress.busy ? { busy: true } : {}),
+                                      status: setupProgress.status,
                                       onAction: localBegin,
-                                  },
-                                  {
-                                      ...desktopWelcomeWayCloud(waitlisted),
+                                  }}
+                                  cloud={{
+                                      ...happyAgentWelcomeEntryCloud,
+                                      ...(waitlisted
+                                          ? { tag: happyAgentWelcomeWayCloudWaitlistedTag }
+                                          : {}),
                                       onAction: () => {
                                           props.analytics.wayChosen("happy_cloud", "start");
                                           // A server kept waiting its turn: its reservation,
@@ -1166,9 +1239,9 @@ function DesktopRenderer(props: DesktopRendererProps) {
                                           // the ways to sign in on this computer.
                                           else cloudConnect.welcomeConnectOpen();
                                       },
-                                  },
-                              ],
-                          },
+                                  }}
+                              />
+                          ),
                       }
                     : {
                           actionLabel: happyAgentWelcomeWayLocal.actionLabel,

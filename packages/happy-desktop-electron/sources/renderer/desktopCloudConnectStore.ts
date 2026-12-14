@@ -87,7 +87,35 @@ export interface DesktopCloudConnectStore {
     deviceSignInConfirm(): void;
     /** A fresh code, after one ran out or failed. */
     deviceCodeRenew(): void;
+    /**
+     * The first launch's "I started from mobile": its live code while the
+     * card is on screen, or nothing where this shell cannot sign in from a
+     * phone. Told through `subscribe`.
+     */
+    welcomeCode(): DesktopWelcomeCode | undefined;
+    /**
+     * The card's element came or went: its code starts as it comes and is
+     * cancelled as it goes, or when another way is chosen (`null`). Stable,
+     * for a ref callback.
+     */
+    welcomeCodeAttach(element: Element | null): (() => void) | undefined;
+    /** Asks for a code again now, after none could be had. */
+    welcomeCodeRetry(): void;
 }
+
+/** The first launch's own code: what its card draws. */
+export type DesktopWelcomeCode =
+    | { readonly kind: "loading" }
+    /** The sign-in request's link, exactly as the shell made it. */
+    | { readonly kind: "code"; readonly link: string }
+    | { readonly kind: "claimed"; readonly emoji: readonly string[] }
+    | { readonly kind: "offline"; readonly message: string };
+
+/** The first wait before asking for a code again when none could be had, doubled to the longest. */
+const WELCOME_RETRY_FIRST_MS = 2_000;
+/** The card's code before the first answer, one value so a snapshot of it holds still. */
+const WELCOME_LOADING: DesktopWelcomeCode = { kind: "loading" };
+const WELCOME_RETRY_LONGEST_MS = 30_000;
 
 /**
  * Whose sign-in the screen is: `first_launch` from the start page before this
@@ -342,6 +370,13 @@ export function desktopCloudConnectStoreCreate(input: {
         : undefined;
     let deviceOffered = false;
     let device = false;
+    // The first launch's own code, on its card before any flow is open: the
+    // same sign-in, handed to the flow once the phone has approved it.
+    let welcomeAttached = false;
+    let welcomeShown = false;
+    let welcomeState: DesktopWelcomeCode | undefined;
+    let welcomeRetryTimer: ReturnType<typeof setTimeout> | undefined;
+    let welcomeRetryDelay = WELCOME_RETRY_FIRST_MS;
     let deviceWait: AbortController | undefined;
     let deviceAccount: { readonly accountLabel: string; readonly serverName: string } | undefined;
     // A publish held back while the flow passes through a screen nobody should see.
@@ -509,6 +544,9 @@ export function desktopCloudConnectStoreCreate(input: {
         if (quiet) return;
         const next = project(flow.screen);
         view = next && fromStart ? { ...next, start: true } : next;
+        // Back on the start page with its card still there: a fresh code on it.
+        if (welcomeAttached && !welcomeShown && !device && flow.screen.kind === "closed")
+            queueMicrotask(welcomeShow);
         for (const listener of listeners) listener();
         if (flow.screen.kind !== "list") return;
         for (const server of flow.screen.home.servers.map((name) => known.get(name))) {
@@ -1096,8 +1134,88 @@ export function desktopCloudConnectStoreCreate(input: {
             send({ type: "openedKept", server });
         });
     };
+    const welcomeRetryStop = (): void => {
+        clearTimeout(welcomeRetryTimer);
+        welcomeRetryTimer = undefined;
+    };
+    /** The card's code as the sign-in stands: renewed by itself when it ran out or was called off. */
+    const welcomeFollow = (state: HappyCloudDeviceSignInState): void => {
+        switch (state.kind) {
+            case "idle":
+            case "starting":
+                welcomeState = { kind: "loading" };
+                break;
+            case "waiting":
+                welcomeRetryDelay = WELCOME_RETRY_FIRST_MS;
+                welcomeState = { kind: "code", link: state.link };
+                break;
+            case "claimed":
+                welcomeState = { kind: "claimed", emoji: state.emoji };
+                break;
+            case "expired":
+            case "cancelled":
+                // Nobody finished with it: a fresh one in its place, once the
+                // sign-in has let this one go.
+                welcomeState = { kind: "loading" };
+                queueMicrotask(() => {
+                    const now = deviceStore?.get().kind;
+                    if (welcomeShown && (now === "expired" || now === "cancelled"))
+                        deviceStore?.codeShow();
+                });
+                break;
+            case "failed": {
+                welcomeState = { kind: "offline", message: state.message };
+                welcomeRetryStop();
+                const delay = welcomeRetryDelay;
+                welcomeRetryDelay = Math.min(delay * 2, WELCOME_RETRY_LONGEST_MS);
+                welcomeRetryTimer = setTimeout(() => {
+                    welcomeRetryTimer = undefined;
+                    if (welcomeShown) deviceStore?.codeShow();
+                }, delay);
+                break;
+            }
+            default:
+                break;
+        }
+        publish();
+    };
+    const welcomeShow = (): void => {
+        if (!deviceStore || welcomeShown || device) return;
+        if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
+        welcomeShown = true;
+        welcomeRetryDelay = WELCOME_RETRY_FIRST_MS;
+        welcomeState = { kind: "loading" };
+        deviceStore.codeShow();
+        publish();
+    };
+    const welcomeHide = (): void => {
+        if (!welcomeShown) return;
+        welcomeShown = false;
+        welcomeState = undefined;
+        welcomeRetryStop();
+        deviceStore?.signInCancel();
+        publish();
+    };
     deviceStore?.subscribe(() => {
         const state = deviceStore.get();
+        if (welcomeShown) {
+            if (
+                state.kind !== "answered" &&
+                state.kind !== "redeeming" &&
+                state.kind !== "signedIn"
+            )
+                return welcomeFollow(state);
+            // Approved, its grant checked: signing in goes on in the flow,
+            // over the start page, through the same steps as its own code.
+            welcomeShown = false;
+            welcomeState = undefined;
+            welcomeRetryStop();
+            // Straight to the phone's sign-in, whatever account this window holds.
+            flowOpen(true, { type: "opened", account: false }, true);
+            signInWork = undefined;
+            signInView = undefined;
+            device = true;
+        }
         if (state.kind === "answered" || state.kind === "redeeming")
             deviceAccount = { accountLabel: state.accountLabel, serverName: state.serverName };
         // The person asked for this sign-in from the welcome and the phone
@@ -1117,8 +1235,12 @@ export function desktopCloudConnectStoreCreate(input: {
     /** The flow comes on screen, unless it is there already. */
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
+        // Choosing another way calls off the start page's own code.
+        welcomeHide();
         drawnAs = "row";
-        deviceOffered = deviceStore !== undefined;
+        // From the start page, whose card already offers its code, the
+        // welcome does not offer it again.
+        deviceOffered = deviceStore !== undefined && !inPlace;
         fromStart = inPlace;
         opened = first && (input.firstLaunch?.() ?? true) ? "first_launch" : "add_account";
         surface = opened;
@@ -1337,6 +1459,25 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         deviceCodeRenew() {
             if (device && view?.kind === "deviceEnded") deviceStore?.codeShow();
+        },
+        welcomeCode: () => (deviceStore ? (welcomeState ?? WELCOME_LOADING) : undefined),
+        welcomeCodeAttach(element) {
+            if (!element) {
+                welcomeAttached = false;
+                welcomeHide();
+                return undefined;
+            }
+            welcomeAttached = true;
+            welcomeShow();
+            return () => {
+                welcomeAttached = false;
+                welcomeHide();
+            };
+        },
+        welcomeCodeRetry() {
+            if (!welcomeShown || welcomeState?.kind !== "offline") return;
+            welcomeRetryStop();
+            deviceStore?.codeShow();
         },
     };
 }

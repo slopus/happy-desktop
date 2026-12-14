@@ -619,7 +619,9 @@ export async function completeOnboarding(page: Page): Promise<void> {
     while (Date.now() < deadline) {
         if (!welcomeClicked) {
             const welcomeAction = page
-                .locator('[data-happy-desktop-ui="welcome-screen"] .happy-welcome-screen__action')
+                .locator(
+                    '[data-happy-desktop-ui="welcome-screen"] .happy-welcome-screen__action, [data-testid="welcome-entry-self-host"] .happy-welcome-entry__action',
+                )
                 .first();
             if (
                 (await welcomeAction.count()) > 0 &&

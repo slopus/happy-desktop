@@ -107,8 +107,8 @@ export function MobilePairingOptions(props: MobilePairingOptionsProps) {
                                 ? {
                                       codeAside: (
                                           <span className="happy-mobile-pairing-options__hint">
-                                              On your phone, tap Connect › Local Happy, then scan
-                                              this code.
+                                              In Happy, tap “I already have the desktop app”, then
+                                              scan.
                                           </span>
                                       ),
                                   }
