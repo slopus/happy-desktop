@@ -37,6 +37,12 @@ export interface HappyAgentUserSettingsSource {
 }
 interface Projection<T> {
     readonly choices: T;
+    /**
+     * Server version of each confirmed setting. It changes when a setting is
+     * saved again, even to the value it already had, so a consumer can tell a
+     * fresh choice from one it has already seen.
+     */
+    readonly versions: ReadonlyMap<string, string>;
     readonly support: "unknown" | "supported" | "unsupported";
     readonly online: boolean;
     readonly saving: boolean;
@@ -207,10 +213,26 @@ export function happyAgentUserSettingsCreate<T>(options: Options<T>) {
     })();
     const followers = new Map<string, Follower>();
     const listeners = new Set<() => void>();
-    const projectionOf = (connectionId: string, record: ConnectionRecord<T>): Projection<T> => {
+    const versionsOf = (
+        record: ConnectionRecord<T>,
+        previous: ReadonlyMap<string, string> | undefined,
+    ): ReadonlyMap<string, string> => {
+        if (
+            previous?.size === record.settings.size &&
+            [...record.settings].every(([key, setting]) => previous.get(key) === setting.version)
+        )
+            return previous;
+        return new Map([...record.settings].map(([key, setting]) => [key, setting.version]));
+    };
+    const projectionOf = (
+        connectionId: string,
+        record: ConnectionRecord<T>,
+        previous?: Projection<T>,
+    ): Projection<T> => {
         const choices = choicesOf(record);
         return {
             choices,
+            versions: versionsOf(record, previous?.versions),
             support: record.support,
             online: followers.get(connectionId)?.online ?? false,
             saving: record.writes.size > 0,
@@ -234,12 +256,13 @@ export function happyAgentUserSettingsCreate<T>(options: Options<T>) {
         }
         const record = records.get(connectionId);
         const previous = snapshot.connections.get(connectionId);
-        const next = record ? projectionOf(connectionId, record) : undefined;
+        const next = record ? projectionOf(connectionId, record, previous) : undefined;
         if (
             previous === next ||
             (previous !== undefined &&
                 next !== undefined &&
                 previous.support === next.support &&
+                previous.versions === next.versions &&
                 previous.online === next.online &&
                 previous.saving === next.saving &&
                 previous.ownerConfirmed === next.ownerConfirmed &&

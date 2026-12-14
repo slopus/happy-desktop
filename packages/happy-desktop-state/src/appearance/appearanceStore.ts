@@ -66,6 +66,12 @@ export interface AppearanceStore {
     [Symbol.dispose](): void;
 }
 
+/**
+ * What the person chose, for the owner to carry elsewhere (such as the
+ * person's servers). Authoritative input through the writer never emits it.
+ */
+export type AppearanceOutput = { readonly type: "modeSelected"; readonly mode: ThemeMode };
+
 /** Private input from the host that owns the custom theme document. */
 export interface AppearanceWriter {
     configReceived(config: {
@@ -73,6 +79,8 @@ export interface AppearanceWriter {
         readonly customTheme: CustomTheme;
         readonly scrollbarVisibility: ScrollbarVisibility;
     }): void;
+    /** A mode the person chose elsewhere, such as on another device or through an agent. */
+    modeReceived(mode: ThemeMode): void;
 }
 
 /** Media query the `system` mode resolves against. */
@@ -97,6 +105,7 @@ export interface AppearanceStoreOptions {
     readonly systemAppearance?: () => "dark" | "light";
     /** Injected subscription to platform appearance changes; returns an unsubscribe. */
     readonly systemAppearanceSubscribe?: (listener: () => void) => () => void;
+    readonly onOutput?: (output: AppearanceOutput) => void;
 }
 
 function browserSystemAppearance(): "dark" | "light" {
@@ -195,6 +204,11 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
         publish();
         systemWatchSync();
     };
+    const modeSelect = (next: ThemeMode): void => {
+        if (!supportedModes.includes(next)) return;
+        modeSet(next);
+        options.onOutput?.({ type: "modeSelected", mode: next });
+    };
 
     const store: AppearanceStore = {
         supportedModes,
@@ -216,15 +230,15 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
             if (toggleReturn !== undefined) {
                 const target = toggleReturn;
                 toggleReturn = undefined;
-                modeSet(target);
+                modeSelect(target);
             } else {
                 if (mode === "custom" || mode === "midnight") toggleReturn = mode;
-                modeSet(opposite);
+                modeSelect(opposite);
             }
         },
         appearanceSelect(next) {
             toggleReturn = undefined;
-            modeSet(next);
+            modeSelect(next);
         },
         scrollbarVisibilitySelect(next) {
             if (scrollbarVisibility === next) return;
@@ -258,6 +272,11 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
             toggleReturn = undefined;
             publish();
             systemWatchSync();
+        },
+        modeReceived(next) {
+            if (!supportedModes.includes(next) || mode === next) return;
+            toggleReturn = undefined;
+            modeSet(next);
         },
     };
     return { store, writer };
