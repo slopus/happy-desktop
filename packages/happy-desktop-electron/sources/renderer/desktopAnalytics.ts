@@ -133,8 +133,6 @@ const APP_OPENED_VERSION_WAIT_MS = 10_000;
 export interface DesktopFeatureFlagsSnapshot {
     /** `desktop-local-one-qr`: Local's phone step is one QR link, not Get the App then the raw code. */
     readonly localOneQr: boolean;
-    /** `desktop-cloud-qr-signin`: Happy Cloud's introduction offers a phone's QR code. */
-    readonly cloudQrSignIn: boolean;
 }
 
 export interface DesktopFeatureFlags {
@@ -142,9 +140,8 @@ export interface DesktopFeatureFlags {
     subscribe(listener: () => void): () => void;
 }
 
-const FEATURE_FLAGS_OFF: DesktopFeatureFlagsSnapshot = { localOneQr: false, cloudQrSignIn: false };
+const FEATURE_FLAGS_OFF: DesktopFeatureFlagsSnapshot = { localOneQr: false };
 const FEATURE_FLAG_LOCAL_ONE_QR = "desktop-local-one-qr";
-const FEATURE_FLAG_CLOUD_QR_SIGN_IN = "desktop-cloud-qr-signin";
 
 export const desktopFeatureFlagsOff: DesktopFeatureFlags = {
     get: () => FEATURE_FLAGS_OFF,
@@ -1274,23 +1271,17 @@ export function desktopAnalyticsCreate(options: {
     let flagsGeneration = 0;
     const flagsListeners = new Set<() => void>();
     const flagsSet = (next: DesktopFeatureFlagsSnapshot): void => {
-        if (next.localOneQr === flags.localOneQr && next.cloudQrSignIn === flags.cloudQrSignIn)
-            return;
+        if (next.localOneQr === flags.localOneQr) return;
         flags = next;
         for (const listener of flagsListeners) listener();
     };
     const flagsAsk = (): void => {
         const generation = ++flagsGeneration;
         if (!client.flagsAsk || !reporting()) return;
-        void client
-            .flagsAsk([FEATURE_FLAG_LOCAL_ONE_QR, FEATURE_FLAG_CLOUD_QR_SIGN_IN])
-            .then((on) => {
-                if (generation !== flagsGeneration || !reporting()) return;
-                flagsSet({
-                    localOneQr: on.has(FEATURE_FLAG_LOCAL_ONE_QR),
-                    cloudQrSignIn: on.has(FEATURE_FLAG_CLOUD_QR_SIGN_IN),
-                });
-            });
+        void client.flagsAsk([FEATURE_FLAG_LOCAL_ONE_QR]).then((on) => {
+            if (generation !== flagsGeneration || !reporting()) return;
+            flagsSet({ localOneQr: on.has(FEATURE_FLAG_LOCAL_ONE_QR) });
+        });
     };
     const featureFlags: DesktopFeatureFlags = {
         get: () => flags,

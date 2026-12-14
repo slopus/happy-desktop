@@ -771,8 +771,6 @@ export {
 } from "./CloudOnboardingProviderDialog";
 export {
     CloudConnectScreen,
-    CloudIntroScreen,
-    type CloudIntroScreenProps,
     type CloudConnectAvailability,
     type CloudConnectRemembered,
     type CloudConnectScreenProps,
@@ -904,13 +902,6 @@ export {
     type DesktopMobileSetupProps,
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
-export {
-    cloudPhoneSignInPage,
-    CloudPhoneSignInScreen,
-    type CloudPhoneSignInProps,
-    type CloudPhoneSignInScreenProps,
-    type CloudPhoneSignInState,
-} from "./CloudPhoneSignIn";
 export {
     AgentUpdateCard,
     type AgentUpdateCardAgent,

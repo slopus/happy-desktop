@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { CloudHandleField } from "./CloudHandleField";
@@ -75,12 +75,6 @@ export type CloudConnectView = (
           readonly emailSignIn?: true;
           /** The last sign-in on this device. */
           readonly remembered?: CloudConnectRemembered;
-          /**
-           * Happy Cloud has already introduced itself on the way here
-           * (`CloudIntroScreen`): the ways to sign in stand under one slide
-           * that says so, not under the introduction again.
-           */
-          readonly explained?: true;
           /**
            * Test-account sign-in, revealed by pressing the logo ten times
            * in a row. Absent, nothing of it is drawn or announced.
@@ -188,12 +182,6 @@ export type CloudConnectView = (
      * close button.
      */
     readonly start?: true;
-    /**
-     * With `start`, where the page it was opened from itself stands over the
-     * app, as the phone's code does from the sidebar's "+": the close button
-     * stays, and it and Esc leave for the app.
-     */
-    readonly closable?: true;
 };
 
 export interface CloudConnectScreenProps {
@@ -219,18 +207,6 @@ export interface CloudConnectScreenProps {
     onExternalOpen?(url: string): void;
     /** The close button, Esc, and Cancel: back to the app. */
     onClose(): void;
-    /**
-     * Back on the first screen opened in a page's place, the welcome or the
-     * account's servers, where that leads somewhere other than where the
-     * close button does: the page it was opened from. Absent, that Back
-     * closes.
-     */
-    onStartBack?(): void;
-    /**
-     * Closing has begun: the screen is on its way out, and `onClose` follows
-     * once it is gone. For what stands under it and must leave with it.
-     */
-    onCloseStart?(): void;
     /** Try again after a failure. */
     onContinue(): void;
     /** The welcome's Sign in with Apple or GitHub, in the browser. */
@@ -441,16 +417,6 @@ const CLOUD_SLIDES: readonly WelcomeSlide[] = [
     },
 ];
 
-/** The one slide over the ways to sign in once the introduction has been shown. */
-const CLOUD_SIGN_IN_SLIDES: readonly WelcomeSlide[] = [
-    {
-        art: { kind: "cloud" },
-        copy: "Sign in or create an account, and your servers follow.",
-        id: "sign-in",
-        title: "Sign in to Happy Cloud",
-    },
-];
-
 /** How long each Cloud slide holds: shorter than the welcome's, as on the phones. */
 const CLOUD_ADVANCE_MS = 12_000;
 
@@ -463,107 +429,6 @@ const CLOUD_DRIFT = [
     "closed-lock",
     "tree",
 ] as const;
-
-export interface CloudIntroScreenProps {
-    readonly appearance: ThemeMode;
-    /** Back to the page this one was opened from. */
-    onBack(): void;
-    /** Show QR code: on to the phone's code, which is made only then. */
-    onCodeShow(): void;
-    /** Sign in on this computer: on to the ways to sign in, with no code made. */
-    onDesktopOnly(): void;
-}
-
-/**
- * The two ways to sign in to Happy Cloud, side by side under its introduction
- * and weighing the same: this computer first, then the phone's code, as two
- * tiles as wide and as tall as each other, each its mark over its name and
- * one line of what it leads to. A tile is one button, named by its name and
- * described by its line. Neither is focused when the page opens, so a key
- * still held from the page before chooses nothing, and Tab reaches them in
- * reading order.
- */
-function CloudSignInChoice(props: { onCodeShow(): void; onDesktopOnly(): void }) {
-    const id = useId();
-    const ways = [
-        {
-            id: "here",
-            label: "Sign in on this computer",
-            mark: "laptop-outline",
-            note: "You can set up your phone later.",
-            onSelect: props.onDesktopOnly,
-            testId: "cloud-intro-desktop-only",
-        },
-        {
-            id: "phone",
-            label: "Show QR code",
-            mark: "qr-code-outline",
-            note: "Scan with your phone.",
-            onSelect: props.onCodeShow,
-            testId: "cloud-intro-code-show",
-        },
-    ] as const;
-    return (
-        <div
-            aria-label="How to sign in"
-            className="happy-cloud-connect__choice"
-            data-happy-desktop-ui="cloud-sign-in-choice"
-            role="group"
-        >
-            {ways.map((way) => (
-                <button
-                    aria-describedby={`${id}-${way.id}-note`}
-                    aria-labelledby={`${id}-${way.id}`}
-                    className="happy-cloud-connect__choice-tile"
-                    data-happy-desktop-ui="cloud-sign-in-choice-tile"
-                    data-testid={way.testId}
-                    key={way.id}
-                    onClick={way.onSelect}
-                    type="button"
-                >
-                    <span aria-hidden="true" className="happy-cloud-connect__choice-mark">
-                        <Ionicon name={way.mark} size={24} />
-                    </span>
-                    <span className="happy-cloud-connect__choice-label" id={`${id}-${way.id}`}>
-                        {way.label}
-                    </span>
-                    <span className="happy-cloud-connect__choice-note" id={`${id}-${way.id}-note`}>
-                        {way.note}
-                    </span>
-                </button>
-            ))}
-        </div>
-    );
-}
-
-/**
- * Happy Cloud introducing itself, the welcome's own deck and Back, over the
- * two ways to sign in (`CloudSignInChoice`): this computer, or the phone's
- * code. Nothing drifts beside it: the deck and the two ways are enough to
- * look at. It is the page between choosing Happy Cloud and signing in where
- * a phone can sign this computer in; either page it leads to then explains
- * nothing again. Opening it asks for nothing: a code is made only when Show
- * QR code is pressed.
- */
-export function CloudIntroScreen(props: CloudIntroScreenProps) {
-    return (
-        <WelcomeScreen
-            actions={
-                <CloudSignInChoice
-                    onCodeShow={props.onCodeShow}
-                    onDesktopOnly={props.onDesktopOnly}
-                />
-            }
-            appearance={props.appearance}
-            back={{ label: "Back", onAction: props.onBack }}
-            backdrop={{ kind: "sky" }}
-            className="happy-cloud-connect happy-cloud-connect--welcome"
-            data-testid="cloud-intro"
-            slideAdvanceMs={CLOUD_ADVANCE_MS}
-            slides={CLOUD_SLIDES}
-        />
-    );
-}
 
 /**
  * C-336 CloudConnectScreen — the sidebar's "+", full window on the onboarding
@@ -583,18 +448,12 @@ export function CloudIntroScreen(props: CloudIntroScreenProps) {
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
     const { view, onClose } = props;
-    // Leaving plays the sheet back down first; the caller hears once it is gone,
-    // and which way it was left: closed, or back from its first screen.
-    const [dismissed, dismissedSet] = useState<false | "close" | "back">(false);
+    // Leaving plays the sheet back down first; the caller hears once it is gone.
+    const [closing, closingSet] = useState(false);
     // The sheet is drawn over the app, outside its shell, so what it opens (the
     // picture's crop) hangs here rather than inside the page that opened it.
     const [overlays, overlaysSet] = useState<HTMLElement | null>(null);
-    const closing = dismissed !== false;
-    const dismiss = () => {
-        if (!closing) props.onCloseStart?.();
-        dismissedSet("close");
-    };
-    const startBack = () => dismissedSet(props.onStartBack ? "back" : "close");
+    const dismiss = () => closingSet(true);
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect",
@@ -618,8 +477,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             onAnimationEnd={(event) => {
                 // Only the sheet's own motion; the pages inside dissolve too.
                 if (!closing || event.target !== event.currentTarget) return;
-                if (dismissed === "back" && props.onStartBack) props.onStartBack();
-                else onClose();
+                onClose();
             }}
             // Esc leaves from every state, wherever focus is: a waiting step
             // has nothing focused inside the screen to hear the key.
@@ -630,9 +488,8 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
                     event.preventDefault();
                     // In a page's place the welcome has no close button, and
-                    // Esc is its Back; everywhere else Esc closes.
-                    if (view.kind === "welcome" && view.start && !view.closable) startBack();
-                    else dismiss();
+                    // Esc is its Back, which leaves the same way.
+                    dismiss();
                 };
                 document.addEventListener("keydown", keyDown);
                 return () => document.removeEventListener("keydown", keyDown);
@@ -670,11 +527,11 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         // The welcome is the first step: Back sinks the
                                         // sheet onto the start page or the app, or the
                                         // page the welcome was opened from.
-                                        onAction: startBack,
+                                        onAction: dismiss,
                                         ...(test?.busy ? { disabled: true } : {}),
                                     }}
                                     slideAdvanceMs={CLOUD_ADVANCE_MS}
-                                    slides={view.explained ? CLOUD_SIGN_IN_SLIDES : CLOUD_SLIDES}
+                                    slides={CLOUD_SLIDES}
                                 >
                                     {test ? (
                                         <div className="happy-cloud-connect__column">
@@ -891,7 +748,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     {...(joining
                                         ? { back: back() }
                                         : view.start
-                                          ? { back: { label: "Back", onSelect: startBack } }
+                                          ? { back: { label: "Back", onSelect: dismiss } }
                                           : {})}
                                     // An account on no server never lands here: it
                                     // goes straight to creating its first.
@@ -1174,7 +1031,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
                     <OnboardingMore onExternalOpen={props.onExternalOpen} />
-                    {view.start && !view.closable ? null : (
+                    {view.start ? null : (
                         <Button
                             aria-label="Close"
                             className="happy-cloud-connect__close"
