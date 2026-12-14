@@ -956,6 +956,8 @@ export interface AppHappyAgentSession {
     readonly happyIntegration?: () => HappyAgentIntegrationStore;
     /** Phones paired directly with this Happy Agent, and the pairing that adds one. */
     readonly mobileConnector?: () => import("happy-desktop-state").HappyAgentMobileConnectorStore;
+    /** Signing a phone in to this Happy Cloud server from Settings; absent where the shell cannot. */
+    readonly phoneLink?: () => import("happy-desktop-state").HappyAgentPhonePairingStore;
     readonly workspace: HappyAgentWorkspaceStore;
     /**
      * Every question this Happy Agent's agents are waiting on. Absent when the machine

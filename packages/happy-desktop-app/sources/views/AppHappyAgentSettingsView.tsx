@@ -36,6 +36,7 @@ import type {
     StatusBarStore,
     TitleShimmerStore,
     UsageAnalyticsStore,
+    HappyAgentPhonePairingSnapshot,
 } from "happy-desktop-state";
 import {
     EXPERIMENTAL_FEATURES,
@@ -130,6 +131,7 @@ import {
     HappyAgentInstructionsSettings,
     HappyAgentMobileLinkDialog,
     HappyAgentMobileSettings,
+    HappyAgentCloudMobileSettings,
     HappyAgentCustomProviderDialog,
     type HappyAgentCustomProviderDialogProps,
     HappyAgentProviderSettings,
@@ -173,6 +175,7 @@ import {
     type HappyAgentSettingsCategory,
     type HappyAgentStateDocument,
     HappyCloudWebSettings,
+    type HappyAgentCloudPhoneLink,
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
@@ -198,6 +201,7 @@ import {
     appThisComputerSettingsState,
 } from "../components/appThisComputer";
 import { happyAgentSettingsCategoryAvailable } from "../happyAgentSettingsCategoryAvailable";
+import { appCloudPhoneSignIn } from "../components/appCloudPhoneSignIn";
 import {
     AppMobileDirectSection,
     appMobileDirectOff,
@@ -588,6 +592,18 @@ function computerMonitorHeadingOf(
 
 /** Stands in where the host cannot hold the machine awake, keeping hook order fixed. */
 const keepAwakeStoreNone = keepAwakeStoreCreate({ mode: "off" });
+const phoneLinkIdle: HappyAgentPhonePairingSnapshot = { kind: "idle" };
+const phoneLinkSubscribeNone = () => () => undefined;
+const phoneLinkNone = () => phoneLinkIdle;
+const phoneLinkNoTime = () => 0;
+/** Where a phone gets Happy, for signing in by hand where no code can. */
+const HAPPY_MOBILE_STORES = [
+    {
+        label: "App Store",
+        url: "https://apps.apple.com/us/app/happy-claude-code-client/id6748571505",
+    },
+    { label: "Google Play", url: "https://play.google.com/store/apps/details?id=com.ex3ndr.happy" },
+] as const;
 
 /** Stands in where the host sends no usage events, so the view subscribes unconditionally. */
 const usageAnalyticsAbsentSnapshot = {
@@ -1226,6 +1242,27 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
               })
             : undefined;
     const sessionClock = host?.session?.clock;
+    // Signing a phone in to this Happy Cloud server, only once asked for here.
+    const phoneLinkStore =
+        section === "mobile-access" && happyCloud ? host?.session?.phoneLink?.() : undefined;
+    const phoneLink = useSyncExternalStore(
+        phoneLinkStore?.subscribe ?? phoneLinkSubscribeNone,
+        phoneLinkStore?.get ?? phoneLinkNone,
+        phoneLinkStore?.get ?? phoneLinkNone,
+    );
+    const phoneLinkNow = useSyncExternalStore(
+        phoneLink.kind === "code" && sessionClock ? sessionClock.subscribe : phoneLinkSubscribeNone,
+        phoneLink.kind === "code" && sessionClock ? sessionClock.get : phoneLinkNoTime,
+        phoneLink.kind === "code" && sessionClock ? sessionClock.get : phoneLinkNoTime,
+    );
+    const phoneLinkView: HappyAgentCloudPhoneLink | undefined = !phoneLinkStore
+        ? undefined
+        : phoneLink.kind === "unsupported"
+          ? { kind: "manual", stores: HAPPY_MOBILE_STORES }
+          : (() => {
+                const phone = appCloudPhoneSignIn(phoneLinkStore, phoneLink, phoneLinkNow);
+                return phone ? { kind: "code", phone } : undefined;
+            })();
     const mobileSetup = happyIntegrationStore.mobileSetup;
     // Linking a phone opens a dialog over Mobile Access: one code that gets
     // the app and pairs it.
@@ -1299,7 +1336,9 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ? subpageHeading.description
                     : section === "secrets" && happyCloud
                       ? "Keys and credentials agents use without seeing them"
-                      : CATEGORY_DESCRIPTIONS[section]
+                      : section === "mobile-access" && happyCloud
+                        ? "Use this server in Happy on your phone"
+                        : CATEGORY_DESCRIPTIONS[section]
             }
             title={
                 subpageHeading?.title ??
@@ -1453,6 +1492,23 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         }
                     </>
                 ) : null
+            ) : section === "mobile-access" && happyCloud ? (
+                <HappyAgentCloudMobileSettings
+                    serverLabel={host?.label ?? "this server"}
+                    stores={HAPPY_MOBILE_STORES}
+                    {...(phoneLinkStore
+                        ? {
+                              onLinkOpen: () => {
+                                  if (happyAgentOnline()) phoneLinkStore.pairingEnsure();
+                              },
+                              onLinkGone: phoneLinkStore.pairingStop,
+                          }
+                        : {})}
+                    onLinkClose={() => phoneLinkStore?.pairingStop()}
+                    {...(phoneLinkView ? { link: phoneLinkView } : {})}
+                    {...(props.externalLinkOpen ? { onExternalOpen: props.externalLinkOpen } : {})}
+                    {...(unavailable === undefined ? {} : { unavailable })}
+                />
             ) : section === "mobile-access" ? (
                 <>
                     <HappyAgentMobileSettings

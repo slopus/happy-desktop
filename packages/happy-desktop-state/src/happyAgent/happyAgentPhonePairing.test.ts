@@ -156,4 +156,36 @@ describe("happyAgentPhonePairingStore", () => {
         expect(store.get()).toEqual({ kind: "unsupported" });
         expect(host.wait).not.toHaveBeenCalled();
     });
+
+    it("makes a new code after a phone redeemed, once closed and opened again", async () => {
+        const { host, move } = shell();
+        const store = happyAgentPhonePairingStoreCreate(host);
+        store.pairingEnsure();
+        await settle();
+        await move("attempt-1", { kind: "redeemed" });
+        expect(store.get()).toEqual({ kind: "redeemed" });
+        // Opening again while it still shows the phone signed in makes nothing new.
+        store.pairingEnsure();
+        await settle();
+        expect(host.begin).toHaveBeenCalledTimes(1);
+        store.pairingStop();
+        store.pairingEnsure();
+        await settle();
+        expect(host.begin).toHaveBeenCalledTimes(2);
+        expect(store.get()).toMatchObject({ kind: "code" });
+    });
+
+    it("makes nothing until asked, and nothing after it is disposed", async () => {
+        const { host } = shell();
+        const store = happyAgentPhonePairingStoreCreate(host);
+        await settle();
+        expect(host.begin).not.toHaveBeenCalled();
+        store.pairingEnsure();
+        await settle();
+        store[Symbol.dispose]();
+        expect(host.cancel).toHaveBeenCalledWith("attempt-1");
+        store.pairingEnsure();
+        await settle();
+        expect(host.begin).toHaveBeenCalledTimes(1);
+    });
 });

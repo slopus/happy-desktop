@@ -1296,6 +1296,17 @@ export {
     type HappyAgentMobileStatus,
 } from "./pages/settings/HappyAgentMobileSettings";
 export {
+    HappyAgentCloudMobileSettings,
+    type HappyAgentCloudMobileSettingsProps,
+    type HappyAgentCloudPhoneLink,
+} from "./pages/settings/HappyAgentCloudMobileSettings";
+export {
+    cloudPhoneLinkPage,
+    cloudPhoneManualPage,
+    type CloudPhoneLinkPage,
+    type CloudPhoneStore,
+} from "./CloudPhoneLink";
+export {
     HappyAgentMobileLinkDialog,
     type HappyAgentMobileLinkDialogProps,
 } from "./pages/settings/HappyAgentMobileLinkDialog";
