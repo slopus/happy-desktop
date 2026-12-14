@@ -30,6 +30,7 @@ export type HappyAgentGenUiSource = HappyAgentGenUiCard & {
     readonly origin: boolean;
     /** The agent that made the card, whose conversation its actions are told in. */
     readonly originAgentId: string | null;
+    readonly reviewedBaseRevision?: number | null;
     /**
      * An inline card's terms, as its call asked for them; `null` for a plain
      * request. An artifact card keeps its own beside its document.

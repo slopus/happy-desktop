@@ -237,6 +237,8 @@ export interface GenUiHandbookApproval {
     readonly private: boolean;
     /** A security page: applying it also needs `policy.edit`. */
     readonly security: boolean;
+    /** From a single-page card made before reviews; see the action's parser. */
+    readonly legacy?: true;
 }
 
 export type GenUiActionType = GenUiAction["type"];
@@ -568,6 +570,15 @@ function action(value: unknown): GenUiAction | undefined {
         case "billing":
             return Object.keys(source).length === 1 ? { type: "billing" } : undefined;
         case "handbook_apply": {
+            /* A card from a server before reviews names its one page in `handbook`,
+               its diff in the code element `handbook_preview`, and the applied
+               revision it was made against on the artifact's author. */
+            if (source.pages === undefined && record(source.handbook)) {
+                const page = handbookPage(source.handbook);
+                return page
+                    ? { type: "handbook_apply", pages: [{ ...page, legacy: true }] }
+                    : undefined;
+            }
             if (!Array.isArray(source.pages) || source.pages.length === 0) return undefined;
             const pages: GenUiHandbookApproval[] = [];
             for (const entry of source.pages) {

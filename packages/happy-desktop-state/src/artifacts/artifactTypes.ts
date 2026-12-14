@@ -219,6 +219,8 @@ export type HappyAgentArtifactAuthor =
           readonly kind: "agent";
           readonly agentId: string;
           readonly botId: string | null;
+          /** The applied revision an approval reviewed; null for a new page. */
+          readonly reviewedBaseRevision?: number | null;
       }
     | { readonly kind: "user"; readonly userId: string | null }
     | { readonly kind: "unknown" };

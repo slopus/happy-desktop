@@ -229,9 +229,13 @@ export function GenUiCard(props: {
         handbook &&
         new Map(
             pages.map((page) => {
-                const preview = handbook.preview(page);
+                const preview = handbook.preview(
+                    page.legacy
+                        ? { ...page, baseRevision: source?.reviewedBaseRevision ?? null }
+                        : page,
+                );
                 return [
-                    `handbook_preview_${page.itemId}`,
+                    page.legacy ? "handbook_preview" : `handbook_preview_${page.itemId}`,
                     (fallback: ReactNode) => (
                         <HandbookLivePreview fallback={fallback} preview={preview} />
                     ),
