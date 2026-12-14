@@ -209,6 +209,31 @@
     line-height: 20px;
 }
 
+/* Imports that failed, in the dialog that tells them: one paragraph each, named when there are several. */
+.happy-cloud-import-failures {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 20px;
+    list-style: none;
+}
+
+.happy-cloud-import-failures__item {
+    display: flex;
+    flex-direction: column;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-import-failures__name {
+    color: var(--text);
+    font-weight: 600;
+}
+
 /* The control above the action: its room is held whatever it says. */
 .happy-cloud-discover {
     display: inline-flex;

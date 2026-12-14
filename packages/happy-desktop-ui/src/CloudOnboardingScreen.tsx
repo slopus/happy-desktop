@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { ConfirmPopover } from "./ConfirmPopover";
+import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
 import useThisComputerPicture from "./assets/onboarding/use-this-computer.webp?inline";
 import {
@@ -971,12 +972,15 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
             : props.view;
     const current = page(view, props.serverLabel, setRemoving, props.onExternalOpen);
     const ai = view.kind === "inference" ? view : undefined;
-    const failure = ai?.rows
-        .flatMap((row) => row.found ?? [])
-        .find(
-            (item) =>
-                item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`),
-        );
+    const found = ai?.rows.flatMap((row) => row.found ?? []) ?? [];
+    // Told together once the imports have settled, so several failures are one dialog.
+    const failures = found.some((item) => item.state.kind === "importing")
+        ? []
+        : found.flatMap((item) =>
+              item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`)
+                  ? [{ id: item.id, label: item.label, message: item.state.message }]
+                  : [],
+          );
     const dialog = ai?.dialog;
     const account = removing
         ? ai?.rows.flatMap((row) => row.accounts).find((item) => item.id === removing)
@@ -1048,25 +1052,50 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {current.body}
             </SetupPage>
             {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
-            {failure && failure.state.kind === "failed" && !dialog && !account
-                ? ((state) => {
-                      const close = () =>
-                          setTold((before) =>
-                              new Set(before).add(`${failure.id}\n${state.message}`),
-                          );
-                      return (
-                          <ModalOverlay onDismiss={close}>
-                              <ConfirmPopover
-                                  title={`Couldn’t import ${failure.label}`}
-                                  message={state.message}
-                                  confirmLabel="Try again"
-                                  cancelLabel="Close"
-                                  onCancel={close}
-                                  onConfirm={state.onImport}
-                              />
-                          </ModalOverlay>
-                      );
-                  })(failure.state)
+            {failures.length > 0 && !dialog && !account
+                ? ((close) => (
+                      <ModalOverlay onDismiss={close}>
+                          <Modal
+                              data-testid="cloud-onboarding-import-failed"
+                              footer={
+                                  <Button onClick={close} variant="primary">
+                                      Close
+                                  </Button>
+                              }
+                              onClose={close}
+                              size="medium"
+                              title={
+                                  failures.length === 1
+                                      ? `Couldn’t import ${failures[0]!.label}`
+                                      : `Couldn’t import ${String(failures.length)} sign-ins`
+                              }
+                          >
+                              {/* Each stays in the list with its Import, to try again from there. */}
+                              <ul className="happy-cloud-import-failures">
+                                  {failures.map((failure) => (
+                                      <li
+                                          className="happy-cloud-import-failures__item"
+                                          key={failure.id}
+                                      >
+                                          {failures.length > 1 ? (
+                                              <span className="happy-cloud-import-failures__name">
+                                                  {failure.label}
+                                              </span>
+                                          ) : null}
+                                          <span>{failure.message}</span>
+                                      </li>
+                                  ))}
+                              </ul>
+                          </Modal>
+                      </ModalOverlay>
+                  ))(() =>
+                      setTold((before) => {
+                          const next = new Set(before);
+                          for (const failure of failures)
+                              next.add(`${failure.id}\n${failure.message}`);
+                          return next;
+                      }),
+                  )
                 : null}
             {account && removal && removal.kind !== "suggestion" && !dialog ? (
                 <ModalOverlay onDismiss={cancel}>
