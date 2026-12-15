@@ -486,9 +486,11 @@ export { ConversationEntryView, type ConversationEntryViewProps } from "./Conver
 export { DelegatedAgentActivity, type DelegatedAgentActivityProps } from "./DelegatedAgentActivity";
 export { ContextMenu, type ContextMenuProps } from "./ContextMenu";
 export {
+    FileDownloadContext,
     FileRevealContext,
     LinkContextMenu,
     LinkCopyContext,
+    type FileDownload,
     type FileReveal,
     type LinkContextMenuProps,
 } from "./LinkContextMenu";

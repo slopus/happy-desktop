@@ -41,6 +41,7 @@ import type { ConversationSummary } from "happy-desktop-state";
 import { conversationGenUiHostCreate } from "./conversationGenUiHost";
 import { LinkPreviewsContext, useLinkPreviews, type LinkPreviewsHost } from "./linkPreviews";
 import {
+    FileDownloadContext,
     FileRevealContext,
     LinkCopyContext,
     MessageSettingsLinksContext,
@@ -399,6 +400,7 @@ import {
     filePathMatches,
     fileNameCompare,
     type FileLinkOpenHandler,
+    type FileDownload,
     type FileReveal,
     type FileOpenHandler,
     type LinkOpenHandler,
@@ -9314,6 +9316,30 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             path: (path) => props.workspace.fileReveal(file.groupId, path),
             link: fileReveal.link,
         };
+    // Any file a workspace reads can be saved, wherever it is named: the whole
+    // file, read as bytes the way its preview reads it. A failure to read it is
+    // put up by the store under the file's name.
+    const fileSave = (groupId: HappyAgentGroupId, path: string): void => {
+        void props.workspace
+            .fileBytesRead(groupId, path)
+            .then((file) => fileDownload(path, { type: "url", url: file.url }))
+            .catch(() => undefined);
+    };
+    const fileLinkSave = (link: HappyAgentFileLink): void => {
+        void props.workspace
+            .fileLinkBytesRead(link)
+            .then((file) => fileDownload(link.path, { type: "url", url: file.url }))
+            .catch(() => undefined);
+    };
+    const fileSaveHost: FileDownload | undefined = openGroup && {
+        path: (path) => fileSave(openGroup.id, path),
+        link: fileLinkSave,
+    };
+    /** Saves from the workspace a file tab reads, which a linked file names itself. */
+    const fileTabSave = (file: HappyAgentFileTabSnapshot): FileDownload => ({
+        path: (path) => fileSave(file.groupId, path),
+        link: fileLinkSave,
+    });
     // Where this machine's artifacts can have been made, as the list names it.
     const artifactPlaces: HappyAgentArtifactPlaces = {
         bots: workspace.list.bots,
@@ -10515,59 +10541,61 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         readOnly?: string,
     ): ReactNode => (
         <FileRevealContext.Provider key={`${file.id}:${file.kind}`} value={fileTabReveal(file)}>
-            <HappyAgentFileBody
-                appearance={appearance.appearance}
-                entities={documentEntities}
-                file={file}
-                {...(pane === undefined ? {} : { pane })}
-                tabNamed
-                {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
-                {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
-                mode={workspace.fileViewMode}
-                {...((change) => (change === undefined ? {} : { change }))(
-                    openGroup?.id === file.groupId
-                        ? openGroup.changes.find((candidate) => candidate.path === file.path)
-                        : undefined,
-                )}
-                comments={workspace.fileComments.comments.filter(
-                    (comment) => comment.anchor.path === file.path,
-                )}
-                {...(workspace.fileComments.draft?.anchor.path === file.path
-                    ? { commentDraft: workspace.fileComments.draft }
-                    : {})}
-                happyAgentOnline={happyAgentOnline}
-                onMainFileOpen={(path, kind, selection) => {
-                    if (taskFileShow(file.groupId, path, kind, selection)) return;
-                    // A cloud task keeps no file tabs of this viewer's own in
-                    // main; what no shared tab can name is read beside it.
-                    if (taskPanes !== undefined) {
-                        props.workspace.fileReferenceOpen(file.groupId, path, kind, selection);
-                        return;
-                    }
-                    // The address names the file; the region is the ask that came
-                    // with it, and the tab keeps it because a file's own address is
-                    // re-applied as a preview and leaves a region alone.
-                    if (selection !== undefined)
-                        props.workspace.fileOpen(file.groupId, path, kind, selection);
-                    props.onFileSelect(file.groupId, props.chatId, path, kind);
-                }}
-                {...(onClose === undefined ? {} : { onUnavailableClose: onClose })}
-                {...(taskPanes === undefined
-                    ? {}
-                    : {
-                          onTaskFileLinkOpen: taskFileLinkOpen,
-                      })}
-                wrap={workspace.fileViewWrap}
-                {...(readOnly !== undefined
-                    ? { writeRefusal: readOnly }
-                    : file.linked
-                      ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
-                      : access.writeRefusal === undefined
+            <FileDownloadContext.Provider value={fileTabSave(file)}>
+                <HappyAgentFileBody
+                    appearance={appearance.appearance}
+                    entities={documentEntities}
+                    file={file}
+                    {...(pane === undefined ? {} : { pane })}
+                    tabNamed
+                    {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
+                    {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
+                    mode={workspace.fileViewMode}
+                    {...((change) => (change === undefined ? {} : { change }))(
+                        openGroup?.id === file.groupId
+                            ? openGroup.changes.find((candidate) => candidate.path === file.path)
+                            : undefined,
+                    )}
+                    comments={workspace.fileComments.comments.filter(
+                        (comment) => comment.anchor.path === file.path,
+                    )}
+                    {...(workspace.fileComments.draft?.anchor.path === file.path
+                        ? { commentDraft: workspace.fileComments.draft }
+                        : {})}
+                    happyAgentOnline={happyAgentOnline}
+                    onMainFileOpen={(path, kind, selection) => {
+                        if (taskFileShow(file.groupId, path, kind, selection)) return;
+                        // A cloud task keeps no file tabs of this viewer's own in
+                        // main; what no shared tab can name is read beside it.
+                        if (taskPanes !== undefined) {
+                            props.workspace.fileReferenceOpen(file.groupId, path, kind, selection);
+                            return;
+                        }
+                        // The address names the file; the region is the ask that came
+                        // with it, and the tab keeps it because a file's own address is
+                        // re-applied as a preview and leaves a region alone.
+                        if (selection !== undefined)
+                            props.workspace.fileOpen(file.groupId, path, kind, selection);
+                        props.onFileSelect(file.groupId, props.chatId, path, kind);
+                    }}
+                    {...(onClose === undefined ? {} : { onUnavailableClose: onClose })}
+                    {...(taskPanes === undefined
                         ? {}
-                        : { writeRefusal: access.writeRefusal })}
-                {...(connectionRefusal === undefined ? {} : { saveRefusal: connectionRefusal })}
-                workspace={props.workspace}
-            />
+                        : {
+                              onTaskFileLinkOpen: taskFileLinkOpen,
+                          })}
+                    wrap={workspace.fileViewWrap}
+                    {...(readOnly !== undefined
+                        ? { writeRefusal: readOnly }
+                        : file.linked
+                          ? { writeRefusal: HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL }
+                          : access.writeRefusal === undefined
+                            ? {}
+                            : { writeRefusal: access.writeRefusal })}
+                    {...(connectionRefusal === undefined ? {} : { saveRefusal: connectionRefusal })}
+                    workspace={props.workspace}
+                />
+            </FileDownloadContext.Provider>
         </FileRevealContext.Provider>
     );
     /**
@@ -10983,6 +11011,22 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         onFileSelect: (path) => changeRowOpen(path, false),
         onFileOpen: (path) => changeRowOpen(path, true),
         ...(fileReveal === undefined ? {} : { onFileReveal: fileReveal.path }),
+        ...(openGroup === undefined
+            ? {}
+            : {
+                  onFileDownload: (path: string) => {
+                      const target =
+                          workspace.fileScope === "changed"
+                              ? changesCheckouts?.targets.get(path)
+                              : undefined;
+                      fileSave(
+                          target === undefined || target.kind === "edits"
+                              ? openGroup.id
+                              : target.groupId,
+                          target?.path ?? path,
+                      );
+                  },
+              }),
         onFilePreprocess: (path) => {
             // Only a file of the open group is read ahead
             // here; another workspace's is read once the
@@ -11726,6 +11770,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             >
                 <HappyAgentWorkspaceContexts
                     editorHost={peekEditorHost}
+                    fileDownload={fileSaveHost}
                     fileReveal={fileReveal}
                     peekLinks={peekLinks}
                 >
@@ -11737,6 +11782,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     return (
         <HappyAgentWorkspaceContexts
             editorHost={editorHost}
+            fileDownload={fileSaveHost}
             fileReveal={fileReveal}
             peekLinks={peekLinks}
         >
@@ -12478,9 +12524,13 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     );
 }
 
-/** What a workspace's views read from around them: where a file reveals, and the editors' host. */
+/**
+ * What a workspace's views read from around them: where a file reveals and
+ * saves, and the editors' host.
+ */
 function HappyAgentWorkspaceContexts(props: {
     editorHost: ArtifactEditorHost | undefined;
+    fileDownload: FileDownload | undefined;
     fileReveal: FileReveal | undefined;
     /** Where what the workspace's transcripts show opens. */
     peekLinks?: PeekLinks;
@@ -12489,7 +12539,9 @@ function HappyAgentWorkspaceContexts(props: {
     return (
         <ArtifactEditorContext value={props.editorHost}>
             <FileRevealContext.Provider value={props.fileReveal}>
-                <PeekLinksContext value={props.peekLinks}>{props.children}</PeekLinksContext>
+                <FileDownloadContext.Provider value={props.fileDownload}>
+                    <PeekLinksContext value={props.peekLinks}>{props.children}</PeekLinksContext>
+                </FileDownloadContext.Provider>
             </FileRevealContext.Provider>
         </ArtifactEditorContext>
     );
@@ -15934,6 +15986,7 @@ function HappyAgentFilesView(props: HappyAgentFilesViewProps) {
             onDirectoryPrefetch={props.onDirectoryPrefetch}
             onFilePrefetch={props.onFilePreprocess}
             onReveal={props.onFileReveal}
+            onDownload={props.onFileDownload}
             onLoadMore={props.onLoadMore}
             {...(props.happyAgentAvailability === undefined ? { onOpen: props.onFileOpen } : {})}
             onScopeChange={(scope: HappyAgentFileScope) => props.onScopeChange(scope)}
@@ -15989,6 +16042,8 @@ interface HappyAgentFilesViewProps {
     onFilePreprocess: (path: string) => void;
     /** Shows a listed file or directory in Finder, where the host can. */
     onFileReveal?: (path: string) => void;
+    /** Saves a listed file to this machine. */
+    onFileDownload?: (path: string) => void;
     onFileSelect: (path: string) => void;
     onLayoutChange: (layout: HappyAgentFileLayout) => void;
     /** Opens every change in this checkout as one stream. */

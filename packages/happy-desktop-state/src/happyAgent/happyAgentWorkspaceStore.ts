@@ -2059,6 +2059,17 @@ export interface HappyAgentWorkspaceStore {
     fileReveal(groupId: HappyAgentGroupId, path: string): void;
     /** Selects the file a `happy://` or `happy-file://` file link names in the machine's file manager. */
     fileLinkReveal(link: HappyAgentFileLink): void;
+    /**
+     * Where one workspace file's bytes are served, for saving the whole file
+     * to the reader's machine. `path` is relative to the group's root. A
+     * failure is also put up as `fileOpenFailure`, under the file's path.
+     */
+    fileBytesRead(groupId: HappyAgentGroupId, path: string): Promise<HappyAgentWorkspaceFileBytes>;
+    /**
+     * `fileBytesRead` for the file a `happy://` or `happy-file://` file link
+     * names, read from the workspace the link names.
+     */
+    fileLinkBytesRead(link: HappyAgentFileLink): Promise<HappyAgentWorkspaceFileBytes>;
     /** Puts away the notice about a reference that could not be followed. */
     fileOpenFailureDismiss(): void;
     /**
@@ -9823,6 +9834,30 @@ export function happyAgentWorkspaceStoreCreate(
                         message: happyAgentUserError(error).message,
                     };
                     recompute();
+                });
+        },
+        fileBytesRead(groupId, path) {
+            return client.workspaceFileBytesRead(groupId, path).catch((error: unknown) => {
+                if (!disposed) {
+                    fileOpenFailure = { path, message: happyAgentUserError(error).message };
+                    recompute();
+                }
+                throw error;
+            });
+        },
+        fileLinkBytesRead(link) {
+            return client
+                .fileLinkWorkspaceResolve(link.target)
+                .then((workspaceId) => client.workspaceFileBytesRead(workspaceId, link.path))
+                .catch((error: unknown) => {
+                    if (!disposed) {
+                        fileOpenFailure = {
+                            path: link.path,
+                            message: happyAgentFileLinkReadFailure(error).message,
+                        };
+                        recompute();
+                    }
+                    throw error;
                 });
         },
         fileOpenFailureDismiss() {

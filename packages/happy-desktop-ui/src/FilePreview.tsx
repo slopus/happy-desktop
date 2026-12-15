@@ -291,7 +291,6 @@ export function FilePreview(props: FilePreviewProps) {
     const dimensions =
         local.dimensions ?? (measured?.source === source ? measured.dimensions : undefined);
     const meta = [dimensions, local.size].filter(Boolean).join(" · ");
-    const revealMenu = useFileRevealMenu(local.path);
     // Every file offers the same actions in its header and from a right-click:
     // a picture copies itself, a text file its text, and anything saves the
     // original bytes rather than what the screen shows.
@@ -309,6 +308,11 @@ export function FilePreview(props: FilePreviewProps) {
     // The text of a text file keeps the browser's own menu, for its selection.
     const fileMenu = useFileMenu();
     const runner = useFileActionRunner(source);
+    // Saving from the heading's menu is the header button's press, with its progress.
+    const revealMenu = useFileRevealMenu(
+        local.path,
+        fileActions.save && (() => runner.run("save", fileActions.save)),
+    );
     const bodyMenu =
         content.type === "url" || content.type === "unavailable"
             ? fileMenu.onContextMenu(fileActions)

@@ -120,6 +120,17 @@ const FILE_ACTIONS = {
     },
 } as const;
 
+/**
+ * Saving a file as its own menu row, for a menu that lists a file by its name
+ * or link rather than one built from `fileMenuItems`: the same words and glyph.
+ */
+export const FILE_SAVE_MENU_ITEM = {
+    kind: "item",
+    id: "save",
+    label: FILE_ACTIONS.save.menuLabel,
+    icon: FILE_ACTIONS.save.icon,
+} as const satisfies MenuItem;
+
 /** Header and menu order: the copy a file offers, then saving it. */
 const FILE_ACTION_ORDER: readonly FileActionKind[] = ["imageCopy", "textCopy", "save"];
 

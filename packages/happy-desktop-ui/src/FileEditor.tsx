@@ -152,7 +152,7 @@ export function FileEditor(props: FileEditorProps) {
             if (canSave()) local.onSave?.();
         }
     };
-    const revealMenu = useFileRevealMenu(local.path);
+    const revealMenu = useFileRevealMenu(local.path, local.onDownload);
     // The editor's own buttons, in its header or in the pane's.
     const tools = (
         <>

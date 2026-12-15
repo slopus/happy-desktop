@@ -23,6 +23,18 @@ export interface FileReveal {
 }
 export const FileRevealContext = createContext<FileReveal | undefined>(undefined);
 
+/**
+ * Saves the file a link names to the reader's machine: a path in the
+ * surface's own workspace, or a `happy://` / `happy-file://` file link into
+ * another folder. Absent where no workspace's files can be read, and file
+ * links offer no Download.
+ */
+export interface FileDownload {
+    readonly path: (path: string) => void;
+    readonly link: (link: HappyAgentFileLink) => void;
+}
+export const FileDownloadContext = createContext<FileDownload | undefined>(undefined);
+
 export interface LinkContextMenuProps extends Omit<ContextMenuProps, "items" | "onSelect"> {
     /** The destination carried by the link, including any custom scheme or file fragment. */
     readonly href: string;

@@ -36,6 +36,7 @@ export type FileBrowserProps = {
     onFilePrefetch?: FileTreeProps["onFilePrefetch"];
     onLoadMore?: FileTreeProps["onLoadMore"];
     onReveal?: FileTreeProps["onReveal"];
+    onDownload?: FileTreeProps["onDownload"];
     loading?: boolean;
     loadingLabel?: string;
     emptyLabel?: string;
@@ -111,6 +112,7 @@ export function FileBrowser(props: FileBrowserProps) {
         "onFilePrefetch",
         "onLoadMore",
         "onReveal",
+        "onDownload",
         "loading",
         "loadingLabel",
         "emptyLabel",
@@ -421,6 +423,7 @@ export function FileBrowser(props: FileBrowserProps) {
                     onLoadMore={local.onLoadMore}
                     onOpen={local.onOpen}
                     onReveal={local.onReveal}
+                    onDownload={local.onDownload}
                     onSelect={local.onSelect}
                     onToggle={local.onToggle}
                     selectedId={local.selectedId}

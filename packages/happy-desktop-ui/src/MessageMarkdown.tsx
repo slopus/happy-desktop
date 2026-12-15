@@ -12,7 +12,8 @@ import {
 import { happyAgentSpaceLinkParse, happyShareLinkParse, isHappyUrl } from "happy-desktop-state";
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { Processor } from "unified";
-import { FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
+import { FileDownloadContext, FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
+import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
 import { usePeekLink } from "./peekLinks";
 import { Icon } from "./Icon";
 import { CopyButton } from "./CopyButton";
@@ -114,9 +115,12 @@ const LINK_MENU_PANEL: LinkOpenPlacement = "panel";
  */
 const MarkdownLinkDefaultContext = createContext<LinkOpenPlacement | undefined>(undefined);
 const FILE_MENU_REVEAL = "reveal";
-const FILE_MENU_ITEMS: readonly MenuItem[] = [
-    { kind: "item", id: FILE_MENU_REVEAL, label: "Show in Finder", icon: "folder-open" },
-];
+const FILE_MENU_REVEAL_ITEM: MenuItem = {
+    kind: "item",
+    id: FILE_MENU_REVEAL,
+    label: "Show in Finder",
+    icon: "folder-open",
+};
 function linkMenuItems(defaultPlacement: LinkOpenPlacement | undefined): MenuItem[] {
     const detail = (placement: LinkOpenPlacement) =>
         placement === defaultPlacement ? { detail: "Default" } : {};
@@ -348,6 +352,7 @@ const MarkdownLink = ({
     const linkOpenDefault = useContext(MarkdownLinkDefaultContext);
     const settingsLinks = useContext(MessageSettingsLinksContext);
     const reveal = useContext(FileRevealContext);
+    const download = useContext(FileDownloadContext);
     // The link's own context menu, while it is up: where the pointer asked
     // for it. Local to the link because nothing else in the message reads it.
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
@@ -456,11 +461,15 @@ const MarkdownLink = ({
             </a>
         );
     }
-    // A file link's own menu shows the file in Finder above Copy link, where
-    // the host can reveal files; otherwise the window's plain link menu stands.
-    const fileMenu = (revealFile: (() => void) | undefined) => ({
+    // A file link's own menu shows the file in Finder, where the host can
+    // reveal files, and saves it, where the host can read it, above Copy link;
+    // otherwise the window's plain link menu stands.
+    const fileMenu = (
+        revealFile: (() => void) | undefined,
+        downloadFile: (() => void) | undefined,
+    ) => ({
         onContextMenu:
-            revealFile === undefined
+            revealFile === undefined && downloadFile === undefined
                 ? undefined
                 : (event: MouseEvent<HTMLAnchorElement>) => {
                       event.preventDefault();
@@ -468,15 +477,21 @@ const MarkdownLink = ({
                       setMenuAt({ x: event.clientX, y: event.clientY });
                   },
         menu:
-            revealFile !== undefined && menuAt !== undefined && typeof href === "string" ? (
+            (revealFile !== undefined || downloadFile !== undefined) &&
+            menuAt !== undefined &&
+            typeof href === "string" ? (
                 <LinkContextMenu
                     data-testid="message-md-file-menu"
                     href={href}
-                    items={FILE_MENU_ITEMS}
+                    items={[
+                        ...(revealFile === undefined ? [] : [FILE_MENU_REVEAL_ITEM]),
+                        ...(downloadFile === undefined ? [] : [FILE_SAVE_MENU_ITEM]),
+                    ]}
                     onClose={() => setMenuAt(undefined)}
                     onSelect={(id) => {
                         setMenuAt(undefined);
-                        if (id === FILE_MENU_REVEAL) revealFile();
+                        if (id === FILE_MENU_REVEAL) revealFile?.();
+                        else if (id === FILE_SAVE_MENU_ITEM.id) downloadFile?.();
                     }}
                     x={menuAt.x}
                     y={menuAt.y}
@@ -486,12 +501,21 @@ const MarkdownLink = ({
     // A link into another workspace's folder carries that folder, so it opens
     // the same file wherever the message is read. Its scheme means nothing to
     // the browser or the OS, so no click may hand it to either.
+    // A file with no preview, an archive or an executable, is still a file,
+    // and a click saves it where the host can read it.
+    const fileLinkSaved = fileLink !== undefined && filePreviewKind(fileLink.path) === "binary";
     if (
         fileLink !== undefined &&
-        onFileLinkOpen !== undefined &&
-        filePreviewKind(fileLink.path) !== "binary"
+        (fileLinkSaved ? download !== undefined : onFileLinkOpen !== undefined)
     ) {
-        const menu = fileMenu(reveal && (() => reveal.link(fileLink)));
+        const menu = fileMenu(
+            reveal && (() => reveal.link(fileLink)),
+            download && (() => download.link(fileLink)),
+        );
+        const open = () => {
+            if (fileLinkSaved) download?.link(fileLink);
+            else onFileLinkOpen?.(fileLink);
+        };
         return (
             <>
                 <a
@@ -502,11 +526,11 @@ const MarkdownLink = ({
                     onClick={(event) => {
                         event.preventDefault();
                         if (peek) peek.onClick(event);
-                        else onFileLinkOpen(fileLink);
+                        else open();
                     }}
                     onAuxClick={(event) => {
                         event.preventDefault();
-                        if (event.button === 1) onFileLinkOpen(fileLink);
+                        if (event.button === 1) open();
                     }}
                     onContextMenu={peek?.onContextMenu ?? menu.onContextMenu}
                     onDragStart={(event) => event.preventDefault()}
@@ -524,15 +548,16 @@ const MarkdownLink = ({
     // could be handed.
     if (typeof href === "string" && isHappyUrl(href))
         return <MarkdownLinkContext.Provider value={true}>{children}</MarkdownLinkContext.Provider>;
-    // Only a file this product can actually show is offered as a click. An
-    // archive or an executable stays plain text rather than promising a preview
-    // that would open on "no preview".
-    if (
-        target !== undefined &&
-        onFileOpen !== undefined &&
-        filePreviewKind(target.path) !== "binary"
-    ) {
-        const menu = fileMenu(reveal && (() => reveal.path(target.path)));
+    // Only a file this product can actually show is offered as a click that
+    // opens it. An archive or an executable is offered as a click that saves
+    // it where the host can read it, and otherwise stays plain text rather
+    // than promising a preview that would open on "no preview".
+    const targetSaved = target !== undefined && filePreviewKind(target.path) === "binary";
+    if (target !== undefined && (targetSaved ? download !== undefined : onFileOpen !== undefined)) {
+        const menu = fileMenu(
+            reveal && (() => reveal.path(target.path)),
+            download && (() => download.path(target.path)),
+        );
         return (
             <>
                 <a
@@ -543,7 +568,8 @@ const MarkdownLink = ({
                     onClick={(event) => {
                         event.preventDefault();
                         if (peek) peek.onClick(event);
-                        else onFileOpen(target.path, target.selection);
+                        else if (targetSaved) download?.path(target.path);
+                        else onFileOpen?.(target.path, target.selection);
                     }}
                     onContextMenu={peek?.onContextMenu ?? menu.onContextMenu}
                 >

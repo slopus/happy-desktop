@@ -7,7 +7,8 @@ import {
     type HappyReference,
 } from "happy-desktop-state";
 import { commandModifier } from "./keyboardShortcut";
-import { LinkContextMenu } from "./LinkContextMenu";
+import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
+import { FileDownloadContext, LinkContextMenu } from "./LinkContextMenu";
 import type { MenuItem } from "./Menu";
 
 /**
@@ -125,10 +126,27 @@ export interface PeekLinkBinding {
  */
 export function usePeekLink(link: PeekLink | undefined): PeekLinkBinding | undefined {
     const peek = useContext(PeekLinksContext);
+    const download = useContext(FileDownloadContext);
     // The menu's place while it is up: the control's alone.
     const [menuAt, setMenuAt] = useState<{ x: number; y: number }>();
     const offer = link === undefined ? undefined : peek?.offer(link);
     if (link === undefined || peek === undefined || offer === undefined) return undefined;
+    // A file also saves, where the host can read it; anything else only opens.
+    const save =
+        download === undefined || link.kind === "reference"
+            ? undefined
+            : link.kind === "file"
+              ? () => download.path(link.path)
+              : () => download.link(link.link);
+    const opens = peekMenuItems(offer.split, offer.main);
+    const items: MenuItem[] =
+        save === undefined
+            ? opens
+            : [
+                  ...opens,
+                  ...(opens.length > 0 ? [{ kind: "separator" } as const] : []),
+                  FILE_SAVE_MENU_ITEM,
+              ];
     return {
         onClick: (event) => {
             event.preventDefault();
@@ -146,10 +164,14 @@ export function usePeekLink(link: PeekLink | undefined): PeekLinkBinding | undef
                 <LinkContextMenu
                     data-testid="peek-link-menu"
                     href={peekLinkHref(link)}
-                    items={peekMenuItems(offer.split, offer.main)}
+                    items={items}
                     onClose={() => setMenuAt(undefined)}
                     onSelect={(id) => {
                         setMenuAt(undefined);
+                        if (id === FILE_SAVE_MENU_ITEM.id) {
+                            save?.();
+                            return;
+                        }
                         peek.open(
                             link,
                             id === PEEK_MENU_SPLIT

@@ -3,6 +3,8 @@ import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent }
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { compactCount, changeCountLabel } from "./countText";
 import { ContextMenu } from "./ContextMenu";
+import { FILE_SAVE_MENU_ITEM } from "./FileMenu";
+import type { MenuItem } from "./Menu";
 import { Avatar } from "./Avatar";
 import { ChangeStats } from "./ChangeStats";
 import { Icon, type IconName } from "./Icon";
@@ -124,6 +126,8 @@ export type FileTreeProps = {
      * Without it a right-click on a row does nothing of its own.
      */
     onReveal?: (id: string) => void;
+    /** Saves a file to the reader's machine, offered from a file row's context menu. */
+    onDownload?: (id: string) => void;
     /** Why file-row selection/opening is unavailable while directory disclosure remains local. */
     filesUnavailable?: string;
     /** Per-depth indentation step. Defaults to 16px. */
@@ -517,7 +521,9 @@ interface FileTreeRowViewProps {
     onFilePrefetch?: (id: string) => void;
     onLoadMore?: (id: string) => void;
     /** Asks for the row's context menu at the pointer. */
-    onMenu?: (id: string, x: number, y: number) => void;
+    onMenu?: (id: string, x: number, y: number, directory: boolean) => void;
+    /** Whether a directory row has a context menu too, or only a file row does. */
+    directoryMenu: boolean;
     filesUnavailable?: string;
     onFocusRow: (id: string) => void;
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
@@ -723,11 +729,11 @@ function FileTreeRowView(props: FileTreeRowViewProps) {
             }}
             onKeyDown={onKeyDown}
             onContextMenu={
-                row.kind === "entry" && onMenu !== undefined
+                row.kind === "entry" && onMenu !== undefined && (!directory || props.directoryMenu)
                     ? (event) => {
                           event.preventDefault();
                           event.stopPropagation();
-                          onMenu(node.id, event.clientX, event.clientY);
+                          onMenu(node.id, event.clientX, event.clientY, directory);
                       }
                     : undefined
             }
@@ -833,6 +839,7 @@ export function FileTree(props: FileTreeProps) {
         "onFilePrefetch",
         "onLoadMore",
         "onReveal",
+        "onDownload",
         "filesUnavailable",
         "indent",
         "virtualize",
@@ -854,8 +861,25 @@ export function FileTree(props: FileTreeProps) {
      */
     const [focusedRow, focusedRowSet] = useState<string | undefined>(undefined);
     /** The row whose context menu is up, and where the pointer asked for it. */
-    const [menu, menuSet] = useState<{ id: string; x: number; y: number } | undefined>();
+    const [menu, menuSet] = useState<
+        { id: string; x: number; y: number; directory: boolean } | undefined
+    >();
     const onReveal = local.onReveal;
+    // A file that cannot be opened cannot be read to be saved either.
+    const onDownload = local.filesUnavailable === undefined ? local.onDownload : undefined;
+    const menuItems = (directory: boolean): MenuItem[] => [
+        ...(onReveal === undefined
+            ? []
+            : [
+                  {
+                      kind: "item",
+                      id: "reveal",
+                      label: "Show in Finder",
+                      icon: "folder-open",
+                  } as const,
+              ]),
+        ...(onDownload === undefined || directory ? [] : [FILE_SAVE_MENU_ITEM]),
+    ];
     /**
      * A row that has been asked for but is not drawn yet. Moving to a row a
      * long way down a virtualized listing has to scroll it into existence
@@ -1031,7 +1055,10 @@ export function FileTree(props: FileTreeProps) {
             onDirectoryPrefetch={local.onDirectoryPrefetch}
             onFilePrefetch={local.onFilePrefetch}
             onLoadMore={local.onLoadMore}
-            {...(onReveal === undefined ? {} : { onMenu: (id, x, y) => menuSet({ id, x, y }) })}
+            directoryMenu={onReveal !== undefined}
+            {...(onReveal === undefined && onDownload === undefined
+                ? {}
+                : { onMenu: (id, x, y, directory) => menuSet({ id, x, y, directory }) })}
             onOpen={local.onOpen}
             onSelect={local.onSelect}
             onToggle={local.onToggle}
@@ -1122,21 +1149,15 @@ export function FileTree(props: FileTreeProps) {
                     ),
                 )
             )}
-            {menu !== undefined && onReveal !== undefined ? (
+            {menu !== undefined && menuItems(menu.directory).length > 0 ? (
                 <ContextMenu
                     data-testid="file-tree-menu"
-                    items={[
-                        {
-                            kind: "item",
-                            id: "reveal",
-                            label: "Show in Finder",
-                            icon: "folder-open",
-                        },
-                    ]}
+                    items={menuItems(menu.directory)}
                     onClose={() => menuSet(undefined)}
-                    onSelect={() => {
+                    onSelect={(id) => {
                         menuSet(undefined);
-                        onReveal(menu.id);
+                        if (id === FILE_SAVE_MENU_ITEM.id) onDownload?.(menu.id);
+                        else onReveal?.(menu.id);
                     }}
                     x={menu.x}
                     y={menu.y}
