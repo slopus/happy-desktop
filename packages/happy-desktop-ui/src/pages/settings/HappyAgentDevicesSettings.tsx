@@ -31,8 +31,7 @@ export interface HappyAgentDevicesSettingsProps {
     readonly error?: string;
 }
 
-const INTRODUCTION =
-    "Every device signed in to your Happy account, and when each last used it, to within 15 minutes.";
+const INTRODUCTION = "When each one last used your account, to within 15 minutes.";
 
 const KIND_ICONS: Readonly<Record<HappyAgentDeviceKind, IoniconName>> = {
     phone: "phone-portrait-outline",
