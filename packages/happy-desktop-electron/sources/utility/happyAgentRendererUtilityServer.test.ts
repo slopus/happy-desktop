@@ -1,23 +1,14 @@
+import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import type { AddressInfo } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { happyAgentRendererUtilityServerCreate } from "./happyAgentRendererUtilityServer";
 
-function daemonSocketPath(directory: string): string {
-    return process.platform === "win32"
-        ? `\\\\.\\pipe\\${basename(directory)}-daemon`
-        : join(directory, "daemon.sock");
-}
-
 describe("isolated Happy Agent HTTP transport", () => {
     let isolated: Awaited<ReturnType<typeof happyAgentRendererUtilityServerCreate>> | undefined;
     let daemon: Server | undefined;
     let bridge: Server | undefined;
-    let directory: string | undefined;
 
     afterEach(async () => {
         isolated?.close();
@@ -26,11 +17,9 @@ describe("isolated Happy Agent HTTP transport", () => {
                 .filter((server): server is Server => !!server)
                 .map((server) => new Promise<void>((resolve) => server.close(() => resolve()))),
         );
-        if (directory) await rm(directory, { recursive: true, force: true });
         isolated = undefined;
         daemon = undefined;
         bridge = undefined;
-        directory = undefined;
     });
 
     const get = (path: string, auth: string, origin?: string) => {
@@ -61,8 +50,6 @@ describe("isolated Happy Agent HTTP transport", () => {
     };
 
     it("serves daemon bytes without the native bridge, keeps local routes scoped, and swaps clients", async () => {
-        directory = await mkdtemp(join(tmpdir(), "happy-utility-"));
-        const socket = daemonSocketPath(directory);
         const forwarded = vi.fn();
         daemon = createServer((request, response) => {
             forwarded(request.url, request.headers.authorization);
@@ -70,7 +57,7 @@ describe("isolated Happy Agent HTTP transport", () => {
             response.write("first");
             response.end("second");
         });
-        await new Promise<void>((resolve) => daemon!.listen(socket, resolve));
+        const socket = await loopbackAgentListen(daemon);
         const local = vi.fn();
         bridge = createServer((request, response) => {
             local(request.url);
@@ -112,8 +99,6 @@ describe("isolated Happy Agent HTTP transport", () => {
     });
 
     it("preserves backpressure and aborts the daemon stream when the renderer disconnects", async () => {
-        directory = await mkdtemp(join(tmpdir(), "happy-utility-stream-"));
-        const socket = daemonSocketPath(directory);
         const chunk = Buffer.alloc(64 * 1024, 0x61);
         let generated = 0;
         let cancelled = false;
@@ -135,7 +120,7 @@ describe("isolated Happy Agent HTTP transport", () => {
                 response.end();
             })();
         });
-        await new Promise<void>((resolve) => daemon!.listen(socket, resolve));
+        const socket = await loopbackAgentListen(daemon);
         isolated = await happyAgentRendererUtilityServerCreate(() => undefined, false);
         await isolated.receive({
             type: "backing",
@@ -255,13 +240,11 @@ describe("isolated Happy Agent HTTP transport", () => {
 
     if (process.env.HAPPY_TRANSPORT_BENCH === "1")
         it("measures 100 local 1 MiB responses (Node fixture, not Electron)", async () => {
-            directory = await mkdtemp(join(tmpdir(), "happy-utility-bench-"));
-            const socket = daemonSocketPath(directory);
             const bytes = Buffer.alloc(1024 * 1024, 0x61);
             daemon = createServer((_request, response) =>
                 response.writeHead(200, { "content-length": bytes.byteLength }).end(bytes),
             );
-            await new Promise<void>((resolve) => daemon!.listen(socket, resolve));
+            const socket = await loopbackAgentListen(daemon);
             isolated = await happyAgentRendererUtilityServerCreate(() => undefined, false);
             await isolated.receive({
                 type: "backing",

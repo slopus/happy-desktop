@@ -1,13 +1,10 @@
+import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { createServer, request as httpRequest, type Server } from "node:http";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { WebSocket, WebSocketServer } from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CreateLiveSessionRequest, LiveSession } from "@slopus/happy-agent-client";
 import { happyAgentRendererUtilityServerCreate } from "./happyAgentRendererUtilityServer";
 import { HAPPY_AGENT_LIVE_WINDOW_HEADER, happyAgentLiveRoute } from "../main/happyAgentLiveRoute";
-import { localAgentSocketPath } from "../main/localAgentSocketPath";
 
 function createBody(id = "liveone", windowId = "window-a"): CreateLiveSessionRequest {
     return {
@@ -50,7 +47,6 @@ function session(body: CreateLiveSessionRequest): LiveSession {
 describe("native GPT-Live transport over the authenticated utility and daemon socket", () => {
     let isolated: Awaited<ReturnType<typeof happyAgentRendererUtilityServerCreate>> | undefined;
     let daemon: Server | undefined;
-    let directory: string | undefined;
     let daemonSockets: WebSocketServer | undefined;
     const rendererSockets = new Set<WebSocket>();
 
@@ -61,16 +57,12 @@ describe("native GPT-Live transport over the authenticated utility and daemon so
         for (const socket of daemonSockets?.clients ?? []) socket.terminate();
         daemonSockets?.close();
         await new Promise<void>((resolve) => (daemon ? daemon.close(() => resolve()) : resolve()));
-        if (directory) await rm(directory, { recursive: true, force: true });
         isolated = undefined;
         daemon = undefined;
-        directory = undefined;
         daemonSockets = undefined;
     });
 
     async function fixture(creationWait?: Promise<void>) {
-        directory = await mkdtemp(join(tmpdir(), "happy-native-live-"));
-        const socketPath = localAgentSocketPath(directory);
         const resources = new Map<string, LiveSession>();
         const requests = vi.fn();
         daemon = createServer(async (request, response) => {
@@ -127,10 +119,7 @@ describe("native GPT-Live transport over the authenticated utility and daemon so
                 });
             });
         });
-        await new Promise<void>((resolve, reject) => {
-            daemon!.once("error", reject);
-            daemon!.listen(socketPath, resolve);
-        });
+        const socketPath = await loopbackAgentListen(daemon);
         isolated = await happyAgentRendererUtilityServerCreate((message) => {
             if (message.type === "live-attempt-reserve")
                 void isolated!.receive({

@@ -1,3 +1,4 @@
+import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { localAgentSocketPath } from "./localAgentSocketPath";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -87,22 +88,12 @@ describe("happyAgentDaemonConnectionUnavailable", () => {
 
 describe("HappyAgentDaemonClient.openArtifactApi", () => {
     it("carries the token only to routes under the artifact's own API", async () => {
-        const directory = await mkdtemp(join(tmpdir(), "hadc-"));
-        // Windows serves the daemon on a named pipe, never on a file path.
-        const socketPath =
-            process.platform === "win32"
-                ? localAgentSocketPath(directory)
-                : join(directory, "d.sock");
         const reached: string[] = [];
         const daemon = createServer((request, response) => {
             reached.push(request.url ?? "");
             response.end();
         });
-        // A failed listen would otherwise leave the test waiting until it times out.
-        await new Promise<void>((resolve, reject) => {
-            daemon.once("error", reject);
-            daemon.listen(socketPath, resolve);
-        });
+        const socketPath = await loopbackAgentListen(daemon);
         try {
             const local = new HappyAgentDaemonClient({ socketPath, token: "secret" });
             const artifact = "k3v8w2m9q4x7z1c5b6n0p2r8";
@@ -131,7 +122,6 @@ describe("HappyAgentDaemonClient.openArtifactApi", () => {
             expect(reached).toEqual([`/v0/artifacts/${artifact}/api/kv/a%20b?x=/../..`]);
         } finally {
             await new Promise((resolve) => daemon.close(resolve));
-            await rm(directory, { force: true, recursive: true });
         }
     });
 });

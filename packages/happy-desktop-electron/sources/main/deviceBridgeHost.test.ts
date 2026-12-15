@@ -1,9 +1,6 @@
-import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { createServer as createHttpServer, type IncomingMessage } from "node:http";
 import { connect, createServer, type AddressInfo, type Server, type Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import type {
     HappyAgentDeviceBridgeHostState,
@@ -47,17 +44,10 @@ interface Opened {
 }
 
 /**
- * Happy Agent's bridge routes as API.md specifies them, on a Unix socket: the
+ * Happy Agent's bridge routes as API.md specifies them, on loopback TCP: the
  * USB, port, and connection upgrades, and the workspace proxy's nested CONNECT.
  */
 async function daemonCreate() {
-    // Unix socket paths are short; a long temporary directory leaves little room.
-    // Windows listens on a named pipe instead of a path in the file system.
-    const directory = await mkdtemp(join(tmpdir(), "hdb-"));
-    const socketPath =
-        process.platform === "win32"
-            ? String.raw`\\.\pipe\happy-desktop-bridge-test-` + randomUUID()
-            : join(directory, "d.sock");
     const webSockets = new WebSocketServer({ noServer: true });
     const usb = queue<Opened>();
     const ports = queue<Opened>();
@@ -112,15 +102,11 @@ async function daemonCreate() {
         };
         socket.on("data", read);
     });
-    await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(socketPath, resolve);
-    });
+    const socketPath = await loopbackAgentListen(server);
     cleanups.push(async () => {
         for (const client of webSockets.clients) client.terminate();
         for (const socket of sockets) socket.destroy();
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        await rm(directory, { recursive: true, force: true });
     });
     return {
         client: new HappyAgentDaemonClient({ socketPath, token }),

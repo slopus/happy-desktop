@@ -1,10 +1,7 @@
-import { randomUUID } from "node:crypto";
+import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { WebSocketServer } from "ws";
 import { describe, expect, it } from "vitest";
 import { HappyAgentDaemonClient, HappyAgentDaemonHttpError } from "./happyAgentDaemonClient";
@@ -21,11 +18,6 @@ describe("local agent transport", () => {
     });
 
     it("authenticates HTTP and streams terminal WebSockets over the local transport", async () => {
-        const directory = await mkdtemp(join(tmpdir(), "happy-desktop-transport-"));
-        const socketPath =
-            process.platform === "win32"
-                ? String.raw`\\.\pipe\happy-desktop-test-` + randomUUID()
-                : join(directory, "server.sock");
         const token = "local-transport-test-token";
         const paths: string[] = [];
         const server = createServer((request, response) => {
@@ -47,8 +39,7 @@ describe("local agent transport", () => {
                 connection.on("message", (data) => connection.send(data));
             });
         });
-        server.listen(socketPath);
-        await once(server, "listening");
+        const socketPath = await loopbackAgentListen(server);
         try {
             const client = new HappyAgentDaemonClient({ socketPath, token });
             const response = await client.rawRequest({ method: "GET", path: "/v0/health" });
@@ -80,15 +71,9 @@ describe("local agent transport", () => {
             terminal.close();
             server.closeAllConnections();
             await new Promise<void>((resolve) => server.close(() => resolve()));
-            await rm(directory, { recursive: true, force: true });
         }
     });
     it("opens a dedicated proxy tunnel after ordinary requests warm the HTTP connection pool", async () => {
-        const directory = await mkdtemp(join(tmpdir(), "happy-desktop-proxy-"));
-        const socketPath =
-            process.platform === "win32"
-                ? String.raw`\\.\pipe\happy-desktop-test-` + randomUUID()
-                : join(directory, "server.sock");
         const token = "local-proxy-test-token";
         const requestSockets: Socket[] = [];
         const sockets = new Set<Socket>();
@@ -110,8 +95,7 @@ describe("local agent transport", () => {
             socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
             socket.on("data", (chunk) => socket.write(chunk));
         });
-        server.listen(socketPath);
-        await once(server, "listening");
+        const socketPath = await loopbackAgentListen(server);
         try {
             const client = new HappyAgentDaemonClient({ socketPath, token });
             for (let index = 0; index < 2; index += 1) {
@@ -138,7 +122,6 @@ describe("local agent transport", () => {
         } finally {
             for (const socket of sockets) socket.destroy();
             await new Promise<void>((resolve) => server.close(() => resolve()));
-            await rm(directory, { recursive: true, force: true });
         }
     });
 });
