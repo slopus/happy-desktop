@@ -1,0 +1,106 @@
+/* Getting Happy on a phone: two answers side by side where the step asks,
+   and the download code beside what to do once Happy is installed. */
+
+.happy-phone-app__choices {
+    display: flex;
+    gap: 16px;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+}
+
+/* Both answers weigh the same: one face, one size, the tile over the words. */
+.happy-phone-app__choice {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    box-sizing: border-box;
+    width: 200px;
+    padding: 24px 16px 20px;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--onboarding-foreground) 6%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 12%, transparent);
+}
+
+.happy-phone-app__choice:hover {
+    background: color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+}
+
+.happy-phone-app__choice:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-phone-app__choice-label {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-align: center;
+}
+
+/* Happy's icon as the stores show it: the same art and the same corner. The
+   download tile is that icon's sky with the glyph in the H's place. */
+.happy-phone-app__tile {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border-radius: 22.5%;
+    background: url("../assets/onboarding/happy-app-icon.png") center / cover no-repeat;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, white 10%, transparent);
+}
+
+.happy-phone-app__tile[data-glyph="download"] {
+    background-image: url("../assets/onboarding/happy-app-icon-backdrop.png");
+}
+
+.happy-phone-app__tile-glyph {
+    display: block;
+    width: 32px;
+    height: 32px;
+    background: white;
+    mask: url("../assets/onboarding/download.svg") center / contain no-repeat;
+}
+
+/* The code and its steps, always one row; a single line goes under the code. */
+.happy-phone-app {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+}
+
+.happy-phone-app[data-layout="note"] {
+    flex-direction: column;
+    gap: 16px;
+}
+
+.happy-phone-app__note {
+    margin: 0;
+    font-size: 14px;
+    line-height: 20px;
+    text-align: center;
+}
+
+.happy-phone-app__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding-left: 20px;
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-phone-app__strong {
+    font-weight: 600;
+}

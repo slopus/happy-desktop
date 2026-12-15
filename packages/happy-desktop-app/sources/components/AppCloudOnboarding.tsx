@@ -565,6 +565,7 @@ export function AppCloudOnboarding(props: {
                         appStoreUrl: gate.appStoreUrl,
                         playStoreUrl: gate.playStoreUrl,
                         registered: gate.registered || gate.status === "done",
+                        ...(profileSnapshot.email ? { email: profileSnapshot.email } : {}),
                         ...(phoneStore && phonePairing
                             ? { phone: phoneSignIn(phoneStore, phonePairing, now) }
                             : {}),

@@ -7,6 +7,7 @@ import {
 import { MobileLegacyLinkCodes } from "./MobileLegacyLinkCodes";
 import { MobileLinkCodes } from "./MobileLinkCodes";
 import { PairingResult } from "./MobilePairingParts";
+import { PhoneAppChoices, PhoneAppDownload, type PhoneAppChoice } from "./PhoneApp";
 import { SetupDrift } from "./SetupDrift";
 import type { SetupPageProps } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
@@ -64,6 +65,16 @@ export interface DesktopMobileSetupProps {
     onExternalOpen?(url: string): void;
     /** The direct pairing code, shown on the link step with its own state. */
     readonly pairingOptions: DesktopMobilePairingOptions;
+    /**
+     * Asks first whether Happy is on the phone: already there goes straight
+     * to the pairing code, needing it shows the download code and then the
+     * pairing code. Absent, the pairing code shows at once.
+     */
+    readonly phoneApp?: {
+        /** Unanswered until the reader picks a card. */
+        readonly choice: PhoneAppChoice | undefined;
+        onChoose(choice: PhoneAppChoice | undefined): void;
+    };
 }
 
 const ENCRYPTION_DOCS_URL = "https://happy.engineering/docs/security/";
@@ -114,6 +125,18 @@ function EncryptionLink(props: { onExternalOpen?(url: string): void }) {
     );
 }
 
+/** Linking with Happy itself, in the code's heading once the person said Happy is installed. */
+const PAIRING_STEPS = [
+    "Open Happy on your phone.",
+    <>
+        Press <strong className="happy-mobile-link-codes__emphasis">Scan QR code</strong>.
+    </>,
+    <>
+        <strong className="happy-mobile-link-codes__emphasis">From Happy</strong>, scan the code
+        below.
+    </>,
+] as const;
+
 /**
  * Optional desktop-to-phone setup, as the props of the one retained `SetupPage`
  * a flow draws every step with, so its sky and step bar stay put between steps.
@@ -152,6 +175,38 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
     // what stands in the code's place.
     if (step.kind === "link") {
         const { completed } = props.pairingOptions;
+        // A phone that already scanned, or finished, stays on its pairing.
+        const phoneApp =
+            props.phoneApp && !completed && !props.pairingOptions.verifying
+                ? props.phoneApp
+                : undefined;
+        if (phoneApp && phoneApp.choice === undefined)
+            return {
+                ...frame,
+                secondary: skip,
+                children: <PhoneAppChoices onChoose={phoneApp.onChoose} />,
+                copy: "Do you already have the Happy app on your phone?",
+                decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
+                placement: "centered",
+                title: "Get Happy on your phone",
+                transitionKey: "desktop-mobile-choose",
+            };
+        if (phoneApp?.choice === "download")
+            return {
+                ...frame,
+                action: {
+                    label: "Show Pairing QR",
+                    onSelect: () => phoneApp.onChoose("installed"),
+                },
+                secondary: skip,
+                back: { label: "Back", onSelect: () => phoneApp.onChoose(undefined) },
+                children: <PhoneAppDownload note="After downloading, hit Show Pairing QR below." />,
+                copy: "Scan with your phone's camera to get the app.",
+                decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
+                placement: "centered",
+                title: "Download Happy",
+                transitionKey: "desktop-mobile-download",
+            };
         // Once a phone has scanned, the emoji check is Link This Computer's.
         const legacy = props.pairingOptions.verifying && !completed;
         const result = completed ? (
@@ -167,6 +222,9 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             ...(completed
                 ? { action: { label: "Continue", onSelect: props.onContinue } }
                 : { secondary: skip }),
+            ...(phoneApp
+                ? { back: { label: "Back", onSelect: () => phoneApp.onChoose(undefined) } }
+                : {}),
             children: legacy ? (
                 <MobileLegacyLinkCodes
                     pairing={props.pairingOptions.view}
@@ -177,6 +235,7 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 <MobileLinkCodes
                     code={props.pairingOptions.view}
                     scanned={props.pairingOptions.verifying}
+                    {...(phoneApp ? { steps: PAIRING_STEPS } : {})}
                     {...(result ? { result } : {})}
                 />
             ),
@@ -192,7 +251,9 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                 ? "Mobile App Linked"
                 : legacy
                   ? "Link This Computer"
-                  : "Get Mobile App",
+                  : phoneApp
+                    ? "Link your phone"
+                    : "Get Mobile App",
         };
     }
 

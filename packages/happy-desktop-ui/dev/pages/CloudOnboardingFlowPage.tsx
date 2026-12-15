@@ -439,7 +439,7 @@ const screens: readonly Screen[] = [
     },
     {
         id: "mobile-manual",
-        label: "Phone · no pairing link (older app or Happy Cloud)",
+        label: "Phone · download and sign in (no sign-in code)",
         props: {
             currentStep: "mobileApp",
             serverLabel: "Acme",
@@ -450,6 +450,7 @@ const screens: readonly Screen[] = [
                 appStoreUrl: APP_STORE,
                 playStoreUrl: PLAY_STORE,
                 registered: false,
+                email: "olga@acme.com",
             },
         },
     },

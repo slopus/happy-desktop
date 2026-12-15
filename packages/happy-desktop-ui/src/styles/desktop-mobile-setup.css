@@ -32,6 +32,11 @@
     --happy-mobile-link-code: clamp(144px, 100cqh - 508px, 240px);
 }
 
+/* Three numbered steps in the title's place: 48px more than its one line. */
+.happy-desktop-mobile-setup--codes .happy-mobile-link-codes[data-steps] {
+    --happy-mobile-link-code: clamp(144px, 100cqh - 516px, 240px);
+}
+
 /*
  * Get Mobile App and Scan This Code put their code in exactly one place, so
  * going from one to the other moves nothing but what the code says: both

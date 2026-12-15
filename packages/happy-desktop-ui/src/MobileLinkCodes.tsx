@@ -13,6 +13,11 @@ export interface MobileLinkCodesProps {
     /** One line, at most two, under the title; none by default. */
     readonly detail?: string;
     /**
+     * What to do on the phone, numbered, in the title's place until a phone
+     * scans: three lines at most. Its room is kept whatever the title says.
+     */
+    readonly steps?: readonly ReactNode[];
+    /**
      * A phone has scanned the code: the title asks to check the emoji, in
      * the same room, so the step that replaces the code stays where it was.
      */
@@ -38,6 +43,7 @@ export function MobileLinkCodes(props: MobileLinkCodesProps) {
         <Box
             className="happy-mobile-link-codes"
             data-detail={props.detail === undefined ? undefined : ""}
+            data-steps={props.steps === undefined ? undefined : ""}
             data-happy-desktop-ui="mobile-link-codes"
         >
             {props.result ?? (
@@ -46,18 +52,27 @@ export function MobileLinkCodes(props: MobileLinkCodesProps) {
                         className="happy-mobile-link-codes__step-heading"
                         data-scanned={scanned ? "" : undefined}
                     >
-                        <h3 className="happy-mobile-link-codes__step-title">
-                            {title === TITLE ? (
-                                <>
-                                    Scan with your{" "}
-                                    <strong className="happy-mobile-link-codes__emphasis">
-                                        phone’s camera
-                                    </strong>
-                                </>
-                            ) : (
-                                title
-                            )}
-                        </h3>
+                        {props.steps && !scanned ? (
+                            <ol className="happy-mobile-link-codes__steps">
+                                {props.steps.map((step, index) => (
+                                    // A fixed sentence list; it never reorders.
+                                    <li key={index}>{step}</li>
+                                ))}
+                            </ol>
+                        ) : (
+                            <h3 className="happy-mobile-link-codes__step-title">
+                                {title === TITLE ? (
+                                    <>
+                                        Scan with your{" "}
+                                        <strong className="happy-mobile-link-codes__emphasis">
+                                            phone’s camera
+                                        </strong>
+                                    </>
+                                ) : (
+                                    title
+                                )}
+                            </h3>
+                        )}
                         {props.detail === undefined ? null : (
                             <p className="happy-mobile-link-codes__detail">{props.detail}</p>
                         )}

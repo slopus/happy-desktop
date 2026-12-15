@@ -33,11 +33,7 @@ import {
     type CloudOnboardingDiscover,
     type CloudOnboardingProviderRow,
 } from "./CloudOnboardingProviderRows";
-import {
-    SetupPage,
-    type SetupPageAction,
-    type SetupPageSecondaryAction,
-} from "./SetupPage";
+import { SetupPage, type SetupPageAction, type SetupPageSecondaryAction } from "./SetupPage";
 import { TextField } from "./TextField";
 import { Button } from "./Button";
 import type { ThemeMode } from "./ThemeScope";
@@ -46,6 +42,7 @@ import { LottieScene } from "./LottieScene";
 import { MobileDirectEmoji } from "./MobileDirectConnection";
 import { PairingCode, PairingCodePlaceholder, PairingResult } from "./MobilePairingParts";
 import { Ionicon } from "./vectorIcons/VectorIcon";
+import { PHONE_APP_FIRST_STEP, PhoneAppDownload, PhoneAppStrong } from "./PhoneApp";
 
 /** One step in the bar across the top, in the server's order. */
 export interface CloudOnboardingStep {
@@ -154,6 +151,8 @@ export type CloudOnboardingView =
           readonly playStoreUrl: string | null;
           /** The phone signed in to this server; the gate is done. */
           readonly registered: boolean;
+          /** The email the reader signs in to Happy Cloud with, to use on the phone too. */
+          readonly email?: string;
           /**
            * Signing a phone in from here, one code in the stores' place.
            * Absent where this computer cannot: the stores' codes stand.
@@ -486,7 +485,6 @@ function page(
     serverLabel: string | undefined,
     onConfirm: (id: string) => void,
     onErrorOpen: (id: string) => void,
-    onExternalOpen?: (url: string) => void,
 ): {
     readonly title: string;
     readonly copy: ReactNode;
@@ -720,42 +718,30 @@ function page(
                         </div>
                     ),
                 };
-            // No code can sign a phone in from here: how to do it on the
-            // phone itself, with where to get the app. No store's code is
-            // drawn, so nothing here reads as a sign-in code.
-            const stores = [
-                view.appStoreUrl ? { label: "App Store", url: view.appStoreUrl } : undefined,
-                view.playStoreUrl ? { label: "Google Play", url: view.playStoreUrl } : undefined,
-            ].flatMap((store) => (store ? [store] : []));
+            // No code can sign a phone in from here: where to get Happy, and
+            // how to sign in to this server on the phone with the same account.
             return {
                 title: "Get Happy on your phone",
-                copy: `Sign in on your phone with the same Happy Cloud account to use ${server} there.`,
+                copy: `Scan to download Happy, then sign in to ${server} with your Happy Cloud account.`,
                 body: (
-                    <div
-                        className="happy-cloud-onboarding__phone"
-                        data-happy-desktop-ui="cloud-onboarding-mobile"
-                        data-state="manual"
-                    >
-                        <ol className="happy-cloud-onboarding__phone-steps">
-                            <li>Install Happy on your phone.</li>
-                            <li>Sign in to Happy Cloud with the account you use here.</li>
-                            <li>Open {server}.</li>
-                        </ol>
-                        {stores.length > 0 && onExternalOpen ? (
-                            <span className="happy-cloud-onboarding__phone-answers">
-                                {stores.map((store) => (
-                                    <Button
-                                        key={store.label}
-                                        onClick={() => onExternalOpen(store.url)}
-                                        size="small"
-                                        variant="ghost"
-                                    >
-                                        {store.label}
-                                    </Button>
-                                ))}
-                            </span>
-                        ) : null}
-                    </div>
+                    <PhoneAppDownload
+                        steps={[
+                            PHONE_APP_FIRST_STEP,
+                            <>
+                                Pick <PhoneAppStrong>Happy Cloud</PhoneAppStrong>.
+                            </>,
+                            view.email ? (
+                                <>
+                                    Sign in with <PhoneAppStrong>{view.email}</PhoneAppStrong>.
+                                </>
+                            ) : (
+                                "Sign in with the same email you use here."
+                            ),
+                            <>
+                                Join <PhoneAppStrong>{server}</PhoneAppStrong>.
+                            </>,
+                        ]}
+                    />
                 ),
             };
         }
@@ -1034,13 +1020,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     // The finding whose error the reader opened: told only when asked, never by itself.
     const [errorShown, setErrorShown] = useState<string>();
     const view = props.view;
-    const current = page(
-        view,
-        props.serverLabel,
-        setRemoving,
-        setErrorShown,
-        props.onExternalOpen,
-    );
+    const current = page(view, props.serverLabel, setRemoving, setErrorShown);
     const ai = view.kind === "inference" ? view : undefined;
     const failure = ai?.rows
         .flatMap((row) => row.found ?? [])

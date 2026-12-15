@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { type AssistantMarkName } from "./AssistantMark";
 import {
     desktopMobileSetupPage,
@@ -7,6 +8,7 @@ import {
     type DesktopMobileSetupStep,
 } from "./DesktopMobileSetup";
 import { OnboardingHelp } from "./OnboardingHelp";
+import type { PhoneAppChoice } from "./PhoneApp";
 import { OnboardingNode, type OnboardingNodeIdentity } from "./OnboardingNode";
 import { OnboardingSteps, type OnboardingStage } from "./OnboardingSteps";
 import { LocalOnboardingAi } from "./LocalOnboardingAi";
@@ -471,6 +473,8 @@ function machineSetupProject(view: LocalOnboardingView): MachineSetupProjection 
 export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
     const { view } = props;
     const identity = props.node ? <OnboardingNode node={props.node} /> : undefined;
+    // Whether Happy is already on the phone, asked before the pairing code.
+    const [phoneAppChoice, setPhoneAppChoice] = useState<PhoneAppChoice>();
     // Every step is drawn by this one `SetupPage`, never by a component of its
     // own: a different component here would remount the sky and the step bar,
     // and only the page's content is meant to change between steps.
@@ -490,6 +494,7 @@ export function LocalOnboardingScreen(props: LocalOnboardingScreenProps) {
                     onSkip: props.onHappyMobileSkip,
                     ...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {}),
                     pairingOptions: props.happyMobilePairingOptions,
+                    phoneApp: { choice: phoneAppChoice, onChoose: setPhoneAppChoice },
                 })}
             />
         );

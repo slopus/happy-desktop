@@ -392,19 +392,6 @@
     gap: 16px;
 }
 
-/* The steps to sign in on the phone itself, where no code can. */
-.happy-cloud-onboarding__phone-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding-left: 20px;
-    color: var(--onboarding-foreground);
-    font-family: var(--happy-font-ui);
-    font-size: 14px;
-    line-height: 20px;
-}
-
 .happy-cloud-onboarding__phone-devices {
     display: flex;
     align-items: center;

@@ -9,7 +9,8 @@
  * has to fit a short window. `--happy-mobile-link-room` is the room kept under
  * the code's own lines for a warning: 88px, or less where setup's footer has
  * to stay in a short window. `--happy-mobile-link-heading` is the heading's
- * height: the title's one line, or 60px with a detail under it.
+ * height: the title's one line, 60px with a detail under it, or 68px for
+ * three numbered steps.
  */
 
 .happy-mobile-link-codes {
@@ -34,6 +35,10 @@
 
 .happy-mobile-link-codes[data-detail] {
     --happy-mobile-link-heading: 60px;
+}
+
+.happy-mobile-link-codes[data-steps] {
+    --happy-mobile-link-heading: 68px;
 }
 
 /* The shared 8% quiet zone includes the tile's 1px border on each side;
@@ -123,6 +128,18 @@
 
 .happy-mobile-link-codes__step-body .happy-mobile-pairing__code-footer {
     text-align: center;
+}
+
+/* Three steps, 4px apart, in the title's room. */
+.happy-mobile-link-codes__steps {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+    padding-left: 20px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
 }
 
 .happy-mobile-link-codes__detail {
