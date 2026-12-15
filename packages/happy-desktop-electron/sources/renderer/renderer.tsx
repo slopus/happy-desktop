@@ -1256,10 +1256,18 @@ function DesktopScreens(props: DesktopRendererProps) {
             ? !localOff && entry.id !== activeId
             : entry.id !== activeId && desktopRemoteShownAsItself(entry),
     );
+    // The recovery page has no sidebar controls. Keep the way back to Cloud
+    // visible even when the person had hidden the sidebar before setup.
+    const broken = useSyncExternalStore(
+        props.agentBroken.subscribe,
+        props.agentBroken.get,
+        props.agentBroken.get,
+    );
     const railHidden =
-        sidebarVisibility.hidden ||
-        (localSetupShown && !desktopRemoteUsable(directory)) ||
-        (serverSetupShown && !elsewhere);
+        !(broken.presentation === "local" && activeId === LOCAL_HAPPY_AGENT_ID) &&
+        (sidebarVisibility.hidden ||
+            (localSetupShown && !desktopRemoteUsable(directory)) ||
+            (serverSetupShown && !elsewhere));
     const main = props.connectionUis.get(LOCAL_HAPPY_AGENT_ID);
     const surfaceWindowState = props.surfaceWindowState;
     const cloudConnect = props.cloudConnect;
@@ -1272,10 +1280,9 @@ function DesktopScreens(props: DesktopRendererProps) {
     );
     // An update of the local daemon does not take the window: the shell stays
     // usable, and the update is told on a card in the local sidebar's footer.
-    // A local Happy Agent that is broken does take it: every machine reaches
-    // this window through it, so nothing in the layout would work.
+    // Only a local-only startup failure can take the whole window.
     return (
-        <DesktopAgentBrokenGate store={props.agentBroken}>
+        <DesktopAgentBrokenGate store={props.agentBroken} snapshot={broken} scope="window">
             <ConnectionShell
                 items={(localHidden
                     ? directory.happyAgents.filter((entry) => entry.id !== LOCAL_HAPPY_AGENT_ID)
@@ -1418,11 +1425,17 @@ function DesktopScreens(props: DesktopRendererProps) {
                                 ),
                             )}
                         >
-                            <DesktopLocalScreens
-                                {...props}
-                                happyAgents={main?.directory ?? props.happyAgents}
-                                windowState={surfaceWindowState}
-                            />
+                            <DesktopAgentBrokenGate
+                                store={props.agentBroken}
+                                snapshot={broken}
+                                scope="local"
+                            >
+                                <DesktopLocalScreens
+                                    {...props}
+                                    happyAgents={main?.directory ?? props.happyAgents}
+                                    windowState={surfaceWindowState}
+                                />
+                            </DesktopAgentBrokenGate>
                         </SetupRestartContext>
                     </HappyAgentConnectionBoundary>
                 </ConnectionSurface>

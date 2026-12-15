@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type {
     AppHappyAgentDaemonInstall,
     AppHappyAgentDaemonStore,
@@ -33,12 +33,11 @@ export interface DesktopAgentBrokenSnapshot {
     /** The local Happy Agent is broken. */
     readonly visible: boolean;
     /**
-     * Where it is said. Before this window has once reached the local Happy
-     * Agent there is nothing of it to keep, and the whole window says only
-     * that. Once it has, the app stays as it is and a notice beside the local
-     * machine's work says it: losing a Happy Agent never unloads the app.
+     * Before the first local connection, recovery fills the local surface
+     * when a Cloud server is available, or the window on a local-only start.
+     * After that first connection the workspace stays mounted with a notice.
      */
-    readonly presentation: "window" | "notice";
+    readonly presentation: "window" | "local" | "notice";
     /** What the local connection last reported, verbatim. */
     readonly message?: string;
     /** The local Happy Agent's version, when it has ever been known. */
@@ -201,9 +200,14 @@ export function desktopAgentBrokenStoreCreate(input: {
         // timeout and failure, or while the host is stopping/starting the agent.
         recoveryVisible = true;
         const version = local?.version ?? daemon.installedVersion;
+        // Cloud reaches the window independently of the local agent. Keep
+        // its surface and the rail alive even while it is reconnecting.
+        const cloud = directory.happyAgents.some(
+            (entry) => entry.id !== LOCAL_HAPPY_AGENT_ID && entry.happyCloud === true,
+        );
         return {
             visible,
-            presentation: everConnected ? "notice" : "window",
+            presentation: everConnected ? "notice" : cloud ? "local" : "window",
             ...(local?.message ? { message: local.message } : {}),
             ...(version ? { version } : {}),
             restartable: daemon.managed && daemon.installedVersion !== undefined,
@@ -344,16 +348,16 @@ export function desktopAgentOutageStoreCreate(
 }
 
 /**
- * The whole window while the local Happy Agent is broken before this window
- * ever reached it, and nothing at all otherwise. Like the protocol gate, it is
- * the host alone; see the store.
+ * Startup recovery in exactly one place, leaving any Cloud surfaces mounted.
  */
 export function DesktopAgentBrokenGate(props: {
     readonly children: ReactNode;
     readonly store: DesktopAgentBrokenStore;
+    readonly snapshot: DesktopAgentBrokenSnapshot;
+    readonly scope: "window" | "local";
 }) {
-    const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
-    if (!snapshot.visible || snapshot.presentation === "notice") return <>{props.children}</>;
+    const { snapshot } = props;
+    if (!snapshot.visible || snapshot.presentation !== props.scope) return <>{props.children}</>;
     const status = snapshot.reconnecting
         ? { label: "Starting Happy Agent…", busy: true }
         : restartStatus(snapshot.install);
@@ -382,7 +386,11 @@ export function DesktopAgentBrokenGate(props: {
                 scene="owl"
                 status={status ?? { label: "The local Happy Agent is not responding." }}
                 statusReserved
-                title="Happy is in a broken state"
+                title={
+                    props.scope === "local"
+                        ? "The local Happy Agent isn’t responding"
+                        : "Happy is in a broken state"
+                }
             >
                 <SetupPrompt
                     label="diagnostic details"
