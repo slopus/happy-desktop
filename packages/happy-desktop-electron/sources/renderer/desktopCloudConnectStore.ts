@@ -5,7 +5,6 @@ import {
     happyCloudFlowStart,
     happyCloudFlowStep,
     happyCloudFlowWaits,
-    type HappyAgentAvatarImage,
     type HappyAgentPicturePickStore,
     type HappyAgentProfilePhotoCodec,
     type HappyCloudFlowEffect,
@@ -30,6 +29,7 @@ import type {
     HappyDesktopBridge,
 } from "../shared/desktopContract";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
+import type { DesktopCloudCreated, DesktopCloudCreatedPicture } from "./desktopCloudServerCreated";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     happyCloudConnectionId,
@@ -135,15 +135,9 @@ export interface DesktopCloudConnectServers {
         | { readonly ok: false; readonly message: string }
     >;
     /** `keep`: kept as waiting its turn; `ok` once that and its sign-in outlive a restart. */
-    keep(
-        connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-    ): Promise<Done>;
+    keep(connectionId: string, created?: DesktopCloudCreated): Promise<Done>;
     /** `enter`: connected, answering once its first screen is ready to draw. Not opened. */
-    enter(
-        connectionId: string,
-        created?: { readonly picture?: HappyAgentAvatarImage },
-    ): Promise<Done>;
+    enter(connectionId: string, created?: DesktopCloudCreated): Promise<Done>;
     /** `open`: shows the server, which is in this app and connected. */
     open(connectionId: string, joined?: boolean): void;
     /** A kept server whose own sign-in ended: shown as itself, with its "Sign in again". */
@@ -302,7 +296,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let said: string | undefined;
     let form: NameForm | undefined;
     let made:
-        | { readonly server: string; readonly seed: string; picture?: HappyAgentAvatarImage }
+        | { readonly server: string; readonly seed: string; picture?: DesktopCloudCreatedPicture }
         | undefined;
     let drawnAs: "form" | "row" | "reservation" | "device" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
@@ -646,18 +640,19 @@ export function desktopCloudConnectStoreCreate(input: {
      * The picture a server the form made is given: the one chosen, else the
      * form's placeholder. Taken once, so a server kept and later let in keeps it.
      */
-    const madePicture = async (
-        server: string,
-    ): Promise<{ readonly picture?: HappyAgentAvatarImage } | undefined> => {
+    const madePicture = async (server: string): Promise<DesktopCloudCreated | undefined> => {
         const here = made?.server === server ? made : undefined;
         if (!here) return undefined;
         const { placeholderStillUrl } = input;
         if (!here.picture && picture)
-            here.picture = await (async () => {
+            here.picture = await (async (): Promise<DesktopCloudCreatedPicture | undefined> => {
                 const chosen = await picture.pictureTake();
-                if (chosen || !placeholderStillUrl) return chosen;
+                if (chosen) return { image: chosen, source: "chosen" };
+                if (!placeholderStillUrl) return undefined;
                 const still = await assetRead(placeholderStillUrl(here.seed));
-                return still ? happyAgentProfilePhotoRead(still) : undefined;
+                return still
+                    ? { image: await happyAgentProfilePhotoRead(still), source: "generated" }
+                    : undefined;
             })().catch(() => undefined);
         return here.picture ? { picture: here.picture } : {};
     };
