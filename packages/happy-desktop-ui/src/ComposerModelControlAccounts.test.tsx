@@ -318,3 +318,51 @@ it("maps hidden, switched-off, and missing accounts into the pill's notices", ()
     expect(available.selectionModel).toBeUndefined();
     expect(available.onAccountsManage).toBeUndefined();
 });
+
+it("labels the inference plugin Happy and leaves native and custom services separate", async () => {
+    const endpoint = { ...OPTION, providerType: "openai_compatible" };
+    const managed = {
+        ...endpoint,
+        providerId: "managed",
+        providerName: "Happy Inference",
+        pluginId: "inference",
+        current: true,
+    };
+    const props = happyAgentComposerModelControlProps(
+        {
+            ...menusOn("available", managed.providerId),
+            currentOption: managed,
+            modelOptions: [
+                OPTION,
+                { ...endpoint, providerId: "custom", providerName: "Proxy" },
+                managed,
+            ],
+        },
+        { onModelChange: vi.fn(), onEffortChange: vi.fn() },
+    );
+    const view = render(() => (
+        <div style={{ display: "flex", justifyContent: "flex-end", paddingTop: 420 }}>
+            <ComposerModelControl {...props} />
+        </div>
+    ));
+    await view.ready();
+    await userEvent.click(
+        view.$('[data-happy-desktop-ui="composer-model-control-trigger"]').element,
+    );
+    await userEvent.click(
+        view.$('[data-happy-desktop-ui="composer-model-control-model-setting"]').element,
+    );
+    const names = (label: string) =>
+        Array.from(
+            view
+                .$(`[role="group"][aria-label="${label}"] [data-service-header]`)
+                .element.querySelectorAll(
+                    ".happy-composer-model-control__service-name, .happy-composer-model-control__account-name",
+                ),
+            (part) => part.textContent,
+        );
+    expect(names("Happy")).toEqual(["Happy"]);
+    expect(names("OpenAI-compatible")).toEqual(["OpenAI-compatible", "Proxy"]);
+    expect(names("Claude")).toEqual(["Claude", "claude"]);
+    expect(props.selection).toMatchObject({ account: "managed", service: "happy" });
+});

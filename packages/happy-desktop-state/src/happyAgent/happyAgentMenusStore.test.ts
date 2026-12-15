@@ -223,3 +223,14 @@ describe("Chief of Staff account requests", () => {
         expect(text).not.toContain("multiple accounts");
     });
 });
+
+it("carries the managing plugin from config only on its own model options", () => {
+    const endpoint = { type: "openai_compatible", source: "operator" };
+    const catalog = catalogWith((base) => ({
+        managed: { ...base, ...endpoint, pluginId: "inference" },
+        custom: { ...base, ...endpoint },
+    }));
+    const menus = happyAgentMenusDerive(catalog, selectionOn("managed"));
+    expect(menus.modelOptions.map((option) => option.pluginId)).toEqual(["inference", undefined]);
+    expect(menus.currentOption?.pluginId).toBe("inference");
+});
