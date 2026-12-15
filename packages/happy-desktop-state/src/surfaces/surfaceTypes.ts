@@ -56,17 +56,16 @@ export type HappyAgentSurfaceType =
 export type HappyAgentSurfaceReferenceKind = "artifact" | "bot" | "task";
 
 /**
- * Whether chat and vault Surfaces are offered on the desktop at all: made,
- * found, mentioned, listed in Activity, or opened. Off for now; their stores,
- * views, and tests stay so they can come back by turning this on.
+ * Whether vault Surfaces are offered on the desktop at all: found, mentioned,
+ * listed in Activity, or opened, as agents' `happy://surfaces/<id>` links do.
  */
-export const HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED: boolean = false;
+export const HAPPY_AGENT_SURFACE_VAULTS_ENABLED: boolean = true;
 
 /**
  * Whether the desktop shows a Surface of this type anywhere. A system
  * monitor is not a Surface here: the machine's monitor is in Settings. A chat
  * Surface is not either: people talk in Happy Messaging's channels instead.
- * Vaults wait on `HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED`.
+ * Vaults wait on `HAPPY_AGENT_SURFACE_VAULTS_ENABLED`.
  */
 export function happyAgentSurfaceShown(type: HappyAgentSurfaceType): boolean {
     switch (type.kind) {
@@ -74,7 +73,7 @@ export function happyAgentSurfaceShown(type: HappyAgentSurfaceType): boolean {
         case "chat":
             return false;
         case "vault":
-            return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
+            return HAPPY_AGENT_SURFACE_VAULTS_ENABLED;
         case "artifact":
         case "bot":
         case "task":

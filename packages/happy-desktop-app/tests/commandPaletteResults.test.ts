@@ -18,7 +18,7 @@ import type {
     HappyAgentWorktreeGroup,
     HappyAgentWorktreeId,
 } from "happy-desktop-state";
-import { HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED } from "happy-desktop-state";
+import { HAPPY_AGENT_SURFACE_VAULTS_ENABLED } from "happy-desktop-state";
 import { commandShortcut } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "../sources/appShortcuts";
 import { commandPaletteResults, type CommandPaletteInput } from "../sources/commandPaletteResults";
@@ -391,8 +391,8 @@ const surface = (
     updatedAt: NOW - minutesAgo * MINUTE,
 });
 
-const SPEC = surface("srf_spec", "Search ranking spec", { kind: "chat" }, 30);
-const NOTES_CHAT = surface("srf_notes", "Search notes from the offsite", { kind: "chat" }, 5);
+const SPEC = surface("srf_spec", "Search ranking spec", { kind: "vault" }, 30);
+const NOTES_VAULT = surface("srf_notes", "Search notes from the offsite", { kind: "vault" }, 5);
 const ROADMAP = surface("srf_roadmap", "Search roadmap", { kind: "vault" }, 15);
 // Points at an artifact, which is found under its own title instead.
 const KEPT = surface("srf_kept", "Search hero image", { kind: "artifact" }, 1);
@@ -412,7 +412,7 @@ const artifact = (
     }) as HappyAgentArtifact;
 
 const SOURCES = {
-    surfaces: [SPEC, NOTES_CHAT, ROADMAP, KEPT],
+    surfaces: [SPEC, NOTES_VAULT, ROADMAP, KEPT],
     // The reader joined the spec and the roadmap, not the offsite notes.
     joined: new Set([SPEC.id, ROADMAP.id]),
 };
@@ -424,8 +424,8 @@ const ARTIFACTS = [
     artifact("art_gone", "Search draft", "markdown", "deleted"),
 ];
 
-// Its Surfaces are chats and vaults, which ⌘K finds only while they are offered.
-it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
+// Its Surfaces are vaults, which ⌘K finds only while they are offered.
+it.skipIf(!HAPPY_AGENT_SURFACE_VAULTS_ENABLED)(
     "finds artifacts and shared Surfaces by name",
     () => {
         const result = commandPaletteResults(
@@ -442,7 +442,7 @@ it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
             "workspace:prj_infra",
             "surface:srf_roadmap",
             "surface:srf_spec",
-            // A joined chat before one the reader has not joined, however recent.
+            // A joined vault before one the reader has not joined, however recent.
             "surface:srf_notes",
             "task:cmdk",
             "task:search_old",
@@ -453,7 +453,7 @@ it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
         expect(ids(result)).not.toContain("surface:srf_kept");
 
         expect(result.rows.find((row) => row.id === "surface:srf_notes")).toMatchObject({
-            meta: "Chat · not joined",
+            meta: "Vault · not joined",
             command: { kind: "surfaceOpen", happyAgentId: "local", surfaceId: "srf_notes" },
         });
         expect(result.rows.find((row) => row.id === "artifact:art_deck")).toMatchObject({
