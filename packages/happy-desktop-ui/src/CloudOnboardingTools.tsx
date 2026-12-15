@@ -21,6 +21,8 @@ export interface CloudOnboardingTool {
     readonly needs: string;
     /** Signed in for the team already. */
     readonly connected: boolean;
+    /** Being signed in or turned on now. */
+    readonly connecting?: boolean;
 }
 
 /** A job on the step, as a row: its tools, and what opens it. */
@@ -100,10 +102,13 @@ function Mark(props: {
     );
 }
 
+/** How many marks a row shows; its title says how many there are in all. */
+const MARKS_SHOWN = 4;
+
 function Marks(props: { readonly tools: readonly CloudOnboardingTool[] }) {
     return (
         <span className="happy-cloud-tools__marks">
-            {props.tools.map((tool) => (
+            {props.tools.slice(0, MARKS_SHOWN).map((tool) => (
                 <Mark image={tool.image} key={tool.id} size={24} />
             ))}
         </span>
@@ -592,6 +597,8 @@ export interface CloudOnboardingToolDialogProps {
     readonly onToolOpen: (toolId: string) => void;
     readonly onBack: () => void;
     readonly onClose: () => void;
+    /** Why the tool picked could not be signed in or turned on. */
+    readonly error?: string;
 }
 
 /**
@@ -641,6 +648,7 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
                         <button
                             className="happy-cloud-tools-dialog__pick-row"
                             data-happy-desktop-ui="cloud-onboarding-tool"
+                            disabled={job.tools.some((entry) => entry.connecting === true)}
                             key={tool.id}
                             onClick={() => props.onToolOpen(tool.id)}
                             type="button"
@@ -660,7 +668,9 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
                                 className="happy-cloud-tools-dialog__pick-needs"
                                 data-connected={tool.connected ? "" : undefined}
                             >
-                                {tool.connected ? (
+                                {tool.connecting === true ? (
+                                    <Spinner size={14} />
+                                ) : tool.connected ? (
                                     <>
                                         <Icon name="check" size={14} />
                                         Connected
@@ -672,6 +682,11 @@ export function CloudOnboardingToolDialog(props: CloudOnboardingToolDialogProps)
                             <Icon name="chevron-right" size={14} />
                         </button>
                     ))}
+                    {props.error ? (
+                        <p className="happy-cloud-tools-dialog__error" role="alert">
+                            {props.error}
+                        </p>
+                    ) : null}
                     <p className="happy-cloud-tools-dialog__fine">{TEAM_NOTE}</p>
                 </div>
             )}

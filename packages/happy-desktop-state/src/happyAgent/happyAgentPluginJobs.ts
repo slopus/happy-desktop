@@ -63,6 +63,11 @@ const ENTRIES: ReadonlyMap<string, HappyAgentPluginJobEntry> = new Map([
     ["revenuecat", { job: "growth", summary: "Subscriptions and metrics", needs: "API key" }],
     ["firecrawl", { job: "growth", summary: "Scrape and search the web", needs: "API key" }],
     ["grafana", { summary: "Dashboards and alerts", needs: "Service account token" }],
+    ["gitlab", { summary: "Code, merge requests and CI", needs: "GitLab sign-in" }],
+    ["search_console", { summary: "Search traffic and indexing", needs: "Service account key" }],
+    ["stripe", { summary: "Payments and customers", needs: "API key" }],
+    ["telegram", { summary: "A bot your team can message", needs: "Bot token" }],
+    ["models", { summary: "Models from many labs", needs: "No sign-in" }],
     ["mcp", { summary: "Any MCP server, by its address", needs: "Server address" }],
 ]);
 

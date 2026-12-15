@@ -58,6 +58,7 @@ export function cloudOnboardingToolsView(input: {
                         installation.available &&
                         installation.status === "active",
                 ),
+            connecting: input.snapshot.pluginConnecting === entry.id,
         };
     });
     const jobOf = (tool: CloudOnboardingTool) => happyAgentPluginJobEntry(tool.id)?.job;
@@ -185,7 +186,8 @@ export function cloudOnboardingToolsDialog(input: {
             job={job}
             onBack={store.pluginDialogBack}
             onClose={store.pluginDialogClose}
-            onToolOpen={store.pluginFormOpen}
+            onToolOpen={(toolId) => store.pluginToolOpen(toolId, { open: input.open })}
+            {...(dialog.error ? { error: dialog.error } : {})}
             {...(dialog.form && tool
                 ? { form: { ...formProps(dialog.form, plugins, snapshot, store), tool } }
                 : {})}

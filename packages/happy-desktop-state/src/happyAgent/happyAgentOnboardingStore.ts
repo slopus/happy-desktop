@@ -161,6 +161,8 @@ export type HappyAgentOnboardingPluginDialog =
           readonly kind: "job";
           readonly job: Exclude<HappyAgentPluginJob, "code"> | "rest";
           readonly form?: HappyAgentOnboardingPluginForm;
+          /** Why a tool signed in in the browser, or turned on, could not be. */
+          readonly error?: string;
       };
 
 export interface HappyAgentOnboardingSnapshot {
@@ -241,6 +243,12 @@ export interface HappyAgentOnboardingStore {
     pluginDialogBack(): void;
     /** Opens a plugin's sign-in form in the dialog, on its first fields method. */
     pluginFormOpen(pluginId: string): void;
+    /**
+     * Opens a tool picked from a job's list the way it signs in: its form when
+     * it has fields, the browser when it signs in only there, and a tool that
+     * needs no sign-in is turned on for the team at once.
+     */
+    pluginToolOpen(pluginId: string, target: HappyAgentPluginConnectTarget): void;
     /** Switches the open form to another of its plugin's fields methods. */
     pluginFormMethodSelect(methodId: string): void;
     pluginFormValueUpdate(key: string, value: string): void;
@@ -1146,6 +1154,72 @@ export function happyAgentOnboardingStoreCreate(
         if (retry) clearTimeout(retry);
         retry = undefined;
     };
+    const pluginSignInOpen = (pluginId: string, target: HappyAgentPluginConnectTarget): void => {
+        const gate = snapshot.flow?.current;
+        if (gate?.kind !== "plugins" || snapshot.pluginConnecting !== undefined || disposed) return;
+        const dialog = snapshot.pluginDialog;
+        if (dialog) {
+            const { error: _cleared, ...kept } = dialog;
+            snapshot = { ...snapshot, pluginDialog: kept };
+        }
+        publish({ ...snapshot, pluginConnecting: pluginId });
+        void (async () => {
+            const plugins = pluginsOf();
+            const method = pluginBrowserSignIn(pluginId);
+            if (!method) {
+                const name = plugins.get().plugins.find((entry) => entry.id === pluginId)?.name;
+                throw new UserError(
+                    `${name ?? "This plugin"} has no sign-in in the browser on this server.`,
+                );
+            }
+            const installationId = await pluginInstallation(plugins, pluginId);
+            await plugins.installationConnect(installationId, method, target);
+        })()
+            .then(
+                () => {
+                    const current = snapshot.pluginDialog;
+                    if (current?.kind === "github")
+                        snapshot = { ...snapshot, pluginDialog: { ...current, waiting: true } };
+                },
+                (error: unknown) => {
+                    const message = happyAgentUserError(error).message;
+                    const current = snapshot.pluginDialog;
+                    if (current)
+                        snapshot = {
+                            ...snapshot,
+                            pluginDialog: { ...current, error: message },
+                        };
+                    else gateError = { gate: gate.id, message };
+                },
+            )
+            .finally(() => {
+                if (disposed) return;
+                const { pluginConnecting: _done, ...rest } = snapshot;
+                publish(rest);
+            });
+    };
+    /** Turns on, for the team, a plugin that needs no sign-in. */
+    const pluginActivate = (pluginId: string): void => {
+        if (snapshot.pluginConnecting !== undefined || disposed) return;
+        publish({ ...snapshot, pluginConnecting: pluginId });
+        void (async () => {
+            await pluginInstallation(pluginsOf(), pluginId);
+        })()
+            .catch((error: unknown) => {
+                const current = snapshot.pluginDialog;
+                if (current?.kind === "job")
+                    snapshot = {
+                        ...snapshot,
+                        pluginDialog: { ...current, error: happyAgentUserError(error).message },
+                    };
+            })
+            .finally(() => {
+                if (disposed) return;
+                const { pluginConnecting: _done, ...rest } = snapshot;
+                publish(rest);
+                refresh();
+            });
+    };
     return {
         mobile,
         computer,
@@ -1224,7 +1298,19 @@ export function happyAgentOnboardingStoreCreate(
             const dialog = snapshot.pluginDialog;
             const form = pluginFormFor(pluginId);
             if (!dialog || !form) return;
-            publish({ ...snapshot, pluginDialog: { ...dialog, form } });
+            const { error: _cleared, ...kept } = dialog;
+            publish({ ...snapshot, pluginDialog: { ...kept, form } });
+        },
+        pluginToolOpen(pluginId, target) {
+            const dialog = snapshot.pluginDialog;
+            if (dialog?.kind !== "job" || dialog.form || snapshot.pluginConnecting !== undefined)
+                return;
+            const form = pluginFormFor(pluginId);
+            if (form) {
+                const { error: _cleared, ...kept } = dialog;
+                publish({ ...snapshot, pluginDialog: { ...kept, form } });
+            } else if (pluginBrowserSignIn(pluginId)) pluginSignInOpen(pluginId, target);
+            else pluginActivate(pluginId);
         },
         pluginFormMethodSelect(methodId) {
             const dialog = snapshot.pluginDialog;
@@ -1302,51 +1388,7 @@ export function happyAgentOnboardingStoreCreate(
                     refresh();
                 });
         },
-        pluginSignInOpen(pluginId, target) {
-            const gate = snapshot.flow?.current;
-            if (gate?.kind !== "plugins" || snapshot.pluginConnecting !== undefined || disposed)
-                return;
-            const dialog = snapshot.pluginDialog;
-            if (dialog?.kind === "github") {
-                const { error: _cleared, ...github } = dialog;
-                snapshot = { ...snapshot, pluginDialog: github };
-            }
-            publish({ ...snapshot, pluginConnecting: pluginId });
-            void (async () => {
-                const plugins = pluginsOf();
-                const method = pluginBrowserSignIn(pluginId);
-                if (!method) {
-                    const name = plugins.get().plugins.find((entry) => entry.id === pluginId)?.name;
-                    throw new UserError(
-                        `${name ?? "This plugin"} has no sign-in in the browser on this server.`,
-                    );
-                }
-                const installationId = await pluginInstallation(plugins, pluginId);
-                await plugins.installationConnect(installationId, method, target);
-            })()
-                .then(
-                    () => {
-                        const current = snapshot.pluginDialog;
-                        if (current?.kind === "github")
-                            snapshot = { ...snapshot, pluginDialog: { ...current, waiting: true } };
-                    },
-                    (error: unknown) => {
-                        const message = happyAgentUserError(error).message;
-                        const current = snapshot.pluginDialog;
-                        if (current?.kind === "github")
-                            snapshot = {
-                                ...snapshot,
-                                pluginDialog: { ...current, error: message },
-                            };
-                        else gateError = { gate: gate.id, message };
-                    },
-                )
-                .finally(() => {
-                    if (disposed) return;
-                    const { pluginConnecting: _done, ...rest } = snapshot;
-                    publish(rest);
-                });
-        },
+        pluginSignInOpen,
         onboardingRead() {
             refresh();
         },
