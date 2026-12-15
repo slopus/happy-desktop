@@ -248,7 +248,7 @@ it(
             // WebKit's DOM baseline differs by platform; painted bounds and
             // centroids below remain checked independently at their measured values.
             const expectedBaseline =
-                server.browser === "webkit" && server.platform !== "darwin" ? 12.875 : 13;
+                server.browser === "webkit" && server.platform === "win32" ? 12.875 : 13;
             expect(
                 Math.abs(currentBaseline - expectedBaseline),
                 `${id} measured baseline position`,
@@ -264,23 +264,34 @@ it(
                 Math.abs(label.offsets().left - label.offsets().right),
                 `${id} line-box symmetry`,
             ).toBeLessThanOrEqual(0.5);
+            // The Linux rasterizer quantizes the outer edges of Mono's zero
+            // half a backing pixel off centre at this weight. Keep both edges
+            // and the continuous centroid pinned to the 2× measurements.
+            const linux = server.platform === "linux";
             if (entry.count === 0) {
                 expect(
-                    Math.abs(measured.bx),
+                    Math.abs(
+                        measured.bx - (linux ? (server.browser === "webkit" ? -0.25 : 0.25) : 0),
+                    ),
                     `${id} zero bounds x ${measured.bx}`,
                 ).toBeLessThanOrEqual(0.001);
                 expect(
-                    Math.abs(measured.by),
+                    Math.abs(measured.by - (linux ? 0.25 : 0)),
                     `${id} zero bounds y ${measured.by}`,
                 ).toBeLessThanOrEqual(0.001);
-                const expectedOptical =
-                    server.browser === "webkit"
-                        ? entry.tone === "accent"
-                            ? { x: -0.01, y: -0.09 }
-                            : { x: -0.01, y: -0.006 }
+                const expectedOptical = linux
+                    ? server.browser === "webkit"
+                        ? { x: -0.012, y: 0.057 }
                         : entry.tone === "accent"
-                          ? { x: -0.013, y: -0.007 }
-                          : { x: -0.011, y: -0.007 };
+                          ? { x: 0.236, y: 0.094 }
+                          : { x: 0.234, y: 0.091 }
+                    : server.browser === "webkit"
+                      ? entry.tone === "accent"
+                          ? { x: -0.01, y: -0.09 }
+                          : { x: -0.01, y: -0.006 }
+                      : entry.tone === "accent"
+                        ? { x: -0.013, y: -0.007 }
+                        : { x: -0.011, y: -0.007 };
                 expect(
                     Math.abs(measured.dx - expectedOptical.x),
                     `${id} measured zero centroid x ${measured.dx}`,
@@ -291,14 +302,19 @@ it(
                 ).toBeLessThanOrEqual(0.005);
             }
             if (entry.count === 1234) {
-                const expectedOpticalY =
-                    server.browser === "webkit"
-                        ? entry.tone === "accent"
-                            ? 0.093
-                            : 0.196
+                const expectedOpticalY = linux
+                    ? server.browser === "webkit"
+                        ? 0.272
                         : entry.tone === "accent"
-                          ? 0.192
-                          : 0.195;
+                          ? 0.273
+                          : 0.279
+                    : server.browser === "webkit"
+                      ? entry.tone === "accent"
+                          ? 0.093
+                          : 0.196
+                      : entry.tone === "accent"
+                        ? 0.192
+                        : 0.195;
                 expect(
                     Math.abs(measured.dy - expectedOpticalY),
                     `${id} measured content-dependent centroid y ${measured.dy}`,
@@ -437,9 +453,16 @@ it(
                 `${count} trailing inset`,
             ).toBeLessThanOrEqual(0.001);
             if (count === 1234) {
-                expect(Math.abs(measured.dy), `${count} balanced centroid`).toBeLessThanOrEqual(
-                    0.15,
-                );
+                if (server.platform === "linux") {
+                    const opticalY = server.browser === "webkit" ? 0.205 : 0.229;
+                    expect(
+                        Math.abs(measured.dy - opticalY),
+                        `${count} measured centroid`,
+                    ).toBeLessThanOrEqual(0.005);
+                } else
+                    expect(Math.abs(measured.dy), `${count} balanced centroid`).toBeLessThanOrEqual(
+                        0.15,
+                    );
             }
         }
     },

@@ -278,7 +278,10 @@ it("holds pending ApprovalCard geometry, typography, and interactions", async ()
     expect(toggle.element.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.bounds().height).toBe(28);
     /* Pinned to the footer's right edge. */
-    expect(card.bounds().x + 680 - (toggle.bounds().x + toggle.bounds().width)).toBe(17);
+    // Subtract the browser's actual edges before any test-helper rounding.
+    expect(
+        card.element.getBoundingClientRect().right - toggle.element.getBoundingClientRect().right,
+    ).toBe(17);
 
     const toggleLabel = view.$(
         '[data-testid="ac-pending"] [data-happy-desktop-ui="approval-card-toggle-label"]',

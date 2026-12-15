@@ -333,3 +333,12 @@
         --happy-run-card-title-y: 0px;
     }
 }
+
+/* FreeType places the bundled Mono face one backing pixel higher in WebKit. */
+@supports (background: -webkit-named-image(i)) {
+    [data-linux-fonts] .happy-agent-run-card__added,
+    [data-linux-fonts] .happy-agent-run-card__removed,
+    [data-linux-fonts] .happy-agent-run-card__detail {
+        transform: translateY(0.5px);
+    }
+}

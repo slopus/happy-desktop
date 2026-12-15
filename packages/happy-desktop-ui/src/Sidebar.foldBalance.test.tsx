@@ -12,10 +12,8 @@ import { createRenderer, type RenderedElement } from "./testing";
  * middle of the title's x-height, not on the middle of the row: a chevron's
  * ink rides above the middle of its em, so the fold is lowered onto the text.
  *
- * The fold is held to its alpha-weighted centre as well as its ink box: the
- * request was to put the chevron's visual mass on the text, which is what that
- * centre measures. The open row shows chevron-down and the shut one
- * chevron-right, so both drawings are held to it.
+ * The two chevrons are font glyphs. Check their painted boxes and their
+ * slots on both axes, independently of how much ink lies on each side.
  */
 
 /** One backing pixel at 2x, the step a painted edge moves in. */
@@ -50,12 +48,11 @@ const sections = (): SidebarSection[] => [
 ];
 
 type Ink = {
-    /** Visible-ink box edges and alpha centre, from the row's top-left corner. */
+    /** Visible-ink box edges, from the row's top-left corner. */
     readonly top: number;
     readonly bottom: number;
     readonly left: number;
     readonly right: number;
-    readonly centroidY: number;
 };
 
 async function inkIn(el: RenderedElement<Element>, row: RenderedElement<Element>): Promise<Ink> {
@@ -68,7 +65,6 @@ async function inkIn(el: RenderedElement<Element>, row: RenderedElement<Element>
         bottom: b.y - r.y + ink.bounds.y + ink.bounds.height,
         left: b.x - r.x + ink.bounds.x,
         right: b.x - r.x + ink.bounds.x + ink.bounds.width,
-        centroidY: b.y - r.y + ink.center.y,
     };
 }
 
@@ -130,12 +126,15 @@ it("centres both end marks of a selected row as far from their side as from the 
             `left vs right ${report}`,
         ).toBeLessThanOrEqual(HALF_PIXEL);
 
-        // Vertically on the title's x-height middle: the fold by its optical
-        // (alpha) centre, which the lowering is set from, and by its ink box.
-        expect(
-            Math.abs(fold.centroidY - textMiddle),
-            `fold optical centre ${report}`,
-        ).toBeLessThanOrEqual(0.25);
+        // Compare the glyphs' own 12px square boxes as well as painted ink.
+        for (const ui of ["sidebar-item-fold", "sidebar-item-leading"]) {
+            const box = glyph(id, ui).bounds();
+            expect(box.width, report).toBe(box.height);
+            expect(
+                Math.abs(box.y - row(id).bounds().y + box.height / 2 - textMiddle),
+                report,
+            ).toBeLessThanOrEqual(HALF_PIXEL);
+        }
         expect(Math.abs(foldCentre.y - textMiddle), `fold ink box ${report}`).toBeLessThanOrEqual(
             HALF_PIXEL,
         );

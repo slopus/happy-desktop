@@ -126,6 +126,7 @@ export function KeyCap(props: KeyCapProps) {
                     <span
                         className="happy-key-cap__key"
                         data-kind={shortcutSymbols.has(key) ? "symbol" : "text"}
+                        data-modifier={shortcutSymbols.has(key) ? key : undefined}
                         key={`${key}-${index}`}
                         data-happy-desktop-ui="key-cap-key"
                     >

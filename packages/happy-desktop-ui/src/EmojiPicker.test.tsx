@@ -34,7 +34,7 @@ const engine = server.browser as Engine;
  * WebKit; custom images are already centered and take no shift.
  */
 const emojiCorrection: Record<Engine, { x: string; y: string }> = {
-    chromium: { x: "1.5px", y: "0px" },
+    chromium: { x: server.platform === "linux" ? "-0.5px" : "1.5px", y: "0px" },
     webkit: { x: "0px", y: "-0.5px" },
 };
 

@@ -190,3 +190,10 @@
     font-weight: 500;
     line-height: 20px;
 }
+
+/* Noto Color Emoji's 2× painted bounds in Blink. */
+@supports not (background: -webkit-named-image(i)) {
+    [data-linux-fonts] .happy-emoji-picker {
+        --happy-emoji-x: -0.5px;
+    }
+}

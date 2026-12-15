@@ -263,3 +263,10 @@
         --happy-button-trailing-icon-y: -1px;
     }
 }
+
+/* The same 2× Figtree labels in WebKit on FreeType sit one backing pixel low. */
+@supports (background: -webkit-named-image(i)) {
+    [data-linux-fonts] .happy-button:is([data-size="medium"], [data-size="large"]) {
+        --happy-button-label-y: -0.5px;
+    }
+}

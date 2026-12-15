@@ -1,3 +1,11 @@
+/** Linux uses FreeType and Noto Color Emoji in place of Apple's faces. */
+export function themeFontPlatformSet(): void {
+    document.documentElement.toggleAttribute(
+        "data-linux-fonts",
+        navigator.platform.startsWith("Linux"),
+    );
+}
+
 /**
  * The faces theme.css and vector-icon.css declare. Each is `font-display:
  * block`, so a word or a glyph painted before its face has arrived is a blank
@@ -19,6 +27,7 @@ const THEME_FONTS = [
  * blank.
  */
 export function themeFontsLoad(timeoutMs: number): Promise<void> {
+    themeFontPlatformSet();
     if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
     const loaded = Promise.all(
         THEME_FONTS.map((font) => document.fonts.load(font).catch(() => [])),

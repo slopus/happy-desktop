@@ -380,3 +380,10 @@
         --happy-desktop-approval-toggle-optical-y: -0.5px;
     }
 }
+
+/* FreeType places the bundled Mono face one backing pixel higher in WebKit. */
+@supports (background: -webkit-named-image(i)) {
+    [data-linux-fonts] .happy-desktop-approval-card {
+        --happy-desktop-approval-banner-optical-y: 0px;
+    }
+}

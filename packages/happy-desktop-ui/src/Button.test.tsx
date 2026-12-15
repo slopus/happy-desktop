@@ -20,7 +20,10 @@ const engine = () => server.browser as Engine;
  */
 const labelOffsets: Record<Engine, Record<ButtonSize, string>> = {
     chromium: { small: "-0.5px", medium: "0px", large: "0px" },
-    webkit: { small: "-0.5px", medium: "0px", large: "0px" },
+    webkit:
+        server.platform === "linux"
+            ? { small: "-0.5px", medium: "-0.5px", large: "-0.5px" }
+            : { small: "-0.5px", medium: "0px", large: "0px" },
 };
 
 /*

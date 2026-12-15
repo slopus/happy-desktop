@@ -355,3 +355,35 @@
         --happy-chip-emoji-y: -0.9px;
     }
 }
+
+/* Linux's Noto Color Emoji has no Apple side bearing. The DejaVu keyboard
+   symbols differ in both advance and cap height, while their common line
+   and the adjacent Mono capitals stay on one unmodified baseline. */
+[data-linux-fonts] .happy-reaction-chip {
+    --happy-chip-emoji-x: 0px;
+    --happy-chip-emoji-y: 0px;
+}
+@supports (background: -webkit-named-image(i)) {
+    [data-linux-fonts] .happy-reaction-chip {
+        --happy-chip-emoji-y: -0.5px;
+    }
+}
+[data-linux-fonts] .happy-key-cap__symbol {
+    font-family: "DejaVu Sans", system-ui, sans-serif;
+}
+[data-linux-fonts] [data-modifier="⌥"] .happy-key-cap__symbol {
+    transform: translateX(-0.5px) scaleY(1.2);
+    transform-origin: center 8px;
+}
+[data-linux-fonts] [data-modifier="⇧"] .happy-key-cap__symbol {
+    transform: translateX(1px);
+}
+[data-linux-fonts] [data-modifier="⌃"] .happy-key-cap__symbol {
+    width: 7px;
+    margin-left: 3px;
+}
+@supports (background: -webkit-named-image(i)) {
+    [data-linux-fonts] [data-modifier="⌥"] .happy-key-cap__symbol {
+        transform-origin: center 8.5px;
+    }
+}
