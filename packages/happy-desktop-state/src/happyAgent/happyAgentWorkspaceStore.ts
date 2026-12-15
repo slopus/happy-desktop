@@ -1552,6 +1552,12 @@ export type HappyAgentWorkspaceOutput =
     | {
           readonly type: "conversationOpenRequested";
           readonly location: HappyAgentSessionLocation;
+          /**
+           * The text just added to that conversation's draft from outside it,
+           * when that is why it opens: the owner puts the caret at the end of
+           * the draft once it shows, so the reader can go on writing.
+           */
+          readonly draftAppended?: string;
       }
     /** A group to address before it holds a conversation, such as a new worktree. */
     | { readonly type: "groupOpenRequested"; readonly groupId: HappyAgentGroupId }
@@ -9244,7 +9250,11 @@ export function happyAgentWorkspaceStoreCreate(
                     // A late write must not take the reader away from a
                     // conversation they deliberately opened while it ran.
                     if (openId === sourceSessionId && acquisitionGeneration === generation)
-                        output({ type: "conversationOpenRequested", location });
+                        output({
+                            type: "conversationOpenRequested",
+                            location,
+                            draftAppended: text,
+                        });
                 },
                 (error: unknown) => {
                     if (disposed) return;
@@ -9263,15 +9273,14 @@ export function happyAgentWorkspaceStoreCreate(
                 sessionId: chief.conversation.id as HappyAgentSessionId,
                 groupId: chief.workspaceId,
             };
+            const text = happyAgentChiefOfStaffRequestText(request);
             try {
-                await draftAppendRun(
-                    location.sessionId,
-                    happyAgentChiefOfStaffRequestText(request),
-                );
+                await draftAppendRun(location.sessionId, text);
             } catch (error) {
                 throw happyAgentUserError(error);
             }
-            if (!disposed) output({ type: "conversationOpenRequested", location });
+            if (!disposed)
+                output({ type: "conversationOpenRequested", location, draftAppended: text });
         },
         async voiceSessionAcquire(sessionId) {
             const acquired = await client.chat(sessionId);

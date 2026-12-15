@@ -67,7 +67,7 @@ import {
     happyAgentProfileWireSaved,
     type HappyAgentPhonePairingHost,
 } from "happy-desktop-state";
-import { imageCropOpen } from "happy-desktop-ui";
+import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
 import { desktopScrollMemoryPersistence } from "./desktopScrollMemory";
 import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
@@ -855,9 +855,19 @@ export function happyAgentConnectionOpen(input: {
                 ),
                 output: (event) => {
                     switch (event.type) {
-                        case "conversationOpenRequested":
-                            void input.deps.conversationOpen(event.location);
+                        case "conversationOpenRequested": {
+                            const opened = input.deps.conversationOpen(event.location);
+                            const appended = event.draftAppended;
+                            // Text added from outside the conversation is
+                            // written on from where it ends.
+                            void Promise.resolve(opened).then(
+                                () => {
+                                    if (appended !== undefined) composerTypingFocusAtEnd(appended);
+                                },
+                                () => undefined,
+                            );
                             return;
+                        }
                         case "groupOpenRequested":
                             input.deps.groupOpen(event.groupId);
                             return;
