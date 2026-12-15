@@ -251,13 +251,25 @@ function hostSleeps(from: number, to: number): string[] {
     }
 }
 
-/** A request to a process probe (`perf/leakProbe.ts`) over its Unix socket. */
-function probe<T>(role: string, path: string, method = "GET"): Promise<T | undefined> {
+/** A request to a process probe (`perf/leakProbe.ts`) over its private loopback port. */
+async function probe<T>(role: string, path: string, method = "GET"): Promise<T | undefined> {
     const directory = process.env.PERF_PROBE_DIR;
-    if (directory === undefined) return Promise.resolve(undefined);
+    if (directory === undefined) return undefined;
+    const text = await readFile(join(directory, `${role}.json`), "utf8").catch(() => undefined);
+    if (!text) return undefined;
+    const { port, secret } = JSON.parse(text);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535 || typeof secret !== "string")
+        return undefined;
     return new Promise((resolve) => {
         const req = request(
-            { method, path, socketPath: join(directory, `${role}.sock`), timeout: 300_000 },
+            {
+                method,
+                path,
+                host: "127.0.0.1",
+                port,
+                headers: { authorization: `Bearer ${secret}` },
+                timeout: 300_000,
+            },
             (res) => {
                 let data = "";
                 res.setEncoding("utf8");

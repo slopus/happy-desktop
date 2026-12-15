@@ -1,6 +1,5 @@
 import { createServer, request as httpRequest } from "node:http";
-import { join } from "node:path";
-import { readFile, unlink } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 
 /** The one message Steve sends: typed on the real phone, word for word. */
 export const stevePhoneMessage = "ship it";
@@ -15,13 +14,15 @@ export const steve = {
 /**
  * Recording-only identity fixture, not a team authentication implementation.
  * The private daemon accepts the real message typed on the paired phone. This
- * transparent Unix proxy supplies the fictional actor's explicit userId at the
+ * loopback proxy supplies the fictional actor's explicit userId at the
  * protocol boundary (both live events and authoritative reads), and answers
  * his user lookup. No production code, credentials, account, or real person's
  * identity is changed.
  */
 export async function coreProtocolOpen(gym) {
-    const socketPath = join(gym.paths.root, "core.sock");
+    const agent = new URL(gym.paths.agentEndpoint);
+    if (agent.hostname !== "127.0.0.1" || agent.protocol !== "http:" || !agent.port)
+        throw new Error("A loopback Agent is required");
     const authorization = `Bearer ${(await readFile(gym.paths.tokenPath, "utf8")).trim()}`;
     const fromSteve = (message) =>
         message.role === "user" &&
@@ -74,7 +75,8 @@ export async function coreProtocolOpen(gym) {
         const { "accept-encoding": _encoding, ...headers } = request.headers;
         const upstream = httpRequest(
             {
-                socketPath: gym.paths.socketPath,
+                host: agent.hostname,
+                port: Number(agent.port),
                 path: request.url,
                 method: request.method,
                 headers,
@@ -127,15 +129,15 @@ export async function coreProtocolOpen(gym) {
         });
         request.pipe(upstream);
     });
-    await unlink(socketPath).catch((error) => {
-        if (error.code !== "ENOENT") throw error;
-    });
     await new Promise((resolve, reject) => {
         server.once("error", reject);
-        server.listen(socketPath, resolve);
+        server.listen(0, "127.0.0.1", resolve);
     });
     return {
-        viteEnvironment: { ...gym.viteEnvironment, HAPPY_AGENT_SERVER_SOCKET_PATH: socketPath },
+        viteEnvironment: {
+            ...gym.viteEnvironment,
+            HAPPY_DEMO_AGENT_ENDPOINT: `http://127.0.0.1:${server.address().port}`,
+        },
         close: () =>
             new Promise((resolve) => {
                 server.close(resolve);

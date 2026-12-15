@@ -445,10 +445,18 @@ let gym;
 let protocol;
 let activeWorld;
 let activeProtocolOpen;
+let activeDrain;
 let stage;
 
 async function demoGymOpen(demo) {
-    if (gym && activeWorld === demo?.world && activeProtocolOpen === demo?.protocolOpen) return;
+    const drain = demo?.id === "resume";
+    if (
+        gym &&
+        activeWorld === demo?.world &&
+        activeProtocolOpen === demo?.protocolOpen &&
+        drain === activeDrain
+    )
+        return;
     if (gym) {
         await stage?.close();
         stage = undefined;
@@ -460,10 +468,12 @@ async function demoGymOpen(demo) {
         // Changing screenplays is an explicit disposable-world boundary.
         await gymReset();
     }
+    activeDrain = drain;
     activeWorld = demo?.world;
     activeProtocolOpen = demo?.protocolOpen;
     process.stdout.write(`  opening the demo gym (${options.inference} inference)…\n`);
     gym = await gymOpen({
+        drain,
         inference: options.inference,
         nativeAuth: options.nativeAuth,
         nativeAccount: options.nativeAccount,

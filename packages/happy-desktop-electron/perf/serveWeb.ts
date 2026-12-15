@@ -1,18 +1,24 @@
 /**
  * Serves the built renderer (`dist/renderer`) with the browser development bridge in front of it,
  * so an ordinary browser runs the production renderer against one exact daemon
- * (HAPPY_AGENT_SERVER_SOCKET_PATH / HAPPY_AGENT_SERVER_TOKEN_PATH). Used by the session-speed gym.
+ * from the session-speed gym’s private daemon manifest.
  */
 import { createReadStream } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { once } from "node:events";
+import { readFile, stat, writeFile, rename } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, join, normalize } from "node:path";
 
+import { agentTestClientBuild } from "../../happy-desktop-gym/sources/electron/agentTestBuild.js";
+import { perfDaemonRead } from "../../happy-desktop-gym/perf/perfDaemon.js";
 import { browserLocalHappyAgentPlugin } from "../sources/main/browserDevServer";
 
 type Middleware = (request: IncomingMessage, response: ServerResponse, next: () => void) => void;
 
-const port = Number(process.env.PORT ?? "5199");
+const scratch = process.env.PERF_SCRATCH;
+if (!scratch) throw new Error("PERF_SCRATCH is required");
+const { HappyAgentDaemonClient }: typeof import("../sources/main/happyAgentDaemonClient") =
+    await agentTestClientBuild(join(import.meta.dirname, ".."));
 const host = "127.0.0.1";
 const root = process.env.PERF_RENDERER_DIR ?? join(import.meta.dirname, "..", "dist", "renderer");
 const desktopConfigPath = process.env.PERF_DESKTOP_CONFIG;
@@ -29,9 +35,22 @@ const server = createServer((request, response) => {
     };
     next();
 });
-const plugin = browserLocalHappyAgentPlugin(
-    desktopConfigPath === undefined ? {} : { desktopConfigPath },
-);
+server.listen(0, host);
+await once(server, "listening");
+const address = server.address();
+if (!address || typeof address === "string") throw new Error("Expected a TCP web address");
+const { port } = address;
+const plugin = browserLocalHappyAgentPlugin({
+    ...(desktopConfigPath === undefined ? {} : { desktopConfigPath }),
+    async connect() {
+        const { endpoint, token } = await perfDaemonRead(scratch);
+        process.env.HAPPY_DESKTOP_GYM_AGENT_ENDPOINT = endpoint;
+        const client = new HappyAgentDaemonClient({ socketPath: endpoint, token });
+        const health = await client.health();
+        if (!health.ready) throw new Error("The performance daemon is not ready");
+        return { client, version: health.version.daemon, close() {} };
+    },
+});
 (plugin.configureServer as (server: unknown) => void)({
     config: { server: { host, port } },
     httpServer: server,
@@ -75,4 +94,13 @@ async function serveStatic(request: IncomingMessage, response: ServerResponse): 
     createReadStream(path).pipe(response);
 }
 
-server.listen(port, host, () => console.log(`perf web at http://${host}:${String(port)}`));
+const url = `http://${host}:${String(port)}/`;
+const ready = join(scratch, "web.url");
+await writeFile(`${ready}.new`, url, { mode: 0o600 });
+await rename(`${ready}.new`, ready);
+console.log(`perf web at ${url}`);
+for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.once(signal, () => {
+        server.close();
+        server.closeAllConnections();
+    });

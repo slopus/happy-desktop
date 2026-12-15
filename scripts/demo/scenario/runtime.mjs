@@ -1,15 +1,5 @@
-import { execFile as execFileCallback, spawn } from "node:child_process";
-import {
-    chmod,
-    copyFile,
-    mkdir,
-    open,
-    readFile,
-    rm,
-    symlink,
-    unlink,
-    writeFile,
-} from "node:fs/promises";
+import { execFile as execFileCallback } from "node:child_process";
+import { chmod, copyFile, mkdir, readFile, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { randomUUID } from "node:crypto";
@@ -20,13 +10,13 @@ import {
 import { gatewayCreate } from "./inference.mjs";
 import * as defaultWorld from "./world.mjs";
 import { nativeCredentialPrepare } from "./native-credential.mjs";
-import { teamConfigToml, teamProxyOpen, teamTokenSign } from "./team.mjs";
+import { machineConfig, recordingDaemonStart } from "./daemon.mjs";
 
 const execFile = promisify(execFileCallback);
 const workspace = resolve(import.meta.dirname, "../../..");
 
 /*
- * The artifact scenario runtime. Reusable daemon resolution and socket-client
+ * The artifact scenario runtime. Reusable daemon resolution and TCP client
  * transport come from happy-desktop-gym; this layer only owns the presentable
  * world, inference screenplay, and restart choreography videos need.
  *
@@ -37,25 +27,10 @@ const workspace = resolve(import.meta.dirname, "../../..");
  * data in it is scripted, and every inference round-trip is captured to
  * io.ndjson so a take can be replayed exactly.
  *
- * The root lives inside the workspace (`.d`) rather than the
- * system temp directory so the daemon's Unix socket stays inside the sandbox
- * boundary and the world survives between recording sessions.
+ * The recording's durable workspace survives between takes.
  */
-
-// Short on purpose: the daemon derives Unix sockets under its home, and a
-// socket path longer than 103 bytes cannot be bound on macOS.
-// Keep this deliberately terse. The daemon first binds a random private socket
-// beside `server.sock`, adding 15 bytes to the directory; the repository's full
-// absolute path is already long enough that `.context/dg/hh` can exceed that
-// private socket's 103-byte Unix limit even when `server.sock` itself fits.
-// A checkout whose own path is too long for those sockets names a shorter
-// root with HAPPY_DEMO_ROOT (an absolute path, such as /tmp/hd).
 const root = process.env.HAPPY_DEMO_ROOT ?? join(workspace, ".d");
 const marker = join(root, "demo-gym.json");
-/** The gym daemon's mobile connector port, beside the default 24781. */
-const mobileConnectorPort = 24963;
-/** A team world's TCP listener; its members reach it through their own sockets. */
-const teamPort = 24977;
 let nativeCredentialDispose;
 let nativeDaemonStop;
 
@@ -91,103 +66,8 @@ function paths() {
         projects: join(root, "projects"),
         workspaces: join(root, "ws"),
         bin: join(root, "bin"),
-        socketPath: join(root, "h", "agent", "server.sock"),
         tokenPath: join(root, "h", "agent", "token"),
         ioPath: join(root, "io.ndjson"),
-        teamSecretPath: join(root, "team-secret"),
-        teamConfigPath: join(root, "Happy", "Config", "happy.toml"),
-    };
-}
-
-/** A member's own socket into a team world, beside the owner's `server.sock`. */
-function teamSocketPath(p, key) {
-    return join(p.root, `${key}.sock`);
-}
-
-/** Stops a team daemon, which has no socket for `happy-agent stop` to reach. */
-async function teamDaemonStop(p) {
-    const pid = Number(
-        await readFile(join(p.happyHome, "agent", "daemon.pid"), "utf8").then(
-            (value) => value.trim(),
-            () => "",
-        ),
-    );
-    if (!pid) return;
-    try {
-        process.kill(pid, "SIGTERM");
-    } catch {
-        return;
-    }
-    for (let waited = 0; waited < 15000; waited += 100) {
-        try {
-            process.kill(pid, 0);
-        } catch {
-            return;
-        }
-        await delay(100);
-    }
-    process.kill(pid, "SIGKILL");
-}
-
-/**
- * Starts a team world's daemon: its machine configuration seeds the members,
- * it is signed into with tokens only this gym can mint, and every member gets
- * a socket that speaks to it as them. The owner's is the ordinary socket.
- */
-async function teamDaemonStart(p, command, env, team) {
-    await teamDaemonStop(p);
-    let secret = await readFile(p.teamSecretPath, "utf8").then(
-        (value) => value.trim(),
-        () => "",
-    );
-    if (!secret) {
-        secret = randomUUID() + randomUUID();
-        await writeFile(p.teamSecretPath, secret, { encoding: "utf8", mode: 0o600 });
-    }
-    await mkdir(dirname(p.teamConfigPath), { recursive: true });
-    await writeFile(
-        p.teamConfigPath,
-        teamConfigToml({ port: teamPort, members: team.members, node: team.node }),
-    );
-    const log = await open(join(p.root, "team-daemon.log"), "a");
-    const child = spawn(command, ["run"], {
-        cwd: p.root,
-        // The daemon's own socket and token paths, which it checks and clears;
-        // the members' sockets and placeholder token live outside them.
-        env: {
-            ...env,
-            HAPPY_AGENT_SERVER_SOCKET_PATH: join(p.happyHome, "agent", "server.sock"),
-            HAPPY_AGENT_SERVER_TOKEN_PATH: join(p.happyHome, "agent", "token"),
-            HAPPY_TEAM_JWT_SECRET: secret,
-        },
-        stdio: ["ignore", log.fd, log.fd],
-        detached: true,
-    });
-    await log.close();
-    child.unref();
-    const proxies = [];
-    for (const member of team.members) {
-        proxies.push(
-            await teamProxyOpen({
-                socketPath: member.owner ? p.socketPath : teamSocketPath(p, member.key),
-                port: teamPort,
-                token: teamTokenSign(secret, member.key),
-            }),
-        );
-    }
-    // Socket clients still present a token; the member's socket replaces it.
-    const token = randomUUID();
-    await writeFile(p.tokenPath, token, { encoding: "utf8", mode: 0o600 });
-    process.stdout.write(
-        `  team daemon  PID ${child.pid}, members ${team.members.map((member) => member.key).join(", ")}\n`,
-    );
-    return {
-        token,
-        memberToken: (key) => teamTokenSign(secret, key),
-        async stop() {
-            await teamDaemonStop(p);
-            await Promise.all(proxies.map((proxy) => proxy.close()));
-        },
     };
 }
 
@@ -207,8 +87,6 @@ function environment(p, gateway, mobileServerUrl) {
         XDG_DATA_HOME: join(p.home, ".local", "share"),
         XDG_STATE_HOME: join(p.home, ".local", "state"),
         HAPPY_AGENT_PROJECTS_DIRECTORY: p.projects,
-        HAPPY_AGENT_SERVER_SOCKET_PATH: p.socketPath,
-        HAPPY_AGENT_SERVER_TOKEN_PATH: p.tokenPath,
         HAPPY_AGENT_WORKSPACES_DIRECTORY: p.workspaces,
         ...(gateway
             ? { HAPPY_GYM_INFERENCE_URL: gateway.url, HAPPY_GYM_TOKEN: gateway.token }
@@ -226,6 +104,8 @@ function environment(p, gateway, mobileServerUrl) {
               }
             : {}),
         TMPDIR: p.tmp,
+        TMP: p.tmp,
+        TEMP: p.tmp,
     };
 }
 
@@ -297,6 +177,8 @@ function processBaseEnvironment(p) {
         HOME: p.home,
         PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
         TMPDIR: p.tmp,
+        TMP: p.tmp,
+        TEMP: p.tmp,
     };
 }
 
@@ -328,10 +210,6 @@ async function daemonStart(
         await symlink(nativeCodex, codexCommand);
     }
     const env = environment(p, gateway, mobileServerUrl);
-    // A previous take may have left a daemon owning the socket; stop that exact
-    // daemon before starting this lifetime so the token and gateway URL match.
-    await execFile(command, ["stop"], { cwd: p.root, env, timeout: 15_000 }).catch(() => undefined);
-    await unlink(p.socketPath).catch(() => undefined);
     await runtimeConfigurationWrite(
         p,
         models,
@@ -340,18 +218,7 @@ async function daemonStart(
         defaults,
         accounts,
     );
-    if (team) {
-        if (!gateway) throw new Error("A team world runs on screenplay inference.");
-        const started = await teamDaemonStart(p, command, env, team);
-        return {
-            command,
-            env,
-            token: started.token,
-            memberToken: started.memberToken,
-            teamStop: started.stop,
-        };
-    }
-    let launchCheck;
+    if (team && !gateway) throw new Error("A team world runs on screenplay inference.");
     let codexVersion;
     if (!gateway) {
         const { stdout } = await execFile(join(p.bin, "codex"), ["--version"], {
@@ -361,36 +228,18 @@ async function daemonStart(
         });
         codexVersion = stdout.trim();
         process.stdout.write(`  native CLI   ${codexVersion}\n`);
-        const child = spawn(command, ["run"], { cwd: p.root, env, stdio: "ignore" });
-        let launchError;
-        const ended = new Promise((settle) => {
-            child.once("exit", settle);
-            child.once("error", (error) => {
-                launchError = error;
-                settle();
-            });
-        });
-        launchCheck = () => {
-            if (launchError) throw launchError;
-            if (child.exitCode !== null || child.signalCode !== null)
-                throw new Error("The isolated foreground daemon exited before readiness.");
-        };
-        nativeDaemonStop = async () => {
-            try {
-                await execFile(command, ["stop"], { cwd: p.root, env, timeout: 15000 });
-            } finally {
-                if (await Promise.race([ended.then(() => false), delay(2000).then(() => true)])) {
-                    child.kill("SIGTERM");
-                    await Promise.race([ended, delay(2000)]);
-                }
-            }
-        };
-        process.stdout.write(`  native daemon  owned foreground PID ${child.pid}\n`);
-    } else {
-        await execFile(command, ["start"], { cwd: p.root, env, timeout: 30_000 });
     }
-    const token = await tokenWait(p.tokenPath, 30_000, launchCheck);
-    return { command, env, token, codexVersion };
+    const configuration = !gateway
+        ? await readFile(machineConfig(p.root), "utf8")
+        : [
+              "[settings]",
+              "happy_integration = false",
+              "menu_bar = false",
+              ...(team?.node ? ["[node]", `name = ${JSON.stringify(team.node)}`] : []),
+          ].join("\n");
+    const agent = await recordingDaemonStart(p, command, env, configuration, team);
+    if (!gateway) nativeDaemonStop = agent.stop;
+    return { ...agent, codexVersion };
 }
 
 /**
@@ -421,7 +270,7 @@ async function runtimeConfigurationWrite(
     await mkdir(join(p.happyHome, "agent"), { recursive: true });
     if (native) {
         if (!nativeEffort) throw new Error("Native filming requires an explicit reasoning effort.");
-        const publicConfig = join(p.root, "Happy", "Config");
+        const publicConfig = dirname(machineConfig(p.root));
         await mkdir(publicConfig, { recursive: true });
         await writeFile(
             join(publicConfig, "happy.toml"),
@@ -508,47 +357,13 @@ async function runtimeConfigurationWrite(
                       "",
                   ]
                 : []),
-            // The person's own daemon holds the default connector port; a
-            // paired demo phone dials this gym's own.
+            // The paired phone discovers this recording’s own connector.
             "[feature.mobile_connector]",
-            `port = ${mobileConnectorPort}`,
+            "port = 0",
             "",
         ].join("\n"),
         "utf8",
     );
-}
-
-async function tokenWait(tokenPath, timeoutMs, launchCheck) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        launchCheck?.();
-        const token = await readFile(tokenPath, "utf8").then(
-            (value) => value.trim(),
-            () => "",
-        );
-        if (token) return token;
-        await delay(100);
-    }
-    throw new Error(`Timed out waiting for the demo gym daemon token at ${tokenPath}.`);
-}
-
-async function healthWait(client, timeoutMs) {
-    const deadline = Date.now() + timeoutMs;
-    let lastError;
-    while (Date.now() < deadline) {
-        try {
-            const health = await client.getHealth();
-            if (health.ready) return;
-        } catch (error) {
-            lastError = error;
-        }
-        await delay(100);
-    }
-    throw new Error(`The demo gym daemon never became ready: ${String(lastError)}`);
-}
-
-async function clientCreate(p, token) {
-    return happyAgentClientCreate(p.socketPath, token);
 }
 
 export async function runIdWait(client, agentId, messageId, after) {
@@ -710,15 +525,13 @@ export async function gymOpen(options = {}) {
             throw new Error("The demo mobile server must be local to this recording machine.");
     }
     const definition = options.world ?? defaultWorld;
-    // A team daemon refuses to start beside a live listener on its own socket
-    // path, so the owner's socket into a team world lives beside the others.
-    // It also clears its own token file, which a team daemon never writes, so
-    // the placeholder token socket clients present lives beside them too.
-    if (definition.team) {
-        p.socketPath = teamSocketPath(p, "owner");
-        p.tokenPath = join(p.root, "owner.token");
-    }
-    const worldId = definition.id ?? "original";
+    // The standalone public listener forbids drain and shutdown. Only the
+    // upgrade recording needs those operations, as the team owner over TCP.
+    const team =
+        definition.team ??
+        (options.drain ? { members: [{ key: "owner", name: "Gym", owner: true }] } : undefined);
+    if (team) p.tokenPath = join(p.root, "owner.token");
+    const worldId = options.drain ? "resume" : (definition.id ?? "original");
     const prepared = await readFile(marker, "utf8").then(
         (value) => JSON.parse(value),
         () => undefined,
@@ -777,19 +590,20 @@ export async function gymOpen(options = {}) {
               screenplay: definition.reply,
               turnFind: definition.turnFind,
           });
-    const daemon = await daemonStart(
-        p,
-        gateway,
-        mobileServerUrl,
-        definition.models,
-        options.nativeCodex,
-        definition.effort,
-        definition.team,
-        definition.defaults,
-        definition.accounts,
-    );
-    let client = await clientCreate(p, daemon.token);
-    await healthWait(client, 30_000);
+    const start = () =>
+        daemonStart(
+            p,
+            gateway,
+            mobileServerUrl,
+            definition.models,
+            options.nativeCodex,
+            definition.effort,
+            team,
+            definition.defaults,
+            definition.accounts,
+        );
+    let daemon = await start();
+    let client = happyAgentClientCreate(daemon.endpoint, daemon.token);
     let nativeRuntimeEvidence;
     if (native) {
         process.stdout.write(
@@ -868,23 +682,22 @@ export async function gymOpen(options = {}) {
         /** In a team world, a client that acts as the member with this seed key. */
         async memberClient(key) {
             if (!definition.team) throw new Error("This world has no team.");
-            return happyAgentClientCreate(teamSocketPath(p, key), daemon.token);
+            return happyAgentClientCreate(daemon.endpoint, daemon.memberToken(key));
         },
         /**
          * In a team world, the member's own bearer token and the team listener
-         * it is good for, for a client that reaches the team daemon over HTTP
-         * rather than through the member's socket.
+         * it is good for.
          */
         memberSignIn(key) {
             if (!daemon.memberToken) throw new Error("This world has no team.");
-            return { accessToken: daemon.memberToken(key), url: `http://127.0.0.1:${teamPort}/` };
+            return { accessToken: daemon.memberToken(key), url: `${daemon.endpoint}/` };
         },
         /** The screenplay gateway, for another daemon this world starts beside the gym's. */
         gateway: gateway ? { url: gateway.url, token: gateway.token } : undefined,
         /** Environment for the Vite process, naming this exact daemon. */
         viteEnvironment: {
             HAPPY_HOME_DIR: p.happyHome,
-            HAPPY_AGENT_SERVER_SOCKET_PATH: p.socketPath,
+            HAPPY_DEMO_AGENT_ADDRESS: join(p.root, "agent-endpoint"),
             HAPPY_AGENT_SERVER_TOKEN_PATH: p.tokenPath,
         },
         /**
@@ -910,28 +723,17 @@ export async function gymOpen(options = {}) {
          * take can prove what the restart actually waited for.
          */
         async daemonRestart() {
-            if (daemon.teamStop) throw new Error("A team world cannot be restarted in place.");
-            const env = environment(p, gateway, mobileServerUrl);
+            if (definition.team) throw new Error("A team world cannot be restarted in place.");
             const previousPid = (
                 await readFile(join(p.happyHome, "agent", "daemon.pid"), "utf8")
             ).trim();
             const stopStartedAt = Date.now();
-            await execFile(daemon.command, ["stop"], { cwd: p.root, env, timeout: 120_000 });
+            await client.shutdown({ signal: AbortSignal.timeout(120_000) });
+            await daemon.stop();
             const stopMs = Date.now() - stopStartedAt;
-            await unlink(p.socketPath).catch(() => undefined);
-            await runtimeConfigurationWrite(
-                p,
-                definition.models,
-                native,
-                definition.effort,
-                definition.defaults,
-                definition.accounts,
-            );
             const startStartedAt = Date.now();
-            await execFile(daemon.command, ["start"], { cwd: p.root, env, timeout: 30_000 });
-            const token = await tokenWait(p.tokenPath, 30_000);
-            client = await clientCreate(p, token);
-            await healthWait(client, 30_000);
+            daemon = await start();
+            client = happyAgentClientCreate(daemon.endpoint, daemon.token);
             const currentPid = (
                 await readFile(join(p.happyHome, "agent", "daemon.pid"), "utf8")
             ).trim();
@@ -943,17 +745,7 @@ export async function gymOpen(options = {}) {
                 return;
             }
             gateway?.release();
-            if (daemon.teamStop) {
-                await daemon.teamStop();
-                await gateway?.close();
-                return;
-            }
-            const env = environment(p, gateway, mobileServerUrl);
-            await execFile(daemon.command, ["stop"], {
-                cwd: p.root,
-                env,
-                timeout: 15_000,
-            }).catch(() => undefined);
+            await daemon.stop();
             await gateway?.close();
         },
     };
@@ -961,14 +753,6 @@ export async function gymOpen(options = {}) {
 
 /** Deletes the world so the next `gymOpen` prepares a fresh one. */
 export async function gymReset() {
-    const p = paths();
-    const command = join(p.bin, "happy-agent");
-    await execFile(command, ["stop"], {
-        cwd: p.root,
-        env: { HAPPY_HOME_DIR: p.happyHome, HOME: p.home, PATH: "/usr/bin:/bin" },
-        timeout: 15_000,
-    }).catch(() => undefined);
-    await teamDaemonStop(p);
     await rm(root, { force: true, recursive: true });
 }
 

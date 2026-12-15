@@ -7,14 +7,14 @@
  * component renders (with the busiest components), long tasks and long animation frames, CDP
  * script/layout/style/task time, heap and DOM size, every daemon request by route, and daemon CPU.
  *
- * Env: PERF_URL, PERF_SOCKET, PERF_TOKEN, PERF_SCRATCH, PERF_PROFILE (pristine Chromium profile),
+ * Env: PERF_URL, PERF_SCRATCH (owns daemon.json), PERF_PROFILE (pristine Chromium profile),
  * PERF_DAEMON_PID, PERF_OUT (results JSON), PERF_LABEL, PERF_STREAM_MS, PERF_DAEMON_START (a command that
  * starts the daemon again over the same data, for the reload window) and PERF_DAEMON_PIDFILE.
  */
 import "../../../scripts/test-scratch.mjs";
+import { perfDaemonRequest as daemon } from "./perfDaemon.js";
 import { execFileSync, spawn } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { request } from "node:http";
 import { join } from "node:path";
 import { chromium, type CDPSession, type Locator, type Page } from "playwright";
 
@@ -31,9 +31,7 @@ const env = (name: string, fallback?: string): string => {
     if (value === undefined) throw new Error(`${name} is required.`);
     return value;
 };
-const url = env("PERF_URL", "http://127.0.0.1:5199/");
-const socketPath = env("PERF_SOCKET");
-const token = (await readFile(env("PERF_TOKEN"), "utf8")).trim();
+const url = env("PERF_URL");
 const scratch = env("PERF_SCRATCH");
 const label = env("PERF_LABEL", "run");
 const streamMs = Number(env("PERF_STREAM_MS", "20000"));
@@ -95,39 +93,6 @@ const SCROLL_DELTA = Number(process.env.PERF_SCROLL_DELTA ?? "300");
 const STALE_LAG_MS = 100;
 
 // ---------------------------------------------------------------- daemon access
-
-function daemon<T>(method: string, path: string, body?: unknown): Promise<T> {
-    return new Promise((resolve, reject) => {
-        const req = request(
-            {
-                headers: {
-                    authorization: `Bearer ${token}`,
-                    ...(body === undefined ? {} : { "content-type": "application/json" }),
-                },
-                method,
-                path,
-                socketPath,
-            },
-            (res) => {
-                let data = "";
-                res.setEncoding("utf8");
-                res.on("data", (chunk: string) => (data += chunk));
-                res.on("end", () => {
-                    if ((res.statusCode ?? 500) >= 300)
-                        reject(
-                            new Error(
-                                `${method} ${path} ${String(res.statusCode)} ${data.slice(0, 300)}`,
-                            ),
-                        );
-                    else resolve((data.length === 0 ? undefined : JSON.parse(data)) as T);
-                });
-            },
-        );
-        req.on("error", reject);
-        if (body !== undefined) req.write(JSON.stringify(body));
-        req.end();
-    });
-}
 
 function daemonCpuMs(): number | undefined {
     if (daemonPid === undefined) return undefined;

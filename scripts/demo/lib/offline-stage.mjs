@@ -77,18 +77,22 @@ export function offlineTransportInstall({ origin, endpoint }) {
 
 /**
  * Loads the full built product, not a second UI. Only the browser-development
- * transport is replaced: HTTP bytes cross the private daemon's Unix socket,
+ * transport is replaced: HTTP bytes cross the private daemon's loopback TCP connection,
  * and SSE bytes retain their actual order/timing. No HTTP listener is opened.
  */
 export async function offlineStageInstall({
     context,
     directory,
-    socketPath,
+    agentEndpoint,
     tokenPath,
     healthRead,
     desktopConfig,
 }) {
     const root = resolve(directory);
+    const address = new URL(agentEndpoint);
+    if (address.protocol !== "http:" || address.hostname !== "127.0.0.1" || !address.port)
+        throw new Error("The recording needs its own loopback Agent");
+    const agent = { host: address.hostname, port: Number(address.port) };
     const authorization = `Bearer ${(await readFile(tokenPath, "utf8")).trim()}`;
     const requests = new Map();
     let configuration = desktopConfig;
@@ -171,7 +175,7 @@ export async function offlineStageInstall({
             delete headers["content-length"];
             const request = httpRequest(
                 {
-                    socketPath,
+                    ...agent,
                     path: `${path}${url.search}`,
                     method: input.method,
                     headers: { ...headers, authorization },
@@ -232,7 +236,7 @@ export async function offlineStageInstall({
                 const resource = await new Promise((settle, reject) => {
                     const request = httpRequest(
                         {
-                            socketPath,
+                            ...agent,
                             path: `${url.pathname.slice(endpoint.length)}${url.search}`,
                             method: "GET",
                             headers: { authorization },

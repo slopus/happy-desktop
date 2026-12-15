@@ -1,8 +1,8 @@
 /**
  * Memory probe the leak gym preloads into the processes it does not drive through a browser: the
  * perf daemon and the perf web host (`node --expose-gc --import tsx --import <this file> …`).
- * Product code is untouched; the probe only answers the gym over a Unix socket at
- * `$PERF_PROBE_DIR/$PERF_PROBE_ROLE.sock`:
+ * Product code is untouched; the probe only answers the gym over loopback TCP, discovered via
+ * `$PERF_PROBE_DIR/$PERF_PROBE_ROLE.json`:
  *
  * - `GET /memory` collects garbage twice, then reports RSS and the V8 heap.
  * - `POST /sampling/start` and `GET /sampling` run V8's sampling heap profiler, whose result holds
@@ -15,7 +15,8 @@
  * assertions and which otherwise retains every full inference context forever: a leak of the harness
  * that the daemon verdict would otherwise measure instead of the product.
  */
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Session } from "node:inspector/promises";
 import { register } from "node:module";
@@ -93,9 +94,13 @@ if (isMainThread) {
     };
     if (directory !== undefined) {
         mkdirSync(directory, { recursive: true });
-        const socket = join(directory, `${role}.sock`);
-        rmSync(socket, { force: true });
+        const manifest = join(directory, `${role}.json`);
+        const secret = randomBytes(32).toString("base64url");
         const server = createServer((request, response) => {
+            if (request.headers.authorization !== `Bearer ${secret}`) {
+                response.writeHead(401).end();
+                return;
+            }
             void (async () => {
                 const url = new URL(request.url ?? "/", "http://probe");
                 let body: unknown;
@@ -136,7 +141,14 @@ if (isMainThread) {
                     .end(JSON.stringify(body));
             })().catch((error: unknown) => response.writeHead(500).end(String(error)));
         });
-        server.listen(socket);
-        server.unref();
+        server.listen(0, "127.0.0.1", () => {
+            const address = server.address();
+            if (!address || typeof address === "string") throw new Error("Missing probe port");
+            const pending = `${manifest}.${process.pid}`;
+            writeFileSync(pending, JSON.stringify({ port: address.port, secret }), { mode: 0o600 });
+            renameSync(pending, manifest);
+            process.once("exit", () => rmSync(manifest, { force: true }));
+            server.unref();
+        });
     }
 }

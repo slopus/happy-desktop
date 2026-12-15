@@ -1,7 +1,8 @@
 import { execFile as execFileCallback, spawn } from "node:child_process";
-import { chmod, copyFile, mkdir, rm, symlink } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { deviceScaleFactor, viewport } from "./scene.mjs";
 import { demoDaemonBaseline, overlayInstall, overlayOptions } from "./overlay.mjs";
@@ -12,7 +13,7 @@ import { offlineStageInstall } from "./offline-stage.mjs";
  *
  * The renderer is the one the Electron window loads, served by Vite in
  * browser-local mode so its dev bridge proxies to a real Happy Agent over that
- * agent's Unix socket. The browser holding it is headless: no window, no dock
+ * agent’s loopback TCP connection. The browser holding it is headless: no window, no dock
  * tile, nothing the macOS window server knows about. That is the whole reason
  * this pipeline can run while someone is working — there is no screen capture
  * anywhere in it, so there is no screen to fight over.
@@ -131,15 +132,16 @@ const gymRequire = createRequire(resolve(workspace, "packages/happy-desktop-gym/
 /** Starts Vite in browser-local mode and resolves once it has told us its URL. */
 async function viteStart(options) {
     const renderer = join(options.source, "packages", "happy-desktop-electron");
-    const processHome = join(workspace, ".context", "demo-vite-home");
-    const processTemp = join(workspace, ".context", "demo-vite-tmp");
+    const processTemp = await mkdtemp(join(tmpdir(), "demo-vite-"));
+    const processHome = join(processTemp, "home");
     await mkdir(processHome, { recursive: true, mode: 0o700 });
     await mkdir(processTemp, { recursive: true, mode: 0o700 });
     await chmod(processHome, 0o700);
     await chmod(processTemp, 0o700);
     const allowedDaemonKeys = [
         "HAPPY_HOME_DIR",
-        "HAPPY_AGENT_SERVER_SOCKET_PATH",
+        "HAPPY_DEMO_AGENT_ADDRESS",
+        "HAPPY_DEMO_AGENT_ENDPOINT",
         "HAPPY_AGENT_SERVER_TOKEN_PATH",
         // Team-server sign-ins a demo's own world minted, for a demo patch
         // that attaches them in place of the shell's browser sign-in.
@@ -160,50 +162,47 @@ async function viteStart(options) {
     }
     // Resolve the installed tool directly. A package-manager shim can try to
     // bootstrap itself recursively when HOME is deliberately isolated.
-    const rendererRequire = createRequire(join(renderer, "package.json"));
-    const viteEntry = join(dirname(rendererRequire.resolve("vite/package.json")), "bin/vite.js");
+    const viteEntry = join(import.meta.dirname, "vite.mjs");
     // A production-mode server runs React's production build, without its
     // development checks, for takes that must hold their frame rate.
     const production = process.env.HAPPY_DEMO_VITE_PRODUCTION === "1";
-    const child = spawn(
-        process.execPath,
-        [viteEntry, "--host", "127.0.0.1", ...(production ? ["--mode", "production"] : [])],
-        {
-            // Vite resolves absolute entry URLs such as
-            // `/sources/renderer/renderer.tsx` against process.cwd(). Keep
-            // that root explicit when the package lives in a disposable
-            // mirror instead of relying on pnpm's project-selection flags.
-            cwd: renderer,
-            // Give this recorder-owned process tree its own group. Stopping a
-            // take can then stop Vite and pnpm together instead of leaving the
-            // grandchild holding the output pipes and loopback port open.
-            detached: process.platform !== "win32",
-            env: {
-                // The Vite process serves a disposable recording mirror. Keep
-                // ambient cloud, Git, SSH, and package credentials out of it;
-                // only the exact daemon variables supplied by the gym/protocol
-                // cross this boundary.
-                PATH: process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin",
-                HOME: processHome,
-                TMPDIR: processTemp,
-                LANG: process.env.LANG,
-                LC_ALL: process.env.LC_ALL,
-                TERM: process.env.TERM,
-                CI: process.env.CI,
-                FORCE_COLOR: "0",
-                // Names one exact daemon — the gym's — so the dev bridge can
-                // never fall back to the user's own Happy Agent.
-                ...daemonEnvironment,
-                // The mirror links to the workspace's existing pnpm install.
-                // Its literal Vite patch admits exactly that dependency root
-                // while keeping the rest of Vite's filesystem guard enabled.
-                HAPPY_DEMO_DEPENDENCY_ROOT: join(appSource, "node_modules"),
-                VITE_HAPPY_BROWSER_LOCAL: "1",
-                ...(production ? { NODE_ENV: "production" } : {}),
-            },
-            stdio: ["ignore", "pipe", "pipe"],
+    const child = spawn(process.execPath, ["--import", import.meta.resolve("tsx"), viteEntry], {
+        // Vite resolves absolute entry URLs such as
+        // `/sources/renderer/renderer.tsx` against process.cwd(). Keep
+        // that root explicit when the package lives in a disposable
+        // mirror instead of relying on pnpm's project-selection flags.
+        cwd: renderer,
+        // Give this recorder-owned process tree its own group. Stopping a
+        // take can then stop Vite and pnpm together instead of leaving the
+        // grandchild holding the output pipes and loopback port open.
+        detached: process.platform !== "win32",
+        env: {
+            // The Vite process serves a disposable recording mirror. Keep
+            // ambient cloud, Git, SSH, and package credentials out of it;
+            // only the exact daemon variables supplied by the gym/protocol
+            // cross this boundary.
+            PATH: process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin",
+            HOME: processHome,
+            TMPDIR: processTemp,
+            TEMP: processTemp,
+            TMP: processTemp,
+            LANG: process.env.LANG,
+            LC_ALL: process.env.LC_ALL,
+            TERM: process.env.TERM,
+            CI: process.env.CI,
+            FORCE_COLOR: "0",
+            // Names one exact daemon — the gym's — so the dev bridge can
+            // never fall back to the user's own Happy Agent.
+            ...daemonEnvironment,
+            // The mirror links to the workspace's existing pnpm install.
+            // Its literal Vite patch admits exactly that dependency root
+            // while keeping the rest of Vite's filesystem guard enabled.
+            HAPPY_DEMO_DEPENDENCY_ROOT: join(appSource, "node_modules"),
+            VITE_HAPPY_BROWSER_LOCAL: "1",
+            ...(production ? { NODE_ENV: "production" } : {}),
         },
-    );
+        stdio: ["ignore", "pipe", "pipe"],
+    });
     const log = [];
     let url;
     try {
@@ -350,7 +349,7 @@ export async function stageOpen(options) {
             offline = await offlineStageInstall({
                 context,
                 directory: options.staticDirectory,
-                socketPath: options.gym.paths.socketPath,
+                agentEndpoint: options.gym.paths.agentEndpoint,
                 tokenPath: options.gym.paths.tokenPath,
                 healthRead: () => options.gym.client.getHealth(),
                 desktopConfig: {

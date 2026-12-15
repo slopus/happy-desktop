@@ -9,9 +9,8 @@ import { test } from "node:test";
 import { offlineStageInstall } from "./offline-stage.mjs";
 import { nativeCredentialPrepare } from "../scenario/native-credential.mjs";
 
-test("full-app transport preserves HTTP bodies, SSE delivery and cancellation through Unix", async () => {
+test("full-app transport preserves HTTP bodies, SSE delivery and cancellation through loopback TCP", async () => {
     const root = await mkdtemp(join(tmpdir(), "stage-"));
-    const socketPath = join(root, "s");
     const tokenPath = join(root, "token");
     await writeFile(tokenPath, "test-token");
     await writeFile(join(root, "index.html"), "<html><head></head><body>Real build</body></html>");
@@ -56,12 +55,12 @@ test("full-app transport preserves HTTP bodies, SSE delivery and cancellation th
     };
     let stage;
     try {
-        server.listen(socketPath);
+        server.listen(0, "127.0.0.1");
         await once(server, "listening");
         stage = await offlineStageInstall({
             context,
             directory: root,
-            socketPath,
+            agentEndpoint: `http://127.0.0.1:${server.address().port}`,
             tokenPath,
             healthRead: async () => ({ ready: true, version: { daemon: "test-preview" } }),
             desktopConfig: { version: 1 },

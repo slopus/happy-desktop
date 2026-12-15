@@ -1,12 +1,9 @@
-import { execFile as execFileCallback } from "node:child_process";
-import { copyFile, mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { promisify } from "node:util";
+import { machineConfig, recordingDaemonStart } from "../../scenario/daemon.mjs";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { happyAgentClientCreate } from "../../../../packages/happy-desktop-gym/sources/electron/index.ts";
 import * as world from "./world.mjs";
-
-const execFile = promisify(execFileCallback);
 
 /*
  * Kirill's own computer: a standalone Happy Agent beside the gym's team
@@ -86,13 +83,12 @@ export async function personalOpen(gym) {
         tmp: join(root, "tmp"),
         projects: join(root, "projects"),
         workspaces: join(root, "ws"),
-        socketPath: join(root, "h", "agent", "server.sock"),
         tokenPath: join(root, "h", "agent", "token"),
-        config: join(root, "Happy", "Config", "happy.toml"),
+        config: machineConfig(root),
     };
     for (const directory of [p.happyHome, p.home, p.tmp, p.projects, p.workspaces])
         await mkdir(directory, { recursive: true });
-    await mkdir(join(root, "Happy", "Config"), { recursive: true });
+    await mkdir(dirname(p.config), { recursive: true });
     await mkdir(join(p.happyHome, "agent"), { recursive: true });
     const signIn = gym.memberSignIn(world.kirill);
     await writeFile(
@@ -124,17 +120,14 @@ export async function personalOpen(gym) {
         TERM: "xterm-256color",
         USER: "happy-demo-gym",
         HAPPY_AGENT_PROJECTS_DIRECTORY: p.projects,
-        HAPPY_AGENT_SERVER_SOCKET_PATH: p.socketPath,
-        HAPPY_AGENT_SERVER_TOKEN_PATH: p.tokenPath,
         HAPPY_AGENT_WORKSPACES_DIRECTORY: p.workspaces,
         HAPPY_GYM_INFERENCE_URL: gym.gateway.url,
         HAPPY_GYM_TOKEN: gym.gateway.token,
         OPENAI_API_KEY: "demo-gym-placeholder",
         TMPDIR: p.tmp,
+        TMP: p.tmp,
+        TEMP: p.tmp,
     };
-    await execFile(command, ["stop"], { cwd: root, env, timeout: 15000 }).catch(() => undefined);
-    await unlink(p.socketPath).catch(() => undefined);
-    // Written after the previous lifetime stopped: a stopping daemon persists its own.
     await writeFile(
         join(p.happyHome, "agent", "runtime.toml"),
         [
@@ -150,15 +143,9 @@ export async function personalOpen(gym) {
             "",
         ].join("\n"),
     );
-    await execFile(command, ["start"], { cwd: root, env, timeout: 30000 });
-    const token = await until(
-        async () => (await readFile(p.tokenPath, "utf8")).trim(),
-        "Kirill's computer's token",
-        30000,
-    );
-    const client = await happyAgentClientCreate(p.socketPath, token);
-    await until(async () => (await client.getHealth()).ready, "Kirill's computer to be ready");
-    process.stdout.write(`  personal     ${world.personalName}, ${p.socketPath}\n`);
+    const daemon = await recordingDaemonStart(p, command, env, await readFile(p.config, "utf8"));
+    const client = happyAgentClientCreate(daemon.endpoint, daemon.token);
+    process.stdout.write(`  personal     ${world.personalName}, ${daemon.endpoint}\n`);
 
     const { profile } = await client.getProfile();
     if (profile.name !== "Kirill" || profile.email === null)
@@ -175,16 +162,12 @@ export async function personalOpen(gym) {
         paths: p,
         viteEnvironment: {
             HAPPY_HOME_DIR: p.happyHome,
-            HAPPY_AGENT_SERVER_SOCKET_PATH: p.socketPath,
+            HAPPY_DEMO_AGENT_ADDRESS: join(p.root, "agent-endpoint"),
             HAPPY_AGENT_SERVER_TOKEN_PATH: p.tokenPath,
             HAPPY_DEMO_SERVER_CREDENTIALS: JSON.stringify({
                 [world.connectionId]: { accessToken: signIn.accessToken, serverUrl: signIn.url },
             }),
         },
-        async close() {
-            await execFile(command, ["stop"], { cwd: root, env, timeout: 15000 }).catch(
-                () => undefined,
-            );
-        },
+        close: daemon.stop,
     };
 }
