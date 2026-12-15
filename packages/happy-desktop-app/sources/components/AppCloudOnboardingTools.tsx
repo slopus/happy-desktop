@@ -170,6 +170,7 @@ export function cloudOnboardingToolsDialog(input: {
                     store.pluginSignInOpen(HAPPY_AGENT_PLUGIN_GITHUB, { open: input.open })
                 }
                 onTokenOpen={() => store.pluginFormOpen(HAPPY_AGENT_PLUGIN_GITHUB)}
+                onLinkOpen={input.open}
                 waiting={dialog.waiting}
                 {...(dialog.error ? { error: dialog.error } : {})}
                 {...(dialog.form

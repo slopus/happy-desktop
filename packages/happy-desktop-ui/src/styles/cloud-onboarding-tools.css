@@ -357,72 +357,21 @@ button.happy-cloud-tools__card:enabled:hover {
     color: var(--text-secondary);
 }
 
-/* The token: a quiet row on the same columns, filled only on hover, like a
-   prompt's option. */
-.happy-cloud-tools-dialog__alt {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    box-sizing: border-box;
-    width: calc(100% + 16px);
-    margin: 0 -8px;
-    padding: 4px 8px;
-    border: 0;
-    border-radius: var(--happy-radius-sm);
-    background: transparent;
-    color: var(--text);
-    font-family: var(--happy-font-ui);
-    text-align: left;
-    cursor: pointer;
-}
-
-.happy-cloud-tools-dialog__alt:hover {
-    background: var(--surface-selected);
-}
-
-.happy-cloud-tools-dialog__alt .happy-cloud-tools-dialog__icon {
-    align-self: flex-start;
-}
-
-.happy-cloud-tools-dialog__alt > .happy-icon {
-    flex: none;
-    color: var(--text-secondary);
-}
-
-.happy-cloud-tools-dialog__alt-name {
-    font-size: 13px;
+/* A step's words: the names of GitHub's own controls in the text's weight. */
+.happy-cloud-tools-dialog__rows b {
     font-weight: 600;
-    line-height: 20px;
 }
 
-.happy-cloud-tools-dialog__alt-why {
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-cloud-tools-dialog__needs {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
+.happy-cloud-tools-dialog__link {
     padding: 0;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-    list-style: none;
-}
-
-.happy-cloud-tools-dialog__needs > li {
-    display: flex;
-    gap: 12px;
-}
-
-.happy-cloud-tools-dialog__needs b {
-    flex: none;
-    width: 80px;
-    color: var(--text);
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
     font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
 }
 
 /* A secret and its show control; the control is centred on the 36px well,

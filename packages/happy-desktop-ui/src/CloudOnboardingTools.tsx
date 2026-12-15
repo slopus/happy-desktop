@@ -66,10 +66,14 @@ const GITHUB_POINTS: readonly { readonly icon: IoniconName; readonly text: strin
     { icon: "play-circle-outline", text: "Follow CI and re-run checks" },
 ];
 
-/** The same three in the dialog, where there is room to say all of each. */
+/**
+ * The same three in the dialog, where there is room to say all of each, with
+ * how agents reach GitHub among them.
+ */
 const GITHUB_POINTS_DIALOG: readonly { readonly icon: IoniconName; readonly text: string }[] = [
     { icon: "code-slash-outline", text: "Read and push code" },
     { icon: "git-pull-request-outline", text: "Open and merge pull requests, and work on issues" },
+    { icon: "lock-closed-outline", text: "Use a short-lived, scoped token for each command" },
     { icon: "play-circle-outline", text: "Follow CI and re-run failed checks" },
 ];
 
@@ -81,14 +85,17 @@ const GITHUB_STEPS = [
 
 const TEAM_NOTE = "One connection for your whole team.";
 
+/** Where GitHub makes a new fine-grained token. */
+const GITHUB_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
+
 /**
  * Where each dialog's top is set, as the height of the view centred there:
- * GitHub's first look, and the design's key form (Vercel's) for every job's
+ * GitHub's token view, the taller of its two, and the design's key form (Vercel's) for every job's
  * dialog and for GitHub's token form alone. A constant, not the tallest real
  * form: how many fields a form has is the server's, so a taller one grows
  * down from the same top and scrolls inside the card at the window's gutter.
  */
-const ANCHOR_GITHUB = 517;
+const ANCHOR_GITHUB = 414;
 const ANCHOR_KEY_FORM = 471;
 
 function Mark(props: {
@@ -383,9 +390,13 @@ function SecretField(props: {
     );
 }
 
-/** The switch between a tool's methods, and the fields of the one chosen. */
-function FormFields(props: { readonly form: CloudOnboardingToolForm }) {
+/**
+ * The switch between a tool's methods, and the fields of the one chosen. With
+ * `hints` false a field's help is left out, where the dialog says it itself.
+ */
+function FormFields(props: { readonly form: CloudOnboardingToolForm; readonly hints?: boolean }) {
     const { form } = props;
+    const hints = props.hints !== false;
     return (
         <>
             {form.methods.length > 1 && form.onMethodSelect ? (
@@ -405,7 +416,7 @@ function FormFields(props: { readonly form: CloudOnboardingToolForm }) {
                     <SecretField
                         disabled={form.busy}
                         error={form.fieldErrors.get(field.key)}
-                        field={field}
+                        field={hints ? field : { ...field, help: "" }}
                         key={`${form.methodId}:${field.key}`}
                         onValueChange={(value) => form.onValueChange(field.key, value)}
                         value={form.values.get(field.key) ?? ""}
@@ -422,7 +433,7 @@ function FormFields(props: { readonly form: CloudOnboardingToolForm }) {
                         {...(field.multiline ? { multiline: true, rows: 4 } : {})}
                         {...(form.fieldErrors.get(field.key)
                             ? { error: form.fieldErrors.get(field.key)! }
-                            : field.help
+                            : hints && field.help
                               ? { hint: field.help }
                               : {})}
                     />
@@ -466,6 +477,8 @@ export interface CloudOnboardingGitHubDialogProps {
     readonly token?: CloudOnboardingToolForm;
     readonly onContinue: () => void;
     readonly onTokenOpen: () => void;
+    /** Opens GitHub's page for a new token in the person's browser. */
+    readonly onLinkOpen?: (url: string) => void;
     readonly onBack: () => void;
     readonly onClose: () => void;
 }
@@ -473,9 +486,9 @@ export interface CloudOnboardingGitHubDialogProps {
 /**
  * C-358 CloudOnboardingGitHubDialog — connecting GitHub. The GitHub App is
  * the one filled button; while GitHub is open in the browser the view stays
- * and only its button works, which opens GitHub again. A personal access
- * token is a quiet second path that says it is not recommended, in a second
- * view behind Back.
+ * and only its button works, which opens GitHub again. A token is the quiet
+ * button beside it, and opens a second view behind Back: how to make one,
+ * then the field to paste it in.
  */
 export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogProps) {
     const token = props.token;
@@ -487,14 +500,23 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                 token ? (
                     <ConnectButton form={token} />
                 ) : (
-                    <Button
-                        onClick={props.onContinue}
-                        trailingIcon="open-external"
-                        width={184}
-                        working={props.waiting || props.busy}
-                    >
-                        Continue on GitHub
-                    </Button>
+                    <>
+                        <Button
+                            disabled={props.waiting || props.busy}
+                            onClick={props.onTokenOpen}
+                            variant="secondary"
+                        >
+                            Use a token
+                        </Button>
+                        <Button
+                            onClick={props.onContinue}
+                            trailingIcon="open-external"
+                            width={184}
+                            working={props.waiting || props.busy}
+                        >
+                            Continue on GitHub
+                        </Button>
+                    </>
                 )
             }
             leading={<HeaderMark image={props.image} />}
@@ -505,23 +527,40 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
         >
             {token ? (
                 <>
-                    <FormFields form={token} />
                     <div className="happy-cloud-tools-dialog__section">
-                        <p className="happy-cloud-tools-dialog__lead">What the token needs</p>
-                        <ul className="happy-cloud-tools-dialog__needs">
-                            <li>
-                                <b>Fine-grained</b>
-                                Pick the repositories, then Contents read and write. Add Issues,
-                                Pull requests, Actions and Commit statuses for the work you want
-                                done there.
-                            </li>
-                            <li>
-                                <b>Classic</b>
-                                repo, workflow and read:org.
-                            </li>
-                        </ul>
+                        <p className="happy-cloud-tools-dialog__lead">
+                            Create a fine-grained token
+                        </p>
+                        <ol className="happy-cloud-tools-dialog__rows">
+                            <Step n={1}>
+                                On GitHub, open{" "}
+                                {props.onLinkOpen ? (
+                                    <button
+                                        className="happy-cloud-tools-dialog__link"
+                                        onClick={() => props.onLinkOpen?.(GITHUB_TOKEN_URL)}
+                                        type="button"
+                                    >
+                                        Fine-grained tokens
+                                    </button>
+                                ) : (
+                                    <b>Fine-grained tokens</b>
+                                )}{" "}
+                                and generate a new one
+                            </Step>
+                            <Step n={2}>
+                                Under <b>Repository access</b>, pick the repositories
+                            </Step>
+                            <Step n={3}>
+                                Under <b>Permissions</b>, give <b>Contents</b>, <b>Pull requests</b>
+                                , <b>Issues</b> and <b>Actions</b> read and write
+                            </Step>
+                            <Step n={4}>Paste it here</Step>
+                        </ol>
                     </div>
-                    <Kept where="GitHub" />
+                    <FormFields form={token} hints={false} />
+                    <p className="happy-cloud-tools-dialog__fine">
+                        A classic token works too, with repo, workflow and read:org.
+                    </p>
                 </>
             ) : (
                 <>
@@ -544,41 +583,12 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                         <p className="happy-cloud-tools-dialog__lead">On GitHub, you will</p>
                         <ol className="happy-cloud-tools-dialog__rows">
                             {GITHUB_STEPS.map((text, index) => (
-                                <Row
-                                    icon={
-                                        <span className="happy-cloud-tools-dialog__n">
-                                            {String(index + 1)}
-                                        </span>
-                                    }
-                                    key={text}
-                                >
+                                <Step key={text} n={index + 1}>
                                     {text}
-                                </Row>
+                                </Step>
                             ))}
                         </ol>
                     </div>
-                    <FramedNote icon="lock">
-                        Happy asks GitHub for a short-lived key for one repository at a time, and
-                        never keeps your GitHub sign-in.
-                    </FramedNote>
-                    <button
-                        className="happy-cloud-tools-dialog__alt"
-                        onClick={props.onTokenOpen}
-                        type="button"
-                    >
-                        <span className="happy-cloud-tools-dialog__icon">
-                            <Ionicon name="key-outline" size={14} />
-                        </span>
-                        <span className="happy-cloud-tools-dialog__text">
-                            <span className="happy-cloud-tools-dialog__alt-name">
-                                Use a personal access token
-                            </span>
-                            <span className="happy-cloud-tools-dialog__alt-why">
-                                Not recommended. Agents act as one person.
-                            </span>
-                        </span>
-                        <Icon name="chevron-right" size={14} />
-                    </button>
                     {props.error ? (
                         <p className="happy-cloud-tools-dialog__error" role="alert">
                             {props.error}
@@ -587,6 +597,16 @@ export function CloudOnboardingGitHubDialog(props: CloudOnboardingGitHubDialogPr
                 </>
             )}
         </ToolsDialog>
+    );
+}
+
+/** A numbered row of a list of steps, its number in the icon column. */
+function Step(props: { readonly n: number; readonly children: ReactNode }) {
+    return (
+        <Row icon={<span className="happy-cloud-tools-dialog__n">{String(props.n)}</span>}>
+            {/* One flex item, so its words and links wrap as one line of text. */}
+            <span>{props.children}</span>
+        </Row>
     );
 }
 

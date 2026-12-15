@@ -484,6 +484,7 @@ function github(
             onBack={noop}
             onClose={noop}
             onContinue={noop}
+            onLinkOpen={noop}
             onTokenOpen={noop}
             waiting={view.waiting === true}
             {...(view.token ? { token: view.token } : {})}
