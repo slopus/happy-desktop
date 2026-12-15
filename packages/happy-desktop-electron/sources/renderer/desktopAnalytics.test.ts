@@ -16,7 +16,12 @@ import {
     type AnalyticsTrackOptions,
 } from "happy-desktop-analytics";
 import type { HappyAgentActivity, WelcomeStore } from "happy-desktop-state";
-import { desktopAnalyticsCreate, setupDownloadFailureOf, setupFailureOf } from "./desktopAnalytics";
+import {
+    desktopAnalyticsCreate,
+    setupDownloadFailureOf,
+    setupFailureOf,
+    type DesktopScreensSource,
+} from "./desktopAnalytics";
 
 /** An event as it would leave the window. */
 const INSTALL_ID = "0190e0d4-0000-4000-8000-000000000002";
@@ -1047,5 +1052,186 @@ it("attributes each event to the account it happened in, else the one on screen,
             timestamp: "2026-01-01T00:00:00.000Z",
         })?.properties,
     ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
+    analytics.dispose();
+});
+
+it("reports a sign-in begun and left, a phone's code, and a server that could not be joined", () => {
+    const client = clientCreate();
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directoryCreate(),
+        client,
+        welcome: { get: () => ({ welcomeAcknowledged: true }) } as WelcomeStore,
+    });
+    analytics.cloudConnectReport({
+        kind: "signInStarted",
+        surface: "first_launch",
+        provider: "github",
+    });
+    analytics.cloudConnectReport({
+        kind: "signInCancelled",
+        surface: "first_launch",
+        provider: "github",
+    });
+    analytics.cloudConnectReport({
+        kind: "signInStarted",
+        surface: "add_account",
+        provider: "qr_code",
+    });
+    analytics.cloudConnectReport({ kind: "signInFailed", code: "expired", provider: "qr_code" });
+    analytics.cloudConnectReport({
+        kind: "signInCompleted",
+        surface: "add_account",
+        provider: "qr_code",
+    });
+    analytics.cloudConnectReport({ kind: "serverJoinFailed", code: "timed_out" });
+    analytics.cloudConnectReport({ kind: "serverJoinFailed", code: "forbidden" });
+    analytics.cloudInviteReport({ kind: "signInStarted" });
+    analytics.cloudInviteReport({ kind: "signInCancelled" });
+    for (const reason of [
+        "invalid",
+        "expired",
+        "revoked",
+        "exhausted",
+        "accepted",
+        "emailMismatch",
+        "unreachable",
+        "failed",
+    ] as const)
+        analytics.cloudInviteReport({ kind: "joinFailed", reason });
+
+    const own = ({ event, properties }: Captured) => {
+        const {
+            happy_identity: _identity,
+            account_kind,
+            connection_hash: _hash,
+            member_role: _role,
+            client: _client,
+            device_class: _class,
+            app_version: _version,
+            flavor: _flavor,
+            os: _os,
+            os_version: _osVersion,
+            arch: _arch,
+            agent_os: _agentOs,
+            agent_location: _location,
+            happy_agent_version: _agentVersion,
+            ...rest
+        } = properties;
+        expect(account_kind).toBe("happy_cloud");
+        return { event, ...rest };
+    };
+    expect(client.captured.map(own)).toEqual([
+        {
+            event: "sign_in_started",
+            method: "happy_cloud",
+            surface: "first_launch",
+            sign_in_provider: "github",
+        },
+        {
+            event: "sign_in_cancelled",
+            method: "happy_cloud",
+            surface: "first_launch",
+            sign_in_provider: "github",
+        },
+        {
+            event: "sign_in_started",
+            method: "happy_cloud",
+            surface: "add_account",
+            sign_in_provider: "qr_code",
+        },
+        {
+            event: "sign_in_failed",
+            method: "happy_cloud",
+            error_code: "expired",
+            sign_in_provider: "qr_code",
+        },
+        {
+            event: "sign_in_completed",
+            method: "happy_cloud",
+            surface: "add_account",
+            sign_in_provider: "qr_code",
+        },
+        { event: "cloud_server_join_failed", via: "sign_in", error_code: "unreachable" },
+        { event: "cloud_server_join_failed", via: "sign_in", error_code: "unknown" },
+        // The welcome is behind this window: an invitation's sign-in adds an account.
+        { event: "sign_in_started", method: "happy_cloud", surface: "add_account" },
+        { event: "sign_in_cancelled", method: "happy_cloud", surface: "add_account" },
+        ...[
+            "invalid",
+            "expired",
+            "revoked",
+            "used_up",
+            "already_accepted",
+            "email_mismatch",
+            "unreachable",
+            "unknown",
+        ].map((error_code) => ({
+            event: "cloud_server_join_failed",
+            via: "invite_link",
+            error_code,
+        })),
+    ]);
+    // Every one of them is the catalog's, whole, as it leaves.
+    for (const { event, properties } of client.captured)
+        expect(envelopeOf(event, properties), event).toBeDefined();
+    analytics.dispose();
+});
+
+it("names a phone's code and an invitation as steps on the way in, once per arrival", () => {
+    const client = clientCreate();
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directoryCreate(),
+        client,
+        welcome: { get: () => ({ welcomeAcknowledged: true }) } as WelcomeStore,
+    });
+    const listeners = new Set<() => void>();
+    const notify = () => {
+        for (const listener of listeners) listener();
+    };
+    const subscribe = (listener: () => void) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    };
+    let cloud: ReturnType<NonNullable<DesktopScreensSource["cloudConnect"]>["get"]> = {
+        kind: "welcome",
+    };
+    let invite: ReturnType<NonNullable<DesktopScreensSource["invite"]>["get"]>;
+    analytics.screensFollow({
+        history: () => ({ location: { pathname: "/" }, subscribe: () => () => undefined }),
+        routeOf: () => undefined,
+        cloudConnect: { get: () => cloud, subscribe, surface: () => "first_launch" },
+        invite: { get: () => invite, subscribe },
+        localSetupShown: () => false,
+        welcomeShown: () => false,
+        covered: () => false,
+        coveredSubscribe: subscribe,
+    });
+    cloud = { kind: "deviceCode" };
+    notify();
+    cloud = { kind: "deviceClaimed", emoji: ["🐶", "🐱", "🦊", "🐻"] };
+    notify();
+    cloud = { kind: "deviceEnded", reason: "expired" };
+    notify();
+    invite = { kind: "loading" };
+    notify();
+    invite = { kind: "failed", message: PRIVATE_TEXT };
+    notify();
+    invite = { kind: "leaving", invitation: 1, view: invite };
+    notify();
+    invite = undefined;
+    notify();
+    const steps = client.captured
+        .filter(({ event }) => event === "onboarding_step_viewed")
+        .map(({ properties }) => [properties.step, properties.surface]);
+    expect(steps).toEqual([
+        ["sign_in", "first_launch"],
+        ["qr_sign_in", "first_launch"],
+        // Over a window whose welcome is behind it: adding an account.
+        ["invite", "add_account"],
+        // What the invitation stood over arrives again once it is gone.
+        ["qr_sign_in", "first_launch"],
+    ]);
     analytics.dispose();
 });

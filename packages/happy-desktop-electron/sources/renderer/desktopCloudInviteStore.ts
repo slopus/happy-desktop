@@ -1,4 +1,5 @@
 import {
+    type HappyCloudInviteClosedCode,
     happyCloudInviteLinkParse,
     happyCloudInviteStoreCreate,
     happyExternalLinkParse,
@@ -30,11 +31,35 @@ import { HAPPY_CLOUD_ACCOUNT_ID, happyCloudConnectionId } from "../shared/happyC
  * sign-in inside it lists no servers, so it says nothing of them.
  */
 export type DesktopCloudInviteReport =
+    /** Sign in to join was pressed: the account's sign-in begins. */
+    | { readonly kind: "signInStarted" }
     | { readonly kind: "signInCompleted" }
+    /** That sign-in was given up, in the browser or with Cancel. */
+    | { readonly kind: "signInCancelled" }
     /** With the shell's code; one the person left is not told. */
     | { readonly kind: "signInFailed"; readonly code: string }
     /** The invitation's server was added to this app as `connectionId`, new to it. */
-    | { readonly kind: "joined"; readonly connectionId: string };
+    | { readonly kind: "joined"; readonly connectionId: string }
+    /** The invitation could not be used, or joining with it failed. */
+    | { readonly kind: "joinFailed"; readonly reason: DesktopCloudInviteJoinFailure };
+
+/**
+ * Why an invitation did not join: Happy Cloud's reason for refusing it, an
+ * invitation for another address, Happy Cloud not answering, or a join that
+ * failed after it was accepted.
+ */
+export type DesktopCloudInviteJoinFailure =
+    | HappyCloudInviteClosedCode
+    | "emailMismatch"
+    | "unreachable"
+    | "failed";
+
+/** The shell's codes for Happy Cloud not answering. */
+const UNREACHABLE_CODES: ReadonlySet<string> = new Set([
+    "unreachable",
+    "remote_unavailable",
+    "timed_out",
+]);
 
 export function desktopCloudInviteStoreCreate(input: {
     readonly cloud: DesktopHappyCloud;
@@ -67,9 +92,33 @@ export function desktopCloudInviteStoreCreate(input: {
     const { cloud, bridge } = input;
     const report = input.report ?? (() => undefined);
     const { invitePreview, inviteAccept } = cloud;
-    return happyCloudInviteStoreCreate({
+    const joinFailed = (reason: DesktopCloudInviteJoinFailure): void =>
+        report({ kind: "joinFailed", reason });
+    const store = happyCloudInviteStoreCreate({
         ...(invitePreview && inviteAccept
-            ? { invites: { preview: invitePreview, accept: inviteAccept } }
+            ? {
+                  invites: {
+                      async preview(token) {
+                          const answer = await invitePreview(token).catch((error: unknown) => {
+                              joinFailed("unreachable");
+                              throw error;
+                          });
+                          if (answer.kind === "closed") joinFailed(answer.code);
+                          if (answer.kind === "failed") joinFailed("unreachable");
+                          return answer;
+                      },
+                      async accept(token) {
+                          const answer = await inviteAccept(token).catch((error: unknown) => {
+                              joinFailed("unreachable");
+                              throw error;
+                          });
+                          if (answer.kind === "closed") joinFailed(answer.code);
+                          if (answer.kind === "emailMismatch") joinFailed("emailMismatch");
+                          if (answer.kind === "failed") joinFailed("unreachable");
+                          return answer;
+                      },
+                  },
+              }
             : {}),
         // The shell does not say who is signed in; the account's servers are
         // read with its session, so whether they can be read answers it. A
@@ -88,6 +137,7 @@ export function desktopCloudInviteStoreCreate(input: {
                         signedIn: false as const,
                         message: "This version of Happy can't sign in to Happy Cloud.",
                     };
+                report({ kind: "signInStarted" });
                 const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID);
                 if (!begun.ok) {
                     report({ kind: "signInFailed", code: begun.code });
@@ -95,6 +145,7 @@ export function desktopCloudInviteStoreCreate(input: {
                 }
                 if (cancelled) {
                     void bridge.serverSignInCancel?.(begun.value.attemptId);
+                    report({ kind: "signInCancelled" });
                     return { signedIn: false as const };
                 }
                 attemptId = begun.value.attemptId;
@@ -105,7 +156,11 @@ export function desktopCloudInviteStoreCreate(input: {
                     return { signedIn: true as const };
                 }
                 // A sign-in the person gave up has nothing to explain.
-                if (cancelled) return { signedIn: false as const };
+                if (cancelled || ended.code === "cancelled" || ended.code === "closed") {
+                    report({ kind: "signInCancelled" });
+                    if (cancelled) return { signedIn: false as const };
+                    return { signedIn: false as const, message: ended.message };
+                }
                 report({ kind: "signInFailed", code: ended.code });
                 return { signedIn: false as const, message: ended.message };
             })();
@@ -147,10 +202,11 @@ export function desktopCloudInviteStoreCreate(input: {
                     };
             }
             const added = await cloud.serverConnect(server.id);
-            if (!added.ok)
-                return added.code === "sign_in_required"
-                    ? { kind: "signInRequired" }
-                    : { kind: "failed", message: added.message };
+            if (!added.ok) {
+                if (added.code === "sign_in_required") return { kind: "signInRequired" };
+                joinFailed(UNREACHABLE_CODES.has(added.code) ? "unreachable" : "failed");
+                return { kind: "failed", message: added.message };
+            }
             if (adding) report({ kind: "joined", connectionId });
             return { kind: "added", connection: added.value };
         },
@@ -161,11 +217,22 @@ export function desktopCloudInviteStoreCreate(input: {
         },
         async serverShow(connection, wanted) {
             const connected = await input.connect(connection, wanted);
-            if (!connected.ok) return { kind: "failed", message: connected.message };
+            if (!connected.ok) {
+                joinFailed("failed");
+                return { kind: "failed", message: connected.message };
+            }
             if (wanted()) input.entered?.();
             return { kind: "shown" };
         },
     });
+    return {
+        ...store,
+        inviteOpen(link) {
+            // A link that is no invitation is refused before Happy Cloud is asked.
+            if (link.kind === "invalid") joinFailed("invalid");
+            store.inviteOpen(link);
+        },
+    };
 }
 
 /**

@@ -656,3 +656,153 @@ it("never opens a cancelled phone login over a new QR approval while waiting for
     expect(waiting).toBe(0);
     store.connectCancel();
 });
+
+/*
+ * What the screen tells analytics about a sign-in: begun once per attempt,
+ * then completed, failed, or left. A wrong email code keeps its attempt; a
+ * browser sign-in given up is left, not failed.
+ */
+it("tells a browser sign-in begun, then left by Back or by the browser, and a failure once", async () => {
+    const reports: DesktopCloudConnectReport[] = [];
+    const finished: ((answer: { ok: false; code: string; message: string }) => void)[] = [];
+    const bridge = {
+        serverSignInBegin: vi.fn(async () => ({
+            ok: true as const,
+            value: { attemptId: "a1", host: "cloud.happy.engineering" },
+        })),
+        serverSignInFinish: vi.fn(
+            () =>
+                new Promise<{ ok: false; code: string; message: string }>((answer) =>
+                    finished.push(answer),
+                ),
+        ),
+        serverSignInCancel: vi.fn(async () => undefined),
+    };
+    const store = desktopCloudConnectStoreCreate({
+        cloud: cloudCreate(async () => ({ ok: true, value: undefined })),
+        bridge,
+        servers: NO_SERVERS,
+        report: (report) => reports.push(report),
+    });
+    store.welcomeConnectOpen();
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("welcome"));
+    store.signInStart("github");
+    await vi.waitFor(() => expect(finished).toHaveLength(1));
+    store.back();
+    store.signInStart("google");
+    await vi.waitFor(() => expect(finished).toHaveLength(2));
+    finished[1]!({ ok: false, code: "cancelled", message: "Cancelled." });
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("failed"));
+    // Try again is a new attempt; its failure ends it, so leaving says nothing more.
+    store.connectConfirm();
+    await vi.waitFor(() => expect(finished).toHaveLength(3));
+    finished[2]!({ ok: false, code: "invalid_credentials", message: "No." });
+    await vi.waitFor(() => expect(reports).toHaveLength(6));
+    store.connectCancel();
+    expect(reports).toEqual([
+        { kind: "signInStarted", surface: "first_launch", provider: "github" },
+        { kind: "signInCancelled", surface: "first_launch", provider: "github" },
+        { kind: "signInStarted", surface: "first_launch", provider: "google" },
+        { kind: "signInCancelled", surface: "first_launch", provider: "google" },
+        { kind: "signInStarted", surface: "first_launch", provider: "google" },
+        { kind: "signInFailed", code: "invalid_credentials", provider: "google" },
+    ]);
+});
+
+it("keeps an email attempt through a wrong code, and Change email leaves it", async () => {
+    vi.useFakeTimers();
+    const reports: DesktopCloudConnectReport[] = [];
+    const cloud = emailCloudCreate(
+        async () => ({ ok: true }),
+        async () => ({ ok: false, code: "invalid_code", message: "That code didn't work." }),
+    );
+    const store = desktopCloudConnectStoreCreate({
+        cloud,
+        bridge: {},
+        servers: NO_SERVERS,
+        now: () => Date.now(),
+        report: (report) => reports.push(report),
+    });
+    await welcomeOpen(store);
+    store.emailOpen();
+    store.emailUpdate("steve@example.com");
+    store.emailCodeSend();
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("emailCode"));
+    store.emailCodeUpdate("111111");
+    store.emailCodeVerify();
+    await vi.waitFor(() => expect(store.get()).toMatchObject({ error: "That code didn't work." }));
+    store.emailChangeOpen();
+    expect(reports).toEqual([
+        { kind: "signInStarted", surface: "add_account", provider: "email" },
+        { kind: "signInFailed", code: "invalid_code", provider: "email" },
+        { kind: "signInCancelled", surface: "add_account", provider: "email" },
+    ]);
+});
+
+it("tells a phone's code begun, its expiry as a failure, a new code as another attempt, and Cancel", async () => {
+    const reports: DesktopCloudConnectReport[] = [];
+    let ended: ((update: unknown) => void) | undefined;
+    const store = desktopCloudConnectStoreCreate({
+        cloud: {
+            ...cloudCreate(vi.fn()),
+            deviceSignIn: {
+                begin: vi.fn(async () => ({
+                    attemptId: "code",
+                    version: 1,
+                    state: {
+                        kind: "waiting" as const,
+                        link: "happy://sign-in",
+                        emoji: ["🐶", "🐱", "🦊", "🐻"],
+                        expiresAt: Date.now() + 60_000,
+                    },
+                })),
+                wait: vi.fn(
+                    () =>
+                        new Promise<never>((answer) => {
+                            ended = answer as (update: unknown) => void;
+                        }),
+                ),
+                cancel: vi.fn(async () => undefined),
+                confirm: vi.fn(async () => undefined),
+            },
+        },
+        bridge: {},
+        servers: NO_SERVERS,
+        report: (report) => reports.push(report),
+    });
+    await welcomeOpen(store);
+    store.deviceSignInOpen();
+    await vi.waitFor(() => expect(ended).toBeDefined());
+    ended!({ attemptId: "code", version: 2, state: { kind: "expired" } });
+    await vi.waitFor(() => expect(store.get()).toEqual({ kind: "deviceEnded", reason: "expired" }));
+    ended = undefined;
+    store.deviceCodeRenew();
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("deviceCode"));
+    store.connectCancel();
+    expect(reports).toEqual([
+        { kind: "signInStarted", surface: "add_account", provider: "qr_code" },
+        { kind: "signInFailed", code: "expired", provider: "qr_code" },
+        { kind: "signInStarted", surface: "add_account", provider: "qr_code" },
+        { kind: "signInCancelled", surface: "add_account", provider: "qr_code" },
+    ]);
+});
+
+it("tells a server new to this app that could not be added, and not one already here", async () => {
+    const w = world();
+    await w.opened([ACME]);
+    w.store.serverPick("s1");
+    await settle();
+    w.token.next().answer({ ok: false, code: "timed_out", message: "Too slow." });
+    await settle();
+    expect(w.store.get()?.kind).toBe("failed");
+    // Try again: added this time, but the server itself does not answer.
+    w.store.connectConfirm();
+    await settle();
+    await w.connected();
+    w.ask.next().answer({ ok: false, message: "No answer." });
+    await settle();
+    expect(w.reports).toEqual([
+        { kind: "serverJoinFailed", code: "timed_out" },
+        { kind: "serverJoinFailed", code: "unknown" },
+    ]);
+});

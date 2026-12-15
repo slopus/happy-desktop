@@ -645,7 +645,7 @@
         "ios",
         "android"
       ],
-      "fires": "Creating, restoring, or signing in to an account failed. Leaving the flow sends nothing. method is the flow's origin (the Happy Cloud sign-in, a relay flow, a team server's sign-in), never the account on screen; its account is identity.flow_accounts'. Desktop sends happy_cloud and team_server only; relay_create and relay_restore are the phones' Happy relay accounts. sign_in_provider: Happy Cloud only: the way the person signed in (apple, google, github, or email for a code sent by email); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say).",
+      "fires": "Creating, restoring, or signing in to an account failed. Leaving the flow sends sign_in_cancelled, never this. A qr_code sign-in fails with expired when its code ran out, denied when it was refused, invalid_token when its grant was not taken, unreachable when it could not be asked, else unknown. method is the flow's origin (the Happy Cloud sign-in, a relay flow, a team server's sign-in), never the account on screen; its account is identity.flow_accounts'. Desktop sends happy_cloud and team_server only; relay_create and relay_restore are the phones' Happy relay accounts. sign_in_provider: Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say).",
       "properties": {
         "method": {
           "enum": [
@@ -679,10 +679,42 @@
             "apple",
             "google",
             "github",
-            "email"
+            "email",
+            "qr_code"
           ],
           "optional": true,
-          "note": "Happy Cloud only: the way the person signed in (apple, google, github, or email for a code sent by email); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+          "note": "Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+        }
+      }
+    },
+    "sign_in_cancelled": {
+      "tier": "error",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "A sign-in that sign_in_started began was left before it ended: the browser's sign-in cancelled or closed, the sign-in sheet closed or backed out of mid sign-in, a qr_code sign-in cancelled here or on the phone, or the email code step left. A sign-in that already failed and is then left sends nothing more. Fields as sign_in_started.",
+      "properties": {
+        "method": {
+          "enum": [
+            "happy_cloud",
+            "team_server"
+          ]
+        },
+        "sign_in_provider": {
+          "enum": [
+            "apple",
+            "google",
+            "github",
+            "email",
+            "qr_code"
+          ],
+          "optional": true,
+          "note": "Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+        },
+        "surface": {
+          "enum": "onboarding_surface"
         }
       }
     },
@@ -1083,7 +1115,7 @@
         "ios",
         "android"
       ],
-      "fires": "An onboarding step became the top visible screen: once per arrival, not again while the person stays on it, on a re-render, or on coming back from the background; leaving the step and coming back is a new arrival. A server's own gates are onboarding_gate_viewed, never this. Desktop local setup: setup, sandbox (Windows), subscriptions, get_app (the one page for the phone: download, pair or skip), sent only after the welcome is acknowledged. Getting in, on every client: welcome (desktop's welcome with its two ways, the phones' Start), sign_in (Happy Cloud's sign-in, its providers), email (the address a code goes to), email_code (the code typed in), servers (the Happy Cloud account's servers to join), create_server, waitlist (a server waiting its turn, shown in place of the app or the next step). Phones only: install_desktop (getting Happy for the computer), pair (the scanner or link entry opened from Start or adding an account), server_sign_in (a team server's address and sign-in). surface is sent with every getting-in step and with nothing else, read as sign_in_completed reads it: first_launch with no account on this device, add_account with one, sign_in_again for a session that ended being signed in to again. connect_phone, notifications and done are never sent.",
+      "fires": "An onboarding step became the top visible screen: once per arrival, not again while the person stays on it, on a re-render, or on coming back from the background; leaving the step and coming back is a new arrival. A server's own gates are onboarding_gate_viewed, never this. Desktop local setup: setup, sandbox (Windows), subscriptions, get_app (the one page for the phone: download, pair or skip), sent only after the welcome is acknowledged. Getting in, on every client: welcome (desktop's welcome with its two ways, the phones' Start), sign_in (Happy Cloud's sign-in, its providers), email (the address a code goes to), email_code (the code typed in), servers (the Happy Cloud account's servers to join), create_server, waitlist (a server waiting its turn, shown in place of the app or the next step), qr_sign_in (a code a signed-in phone scans to sign this device in, through its confirmation), invite (an invitation to a Happy Cloud server, from an invite link). iOS only: profile (the person's name and picture before their first server). Phones only: install_desktop (getting Happy for the computer), pair (the scanner or link entry opened from Start or adding an account), server_sign_in (a team server's address and sign-in). surface is sent with every getting-in step and with nothing else, read as sign_in_completed reads it: first_launch with no account on this device, add_account with one, sign_in_again for a session that ended being signed in to again. connect_phone, notifications and done are never sent.",
       "properties": {
         "step": {
           "enum": [
@@ -1103,7 +1135,10 @@
             "create_server",
             "waitlist",
             "install_desktop",
-            "server_sign_in"
+            "server_sign_in",
+            "qr_sign_in",
+            "invite",
+            "profile"
           ]
         },
         "surface": {
@@ -1215,7 +1250,7 @@
         "ios",
         "android"
       ],
-      "fires": "A sign-in or account creation succeeded: the account or connection is saved on this device. happy_cloud: the Happy Cloud account's session began (POST /v1/session); it has no server (identity.flow_accounts). happy_relay_create and happy_relay_restore: a Happy relay account was made or restored. team_server: a self-hosted team server's sign-in succeeded, and only then is team_server_signed_in sent with it (for one release). computer_code: this app was linked to a computer with the code it showed (QR code or link), sent with mobile_pairing_completed. is_new_account: true for happy_relay_create. For happy_cloud, true when the product's own unfiltered GET /v1/servers result right after the sign-in is empty, false when it lists a server, and omitted when the flow didn't list servers; no request is made for analytics. For team_server, true when GET /v0/authentication had no userId (no profile there yet). false for happy_relay_restore and computer_code. surface: sign_in_again for any re-authentication of an account already on this device whose session ended (Happy Cloud or team server); else first_launch when this device had no account, add_account when it had one. sign_in_provider: Happy Cloud only: the way the person signed in (apple, google, github, or email for a code sent by email); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say).",
+      "fires": "A sign-in or account creation succeeded: the account or connection is saved on this device. happy_cloud: the Happy Cloud account's session began (POST /v1/session); it has no server (identity.flow_accounts). happy_relay_create and happy_relay_restore: a Happy relay account was made or restored. team_server: a self-hosted team server's sign-in succeeded, and only then is team_server_signed_in sent with it (for one release). computer_code: this app was linked to a computer with the code it showed (QR code or link), sent with mobile_pairing_completed. is_new_account: true for happy_relay_create. For happy_cloud, true when the product's own unfiltered GET /v1/servers result right after the sign-in is empty, false when it lists a server, and omitted when the flow didn't list servers; no request is made for analytics. For team_server, true when GET /v0/authentication had no userId (no profile there yet). false for happy_relay_restore and computer_code. surface: sign_in_again for any re-authentication of an account already on this device whose session ended (Happy Cloud or team server); else first_launch when this device had no account, add_account when it had one. sign_in_provider: Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say).",
       "properties": {
         "method": {
           "enum": [
@@ -1238,10 +1273,42 @@
             "apple",
             "google",
             "github",
-            "email"
+            "email",
+            "qr_code"
           ],
           "optional": true,
-          "note": "Happy Cloud only: the way the person signed in (apple, google, github, or email for a code sent by email); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+          "note": "Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+        }
+      }
+    },
+    "sign_in_started": {
+      "tier": "usage",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "The person began a sign-in: pressed a provider (apple, google, github), sent an email code (not a resend), or asked for a code a phone scans (qr_code, and each new code asked for after one ended). A retry that begins a new attempt sends it again; retyping a wrong email code does not. Each is followed by at most one sign_in_completed or sign_in_cancelled, with sign_in_failed for each failure on the way. method, surface and sign_in_provider are read as sign_in_completed reads them; its account is identity.flow_accounts'.",
+      "properties": {
+        "method": {
+          "enum": [
+            "happy_cloud",
+            "team_server"
+          ]
+        },
+        "sign_in_provider": {
+          "enum": [
+            "apple",
+            "google",
+            "github",
+            "email",
+            "qr_code"
+          ],
+          "optional": true,
+          "note": "Happy Cloud only: the way the person signed in (apple, google, github, email for a code sent by email, or qr_code for a phone that is already signed in scanning this device's code); omitted for every other method and for a sign-in with none of these (a test account, an invite's sign-in that didn't say)."
+        },
+        "surface": {
+          "enum": "onboarding_surface"
         }
       }
     },
@@ -1283,6 +1350,35 @@
             "invite_link",
             "invite_code",
             "sign_in"
+          ]
+        }
+      }
+    },
+    "cloud_server_join_failed": {
+      "tier": "error",
+      "clients": [
+        "desktop",
+        "ios",
+        "android"
+      ],
+      "fires": "Adding a Happy Cloud server to this app other than by creating it did not work. invite_link: the invitation could not be used (invalid, expired, revoked, used_up, already_accepted, or email_mismatch for one sent to another address), or accepting or opening it failed (unreachable when Happy Cloud could not be asked, else unknown); once per answer, so a Try again that fails again sends it again. sign_in: a server the account belongs to, new to this app, could not be added or opened. A session that ended and asks for sign-in again sends nothing. It has no server (identity.flow_accounts).",
+      "properties": {
+        "via": {
+          "enum": [
+            "invite_link",
+            "sign_in"
+          ]
+        },
+        "error_code": {
+          "enum": [
+            "expired",
+            "revoked",
+            "used_up",
+            "already_accepted",
+            "invalid",
+            "email_mismatch",
+            "unreachable",
+            "unknown"
           ]
         }
       }
@@ -1504,6 +1600,35 @@
           "enum": "pairing_surface"
         }
       }
+    },
+    "permission_result": {
+      "tier": "usage",
+      "clients": [
+        "ios",
+        "android"
+      ],
+      "fires": "The operating system answered a permission request the app made: camera (to scan a code) or notifications. Once per answer; a permission already decided, which shows no prompt, sends nothing. surface is where the request was made: qr_scan, onboarding, or home.",
+      "properties": {
+        "permission": {
+          "enum": [
+            "camera",
+            "notifications"
+          ]
+        },
+        "result": {
+          "enum": [
+            "granted",
+            "denied"
+          ]
+        },
+        "surface": {
+          "enum": [
+            "qr_scan",
+            "onboarding",
+            "home"
+          ]
+        }
+      }
     }
   },
   "definitions": {
@@ -1688,10 +1813,10 @@
     "member_role": "happy_cloud only: owner when the server's GET /v0/permissions says owner: true, member when it says false; null while not read yet and for an event with no server. null for every other account_kind.",
     "flow_accounts": {
       "about": "The account of an account-making flow's events, where event_account alone doesn't say. The flow's origin decides the kind, never the account on screen.",
-      "happy_cloud_serverless": "A Happy Cloud event that belongs to no server: the Happy Cloud account's sign-in (sign_in_completed or sign_in_failed with method happy_cloud), cloud_server_created with result failed, and cloud_server_created or cloud_server_joined while the destination server's connection isn't known yet. account_kind happy_cloud, happy_identity the install ID, connection_hash null, member_role null.",
+      "happy_cloud_serverless": "A Happy Cloud event that belongs to no server: the Happy Cloud account's sign-in (sign_in_started, sign_in_completed, sign_in_failed or sign_in_cancelled with method happy_cloud), cloud_server_join_failed, cloud_server_created with result failed, and cloud_server_created or cloud_server_joined while the destination server's connection isn't known yet. account_kind happy_cloud, happy_identity the install ID, connection_hash null, member_role null.",
       "cloud_server_created_ok_and_joined": "The destination server's connection, once it is known (its server_id read); until then happy_cloud_serverless.",
       "happy_relay": "sign_in_completed with happy_relay_create or happy_relay_restore: happy_relay with the new account's anon_id. sign_in_failed with relay_create or relay_restore: happy_relay with the install ID (there is no account).",
-      "team_server": "sign_in_completed and sign_in_failed with team_server, and team_server_signed_in: team_server.",
+      "team_server": "sign_in_started, sign_in_completed, sign_in_failed and sign_in_cancelled with team_server, and team_server_signed_in: team_server.",
       "computer_code": "sign_in_completed with computer_code: my_computer, with the paired agent's agent_id once read, else the install ID and null connection_hash."
     },
     "attribution_fixture": {

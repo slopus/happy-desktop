@@ -28,6 +28,7 @@ import {
     type AnalyticsEvents,
     type AnalyticsFailureAction,
     type AnalyticsGettingInStep,
+    type AnalyticsJoinErrorCode,
     type AnalyticsMobilePairingMethod,
     type AnalyticsMobilePairingSurface,
     type AnalyticsModelProperties,
@@ -71,6 +72,7 @@ import {
     type HappyAgentTraceViewer,
     type HappyAgentWorkspaceSnapshot,
     type HappyAgentWorkspaceStore,
+    type HappyCloudInviteSnapshot,
     type HappyDesktopMobileStep,
     type HappyMobileOnboardingSnapshot,
     type HappyMobileOnboardingStore,
@@ -103,7 +105,10 @@ import type {
     DesktopCloudConnectReport,
     DesktopCloudConnectSurface,
 } from "./desktopCloudConnectStore";
-import type { DesktopCloudInviteReport } from "./desktopCloudInviteStore";
+import type {
+    DesktopCloudInviteJoinFailure,
+    DesktopCloudInviteReport,
+} from "./desktopCloudInviteStore";
 import type { DesktopCloudWaitlistReport } from "./desktopCloudWaitlistStore";
 import type { DesktopAgentBrokenStore } from "./desktopAgentBroken";
 import { localWebBuild } from "./localWebBuild";
@@ -244,7 +249,7 @@ export interface DesktopScreensSource {
     };
     /** An invitation, over everything else while one is on show. */
     readonly invite?: {
-        get(): unknown;
+        get(): HappyCloudInviteSnapshot | undefined;
         subscribe(listener: () => void): () => void;
     };
     /** This computer's setup holds the account on screen, with nothing over it. */
@@ -403,6 +408,11 @@ function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | un
             return view.servers.status === "loading" ? undefined : "servers";
         case "create":
             return view.waitlist?.joined ? "waitlist" : "create_server";
+        case "deviceCode":
+        case "deviceClaimed":
+        case "deviceConfirm":
+        case "deviceEnded":
+            return "qr_sign_in";
         case "signingIn":
         case "connecting":
         case "banned":
@@ -917,6 +927,7 @@ export function desktopSignInErrorCode(
             return "unreachable";
         case "invalid_credentials":
             return "denied";
+        case "expired":
         case "sign_in_expired":
         case "sign_in_required":
             return "expired";
@@ -928,6 +939,30 @@ export function desktopSignInErrorCode(
         case "rate_limited":
         case "locked":
             return "rate_limited";
+        default:
+            return "unknown";
+    }
+}
+
+/** Why an invitation did not join, by Happy Cloud's reason or the join's. */
+const INVITE_JOIN_ERROR_CODES: Record<DesktopCloudInviteJoinFailure, AnalyticsJoinErrorCode> = {
+    invalid: "invalid",
+    expired: "expired",
+    revoked: "revoked",
+    exhausted: "used_up",
+    accepted: "already_accepted",
+    emailMismatch: "email_mismatch",
+    unreachable: "unreachable",
+    failed: "unknown",
+};
+
+/** Why a server of the account's could not be added, from the shell's code. */
+function joinErrorCode(code: string): AnalyticsJoinErrorCode {
+    switch (code) {
+        case "unreachable":
+        case "remote_unavailable":
+        case "timed_out":
+            return "unreachable";
         default:
             return "unknown";
     }
@@ -2207,6 +2242,19 @@ export function desktopAnalyticsCreate(options: {
         cloudObserve: cloudObserveOf,
         cloudConnectReport(report) {
             switch (report.kind) {
+                case "signInStarted":
+                case "signInCancelled":
+                    // The Happy Cloud account's own, which is no server's.
+                    track(
+                        HAPPY_CLOUD_SERVERLESS,
+                        report.kind === "signInStarted" ? "sign_in_started" : "sign_in_cancelled",
+                        {
+                            method: "happy_cloud",
+                            surface: report.surface,
+                            ...(report.provider ? { sign_in_provider: report.provider } : {}),
+                        },
+                    );
+                    return;
                 case "signInCompleted":
                     // The Happy Cloud account's own, which is no server's.
                     track(HAPPY_CLOUD_SERVERLESS, "sign_in_completed", {
@@ -2253,15 +2301,30 @@ export function desktopAnalyticsCreate(options: {
                         track(subject, "cloud_server_joined", { via: "sign_in" }, trackOptions),
                     );
                     return;
+                case "serverJoinFailed":
+                    track(HAPPY_CLOUD_SERVERLESS, "cloud_server_join_failed", {
+                        via: "sign_in",
+                        error_code: joinErrorCode(report.code),
+                    });
+                    return;
             }
         },
         cloudInviteReport(report) {
+            const surface = onScreenId() === undefined ? "first_launch" : "add_account";
             switch (report.kind) {
+                case "signInStarted":
+                case "signInCancelled":
+                    track(
+                        HAPPY_CLOUD_SERVERLESS,
+                        report.kind === "signInStarted" ? "sign_in_started" : "sign_in_cancelled",
+                        { method: "happy_cloud", surface },
+                    );
+                    return;
                 case "signInCompleted":
                     // The flow listed no servers, so whether the account is new is not known.
                     track(HAPPY_CLOUD_SERVERLESS, "sign_in_completed", {
                         method: "happy_cloud",
-                        surface: onScreenId() === undefined ? "first_launch" : "add_account",
+                        surface,
                     });
                     return;
                 case "signInFailed": {
@@ -2277,6 +2340,12 @@ export function desktopAnalyticsCreate(options: {
                     destinationAwait(report.connectionId, (subject, trackOptions) =>
                         track(subject, "cloud_server_joined", { via: "invite_link" }, trackOptions),
                     );
+                    return;
+                case "joinFailed":
+                    track(HAPPY_CLOUD_SERVERLESS, "cloud_server_join_failed", {
+                        via: "invite_link",
+                        error_code: INVITE_JOIN_ERROR_CODES[report.reason],
+                    });
                     return;
             }
         },
@@ -2344,10 +2413,16 @@ export function desktopAnalyticsCreate(options: {
              * own welcome.
              */
             const gettingInCheck = (): void => {
-                // An invitation hides the way in; what is under it arrives
-                // again once it is gone.
-                if (source.invite?.get() !== undefined) {
-                    gettingIn = undefined;
+                // An invitation stands over the way in, its own step once per
+                // arrival; what is under it arrives again once it is gone.
+                const invite = source.invite?.get();
+                if (invite !== undefined) {
+                    if (invite.kind === "leaving" || gettingIn === "invite") return;
+                    gettingIn = "invite";
+                    track(HAPPY_CLOUD_SERVERLESS, "onboarding_step_viewed", {
+                        step: "invite",
+                        surface: onScreenId() === undefined ? "first_launch" : "add_account",
+                    });
                     return;
                 }
                 let next:

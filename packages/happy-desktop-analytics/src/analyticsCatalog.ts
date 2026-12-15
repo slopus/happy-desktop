@@ -241,6 +241,8 @@ export const ANALYTICS_GETTING_IN_STEPS = [
     "servers",
     "create_server",
     "waitlist",
+    "qr_sign_in",
+    "invite",
 ] as const;
 export type AnalyticsGettingInStep = (typeof ANALYTICS_GETTING_IN_STEPS)[number];
 
@@ -382,8 +384,17 @@ export type AnalyticsSignInErrorCode = (typeof ANALYTICS_SIGN_IN_ERROR_CODES)[nu
 export const ANALYTICS_SIGN_IN_METHODS = ["happy_cloud", "team_server"] as const;
 export type AnalyticsSignInMethod = (typeof ANALYTICS_SIGN_IN_METHODS)[number];
 
-/** The way Happy Cloud's account was signed in: a provider, or a code sent by email. */
-export const ANALYTICS_SIGN_IN_PROVIDERS = ["apple", "google", "github", "email"] as const;
+/**
+ * The way Happy Cloud's account was signed in: a provider, a code sent by
+ * email, or a code a phone already signed in scanned.
+ */
+export const ANALYTICS_SIGN_IN_PROVIDERS = [
+    "apple",
+    "google",
+    "github",
+    "email",
+    "qr_code",
+] as const;
 export type AnalyticsSignInProvider = (typeof ANALYTICS_SIGN_IN_PROVIDERS)[number];
 
 /**
@@ -400,6 +411,20 @@ export type AnalyticsWay = (typeof ANALYTICS_WAYS)[number];
 
 /** How a Happy Cloud server came to this app other than by creating it. */
 export const ANALYTICS_JOIN_VIAS = ["invite_link", "sign_in"] as const;
+export type AnalyticsJoinVia = (typeof ANALYTICS_JOIN_VIAS)[number];
+
+/** Why a Happy Cloud server could not be added: the invitation's own reason, or the join's. */
+export const ANALYTICS_JOIN_ERROR_CODES = [
+    "expired",
+    "revoked",
+    "used_up",
+    "already_accepted",
+    "invalid",
+    "email_mismatch",
+    "unreachable",
+    "unknown",
+] as const;
+export type AnalyticsJoinErrorCode = (typeof ANALYTICS_JOIN_ERROR_CODES)[number];
 
 /** A Happy Cloud server's onboarding gate; one this client does not know is `unknown`. */
 export const ANALYTICS_ONBOARDING_GATES = [
@@ -527,17 +552,34 @@ export interface AnalyticsEvents {
         /** Happy Cloud's, when the way it was signed in is known. */
         readonly sign_in_provider?: AnalyticsSignInProvider;
     };
-    /** A sign-in failed; leaving it sends nothing. */
+    /** The person began a sign-in: a provider pressed, an email code sent, or a phone's code shown. */
+    readonly sign_in_started: {
+        readonly method: "happy_cloud";
+        readonly surface: AnalyticsSignInSurface;
+        readonly sign_in_provider?: AnalyticsSignInProvider;
+    };
+    /** A sign-in failed; leaving it is `sign_in_cancelled`. */
     readonly sign_in_failed: {
         readonly method: AnalyticsSignInMethod;
         readonly error_code: AnalyticsSignInErrorCode;
         /** Happy Cloud's, when the way it was signed in is known. */
         readonly sign_in_provider?: AnalyticsSignInProvider;
     };
+    /** A sign-in that was begun was left before it ended. */
+    readonly sign_in_cancelled: {
+        readonly method: "happy_cloud";
+        readonly surface: AnalyticsSignInSurface;
+        readonly sign_in_provider?: AnalyticsSignInProvider;
+    };
     /** Creating a Happy Cloud server was answered, from the request to its answer. */
     readonly cloud_server_created: AnalyticsOutcome & { readonly duration: AnalyticsDuration };
     /** A Happy Cloud server was added to this app, other than by creating it. */
-    readonly cloud_server_joined: { readonly via: (typeof ANALYTICS_JOIN_VIAS)[number] };
+    readonly cloud_server_joined: { readonly via: AnalyticsJoinVia };
+    /** Adding a Happy Cloud server other than by creating it did not work. */
+    readonly cloud_server_join_failed: {
+        readonly via: AnalyticsJoinVia;
+        readonly error_code: AnalyticsJoinErrorCode;
+    };
     /** The notice that a waitlisted Happy Cloud server let its member in came on screen. */
     readonly cloud_waitlist_notice_shown: Record<string, never>;
     /** That notice was pressed, opening the server's setup. */
@@ -754,13 +796,27 @@ export const ANALYTICS_EVENT_RULES: {
         surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
         sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
     },
+    sign_in_started: {
+        method: oneOf(["happy_cloud"]),
+        sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
+        surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
+    },
     sign_in_failed: {
         method: oneOf(ANALYTICS_SIGN_IN_METHODS),
         error_code: oneOf(ANALYTICS_SIGN_IN_ERROR_CODES),
         sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
     },
+    sign_in_cancelled: {
+        method: oneOf(["happy_cloud"]),
+        sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
+        surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
+    },
     cloud_server_created: { ...OUTCOME_RULES, duration: oneOf(ANALYTICS_DURATIONS) },
     cloud_server_joined: { via: oneOf(ANALYTICS_JOIN_VIAS) },
+    cloud_server_join_failed: {
+        via: oneOf(ANALYTICS_JOIN_VIAS),
+        error_code: oneOf(ANALYTICS_JOIN_ERROR_CODES),
+    },
     cloud_waitlist_notice_shown: {},
     cloud_waitlist_notice_opened: {},
     cloud_waitlist_notice_dismissed: {},
