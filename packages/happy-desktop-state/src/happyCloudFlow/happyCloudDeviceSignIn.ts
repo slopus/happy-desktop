@@ -95,7 +95,7 @@ export type HappyCloudDeviceSignInHostState =
       }
     /** A phone scanned it: the person confirms there. */
     | { readonly kind: "claimed"; readonly emoji: readonly string[]; readonly expiresAt: number }
-    /** The phone approved, and its grant checked out: signing in waits for the person's yes. */
+    /** The phone approved, and its grant checked out: signing in starts at once. */
     | {
           readonly kind: "answered";
           readonly accountLabel: string;
@@ -103,7 +103,7 @@ export type HappyCloudDeviceSignInHostState =
           /** When the grant stops being taken (epoch ms). */
           readonly expiresAt: number;
       }
-    /** The person said yes; the account API is trading the grant for the server's sign-in. */
+    /** The account API is trading the grant for the server's sign-in. */
     | { readonly kind: "redeeming"; readonly accountLabel: string; readonly serverName: string }
     /** Signed in: the server is a connection of this app. */
     | { readonly kind: "signedIn"; readonly connectionId: string }
@@ -125,7 +125,7 @@ export interface HappyCloudDeviceSignInHost {
     begin(): Promise<HappyCloudDeviceSignInHostUpdate>;
     /** Answers once the request is past `version`, or at once when it already is. */
     wait(attemptId: string, version: number): Promise<HappyCloudDeviceSignInHostUpdate>;
-    /** The person's yes to the account and server on screen. */
+    /** Trades the phone's approved grant for the server's sign-in. */
     confirm(attemptId: string): Promise<void>;
     /** Stops the request; the relay tells the phone. */
     cancel(attemptId: string): Promise<void>;
@@ -144,8 +144,6 @@ export interface HappyCloudDeviceSignInStore {
     subscribe(listener: () => void): () => void;
     /** A new code: the one on show, if any, is cancelled first. */
     codeShow(): void;
-    /** Sign in as the account on screen. */
-    signInConfirm(): void;
     /** Cancel, Back, or leaving the screen: the request is cancelled and the store is idle. */
     signInCancel(): void;
 }
@@ -185,6 +183,10 @@ export function happyCloudDeviceSignInStoreCreate(input: {
             input.onSignedIn?.(next.connectionId);
             return;
         }
+        // The phone's approval is the person's yes: nothing is asked again here.
+        // The shell moves it to redeeming; the wait under way hears it.
+        if (next.kind === "answered" && current)
+            void host.confirm(current.attemptId).catch(() => undefined);
         if (next.kind === "expired" || next.kind === "failed" || next.kind === "cancelled") {
             current = undefined;
             run = undefined;
@@ -231,11 +233,6 @@ export function happyCloudDeviceSignInStoreCreate(input: {
             return () => listeners.delete(listener);
         },
         codeShow,
-        signInConfirm() {
-            if (state.kind !== "answered" || !current) return;
-            // The shell moves it to redeeming; the wait under way hears it.
-            void host.confirm(current.attemptId).catch(() => undefined);
-        },
         signInCancel() {
             stop();
             if (state.kind !== "idle") set({ kind: "idle" });

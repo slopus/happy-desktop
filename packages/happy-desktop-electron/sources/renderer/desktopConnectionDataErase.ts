@@ -9,6 +9,7 @@ export function desktopConnectionStorageKeys(happyAgentId: string): readonly str
         `happy.connection-history.v1:${happyAgentId}`,
         `happy.welcome.v1:${happyAgentId}`,
         desktopOnboardingStateKey(happyAgentId),
+        `happy.onboarding.mobile.v1:${happyAgentId}`,
         desktopCloudServerCreatedKey(happyAgentId),
     ];
 }

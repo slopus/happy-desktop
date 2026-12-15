@@ -65,7 +65,6 @@ import {
     userEnvironmentReportRead,
     happyAgentProfileRead,
     happyAgentProfileWireSaved,
-    type HappyAgentPhonePairingHost,
 } from "happy-desktop-state";
 import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -483,8 +482,6 @@ export function happyAgentConnectionOpen(input: {
     readonly deviceBridges?: boolean;
     /** The shell's runner for this computer, when this is a Happy Cloud server and it has one. */
     readonly thisComputerHost?: HappyAgentThisComputerHost;
-    /** The shell's way to sign a phone in to this Happy Cloud server, from setup's phone step. */
-    readonly phonePairingHost?: HappyAgentPhonePairingHost;
     /** Drops this Happy Cloud server from the window, after leaving or deleting it. */
     readonly cloudServer?: { readonly name: string; readonly forget: () => Promise<void> };
     /** Whether this is a Happy Cloud server, in the desktop or on the web. */
@@ -599,14 +596,14 @@ export function happyAgentConnectionOpen(input: {
         onStateChange: (state) => desktopOnboardingStateUpdate(input.happyAgentId, state),
         mobileSkipped: desktopHappyMobileOnboardingSkipped(input.happyAgentId),
         onMobileSkip: () => desktopHappyMobileOnboardingSkip(input.happyAgentId),
-        guidedMobileSetup: input.guidedMobileSetup,
+        // Every Happy Agent's setup asks whether Happy is on the phone first.
+        guidedMobileSetup: true,
         mobileConnector,
         ...(cloudRequest
             ? {
                   cloudRequest,
                   onSessionChanged: input.deps.sessionChanged,
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
-                  ...(input.phonePairingHost ? { phonePairing: input.phonePairingHost } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   ...(input.deps.cloudObserve

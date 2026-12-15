@@ -787,7 +787,6 @@ export {
     type CloudOnboardingPerk,
     type CloudOnboardingPromotion,
     type CloudOnboardingInvite,
-    type CloudOnboardingPhoneSignIn,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
     type CloudOnboardingStepGroup,
@@ -990,6 +989,7 @@ export {
     type SetupPageProps,
     type SetupProgressProps,
 } from "./SetupPage";
+export { SetupRestartContext, SetupRestartCorner, type SetupRestart } from "./SetupRestart";
 export {
     type SearchResultAvatar,
     type SearchResultGroup,

@@ -7,6 +7,7 @@ import { LottieScene, type LottieSceneName } from "./LottieScene";
 import { OnboardingSky } from "./OnboardingSky";
 import { ScrollArea } from "./Scrollbar";
 import { SetupCommand } from "./SetupCommand";
+import { SetupRestartCorner } from "./SetupRestart";
 import { Spinner } from "./Spinner";
 import type { ThemeMode } from "./ThemeScope";
 import { WindowDragRegion } from "./TitleBar";
@@ -189,7 +190,10 @@ export interface SetupPageProps {
     readonly footnote?: ReactNode;
     /** Pinned to the bottom-right corner, outside the page's own bands. */
     readonly help?: ReactNode;
-    /** The step before this one, pinned to the bottom-left corner. Omitted on the first. */
+    /**
+     * Closing a dialog drawn as a page, pinned to the bottom-left corner. Setup's
+     * own pages have no Back: that corner offers Restart under a `SetupRestartContext`.
+     */
     readonly back?: SetupPageCornerAction;
     /**
      * Leaving the sequence to finish it later: one control in the top corner
@@ -511,7 +515,9 @@ export function SetupPage(props: SetupPageProps) {
                         {local.back.label}
                     </Button>
                 </div>
-            ) : null}
+            ) : (
+                <SetupRestartCorner className="happy-setup-page__back" />
+            )}
             {local.help ? (
                 <div className="happy-setup-page__help" data-happy-desktop-ui="setup-page-help">
                     {local.help}

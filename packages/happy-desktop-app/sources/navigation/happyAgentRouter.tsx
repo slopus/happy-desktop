@@ -139,12 +139,6 @@ export interface HappyAgentRouterContext {
      * packaged Electron; a browser tab opens links its own way.
      */
     readonly externalLinkOpen?: (url: string) => void;
-    /**
-     * Exit from a Happy Cloud server's profile-only setup: out of it, onto the
-     * server last opened that is ready to use. Present only for a Happy Cloud
-     * server in a shell that signs in to Happy Cloud.
-     */
-    readonly cloudSetupExit?: () => void;
     readonly debug?: AppHappyAgentDebugStore;
     /** Live renderer diagnostics, present only in an explicitly debug-launched desktop window. */
     readonly performance?: LivePerformanceStore;
@@ -358,7 +352,6 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             {...(setup.payments ? { payments: setup.payments } : {})}
             {...(setup.providers ? { providers: setup.providers } : {})}
             {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
-            {...(context.cloudSetupExit ? { onSetupExit: context.cloudSetupExit } : {})}
         >
             {content}
         </HappyAgentOnboardingBoundary>

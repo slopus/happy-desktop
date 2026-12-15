@@ -73,7 +73,7 @@ export interface DesktopMobileSetupProps {
     readonly phoneApp?: {
         /** Unanswered until the reader picks a card. */
         readonly choice: PhoneAppChoice | undefined;
-        onChoose(choice: PhoneAppChoice | undefined): void;
+        onChoose(choice: PhoneAppChoice): void;
     };
 }
 
@@ -199,7 +199,6 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
                     onSelect: () => phoneApp.onChoose("installed"),
                 },
                 secondary: skip,
-                back: { label: "Back", onSelect: () => phoneApp.onChoose(undefined) },
                 children: <PhoneAppDownload note="After downloading, hit Show Pairing QR below." />,
                 copy: "Scan with your phone's camera to get the app.",
                 decoration: <SetupDrift scenes={DOWNLOAD_DRIFT} />,
@@ -222,9 +221,6 @@ export function desktopMobileSetupPage(props: DesktopMobileSetupProps): SetupPag
             ...(completed
                 ? { action: { label: "Continue", onSelect: props.onContinue } }
                 : { secondary: skip }),
-            ...(phoneApp
-                ? { back: { label: "Back", onSelect: () => phoneApp.onChoose(undefined) } }
-                : {}),
             children: legacy ? (
                 <MobileLegacyLinkCodes
                     pairing={props.pairingOptions.view}

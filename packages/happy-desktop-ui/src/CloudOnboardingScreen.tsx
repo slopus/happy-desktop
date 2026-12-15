@@ -39,9 +39,6 @@ import { Button } from "./Button";
 import type { ThemeMode } from "./ThemeScope";
 import { Icon } from "./Icon";
 import { LottieScene } from "./LottieScene";
-import { MobileDirectEmoji } from "./MobileDirectConnection";
-import { PairingCode, PairingCodePlaceholder, PairingResult } from "./MobilePairingParts";
-import { Ionicon } from "./vectorIcons/VectorIcon";
 import { PHONE_APP_FIRST_STEP, PhoneAppDownload, PhoneAppStrong } from "./PhoneApp";
 
 /** One step in the bar across the top, in the server's order. */
@@ -153,11 +150,6 @@ export type CloudOnboardingView =
           readonly registered: boolean;
           /** The email the reader signs in to Happy Cloud with, to use on the phone too. */
           readonly email?: string;
-          /**
-           * Signing a phone in from here, one code in the stores' place.
-           * Absent where this computer cannot: the stores' codes stand.
-           */
-          readonly phone?: CloudOnboardingPhoneSignIn;
       }
     | {
           readonly kind: "payment";
@@ -195,38 +187,6 @@ export type CloudOnboardingView =
           /** For `waitForAdmin`: the owners who can finish it, by name. */
           readonly owners?: readonly string[];
       };
-
-/**
- * Signing a phone in to the server from the phone step: a code the phone
- * scans, then the four emoji both screens show and this computer's answer.
- */
-export type CloudOnboardingPhoneSignIn =
-    | { readonly kind: "making" }
-    | {
-          readonly kind: "code";
-          readonly link: string;
-          readonly expiresAt: number;
-          readonly now: number;
-      }
-    | {
-          readonly kind: "claimed";
-          readonly emoji: readonly string[];
-          /** Emoji match was pressed and is on its way. */
-          readonly approving?: boolean;
-          /** Why the last Emoji match did not go through. */
-          readonly problem?: string;
-          onMatch(): void;
-          onMismatch(): void;
-      }
-    /** Approved here; the phone is finishing. */
-    | { readonly kind: "approved" }
-    | { readonly kind: "redeemed" }
-    | {
-          readonly kind: "ended";
-          readonly reason: "expired" | "cancelled" | "mismatch";
-          onRetry(): void;
-      }
-    | { readonly kind: "failed"; readonly message: string; onRetry(): void };
 
 export interface CloudOnboardingScreenProps {
     readonly appearance: ThemeMode;
@@ -321,164 +281,6 @@ function PhoneSignedIn() {
         </span>
     );
 }
-
-/** Why a code is no longer any use, with a new one a press away. */
-const PHONE_ENDED = {
-    expired: { title: "This code expired", detail: "Nobody used it in time." },
-    cancelled: { title: "Signing in was cancelled", detail: "The phone stopped it." },
-    mismatch: {
-        title: "Nothing was signed in",
-        detail: "The emoji didn't match, so that phone gets no access.",
-    },
-} as const;
-
-/**
- * The phone step while a phone signs in from here: one code, then the
- * server and the phone side by side over the four emoji, and two answers
- * that weigh the same. Nothing is focused or preferred: the person decides.
- */
-function phonePage(
-    phone: CloudOnboardingPhoneSignIn,
-    server: string,
-): { readonly title: string; readonly copy: ReactNode; readonly body: ReactNode } {
-    const frame = (body: ReactNode) => (
-        <div
-            className="happy-cloud-onboarding__phone"
-            data-happy-desktop-ui="cloud-onboarding-phone"
-            data-state={phone.kind}
-        >
-            {body}
-        </div>
-    );
-    switch (phone.kind) {
-        case "making":
-        case "code":
-            return {
-                title: "Get Happy on your phone",
-                copy: `Scan with your phone's camera to sign in to ${server}. No password needed.`,
-                body: frame(
-                    phone.kind === "making" ? (
-                        <PairingCodePlaceholder size={PHONE_CODE_SIZE} />
-                    ) : (
-                        <PairingCode
-                            data={phone.link}
-                            expiresAt={phone.expiresAt}
-                            label="Sign-in code for your phone"
-                            mark="happy"
-                            now={phone.now}
-                            size={PHONE_CODE_SIZE}
-                            testId="cloud-onboarding-phone-code"
-                        />
-                    ),
-                ),
-            };
-        case "claimed":
-            return {
-                title: "Do the emoji match?",
-                copy: "Check all four on your own phone, in the same order. If they don't match, someone else scanned the code.",
-                body: frame(
-                    <>
-                        <span className="happy-cloud-onboarding__phone-devices">
-                            <span className="happy-cloud-onboarding__phone-device">
-                                <Ionicon name="server-outline" size={16} />
-                                {server}
-                            </span>
-                            <Ionicon name="arrow-forward" size={14} />
-                            <span className="happy-cloud-onboarding__phone-device">
-                                <Ionicon name="phone-portrait-outline" size={16} />
-                                Phone
-                            </span>
-                        </span>
-                        <MobileDirectEmoji emoji={phone.emoji} size={64} />
-                        <span
-                            aria-label="Do the emoji match your phone?"
-                            className="happy-cloud-onboarding__phone-answers"
-                            role="group"
-                        >
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-mismatch"
-                                disabled={phone.approving}
-                                onClick={phone.onMismatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Don&apos;t match
-                            </Button>
-                            <Button
-                                className="happy-cloud-onboarding__phone-answer"
-                                data-testid="cloud-onboarding-phone-match"
-                                disabled={phone.approving}
-                                loading={phone.approving}
-                                onClick={phone.onMatch}
-                                size="medium"
-                                variant="secondary"
-                            >
-                                Emoji match
-                            </Button>
-                        </span>
-                        {phone.problem ? (
-                            <span
-                                className="happy-cloud-onboarding__row-detail"
-                                data-tone="problem"
-                                role="status"
-                            >
-                                {phone.problem}
-                            </span>
-                        ) : null}
-                    </>,
-                ),
-            };
-        case "approved":
-            return {
-                title: "Finishing on your phone",
-                copy: `Your phone is signing in to ${server}.`,
-                body: frame(
-                    <span className="happy-cloud-onboarding__row-detail" role="status">
-                        <Spinner size={14} />
-                        Waiting for your phone…
-                    </span>,
-                ),
-            };
-        case "redeemed":
-            return {
-                title: "Your phone is connected",
-                copy: "Notifications and your team's chats will follow you.",
-                body: frame(<PhoneSignedIn />),
-            };
-        case "ended":
-        case "failed": {
-            const ended =
-                phone.kind === "ended"
-                    ? PHONE_ENDED[phone.reason]
-                    : { title: "Signing in didn't work", detail: phone.message };
-            return {
-                title: "Get Happy on your phone",
-                copy: `Scan with your phone's camera to sign in to ${server}. No password needed.`,
-                body: frame(
-                    <PairingResult
-                        detail={ended.detail}
-                        icon={phone.kind === "failed" ? "close-circle" : "time-outline"}
-                        title={ended.title}
-                        tone={phone.kind === "failed" ? "danger" : "neutral"}
-                    >
-                        <Button
-                            data-testid="cloud-onboarding-phone-retry"
-                            onClick={phone.onRetry}
-                            size="small"
-                            variant="secondary"
-                        >
-                            Show a new code
-                        </Button>
-                    </PairingResult>,
-                ),
-            };
-        }
-    }
-}
-
-/** The phone code's edge; the stores' codes are 176. */
-const PHONE_CODE_SIZE = 200;
 
 function page(
     view: CloudOnboardingView,
@@ -703,8 +505,6 @@ function page(
                 ),
             };
         case "mobileApp": {
-            const phone = view.registered ? undefined : view.phone;
-            if (phone) return phonePage(phone, server);
             if (view.registered)
                 return {
                     title: "Your phone is connected",

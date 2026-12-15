@@ -136,19 +136,9 @@ const SPECIMENS: readonly {
         view: { kind: "deviceClaimed", emoji: ["🦊", "🌵", "🚀", "🍩"] },
     },
     {
-        label: "QR confirm",
-        detail: "the phone approved · Sign in as its account to its server, or Cancel",
-        view: { kind: "deviceConfirm", accountLabel: "steve@example.com", serverName: "acme" },
-    },
-    {
         label: "QR signing in",
-        detail: "Sign in pressed · signing in, then into the server",
-        view: {
-            kind: "deviceConfirm",
-            accountLabel: "steve@example.com",
-            serverName: "acme",
-            busy: true,
-        },
+        detail: "the phone approved · signing in, then into the server",
+        view: { kind: "deviceSigningIn", accountLabel: "steve@example.com", serverName: "acme" },
     },
     {
         label: "QR expired",
@@ -483,7 +473,6 @@ export function CloudConnectScreenPage() {
                             <ThemeScope mode={specimen.mode}>
                                 <CloudConnectScreen
                                     appearance={specimen.mode}
-                                    onBack={noop}
                                     onClose={noop}
                                     onContinue={noop}
                                     onSignIn={noop}
@@ -504,14 +493,16 @@ export function CloudConnectScreenPage() {
                                     onServerPick={noop}
                                     onServersRetry={noop}
                                     onDeviceSignInOpen={noop}
-                                    onDeviceSignInConfirm={noop}
                                     onDeviceCodeRenew={noop}
                                     {...(specimen.usable ? {} : { local: { onOpen: noop } })}
                                     view={specimen.view}
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.
                                     {...(specimen.view.kind === "create"
-                                        ? { picture: CREATE_PICTURE, createSteps: cloudOnboardingStepsAt("server") }
+                                        ? {
+                                              picture: CREATE_PICTURE,
+                                              createSteps: cloudOnboardingStepsAt("server"),
+                                          }
                                         : {})}
                                 />
                             </ThemeScope>,

@@ -5,7 +5,7 @@ import type {
     AppHappyAgentOutageSnapshot,
     AppHappyAgentOutageStore,
 } from "happy-desktop-app";
-import { SetupPage, SetupPrompt } from "happy-desktop-ui";
+import { SetupPage, SetupPrompt, SetupRestartContext } from "happy-desktop-ui";
 import { drainKeyOf, PLANNED_RESTART_GRACE_MS } from "./desktopAgentUpdateStore";
 import { LOCAL_HAPPY_AGENT_ID, type HappyAgentDirectoryStore } from "./happyAgentDirectoryStore";
 import type { DesktopRuntimeStore } from "./runtimeStore";
@@ -359,39 +359,41 @@ export function DesktopAgentBrokenGate(props: {
         : restartStatus(snapshot.install);
     const restarting = status?.busy === true;
     return (
-        <SetupPage
-            {...(snapshot.restartable
-                ? {
-                      action: {
-                          busy: restarting,
-                          label: "Restart Happy Agent",
-                          onSelect: props.store.restart,
-                      },
-                  }
-                : {})}
-            {...(snapshot.install.phase === "draining" && snapshot.install.killable
-                ? { secondary: { label: "Stop it now", onSelect: props.store.kill } }
-                : {})}
-            copy={
-                snapshot.restartable
-                    ? "Happy will reconnect when the local agent returns."
-                    : "Restart your external Happy Agent to reconnect."
-            }
-            data-testid="desktop-agent-broken-screen"
-            scene="owl"
-            status={status ?? { label: "The local Happy Agent is not responding." }}
-            statusReserved
-            title="Happy is in a broken state"
-        >
-            <SetupPrompt
-                label="diagnostic details"
-                preview={
-                    snapshot.install.phase === "error"
-                        ? snapshot.install.message
-                        : (snapshot.message ?? "The local Happy Agent is not responding.")
+        <SetupRestartContext value={undefined}>
+            <SetupPage
+                {...(snapshot.restartable
+                    ? {
+                          action: {
+                              busy: restarting,
+                              label: "Restart Happy Agent",
+                              onSelect: props.store.restart,
+                          },
+                      }
+                    : {})}
+                {...(snapshot.install.phase === "draining" && snapshot.install.killable
+                    ? { secondary: { label: "Stop it now", onSelect: props.store.kill } }
+                    : {})}
+                copy={
+                    snapshot.restartable
+                        ? "Happy will reconnect when the local agent returns."
+                        : "Restart your external Happy Agent to reconnect."
                 }
-                prompt={desktopAgentBrokenPrompt(snapshot)}
-            />
-        </SetupPage>
+                data-testid="desktop-agent-broken-screen"
+                scene="owl"
+                status={status ?? { label: "The local Happy Agent is not responding." }}
+                statusReserved
+                title="Happy is in a broken state"
+            >
+                <SetupPrompt
+                    label="diagnostic details"
+                    preview={
+                        snapshot.install.phase === "error"
+                            ? snapshot.install.message
+                            : (snapshot.message ?? "The local Happy Agent is not responding.")
+                    }
+                    prompt={desktopAgentBrokenPrompt(snapshot)}
+                />
+            </SetupPage>
+        </SetupRestartContext>
     );
 }

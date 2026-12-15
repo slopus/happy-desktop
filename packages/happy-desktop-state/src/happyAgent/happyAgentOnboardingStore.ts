@@ -17,11 +17,6 @@ import {
 } from "./happyAgentOnboardingComputer.js";
 import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
-    happyAgentPhonePairingStoreCreate,
-    type HappyAgentPhonePairingHost,
-    type HappyAgentPhonePairingStore,
-} from "./happyAgentPhonePairing.js";
-import {
     happyAgentOnboardingGateStance,
     happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
@@ -208,11 +203,6 @@ export interface HappyAgentOnboardingStore {
     /** The computer gate's dialogs, its setup command and "Connect this Mac". */
     readonly computer: HappyAgentOnboardingComputerStore;
     /**
-     * Signing a phone in to this Happy Cloud server from the phone step, where
-     * the desktop shell can. Absent elsewhere: the step offers the stores.
-     */
-    readonly phonePairing?: HappyAgentPhonePairingStore;
-    /**
      * The card bonus the payment method step offers, read each time the step
      * comes on screen. Absent off Happy Cloud.
      */
@@ -334,8 +324,6 @@ export function happyAgentOnboardingStoreCreate(
          * computer up finds the AI sign-ins on it, which usually finishes both.
          */
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
-        /** The desktop shell's way to sign a phone in to this server from the phone step. */
-        readonly phonePairing?: HappyAgentPhonePairingHost;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
         /**
@@ -409,10 +397,6 @@ export function happyAgentOnboardingStoreCreate(
         request: options.cloudRequest,
         thisComputer: options.thisComputer,
     });
-    // A phone that finished signing in completes the step on the server: read it now.
-    const phonePairing = options.phonePairing
-        ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => refresh())
-        : undefined;
     const cardBonus = options.cloudRequest
         ? happyAgentPromotionStoreCreate({ request: options.cloudRequest, id: "card-bonus" })
         : undefined;
@@ -560,20 +544,6 @@ export function happyAgentOnboardingStoreCreate(
         ) {
             discoveryUnsubscribe();
             discoveryUnsubscribe = undefined;
-        }
-        // The phone step's code is made while the step is on screen and a
-        // phone is still wanted, and stopped once it is not.
-        if (phonePairing) {
-            const wanted =
-                gate?.kind === "mobileApp" &&
-                !walk.answer?.cached &&
-                walk.top !== "other" &&
-                flow?.screen === "walking" &&
-                (!flow.stance || flow.stance === "act") &&
-                gate.status === "open" &&
-                !gate.registered;
-            if (wanted) phonePairing.pairingEnsure();
-            else if (phonePairing.get().kind !== "idle") phonePairing.pairingStop();
         }
         // Whether a card still earns credit is read as its step comes on screen,
         // and again once a card is on file and the bonus claimed.
@@ -1241,7 +1211,6 @@ export function happyAgentOnboardingStoreCreate(
     return {
         mobile,
         computer,
-        ...(phonePairing ? { phonePairing } : {}),
         ...(cardBonus ? { cardBonus } : {}),
         get: () => snapshot,
         onboardingBegin() {
@@ -1423,7 +1392,6 @@ export function happyAgentOnboardingStoreCreate(
             stop();
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
-            phonePairing?.[Symbol.dispose]();
             cardBonus?.[Symbol.dispose]();
             listeners.clear();
         },

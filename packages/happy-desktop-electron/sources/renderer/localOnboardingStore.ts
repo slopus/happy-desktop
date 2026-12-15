@@ -26,7 +26,6 @@ import type {
     HappyDesktopBridge,
     LocalAssistantState,
     LocalOnboardingSnapshot,
-    LocalOnboardingStepBack,
 } from "../shared/desktopContract";
 import {
     LocalProviderClisUnavailable,
@@ -152,7 +151,6 @@ export interface LocalOnboardingStore {
     agentSetupBegin(): void;
     chiefOfStaffSetup(): void;
     assistantsContinue(): void;
-    stepBack(step: LocalOnboardingStepBack): void;
     /** Runs Grok’s own sign-in through Happy Agent. */
     assistantSignIn(id: "grok"): void;
     /** Installs a missing assistant from its vendor through Happy Agent. */
@@ -1558,9 +1556,6 @@ export function localOnboardingStoreCreate(
         },
         assistantsContinue() {
             attempt(bridge.onboardingAssistantsContinue(), "Happy could not continue setup.");
-        },
-        stepBack(step) {
-            attempt(bridge.onboardingStepBack(step), "Happy could not go back to that step.");
         },
         assistantSignIn(id) {
             signInStart(id);

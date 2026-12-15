@@ -40,8 +40,6 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly placeholderSeed: string;
     readonly onRetry: () => void;
     readonly onExternalOpen?: (url: string) => void;
-    /** Exit from a profile-only setup: onto the server last opened that is ready to use. */
-    readonly onSetupExit?: () => void;
     /** A Happy Cloud server's AI connections, plugins and payments, for its gates. */
     readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
@@ -71,10 +69,13 @@ export function HappyAgentOnboardingBoundary(props: {
         props.store.mobile.get,
     );
     const online = props.online;
-    // The offer leads to the direct code; the connector is read only while it is on screen.
-    const pairing = snapshot.state?.completed === false && mobile.status === "pairing";
+    // The connector is read only while the phone step's code is on screen.
+    const pairing =
+        snapshot.state?.completed === false &&
+        ((mobile.status === "desktop" && mobile.step.kind === "link") ||
+            mobile.status === "pairing");
     const pairingOptions = useAppMobilePairingOptions({
-        layout: "setup",
+        layout: mobile.status === "desktop" ? "dialog" : "setup",
         direct: pairing ? props.store.mobile.direct : happyAgentMobileConnectorStoreUnfollowed,
         clock: props.clock,
         online: () => online,
@@ -98,7 +99,6 @@ export function HappyAgentOnboardingBoundary(props: {
             <SetupCover>
                 <AppCloudOnboarding
                     appearance={appearance.mode}
-                    clock={props.clock}
                     placeholderSeed={props.placeholderSeed}
                     profile={props.profile}
                     profileSnapshot={profile}
@@ -134,7 +134,6 @@ export function HappyAgentOnboardingBoundary(props: {
         return (
             <ProfileSetupScreen
                 appearance={appearance.mode}
-                {...(props.onSetupExit ? { onExit: props.onSetupExit } : {})}
                 // A Happy Cloud server is not online until this profile exists,
                 // and its profile route answers regardless, so the button
                 // waits only on the profile itself; a save that can't reach

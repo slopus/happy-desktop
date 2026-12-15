@@ -381,52 +381,6 @@
     gap: 32px;
 }
 
-/*
- * A phone signing in from the phone step: one column, centred, 16 apart: the
- * code, or the server and the phone over the four emoji and the two answers.
- */
-.happy-cloud-onboarding__phone {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 16px;
-}
-
-.happy-cloud-onboarding__phone-devices {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: color-mix(in srgb, var(--onboarding-foreground) 72%, transparent);
-    font-family: var(--happy-font-ui);
-    font-size: 13px;
-    line-height: 16px;
-}
-
-.happy-cloud-onboarding__phone-device {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--onboarding-foreground);
-    font-weight: 500;
-}
-
-/* The two answers weigh the same: one face, one width, side by side. */
-.happy-cloud-onboarding__phone-answers {
-    display: flex;
-    gap: 12px;
-}
-
-.happy-cloud-onboarding__phone-answer.happy-button {
-    flex: 1 1 0;
-    min-width: 148px;
-}
-
-.happy-cloud-onboarding__phone .happy-cloud-onboarding__row-detail {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
 .happy-cloud-onboarding__store {
     display: flex;
     flex-direction: column;

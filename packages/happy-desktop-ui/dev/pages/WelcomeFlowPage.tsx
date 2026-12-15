@@ -184,7 +184,6 @@ function cloudSignIn(
         >
             <CloudConnectScreen
                 appearance={appearance}
-                onBack={noop}
                 onClose={noop}
                 onContinue={noop}
                 onCreate={noop}

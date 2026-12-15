@@ -303,55 +303,6 @@ it("counts down after too many tries and holds Send until it is over", async () 
 });
 
 /*
- * The start page's Happy Cloud card already made the case, so it opens on the
- * browser sign-in, not on another welcome, and leaving the sign-in returns to
- * the start page.
- */
-it("opens the start page's way in on the welcome, signs in the way chosen, and Cancel goes back to it", async () => {
-    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
-    const bridge = {
-        serverSignInBegin: vi.fn(async () => ({
-            ok: true as const,
-            value: { attemptId: "a1", host: "cloud.happy.engineering" },
-        })),
-        // The browser never answers: the person changes their mind first.
-        serverSignInFinish: vi.fn(() => new Promise<never>(() => undefined)),
-        serverSignInCancel: vi.fn(async () => undefined),
-    };
-    const store = desktopCloudConnectStoreCreate({
-        cloud,
-        bridge,
-        servers: NO_SERVERS,
-    });
-    store.welcomeConnectOpen();
-    await vi.waitFor(() => expect(store.get()).toEqual({ kind: "welcome", start: true }));
-    store.signInStart("github");
-    expect(store.get()).toEqual({ kind: "signingIn", start: true });
-    await vi.waitFor(() => expect(bridge.serverSignInFinish).toHaveBeenCalledWith("a1"));
-    expect(bridge.serverSignInBegin).toHaveBeenCalledWith("happy-cloud-account", "github");
-    store.back();
-    expect(store.get()).toEqual({ kind: "welcome", start: true });
-    expect(bridge.serverSignInCancel).toHaveBeenCalledWith("a1");
-});
-
-it("lands a signed-in account from the start page on creating its first server", async () => {
-    const cloud = cloudCreate(async () => ({ ok: true, value: undefined }));
-    cloud.account.signedIn = true;
-    const store = desktopCloudConnectStoreCreate({
-        cloud,
-        bridge: {},
-        servers: NO_SERVERS,
-    });
-    store.welcomeConnectOpen();
-    await vi.waitFor(() => expect(store.get()).toEqual({ ...FIRST_SERVER, start: true }));
-    // No empty list behind it: Back signs the account out onto the welcome,
-    // so the next opening starts clean instead of on this step.
-    store.back();
-    expect(store.get()).toEqual({ kind: "welcome", start: true });
-    expect(cloud.accountSignOut).toHaveBeenCalled();
-});
-
-/*
  * The connect flow's driver, against a shell whose every answer the test
  * holds until it gives it. Where the flow goes is the model's, held to its
  * vectors by its own test; these follow the core paths through the driver.
@@ -553,21 +504,6 @@ it("enters a server tapped in the list, told as joined", async () => {
     expect(w.reports).toEqual([{ kind: "serverJoined", connectionId: "cloud-acme" }]);
 });
 
-it("goes Back while connecting, and the answer that arrives late opens nothing", async () => {
-    const w = world();
-    await w.opened([ACME]);
-    w.store.serverPick("s1");
-    await settle();
-    await w.connected();
-    const asked = w.ask.next();
-    w.store.back();
-    expect(w.store.get()).toMatchObject({ kind: "servers", servers: { status: "ready" } });
-    asked.answer({ ok: true, access: "active" });
-    await settle();
-    expect(w.enter.waiting).toEqual([]);
-    expect(w.open).not.toHaveBeenCalled();
-});
-
 it("fails an ask that never answers at its limit, and Try again asks again", async () => {
     const w = world();
     await w.opened([ACME]);
@@ -647,12 +583,12 @@ it("never opens a cancelled phone login over a new QR approval while waiting for
     const waiting = listeners.size;
     await welcomeOpen(store);
     store.deviceSignInOpen();
-    await vi.waitFor(() => expect(store.get()?.kind).toBe("deviceConfirm"));
+    await vi.waitFor(() => expect(store.get()?.kind).toBe("deviceSigningIn"));
     sessions.set("cloud-alpha", { connectionId: "cloud-alpha", state: "signedIn" });
     for (const listener of listeners) listener();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(ask).not.toHaveBeenCalled();
-    expect(store.get()).toMatchObject({ kind: "deviceConfirm", serverName: "beta" });
+    expect(store.get()).toMatchObject({ kind: "deviceSigningIn", serverName: "beta" });
     expect(waiting).toBe(0);
     store.connectCancel();
 });

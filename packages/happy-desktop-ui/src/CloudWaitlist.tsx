@@ -3,7 +3,7 @@ import { Button } from "./Button";
 import { CloudHandleField, type CloudHandleTone } from "./CloudHandleField";
 import { CopyButton } from "./CopyButton";
 import { LottieScene } from "./LottieScene";
-import { SetupPage, type SetupPageCornerAction } from "./SetupPage";
+import { SetupPage } from "./SetupPage";
 import type { ThemeMode } from "./ThemeScope";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -34,8 +34,6 @@ export interface CloudWaitlistProps {
     readonly local?: { onOpen(): void };
     /** Why the last reservation failed, said in the field's line as every Cloud step does. */
     readonly error?: string;
-    /** The step before, in the bottom-left corner as on Create your server. */
-    readonly back?: SetupPageCornerAction;
     /** Set by the Cloud sheet so its steps dissolve into each other. */
     readonly className?: string;
     readonly transitionKey?: string;
@@ -129,7 +127,6 @@ export function CloudWaitlist(props: CloudWaitlistProps) {
                 </>
             }
             {...(props["data-testid"] ? { "data-testid": props["data-testid"] } : {})}
-            {...(props.back ? { back: props.back } : {})}
             placement="top"
             title={joined ? "You’re on the waitlist!" : "Reserve server handle"}
             {...(props.transitionKey === undefined ? {} : { transitionKey: props.transitionKey })}

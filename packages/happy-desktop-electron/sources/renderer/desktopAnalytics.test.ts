@@ -176,7 +176,6 @@ function onboardingCreate() {
         agentSetupBegin: () => undefined,
         chiefOfStaffSetup: () => undefined,
         assistantsContinue: () => undefined,
-        stepBack: () => undefined,
         happyMobileConnect: () => undefined,
         happyMobileSkip: () => undefined,
     } as unknown as LocalOnboardingStore;

@@ -39,7 +39,6 @@ it.each(["alpha", "beta"])(
         });
         store.codeShow();
         await vi.waitFor(() => expect(store.get().kind).toBe("answered"));
-        store.signInConfirm();
         store.codeShow();
         await vi.waitFor(() => expect(store.get().kind).toBe("answered"));
         release({
@@ -48,7 +47,7 @@ it.each(["alpha", "beta"])(
             state: { kind: "signedIn", connectionId: "cloud-alpha" },
         });
         await pending;
-        expect(confirm).toHaveBeenCalledExactlyOnceWith("old");
+        expect(confirm.mock.calls).toEqual([["old"], ["new"]]);
         expect(cancel).toHaveBeenCalledExactlyOnceWith("old");
         expect(signedIn).not.toHaveBeenCalled();
         expect(store.get()).toMatchObject({ kind: "answered", serverName: server });
@@ -57,7 +56,7 @@ it.each(["alpha", "beta"])(
 );
 
 it.each(["expired", "cancelled"] as const)(
-    "drops a grant that the shell reports as %s before confirmation",
+    "never signs in with a grant the shell reports as %s",
     async (kind) => {
         const confirm = vi.fn(async () => undefined);
         const signedIn = vi.fn();
@@ -72,8 +71,6 @@ it.each(["expired", "cancelled"] as const)(
         });
         store.codeShow();
         await vi.waitFor(() => expect(store.get()).toEqual({ kind }));
-        store.signInConfirm();
-        expect(confirm).not.toHaveBeenCalled();
         expect(signedIn).not.toHaveBeenCalled();
     },
 );

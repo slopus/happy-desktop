@@ -1,4 +1,5 @@
 import { SetupPage } from "./SetupPage";
+import { SetupRestartContext } from "./SetupRestart";
 import { SplashScreen } from "./SplashScreen";
 
 export type DesktopStartupPhase = "choosing" | "starting" | "error";
@@ -36,6 +37,15 @@ export interface DesktopStartupScreenProps {
  * the same centred page as the rest of setup.
  */
 export function DesktopStartupScreen(props: DesktopStartupScreenProps) {
+    // Starting up is not setup: nothing here is started over.
+    return (
+        <SetupRestartContext value={undefined}>
+            <DesktopStartupPage {...props} />
+        </SetupRestartContext>
+    );
+}
+
+function DesktopStartupPage(props: DesktopStartupScreenProps) {
     if (props.phase === "error")
         return (
             <SetupPage

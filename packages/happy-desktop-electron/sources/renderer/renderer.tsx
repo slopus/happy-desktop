@@ -122,8 +122,6 @@ import {
     commandShortcut,
     commandShortcutMatches,
     LocalOnboardingScreen,
-    localOnboardingStage,
-    type OnboardingStage,
     SetupHandoff,
     SetupPage,
     ThemeScope,
@@ -154,6 +152,8 @@ import {
     type MediaWindowOpener,
     type HappyAgentVersionStatus,
     type MenuItem,
+    SetupRestartContext,
+    type SetupRestart,
 } from "happy-desktop-ui";
 import {
     happyArtifactPartition,
@@ -180,7 +180,6 @@ import { desktopAttentionPersistence } from "./desktopAttention";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
 import {
-    localOnboardingReachedStage,
     localOnboardingStoreCreate,
     localOnboardingView,
     type LocalOnboardingStore,
@@ -267,6 +266,7 @@ import { desktopToolCallsGrouped } from "./desktopToolCallsGrouped";
 import { desktopPowerSavingCreate, type DesktopPowerSaving } from "./desktopPowerSaving";
 import { desktopGptLivePersistence } from "./desktopGptLive";
 import { desktopGptLiveRuntimeCreate } from "./desktopGptLiveRuntime";
+import { desktopCloudSetupDisconnect, desktopLocalSetupRestart } from "./desktopOnboardingRestart";
 import { desktopWelcomeCloudRestore, desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopNavigationOrderPersistence } from "./desktopNavigationOrder";
 import { desktopSidebarCollapsePersistence } from "./desktopSidebarCollapse";
@@ -658,8 +658,6 @@ function HappyAgentBoundary(props: {
     update?: WorkspaceUpdate;
     appVersions: AppHappyAgentAppVersions;
     windowState: HappyAgentWindowStore;
-    /** A Happy Cloud server's: exit from its profile-only setup. */
-    cloudSetupExit?: () => void;
     /** News on the sidebar footer's row, such as a server let off Happy Cloud's waitlist. */
     sidebarAnnouncement?: AppSidebarAnnouncementStore;
 }) {
@@ -701,7 +699,6 @@ function HappyAgentBoundary(props: {
                 ...(props.platform === "desktop"
                     ? { externalLinkOpen: desktopExternalLinkOpen(props.bridge) }
                     : {}),
-                ...(props.cloudSetupExit ? { cloudSetupExit: props.cloudSetupExit } : {}),
                 appVersions: props.appVersions,
                 ...(update
                     ? {
@@ -788,21 +785,6 @@ function DesktopOnboardingGate(props: {
     // launch the boot cover holds the window meanwhile; a first launch spends
     // that time on the welcome.
     if (!snapshot.onboarding) return null;
-    const reached = localOnboardingReachedStage(snapshot);
-    const current = view ? localOnboardingStage(view) : undefined;
-    const order: readonly OnboardingStage[] = ["setup", "subscriptions", "sandbox", "get-app"];
-    const behind = (stage: OnboardingStage) =>
-        current !== undefined && order.indexOf(stage) < order.indexOf(current);
-    // Back to Setup or Subscriptions from any later step, and, while Setup is
-    // being looked at again, forward to where the sequence actually stands —
-    // which is what that page's Continue does too. Subscriptions revisited
-    // offers no jump ahead: its own Continue is held until a sign-in works.
-    const forward =
-        view?.kind === "agent-ready" && reached && reached !== "setup" ? reached : undefined;
-    const selectable: readonly OnboardingStage[] = [
-        ...(["setup", "subscriptions"] as const).filter(behind),
-        ...(forward ? [forward] : []),
-    ];
     // The interface is the final onboarding step. Keep the sidebar (+) usable
     // while Chief of Staff's unsent draft is being prepared in the background.
     if (!view || view.kind === "finishing")
@@ -839,12 +821,6 @@ function DesktopOnboardingGate(props: {
             onHappyMobileConnect={() => props.store.happyMobileConnect()}
             onHappyMobileSkip={() => props.store.happyMobileSkip()}
             happyMobilePairingOptions={pairingOptions}
-            onStageSelect={(stage) => {
-                if (stage === forward) props.store.assistantsContinue();
-                else if (stage === "setup" || stage === "subscriptions")
-                    props.store.stepBack(stage);
-            }}
-            selectableStages={selectable}
             onAssistantSignIn={(id) => props.store.assistantSignIn(id)}
             onAssistantInstall={(id) => props.store.assistantInstall(id)}
             onAssistantConnectCancel={(id) => props.store.assistantConnectCancel(id)}
@@ -1006,6 +982,8 @@ interface DesktopLocalHappy {
 }
 
 interface DesktopRendererProps {
+    /** Bound to the surface that owns setup, including when another server is selected. */
+    setupRestartFor(entry: DesktopDirectoryEntry | undefined): SetupRestart | undefined;
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
     analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
@@ -1063,11 +1041,6 @@ interface DesktopRendererProps {
     agentOutage: AppHappyAgentOutageStore;
     /** Happy Cloud's waitlist, whose news the sidebar tells; absent without Happy Cloud. */
     cloudWaitlist?: DesktopCloudWaitlistStore;
-    /**
-     * Save and exit from a Happy Cloud server's setup, by its Happy Agent ID:
-     * onto the server last opened that is ready to use.
-     */
-    cloudSetupExit?: (happyAgentId: string) => void;
 }
 
 /**
@@ -1121,7 +1094,7 @@ function DesktopRenderer(props: DesktopRendererProps) {
         // Where Happy runs, as the phones ask it: Local sets this computer up;
         // Happy Cloud signs in, and this computer is never set up to run a
         // Happy Agent. The start page stays behind the sheet until a team is
-        // connected, so Back lands on it again. Every desktop shell reaches
+        // connected. Every desktop shell reaches
         // Happy Cloud; only a renderer without that bridge (the browser
         // renderer, or this renderer on a shell from before every build
         // offered Happy Cloud) goes without the toggle.
@@ -1438,11 +1411,19 @@ function DesktopScreens(props: DesktopRendererProps) {
                             : {})}
                         windowDragRegion={props.platform === "desktop"}
                     >
-                        <DesktopLocalScreens
-                            {...props}
-                            happyAgents={main?.directory ?? props.happyAgents}
-                            windowState={surfaceWindowState}
-                        />
+                        <SetupRestartContext
+                            value={props.setupRestartFor(
+                                directory.happyAgents.find(
+                                    (entry) => entry.id === LOCAL_HAPPY_AGENT_ID,
+                                ),
+                            )}
+                        >
+                            <DesktopLocalScreens
+                                {...props}
+                                happyAgents={main?.directory ?? props.happyAgents}
+                                windowState={surfaceWindowState}
+                            />
+                        </SetupRestartContext>
                     </HappyAgentConnectionBoundary>
                 </ConnectionSurface>
                 {directory.happyAgents
@@ -1464,66 +1445,60 @@ function DesktopScreens(props: DesktopRendererProps) {
                                         : {})}
                                     windowDragRegion={props.platform === "desktop"}
                                 >
-                                    <HappyAgentBoundary
-                                        appearance={props.appearance}
-                                        bridge={props.bridge}
-                                        browserContent={props.browserContent}
-                                        commandPalette={ui.commandPalette}
-                                        connectionOnboarding
-                                        // This computer's agent is offered for update from
-                                        // every server; its progress card stays local.
-                                        {...(props.daemon
-                                            ? {
-                                                  agentReleaseNotes: props.agentReleaseNotes,
-                                                  daemon: props.daemon,
-                                                  daemonElsewhere: true,
-                                              }
-                                            : {})}
-                                        {...(props.cloudWaitlist
-                                            ? { sidebarAnnouncement: props.cloudWaitlist }
-                                            : {})}
-                                        {...(props.cloudConnect &&
-                                        props.cloudSetupExit &&
-                                        cloudServerConnectionOf(entry.id) !== undefined
-                                            ? {
-                                                  cloudSetupExit: () =>
-                                                      props.cloudSetupExit?.(entry.id),
-                                              }
-                                            : {})}
-                                        experiments={props.experiments}
-                                        projectsVisibility={props.projectsVisibility}
-                                        statusBar={props.statusBar}
-                                        notifications={props.notifications}
-                                        gptLive={props.gptLive}
-                                        usageAnalytics={props.usageAnalytics}
-                                        keepAwake={props.keepAwake}
-                                        htmlPreview={props.htmlPreview}
-                                        artifactPage={props.artifactPage}
-                                        mediaWindow={props.mediaWindow}
-                                        navigationOrder={ui.navigationOrder}
-                                        sidebarCollapse={ui.sidebarCollapse}
-                                        sidebarVisibility={ui.sidebarVisibility}
-                                        attention={props.attention}
-                                        platform={props.platform}
-                                        router={ui.router}
-                                        happyAgents={ui.directory}
-                                        settings={ui.settings}
-                                        titleShimmer={props.titleShimmer}
-                                        appVersions={appVersions(
-                                            props.bridge,
-                                            runtime?.update,
-                                            hostedUpdate,
-                                        )}
-                                        // The app's own update restarts the window
-                                        // whichever server is on screen, so every
-                                        // server's footer offers it.
-                                        update={
-                                            runtime
-                                                ? workspaceUpdate(runtime.update, hostedUpdate)
-                                                : undefined
-                                        }
-                                        windowState={surfaceWindowState}
-                                    />
+                                    <SetupRestartContext value={props.setupRestartFor(entry)}>
+                                        <HappyAgentBoundary
+                                            appearance={props.appearance}
+                                            bridge={props.bridge}
+                                            browserContent={props.browserContent}
+                                            commandPalette={ui.commandPalette}
+                                            connectionOnboarding
+                                            // This computer's agent is offered for update from
+                                            // every server; its progress card stays local.
+                                            {...(props.daemon
+                                                ? {
+                                                      agentReleaseNotes: props.agentReleaseNotes,
+                                                      daemon: props.daemon,
+                                                      daemonElsewhere: true,
+                                                  }
+                                                : {})}
+                                            {...(props.cloudWaitlist
+                                                ? { sidebarAnnouncement: props.cloudWaitlist }
+                                                : {})}
+                                            experiments={props.experiments}
+                                            projectsVisibility={props.projectsVisibility}
+                                            statusBar={props.statusBar}
+                                            notifications={props.notifications}
+                                            gptLive={props.gptLive}
+                                            usageAnalytics={props.usageAnalytics}
+                                            keepAwake={props.keepAwake}
+                                            htmlPreview={props.htmlPreview}
+                                            artifactPage={props.artifactPage}
+                                            mediaWindow={props.mediaWindow}
+                                            navigationOrder={ui.navigationOrder}
+                                            sidebarCollapse={ui.sidebarCollapse}
+                                            sidebarVisibility={ui.sidebarVisibility}
+                                            attention={props.attention}
+                                            platform={props.platform}
+                                            router={ui.router}
+                                            happyAgents={ui.directory}
+                                            settings={ui.settings}
+                                            titleShimmer={props.titleShimmer}
+                                            appVersions={appVersions(
+                                                props.bridge,
+                                                runtime?.update,
+                                                hostedUpdate,
+                                            )}
+                                            // The app's own update restarts the window
+                                            // whichever server is on screen, so every
+                                            // server's footer offers it.
+                                            update={
+                                                runtime
+                                                    ? workspaceUpdate(runtime.update, hostedUpdate)
+                                                    : undefined
+                                            }
+                                            windowState={surfaceWindowState}
+                                        />
+                                    </SetupRestartContext>
                                 </HappyAgentConnectionBoundary>
                             </ConnectionSurface>
                         );
@@ -1637,32 +1612,34 @@ function DesktopProtocolGate(props: {
     if (!mismatch) return <>{props.children}</>;
     const upgrading = daemon.operation === "upgrading";
     return (
-        <SetupPage
-            {...(daemon.updateAvailable || upgrading
-                ? {
-                      action: {
-                          busy: upgrading,
-                          label: upgrading
-                              ? "Updating Happy Agent…"
-                              : `Update to ${daemon.availableVersion ?? "latest"}`,
-                          onSelect: daemonStore.daemonUpgrade,
-                          width: 280,
-                      },
-                  }
-                : {})}
-            copy={`${mismatch.message} ${
-                !daemon.managed
-                    ? "This daemon is supplied by an external development environment; update it there and reconnect."
-                    : daemon.error
-                      ? `Happy could not check for its update: ${daemon.error}`
-                      : daemon.updateAvailable || upgrading
-                        ? "Install the verified update to reconnect with the current protocol."
-                        : "Happy is checking for a compatible update automatically."
-            }`}
-            data-testid="desktop-protocol-screen"
-            scene="owl"
-            title="Happy Agent is out of date"
-        />
+        <SetupRestartContext value={undefined}>
+            <SetupPage
+                {...(daemon.updateAvailable || upgrading
+                    ? {
+                          action: {
+                              busy: upgrading,
+                              label: upgrading
+                                  ? "Updating Happy Agent…"
+                                  : `Update to ${daemon.availableVersion ?? "latest"}`,
+                              onSelect: daemonStore.daemonUpgrade,
+                              width: 280,
+                          },
+                      }
+                    : {})}
+                copy={`${mismatch.message} ${
+                    !daemon.managed
+                        ? "This daemon is supplied by an external development environment; update it there and reconnect."
+                        : daemon.error
+                          ? `Happy could not check for its update: ${daemon.error}`
+                          : daemon.updateAvailable || upgrading
+                            ? "Install the verified update to reconnect with the current protocol."
+                            : "Happy is checking for a compatible update automatically."
+                }`}
+                data-testid="desktop-protocol-screen"
+                scene="owl"
+                title="Happy Agent is out of date"
+            />
+        </SetupRestartContext>
     );
 }
 
@@ -1700,26 +1677,28 @@ function DesktopLocalOffScreen(props: {
         props.onboarding.get,
     );
     return (
-        <SetupPage
-            action={{
-                busy: setup.pending === true,
-                label: "Set up this computer",
-                onSelect: () => props.onboarding.agentSetupBegin(),
-            }}
-            copy="Set up Happy Agent to run agents on this computer's files and tools. Happy Cloud works without it."
-            data-testid="desktop-local-off-screen"
-            scene="cloud-variation"
-            {...(setup.failure ? { status: { label: setup.failure.message } } : {})}
-            {...(props.cloudConnect
-                ? {
-                      secondary: {
-                          label: "Connect to Happy Cloud",
-                          onSelect: props.cloudConnect.connectOpen,
-                      },
-                  }
-                : {})}
-            title="Happy Agent isn't running here"
-        />
+        <SetupRestartContext value={undefined}>
+            <SetupPage
+                action={{
+                    busy: setup.pending === true,
+                    label: "Set up this computer",
+                    onSelect: () => props.onboarding.agentSetupBegin(),
+                }}
+                copy="Set up Happy Agent to run agents on this computer's files and tools. Happy Cloud works without it."
+                data-testid="desktop-local-off-screen"
+                scene="cloud-variation"
+                {...(setup.failure ? { status: { label: setup.failure.message } } : {})}
+                {...(props.cloudConnect
+                    ? {
+                          secondary: {
+                              label: "Connect to Happy Cloud",
+                              onSelect: props.cloudConnect.connectOpen,
+                          },
+                      }
+                    : {})}
+                title="Happy Agent isn't running here"
+            />
+        </SetupRestartContext>
     );
 }
 
@@ -2106,7 +2085,6 @@ function DesktopCloudConnect(props: {
                       },
                   }
                 : {})}
-            onBack={props.store.back}
             onClose={props.store.connectCancel}
             onContinue={props.store.connectConfirm}
             onSignIn={props.store.signInStart}
@@ -2127,7 +2105,6 @@ function DesktopCloudConnect(props: {
             onServerPick={props.store.serverPick}
             onServersRetry={props.store.serversRetry}
             onDeviceSignInOpen={props.store.deviceSignInOpen}
-            onDeviceSignInConfirm={props.store.deviceSignInConfirm}
             onDeviceCodeRenew={props.store.deviceCodeRenew}
             view={view}
         />
@@ -2746,52 +2723,8 @@ if (cloudWebJoinOpened) {
                 cloudConnect?.waitlistShow(name);
             else cloudServerOpen(connectionId);
         };
-        // The servers opened in this window, most recent last: Save and exit
-        // from a server's setup goes back to the last one ready to use.
-        let openedHistory: readonly string[] = [];
-        const openedFollow = (): void => {
-            const id = happyAgents.get().activeHappyAgentId;
-            if (id === undefined || openedHistory.at(-1) === id) return;
-            openedHistory = [...openedHistory.filter((opened) => opened !== id), id];
-        };
-        appDisposers.push(happyAgents.subscribe(openedFollow));
-        openedFollow();
-        /**
-         * Exit from a Happy Cloud server's profile-only setup: what was done stays
-         * done, and the window goes to the server opened most recently that is
-         * ready to use — this computer while it runs Happy, or another server
-         * that lets its member in and has no setup left. With none, as for
-         * someone who has only tried Happy Cloud, the welcome's ways: set up
-         * this computer, or another Happy Cloud server.
-         */
-        const cloudSetupExit = (fromId: string): void => {
-            const entries = happyAgents.get().happyAgents;
-            const ready = (id: string): boolean => {
-                if (id === fromId) return false;
-                const entry = entries.find((candidate) => candidate.id === id);
-                if (!entry) return false;
-                if (id === LOCAL_HAPPY_AGENT_ID) return desktopLocalSetUp(runtimeStore.get());
-                return (
-                    entry.access === undefined &&
-                    entry.signIn === undefined &&
-                    !entry.setup?.onboarding.get().flow?.offered &&
-                    !(entry.setup && happyAgentOnboardingCovers(entry.setup.onboarding.get()))
-                );
-            };
-            const target =
-                [...openedHistory].reverse().find(ready) ??
-                entries.map((entry) => entry.id).find(ready);
-            if (target === undefined) {
-                cloudConnect?.connectCancel();
-                ways.waysOpen();
-                return;
-            }
-            cloudConnect?.connectCancel();
-            analytics.accountSelected(target);
-            happyAgents.happyAgentActivate(target);
-        };
         // A start page left for Happy Cloud is acknowledged only once a team
-        // is connected; until then Back returns to it.
+        // is connected; until then it stays behind the sheet.
         const cloudServerConnect =
             (action: NonNullable<typeof cloudConnectAction>) =>
             async (
@@ -3321,6 +3254,50 @@ if (cloudWebJoinOpened) {
                 happyAgents.happyAgentActivate(LOCAL_HAPPY_AGENT_ID);
             },
         };
+        // A connection owns its own setup. The start page and the rail's "+"
+        // own only the sign-in they opened, never the connection behind them.
+        const setupStart = () => {
+            if (welcome.get().welcomeAcknowledged && cloudConnect) ways.waysOpen();
+        };
+        const disconnect = (id: string) =>
+            desktopCloudSetupDisconnect(id, desktopBridge, happyAgents, cloudWaitlist).catch(() => {
+                console.error("Happy could not disconnect the server being set up.");
+            });
+        const setupRestartFor = (
+            entry: DesktopDirectoryEntry | undefined,
+        ): SetupRestart | undefined => {
+            if (browserLocal || !entry) return undefined;
+            const id = entry.remoteId;
+            const serverName = id === undefined ? undefined : happyCloudServerNameOf(id);
+            return {
+                ...(serverName === undefined ? {} : { serverName }),
+                onRestart() {
+                    if (entry.id === LOCAL_HAPPY_AGENT_ID) {
+                        void desktopLocalSetupRestart(desktopBridge).then(() => {
+                            if (cloudConnect && desktopRemoteUsable(happyAgents.get()))
+                                return setupStart();
+                            desktopWelcomePersistence().write({ welcomeAcknowledged: false });
+                            window.location.reload();
+                        });
+                        return;
+                    }
+                    if (id !== undefined && serverName !== undefined) void disconnect(id);
+                    setupStart();
+                },
+            };
+        };
+        const onboardingRestart = browserLocal
+            ? undefined
+            : {
+                  onRestart() {
+                      if (cloudConnect?.get()) {
+                          void cloudConnect.connectRestart().then((id) => {
+                              if (id !== undefined) void disconnect(id);
+                          });
+                      }
+                      setupStart();
+                  },
+              };
         // Two last resorts, so nothing that fails leaves the window blank. The
         // inner one catches the app, the rail included, and keeps the person's
         // theme. The outer one catches the theme, the notices and the Cloud
@@ -3353,88 +3330,92 @@ if (cloudWebJoinOpened) {
                             target={cloudWebLinkOpened}
                         />
                     ) : null}
-                    <RenderErrorBoundary fallback={windowFailed}>
-                        <CodeHighlightWorkers>
-                            <DesktopWindowZoom reported={!browserLocal}>
-                                <DesktopRenderer
-                                    analytics={analytics}
-                                    connectionUis={connectionUis}
-                                    appearance={appearance}
-                                    commandPalette={commandPalette}
-                                    {...(daemon ? { daemon } : {})}
-                                    debug={debug}
-                                    {...(livePerformance ? { performance: livePerformance } : {})}
-                                    {...(consoleWatch ? { consoleWatch } : {})}
-                                    profiler={profiler}
-                                    onboarding={onboarding}
-                                    ways={ways}
-                                    localHappy={localHappy}
-                                    browserContent={
-                                        browserLocal ? undefined : desktopBrowserContentRender
-                                    }
-                                    htmlPreview={
-                                        browserLocal ? undefined : desktopHtmlPreviewRender
-                                    }
-                                    artifactPage={
-                                        browserLocal ? undefined : desktopArtifactPageRender
-                                    }
-                                    bridge={desktopBridge}
-                                    mediaWindow={
-                                        browserLocal
-                                            ? undefined
-                                            : desktopMediaWindowOpen(desktopBridge)
-                                    }
-                                    experiments={experiments}
-                                    projectsVisibility={projectsVisibility}
-                                    statusBar={statusBar}
-                                    notifications={notifications}
-                                    gptLive={gptLive}
-                                    usageAnalytics={analytics.preference}
-                                    {...(cloudConnect ? { cloudConnect } : {})}
-                                    keepAwake={keepAwake}
-                                    navigationOrder={navigationOrder}
-                                    sidebarCollapse={sidebarCollapse}
-                                    sidebarVisibility={sidebarVisibility}
-                                    attention={attention}
-                                    // Only the Electron window hides its title bar; the browser
-                                    // development server renders the same tree with web chrome.
-                                    platform={browserLocal ? "web" : "desktop"}
-                                    happyAgentRouter={happyAgentRouter}
-                                    happyAgents={happyAgents}
-                                    localWebUpdate={localWebUpdateStoreCreate(localWebBuild)}
-                                    settings={settings}
-                                    titleShimmer={titleShimmer}
-                                    startupValues={startupValuesStoreCreate()}
-                                    store={runtimeStore}
-                                    welcome={welcome}
-                                    windowState={windowState}
-                                    surfaceWindowState={surfaceWindowState}
-                                    agentUpdate={agentUpdate}
-                                    agentReleaseNotes={agentReleaseNotes}
-                                    agentBroken={agentBroken}
-                                    agentOutage={agentOutage}
-                                    {...(cloudWaitlist ? { cloudWaitlist } : {})}
-                                    cloudSetupExit={cloudSetupExit}
-                                />
-                            </DesktopWindowZoom>
-                        </CodeHighlightWorkers>
-                    </RenderErrorBoundary>
-                    {/* After the app, not before it: the window folds drag regions in
+                    <SetupRestartContext value={onboardingRestart}>
+                        <RenderErrorBoundary fallback={windowFailed}>
+                            <CodeHighlightWorkers>
+                                <DesktopWindowZoom reported={!browserLocal}>
+                                    <DesktopRenderer
+                                        setupRestartFor={setupRestartFor}
+                                        analytics={analytics}
+                                        connectionUis={connectionUis}
+                                        appearance={appearance}
+                                        commandPalette={commandPalette}
+                                        {...(daemon ? { daemon } : {})}
+                                        debug={debug}
+                                        {...(livePerformance
+                                            ? { performance: livePerformance }
+                                            : {})}
+                                        {...(consoleWatch ? { consoleWatch } : {})}
+                                        profiler={profiler}
+                                        onboarding={onboarding}
+                                        ways={ways}
+                                        localHappy={localHappy}
+                                        browserContent={
+                                            browserLocal ? undefined : desktopBrowserContentRender
+                                        }
+                                        htmlPreview={
+                                            browserLocal ? undefined : desktopHtmlPreviewRender
+                                        }
+                                        artifactPage={
+                                            browserLocal ? undefined : desktopArtifactPageRender
+                                        }
+                                        bridge={desktopBridge}
+                                        mediaWindow={
+                                            browserLocal
+                                                ? undefined
+                                                : desktopMediaWindowOpen(desktopBridge)
+                                        }
+                                        experiments={experiments}
+                                        projectsVisibility={projectsVisibility}
+                                        statusBar={statusBar}
+                                        notifications={notifications}
+                                        gptLive={gptLive}
+                                        usageAnalytics={analytics.preference}
+                                        {...(cloudConnect ? { cloudConnect } : {})}
+                                        keepAwake={keepAwake}
+                                        navigationOrder={navigationOrder}
+                                        sidebarCollapse={sidebarCollapse}
+                                        sidebarVisibility={sidebarVisibility}
+                                        attention={attention}
+                                        // Only the Electron window hides its title bar; the browser
+                                        // development server renders the same tree with web chrome.
+                                        platform={browserLocal ? "web" : "desktop"}
+                                        happyAgentRouter={happyAgentRouter}
+                                        happyAgents={happyAgents}
+                                        localWebUpdate={localWebUpdateStoreCreate(localWebBuild)}
+                                        settings={settings}
+                                        titleShimmer={titleShimmer}
+                                        startupValues={startupValuesStoreCreate()}
+                                        store={runtimeStore}
+                                        welcome={welcome}
+                                        windowState={windowState}
+                                        surfaceWindowState={surfaceWindowState}
+                                        agentUpdate={agentUpdate}
+                                        agentReleaseNotes={agentReleaseNotes}
+                                        agentBroken={agentBroken}
+                                        agentOutage={agentOutage}
+                                        {...(cloudWaitlist ? { cloudWaitlist } : {})}
+                                    />
+                                </DesktopWindowZoom>
+                            </CodeHighlightWorkers>
+                        </RenderErrorBoundary>
+                        {/* After the app, not before it: the window folds drag regions in
                     tree order and later ones win, so the app's title-bar band would
                     otherwise re-cover the sheet's close button and leave it dead. */}
-                    {cloudConnect ? (
-                        <DesktopCloudConnect
-                            appearance={appearance}
-                            happyAgents={happyAgents}
-                            localHappy={localHappy}
-                            runtime={runtimeStore}
-                            store={cloudConnect}
-                            ways={ways}
-                            {...(browserLocal
-                                ? {}
-                                : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
-                        />
-                    ) : null}
+                        {cloudConnect ? (
+                            <DesktopCloudConnect
+                                appearance={appearance}
+                                happyAgents={happyAgents}
+                                localHappy={localHappy}
+                                runtime={runtimeStore}
+                                store={cloudConnect}
+                                ways={ways}
+                                {...(browserLocal
+                                    ? {}
+                                    : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
+                            />
+                        ) : null}
+                    </SetupRestartContext>
                     {/* Last, so an invitation stands over the Cloud's own screen. */}
                     {cloudInvite ? (
                         <DesktopCloudInvite appearance={appearance} store={cloudInvite} />
