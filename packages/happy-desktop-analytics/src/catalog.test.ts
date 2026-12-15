@@ -66,6 +66,10 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "account_switched.to_kind": ["happy_relay"],
     "sign_in_failed.method": ["relay_create", "relay_restore"],
     "sign_in_completed.method": ["happy_relay_create", "happy_relay_restore", "computer_code"],
+    // A team server's sign-in is begun and left in the directory, which says
+    // only how it ended; the desktop sends both for Happy Cloud's.
+    "sign_in_started.method": ["team_server"],
+    "sign_in_cancelled.method": ["team_server"],
     // The welcome offers this computer or Happy Cloud; a team server is the
     // Chief of Staff's to add, and no code is scanned on a computer.
     "onboarding_way_chosen.way": ["team_server", "self_hosted", "scan_code"],
@@ -86,6 +90,8 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
         "done",
         "install_desktop",
         "server_sign_in",
+        // The desktop's profile is a server's gate, onboarding_gate_viewed's.
+        "profile",
     ],
     "mobile_pairing_failed.error_code": [
         "invalid_code",

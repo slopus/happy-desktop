@@ -94,19 +94,34 @@ export interface DesktopCloudConnectStore {
  */
 export type DesktopCloudConnectSurface = "first_launch" | "add_account" | "sign_in_again";
 
+/** The way a sign-in went: one of the welcome's, or a phone scanning this computer's code. */
+export type DesktopCloudConnectProvider = CloudConnectSignInMethod | "qr_code";
+
 /** What the screen tells analytics: never a name, an address, or a message. */
 export type DesktopCloudConnectReport =
+    /** A sign-in was begun: a provider pressed, an email code sent, or a phone's code shown. */
+    | {
+          readonly kind: "signInStarted";
+          readonly surface: DesktopCloudConnectSurface;
+          readonly provider?: DesktopCloudConnectProvider;
+      }
     | {
           readonly kind: "signInCompleted";
           readonly surface: DesktopCloudConnectSurface;
           /** Whether the servers listed right after were none; absent when that list did not answer. */
           readonly newAccount?: boolean;
-          readonly provider?: CloudConnectSignInMethod;
+          readonly provider?: DesktopCloudConnectProvider;
       }
     | {
           readonly kind: "signInFailed";
           readonly code: string;
-          readonly provider?: CloudConnectSignInMethod;
+          readonly provider?: DesktopCloudConnectProvider;
+      }
+    /** A sign-in begun was left before it ended, here or, for a phone's code, on the phone. */
+    | {
+          readonly kind: "signInCancelled";
+          readonly surface: DesktopCloudConnectSurface;
+          readonly provider?: DesktopCloudConnectProvider;
       }
     | {
           readonly kind: "serverCreated";
@@ -115,7 +130,9 @@ export type DesktopCloudConnectReport =
               | { readonly ok: false; readonly code: string };
           readonly durationMs: number;
       }
-    | { readonly kind: "serverJoined"; readonly connectionId: string };
+    | { readonly kind: "serverJoined"; readonly connectionId: string }
+    /** A server of the account's, new to this app, could not be added; with the shell's code. */
+    | { readonly kind: "serverJoinFailed"; readonly code: string };
 
 type Done = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
@@ -182,6 +199,7 @@ const SIGN_IN_REQUIRED = "sign_in_required";
 interface Answer {
     readonly result: HappyCloudFlowResult;
     readonly words?: string;
+    readonly code?: string;
     readonly taken?: () => void;
 }
 const FAILED = { type: "failed" } as const;
@@ -189,7 +207,9 @@ const EXPIRED = { type: "expired" } as const;
 const failed = (words?: string): Answer => ({ result: FAILED, ...(words ? { words } : {}) });
 /** A refusal from the shell: an ended session is `expired`, anything else `failed`. */
 const refused = (answer: { readonly code: string; readonly message: string }): Answer =>
-    answer.code === SIGN_IN_REQUIRED ? { result: EXPIRED } : failed(answer.message);
+    answer.code === SIGN_IN_REQUIRED
+        ? { result: EXPIRED }
+        : { ...failed(answer.message), code: answer.code };
 
 /** Why creating failed: the accounts service's refusal, or not answered at all. */
 function createProblem(code: string): HappyCloudFlowProblem {
@@ -315,6 +335,13 @@ export function desktopCloudConnectStoreCreate(input: {
     let attemptId: string | undefined;
     let logoPresses: number[] = [];
     let signInWork: object | undefined;
+    // The sign-in begun and not yet ended, for its report: which way, and from where.
+    let begun:
+        | {
+              readonly surface: DesktopCloudConnectSurface;
+              readonly provider?: DesktopCloudConnectProvider;
+          }
+        | undefined;
     // Signing in from a phone: whether the welcome offers it (wherever the
     // shell can); whether its steps are on screen; and the account and server it
     // signed in to, drawn while that server is entered.
@@ -621,7 +648,7 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!live(ticket)) return failed();
         const asked = await input.servers.ask(pass);
         if (!asked.ok) return failed(asked.message);
-        if (asked.access === undefined) return failed(UNREACHABLE);
+        if (asked.access === undefined) return { ...failed(UNREACHABLE), code: "unreachable" };
         return { result: { type: "admitted", access: asked.access, pass } };
     };
 
@@ -648,7 +675,6 @@ export function desktopCloudConnectStoreCreate(input: {
         if (!live(effect.ticket)) return failed();
         const done = await input.servers[effect.type](effect.pass, created);
         if (!done.ok) return failed(done.message);
-        if (effect.type === "keep") joinedReport(effect.server);
         return { result: { type: "ready" } };
     };
 
@@ -672,12 +698,16 @@ export function desktopCloudConnectStoreCreate(input: {
             send({ type: "answer", ticket, result: answered.result }, answered);
         };
         const timer = setTimeout(
-            () => answer(failed("Happy Cloud didn't answer in time. Try again.")),
+            () =>
+                answer({
+                    ...failed("Happy Cloud didn't answer in time. Try again."),
+                    code: "timed_out",
+                }),
             limitMs,
         );
         void Promise.resolve()
             .then(work)
-            .then(answer, () => answer(failed(UNREACHABLE)));
+            .then(answer, () => answer({ ...failed(UNREACHABLE), code: "unreachable" }));
     };
 
     const run = (effect: HappyCloudFlowEffect): void => {
@@ -724,6 +754,7 @@ export function desktopCloudConnectStoreCreate(input: {
 
     /** The sign-in's own step ends: its request and its browser are let go. */
     const signInReset = (): void => {
+        signInLeft();
         signInWork = undefined;
         signInView = undefined;
         if (device) {
@@ -823,8 +854,22 @@ export function desktopCloudConnectStoreCreate(input: {
         const words = taken ? answer?.words : undefined;
         const result = taken && event.type === "answer" ? event.result : undefined;
         if (taken) said = words;
+        // Only the answer the flow accepted counts, including a timeout while opening.
+        if (
+            taken &&
+            next.screen.kind === "failed" &&
+            fresh.has(next.screen.server) &&
+            made?.server !== next.screen.server
+        )
+            report({ kind: "serverJoinFailed", code: answer?.code ?? "unknown" });
+        if (taken && before.kind === "keeping" && result?.type === "ready")
+            joinedReport(before.server);
+        // Closing during the list read still ends a successful sign-in, without a list.
         const fromSignIn =
-            event.type === "answer" && signInLoad?.ticket === event.ticket ? signInLoad : undefined;
+            next.screen.kind === "closed" ||
+            (event.type === "answer" && signInLoad?.ticket === event.ticket)
+                ? signInLoad
+                : undefined;
         if (result?.type === "home") {
             accountSeen = true;
             const email = result.home.account?.email;
@@ -875,6 +920,7 @@ export function desktopCloudConnectStoreCreate(input: {
 
     /** The account's session began: the flow reads its servers, and the sign-in is told then. */
     const signedIn = (method?: CloudConnectSignInMethod): void => {
+        begun = undefined;
         accountStarted = true;
         const signedInSurface = surface;
         const load = send({ type: "signedIn" }).find((effect) => effect.type === "load");
@@ -887,29 +933,39 @@ export function desktopCloudConnectStoreCreate(input: {
         };
     };
 
-    /** Signing in did not go through: why, told to analytics, with Try again. */
-    const signInFailed = (
-        answer: { readonly code?: string; readonly message: string },
-        provider?: CloudConnectSignInMethod,
-    ): void => {
-        report({
-            kind: "signInFailed",
-            code: answer.code ?? "unreachable",
-            ...(provider ? { provider } : {}),
-        });
+    /** A sign-in begins: told once per attempt, which then ends exactly one way. */
+    const signInBegin = (provider?: DesktopCloudConnectProvider): void => {
+        begun = { surface, ...(provider ? { provider } : {}) };
+        report({ kind: "signInStarted", ...begun });
+    };
+
+    /** The sign-in begun is left, by the person here or by the phone, before it ended. */
+    const signInLeft = (): void => {
+        const left = begun;
+        begun = undefined;
+        if (left) report({ kind: "signInCancelled", ...left });
+    };
+
+    const signInFailed = (code = "unreachable"): void => {
+        if (!begun) return;
+        if (code === "cancelled" || code === "closed") return signInLeft();
+        const { provider } = begun;
+        begun = undefined;
+        report({ kind: "signInFailed", code, ...(provider ? { provider } : {}) });
     };
 
     /** Signs in through the browser, the way chosen on the welcome or else the way last used. */
     const browserSignIn = (): void => {
         const live = workBegin();
+        const remembered = memory?.get()?.method;
+        const way = provider ?? (remembered === "email" ? undefined : remembered);
+        signInBegin(way);
         signInSet({ kind: "signingIn" });
         void (async () => {
             const { serverSignInBegin, serverSignInFinish } = bridge;
             if (!serverSignInBegin || !serverSignInFinish) throw new Error(UNREACHABLE);
             await signedOut;
             if (!live()) return;
-            const remembered = memory?.get()?.method;
-            const way = provider ?? (remembered === "email" ? undefined : remembered);
             const begun = await serverSignInBegin(HAPPY_CLOUD_ACCOUNT_ID, way);
             if (!live()) {
                 if (begun.ok) void bridge.serverSignInCancel?.(begun.value.attemptId);
@@ -920,13 +976,15 @@ export function desktopCloudConnectStoreCreate(input: {
             if (begun.ok && attemptId === begun.value.attemptId) attemptId = undefined;
             if (!live()) return;
             if (!finished.ok) {
-                signInFailed(finished, way);
+                signInFailed(finished.code);
                 signInSet({ kind: "failed", message: finished.message });
                 return;
             }
             signedIn(way);
         })().catch(() => {
-            if (live()) signInSet({ kind: "failed", message: UNREACHABLE });
+            if (!live()) return;
+            signInFailed();
+            signInSet({ kind: "failed", message: UNREACHABLE });
         });
     };
 
@@ -984,6 +1042,7 @@ export function desktopCloudConnectStoreCreate(input: {
     const emailCodeRequest = (email: string, from: EmailView, resend: boolean): void => {
         if (!emailSignIn) return;
         const live = workBegin();
+        if (!resend) signInBegin("email");
         emailSet(
             from.kind === "emailCode"
                 ? { ...from, resending: true, resent: undefined, error: undefined }
@@ -1001,7 +1060,7 @@ export function desktopCloudConnectStoreCreate(input: {
                         : { ...shown, busy: undefined };
                 if (!answer.ok) {
                     // A refused resend leaves the code already sent standing.
-                    if (!resend) signInFailed(answer, "email");
+                    if (!resend) signInFailed("code" in answer ? answer.code : undefined);
                     return emailRefused(settled, answer);
                 }
                 resendAt = now() + RESEND_COOLDOWN_MS;
@@ -1046,10 +1105,12 @@ export function desktopCloudConnectStoreCreate(input: {
      */
     const deviceSignedIn = (connectionId: string): void => {
         const server = happyCloudServerNameOf(connectionId);
-        const signedInSurface = surface;
-        if (server === undefined) return;
+        if (begun?.provider !== "qr_code") return;
+        if (server === undefined) return signInFailed("unknown");
         setupServer = Promise.resolve(connectionId);
-        report({ kind: "signInCompleted", surface: signedInSurface });
+        const attempt = begun;
+        begun = undefined;
+        report({ kind: "signInCompleted", ...attempt });
         const active = new AbortController();
         deviceWait = active;
         void sessionReady(connectionId, active.signal).then(() => {
@@ -1069,6 +1130,12 @@ export function desktopCloudConnectStoreCreate(input: {
         const state = deviceStore.get();
         if (state.kind === "answered" || state.kind === "redeeming")
             deviceAccount = { accountLabel: state.accountLabel, serverName: state.serverName };
+        // How a phone's code ended, told once: a new code begins another attempt.
+        if (device && begun?.provider === "qr_code") {
+            if (state.kind === "expired") signInFailed("expired");
+            else if (state.kind === "failed") signInFailed("unknown");
+            else if (state.kind === "cancelled") signInLeft();
+        }
         if (device) publish();
     });
 
@@ -1217,6 +1284,7 @@ export function desktopCloudConnectStoreCreate(input: {
             const { login, password } = view.testSignIn;
             if (login.trim() === "" || password === "") return;
             const live = workBegin();
+            signInBegin();
             // The password leaves this store with the request and is not kept.
             signInSet(welcome({ login, password: "", busy: true }));
             void Promise.resolve(signedOut)
@@ -1225,7 +1293,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 .then((answer) => {
                     if (!live()) return;
                     if (answer.ok) return signedIn();
-                    signInFailed(answer);
+                    signInFailed(answer.code);
                     signInSet(welcome({ login, password: "", error: answer.message }));
                 });
         },
@@ -1263,7 +1331,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     const shown = signInView;
                     if (!live() || shown?.kind !== "emailCode") return;
                     if (answer.ok) return signedIn("email");
-                    signInFailed(answer, "email");
+                    // Retyping a code continues the same sign-in attempt.
                     emailRefused({ ...shown, busy: undefined }, answer);
                 });
         },
@@ -1275,6 +1343,7 @@ export function desktopCloudConnectStoreCreate(input: {
         },
         emailChangeOpen() {
             if (signInView?.kind !== "emailCode" || signInView.busy) return;
+            signInLeft();
             signInWork = undefined;
             emailSet({ kind: "email", email: signInView.email });
         },
@@ -1284,11 +1353,14 @@ export function desktopCloudConnectStoreCreate(input: {
             signInWork = undefined;
             signInView = undefined;
             device = true;
+            signInBegin("qr_code");
             deviceStore.codeShow();
             publish();
         },
         deviceCodeRenew() {
-            if (device && view?.kind === "deviceEnded") deviceStore?.codeShow();
+            if (!device || view?.kind !== "deviceEnded") return;
+            signInBegin("qr_code");
+            deviceStore?.codeShow();
         },
     };
 }
