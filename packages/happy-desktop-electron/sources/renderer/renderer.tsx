@@ -93,7 +93,6 @@ import {
     type AppearanceStore,
     type AppearanceThemeSync,
     type HappyAgentClockStore,
-    type HappyAgentAvatarImage,
     type HappyCloudInviteStore,
     type HappyLinkInboxStore,
     type HappyAgentAttentionStore,
@@ -237,6 +236,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import type { DesktopCloudCreated } from "./desktopCloudServerCreated";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
@@ -2797,7 +2797,7 @@ if (cloudWebJoinOpened) {
             (action: NonNullable<typeof cloudConnectAction>) =>
             async (
                 connectionId: string,
-                created?: { readonly picture?: HappyAgentAvatarImage },
+                created?: DesktopCloudCreated,
                 wanted?: () => boolean,
             ): ReturnType<typeof action> => {
                 const connected = await action(connectionId, created, wanted);
