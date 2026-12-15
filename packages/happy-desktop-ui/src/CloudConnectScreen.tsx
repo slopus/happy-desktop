@@ -212,9 +212,8 @@ export type CloudConnectView = (
 ) & {
     /**
      * Opened from a page on the same sky, the start page or the first step of
-     * a server's setup: it takes that page's place where it stands instead of
-     * rising over it, Back on its first screen returns to it, and there is no
-     * close button.
+     * a server's setup: it dissolves into that page's place, Back on its first
+     * screen returns to it, and there is no close button.
      */
     readonly start?: true;
 };
@@ -222,6 +221,13 @@ export type CloudConnectView = (
 export interface CloudConnectScreenProps {
     readonly appearance: ThemeMode;
     readonly view: CloudConnectView;
+    /**
+     * The rail's "+" tab: the screen stands in a connection's place beside the
+     * rail rather than over the window. It is there at once and gone at once,
+     * leaves the rest of the app usable, has no close button, and Back on its
+     * first screen leaves it, as from a page's place.
+     */
+    readonly tab?: boolean;
     /**
      * The picture a new server is given on the create step, held on this
      * device until the server exists. Absent, the step asks only for a name.
@@ -565,17 +571,20 @@ const CLOUD_DRIFT = [
  * Esc and the close button in the top-right corner return to the app from
  * every state. What it stands over, the app or the page it was opened from,
  * is inert while it is up, and focus returns there once it is gone. The
- * screen rises from the bottom when it opens and
- * sinks back before `onClose` is called; that passing motion is its only state.
+ * screen is there at once when it opens and dissolves away before `onClose`
+ * is called; that passing motion is its only state.
  */
 export function CloudConnectScreen(props: CloudConnectScreenProps) {
     const { view, onClose } = props;
-    // Leaving plays the sheet back down first; the caller hears once it is gone.
+    // Leaving dissolves the screen first; the caller hears once it is gone.
     const [closing, closingSet] = useState(false);
     // The sheet is drawn over the app, outside its shell, so what it opens (the
     // picture's crop) hangs here rather than inside the page that opened it.
     const [overlays, overlaysSet] = useState<HTMLElement | null>(null);
-    const dismiss = () => closingSet(true);
+    // In the rail's tab nothing plays: leaving is at once.
+    const dismiss = () => (props.tab ? onClose() : closingSet(true));
+    // Back on the first screen leaves wherever there is no close button.
+    const backLeaves = view.start === true || props.tab === true;
     const frame = {
         backdrop: { appearance: props.appearance, kind: "sky" },
         className: "happy-cloud-connect",
@@ -595,6 +604,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             data-backdrop="sky"
             data-closing={closing ? "" : undefined}
             data-start={view.start ? "" : undefined}
+            data-tab={props.tab ? "" : undefined}
             data-happy-desktop-ui="cloud-connect-screen"
             onAnimationEnd={(event) => {
                 // Only the sheet's own motion; the pages inside dissolve too.
@@ -602,9 +612,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                 onClose();
             }}
             // Esc leaves from every state, wherever focus is: a waiting step
-            // has nothing focused inside the screen to hear the key.
+            // has nothing focused inside the screen to hear the key. A tab is
+            // left from the rail instead.
             ref={(element) => {
-                if (!element) return;
+                if (!element || props.tab) return;
                 const document = element.ownerDocument;
                 const keyDown = (event: KeyboardEvent) => {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -616,11 +627,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                 document.addEventListener("keydown", keyDown);
                 return () => document.removeEventListener("keydown", keyDown);
             }}
-            role="dialog"
-            aria-modal="true"
+            {...(props.tab ? { role: "region" } : { role: "dialog", "aria-modal": true })}
             aria-label="Happy Cloud"
         >
-            <WindowSheetHold />
+            {props.tab ? null : <WindowSheetHold />}
             <WindowOverlayHostContext value={overlays}>
                 {(() => {
                     switch (view.kind) {
@@ -654,7 +664,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     onArtPress={props.onLogoPress}
                                     back={{
                                         label: "Back",
-                                        // The welcome is the first step: Back sinks the
+                                        // The welcome is the first step: Back dissolves the
                                         // sheet onto the start page or the app, or the
                                         // page the welcome was opened from.
                                         onAction: dismiss,
@@ -982,7 +992,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     // over the app, the close button leaves.
                                     {...(joining
                                         ? { back: back() }
-                                        : view.start
+                                        : backLeaves
                                           ? { back: { label: "Back", onSelect: dismiss } }
                                           : {})}
                                     // An account on no server never lands here: it
@@ -1266,7 +1276,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     is over the app. */}
                 <div className="happy-cloud-connect__corner">
                     <OnboardingMore onExternalOpen={props.onExternalOpen} />
-                    {view.start ? null : (
+                    {backLeaves ? null : (
                         <Button
                             aria-label="Close"
                             className="happy-cloud-connect__close"

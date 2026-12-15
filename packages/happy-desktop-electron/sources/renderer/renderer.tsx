@@ -137,6 +137,7 @@ import {
     ZoomIndicator,
     ConnectionShell,
     CloudConnectScreen,
+    type CloudConnectView,
     CloudInviteScreen,
     imageCropOpen,
     CloudSignInNoticeDialog,
@@ -1289,6 +1290,14 @@ function DesktopScreens(props: DesktopRendererProps) {
         (serverSetupShown && !elsewhere);
     const main = props.connectionUis.get(LOCAL_HAPPY_AGENT_ID);
     const surfaceWindowState = props.surfaceWindowState;
+    const cloudConnect = props.cloudConnect;
+    // The rail's "+" is a tab of its own: selected, it stands where the
+    // connection on screen stood, until a connection is chosen or added.
+    const addSelected = useSyncExternalStore(
+        props.ways.subscribe,
+        () => props.ways.get().open,
+        () => props.ways.get().open,
+    );
     // An update of the local daemon does not take the window: the shell stays
     // usable, and the update is told on a card in the local sidebar's footer.
     // A local Happy Agent that is broken does take it: every machine reaches
@@ -1335,10 +1344,16 @@ function DesktopScreens(props: DesktopRendererProps) {
                 })}
                 selectedId={activeId}
                 onSelect={(id) => {
+                    // Leaving the "+" tab for a connection leaves what it had open.
+                    if (addSelected) {
+                        props.ways.waysClose();
+                        cloudConnect?.connectCancel();
+                    }
                     // The picture of the machine on screen leads out of its
                     // settings, back to where the reader was.
                     const router = props.connectionUis.get(id)?.router;
                     if (
+                        !addSelected &&
                         id === activeId &&
                         router?.history.location.pathname.startsWith("/settings")
                     )
@@ -1396,13 +1411,24 @@ function DesktopScreens(props: DesktopRendererProps) {
                 windowControls={props.platform === "desktop"}
                 collapsed={railHidden}
                 error={directory.error}
-                {...(props.cloudConnect
-                    ? { add: { label: "Add Happy", onAdd: props.ways.waysOpen } }
+                {...(cloudConnect
+                    ? {
+                          add: {
+                              label: "Add Happy",
+                              selected: addSelected,
+                              onAdd: () => {
+                                  // With local Happy already here, the only way left
+                                  // to add is Happy Cloud: no need to ask which.
+                                  if (desktopLocalSetUp(runtime)) cloudConnect.connectOpen();
+                                  props.ways.waysOpen();
+                              },
+                          },
+                      }
                     : {})}
             >
                 <ConnectionSurface
                     key={LOCAL_HAPPY_AGENT_ID}
-                    active={activeId === LOCAL_HAPPY_AGENT_ID}
+                    active={!addSelected && activeId === LOCAL_HAPPY_AGENT_ID}
                 >
                     <HappyAgentConnectionBoundary
                         {...(props.happyAgents.happyAgentReset
@@ -1426,7 +1452,10 @@ function DesktopScreens(props: DesktopRendererProps) {
                         const ui = props.connectionUis.get(entry.id);
                         if (!ui) return null;
                         return (
-                            <ConnectionSurface key={entry.id} active={activeId === entry.id}>
+                            <ConnectionSurface
+                                key={entry.id}
+                                active={!addSelected && activeId === entry.id}
+                            >
                                 <HappyAgentConnectionBoundary
                                     {...(props.happyAgents.happyAgentReset
                                         ? {
@@ -1500,6 +1529,35 @@ function DesktopScreens(props: DesktopRendererProps) {
                             </ConnectionSurface>
                         );
                     })}
+                {cloudConnect && addSelected ? (
+                    <ConnectionSurface active>
+                        <DesktopWays
+                            analytics={props.analytics}
+                            appearance={props.appearance}
+                            cloudConnect={cloudConnect}
+                            onboarding={props.onboarding}
+                            happyAgents={props.happyAgents}
+                            localHappy={props.localHappy}
+                            runtime={props.store}
+                            ways={props.ways}
+                            {...(browserLocal
+                                ? {}
+                                : { externalOpen: desktopExternalLinkOpen(props.bridge) })}
+                        />
+                        <DesktopCloudConnect
+                            appearance={props.appearance}
+                            happyAgents={props.happyAgents}
+                            localHappy={props.localHappy}
+                            runtime={props.store}
+                            store={cloudConnect}
+                            tab
+                            ways={props.ways}
+                            {...(browserLocal
+                                ? {}
+                                : { externalOpen: desktopExternalLinkOpen(props.bridge) })}
+                        />
+                    </ConnectionSurface>
+                ) : null}
             </ConnectionShell>
         </DesktopAgentBrokenGate>
     );
@@ -1903,9 +1961,9 @@ function DesktopCloudSignInNotice(props: { store: DesktopCloudSignInNoticeStore 
     );
 }
 /**
- * The sidebar's "+": the welcome's two ways over the app, with a close
- * button, whatever this computer already has. Local opens this computer's
- * setup, or local Happy once it has one; Happy Cloud opens its own screens.
+ * The rail's "+" tab: the welcome's two ways in a connection's place beside
+ * the rail. Local opens this computer's setup, or local Happy once it has
+ * one; Happy Cloud opens its own screens in the same tab.
  */
 function DesktopWays(props: {
     /** Told which way the person took. */
@@ -1936,14 +1994,19 @@ function DesktopWays(props: {
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
         () => desktopRemoteWaitlisted(props.happyAgents.get()),
     );
-    if (!open) return null;
+    const cloudShown = useSyncExternalStore(
+        props.cloudConnect.subscribe,
+        () => desktopCloudConnectInTab(props.cloudConnect.get()),
+        () => desktopCloudConnectInTab(props.cloudConnect.get()),
+    );
+    // Happy Cloud chosen, its screens take the tab's place.
+    if (!open || cloudShown) return null;
     return (
         <WelcomeScreen
             appearance={appearance.mode}
             backdrop={{ kind: "sky" }}
             data-testid="desktop-ways"
             menu={<OnboardingMore onExternalOpen={props.externalOpen} />}
-            onClose={props.ways.waysClose}
             slides={happyAgentWelcomeSlides}
             ways={{
                 label: happyAgentWelcomeWaysLabel,
@@ -1962,7 +2025,6 @@ function DesktopWays(props: {
                         ...desktopWelcomeWayCloud(waitlisted),
                         onAction: () => {
                             props.analytics.wayChosen("happy_cloud", "add");
-                            props.ways.waysClose();
                             props.cloudConnect.connectOpen();
                         },
                     },
@@ -1971,11 +2033,20 @@ function DesktopWays(props: {
         />
     );
 }
+/** Whether Happy Cloud's screens may stand in the rail's "+" tab: not those in a page's place. */
+function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
+    return view !== undefined && view.start !== true;
+}
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
-/** Happy Cloud's screens, full window over everything else. */
+/**
+ * Happy Cloud's screens: in the rail's "+" tab while it is selected (`tab`),
+ * otherwise full window over everything else.
+ */
 function DesktopCloudConnect(props: {
     store: DesktopCloudConnectStore;
+    ways: DesktopWaysStore;
+    tab?: boolean;
     appearance: AppearanceStore;
     runtime: DesktopRuntimeStore;
     happyAgents: HappyAgentDirectoryStore;
@@ -2006,10 +2077,18 @@ function DesktopCloudConnect(props: {
         pictureStore?.get ?? pictureNone,
         pictureStore?.get ?? pictureNone,
     );
+    const tabSelected = useSyncExternalStore(
+        props.ways.subscribe,
+        () => props.ways.get().open,
+        () => props.ways.get().open,
+    );
     if (!view) return null;
+    // The tab draws what may stand in it while it is selected; the window, the rest.
+    if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
     return (
         <CloudConnectScreen
             appearance={appearance.mode}
+            {...(props.tab ? { tab: true } : {})}
             createSteps={appCloudServerCreateSteps}
             {...(localSetUp || remoteUsable ? {} : { local: { onOpen: props.localHappy.open } })}
             {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
@@ -3209,6 +3288,19 @@ if (cloudWebJoinOpened) {
         // shows once whatever covered it is gone.
         // The "+" ways stay up over the app while this computer's setup is
         // asked to start, saying how it goes, and give way once it has.
+        // Happy Cloud's screens in the "+" tab give it up once they end:
+        // a server entered is selected in its place, and Back or a cancel
+        // returns to the connection that was on screen.
+        if (cloudConnect) {
+            let cloudShown = cloudConnect.get() !== undefined;
+            appDisposers.push(
+                cloudConnect.subscribe(() => {
+                    const shown = cloudConnect.get() !== undefined;
+                    if (cloudShown && !shown && ways.get().open) ways.waysClose();
+                    cloudShown = shown;
+                }),
+            );
+        }
         let waysAwaitLocal = false;
         appDisposers.push(
             runtimeStore.subscribe(() => {
@@ -3333,27 +3425,13 @@ if (cloudWebJoinOpened) {
                     tree order and later ones win, so the app's title-bar band would
                     otherwise re-cover the sheet's close button and leave it dead. */}
                     {cloudConnect ? (
-                        <DesktopWays
-                            analytics={analytics}
-                            appearance={appearance}
-                            cloudConnect={cloudConnect}
-                            onboarding={onboarding}
-                            happyAgents={happyAgents}
-                            localHappy={localHappy}
-                            runtime={runtimeStore}
-                            ways={ways}
-                            {...(browserLocal
-                                ? {}
-                                : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
-                        />
-                    ) : null}
-                    {cloudConnect ? (
                         <DesktopCloudConnect
                             appearance={appearance}
                             happyAgents={happyAgents}
                             localHappy={localHappy}
                             runtime={runtimeStore}
                             store={cloudConnect}
+                            ways={ways}
                             {...(browserLocal
                                 ? {}
                                 : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}

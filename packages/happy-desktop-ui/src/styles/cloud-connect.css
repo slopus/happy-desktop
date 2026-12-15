@@ -40,34 +40,28 @@
 }
 
 /*
- * The sheet rises from the window's bottom edge and sinks back into it, by
- * transform alone so the compositor carries it and nothing inside relays out.
- * Rising decelerates hard into place, the way a sheet settles; sinking starts
- * at speed and is over in well under half the time, so leaving never waits.
- */
-.happy-cloud-connect__window {
-    /* Backwards only: once risen it keeps no transform, which would otherwise
-       become the containing block of everything fixed inside it. */
-    animation: happy-cloud-connect-rise 520ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
-}
-
-.happy-cloud-connect__window[data-closing] {
-    /* Gone at once: moving from the first frame, off the window in 180ms. */
-    animation: happy-cloud-connect-sink 180ms cubic-bezier(0.3, 0.3, 0.7, 1) both;
-    pointer-events: none;
-}
-
-/*
- * Opened from the start page, the screen shares its sky, which already shows
- * the same moment (OnboardingSky): it takes the page's place by dissolving,
- * so only the words change, and leaves the same way.
+ * Over the app the screen is there at once, in place, with nothing sweeping
+ * across the window; it leaves by dissolving, so closing still has a motion
+ * whose end tells the caller. Opened from the start page, it shares that
+ * page's sky (OnboardingSky) and dissolves in as well, so only the words change.
  */
 .happy-cloud-connect__window[data-start] {
     animation: happy-cloud-connect-dissolve 180ms ease backwards;
 }
 
-.happy-cloud-connect__window[data-start][data-closing] {
+/* Last, so it outranks the start page's dissolve in. */
+.happy-cloud-connect__window[data-closing] {
     animation: happy-cloud-connect-dissolve-out 180ms ease both;
+    pointer-events: none;
+}
+
+/*
+ * The rail's "+" tab is a place, like a connection: choosing it shows it at
+ * once, and its fixed window is held by the connection surface it stands in.
+ */
+.happy-cloud-connect__window[data-tab],
+.happy-cloud-connect__window[data-tab] .happy-cloud-connect--welcome .happy-welcome-screen__body {
+    animation: none;
 }
 
 @keyframes happy-cloud-connect-dissolve-out {
@@ -77,26 +71,6 @@
 
     to {
         opacity: 0;
-    }
-}
-
-@keyframes happy-cloud-connect-rise {
-    from {
-        transform: translate3d(0, 100%, 0);
-    }
-
-    to {
-        transform: none;
-    }
-}
-
-@keyframes happy-cloud-connect-sink {
-    from {
-        transform: translate3d(0, 0, 0);
-    }
-
-    to {
-        transform: translate3d(0, 100%, 0);
     }
 }
 

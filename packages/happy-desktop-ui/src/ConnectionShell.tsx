@@ -99,8 +99,14 @@ export function ConnectionShell(props: {
     /**
      * A "+" tile after the last connection. While it is offered the rail shows
      * even beside Home alone, so the first connection can be added from it.
+     * Selected, it is the rail's current place, as a connection would be, and
+     * no connection is.
      */
-    readonly add?: { readonly label: string; readonly onAdd: () => void };
+    readonly add?: {
+        readonly label: string;
+        readonly onAdd: () => void;
+        readonly selected?: boolean;
+    };
 }) {
     // Which entry's menu is open and where the pointer asked for it. The menu
     // is this rail's own passing state; what it offers belongs to the caller.
@@ -174,7 +180,9 @@ export function ConnectionShell(props: {
                                         type="button"
                                         aria-label={`${item.label}, ${item.status}${item.working && item.status === "connected" ? ", agents working" : ""}${item.unread ? ", unread activity" : ""}`}
                                         aria-current={
-                                            props.selectedId === item.id ? "page" : undefined
+                                            props.selectedId === item.id && !props.add?.selected
+                                                ? "page"
+                                                : undefined
                                         }
                                         title={`${item.label} · ${item.status}${item.working && item.status === "connected" ? " · Agents working" : ""}${!item.local && reorderable ? " · Drag or use Alt+↑/↓ to reorder" : ""}`}
                                         aria-description={
@@ -275,6 +283,7 @@ export function ConnectionShell(props: {
                                     className="happy-connections__item happy-connections__add"
                                     type="button"
                                     aria-label={props.add.label}
+                                    aria-current={props.add.selected ? "page" : undefined}
                                     title={props.add.label}
                                     data-happy-desktop-ui="connection-add"
                                     onClick={props.add.onAdd}
