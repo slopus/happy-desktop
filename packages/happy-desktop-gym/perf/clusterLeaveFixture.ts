@@ -944,6 +944,16 @@ export async function createClusterLeaveFixture(options: {
                         cursor: cursor(),
                     });
                 if (action === "activity") return json(res, activity);
+                if (action === "account")
+                    return json(res, {
+                        agentId: agent.id,
+                        current: {
+                            connectionId: MODE.providerId,
+                            modelId: MODE.modelId,
+                            account: null,
+                        },
+                        requested: null,
+                    });
                 if (action === "mode") return json(res, { mode: null });
                 if (action === "draft") return json(res, { draft });
                 if (action === "usage") return json(res, { context: null, usage: {} });
