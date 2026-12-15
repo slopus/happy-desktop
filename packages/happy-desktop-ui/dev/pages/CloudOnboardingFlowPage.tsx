@@ -637,9 +637,6 @@ export function CloudOnboardingFlowPage() {
                                         <CloudOnboardingScreen
                                             appearance={mode}
                                             steps={stepsBefore(screen.props.currentStep)}
-                                            {...(screen.id.startsWith("opening-conversation")
-                                                ? {}
-                                                : { exit: { onSelect: noop } })}
                                             {...screen.props}
                                         />
                                         {screen.dialog}

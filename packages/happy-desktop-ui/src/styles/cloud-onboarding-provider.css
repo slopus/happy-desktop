@@ -185,15 +185,18 @@
     padding-inline-end: 10px;
 }
 
+/* What it is leads; where it was kept follows, quieter than the name. */
 .happy-cloud-provider-account[data-found] .happy-cloud-provider-account__name {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
     font-weight: 500;
 }
 
 .happy-cloud-provider-account[data-found] .happy-cloud-provider-account__detail {
-    flex: 0 1 auto;
+    flex: 0 2 auto;
     min-width: 0;
     max-width: none;
+    color: color-mix(in srgb, var(--onboarding-foreground) 52%, transparent);
 }
 
 .happy-cloud-provider-account[data-found] > :last-child {
@@ -211,7 +214,32 @@
     line-height: 20px;
 }
 
-/* Imports that failed, in the dialog that tells them: one paragraph each, named when there are several. */
+/* An import that failed: its error in its Import's place, opening to say why. */
+.happy-cloud-discovered__error {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--happy-radius-pill);
+    color: var(--onboarding-foreground);
+    background: color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.happy-cloud-discovered__error:hover,
+.happy-cloud-discovered__error:focus-visible {
+    background: color-mix(in srgb, var(--onboarding-foreground) 18%, transparent);
+}
+
+/* An import that failed, in the dialog its error opens: what it is and where it was kept, then why. */
 .happy-cloud-import-failures {
     display: flex;
     flex-direction: column;

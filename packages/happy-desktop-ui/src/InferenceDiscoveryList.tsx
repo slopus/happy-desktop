@@ -32,6 +32,8 @@ export type InferenceDiscoveryScope = "team" | "personal";
 /** What the server made of one sign-in or key. */
 export type InferenceDiscoveryRowState =
     | { readonly kind: "checking" }
+    /** Found, and not checked: nothing is sent to its vendor before it is imported. */
+    | { readonly kind: "found" }
     /** Its vendor accepted it. */
     | { readonly kind: "works" }
     /**
@@ -93,6 +95,8 @@ function RowEnd(props: { readonly state: InferenceDiscoveryRowState }) {
     switch (props.state.kind) {
         case "checking":
             return <Spinner label="Checking" size={14} tone="muted" />;
+        case "found":
+            return null;
         case "works":
             return (
                 <span className="happy-inference-discovery__done">

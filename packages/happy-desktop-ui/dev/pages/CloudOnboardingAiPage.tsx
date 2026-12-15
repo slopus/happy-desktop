@@ -1,11 +1,15 @@
 import type { CSSProperties, ReactNode } from "react";
 import { type CloudOnboardingProviderDialogProps } from "../../src/CloudOnboardingProviderDialog";
-import type { CloudOnboardingProviderRow } from "../../src/CloudOnboardingProviderRows";
+import type {
+    CloudOnboardingDiscoveredItem,
+    CloudOnboardingProviderRow,
+} from "../../src/CloudOnboardingProviderRows";
 import { CloudOnboardingScreen } from "../../src/CloudOnboardingScreen";
 import { ConnectionShell, type ConnectionShellItem } from "../../src/ConnectionShell";
 import { ConnectionSurface } from "../../src/ConnectionSurface";
 import { SetupCover } from "../../src/SetupCover";
 import { ThemeScope, type ThemeMode } from "../../src/ThemeScope";
+import { cloudOnboardingStepsAt } from "../cloudOnboardingSteps";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
 /** The component plan this page documents. */
@@ -20,16 +24,6 @@ const WINDOWS = [
 ] as const;
 
 type Window = (typeof WINDOWS)[number];
-
-const STEPS = [
-    { id: "server", label: "Create your server", done: true },
-    { id: "profile", label: "Profile", done: true },
-    { id: "inference", label: "AI", done: false },
-    { id: "plugins", label: "Tools", done: false },
-    { id: "compute", label: "Computer", done: false },
-    { id: "teammates", label: "Team", done: false },
-    { id: "mobileApp", label: "Phone", done: false },
-];
 
 const connections: readonly ConnectionShellItem[] = [
     { id: "local", label: "This Mac", local: true, status: "connected" },
@@ -72,15 +66,51 @@ const NONE: Accounts = {};
 const ONE: Accounts = { chatgpt: 1 };
 const TWO_AND_ONE: Accounts = { chatgpt: 2, claude: 1 };
 
-function rows(accounts: Accounts): readonly CloudOnboardingProviderRow[] {
-    return (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => ({
-        id,
-        accounts: [
-            { id: "personal", label: "maya@example.com", detail: "Private" },
-            { id: "work", label: "maya@studio.example", detail: "Team" },
-        ].slice(0, accounts[id] ?? 0),
-        onOpen: noop,
-    }));
+/**
+ * What a look at this computer found: a named Happy Agent account, a Claude
+ * Code sign-in, and one that couldn't be imported, its error in its Import's
+ * place.
+ */
+const FOUND: readonly CloudOnboardingDiscoveredItem[] = [
+    {
+        id: "happy-work",
+        provider: "claude",
+        label: "maya@studio (Subscription)",
+        detail: "Happy Agent",
+        state: { kind: "ready", busy: false, onImport: noop },
+    },
+    {
+        id: "claude-code",
+        provider: "claude",
+        label: "maya@example.com (Subscription, Max)",
+        detail: "Claude Code CLI",
+        state: { kind: "ready", busy: false, onImport: noop },
+    },
+    {
+        id: "codex",
+        provider: "chatgpt",
+        label: "maya@example.com (Subscription, Plus)",
+        detail: "Codex CLI",
+        state: {
+            kind: "failed",
+            message: "OpenAI signed this sign-in out. Sign in to Codex again, then look again.",
+        },
+    },
+];
+
+function rows(accounts: Accounts, found = false): readonly CloudOnboardingProviderRow[] {
+    return (["chatgpt", "claude", "xai", "bedrock", "custom"] as const).map((id) => {
+        const mine = found ? FOUND.filter((item) => item.provider === id) : [];
+        return {
+            id,
+            accounts: [
+                { id: "personal", label: "maya@example.com", detail: "Private" },
+                { id: "work", label: "maya@studio.example", detail: "Team" },
+            ].slice(0, accounts[id] ?? 0),
+            onOpen: noop,
+            ...(mine.length > 0 ? { found: mine } : {}),
+        };
+    });
 }
 
 /** A dialog's callbacks, which the specimens never call. */
@@ -121,6 +151,8 @@ const SHOTS: readonly {
     readonly light?: boolean;
     /** A member, who may keep accounts only for themselves. */
     readonly member?: boolean;
+    /** What a look at this computer found, under its providers. */
+    readonly found?: boolean;
 }[] = [
     { id: "o05-ai", label: "Nothing connected", accounts: NONE, light: true },
     {
@@ -305,6 +337,13 @@ const SHOTS: readonly {
         dialog: { provider: "bedrock", ways: ["key"], way: "key", saveTo: "team", phase: "idle" },
     },
     {
+        id: "x09-ai-found",
+        label: "Found on this computer: named accounts, one that couldn't be imported",
+        accounts: NONE,
+        found: true,
+        light: true,
+    },
+    {
         id: "x08-ai-member",
         label: "A member: private only, no switch",
         accounts: NONE,
@@ -318,6 +357,7 @@ function Screen(props: {
     readonly accounts: Accounts;
     readonly dialog?: DialogState;
     readonly member?: boolean;
+    readonly found?: boolean;
 }) {
     const connected = Object.values(props.accounts).some((count) => count > 0);
     return (
@@ -334,12 +374,20 @@ function Screen(props: {
                         action={{ label: "Continue", disabled: !connected, onSelect: noop }}
                         appearance={props.mode}
                         currentStep="inference"
-                        exit={{ onSelect: noop }}
                         serverLabel="Acme"
-                        steps={STEPS}
+                        steps={cloudOnboardingStepsAt("inference")}
                         view={{
                             kind: "inference",
-                            rows: rows(props.accounts),
+                            rows: rows(props.accounts, props.found),
+                            ...(props.found
+                                ? {
+                                      discover: {
+                                          kind: "found" as const,
+                                          busy: false,
+                                          onImportAll: noop,
+                                      },
+                                  }
+                                : {}),
                             ...(props.dialog
                                 ? {
                                       dialog: {
@@ -432,6 +480,7 @@ export function CloudOnboardingAiPage() {
                         mode={capture.mode}
                         accounts={capture.shot.accounts}
                         member={capture.shot.member === true}
+                        found={capture.shot.found === true}
                         {...(capture.shot.dialog ? { dialog: capture.shot.dialog } : {})}
                     />
                 </Specimen>

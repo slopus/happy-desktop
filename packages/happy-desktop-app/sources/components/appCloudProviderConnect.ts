@@ -156,7 +156,7 @@ export function appCloudProviderSignInCodeInstead(
     if (!onboarding) store.signInStart();
 }
 
-/** Where a finding was kept, as the first words of its row. */
+/** Where a finding was kept, after what it is in its row. */
 const DISCOVERED_ORIGIN_NAMES: Readonly<Record<HappyAgentInferenceDiscoveryOrigin, string>> = {
     codex: "Codex CLI",
     claude_code: "Claude Code CLI",
@@ -218,8 +218,8 @@ function discoveredItems(
             const base = {
                 id: item.id,
                 provider: discoveredMark(item),
-                label: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.title,
-                detail: item.origin ? name.about || name.title : name.from,
+                label: name.title,
+                detail: item.origin ? DISCOVERED_ORIGIN_NAMES[item.origin] : name.from,
             };
             // The account takes this line's place the moment the rows list it,
             // whichever of the two answers arrives first: the server says where
@@ -247,17 +247,7 @@ function discoveredItems(
                 case "duplicate":
                     return [{ ...base, state: { kind: result.kind } }];
                 case "failed":
-                    return [
-                        {
-                            ...base,
-                            state: {
-                                kind: "failed",
-                                message: result.message,
-                                busy,
-                                onImport: () => store.itemImport(item.id),
-                            },
-                        },
-                    ];
+                    return [{ ...base, state: { kind: "failed", message: result.message } }];
                 case "works":
                 case "available":
                     return [
@@ -311,9 +301,8 @@ export function appCloudDiscovered(
         return found.length > 0 ? { ...row, found } : row;
     });
     const shown = filled.flatMap((row) => row.found ?? []);
-    const open = shown.filter(
-        (item) => item.state.kind === "ready" || item.state.kind === "failed",
-    );
+    // One that failed can't be imported: its error stands in its Import.
+    const open = shown.filter((item) => item.state.kind === "ready");
     const searching =
         snapshot.mode === "search"
             ? snapshot.sending === "search" ||

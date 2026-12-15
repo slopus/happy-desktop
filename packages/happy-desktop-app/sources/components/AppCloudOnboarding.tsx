@@ -695,10 +695,7 @@ export function AppCloudOnboarding(props: {
                           alternative: undefined,
                           completionStatus: "Finishing setup…",
                       }
-                    : // No step goes back to another. Closing keeps the reader
-                      // on this server, blocked or not; setup returns when it
-                      // is opened again.
-                      { exit: { disabled: pending, onSelect: store.gateExit } })}
+                    : {})}
             />
             {tools
                 ? cloudOnboardingToolsDialog({

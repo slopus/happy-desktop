@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { CloudConnectScreen, type CloudConnectView } from "../../src/CloudConnectScreen";
-import type { CloudOnboardingStep } from "../../src/CloudOnboardingScreen";
+import { cloudOnboardingStepsAt } from "../cloudOnboardingSteps";
 import type { PictureChoice } from "../../src/PicturePicker";
 import { CloudWebSignInScreen } from "../../src/CloudWebSignInScreen";
 import { ThemeScope } from "../../src/ThemeScope";
@@ -47,14 +47,6 @@ const CREATE_PICTURE: PictureChoice = {
     onCropCancel: noop,
     onCropConfirm: noop,
 };
-const CREATE_STEPS: readonly CloudOnboardingStep[] = [
-    { id: "server", label: "Create your server", done: false },
-    ...["Profile", "AI", "Tools", "Computer", "Team", "Phone"].map((label) => ({
-        id: label.toLowerCase(),
-        label,
-        done: false,
-    })),
-];
 /** The create step's random pick, fixed here so every specimen wears the same one. */
 const CREATE_SEED = "0193f2a4-7c1e-7d3b-9a52-3e8f1c6b2d40";
 
@@ -519,7 +511,7 @@ export function CloudConnectScreenPage() {
                                     // The create step as the app draws it: a picture
                                     // to choose and step 0 of the server's setup.
                                     {...(specimen.view.kind === "create"
-                                        ? { picture: CREATE_PICTURE, createSteps: CREATE_STEPS }
+                                        ? { picture: CREATE_PICTURE, createSteps: cloudOnboardingStepsAt("server") }
                                         : {})}
                                 />
                             </ThemeScope>,

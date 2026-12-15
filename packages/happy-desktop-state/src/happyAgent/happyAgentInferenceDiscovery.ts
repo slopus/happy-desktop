@@ -17,9 +17,9 @@ export type HappyAgentInferenceDiscoveryScope = "team" | "personal";
  */
 export type HappyAgentInferenceDiscoveryResult =
     | { readonly kind: "checking" }
-    /** Search: its vendor accepted it. */
+    /** Import: its vendor accepted it. */
     | { readonly kind: "works" }
-    /** A subscription's sign-in, which a search does not check: checking would take it over. */
+    /** Search: found and not checked. Nothing is sent to its vendor before it is imported. */
     | { readonly kind: "available" }
     /** The reader already keeps this secret, as the credential the server names. */
     | { readonly kind: "duplicate"; readonly credentialId?: string }
@@ -51,10 +51,12 @@ export interface HappyAgentInferenceDiscoveryItem {
     /** The provider's display name, such as "Claude". */
     readonly providerName: string;
     readonly kind: HappyAgentInferenceDiscoveryKind;
-    /** What it is, such as "Claude subscription" or `OPENAI_API_KEY`. */
+    /** What it is, such as "Subscription" or `OPENAI_API_KEY`. */
     readonly label: string;
     /** The account it signs in as, when its vendor's files say. */
     readonly account: string | null;
+    /** The name the reader kept it under, such as a Happy Agent provider's `name`. */
+    readonly name: string | null;
     /** Where it was found, raw, such as `~/.codex/auth.json`: for a tooltip only, never as text. */
     readonly source: string;
     /** Where it was found (`source.kind`); absent for a kind this app doesn't know. */
@@ -110,7 +112,7 @@ export interface HappyAgentInferenceDiscoverySnapshot {
     readonly mode: "search" | "import" | null;
     readonly items: readonly HappyAgentInferenceDiscoveryItem[];
     /**
-     * The reader's choices from the last search, by item ID: what works is
+     * The reader's choices from the last search, by item ID: what can be imported is
      * chosen for the team until they change it; a sign-in that signs its CLI
      * out is not chosen.
      */
@@ -221,6 +223,7 @@ function itemRead(value: unknown): HappyAgentInferenceDiscoveryItem | undefined 
         kind,
         label: textOf(item.label),
         account: textOf(item.account) || null,
+        name: textOf(item.name) || null,
         source: textOf(recordOf(item.source)?.detail),
         ...((origin) => (origin ? { origin } : {}))(
             ORIGINS.find((entry) => entry === recordOf(item.source)?.kind),
@@ -302,6 +305,7 @@ function itemsReconcile(
             old.kind === item.kind &&
             old.label === item.label &&
             old.account === item.account &&
+            old.name === item.name &&
             old.source === item.source &&
             old.origin === item.origin &&
             old.email === item.email &&
@@ -319,13 +323,16 @@ function isMissing(error: unknown): boolean {
     return error instanceof HappyCloudRequestRefusal && error.status === 404;
 }
 
-/** What a search item starts as: chosen when it works, for the team where the reader may. */
+/**
+ * What a search item starts as: chosen when it can be imported and importing
+ * it signs nothing out, for the team where the reader may.
+ */
 function pickFresh(
     item: HappyAgentInferenceDiscoveryItem,
     scopes: HappyAgentInferenceDiscoveryScopes,
 ): HappyAgentInferenceDiscoveryPick {
     return {
-        selected: item.result.kind === "works",
+        selected: happyAgentInferenceDiscoveryImportable(item) && !item.signsOut,
         scope: scopes.team || !scopes.personal ? "team" : "personal",
     };
 }
@@ -349,43 +356,39 @@ const KEY_NAMES: Readonly<Record<string, string>> = {
     gemini: "Gemini API key",
     bedrock: "Amazon Bedrock",
 };
-const SUBSCRIPTION_NAMES: Readonly<Record<string, string>> = {
-    "claude-code": "Claude subscription",
-    anthropic: "Claude subscription",
-    codex: "ChatGPT subscription",
-    openai: "ChatGPT subscription",
-};
-
 function planName(plan: string): string {
     return plan.charAt(0).toUpperCase() + plan.slice(1);
 }
 
 /**
- * One found credential as onboarding and Settings name it: a casual title,
- * such as "Claude subscription (olga@acme.dev, Max)", and where it came from
- * in plain words, such as "From your terminal setup · ends in 4f2a". Never a
- * path, a variable name or a section; the raw `source` is for a tooltip.
+ * One found credential as onboarding and Settings name it: the account first,
+ * its email or the name it was kept under, then what it is and its plan, such
+ * as "olga@acme.dev (Subscription, Max)"; a key with no account is only what
+ * it is, such as "Anthropic API key". Where it came from is in plain words,
+ * such as "From your terminal setup · ends in 4f2a". Never a path, a variable
+ * name or a section; the raw `source` is for a tooltip. The provider's mark
+ * beside it says whose it is, so a subscription is only "Subscription". All of
+ * it is read from this computer's files: nothing is asked of a vendor.
  */
 export function happyAgentInferenceDiscoveryName(item: HappyAgentInferenceDiscoveryItem): {
     readonly title: string;
     readonly from: string;
-    /** A subscription's account and plan alone, such as "olga@acme.dev · Max"; empty for a key. */
-    readonly about: string;
+    /** What it is, such as "Subscription" or "Anthropic API key". */
+    readonly kind: string;
 } {
     const subscription = item.kind === "oauth" || item.kind === "oauth_token";
-    const name = subscription
-        ? (SUBSCRIPTION_NAMES[item.provider] ?? `${item.providerName} subscription`)
+    const kind = subscription
+        ? "Subscription"
         : item.kind === "aws_keys"
           ? "Amazon Bedrock"
           : (KEY_NAMES[item.provider] ?? `${item.providerName} API key`);
-    const about = subscription
-        ? [item.email, item.plan === null ? null : planName(item.plan)].filter(
-              (part): part is string => part !== null,
-          )
-        : [];
+    const who = item.email ?? item.name;
+    const about = [kind, subscription && item.plan !== null ? planName(item.plan) : null].filter(
+        (part): part is string => part !== null,
+    );
     return {
-        title: about.length > 0 ? `${name} (${about.join(", ")})` : name,
-        about: about.join(" · "),
+        title: who === null ? kind : `${who} (${about.join(", ")})`,
+        kind,
         from: [
             item.origin ? ORIGIN_PHRASES[item.origin] : null,
             item.last4 === null ? null : `ends in ${item.last4}`,

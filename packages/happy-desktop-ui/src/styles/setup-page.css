@@ -318,6 +318,9 @@
    action under it. The content's own padding keeps a body at rest clear of
    both fades. */
 .happy-setup-page__core-viewport {
+    /* The bar stops just shy of both fades, so it is never faded with the content. */
+    --happy-scrollbar-start-inset: 18px;
+    --happy-scrollbar-end-inset: 26px;
     overflow: auto;
     scrollbar-gutter: stable both-edges;
     -webkit-mask-image: linear-gradient(

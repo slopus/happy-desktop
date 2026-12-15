@@ -42,8 +42,9 @@
     background: transparent;
 }
 
-/* The window's rounded corner: a panel can hold its bar off the end. */
+/* The window's rounded corner, or a faded edge: a panel can hold its bar off either end. */
 ::-webkit-scrollbar-track:vertical {
+    margin-top: var(--happy-scrollbar-start-inset, 0px);
     margin-bottom: var(--happy-scrollbar-end-inset, 0px);
 }
 

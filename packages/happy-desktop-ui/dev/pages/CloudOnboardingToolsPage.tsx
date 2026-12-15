@@ -9,7 +9,8 @@
  */
 import type { CSSProperties, ReactNode } from "react";
 import type { HappyAgentPluginAuthField, HappyAgentPluginImage } from "happy-desktop-state";
-import { CloudOnboardingScreen, type CloudOnboardingStep } from "../../src/CloudOnboardingScreen";
+import { CloudOnboardingScreen } from "../../src/CloudOnboardingScreen";
+import { cloudOnboardingStepsAt } from "../cloudOnboardingSteps";
 import {
     CloudOnboardingGitHubDialog,
     CloudOnboardingToolDialog,
@@ -410,22 +411,6 @@ const JOBS: readonly {
     { id: "rest", title: "", kind: "rest", tools: ["grafana", "mcp"] },
 ];
 
-/** The owner's steps as the round 4 flow has them. */
-const STEPS = [
-    { id: "server", label: "Create your server" },
-    { id: "profile", label: "Profile" },
-    { id: "inference", label: "AI" },
-    { id: "plugins", label: "Tools" },
-    { id: "compute", label: "Computer" },
-    { id: "teammates", label: "Team" },
-    { id: "mobileApp", label: "Phone" },
-] as const;
-
-const BAR: readonly CloudOnboardingStep[] = STEPS.map((step, index) => ({
-    ...step,
-    done: index < 3,
-}));
-
 interface State {
     /** GitHub is connected. */
     readonly github?: boolean;
@@ -700,10 +685,9 @@ function Step(props: { readonly mode: ThemeMode; readonly shot: Shot }) {
                 action={{ label: "Continue", disabled: !done, onSelect: noop }}
                 appearance={props.mode}
                 currentStep="plugins"
-                exit={{ onSelect: noop }}
                 footnote="Connect a plugin to continue."
                 serverLabel="Acme"
-                steps={BAR}
+                steps={cloudOnboardingStepsAt("plugins")}
                 view={{ kind: "plugins", ...body(state) }}
                 {...(done ? {} : { skip: { onSelect: noop } })}
             />

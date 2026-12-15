@@ -36,7 +36,6 @@ import {
 import {
     SetupPage,
     type SetupPageAction,
-    type SetupPageCornerAction,
     type SetupPageSecondaryAction,
 } from "./SetupPage";
 import { TextField } from "./TextField";
@@ -250,11 +249,6 @@ export interface CloudOnboardingScreenProps {
     readonly alternative?: SetupPageSecondaryAction;
     /** A message shown throughout the final handoff, independent of the gate's action. */
     readonly completionStatus?: string;
-    /**
-     * Closes setup to finish later and keeps the reader on this server; what
-     * is done stays done. No step goes back to an earlier one.
-     */
-    readonly exit?: Omit<SetupPageCornerAction, "label">;
     onExternalOpen?(url: string): void;
 }
 
@@ -491,6 +485,7 @@ function page(
     view: CloudOnboardingView,
     serverLabel: string | undefined,
     onConfirm: (id: string) => void,
+    onErrorOpen: (id: string) => void,
     onExternalOpen?: (url: string) => void,
 ): {
     readonly title: string;
@@ -524,7 +519,11 @@ function page(
                 copy: "Use a plan you already pay for, or an API key.",
                 body: (
                     <>
-                        <CloudOnboardingProviderRows rows={view.rows} onConfirm={onConfirm} />
+                        <CloudOnboardingProviderRows
+                            onConfirm={onConfirm}
+                            onErrorOpen={onErrorOpen}
+                            rows={view.rows}
+                        />
                         {view.error ? <Hint text={view.error} /> : null}
                     </>
                 ),
@@ -1032,62 +1031,21 @@ export function cloudOnboardingStepsBar(
  */
 export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
     const [removing, setRemoving] = useState<string>();
-    // A failed import is told once in a dialog; importing it again may tell it again.
-    const [told, setTold] = useState<ReadonlySet<string>>(new Set());
-    const untell = (id: string) =>
-        setTold((before) => new Set([...before].filter((key) => !key.startsWith(`${id}\n`))));
-    const view: CloudOnboardingView =
-        props.view.kind === "inference"
-            ? {
-                  ...props.view,
-                  // Importing again may tell the same failure again.
-                  ...((discover) =>
-                      discover?.kind === "found"
-                          ? {
-                                discover: {
-                                    ...discover,
-                                    onImportAll: () => {
-                                        setTold(new Set());
-                                        discover.onImportAll();
-                                    },
-                                },
-                            }
-                          : {})(props.view.discover),
-                  rows: props.view.rows.map((row) =>
-                      row.found?.length
-                          ? {
-                                ...row,
-                                found: row.found.map((item) => {
-                                    const state = item.state;
-                                    return state.kind === "ready" || state.kind === "failed"
-                                        ? {
-                                              ...item,
-                                              state: {
-                                                  ...state,
-                                                  onImport: () => {
-                                                      untell(item.id);
-                                                      state.onImport();
-                                                  },
-                                              },
-                                          }
-                                        : item;
-                                }),
-                            }
-                          : row,
-                  ),
-              }
-            : props.view;
-    const current = page(view, props.serverLabel, setRemoving, props.onExternalOpen);
+    // The finding whose error the reader opened: told only when asked, never by itself.
+    const [errorShown, setErrorShown] = useState<string>();
+    const view = props.view;
+    const current = page(
+        view,
+        props.serverLabel,
+        setRemoving,
+        setErrorShown,
+        props.onExternalOpen,
+    );
     const ai = view.kind === "inference" ? view : undefined;
-    const found = ai?.rows.flatMap((row) => row.found ?? []) ?? [];
-    // Told together once the imports have settled, so several failures are one dialog.
-    const failures = found.some((item) => item.state.kind === "importing")
-        ? []
-        : found.flatMap((item) =>
-              item.state.kind === "failed" && !told.has(`${item.id}\n${item.state.message}`)
-                  ? [{ id: item.id, label: item.label, message: item.state.message }]
-                  : [],
-          );
+    const failure = ai?.rows
+        .flatMap((row) => row.found ?? [])
+        .find((item) => item.id === errorShown);
+    const failed = failure?.state.kind === "failed" ? failure.state : undefined;
     const dialog = ai?.dialog;
     const account = removing
         ? ai?.rows.flatMap((row) => row.accounts).find((item) => item.id === removing)
@@ -1129,7 +1087,6 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                       : {})}
                 {...(props.footnote && props.action?.disabled ? { footnote: props.footnote } : {})}
                 {...(props.completionStatus ? { status: { label: props.completionStatus } } : {})}
-                {...(props.exit ? { exit: { ...props.exit, label: "Save and exit" } } : {})}
                 backdrop={{ appearance: props.appearance, kind: "sky" }}
                 className={
                     props.view.kind === "inference" ||
@@ -1162,7 +1119,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 {current.body}
             </SetupPage>
             {dialog ? <CloudOnboardingProviderDialog {...dialog} /> : null}
-            {failures.length > 0 && !dialog && !account
+            {failure && failed && !dialog && !account
                 ? ((close) => (
                       <ModalOverlay onDismiss={close}>
                           <Modal
@@ -1174,38 +1131,23 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                               }
                               onClose={close}
                               size="medium"
-                              title={
-                                  failures.length === 1
-                                      ? `Couldn’t import ${failures[0]!.label}`
-                                      : `Couldn’t import ${String(failures.length)} sign-ins`
-                              }
+                              title="Couldn’t import"
                           >
-                              {/* Each stays in the list with its Import, to try again from there. */}
-                              <ul className="happy-cloud-import-failures">
-                                  {failures.map((failure) => (
-                                      <li
-                                          className="happy-cloud-import-failures__item"
-                                          key={failure.id}
-                                      >
-                                          {failures.length > 1 ? (
-                                              <span className="happy-cloud-import-failures__name">
-                                                  {failure.label}
-                                              </span>
-                                          ) : null}
-                                          <span>{failure.message}</span>
-                                      </li>
-                                  ))}
-                              </ul>
+                              {/* What it is and where it was kept, as its row says, then why. */}
+                              <div className="happy-cloud-import-failures">
+                                  <span className="happy-cloud-import-failures__item">
+                                      <span className="happy-cloud-import-failures__name">
+                                          {failure.label}
+                                      </span>
+                                      <span>{failure.detail}</span>
+                                  </span>
+                                  <span className="happy-cloud-import-failures__item">
+                                      {failed.message}
+                                  </span>
+                              </div>
                           </Modal>
                       </ModalOverlay>
-                  ))(() =>
-                      setTold((before) => {
-                          const next = new Set(before);
-                          for (const failure of failures)
-                              next.add(`${failure.id}\n${failure.message}`);
-                          return next;
-                      }),
-                  )
+                  ))(() => setErrorShown(undefined))
                 : null}
             {account && removal && removal.kind !== "suggestion" && !dialog ? (
                 <ModalOverlay onDismiss={cancel}>

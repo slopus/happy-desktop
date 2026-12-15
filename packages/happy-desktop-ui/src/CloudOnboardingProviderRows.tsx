@@ -123,6 +123,8 @@ export function CloudOnboardingProviderRows(props: {
     readonly rows: readonly CloudOnboardingProviderRow[];
     readonly layout?: "cards" | "list";
     onConfirm?: (id: string) => void;
+    /** Opens why a finding couldn't be imported. */
+    onErrorOpen?: (id: string) => void;
 }) {
     const list = props.layout === "list";
     const descriptionPrefix = useId();
@@ -224,7 +226,12 @@ export function CloudOnboardingProviderRows(props: {
                         {list
                             ? null
                             : row.found?.map((item) => (
-                                  <Found item={item} key={item.id} onConfirm={props.onConfirm} />
+                                  <Found
+                                      item={item}
+                                      key={item.id}
+                                      onConfirm={props.onConfirm}
+                                      onErrorOpen={props.onErrorOpen}
+                                  />
                               ))}
                     </div>
                 );
@@ -249,26 +256,25 @@ export type CloudOnboardingDiscoveredState =
      * line, where the finding was, instead of among the row's other accounts.
      */
     | { readonly kind: "connected"; readonly account: CloudOnboardingProviderAccount }
-    | {
-          readonly kind: "failed";
-          readonly message: string;
-          readonly busy: boolean;
-          onImport(): void;
-      };
+    /** It can't be imported: its error stands where its Import was, and opens to say why. */
+    | { readonly kind: "failed"; readonly message: string };
 
 /** One credential found on this computer, offered for import on its own. */
 export interface CloudOnboardingDiscoveredItem {
     readonly id: string;
     /** The provider row whose mark it wears. */
     readonly provider: CloudOnboardingProvider;
-    /** Where it was kept, first: "Codex CLI", "Happy Agent". */
+    /** What it is, first: "Subscription (maya@example.com, Plus)", or the account's own name. */
     readonly label: string;
-    /** What it is: "ChatGPT subscription (maya@example.com, Plus)". */
+    /** Where it was kept: "Codex CLI", "Happy Agent". */
     readonly detail: string;
     readonly state: CloudOnboardingDiscoveredState;
 }
 
-function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) {
+function DiscoveredEnd(props: {
+    readonly item: CloudOnboardingDiscoveredItem;
+    onErrorOpen?: (id: string) => void;
+}) {
     const { state, label } = props.item;
     switch (state.kind) {
         case "checking":
@@ -289,8 +295,22 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
             return <span className="happy-cloud-discovered__status">Already added</span>;
         case "connected":
             return null;
-        case "ready":
         case "failed":
+            return (
+                <button
+                    aria-haspopup="dialog"
+                    aria-label={`Why ${label} couldn’t be imported`}
+                    className="happy-cloud-discovered__error"
+                    data-happy-desktop-ui="cloud-onboarding-found-error"
+                    onClick={() => props.onErrorOpen?.(props.item.id)}
+                    title={state.message}
+                    type="button"
+                >
+                    <Icon name="alert" size={14} />
+                    Error
+                </button>
+            );
+        case "ready":
             return (
                 <Button
                     aria-label={`Import ${label}`}
@@ -305,10 +325,11 @@ function DiscoveredEnd(props: { readonly item: CloudOnboardingDiscoveredItem }) 
     }
 }
 
-/** A finding under its provider: where it was kept, what it is, and its Import. */
+/** A finding under its provider: what it is, where it was kept, and its Import or its error. */
 function Found(props: {
     readonly item: CloudOnboardingDiscoveredItem;
     onConfirm?: (id: string) => void;
+    onErrorOpen?: (id: string) => void;
 }) {
     const { label, detail, state } = props.item;
     if (state.kind === "connected")
@@ -320,11 +341,13 @@ function Found(props: {
             data-happy-desktop-ui="cloud-onboarding-provider-found"
         >
             <span aria-hidden className="happy-cloud-provider-account__branch" />
-            <span className="happy-cloud-provider-account__name">{label}</span>
+            <span className="happy-cloud-provider-account__name" title={label}>
+                {label}
+            </span>
             <span className="happy-cloud-provider-account__detail" title={detail}>
                 {detail}
             </span>
-            <DiscoveredEnd item={props.item} />
+            <DiscoveredEnd item={props.item} onErrorOpen={props.onErrorOpen} />
         </div>
     );
 }

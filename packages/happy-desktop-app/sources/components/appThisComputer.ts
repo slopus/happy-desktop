@@ -34,7 +34,10 @@ function rowState(item: HappyAgentInferenceDiscoveryItem): InferenceDiscoveryRow
         case "imported":
             return { kind: item.result.kind };
         case "available":
-            return { kind: "token" };
+            // Nothing is checked before it is imported: a subscription is a copied token.
+            return item.kind === "oauth" || item.kind === "oauth_token"
+                ? { kind: "token" }
+                : { kind: "found" };
         case "failed":
             return { kind: "failed", message: item.result.message };
         case "unsupported":
@@ -47,7 +50,8 @@ function discoveryRow(
     discovery: HappyAgentInferenceDiscoverySnapshot,
     here: string,
 ): InferenceDiscoveryRow {
-    const token = item.result.kind === "available";
+    const token =
+        item.result.kind === "available" && (item.kind === "oauth" || item.kind === "oauth_token");
     const pick = discovery.picks.get(item.id);
     const choosable =
         discovery.mode === "search" &&

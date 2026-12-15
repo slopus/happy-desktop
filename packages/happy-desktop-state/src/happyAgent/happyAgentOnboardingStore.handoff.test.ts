@@ -453,19 +453,6 @@ it("prevents a read started before revocation from submitting under the next ses
     expect(vi.getTimerCount()).toBe(0);
 });
 
-it("forgets a dismissed step after completion when a role change brings new work", async () => {
-    const window = windowCreate();
-    await window.bootstrap(answer("desktop", true));
-    window.store.gateExit();
-    window.daemon.onboardingSet(answer("complete"));
-    window.event();
-    await flush();
-    window.daemon.onboardingSet(answer("desktop", true));
-    window.event("member.updated");
-    await flush();
-    expect(window.store.get().flow?.current?.id).toBe("inference");
-});
-
 it("does not leak a failed completion's retry when changing server or signing out", async () => {
     const first = windowCreate();
     first.daemon.failOnce("completeOnboarding");

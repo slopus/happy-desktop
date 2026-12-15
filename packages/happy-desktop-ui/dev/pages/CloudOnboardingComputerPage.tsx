@@ -8,8 +8,8 @@ import {
 import {
     CloudOnboardingScreen,
     type CloudOnboardingScreenProps,
-    type CloudOnboardingStep,
 } from "../../src/CloudOnboardingScreen";
+import { cloudOnboardingStepsAt } from "../cloudOnboardingSteps";
 import { ConnectionShell, type ConnectionShellItem } from "../../src/ConnectionShell";
 import { ConnectionSurface } from "../../src/ConnectionSurface";
 import { EmptyState } from "../../src/EmptyState";
@@ -155,50 +155,6 @@ function Window(props: { readonly chrome?: Chrome; readonly children: ReactNode 
     );
 }
 
-/** An admin's bar leads with the step that created the server. */
-const OWNER_STEPS = [
-    { id: "server", label: "Create your server" },
-    { id: "profile", label: "Profile" },
-    { id: "inference", label: "AI" },
-    { id: "plugins", label: "Tools" },
-    { id: "computer", label: "Computer" },
-    { id: "teammates", label: "Team" },
-    { id: "mobileApp", label: "Phone" },
-] as const;
-const MEMBER_STEPS = [
-    { id: "profile", label: "Profile" },
-    { id: "computer", label: "Computer" },
-    { id: "mobileApp", label: "Phone" },
-] as const;
-/**
- * Where the app runs this computer itself, the computer step comes before AI:
- * the AI step then imports from what Happy finds here.
- */
-const APP_OWNER_STEPS = [
-    { id: "server", label: "Create your server" },
-    { id: "profile", label: "Profile" },
-    { id: "computer", label: "Computer" },
-    { id: "inference", label: "AI" },
-    { id: "plugins", label: "Tools" },
-    { id: "teammates", label: "Team" },
-    { id: "mobileApp", label: "Phone", barHidden: true },
-] as const;
-
-function bar(
-    reader: CloudOnboardingComputerReader,
-    app = false,
-    current = "computer",
-): readonly CloudOnboardingStep[] {
-    const steps =
-        app && reader === "owner"
-            ? APP_OWNER_STEPS
-            : reader === "owner"
-              ? OWNER_STEPS
-              : MEMBER_STEPS;
-    const index = steps.findIndex((step) => step.id === current);
-    return steps.map((step, position) => ({ ...step, done: position < index }));
-}
-
 /** One state of the step, as `AppCloudOnboarding` hands it to the screen. */
 interface State {
     readonly reader: CloudOnboardingComputerReader;
@@ -241,7 +197,7 @@ function Step(props: {
     const screen: CloudOnboardingScreenProps = {
         appearance: props.mode,
         serverLabel: SERVER,
-        steps: bar(state.reader, state.app !== undefined),
+        steps: cloudOnboardingStepsAt("computer", state.reader),
         currentStep: "computer",
         view: {
             kind: "computer",
@@ -274,7 +230,6 @@ function Step(props: {
                           ? "Run the command on a machine to continue."
                           : "Can’t connect one? Ask Olga.",
               }),
-        exit: { onSelect: noop },
     };
     return (
         <Window chrome={props.chrome}>
@@ -483,9 +438,8 @@ function Journey(props: {
                 <CloudOnboardingScreen
                     appearance={props.mode}
                     currentStep={props.current}
-                    exit={{ onSelect: noop }}
                     serverLabel={SERVER}
-                    steps={bar("owner", true, props.current)}
+                    steps={cloudOnboardingStepsAt(props.current)}
                     {...props.screen}
                 />
             </SetupCover>
