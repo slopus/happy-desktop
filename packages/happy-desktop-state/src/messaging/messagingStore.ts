@@ -72,6 +72,11 @@ export interface HappyMessagingSnapshot {
     readonly channels: readonly HappyMessagingJoinedChannel[];
     /** The reader's direct messages, the most recently written first. */
     readonly dms: readonly HappyMessagingJoinedChannel[];
+    /**
+     * The channels, then direct messages, the reader hid from the sidebar,
+     * ordered as those lists are. A new message there brings it back to them.
+     */
+    readonly hidden: readonly HappyMessagingJoinedChannel[];
     /** Everyone on the server who signs in, by user ID, the reader included. */
     readonly people: ReadonlyMap<string, HappyMessagingPerson>;
     /** The reader's own user ID, once the connection knows it. */
@@ -80,7 +85,7 @@ export interface HappyMessagingSnapshot {
     readonly channelCreate: boolean;
     readonly owner: boolean;
     readonly dialog?: HappyMessagingDialog;
-    /** Why the last leave, mark, or notification change was refused, until the next one. */
+    /** Why the last leave, mark, notification, or hiding change was refused, until the next one. */
     readonly failure?: UserError;
     /** The last read of the list failed; what was held stays and the read is retried. */
     readonly error?: UserError;
@@ -118,6 +123,8 @@ export interface HappyMessagingStore {
         channelId: HappyMessagingChannelId,
         notify: HappyMessagingNotifyLevel,
     ): void;
+    /** Takes a channel or direct message out of the sidebar, or puts it back. */
+    channelHiddenUpdate(channelId: HappyMessagingChannelId, hidden: boolean): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -242,6 +249,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         status: "loading",
         channels: NO_CHANNELS,
         dms: NO_CHANNELS,
+        hidden: NO_CHANNELS,
         people: NO_PEOPLE,
         channelCreate: false,
         owner: false,
@@ -300,6 +308,8 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     const republish = (next: Partial<HappyMessagingSnapshot> = {}): void => {
         const channels: HappyMessagingJoinedChannel[] = [];
         const dms: HappyMessagingJoinedChannel[] = [];
+        const hiddenChannels: HappyMessagingJoinedChannel[] = [];
+        const hiddenDms: HappyMessagingJoinedChannel[] = [];
         for (const entry of joined.values()) {
             if (leaving.has(entry.channel.id) || entry.channel.archivedAt !== null) continue;
             const read = pendingRead.get(entry.channel.id);
@@ -312,10 +322,16 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                           ...(read === undefined ? {} : { read }),
                           ...(membership === undefined ? {} : { membership }),
                       };
-            (entry.channel.kind === "dm" ? dms : channels).push(shown);
+            const dm = entry.channel.kind === "dm";
+            if (shown.membership.hidden) (dm ? hiddenDms : hiddenChannels).push(shown);
+            else (dm ? dms : channels).push(shown);
         }
         channels.sort(byName);
         dms.sort(byRecent);
+        const hidden = referencesPreserve(snapshot.hidden, [
+            ...hiddenChannels.sort(byName),
+            ...hiddenDms.sort(byRecent),
+        ]);
         const { people, viewerId } = peopleOf();
         const kept = referencesPreserve(
             snapshot.channels,
@@ -329,6 +345,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             people,
             channels: kept.length === 0 ? NO_CHANNELS : kept,
             dms: keptDms.length === 0 ? NO_CHANNELS : keptDms,
+            hidden: hidden.length === 0 ? NO_CHANNELS : hidden,
         };
         publish(next);
     };
@@ -536,6 +553,42 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         );
     };
 
+    /** Sends one change to the reader's membership, shown at once and taken back if refused. */
+    const membershipSend = (
+        channelId: HappyMessagingChannelId,
+        shown: HappyMessagingMembership,
+        change: { readonly notify: HappyMessagingNotifyLevel } | { readonly hidden: boolean },
+    ): void => {
+        failureClear();
+        pendingMembership.set(channelId, shown);
+        republish();
+        void deps
+            .request("PATCH", `${happyMessagingChannelPath(channelId)}/membership`, {
+                ...change,
+                mutationId: crypto.randomUUID(),
+            })
+            .then(
+                (answer) => {
+                    if (pendingMembership.get(channelId) === shown)
+                        pendingMembership.delete(channelId);
+                    const membership = messagingMembershipRead(
+                        messagingRecordOf(answer)?.membership,
+                    );
+                    const after = joinedOf(channelId);
+                    if (after && membership)
+                        joined = new Map(joined).set(channelId, { ...after, membership });
+                    if (!disposed) republish();
+                },
+                (error: unknown) => {
+                    if (pendingMembership.get(channelId) === shown)
+                        pendingMembership.delete(channelId);
+                    if (disposed) return;
+                    republish();
+                    failed(error);
+                },
+            );
+    };
+
     const store: HappyMessagingStore = {
         get: () => snapshot,
         subscribe(listener) {
@@ -688,35 +741,14 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             if (entry === undefined) return;
             const current = pendingMembership.get(channelId) ?? entry.membership;
             if (current.notify === notify) return;
-            failureClear();
-            const shown = { ...current, notify };
-            pendingMembership.set(channelId, shown);
-            republish();
-            void deps
-                .request("PATCH", `${happyMessagingChannelPath(channelId)}/membership`, {
-                    notify,
-                    mutationId: crypto.randomUUID(),
-                })
-                .then(
-                    (answer) => {
-                        if (pendingMembership.get(channelId) === shown)
-                            pendingMembership.delete(channelId);
-                        const membership = messagingMembershipRead(
-                            messagingRecordOf(answer)?.membership,
-                        );
-                        const after = joinedOf(channelId);
-                        if (after && membership)
-                            joined = new Map(joined).set(channelId, { ...after, membership });
-                        if (!disposed) republish();
-                    },
-                    (error: unknown) => {
-                        if (pendingMembership.get(channelId) === shown)
-                            pendingMembership.delete(channelId);
-                        if (disposed) return;
-                        republish();
-                        failed(error);
-                    },
-                );
+            membershipSend(channelId, { ...current, notify }, { notify });
+        },
+        channelHiddenUpdate(channelId, hidden) {
+            const entry = joinedOf(channelId);
+            if (entry === undefined) return;
+            const current = pendingMembership.get(channelId) ?? entry.membership;
+            if (current.hidden === hidden) return;
+            membershipSend(channelId, { ...current, hidden }, { hidden });
         },
         failureDismiss() {
             if (disposed || snapshot.failure === undefined) return;
@@ -780,6 +812,7 @@ const INERT_SNAPSHOT: HappyMessagingSnapshot = {
     status: "unavailable",
     channels: NO_CHANNELS,
     dms: NO_CHANNELS,
+    hidden: NO_CHANNELS,
     people: NO_PEOPLE,
     channelCreate: false,
     owner: false,
@@ -800,6 +833,7 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     channelReadMark: () => undefined,
     channelUnreadMark: () => undefined,
     channelNotifyUpdate: () => undefined,
+    channelHiddenUpdate: () => undefined,
     failureDismiss: () => undefined,
     [Symbol.dispose]: () => undefined,
 };

@@ -69,6 +69,8 @@ export interface HappyMessagingMembership {
     readonly role: HappyMessagingRole;
     readonly joinedAt: number;
     readonly notify: HappyMessagingNotifyLevel;
+    /** The reader took it out of their sidebar; the next message brings it back. */
+    readonly hidden: boolean;
 }
 
 /** How far the reader has read one channel. */

@@ -254,7 +254,7 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
         channelId: channel.id,
         status: "ready",
         channel,
-        membership: { role: "admin", joinedAt: time, notify: "all" },
+        membership: { role: "admin", joinedAt: time, notify: "all", hidden: false },
         read: {
             readSeq: 6,
             lastSeq: 6,

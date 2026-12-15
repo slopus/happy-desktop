@@ -101,7 +101,13 @@ export function messagingMembershipRead(value: unknown): HappyMessagingMembershi
     const role = roleOf(membership?.role);
     const notify = notifyOf(membership?.notify);
     if (membership === undefined || role === undefined || notify === undefined) return undefined;
-    return { role, joinedAt: timeOf(membership.joinedAt) ?? 0, notify };
+    return {
+        role,
+        joinedAt: timeOf(membership.joinedAt) ?? 0,
+        notify,
+        // A server from before hiding says nothing, and hides nothing.
+        hidden: membership.hidden === true,
+    };
 }
 
 export function messagingReadStateRead(value: unknown): HappyMessagingReadState | undefined {

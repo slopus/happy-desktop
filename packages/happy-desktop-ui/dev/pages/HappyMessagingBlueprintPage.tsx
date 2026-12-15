@@ -111,7 +111,7 @@ const snapshot = {
     channelId: channel.id,
     status: "ready",
     channel,
-    membership: { role: "admin", joinedAt: time, notify: "mentions" },
+    membership: { role: "admin", joinedAt: time, notify: "mentions", hidden: false },
     read: { readSeq: 2, lastSeq: 4, unread: 2, mentions: 1, markedUnread: false, updatedAt: time },
     members: people.slice(0, 4).map(({ id }) => ({
         userId: id,
@@ -1758,8 +1758,18 @@ export function HappyMessagingBlueprintPage() {
                                 memberCount: 29,
                             },
                         ]}
+                        hidden={[
+                            {
+                                ...channel,
+                                id: "random" as HappyMessagingChannelId,
+                                name: "random",
+                                topic: "Anything goes",
+                                memberCount: 41,
+                            },
+                        ]}
                         joining={[]}
                         onJoin={noop}
+                        onShow={noop}
                         onClose={noop}
                     />
                 </DialogWindow>
