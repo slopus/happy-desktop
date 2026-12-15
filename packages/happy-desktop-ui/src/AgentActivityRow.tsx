@@ -318,6 +318,7 @@ export function agentActivityKindName(activity: ConversationActivity): string | 
     if (activity.kind === "labeled") return activity.label;
     if (activity.kind !== "tool") return undefined;
     const tool = activity.tool;
+    if (tool.plugin !== undefined) return tool.plugin.name;
     const verb = toolVerbFocused(toolVerb(tool.toolName, "success", tool.presentation));
     return GENERIC_VERBS.has(verb) ? humanizeToolName(tool.toolName) : verb;
 }
@@ -1135,10 +1136,26 @@ function AgentToolActivity(props: {
                     ? "Awaiting approval"
                     : "";
     }
+    // A plugin's call leads with the plugin, then what the call did:
+    // "GitHub  List failing CI runs", or the tool's title without its words.
+    if (tool.plugin !== undefined && !mcp) {
+        primaryText = summary ?? tool.plugin.title ?? "";
+        verb =
+            tool.status === "stopped"
+                ? "Stopped"
+                : tool.failed || tool.status === "failed"
+                  ? "Failed"
+                  : tool.status === "awaitingApproval"
+                    ? "Awaiting approval"
+                    : tool.plugin.name;
+    }
     /* Said in the call's own words rather than its raw input. */
     const described = summary !== undefined && primaryText === summary;
     /* Said as what it did, in plain words, rather than as the tool it was. */
-    const action = mcp ? undefined : toolAction(tool, presentation, summary, props.references);
+    const action =
+        mcp || tool.plugin !== undefined
+            ? undefined
+            : toolAction(tool, presentation, summary, props.references);
     if (action) {
         verb = action.verb;
         primaryText = action.subject;
@@ -1279,7 +1296,7 @@ function AgentToolActivity(props: {
             >
                 {spinning ? (
                     <Spinner
-                        label={`${humanizeToolName(tool.toolName)} is running`}
+                        label={`${tool.plugin?.name ?? humanizeToolName(tool.toolName)} is running`}
                         size={12}
                         tone="muted"
                         variant="circle"
@@ -1288,11 +1305,15 @@ function AgentToolActivity(props: {
                     <AgentMessageFace face={spawned.face} />
                 ) : (
                     <ToolIcon
-                        glyph={toolGlyph(
-                            tool.toolName,
-                            presentation,
-                            tool.failed || tool.status === "failed",
-                        )}
+                        glyph={
+                            tool.plugin !== undefined && !tool.failed && tool.status !== "failed"
+                                ? { set: "house", name: "plugin" }
+                                : toolGlyph(
+                                      tool.toolName,
+                                      presentation,
+                                      tool.failed || tool.status === "failed",
+                                  )
+                        }
                     />
                 )}
             </span>

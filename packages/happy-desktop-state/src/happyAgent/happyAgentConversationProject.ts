@@ -1447,7 +1447,14 @@ function toolProject(
 ): ConversationToolCall {
     const waitWokeFromInput =
         groupSteered && element.name === "wait_agent" && element.status === "interrupted";
-    const summary = toolSummary(element.name, element.arguments);
+    // A plugin call's few words come from its label: a plugin's own
+    // `description` argument is the tool's data, such as a new repository's.
+    const summary =
+        element.plugin === undefined
+            ? toolSummary(element.name, element.arguments)
+            : element.plugin.description === undefined
+              ? undefined
+              : { text: element.plugin.description, kind: "description" as const };
     const brief = toolBrief(element.name, element.arguments);
     return {
         toolCallId: element.toolCallId,
@@ -1474,6 +1481,16 @@ function toolProject(
             : { checkoutFailures: element.checkoutFailures }),
         ...(element.elevated === true ? { elevated: true } : {}),
         ...(summary === undefined ? {} : { summary: summary.text, summaryKind: summary.kind }),
+        ...(element.plugin === undefined
+            ? {}
+            : {
+                  plugin: {
+                      name: element.plugin.name,
+                      ...(element.plugin.title === undefined
+                          ? {}
+                          : { title: element.plugin.title }),
+                  },
+              }),
         ...(brief === undefined ? {} : { brief }),
         // A review still running has only the action it is weighing: no
         // verdict, no reason, no risk. The row states a decision, so it waits

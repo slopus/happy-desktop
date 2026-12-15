@@ -60,6 +60,7 @@ import type {
     TaskGroup,
     TaskOwner,
     ToolPresentation,
+    HappyAgentToolPlugin,
     UserInputRequest,
     UserMessageFile,
     WorkspaceGroup,
@@ -2134,6 +2135,10 @@ function messageElementsProject(
                     ? {}
                     : { result: stringify(block.result), resultValue: block.result }),
                 ...(presentation === undefined ? {} : { presentation }),
+                ...toolPluginEntry(
+                    // The client package does not publish it yet; the server sends it beside the presentation.
+                    (block as { readonly plugin?: unknown }).plugin,
+                ),
                 ...(checkouts && checkouts.failures.length > 0
                     ? { checkoutFailures: checkouts.failures }
                     : {}),
@@ -2165,6 +2170,25 @@ function messageElementsProject(
         }
     }
     return elements;
+}
+
+/** A plugin tool call's label, present only when the server sent a well-formed one. */
+function toolPluginEntry(value: unknown): { plugin?: HappyAgentToolPlugin } {
+    if (typeof value !== "object" || value === null) return {};
+    const record = value as Record<string, unknown>;
+    const text = (field: unknown) =>
+        typeof field === "string" && field.trim().length > 0 ? field.trim() : undefined;
+    const name = text(record.name);
+    if (name === undefined) return {};
+    const title = text(record.title);
+    const description = text(record.description);
+    return {
+        plugin: {
+            name,
+            ...(title === undefined ? {} : { title }),
+            ...(description === undefined ? {} : { description }),
+        },
+    };
 }
 
 function projectToolStatus(

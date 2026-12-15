@@ -603,6 +603,8 @@ function toolEqual(left: ConversationToolCall, right: ConversationToolCall): boo
         left.elevated === right.elevated &&
         left.summary === right.summary &&
         left.summaryKind === right.summaryKind &&
+        left.plugin?.name === right.plugin?.name &&
+        left.plugin?.title === right.plugin?.title &&
         left.brief?.summary === right.brief?.summary &&
         left.brief?.text === right.brief?.text &&
         left.brief?.toAgentId === right.brief?.toAgentId &&

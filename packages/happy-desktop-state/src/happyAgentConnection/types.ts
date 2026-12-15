@@ -387,6 +387,17 @@ export interface ThinkingElement extends BaseChatElement {
     complete: boolean;
 }
 
+/**
+ * A plugin tool call as the server labels it: the plugin's name ("GitHub"),
+ * the tool's title from its store page ("List workflow runs") when it has
+ * one, and the call's own few words when the agent gave them.
+ */
+export interface HappyAgentToolPlugin {
+    readonly name: string;
+    readonly title?: string;
+    readonly description?: string;
+}
+
 export type ToolCallStatus = "pending" | "running" | "succeeded" | "failed" | "interrupted";
 
 export interface ToolCallElement extends BaseChatElement {
@@ -401,6 +412,8 @@ export interface ToolCallElement extends BaseChatElement {
     /** The result as the tool returned it, before `result` turned it into text. */
     resultValue?: unknown;
     presentation?: ToolPresentation;
+    /** Set on a plugin tool's call: whose tool it is and what the call does. */
+    plugin?: HappyAgentToolPlugin;
     /** Repository checkouts that failed in this call, or that it reported to the model. */
     checkoutFailures?: readonly HappyAgentCheckoutFailure[];
     /**

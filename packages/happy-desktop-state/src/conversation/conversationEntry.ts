@@ -573,6 +573,11 @@ export interface ConversationToolCall {
     /** Descriptions stand alone; a title or other subject can follow the row's verb. */
     readonly summaryKind?: "description" | "subject";
     /**
+     * Set on a plugin tool's call: the plugin's name, which the row leads
+     * with, and the tool's title from its store page when it has one.
+     */
+    readonly plugin?: ConversationToolPlugin;
+    /**
      * What the call handed another agent, for people following the work: a
      * new agent's steps or what a message says, with the whole text behind it.
      */
@@ -583,6 +588,14 @@ export interface ConversationToolCall {
      * unreviewed and reviewed-but-sandboxed, is the ordinary case.
      */
     readonly elevated?: boolean;
+}
+
+/** Whose tool a plugin call was, in the plugin's own words. */
+export interface ConversationToolPlugin {
+    /** The plugin's name, such as "GitHub". */
+    readonly name: string;
+    /** The tool's title, such as "List workflow runs". */
+    readonly title?: string;
 }
 
 /**
