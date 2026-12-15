@@ -1,0 +1,379 @@
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
+
+/*
+ * A Happy Cloud server's calls held in memory, answering `/v0/calls` and the
+ * channel call routes as the Happy Calls contract says. Every change is told
+ * through `event`, as the cluster's `calls.call.updated` and
+ * `calls.recording.updated` hints are.
+ */
+
+export interface FakeCallsCall {
+    readonly method: string;
+    readonly path: string;
+    readonly body: unknown;
+}
+
+interface FakeParticipant {
+    readonly participantId: string;
+    readonly userId: string;
+    readonly joinedAt: number;
+    leftAt: number | null;
+    connected: boolean;
+}
+
+interface FakeCall {
+    readonly id: string;
+    readonly channelId: string;
+    status: "ringing" | "active" | "ended";
+    endReason?: "hangup" | "missed" | "declined" | "timeout";
+    readonly startedBy: string;
+    readonly startedAt: number;
+    endedAt?: number;
+    readonly participants: FakeParticipant[];
+    declinedBy: Set<string>;
+}
+
+interface FakeRecordingTrack {
+    readonly participantId: string;
+    readonly userId: string;
+    readonly codec: string;
+    readonly mime: string;
+    readonly startOffsetMs: number;
+    readonly durationMs: number;
+    readonly digest: string;
+    readonly size: number;
+}
+
+interface FakeRecording {
+    status: "recording" | "processing" | "ready" | "failed";
+    durationMs?: number;
+    tracks: FakeRecordingTrack[];
+}
+
+export interface FakeCallsCluster {
+    readonly request: HappyCloudRequest;
+    readonly requests: FakeCallsCall[];
+    /** Adds a channel or direct message with its members, the reader included where they are. */
+    channelAdd(input: {
+        readonly id: string;
+        readonly kind: "channel" | "dm";
+        readonly members: readonly string[];
+    }): void;
+    /** Someone else starts a call, or joins the one in progress; returns its ID. */
+    callStart(channelId: string, userId: string): string;
+    callJoin(callId: string, userId: string): void;
+    callLeave(callId: string, userId: string): void;
+    /** The relay says whether someone's media is connected. */
+    connectedUpdate(callId: string, userId: string, connected: boolean): void;
+    /** The recorder moves a call's recording on, with its tracks once they are written. */
+    recordingUpdate(
+        callId: string,
+        status: FakeRecording["status"],
+        tracks?: readonly FakeRecordingTrack[],
+    ): void;
+    /** A recorded voice's bytes, served by its digest. */
+    fileAdd(digest: string, bytes: Blob): void;
+    /** The call as the server holds it. */
+    call(callId: string): unknown;
+    /** The next request to the route is refused, or never answered. */
+    refuseNext(method: string, pathStart: string, status: number, body: unknown): void;
+    failNext(method: string, pathStart: string): void;
+    /** Moves the clock: a direct message's ring past 45 s is missed. */
+    advance(milliseconds: number): void;
+}
+
+export interface FakeCallsClusterOptions {
+    /** The reader, whose requests these are. */
+    readonly viewerId: string;
+    /** The relay sessions name. */
+    readonly relayUrl?: string;
+    /** How long a session's credential lasts. */
+    readonly tokenTtlMs?: number;
+    /** Each change, as the cluster publishes it. */
+    readonly event?: (type: "calls.call.updated" | "calls.recording.updated", payload: unknown) => void;
+    readonly now?: number;
+}
+
+const RING_MS = 45_000;
+
+export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCallsCluster {
+    let clock = options.now ?? 1_800_000_000_000;
+    let serial = 0;
+    const ttl = options.tokenTtlMs ?? 600_000;
+    const relayUrl = options.relayUrl ?? "https://relay.happy.test/";
+    const channels = new Map<string, { kind: "channel" | "dm"; members: Set<string> }>();
+    const calls = new Map<string, FakeCall>();
+    const recordings = new Map<string, FakeRecording>();
+    const files = new Map<string, Blob>();
+    const requests: FakeCallsCall[] = [];
+    const refusals: { method: string; pathStart: string; status: number; body: unknown }[] = [];
+    const failures: { method: string; pathStart: string }[] = [];
+
+    const idNext = (prefix: string) => `${prefix}_${String(++serial)}`;
+    const wire = (call: FakeCall) => ({
+        id: call.id,
+        channelId: call.channelId,
+        status: call.status,
+        ...(call.endReason === undefined ? {} : { endReason: call.endReason }),
+        startedBy: call.startedBy,
+        startedAt: call.startedAt,
+        ...(call.endedAt === undefined ? {} : { endedAt: call.endedAt }),
+        recording: true,
+        participants: call.participants.map((participant) => ({
+            participantId: participant.participantId,
+            userId: participant.userId,
+            joinedAt: participant.joinedAt,
+            ...(participant.leftAt === null ? {} : { leftAt: participant.leftAt }),
+            connected: participant.connected,
+        })),
+    });
+    const changed = (call: FakeCall) =>
+        options.event?.("calls.call.updated", { call: wire(call) });
+    const recordingWire = (callId: string, recording: FakeRecording) => ({
+        callId,
+        status: recording.status,
+        ...(recording.durationMs === undefined ? {} : { durationMs: recording.durationMs }),
+        tracks: recording.tracks,
+    });
+    const end = (call: FakeCall, reason: NonNullable<FakeCall["endReason"]>) => {
+        call.status = "ended";
+        call.endReason = reason;
+        call.endedAt = clock;
+        for (const participant of call.participants) {
+            participant.leftAt ??= clock;
+            participant.connected = false;
+        }
+        const recording = recordings.get(call.id);
+        if (recording && recording.status === "recording") {
+            recording.status = "processing";
+            options.event?.("calls.recording.updated", { callId: call.id, status: "processing" });
+        }
+    };
+    const inCall = (call: FakeCall) =>
+        call.participants.filter((participant) => participant.leftAt === null);
+    const joinAs = (call: FakeCall, userId: string): FakeParticipant => {
+        const held = call.participants.find(
+            (participant) => participant.userId === userId && participant.leftAt === null,
+        );
+        if (held) return held;
+        const participant: FakeParticipant = {
+            participantId: idNext("participant"),
+            userId,
+            joinedAt: clock,
+            leftAt: null,
+            connected: false,
+        };
+        call.participants.push(participant);
+        // A direct message's call is answered when a second person joins.
+        if (call.status === "ringing" && inCall(call).length > 1) call.status = "active";
+        return participant;
+    };
+    const session = (callId: string, participant: FakeParticipant) => ({
+        relayUrl,
+        token: `token_${String(++serial)}`,
+        expiresAt: clock + ttl,
+        root: `calls/${callId}`,
+        participantId: participant.participantId,
+        codecs: { preferred: "mp4a.40.2", fallback: "opus" },
+    });
+    const start = (channelId: string, userId: string) => {
+        const channel = channels.get(channelId);
+        if (!channel?.members.has(userId))
+            throw new HappyCloudRequestRefusal("Not a member of this channel.", "forbidden", 403, {});
+        let call = [...calls.values()].find(
+            (entry) => entry.channelId === channelId && entry.status !== "ended",
+        );
+        if (!call) {
+            call = {
+                id: idNext("call"),
+                channelId,
+                status: channel.kind === "dm" ? "ringing" : "active",
+                startedBy: userId,
+                startedAt: clock,
+                participants: [],
+                declinedBy: new Set(),
+            };
+            calls.set(call.id, call);
+            recordings.set(call.id, { status: "recording", tracks: [] });
+        }
+        const participant = joinAs(call, userId);
+        changed(call);
+        return { call, participant };
+    };
+    const leave = (call: FakeCall, userId: string) => {
+        for (const participant of call.participants)
+            if (participant.userId === userId && participant.leftAt === null) {
+                participant.leftAt = clock;
+                participant.connected = false;
+            }
+        if (call.status !== "ended" && inCall(call).length === 0) end(call, "hangup");
+        // A direct message with one person left in it ends with them.
+        else if (
+            call.status === "active" &&
+            channels.get(call.channelId)?.kind === "dm" &&
+            inCall(call).length < 2
+        )
+            end(call, "hangup");
+        changed(call);
+    };
+    const callOf = (id: string): FakeCall => {
+        const call = calls.get(id);
+        if (!call) throw new HappyCloudRequestRefusal("No such call.", "not_found", 404, {});
+        return call;
+    };
+
+    const request: HappyCloudRequest = async (method, path, body) => {
+        requests.push({ method, path, body });
+        const failure = failures.findIndex(
+            (entry) => entry.method === method && path.startsWith(entry.pathStart),
+        );
+        if (failure >= 0) {
+            failures.splice(failure, 1);
+            return new Promise<never>(() => undefined);
+        }
+        const refusal = refusals.findIndex(
+            (entry) => entry.method === method && path.startsWith(entry.pathStart),
+        );
+        if (refusal >= 0) {
+            const { status, body: answer } = refusals.splice(refusal, 1)[0]!;
+            throw new HappyCloudRequestRefusal("Refused.", undefined, status, answer);
+        }
+        await Promise.resolve();
+        const [route, search = ""] = path.split("?");
+        const parts = (route ?? "").split("/").map(decodeURIComponent);
+        const viewer = options.viewerId;
+        // v0/messaging/channels/{id}/call and /calls
+        if (parts[1] === "messaging" && parts[2] === "channels" && parts[3] !== undefined) {
+            const channelId = parts[3];
+            if (method === "POST" && parts[4] === "call") {
+                const { call, participant } = start(channelId, viewer);
+                return { call: wire(call), session: session(call.id, participant) };
+            }
+            if (method === "GET" && parts[4] === "calls") {
+                if (!channels.get(channelId)?.members.has(viewer))
+                    throw new HappyCloudRequestRefusal("Forbidden.", "forbidden", 403, {});
+                const query = new URLSearchParams(search);
+                const limit = Number(query.get("limit") ?? "20");
+                const before = query.get("before");
+                const all = [...calls.values()]
+                    .filter((call) => call.channelId === channelId)
+                    .sort((left, right) => right.startedAt - left.startedAt);
+                const from = before === null ? 0 : all.findIndex((call) => call.id === before) + 1;
+                const page = all.slice(from, from + limit);
+                const more = from + limit < all.length;
+                return {
+                    calls: page.map(wire),
+                    ...(more && page.length > 0 ? { next: page.at(-1)!.id } : {}),
+                };
+            }
+        }
+        if (parts[1] === "calls" && parts[2] !== undefined) {
+            const call = callOf(parts[2]);
+            const action = parts[3];
+            if (method === "GET" && action === undefined) return { call: wire(call) };
+            if (method === "POST" && action === "join") {
+                if (call.status === "ended")
+                    throw new HappyCloudRequestRefusal("This call has ended.", "ended", 409, {});
+                const participant = joinAs(call, viewer);
+                changed(call);
+                return { call: wire(call), session: session(call.id, participant) };
+            }
+            if (method === "POST" && action === "token") {
+                const participant = call.participants.find(
+                    (entry) => entry.userId === viewer && entry.leftAt === null,
+                );
+                if (!participant || call.status === "ended")
+                    throw new HappyCloudRequestRefusal("Not in this call.", "forbidden", 403, {});
+                return { session: session(call.id, participant) };
+            }
+            if (method === "POST" && action === "leave") {
+                leave(call, viewer);
+                return { call: wire(call) };
+            }
+            if (method === "POST" && action === "decline") {
+                call.declinedBy.add(viewer);
+                const others = [...(channels.get(call.channelId)?.members ?? [])].filter(
+                    (id) => id !== call.startedBy,
+                );
+                if (call.status === "ringing" && others.every((id) => call.declinedBy.has(id))) {
+                    end(call, "declined");
+                }
+                changed(call);
+                return { call: wire(call) };
+            }
+            if (method === "GET" && action === "recording") {
+                const recording = recordings.get(call.id);
+                if (!recording) throw new HappyCloudRequestRefusal("No recording.", "not_found", 404, {});
+                if (parts[4] === "files" && parts[5] !== undefined) {
+                    const bytes = files.get(parts[5]);
+                    if (!bytes) throw new HappyCloudRequestRefusal("No file.", "not_found", 404, {});
+                    return bytes;
+                }
+                return { recording: recordingWire(call.id, recording) };
+            }
+        }
+        throw new HappyCloudRequestRefusal("No such route.", "not_found", 404, {});
+    };
+
+    return {
+        request,
+        requests,
+        channelAdd(input) {
+            channels.set(input.id, { kind: input.kind, members: new Set(input.members) });
+        },
+        callStart(channelId, userId) {
+            return start(channelId, userId).call.id;
+        },
+        callJoin(callId, userId) {
+            const call = callOf(callId);
+            joinAs(call, userId);
+            changed(call);
+        },
+        callLeave(callId, userId) {
+            leave(callOf(callId), userId);
+        },
+        connectedUpdate(callId, userId, connected) {
+            const call = callOf(callId);
+            for (const participant of call.participants)
+                if (participant.userId === userId && participant.leftAt === null)
+                    participant.connected = connected;
+            changed(call);
+        },
+        recordingUpdate(callId, status, tracks) {
+            const recording = recordings.get(callId) ?? { status, tracks: [] };
+            recording.status = status;
+            if (tracks) {
+                recording.tracks = [...tracks];
+                recording.durationMs = Math.max(
+                    0,
+                    ...tracks.map((track) => track.startOffsetMs + track.durationMs),
+                );
+            }
+            recordings.set(callId, recording);
+            options.event?.("calls.recording.updated", { callId, status });
+        },
+        fileAdd(digest, bytes) {
+            files.set(digest, bytes);
+        },
+        call(callId) {
+            return wire(callOf(callId));
+        },
+        refuseNext(method, pathStart, status, body) {
+            refusals.push({ method, pathStart, status, body });
+        },
+        failNext(method, pathStart) {
+            failures.push({ method, pathStart });
+        },
+        advance(milliseconds) {
+            clock += milliseconds;
+            for (const call of calls.values())
+                if (call.status === "ringing" && clock - call.startedAt >= RING_MS) {
+                    end(call, "missed");
+                    changed(call);
+                }
+        },
+    };
+}

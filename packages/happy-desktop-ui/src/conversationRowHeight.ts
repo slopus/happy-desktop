@@ -535,6 +535,8 @@ const SUMMARY_HEIGHT = 36;
 const INVALID_MESSAGE_HEIGHT = 36;
 /** `ServiceMessageLine`: its one 20px line and 8px above and below. */
 const SERVICE_MESSAGE_HEIGHT = 36;
+/** `HappyCallRow`: its 44px frame and 8px above and below. */
+const CALL_ROW_HEIGHT = 60;
 const SUMMARY_DETAIL_HEIGHT = 22;
 const SUMMARY_DETAILS_PADDING = 6;
 /** `.happy-day-divider` — 20px padding around a 20px label that never wraps. */
@@ -2074,6 +2076,7 @@ export function conversationRowHeight(
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
     if (entry.kind === "serviceMessage") return SERVICE_MESSAGE_HEIGHT;
+    if (entry.kind === "call") return CALL_ROW_HEIGHT;
     if (entry.kind === "unreadDivider")
         return context.people === undefined || context.people === "agent"
             ? UNREAD_DIVIDER_HEIGHT

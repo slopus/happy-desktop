@@ -41,6 +41,18 @@ export {
 } from "./GptLiveVoiceSettings";
 export { GptLivePhone, type GptLivePhoneProps, type GptLivePhoneStatus } from "./GptLivePhone";
 export { GptLiveCallBar, type GptLiveCallBarProps, type GptLiveCallLevels } from "./GptLiveCallBar";
+export { HappyCallBar, type HappyCallBarProps, type HappyCallPerson } from "./HappyCallBar";
+export { HappyCallButton, type HappyCallButtonProps } from "./HappyCallButton";
+export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
+export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";
+export { HAPPY_CALL_RECORDED_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+export {
+    HappyCallRow,
+    HappyCallRowActionsContext,
+    type HappyCallRowActions,
+    type HappyCallRowPlayback,
+    type HappyCallRowProps,
+} from "./HappyCallRow";
 export {
     ChatAttachmentsList,
     type ChatAttachmentPreview,
@@ -1216,6 +1228,7 @@ export {
 } from "./pages/surfaces/HappyAgentTodoSurfacePage";
 export {
     HappyMessagingChannelPage,
+    type HappyMessagingChannelCalls,
     type HappyMessagingChannelPageProps,
 } from "./pages/messaging/HappyMessagingChannelPage";
 export {

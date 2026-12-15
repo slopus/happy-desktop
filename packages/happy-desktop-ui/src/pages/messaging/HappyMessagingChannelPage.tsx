@@ -1,6 +1,9 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import {
     happyMessagingChannelTitle,
+    type HappyCall,
+    type HappyCallId,
+    type HappyCallRecordingState,
     type ComposerSnapshot,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
@@ -18,6 +21,7 @@ import {
 } from "../../ConversationMediaLightbox";
 import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
+import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
 import type { MessageListScrollPosition } from "../../Message";
 import type { LinkOpenHandler, LinkOpenPlacement } from "../../MessageMarkdown";
@@ -29,9 +33,22 @@ import {
     type HappyMessagingMediaSource,
 } from "./HappyMessagingAttachments";
 import {
+    messagingCallEntries,
     messagingConversationEntries,
     messagingConversationReferences,
 } from "./messagingConversation";
+
+/** A channel's voice calls, as its page shows them. */
+export interface HappyMessagingChannelCalls {
+    /** Its calls, the newest first, as its history holds them. */
+    readonly calls: readonly HappyCall[];
+    readonly recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>;
+    /** Every call the channel has had is held, the oldest included. */
+    readonly all: boolean;
+    readonly actions: HappyCallRowActions;
+    /** A call in progress here, over the composer. */
+    readonly banner?: ReactNode;
+}
 
 export interface HappyMessagingChannelPageProps {
     /** The channel as its store holds it, with this window's own changes applied. */
@@ -93,6 +110,8 @@ export interface HappyMessagingChannelPageProps {
     unavailable?: string;
     /** Makes the composer the window's place to type. */
     focusOnType?: boolean;
+    /** The channel's voice calls, among its messages; absent on a server without calls. */
+    calls?: HappyMessagingChannelCalls;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -141,14 +160,46 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     const viewerId = snapshot.viewerId;
     const { channelId, messages, sending, people, unreadFromSeq, membership } = snapshot;
     const mediaSource = props.attachmentMediaSource;
+    const callsHeld = props.calls?.calls;
+    const recordings = props.calls?.recordings;
+    const callsAll = props.calls?.all ?? false;
+    const callEntries = useMemo(
+        () =>
+            callsHeld && recordings
+                ? messagingCallEntries(callsHeld, recordings, people)
+                : undefined,
+        [callsHeld, recordings, people],
+    );
     // Keep the virtualizer's semantic row inputs while a keystroke or upload only changes the dock.
     const history = useMemo(
         () =>
             messagingConversationEntries(
-                { channelId, messages, sending: [], people, viewerId, unreadFromSeq, membership },
+                {
+                    channelId,
+                    messages,
+                    sending: [],
+                    people,
+                    viewerId,
+                    unreadFromSeq,
+                    membership,
+                    ...(callEntries
+                        ? { calls: callEntries, callsAll: callsAll && snapshot.older === "none" }
+                        : {}),
+                },
                 mediaSource,
             ),
-        [channelId, messages, people, viewerId, unreadFromSeq, membership, mediaSource],
+        [
+            channelId,
+            messages,
+            people,
+            viewerId,
+            unreadFromSeq,
+            membership,
+            mediaSource,
+            callEntries,
+            callsAll,
+            snapshot.older,
+        ],
     );
     const entries = useMemo(
         () =>
@@ -226,11 +277,14 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
     };
     const draftAttachments = editing === undefined ? snapshot.draftAttachments : [];
     const pendingAttachments = draftAttachments.some((attachment) => attachment.status !== "ready");
+    const callBanner = props.calls?.banner;
     const aboveComposer =
         snapshot.failure === undefined &&
         editing === undefined &&
+        callBanner === undefined &&
         props.unavailable === undefined ? undefined : (
             <div className="happy-messaging-channel__above-composer">
+                {callBanner ?? null}
                 {props.unavailable === undefined ? null : (
                     <Banner tone="neutral">{props.unavailable}</Banner>
                 )}
@@ -313,145 +367,151 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             }}
             style={props.style}
         >
-            <ConversationFileActionsContext value={fileActions}>
-                <ConversationView
-                    conversationId={`messaging:${channelId}`}
-                    entries={entries}
-                    emptyContent={emptyContent}
-                    loading={snapshot.status === "loading" && entries.length === 0}
-                    people={direct ? "direct" : "group"}
-                    viewerId={viewerId}
-                    references={references}
-                    scrollPosition={props.initialScrollPosition}
-                    onScrollPositionChange={props.onScrollPositionChange}
-                    onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
-                    onBottomVisibleChange={props.onBottomVisibleChange}
-                    {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
-                    onMessageAction={(id, action) => {
-                        const message = messages.find((entry) => entry.id === id);
-                        if (!message) return;
-                        if (action === "markUnread") props.onMessageUnreadMark(message.id);
-                        else if (action === "edit") props.onMessageEditStart(message.id);
-                        else setDeleting(message.id);
-                    }}
-                    onImageOpen={(_messageId, attachmentId) => {
-                        if (photos.some((photo) => photo.id === attachmentId))
-                            openPhoto(attachmentId);
-                    }}
-                    {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
-                    {...(props.linkPreviewImageSource
-                        ? {
-                              linkPreviewImageSource: props.linkPreviewImageSource,
-                              onLinkPreviewImageOpen: openLink,
-                          }
-                        : {})}
-                    {...(props.onLinkPreviewRequest
-                        ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
-                        : {})}
-                    {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
-                    {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
-                    overlay={
-                        openedLink?.image && openedLinkUrl ? (
-                            <ConversationMediaLightbox
-                                media={{
-                                    kind: "image",
-                                    alt: openedLink.title ?? "",
-                                    name: linkPreviewImageName(openedLink),
-                                    url: openedLinkUrl,
-                                    thumbnail: {
-                                        thumbhash: openedLink.image.thumbhash,
-                                        width: openedLink.image.width,
-                                        height: openedLink.image.height,
-                                    },
-                                    index: 0,
-                                    total: 1,
-                                }}
-                                onClose={() => openLink(undefined)}
-                                onCopy={props.onImageCopy}
-                                onDownload={() =>
-                                    linkPreviewImageDownload(
-                                        openedLinkUrl,
-                                        linkPreviewImageName(openedLink),
-                                    )
-                                }
-                                onNext={() => undefined}
-                                onPrevious={() => undefined}
-                            />
-                        ) : openMedia && openFile ? (
-                            <ConversationMediaLightbox
-                                media={openMedia}
-                                onClose={() => openPhoto(undefined)}
-                                onCopy={props.onImageCopy}
-                                onDownload={() => props.onAttachmentDownload(openFile)}
-                                onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
-                                onPrevious={() => openPhoto(photos[openIndex - 1]?.id ?? opened)}
-                            />
-                        ) : undefined
-                    }
-                    onAttachmentOpen={(attachment) => {
-                        const file = fileOf(attachment);
-                        if (file) void props.onAttachmentDownload(file).catch(() => undefined);
-                    }}
-                    dock={
-                        joinable ? (
-                            <div
-                                className="happy-messaging-channel__join"
-                                data-happy-desktop-ui="messaging-channel-join"
-                            >
-                                <span className="happy-messaging-channel__join-text">
-                                    {`You're reading #${channel.name ?? ""}. Join it to write here.`}
-                                </span>
-                                <Button onClick={props.onJoin}>Join channel</Button>
-                            </div>
-                        ) : (
-                            <ConversationDock
-                                composer={composer}
-                                composerAboveControl={aboveComposer}
-                                composerFocusKey={
-                                    editing === undefined
-                                        ? snapshot.channelId
-                                        : `edit:${editing.messageId}`
-                                }
-                                composerFocusOnType={props.focusOnType}
-                                composerPlaceholder={
-                                    channel === undefined
-                                        ? "Message"
-                                        : dm
-                                          ? `Message ${title}`
-                                          : `Message #${channel.name ?? ""}`
-                                }
-                                data-testid="happy-messaging-dock"
-                                composerHasAttachments={draftAttachments.length > 0}
-                                composerAttachmentPreviews={happyMessagingDraftPreviews(
-                                    draftAttachments,
-                                    mediaSource,
-                                )}
-                                onComposerAttachmentRemove={props.onAttachmentRemove}
-                                onComposerAttachmentRetry={props.onAttachmentRetry}
-                                {...(editing === undefined
-                                    ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
-                                    : {})}
-                                onComposerMentionSelect={(mention) =>
-                                    props.onMentionSelect(mention.id)
-                                }
-                                onComposerSend={
-                                    editing === undefined
-                                        ? props.onDraftSubmit
-                                        : props.onMessageEditCommit
-                                }
-                                onComposerValueChange={
-                                    editing === undefined
-                                        ? props.onDraftChange
-                                        : props.onMessageEditTextChange
-                                }
-                                submitDisabled={
-                                    props.unavailable !== undefined || pendingAttachments
-                                }
-                            />
-                        )
-                    }
-                />
-            </ConversationFileActionsContext>
+            <HappyCallRowActionsContext value={props.calls?.actions}>
+                <ConversationFileActionsContext value={fileActions}>
+                    <ConversationView
+                        conversationId={`messaging:${channelId}`}
+                        entries={entries}
+                        emptyContent={emptyContent}
+                        loading={snapshot.status === "loading" && entries.length === 0}
+                        people={direct ? "direct" : "group"}
+                        viewerId={viewerId}
+                        references={references}
+                        scrollPosition={props.initialScrollPosition}
+                        onScrollPositionChange={props.onScrollPositionChange}
+                        onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
+                        onBottomVisibleChange={props.onBottomVisibleChange}
+                        {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
+                        onMessageAction={(id, action) => {
+                            const message = messages.find((entry) => entry.id === id);
+                            if (!message) return;
+                            if (action === "markUnread") props.onMessageUnreadMark(message.id);
+                            else if (action === "edit") props.onMessageEditStart(message.id);
+                            else setDeleting(message.id);
+                        }}
+                        onImageOpen={(_messageId, attachmentId) => {
+                            if (photos.some((photo) => photo.id === attachmentId))
+                                openPhoto(attachmentId);
+                        }}
+                        {...(props.linkPreviews ? { linkPreviews: props.linkPreviews } : {})}
+                        {...(props.linkPreviewImageSource
+                            ? {
+                                  linkPreviewImageSource: props.linkPreviewImageSource,
+                                  onLinkPreviewImageOpen: openLink,
+                              }
+                            : {})}
+                        {...(props.onLinkPreviewRequest
+                            ? { onLinkPreviewRequest: props.onLinkPreviewRequest }
+                            : {})}
+                        {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
+                        {...(props.linkOpenDefault
+                            ? { linkOpenDefault: props.linkOpenDefault }
+                            : {})}
+                        overlay={
+                            openedLink?.image && openedLinkUrl ? (
+                                <ConversationMediaLightbox
+                                    media={{
+                                        kind: "image",
+                                        alt: openedLink.title ?? "",
+                                        name: linkPreviewImageName(openedLink),
+                                        url: openedLinkUrl,
+                                        thumbnail: {
+                                            thumbhash: openedLink.image.thumbhash,
+                                            width: openedLink.image.width,
+                                            height: openedLink.image.height,
+                                        },
+                                        index: 0,
+                                        total: 1,
+                                    }}
+                                    onClose={() => openLink(undefined)}
+                                    onCopy={props.onImageCopy}
+                                    onDownload={() =>
+                                        linkPreviewImageDownload(
+                                            openedLinkUrl,
+                                            linkPreviewImageName(openedLink),
+                                        )
+                                    }
+                                    onNext={() => undefined}
+                                    onPrevious={() => undefined}
+                                />
+                            ) : openMedia && openFile ? (
+                                <ConversationMediaLightbox
+                                    media={openMedia}
+                                    onClose={() => openPhoto(undefined)}
+                                    onCopy={props.onImageCopy}
+                                    onDownload={() => props.onAttachmentDownload(openFile)}
+                                    onNext={() => openPhoto(photos[openIndex + 1]?.id ?? opened)}
+                                    onPrevious={() =>
+                                        openPhoto(photos[openIndex - 1]?.id ?? opened)
+                                    }
+                                />
+                            ) : undefined
+                        }
+                        onAttachmentOpen={(attachment) => {
+                            const file = fileOf(attachment);
+                            if (file) void props.onAttachmentDownload(file).catch(() => undefined);
+                        }}
+                        dock={
+                            joinable ? (
+                                <div
+                                    className="happy-messaging-channel__join"
+                                    data-happy-desktop-ui="messaging-channel-join"
+                                >
+                                    <span className="happy-messaging-channel__join-text">
+                                        {`You're reading #${channel.name ?? ""}. Join it to write here.`}
+                                    </span>
+                                    <Button onClick={props.onJoin}>Join channel</Button>
+                                </div>
+                            ) : (
+                                <ConversationDock
+                                    composer={composer}
+                                    composerAboveControl={aboveComposer}
+                                    composerFocusKey={
+                                        editing === undefined
+                                            ? snapshot.channelId
+                                            : `edit:${editing.messageId}`
+                                    }
+                                    composerFocusOnType={props.focusOnType}
+                                    composerPlaceholder={
+                                        channel === undefined
+                                            ? "Message"
+                                            : dm
+                                              ? `Message ${title}`
+                                              : `Message #${channel.name ?? ""}`
+                                    }
+                                    data-testid="happy-messaging-dock"
+                                    composerHasAttachments={draftAttachments.length > 0}
+                                    composerAttachmentPreviews={happyMessagingDraftPreviews(
+                                        draftAttachments,
+                                        mediaSource,
+                                    )}
+                                    onComposerAttachmentRemove={props.onAttachmentRemove}
+                                    onComposerAttachmentRetry={props.onAttachmentRetry}
+                                    {...(editing === undefined
+                                        ? { onComposerAttachmentsSelect: props.onAttachmentsAdd }
+                                        : {})}
+                                    onComposerMentionSelect={(mention) =>
+                                        props.onMentionSelect(mention.id)
+                                    }
+                                    onComposerSend={
+                                        editing === undefined
+                                            ? props.onDraftSubmit
+                                            : props.onMessageEditCommit
+                                    }
+                                    onComposerValueChange={
+                                        editing === undefined
+                                            ? props.onDraftChange
+                                            : props.onMessageEditTextChange
+                                    }
+                                    submitDisabled={
+                                        props.unavailable !== undefined || pendingAttachments
+                                    }
+                                />
+                            )
+                        }
+                    />
+                </ConversationFileActionsContext>
+            </HappyCallRowActionsContext>
             {deleting === undefined ? null : (
                 <ModalOverlay onDismiss={() => setDeleting(undefined)}>
                     <Modal
