@@ -3236,6 +3236,7 @@ function cloudGroups(
                 columns: [],
                 pool: null,
                 plugin: {
+                    image: provider.image,
                     models: provider.models
                         .filter((model) => provider.modelIds.includes(model.id))
                         .map((model) => model.name),

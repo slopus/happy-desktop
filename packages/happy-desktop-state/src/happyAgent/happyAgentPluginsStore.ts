@@ -1,12 +1,13 @@
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
-import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { happyAgentPolicyStatusField, type HappyAgentPolicyStatus } from "./happyAgentPolicies.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import { happyAgentPluginImageRead } from "./happyAgentProviderGroup.js";
+import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
 
 /** A plugin's picture: its address, with the ThumbHash painted until it loads. */
@@ -511,20 +512,8 @@ export function happyAgentPluginsStoreCreate(deps: {
     const installation = (id: string): string =>
         `v0/plugins/installations/${encodeURIComponent(id)}`;
 
-    const imageRead = (value: unknown): HappyAgentPluginImage | null => {
-        const image = recordOf(value);
-        const digest = textOrNull(image?.digest);
-        if (digest === null) return null;
-        const thumbhash = textOrNull(image?.thumbhash);
-        return {
-            url: happyAgentImageUrl(
-                deps.endpoint,
-                `/v0/plugins/images/${encodeURIComponent(digest)}`,
-                thumbhash ?? digest,
-            ),
-            thumbhash,
-        };
-    };
+    const imageRead = (value: unknown): HappyAgentPluginImage | null =>
+        happyAgentPluginImageRead(deps.endpoint, value);
 
     const assetRead = (value: unknown): HappyAgentPluginAsset | undefined => {
         const asset = recordOf(value);

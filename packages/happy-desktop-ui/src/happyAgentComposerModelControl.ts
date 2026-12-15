@@ -1,4 +1,5 @@
 import {
+    HAPPY_AGENT_PROVIDER_GROUP_KINDS,
     happyAgentChiefOfStaffRequestText,
     happyAgentCloudOperatorProvider,
     happyAgentModelUsesTop,
@@ -40,6 +41,11 @@ import {
 } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
+
+/** The picker section a provider's model is listed in: its server group, else its own. */
+function sectionOf(option: HappyAgentModelOption): string {
+    return option.group?.id ?? option.providerId;
+}
 
 function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
     return {
@@ -117,7 +123,8 @@ export interface HappyAgentComposerModelCloudAccount {
 /**
  * Maps a session menu snapshot into props for the shared composer model pill.
  *
- * Each provider is its own group, titled and listing models exactly as the
+ * Each server group is a section titled as the server names it; its
+ * providers are the section's accounts, and their models are named as the
  * server names them. A hidden provider is not listed, but a selection on it
  * stays, named beside a grey notice; one that is switched off or gone gets a
  * red notice that can ask the Chief of Staff for help. A pool lists the
@@ -151,11 +158,35 @@ export function happyAgentComposerModelControlProps(
         readonly uses?: HappyAgentModelUsesDocument;
     },
 ): ComposerModelControlProps {
-    // Each provider owns its title and model list, even when several use the same protocol.
+    // One section per server group: a vendor's subscriptions, pooled; a
+    // vendor's keys; one endpoint; one plugin. Subscriptions come first, then
+    // keys, then plugins, each kind in the server's order. A provider the
+    // server puts in no group is a section of its own, after them.
+    const sections = new Map<
+        string,
+        ComposerModelService & { accounts: ComposerModelAccount[]; rank: number }
+    >();
     const byProvider = new Map<string, ComposerModelAccount>();
     for (const option of menus.modelOptions) {
+        const sectionId = sectionOf(option);
+        let section = sections.get(sectionId);
+        if (section === undefined) {
+            const group = option.group;
+            section = {
+                id: sectionId,
+                label: group?.name ?? option.providerName ?? option.providerId,
+                ...(group?.image ? { image: group.image } : {}),
+                omitSoleAccountName: true,
+                account: option.providerId,
+                accounts: [],
+                rank: group
+                    ? HAPPY_AGENT_PROVIDER_GROUP_KINDS.indexOf(group.kind)
+                    : HAPPY_AGENT_PROVIDER_GROUP_KINDS.length,
+            };
+            sections.set(sectionId, section);
+        }
         let account = byProvider.get(option.providerId);
-        if (!account) {
+        if (account === undefined) {
             account = {
                 id: option.providerId,
                 label: option.providerName ?? option.providerId,
@@ -170,16 +201,22 @@ export function happyAgentComposerModelControlProps(
                       }),
             };
             byProvider.set(option.providerId, account);
+            section.accounts.push(account);
         }
+        if (option.providerId === menus.currentProviderId) section.account = option.providerId;
         account.models = [...account.models, choiceOf(option)];
     }
-    const services: ComposerModelService[] = Array.from(byProvider.values(), (account) => ({
-        id: account.id,
-        label: account.label,
-        omitSoleAccountName: true,
-        account: account.id,
-        accounts: [account],
-    }));
+    const services: ComposerModelService[] = [...sections.values()]
+        .sort((left, right) => left.rank - right.rank)
+        .map(({ rank: _rank, ...service }) => service);
+    /* A section's models in the server's order; one model served by several
+     * of its accounts takes a single place. */
+    const sectionModels = new Map<string, string[]>();
+    for (const option of menus.modelOptions) {
+        const models = sectionModels.get(sectionOf(option)) ?? [];
+        if (!models.includes(option.modelId)) models.push(option.modelId);
+        sectionModels.set(sectionOf(option), models);
+    }
     const listed = menus.modelOptions.some(
         (option) =>
             option.providerId === menus.currentProviderId &&
@@ -204,13 +241,10 @@ export function happyAgentComposerModelControlProps(
                   );
                   if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
                       return undefined;
-                  const family = option.providerId;
+                  const family = sectionOf(option);
                   return {
                       family,
-                      model:
-                          byProvider
-                              .get(family)
-                              ?.models.findIndex((model) => model.id === option.modelId) ?? 0,
+                      model: sectionModels.get(family)?.indexOf(option.modelId) ?? 0,
                       effort,
                       account: menus.modelOptions.indexOf(option),
                   };
@@ -220,7 +254,7 @@ export function happyAgentComposerModelControlProps(
                       ? []
                       : [
                             {
-                                service: option.providerId,
+                                service: sectionOf(option),
                                 account: use.providerId,
                                 model: use.modelId,
                                 ...(use.effort === undefined ? {} : { effort: use.effort }),
@@ -238,7 +272,7 @@ export function happyAgentComposerModelControlProps(
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
         ...accountsManageOf(handlers.onAccountsManage, ask),
         selection: {
-            service: menus.currentProviderId,
+            service: current ? sectionOf(current) : menus.currentProviderId,
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,

@@ -386,3 +386,9 @@
         display: none;
     }
 }
+
+/* A plugin's picture stands where a section's small tile would. */
+.happy-agent-cloud-section__head .happy-agent-plugin-mark {
+    width: 20px;
+    height: 20px;
+}

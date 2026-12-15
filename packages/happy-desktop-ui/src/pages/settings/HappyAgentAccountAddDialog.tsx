@@ -1,3 +1,4 @@
+import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useState } from "react";
 import { Banner } from "../../Banner";
 import { Checkbox } from "../../Checkbox";
@@ -15,6 +16,7 @@ import {
 } from "../../CloudOnboardingProviderRows";
 import { Modal } from "../../Modal";
 import { ModalOverlay } from "../../ModalOverlay";
+import { PluginMark } from "../plugins/pluginPresentation";
 
 export interface HappyAgentAccountAddDialogProps {
     /** The providers, as onboarding's AI step lists them; each opens its form. */
@@ -132,6 +134,8 @@ const ANCHOR_HEIGHT = 476;
 export interface HappyAgentPluginProviderDialogProps {
     readonly name: string;
     readonly pluginName: string;
+    /** The plugin's picture, leading the header; the spark where it has none. */
+    readonly image?: HappyAgentPluginImage | null;
     readonly models: readonly { readonly id: string; readonly name: string }[];
     readonly modelIds: readonly string[];
     readonly saving: boolean;
@@ -183,7 +187,11 @@ export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDi
                 className="happy-cloud-provider-dialog"
                 footer={footer}
                 frame="anchored"
-                {...(back ? { onBack: back } : { icon: "spark" as const })}
+                {...(back
+                    ? { onBack: back }
+                    : props.image
+                      ? { leading: <PluginMark image={props.image} size="dialog" /> }
+                      : { icon: "spark" as const })}
                 onClose={close}
                 size="medium"
                 title={removing ? `Remove ${props.name}?` : props.name}

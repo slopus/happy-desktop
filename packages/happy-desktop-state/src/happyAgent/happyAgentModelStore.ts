@@ -175,6 +175,8 @@ export interface HappyAgentModelStoreOptions {
      * providers stand.
      */
     readonly connectionsRead?: () => Promise<readonly HappyAgentCloudConnection[]>;
+    /** The server's address, where the plugin pictures a bootstrap's catalog names are served. */
+    readonly endpoint?: string;
 }
 
 /**
@@ -378,7 +380,9 @@ export function happyAgentModelStoreCreate(
                     catalogRetryCancel();
                     ++catalogGeneration;
                     catalogReadFailed = false;
-                    catalogAdopt(happyAgentModelCatalogProject(input.bootstrap.config));
+                    catalogAdopt(
+                        happyAgentModelCatalogProject(input.bootstrap.config, options.endpoint),
+                    );
                     if (!greeting) void connectionsReload();
                 } else if (input.kind === "reconcile") {
                     // The first load was sent, or answered from the connection's
