@@ -256,6 +256,11 @@ export interface HappyAgentGenUiClusterActions {
      */
     inlineCardsSupported(): boolean;
     /**
+     * Whether the server takes an owner's `compute_approval` on the card a
+     * pending `join_computer` showed; its buttons are enabled only then.
+     */
+    computeApprovalsSupported(): boolean;
+    /**
      * Opens the form a `cluster_secret` action asks for. With `secretId` it
      * changes that secret, and rejects when the reader cannot see it.
      */
@@ -291,6 +296,8 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
     readonly results?: HappyAgentGenUiActionResultsStore;
     /** Whether the server's health says it takes inline cards' actions; absent, it does not. */
     readonly inlineCardsSupported?: () => boolean;
+    /** Whether the server's health says it takes `compute_approval`; absent, it does not. */
+    readonly computeApprovalsSupported?: () => boolean;
     readonly now?: () => number;
 }): HappyAgentGenUiClusterActions {
     const clickId = cuid2Create(deps.now ?? Date.now);
@@ -336,6 +343,7 @@ export function happyAgentGenUiClusterActionsCreate(deps: {
     return {
         backend: "cluster",
         inlineCardsSupported: () => deps.inlineCardsSupported?.() === true,
+        computeApprovalsSupported: () => deps.computeApprovalsSupported?.() === true,
         async clusterSecretFormOpen(source, element, secretId) {
             if (source.toolCall && deps.inlineCardsSupported?.() !== true)
                 throw new UserError(

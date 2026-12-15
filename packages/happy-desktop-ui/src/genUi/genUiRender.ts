@@ -221,6 +221,10 @@ export type GenUiAction =
     | { readonly type: "plugin"; readonly plugin: { readonly id: string } }
     /** Opens Billing settings; where this person has no Billing, nothing opens. */
     | { readonly type: "billing" }
+    /** Approves or denies an agent joining the person's private computer; the server reads which. */
+    | { readonly type: "compute_approval"; readonly approve: boolean }
+    /** Explains team and private computers, and offers to ask the Chief of Staff for a team one. */
+    | { readonly type: "team_computers" }
     /** Publishes every page together, or none. */
     | { readonly type: "handbook_apply"; readonly pages: readonly GenUiHandbookApproval[] }
     /**
@@ -259,7 +263,9 @@ export type GenUiActionType = GenUiAction["type"];
  * way, and is served in direct Gen UI too, where it only opens the plugin's
  * page. Submitting a plugin set up to the origin agent needs
  * `artifactActionResults` and an artifact version. `billing` only navigates,
- * so it needs only a host that shows Billing. No host runs `tool` yet.
+ * so it needs only a host that shows Billing, and `team_computers` only
+ * explains, so it needs nothing. `compute_approval` runs only on the card a
+ * tool call recorded, never on a version. No host runs `tool` yet.
  */
 export function genUiActionsServed(host: {
     readonly backend: "happyAgent" | "cluster";
@@ -268,7 +274,7 @@ export function genUiActionsServed(host: {
     readonly plugins: boolean;
     readonly billing: boolean;
 }): ReadonlySet<GenUiActionType> {
-    const served: GenUiActionType[] = ["open", "copy"];
+    const served: GenUiActionType[] = ["open", "copy", "team_computers"];
     if (host.billing) served.push("billing");
     if (host.plugins) served.push("plugin");
     if (host.origin) served.push("message");
@@ -663,6 +669,12 @@ function action(value: unknown): GenUiAction | undefined {
         // It has no fields; one that names any is invalid as a whole.
         case "billing":
             return Object.keys(source).length === 1 ? { type: "billing" } : undefined;
+        case "team_computers":
+            return Object.keys(source).length === 1 ? { type: "team_computers" } : undefined;
+        case "compute_approval":
+            return Object.keys(source).length === 2 && typeof source.approve === "boolean"
+                ? { type: "compute_approval", approve: source.approve }
+                : undefined;
         case "handbook_apply": {
             /* A card from a server before reviews names its one page in `handbook`,
                its diff in the code element `handbook_preview`, and the applied

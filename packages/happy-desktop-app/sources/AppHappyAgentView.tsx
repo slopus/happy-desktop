@@ -483,7 +483,9 @@ import {
     happyAgentComposerModelUsageWatch,
     sidebarReorderMove,
     type GenUiClusterSecretHost,
+    type GenUiComputeApprovalHost,
     type GenUiHandbookHost,
+    type GenUiTeamComputersHost,
     type GenUiPluginHost,
     type GenUiSecretHost,
     type MenuItem,
@@ -6414,12 +6416,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const genUiActionResults = active?.session?.genUiActionResults?.();
     const genUiForms = active?.session?.genUiForms?.();
     const onHappyLinkOpen = props.onHappyLinkOpen;
+    // A `team_computers` explanation asks this person's own Chief of Staff for a team computer.
+    const chiefOfStaffWorkspace = active?.session?.workspace;
     const genUiMachine: GenUiMachineHost = active
         ? {
               ...(settingsLinks ? { settingsLinks } : {}),
               ...(onHappyLinkOpen ? { happyLinkOpen: (url: string) => onHappyLinkOpen(url) } : {}),
               ...(genUiActions?.backend === "cluster" && genUiActions.inlineCardsSupported()
                   ? { inlineCards: true }
+                  : {}),
+              ...(genUiActions?.backend === "cluster" && genUiActions.computeApprovalsSupported()
+                  ? { computeApprovalCards: true }
+                  : {}),
+              ...(active.happyCloud && chiefOfStaffWorkspace
+                  ? {
+                        teamComputers: {
+                            ask: () =>
+                                chiefOfStaffWorkspace.chiefOfStaffDraftAppend({
+                                    kind: "teamComputerSetup",
+                                }),
+                        },
+                    }
                   : {}),
               ...(props.onPluginOpen && active.session?.plugins?.()
                   ? {
@@ -8387,6 +8404,10 @@ interface GenUiMachineHost {
     readonly happyLinkOpen?: (url: string) => void;
     /** Whether the server saves the secret forms of inline cards it recorded with their calls. */
     readonly inlineCards?: boolean;
+    /** Whether the server takes a computer owner's answer on a pending `join_computer` card. */
+    readonly computeApprovalCards?: boolean;
+    /** Explains computers and asks this person's Chief of Staff for a team one. */
+    readonly teamComputers?: GenUiTeamComputersHost;
     /** Submits plugin taps and secret saves; absent, a tap only opens the page. */
     readonly results?: HappyAgentGenUiActionResultsStore;
     /** Gen UI forms' local answers and their submission; absent where the server takes no forms. */
@@ -8550,7 +8571,16 @@ function useGenUiMachine() {
         apply: resultsStore.handbookApply,
         rights: resultsStore.handbookRights,
     };
-    return { ...machine, results, handbook, ...(plugins ? { plugins } : {}) };
+    const computeApprovals: GenUiComputeApprovalHost | undefined = machine.computeApprovalCards
+        ? { decide: resultsStore.computeApprovalDecide }
+        : undefined;
+    return {
+        ...machine,
+        results,
+        handbook,
+        ...(plugins ? { plugins } : {}),
+        ...(computeApprovals ? { computeApprovals } : {}),
+    };
 }
 
 /** The Gen UI host of an artifact viewer, which has no conversation to send to. */
@@ -14628,6 +14658,12 @@ function HappyAgentConversationSurface(props: {
                         : {}),
                     ...(genUiMachine.inlineCards && genUiMachine.clusterSecrets
                         ? { clusterSecrets: genUiMachine.clusterSecrets }
+                        : {}),
+                    ...("computeApprovals" in genUiMachine && genUiMachine.computeApprovals
+                        ? { computeApprovals: genUiMachine.computeApprovals }
+                        : {}),
+                    ...(genUiMachine.teamComputers
+                        ? { teamComputers: genUiMachine.teamComputers }
                         : {}),
                     ...("forms" in genUiMachine && genUiMachine.forms
                         ? { forms: genUiMachine.forms }

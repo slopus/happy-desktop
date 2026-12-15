@@ -11,6 +11,7 @@ import type {
     GenUiInlineHost,
     GenUiPluginHost,
     GenUiSecretHost,
+    GenUiTeamComputersHost,
     ArtifactLiveRenderer,
     BrowserContentRenderer,
     ConversationInlinePages,
@@ -81,7 +82,9 @@ export function conversationInlinePagesCreate(input: {
  * that the person could not have done with the same tap. `open` accepts safe HTTPS
  * addresses, in-app settings pages, and Happy links, which open as in a message. A `plugin` opens that plugin's page, where the
  * person may install it; the tap installs nothing. A `billing` opens Billing
- * settings, and is disabled where this surface has no Billing page. A `tool` call is shown as
+ * settings, and is disabled where this surface has no Billing page. A
+ * `team_computers` explains computers, from where the person may ask their
+ * Chief of Staff for a team one. A `tool` call is shown as
  * not supported yet, and so is a `message` where there is no conversation to
  * send it to. `secret` and `cluster_secret` open the artifact's own form, each
  * served on the kind of server that stores it.
@@ -97,9 +100,10 @@ export function genUiInlineHostCreate(input: {
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly handbook?: GenUiInlineHost["handbook"];
+    readonly teamComputers?: GenUiTeamComputersHost;
 }): GenUiInlineHost {
     const messageSend = input.messageSend;
-    const supported: GenUiAction["type"][] = ["open", "copy"];
+    const supported: GenUiAction["type"][] = ["open", "copy", "team_computers"];
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (messageSend) supported.push("message");
     if (input.pluginOpen) supported.push("plugin");
@@ -111,6 +115,7 @@ export function genUiInlineHostCreate(input: {
         ...(input.secrets ? { secrets: input.secrets } : {}),
         ...(input.clusterSecrets ? { clusterSecrets: input.clusterSecrets } : {}),
         ...(input.handbook ? { handbook: input.handbook } : {}),
+        ...(input.teamComputers ? { teamComputers: input.teamComputers } : {}),
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         onAction: async (_elementKey, action) => {
@@ -139,6 +144,8 @@ export function genUiInlineHostCreate(input: {
                 case "secret":
                 case "cluster_secret":
                 case "handbook_apply":
+                case "compute_approval":
+                case "team_computers":
                     return;
             }
         },

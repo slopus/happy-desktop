@@ -246,3 +246,100 @@ export const genUiLinkCardEntry = {
         },
     },
 } satisfies ConversationEntry;
+
+/**
+ * The card a pending `join_computer` shows the computer's owner, exactly as the
+ * server records it with the call: approve, deny, or read about team computers.
+ */
+export const genUiComputeApprovalDocument = {
+    compiler: "1.0.0",
+    genuiRender: 1,
+    root: "card",
+    fallback: "Helper asked to join your private computer laptop: approve or deny it.",
+    elements: {
+        card: {
+            type: "box",
+            props: { gap: "blocks", role: "card" },
+            children: ["card.header", "text", "card.actions"],
+        },
+        "card.header": {
+            type: "box",
+            props: {
+                align: "start",
+                direction: "row",
+                gap: "inline",
+                justify: "between",
+                role: "header",
+            },
+            children: ["card.title"],
+        },
+        "card.title": {
+            type: "text",
+            props: { role: "title", spans: [{ text: "Let Helper join laptop?" }] },
+        },
+        text: {
+            type: "text",
+            props: {
+                role: "body",
+                spans: [
+                    {
+                        text: "It asked to join your private computer laptop. Approve it once, and the agents it creates can join too.",
+                    },
+                ],
+            },
+        },
+        "card.actions": {
+            type: "box",
+            props: { direction: "row", gap: "inline", role: "actions", wrap: true },
+            children: ["approve", "deny", "team-computers"],
+        },
+        approve: {
+            type: "button",
+            props: {
+                action: { approve: true, type: "compute_approval" },
+                label: "Approve",
+                variant: "primary",
+            },
+        },
+        deny: {
+            type: "button",
+            props: {
+                action: { approve: false, type: "compute_approval" },
+                label: "Deny",
+                variant: "secondary",
+            },
+        },
+        "team-computers": {
+            type: "button",
+            props: {
+                action: { type: "team_computers" },
+                label: "Configure team computers",
+                variant: "secondary",
+            },
+        },
+    },
+} satisfies ConversationGenUiDocument;
+
+/** One pending `join_computer` call's recorded card, by its call ID. */
+export function genUiComputeApprovalCardEntry(callId: string) {
+    return {
+        kind: "agentActivity",
+        id: callId,
+        sequence: "4",
+        activity: {
+            kind: "tool",
+            tool: {
+                toolCallId: callId,
+                toolName: "join_computer",
+                arguments: {},
+                status: "success",
+                failed: false,
+                presentation: {
+                    type: "gen_ui",
+                    document: genUiComputeApprovalDocument,
+                    card: { toolCall: { agentId: genUiInlineAgentId, callId }, terms: null },
+                },
+            },
+        },
+    } satisfies ConversationEntry;
+}

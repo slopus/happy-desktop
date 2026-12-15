@@ -99,6 +99,13 @@ export interface HappyAgentGenUiActionResultsStore {
     ): HappyAgentGenUiHandbookPreview;
     handbookApply(source: HappyAgentGenUiSource, element: string, title: string): Promise<void>;
     readonly handbookRights: HappyAgentGenUiHandbookRights;
+    /**
+     * Approves or denies, by the element pressed, an agent asking to join the
+     * reader's private computer. The server reads which from the recorded
+     * card; its answer, a decision or why there was none, is the element's
+     * state, and an answer that decided nothing rejects with why.
+     */
+    computeApprovalDecide(source: HappyAgentGenUiSource, element: string): Promise<void>;
     [Symbol.dispose](): void;
 }
 
@@ -217,7 +224,7 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
      * failure or 5xx keeps it for a retry under the same IDs.
      */
     const send = async (sub: Submission, body: object): Promise<unknown> => {
-        if (!sub.shown && sub.kind !== "handbook_apply") {
+        if (!sub.shown && sub.kind !== "handbook_apply" && sub.kind !== "compute_approval") {
             sub.shown = true;
             const genUiAction = resultOf(sub, { type: "success" });
             const text = happyAgentGenUiConfirmationText(genUiAction);
@@ -238,10 +245,12 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             const result = happyAgentGenUiActionResultRead(record(answer)?.action);
             if (result?.messageId !== messageId) unshow(sub);
             sub.echo = undefined;
+            // A compute decision's answer is its state, whichever way it went.
             if (
-                sub.kind === "handbook_apply" &&
-                result?.kind === "handbook_apply" &&
-                result.outcome.type === "success"
+                (sub.kind === "handbook_apply" &&
+                    result?.kind === "handbook_apply" &&
+                    result.outcome.type === "success") ||
+                (sub.kind === "compute_approval" && result?.kind === "compute_approval")
             ) {
                 store.setState(
                     new Map(store.getState()).set(keyOf(sub.source, element), result),
@@ -436,6 +445,36 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
                 }
                 throw error;
             }
+        },
+        async computeApprovalDecide(source, element) {
+            if (disposed || !source.origin || !source.toolCall)
+                throw new UserError("This approval is unavailable.");
+            const key = keyOf(source, element);
+            const sub: Submission = unanswered.get(key) ?? {
+                source,
+                element,
+                kind: "compute_approval",
+                title: "",
+                id: idCreate(),
+                messageId: idCreate(),
+                shown: false,
+            };
+            unanswered.set(key, sub);
+            let answer: unknown;
+            try {
+                answer = await send(sub, {});
+                unanswered.delete(key);
+            } catch (error) {
+                if (!retriable(error)) unanswered.delete(key);
+                throw error;
+            }
+            // A failure is answered with 200: nothing was decided, and the card says why.
+            const outcome = happyAgentGenUiActionResultRead(record(answer)?.action)?.outcome;
+            if (outcome?.type === "failure")
+                throw new UserError(
+                    outcome.message ?? "Your answer wasn’t taken. Ask the agent to try again.",
+                    outcome.code,
+                );
         },
         [Symbol.dispose]() {
             disposed = true;

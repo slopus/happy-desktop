@@ -18,6 +18,8 @@ export type HappyAgentChiefOfStaffRequest =
       }
     | { readonly kind: "accountsManage" }
     | { readonly kind: "botCreate" }
+    /** The reader wants a team computer, so agents stop asking to use their private one. */
+    | { readonly kind: "teamComputerSetup" }
     | { readonly kind: "spaceCreate" }
     | { readonly kind: "spaceIssue"; readonly spaceId?: string; readonly message: string }
     | {
@@ -129,6 +131,8 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
             ].join("\n\n");
         case "botCreate":
             return "Help me create a new bot. Ask me what I need before you set it up. I’d like a bot that ";
+        case "teamComputerSetup":
+            return "Help me set up a team computer so agents can work without asking to use my private computer.";
         case "spaceCreate":
             return "Help me build a new Space. Start with a private draft so I can preview it before sharing. I’d like to make ";
         case "spaceIssue":

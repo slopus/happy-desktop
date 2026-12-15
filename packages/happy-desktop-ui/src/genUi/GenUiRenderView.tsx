@@ -11,6 +11,7 @@ import { Button } from "../Button";
 import { CodeBlock } from "../CodeBlock";
 import { CopyButton } from "../CopyButton";
 import { Lightbox } from "../Lightbox";
+import { Modal } from "../Modal";
 import { ModalOverlay } from "../ModalOverlay";
 import { thumbhashDataUrl } from "../thumbhashDataUrl";
 import { genUiGridExtents, genUiGridTemplate, type GenUiGridExtents } from "./genUiGridColumns";
@@ -121,6 +122,8 @@ const ALL_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "cluster_secret",
     "plugin",
     "billing",
+    "compute_approval",
+    "team_computers",
 ]);
 
 type Host = {
@@ -197,6 +200,13 @@ const ACTION_GLYPHS: Partial<Record<GenUiActionType, GenUiIconName>> = {
     secret: "lock",
     cluster_secret: "lock",
 };
+/** What a button that runs on the server's answer says when it is refused without one. */
+const APPROVAL_REFUSED: Partial<Record<GenUiActionType, string>> = {
+    handbook_apply: "The change couldn’t be applied.",
+    compute_approval: "Your answer couldn’t be sent.",
+};
+/** What a decided `compute_approval` button says in place of its label. */
+const COMPUTE_DECISION_LABEL = { approved: "Approved", denied: "Denied" } as const;
 const NONE_SETTLED: ReadonlySet<string> = new Set();
 const NO_RESULTS: ReadonlyMap<string, HappyAgentGenUiActionResult> = new Map();
 
@@ -242,9 +252,15 @@ function useActivation(
     const chosen =
         (picked !== undefined && picked === elementKey) || host.settled.has(elementKey) || sent;
     const result = host.results.get(elementKey)?.outcome;
+    /* One answer settles a join card: once any of its buttons has one, decided or
+       refused, they all rest. */
+    const decided =
+        action?.type === "compute_approval" &&
+        [...host.results.values()].some((told) => told.kind === "compute_approval");
     const disabled =
         !supported ||
         (picked !== undefined && !chosen) ||
+        decided ||
         (action?.type === "handbook_apply" && result?.type === "success");
     const failure = result?.type === "failure" ? result : undefined;
     const run = () => {
@@ -261,15 +277,24 @@ function useActivation(
             },
             (error: unknown) => {
                 if (group !== undefined) host.unpick(group, elementKey);
-                if (action.type === "handbook_apply")
-                    setRefusal(
-                        error instanceof Error ? error.message : "The change couldn’t be applied.",
-                    );
+                const refused = APPROVAL_REFUSED[action.type];
+                if (refused !== undefined)
+                    setRefusal(error instanceof Error ? error.message : refused);
                 setPress("idle");
             },
         );
     };
-    return { press, run, disabled, chosen, supported, result, failure, refusal };
+    return {
+        press,
+        run,
+        disabled,
+        chosen,
+        supported,
+        result,
+        failure,
+        refusal,
+        refusalClear: () => setRefusal(undefined),
+    };
 }
 
 /* ---- Text ------------------------------------------------------------------ */
@@ -673,25 +698,36 @@ const buttonVariants = {
 
 function ButtonView(props: { node: GenUiButton }) {
     const { node } = props;
-    const { press, run, disabled, chosen, supported, result, failure, refusal } = useActivation(
-        node.key,
-        node.action,
-        node.group,
-    );
+    const { press, run, disabled, chosen, supported, result, failure, refusal, refusalClear } =
+        useActivation(node.key, node.action, node.group);
     const chip = node.variant === "chip";
-    const approval = node.action?.type === "handbook_apply";
+    const refused = node.action && APPROVAL_REFUSED[node.action.type];
+    /* A join card's answer says why it was refused in a dialog, so nothing on the card moves. */
+    const answer = node.action?.type === "compute_approval" ? node.action : undefined;
+    const approval = refused !== undefined && answer === undefined;
     const errorId = useId();
     const error =
         approval && press === "idle" && result?.type !== "success"
-            ? (refusal ?? (failure && (failure.message || "The change couldn’t be applied.")))
+            ? (refusal ?? (failure && (failure.message || refused)))
             : undefined;
+    /* A join card's answer leads with its own mark from the start and keeps room
+       for what it will say once decided, so deciding moves nothing beside it. */
+    const answerGlyph: GenUiIconName | undefined = answer && (answer.approve ? "check" : "x");
+    const decided = answer !== undefined && result?.type === "success";
+    const decision = decided ? result.approval?.state : undefined;
+    const label = decision ? COMPUTE_DECISION_LABEL[decision] : node.label;
+    const reserve = answer
+        ? decision
+            ? node.label
+            : COMPUTE_DECISION_LABEL[answer.approve ? "approved" : "denied"]
+        : undefined;
     const failed = press === "idle" && (failure !== undefined || error !== undefined);
     const done = press === "done" || chosen || (result?.type === "success" && press === "idle");
     const glyph = failed
         ? "x"
         : done
-          ? "check"
-          : (node.icon ?? (node.action && ACTION_GLYPHS[node.action.type]));
+          ? (answerGlyph ?? "check")
+          : (node.icon ?? answerGlyph ?? (node.action && ACTION_GLYPHS[node.action.type]));
     const button = (
         <Button
             aria-describedby={error ? errorId : undefined}
@@ -699,10 +735,11 @@ function ButtonView(props: { node: GenUiButton }) {
             className="gen-ui-button"
             data-button-tone={node.tone}
             data-chip={chip ? "" : undefined}
+            data-decided={decided ? "" : undefined}
             data-gen-ui-key={node.key}
             data-picked={chosen ? "" : undefined}
             data-press={press}
-            aria-label={failed ? `${node.label}, failed` : undefined}
+            aria-label={failed ? `${label}, failed` : undefined}
             disabled={disabled || press !== "idle"}
             onClick={run}
             size={chip ? "small" : "medium"}
@@ -731,9 +768,35 @@ function ButtonView(props: { node: GenUiButton }) {
                     }
                 />
             ) : null}
-            <span className="gen-ui-button__label">{node.label}</span>
+            <span className="gen-ui-button__label" data-reserve={reserve}>
+                {label}
+            </span>
         </Button>
     );
+    if (answer)
+        return (
+            <>
+                {button}
+                {refusal !== undefined ? (
+                    <ModalOverlay onDismiss={refusalClear}>
+                        <Modal
+                            footer={
+                                <Button onClick={refusalClear} variant="primary">
+                                    OK
+                                </Button>
+                            }
+                            onClose={refusalClear}
+                            size="small"
+                            title="Your answer wasn’t sent"
+                        >
+                            <p className="gen-ui-answer-refusal" role="alert">
+                                {refusal}
+                            </p>
+                        </Modal>
+                    </ModalOverlay>
+                ) : null}
+            </>
+        );
     if (!approval) return button;
     return (
         <div className="gen-ui-approval">

@@ -12,6 +12,8 @@ import { ComponentPage, Specimen } from "../kit";
 import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import { ConversationView } from "../../src/ConversationView";
 import {
+    genUiComputeApprovalCardEntry,
+    genUiInlineAgentId,
     genUiLinkCardEntry,
     genUiMessageEntry,
     genUiPictureCardEntry,
@@ -134,6 +136,127 @@ export function GenUiPage() {
         },
         results: () => saved,
     };
+    // Decides nothing: a press answers as the server would, after a moment.
+    const [decisions, setDecisions] = useState<
+        ReadonlyMap<string, ReadonlyMap<string, HappyAgentGenUiActionResult>>
+    >(new Map());
+    const decision = (
+        callId: string,
+        element: string,
+        outcome: HappyAgentGenUiActionResult["outcome"],
+    ): HappyAgentGenUiActionResult => ({
+        toolCall: { agentId: genUiInlineAgentId, callId },
+        element,
+        kind: "compute_approval",
+        title: "laptop",
+        userId: "blueprint",
+        at: 1,
+        messageId: null,
+        outcome,
+    });
+    const told = new Map<string, ReadonlyMap<string, HappyAgentGenUiActionResult>>([
+        [
+            "join-approved",
+            new Map([
+                [
+                    "approve",
+                    decision("join-approved", "approve", {
+                        type: "success",
+                        approval: {
+                            computerId: "computer",
+                            agentId: genUiInlineAgentId,
+                            state: "approved",
+                        },
+                    }),
+                ],
+            ]),
+        ],
+        [
+            "join-denied",
+            new Map([
+                [
+                    "deny",
+                    decision("join-denied", "deny", {
+                        type: "success",
+                        approval: {
+                            computerId: "computer",
+                            agentId: genUiInlineAgentId,
+                            state: "denied",
+                        },
+                    }),
+                ],
+            ]),
+        ],
+        [
+            "join-failed",
+            new Map([
+                [
+                    "approve",
+                    decision("join-failed", "approve", {
+                        type: "failure",
+                        code: "no_request",
+                        message: "The agent no longer asks to join this computer.",
+                    }),
+                ],
+            ]),
+        ],
+        ...decisions,
+    ]);
+    const joinHost = (supported: boolean): GenUiMessageHost => ({
+        actionsSupported: new Set([
+            "open",
+            "copy",
+            "team_computers",
+            ...(supported ? (["compute_approval"] as const) : []),
+        ]),
+        onAction: report,
+        computeApprovals: {
+            decide: async (source, element) => {
+                const callId = source.toolCall?.callId;
+                if (!callId) return;
+                await new Promise((resolve) => setTimeout(resolve, 600));
+                if (callId === "join-refused") {
+                    const message = "Only the computer's owner can answer this request.";
+                    setDecisions((current) =>
+                        new Map(current).set(
+                            callId,
+                            new Map([
+                                [
+                                    element,
+                                    decision(callId, element, {
+                                        type: "failure",
+                                        code: "not_owner",
+                                        message,
+                                    }),
+                                ],
+                            ]),
+                        ),
+                    );
+                    throw new Error(message);
+                }
+                setDecisions((current) =>
+                    new Map(current).set(
+                        callId,
+                        new Map([
+                            [
+                                element,
+                                decision(callId, element, {
+                                    type: "success",
+                                    approval: {
+                                        computerId: "computer",
+                                        agentId: genUiInlineAgentId,
+                                        state: element === "approve" ? "approved" : "denied",
+                                    },
+                                }),
+                            ],
+                        ]),
+                    ),
+                );
+            },
+        },
+        teamComputers: { ask: () => new Promise((resolve) => setTimeout(resolve, 600)) },
+        results: (source) => told.get(source.toolCall?.callId ?? "") ?? new Map(),
+    });
     const linkHost: GenUiMessageHost = {
         actionsSupported: new Set(["message", "open", "copy"]),
         onAction: report,
@@ -193,6 +316,54 @@ export function GenUiPage() {
                 label="Inline secret card"
                 name="inline-secret-card"
                 number="00a"
+            />
+            <InlineCard
+                detail="A pending join_computer's card, shown to the computer's owner: Approve and Deny answer through the call, and Configure team computers explains them."
+                entry={genUiComputeApprovalCardEntry("join-pending")}
+                host={joinHost(true)}
+                label="Join card"
+                name="inline-join-card"
+                number="00d"
+            />
+            <InlineCard
+                detail="The owner approved: the pressed button says so, and the other rests."
+                entry={genUiComputeApprovalCardEntry("join-approved")}
+                host={joinHost(true)}
+                label="Join card, approved"
+                name="inline-join-card-approved"
+                number="00e"
+            />
+            <InlineCard
+                detail="The owner denied the agent."
+                entry={genUiComputeApprovalCardEntry("join-denied")}
+                host={joinHost(true)}
+                label="Join card, denied"
+                name="inline-join-card-denied"
+                number="00f"
+            />
+            <InlineCard
+                detail="The server answered with a failure: every answer rests, and the pressed one keeps its mark."
+                entry={genUiComputeApprovalCardEntry("join-failed")}
+                host={joinHost(true)}
+                label="Join card, failed"
+                name="inline-join-card-failed"
+                number="00g"
+            />
+            <InlineCard
+                detail="A server that doesn't report computeApprovalActions: Approve and Deny are drawn disabled."
+                entry={genUiComputeApprovalCardEntry("join-unsupported")}
+                host={joinHost(false)}
+                label="Join card, older server"
+                name="inline-join-card-unsupported"
+                number="00h"
+            />
+            <InlineCard
+                detail="Press Approve: someone other than the owner answered, so a dialog says why and the answers rest."
+                entry={genUiComputeApprovalCardEntry("join-refused")}
+                host={joinHost(true)}
+                label="Join card, refused"
+                name="inline-join-card-refused"
+                number="00i"
             />
             <InlineCard
                 detail="A gen_ui card whose picture is the call's media/0, with its thumbhash as the placeholder."

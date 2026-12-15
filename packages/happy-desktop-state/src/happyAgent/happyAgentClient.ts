@@ -1884,6 +1884,11 @@ export function happyAgentWorkspaceClientCreate(
                               deps.connection.sync.health(),
                               "inlineSecretActions",
                           ),
+                      computeApprovalsSupported: () =>
+                          happyAgentHealthCapability(
+                              deps.connection.sync.health(),
+                              "computeApprovalActions",
+                          ),
                   })
                 : happyAgentGenUiDaemonActionsCreate({ client: deps.client });
             return genUiActions;
