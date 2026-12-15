@@ -900,12 +900,7 @@ export function happyAgentCloudConnectionsCatalogProject(
         });
         return {
             id: connection.id,
-            name: happyAgentCloudConnectionName(connection),
-            cloudPoolLabel: happyAgentCloudConnectionNamed(connection)
-                ? connection.name
-                : connection.scope === "team"
-                  ? "Team"
-                  : "Personal",
+            name: connection.name,
             type: connectionType(connection),
             models: offered,
             hiddenModels: [],

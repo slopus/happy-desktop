@@ -364,8 +364,6 @@ export interface HappyAgentModel {
 
 export interface HappyAgentModelProvider {
     readonly id: string;
-    /** Cloud picker name: Team or Personal for a default pool, otherwise its configured name. */
-    readonly cloudPoolLabel?: string;
     /** The configured friendly account name; separate from service type and routing ID. */
     readonly name?: string;
     /**
@@ -1028,8 +1026,6 @@ export interface HappyAgentSlashCommand {
 
 export interface HappyAgentModelOption {
     readonly providerId: string;
-    /** The cloud pool's picker name; absent for a local provider. */
-    readonly cloudPoolLabel?: string;
     /** The configured friendly account name, when supplied by the catalog. */
     readonly providerName?: string;
     readonly modelId: string;
