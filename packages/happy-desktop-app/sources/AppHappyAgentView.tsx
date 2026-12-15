@@ -3432,10 +3432,11 @@ function happyAgentBotsSection(
             id: happyAgentItemId(happyAgent.id, item.id),
         })),
         // Naming a bot belongs to the Happy Agent named by this section, the
-        // same way adding a project does.
+        // same way adding a project does; on Cloud the + asks the Chief of
+        // Staff instead.
         // Once the machine has been seen, an outage disables the control
         // rather than removing it, so the sidebar does not move.
-        ...(happyAgent.session && happyAgentBotCreateOffered(happyAgent)
+        ...(happyAgent.session && (happyAgent.happyCloud || happyAgentBotCreateOffered(happyAgent))
             ? {
                   action: {
                       disabled: happyAgent.status !== "connected",
@@ -5160,8 +5161,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 const workspace = happyAgent.session?.workspace;
                 if (!workspace) return;
-                if (section.kind === "bots") props.onBotCreateOpen?.(happyAgent.id);
-                else if (section.kind === "tasks") {
+                if (section.kind === "bots") {
+                    // Cloud makes bots through its Chief of Staff: the + writes
+                    // the request into that conversation's draft and opens it.
+                    if (happyAgent.happyCloud)
+                        void workspace
+                            .chiefOfStaffDraftAppend({ kind: "botCreate" })
+                            .catch(() => undefined);
+                    else props.onBotCreateOpen?.(happyAgent.id);
+                } else if (section.kind === "tasks") {
                     if (source !== "secondary" && happyAgentTaskCreateSupported(happyAgent))
                         props.onTaskCreateOpen?.(happyAgent.id);
                     else workspace.taskBrowseOpen();

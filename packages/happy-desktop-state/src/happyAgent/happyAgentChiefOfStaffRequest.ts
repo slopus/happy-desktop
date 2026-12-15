@@ -17,6 +17,7 @@ export type HappyAgentChiefOfStaffRequest =
           readonly sessionId?: HappyAgentSessionId;
       }
     | { readonly kind: "accountsManage" }
+    | { readonly kind: "botCreate" }
     | { readonly kind: "spaceCreate" }
     | { readonly kind: "spaceIssue"; readonly spaceId?: string; readonly message: string }
     | {
@@ -126,6 +127,8 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
                 ].join("\n"),
                 'Please help me manage my connected accounts: bring this account back, or tell me which account to move the conversation to. Use the "Accounts and models" recipe, and ask before changing anything.',
             ].join("\n\n");
+        case "botCreate":
+            return "Help me create a new bot. Ask me what I need before you set it up. I’d like a bot that ";
         case "spaceCreate":
             return "Help me build a new Space. Start with a private draft so I can preview it before sharing. I’d like to make ";
         case "spaceIssue":
