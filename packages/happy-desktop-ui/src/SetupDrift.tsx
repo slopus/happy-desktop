@@ -39,10 +39,7 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
             style: {
                 "--happy-setup-drift-x": `${between(onLeft ? 5 : 81, onLeft ? 19 : 95).toFixed(1)}%`,
                 "--happy-setup-drift-y": `${(14 + band * slot + between(0.2, 0.8) * band).toFixed(1)}%`,
-                "--happy-setup-drift-dx": `${Math.round(between(-36, 36))}px`,
-                "--happy-setup-drift-dy": `${Math.round(between(-48, 48))}px`,
                 "--happy-setup-drift-delay": `${appear.toFixed(2)}s`,
-                "--happy-setup-drift-duration": `${between(16, 28).toFixed(1)}s`,
                 width: size,
                 height: size,
             } as CSSProperties,
@@ -52,14 +49,15 @@ function driftPlace(scenes: readonly LottieSceneName[]): DriftPlacement[] {
 
 /**
  * Ambient scenes down both sides of a setup page: each one fades in after its
- * own short wait, plays once a random while later, and wanders slowly back
- * and forth.
+ * own short wait, plays once a random while later, and then holds still
+ * where it is. They do not move about: a slow glide of a few pixels a second
+ * read as the art jumping rather than drifting.
  * Pure decoration behind the page, so it is hidden from assistive technology,
  * never takes a pointer or focus, and holds still under reduced motion.
  *
  * Placement is drawn once per mount; a page that stays up keeps its layout.
- * Without GPU acceleration the scenes neither wander nor play: they fade in
- * on their resting frame and stay there.
+ * Without GPU acceleration the scenes do not play: they fade in on
+ * their resting frame and stay there.
  */
 export function SetupDrift(props: SetupDriftProps) {
     const [placements] = useState(() => driftPlace(props.scenes));

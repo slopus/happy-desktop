@@ -1,7 +1,7 @@
 /*
  * SetupDrift — scenes scattered down the sides of a setup page, over the sky
- * and under the page's own content. Each fades in after its own delay, then
- * wanders between its spot and an offset for as long as the page is up.
+ * and under the page's own content. Each fades in after its own delay and
+ * then stays where it is: none of them moves about the page.
  */
 .happy-setup-drift {
     position: absolute;
@@ -11,49 +11,19 @@
     pointer-events: none;
 }
 
-/*
- * The wander is a composited transform on its own layer, so the scene glides
- * at subpixel positions. Animating `translate` on an uncomposited box moved it
- * whole pixels at a time, and at a few pixels a second that read as a jitter.
- */
 .happy-setup-drift__item {
     position: absolute;
     top: var(--happy-setup-drift-y);
     left: var(--happy-setup-drift-x);
     translate: -50% -50%;
     opacity: 0;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
-    animation:
-        happy-setup-drift-in 1.6s ease-out var(--happy-setup-drift-delay) forwards,
-        happy-setup-drift-wander var(--happy-setup-drift-duration) ease-in-out
-            var(--happy-setup-drift-delay) infinite alternate;
+    animation: happy-setup-drift-in 1.6s ease-out var(--happy-setup-drift-delay) forwards;
 }
 
 @keyframes happy-setup-drift-in {
     to {
         opacity: 0.9;
     }
-}
-
-@keyframes happy-setup-drift-wander {
-    from {
-        transform: translate3d(0, 0, 0);
-    }
-
-    to {
-        transform: translate3d(var(--happy-setup-drift-dx), var(--happy-setup-drift-dy), 0);
-    }
-}
-
-/*
- * Without a GPU the scenes only fade in and then hold still: the software
- * compositor snaps a moving layer to whole pixels, so the wander climbed a
- * 1px staircase instead of gliding.
- */
-.happy-setup-drift[data-motion="still"] .happy-setup-drift__item {
-    will-change: opacity;
-    animation: happy-setup-drift-in 1.6s ease-out var(--happy-setup-drift-delay) forwards;
 }
 
 /* A narrow window has no sides to spare beside the centred column. */
