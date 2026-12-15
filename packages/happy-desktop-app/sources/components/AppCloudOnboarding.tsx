@@ -22,6 +22,7 @@ import {
     type CloudOnboardingComputerProgress,
     type CloudOnboardingComputerRow,
     CloudOnboardingScreen,
+    HappyAgentPluginProviderDialog,
     type CloudOnboardingScreenProps,
     type CloudOnboardingStep,
     type CloudOnboardingStepGroup,
@@ -33,6 +34,7 @@ import {
     appCloudDiscovered,
     appCloudProviderDialogProps,
     appCloudProviderRows,
+    appPluginProviderDialogProps,
 } from "./appCloudProviderConnect";
 import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
@@ -267,6 +269,10 @@ export function AppCloudOnboarding(props: {
     const gateError = finishing ? undefined : flow.error;
     const providersStore = gate.kind === "inference" ? props.cloudProviders?.() : undefined;
     const providers = useStepStore(providersStore);
+    const pluginDialog =
+        providers && providersStore
+            ? appPluginProviderDialogProps(providers, providersStore)
+            : undefined;
     // The team's own providers, for the Custom tile, where the reader may add one.
     const customStore = providers?.teamAllowed ? props.providers?.() : undefined;
     const custom = useStepStore(customStore);
@@ -703,6 +709,7 @@ export function AppCloudOnboarding(props: {
                       open,
                   })
                 : null}
+            {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
             {customStore && custom ? (
                 <AppCustomProviderDialog snapshot={custom} store={customStore} />
             ) : null}

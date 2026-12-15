@@ -1,3 +1,5 @@
+import { Type, type Static } from "@sinclair/typebox";
+import { Value } from "@sinclair/typebox/value";
 import { UserError } from "../types.js";
 import { happyAgentServiceTierChoices } from "./happyAgentProject.js";
 import type {
@@ -247,8 +249,30 @@ export interface HappyAgentCloudSignIn {
     readonly credentialId: string | null;
 }
 
+/** A team provider whose plugin handles access. Only its model selection is editable. */
+const pluginProviderSchema = Type.Object({
+    id: Type.String(),
+    name: Type.String(),
+    pluginId: Type.String(),
+    pluginName: Type.String(),
+    models: Type.Array(
+        Type.Object({
+            id: Type.String(),
+            name: Type.String(),
+            contextWindow: Type.Integer({ minimum: 1 }),
+        }),
+    ),
+    modelIds: Type.Array(Type.String()),
+    canManage: Type.Boolean(),
+});
+export type HappyAgentCloudPluginProvider = Readonly<Static<typeof pluginProviderSchema>>;
+
 /** Happy Cloud's provider routes, over the connection's own transport. */
 export interface HappyAgentCloudProvidersApi {
+    pluginProviderSave(
+        id: string,
+        modelIds: readonly string[],
+    ): Promise<HappyAgentCloudPluginProvider>;
     connectionsRead(): Promise<readonly HappyAgentCloudConnection[]>;
     /**
      * The connections, and what the server can add to them where it says;
@@ -256,6 +280,7 @@ export interface HappyAgentCloudProvidersApi {
      */
     providersRead(options?: { readonly members?: boolean }): Promise<{
         readonly connections: readonly HappyAgentCloudConnection[];
+        readonly pluginProviders?: readonly HappyAgentCloudPluginProvider[];
         readonly capabilities?: HappyAgentCloudCapabilities;
         /** Present only where `members` was asked for and the server answered it. */
         readonly members?: readonly HappyAgentCloudMember[];
@@ -589,6 +614,16 @@ export function happyAgentCloudProvidersApiCreate(
         `v0/cloud/providers/${encodeURIComponent(connectionId)}/credentials`;
     const cli = (id: HappyAgentCloudSignInCli): string => `v0/provider-clis/${id}`;
     const api: HappyAgentCloudProvidersApi = {
+        pluginProviderSave: async (id, modelIds) => {
+            const provider = recordOf(
+                await request("PUT", `v0/cloud/providers/plugins/${encodeURIComponent(id)}`, {
+                    modelIds,
+                }),
+            )?.provider;
+            if (!Value.Check(pluginProviderSchema, provider) || provider.id !== id)
+                throw new UserError("The server did not confirm the provider’s models.");
+            return provider;
+        },
         connectionsRead: async () => (await api.providersRead()).connections,
         providersRead: async (options) => {
             const answer = recordOf(
@@ -615,6 +650,14 @@ export function happyAgentCloudProvidersApiCreate(
                     : undefined;
             return {
                 connections,
+                ...(Array.isArray(answer?.pluginProviders)
+                    ? {
+                          pluginProviders: answer.pluginProviders.filter(
+                              (entry: unknown): entry is HappyAgentCloudPluginProvider =>
+                                  Value.Check(pluginProviderSchema, entry),
+                          ),
+                      }
+                    : {}),
                 ...(capabilities
                     ? {
                           capabilities: {

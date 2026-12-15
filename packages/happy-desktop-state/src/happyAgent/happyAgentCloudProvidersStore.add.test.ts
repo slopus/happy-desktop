@@ -51,6 +51,7 @@ const SUCCEEDED: HappyAgentCloudSignIn = {
 function apiCreate(overrides: Partial<HappyAgentCloudProvidersApi> = {}) {
     const calls: string[] = [];
     const api: HappyAgentCloudProvidersApi = {
+        pluginProviderSave: vi.fn(),
         connectionsRead: async () => CONNECTIONS,
         providersRead: vi.fn(async () => ({ connections: CONNECTIONS })),
         credentialAdd: vi.fn(async (connectionId: string, input) => {

@@ -22,6 +22,7 @@ import type {
     CloudOnboardingProviderDialogProvider,
     CloudOnboardingProviderRow,
     CloudOnboardingProviderWay,
+    HappyAgentPluginProviderDialogProps,
 } from "happy-desktop-ui";
 
 /*
@@ -435,6 +436,22 @@ export function appCloudProviderRows(
     return [
         row("chatgpt"),
         row("claude"),
+        ...(providers?.teamAllowed && to === "team" && store
+            ? providers.pluginProviders
+                  .filter((provider) => provider.canManage)
+                  .map(
+                      (provider): CloudOnboardingProviderRow => ({
+                          id: "plugin",
+                          providerId: provider.id,
+                          name: provider.name,
+                          offer: provider.modelIds.length
+                              ? "Manage team models · Server credits"
+                              : "Team models · Server credits",
+                          accounts: [],
+                          onOpen: () => store.pluginProviderOpen(provider.id),
+                      }),
+                  )
+            : []),
         row("xai"),
         ...(providers?.teamAllowed || bedrock.accounts.length > 0 ? [bedrock] : []),
         ...(verified
@@ -555,5 +572,26 @@ export function appCloudProviderDialogProps(
             : {}),
         ...(add.error ? { error: add.error.message } : {}),
         ...(onExternalOpen ? { onExternalOpen } : {}),
+    };
+}
+
+export function appPluginProviderDialogProps(
+    snapshot: HappyAgentCloudProvidersSnapshot,
+    store: HappyAgentCloudProvidersStore,
+): HappyAgentPluginProviderDialogProps | undefined {
+    const editor = snapshot.pluginEditor;
+    const provider = snapshot.pluginProviders.find((entry) => entry.id === editor?.providerId);
+    if (!editor || !provider?.canManage || !snapshot.teamAllowed) return undefined;
+    return {
+        name: provider.name,
+        pluginName: provider.pluginName,
+        models: provider.models,
+        modelIds: editor.modelIds,
+        saving: editor.saving,
+        ...(editor.error ? { error: editor.error } : {}),
+        onModelChange: store.pluginModelUpdate,
+        onClose: store.pluginProviderClose,
+        onSave: store.pluginProviderSave,
+        ...(provider.modelIds.length ? { onRemove: store.pluginProviderRemove } : {}),
     };
 }

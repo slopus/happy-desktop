@@ -1,3 +1,6 @@
+import { useState } from "react";
+import { Banner } from "../../Banner";
+import { Checkbox } from "../../Checkbox";
 import { Button } from "../../Button";
 import {
     CloudOnboardingProviderSaveLine,
@@ -105,8 +108,8 @@ export function HappyAgentAccountAddDialog(props: HappyAgentAccountAddDialogProp
                     <CloudOnboardingProviderRows
                         layout="list"
                         rows={props.rows.map((row) =>
-                            // A custom endpoint has a dialog of its own: this card makes way for it.
-                            row.id === "custom" && row.onOpen
+                            // These providers have their own forms.
+                            (row.id === "custom" || row.id === "plugin") && row.onOpen
                                 ? {
                                       ...row,
                                       onOpen: () => {
@@ -125,3 +128,94 @@ export function HappyAgentAccountAddDialog(props: HappyAgentAccountAddDialogProp
 
 /** The tallest step: a provider's key form, as tall as in its own dialog. Every step hangs from the top this centres. */
 const ANCHOR_HEIGHT = 476;
+
+export interface HappyAgentPluginProviderDialogProps {
+    readonly name: string;
+    readonly pluginName: string;
+    readonly models: readonly { readonly id: string; readonly name: string }[];
+    readonly modelIds: readonly string[];
+    readonly saving: boolean;
+    readonly error?: string;
+    onModelChange(id: string, selected: boolean): void;
+    onSave(): void;
+    onRemove?: () => void;
+    onClose(): void;
+    onBack?: () => void;
+}
+
+/** A plugin supplies access for the team. Only model choices are sent to the server. */
+export function HappyAgentPluginProviderDialog(props: HappyAgentPluginProviderDialogProps) {
+    const [removing, setRemoving] = useState(false);
+    const close = () => {
+        if (!props.saving) props.onClose();
+    };
+    const back = removing ? () => setRemoving(false) : props.onBack;
+    const footer = removing ? (
+        <>
+            <Button disabled={props.saving} onClick={() => setRemoving(false)} variant="secondary">
+                Cancel
+            </Button>
+            <Button loading={props.saving} onClick={props.onRemove} variant="danger">
+                Remove provider
+            </Button>
+        </>
+    ) : (
+        <>
+            {props.onRemove ? (
+                <Button
+                    disabled={props.saving}
+                    onClick={() => setRemoving(true)}
+                    variant="secondary"
+                >
+                    Remove provider…
+                </Button>
+            ) : null}
+            <Button disabled={!props.modelIds.length} loading={props.saving} onClick={props.onSave}>
+                {props.onRemove ? "Save" : "Add provider"}
+            </Button>
+        </>
+    );
+    return (
+        <ModalOverlay onDismiss={close}>
+            <Modal
+                anchorHeight={ANCHOR_HEIGHT}
+                busy={props.saving}
+                className="happy-cloud-provider-dialog"
+                footer={footer}
+                frame="anchored"
+                {...(back ? { onBack: back } : { icon: "spark" as const })}
+                onClose={close}
+                size="medium"
+                title={removing ? `Remove ${props.name}?` : props.name}
+            >
+                {removing ? (
+                    <span className="happy-cloud-provider-note">
+                        Everyone on this server will lose access to these models. The plugin will
+                        stay installed.
+                    </span>
+                ) : (
+                    <>
+                        <span className="happy-cloud-provider-note">
+                            Choose models for everyone on this server. The {props.pluginName} plugin
+                            manages access. Usage is billed to the server’s Happy credits.
+                        </span>
+                        {props.models.map((model) => (
+                            <Checkbox
+                                key={model.id}
+                                checked={props.modelIds.includes(model.id)}
+                                disabled={props.saving}
+                                label={model.name}
+                                onChange={(checked) => props.onModelChange(model.id, checked)}
+                            />
+                        ))}
+                    </>
+                )}
+                {props.error ? (
+                    <Banner tone="danger" title="Models not changed">
+                        {props.error}
+                    </Banner>
+                ) : null}
+            </Modal>
+        </ModalOverlay>
+    );
+}

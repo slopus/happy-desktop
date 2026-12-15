@@ -9,6 +9,7 @@ import type {
     HappyAgentCloudHeader,
     HappyAgentCloudKeyVendor,
     HappyAgentCloudMember,
+    HappyAgentCloudPluginProvider,
     HappyAgentCloudProvidersApi,
     HappyAgentCloudScope,
     HappyAgentCloudSignIn,
@@ -137,7 +138,16 @@ export interface HappyAgentCloudProviderDetail {
     readonly error?: { readonly title: string; readonly message: string };
 }
 
+interface PluginProviderEditor {
+    readonly providerId: string;
+    readonly modelIds: readonly string[];
+    readonly saving: boolean;
+    readonly error?: string;
+}
+
 export interface HappyAgentCloudProvidersSnapshot {
+    readonly pluginProviders: readonly HappyAgentCloudPluginProvider[];
+    readonly pluginEditor: PluginProviderEditor | undefined;
     /** True until the first answer, so "nothing added" is never claimed early. */
     readonly loading: boolean;
     readonly connections: readonly HappyAgentCloudConnection[];
@@ -189,6 +199,11 @@ export interface HappyAgentCloudProvidersSnapshot {
  * Follows `config.updated` while watched.
  */
 export interface HappyAgentCloudProvidersStore {
+    pluginProviderOpen(providerId: string): void;
+    pluginProviderClose(): void;
+    pluginModelUpdate(modelId: string, selected: boolean): void;
+    pluginProviderSave(): void;
+    pluginProviderRemove(): void;
     get(): HappyAgentCloudProvidersSnapshot;
     subscribe(listener: () => void): () => void;
     /**
@@ -478,6 +493,8 @@ export function happyAgentCloudProvidersStoreCreate(
 ): HappyAgentCloudProvidersStore {
     const store = createStore<HappyAgentCloudProvidersSnapshot>()(() => ({
         loading: true,
+        pluginProviders: [],
+        pluginEditor: undefined,
         connections: [],
         privateAllowed: true,
         teamAllowed: false,
@@ -565,7 +582,7 @@ export function happyAgentCloudProvidersStoreCreate(
         const members = membersWanted();
         membersAsked = members;
         void deps.api.providersRead(members ? { members: true } : undefined).then(
-            ({ connections, capabilities: said, members: read }) => {
+            ({ connections, pluginProviders = [], capabilities: said, members: read }) => {
                 if (disposed || ticket !== generation) return;
                 capabilities = said;
                 offersPublish();
@@ -575,6 +592,14 @@ export function happyAgentCloudProvidersStoreCreate(
                     {
                         ...rest,
                         loading: false,
+                        pluginProviders,
+                        pluginEditor: pluginProviders.some(
+                            (provider) =>
+                                provider.id === current.pluginEditor?.providerId &&
+                                provider.canManage,
+                        )
+                            ? current.pluginEditor
+                            : undefined,
                         connections: connectionsPreserve(current.connections, connections),
                         members: read
                             ? referencesPreserve(
@@ -615,6 +640,7 @@ export function happyAgentCloudProvidersStoreCreate(
                     {
                         privateAllowed: granted.has("providers.own"),
                         teamAllowed: granted.has("providers.manage"),
+                        ...(!granted.has("providers.manage") ? { pluginEditor: undefined } : {}),
                     },
                     false,
                 );
@@ -765,7 +791,7 @@ export function happyAgentCloudProvidersStoreCreate(
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["config.updated", "member.updated", "member.removed"],
+                events: ["config.updated", "plugins.changed", "member.updated", "member.removed"],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -1216,7 +1242,69 @@ export function happyAgentCloudProvidersStoreCreate(
         return detailConnection()?.credentials?.find((entry) => entry.id === action.credentialId);
     };
 
+    const pluginProviderWrite = (remove: boolean): void => {
+        const { pluginEditor: editor, pluginProviders, teamAllowed } = store.getState();
+        if (disposed || !teamAllowed || !editor || editor.saving) return;
+        const provider = pluginProviders.find((entry) => entry.id === editor.providerId);
+        if (!provider?.canManage) return;
+        const modelIds = remove ? [] : editor.modelIds;
+        if (
+            remove
+                ? !provider.modelIds.length
+                : !modelIds.length ||
+                  modelIds.some((id) => !provider.models.some((model) => model.id === id))
+        )
+            return;
+        const pending = { providerId: provider.id, modelIds: editor.modelIds, saving: true };
+        store.setState({ pluginEditor: pending });
+        void deps.api.pluginProviderSave(provider.id, modelIds).then(
+            (saved) => {
+                const current = store.getState();
+                if (disposed || current.pluginEditor !== pending) return;
+                store.setState({
+                    pluginEditor: undefined,
+                    pluginProviders: current.pluginProviders.map((entry) =>
+                        entry.id === saved.id ? saved : entry,
+                    ),
+                });
+                // Supersede any read that started before the change was confirmed.
+                listRead();
+            },
+            (error: unknown) => {
+                if (disposed || store.getState().pluginEditor !== pending) return;
+                store.setState({
+                    pluginEditor: { ...editor, error: happyAgentUserError(error).message },
+                });
+            },
+        );
+    };
+
     const actions: HappyAgentCloudProvidersStore = {
+        pluginProviderOpen(providerId) {
+            const { pluginProviders, teamAllowed, pluginEditor } = store.getState();
+            const provider = pluginProviders.find((entry) => entry.id === providerId);
+            if (disposed || !teamAllowed || !provider?.canManage || pluginEditor?.saving) return;
+            store.setState({
+                pluginEditor: { providerId, modelIds: provider.modelIds, saving: false },
+            });
+        },
+        pluginProviderClose() {
+            if (!store.getState().pluginEditor?.saving) store.setState({ pluginEditor: undefined });
+        },
+        pluginModelUpdate(modelId, selected) {
+            const { pluginEditor: editor, pluginProviders } = store.getState();
+            if (!editor || editor.saving) return;
+            const provider = pluginProviders.find((entry) => entry.id === editor.providerId);
+            if (!provider?.models.some((model) => model.id === modelId)) return;
+            const modelIds = provider.models
+                .map((model) => model.id)
+                .filter((id) => (id === modelId ? selected : editor.modelIds.includes(id)));
+            store.setState({
+                pluginEditor: { providerId: editor.providerId, modelIds, saving: false },
+            });
+        },
+        pluginProviderSave: () => pluginProviderWrite(false),
+        pluginProviderRemove: () => pluginProviderWrite(true),
         get: () => store.getState(),
         subscribe(listener) {
             if (disposed) return () => undefined;
@@ -1814,6 +1902,8 @@ export function happyAgentCloudProvidersStoreCreate(
 
 const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
     loading: false,
+    pluginProviders: [],
+    pluginEditor: undefined,
     connections: [],
     privateAllowed: false,
     teamAllowed: false,
@@ -1829,6 +1919,11 @@ const INERT_SNAPSHOT: HappyAgentCloudProvidersSnapshot = {
 
 /** Where there is no Happy Cloud: it lists nothing and never changes. */
 export const happyAgentCloudProvidersStoreNoop: HappyAgentCloudProvidersStore = {
+    pluginProviderOpen: () => undefined,
+    pluginProviderClose: () => undefined,
+    pluginModelUpdate: () => undefined,
+    pluginProviderSave: () => undefined,
+    pluginProviderRemove: () => undefined,
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
     addOpen: () => undefined,
