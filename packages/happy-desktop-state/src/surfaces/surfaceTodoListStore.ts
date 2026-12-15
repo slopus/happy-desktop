@@ -4,6 +4,7 @@ import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.j
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import { generateKeyBetween } from "../utils/fractionalIndexing.js";
 import { orderKeyDecimalBetween, stringCompare } from "../utils/orderKeyDecimal.js";
 import {
     HAPPY_AGENT_TODO_EVENT_TYPES,
@@ -203,13 +204,24 @@ function opApply(
     }
 }
 
-/** The key between two neighbours, or the lower one when they share a key and nothing fits. */
+/**
+ * The key between two neighbours, or the lower one when they share a key and nothing fits.
+ *
+ * A Happy Agent mints decimal keys, which the decimal port matches exactly; a
+ * Happy Cloud server mints base-62 keys (`a0`), where the decimal port returns
+ * `"undefined…"` keys that sort every moved row last.
+ */
 function keyBetween(before: string | null, after: string | null): string {
     try {
+        if (!keyDecimal(before) || !keyDecimal(after)) return generateKeyBetween(before, after);
         return orderKeyDecimalBetween(before, after);
     } catch {
         return before ?? after ?? orderKeyDecimalBetween(null, null);
     }
+}
+
+function keyDecimal(key: string | null): boolean {
+    return key === null || /^[0-9]+$/u.test(key);
 }
 
 function conflictTodo(error: HappyAgentApiError): Todo | undefined {
