@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 import { cdp, server, userEvent } from "vitest/browser";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     agentAuthor as agent,
     happyAgentOwnerAuthor as reader,
@@ -593,6 +594,7 @@ function workspaceCreate(chats: readonly Chat[], cached: boolean) {
     const loading = { type: "loading" } as const;
     const client = new Proxy(
         {
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             models: {
                 get: () => loading,
                 load: () => new Promise(() => undefined),

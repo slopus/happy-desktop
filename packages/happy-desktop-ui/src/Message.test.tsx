@@ -1844,13 +1844,9 @@ it("renders string bodies as safe streaming Markdown", async () => {
     expect(
         (table as HTMLElement).clientWidth - (table as HTMLElement).scrollWidth,
     ).toBeLessThanOrEqual(1);
-    /* ---- Multi-block stacking: 8px, or 12px around fenced code ----------- */
-    /* The Markdown renderer emits every block as a direct body child, so the
-       body's `> * + *` 8px rule is truthful, apart from the intentionally
-       roomier fenced-code wrapper. The wrapper owns 12px block margins while
-       its nested `pre` remains a full-bleed scrollport with no spacing. Adjacent
-       sibling margins collapse to their max, so any gap that touches the wrapper
-       renders as 12px, not 8+12=20. */
+    /* A fenced block or table has a 12px margin against its neighbours.
+       Adjacent block margins collapse to their maximum, not their sum. */
+    const framedBlock = ".happy-message__code-block, .happy-message__table-scroll";
     const mdBlocks = [...mdBody.element.children].filter(
         (node): node is HTMLElement =>
             node instanceof HTMLElement &&
@@ -1861,8 +1857,7 @@ it("renders string bodies as safe streaming Markdown", async () => {
         const previous = mdBlocks[index - 1]!.getBoundingClientRect();
         const current = mdBlocks[index]!.getBoundingClientRect();
         const expectedGap =
-            mdBlocks[index - 1]!.classList.contains("happy-message__code-block") ||
-            mdBlocks[index]!.classList.contains("happy-message__code-block")
+            mdBlocks[index - 1]!.matches(framedBlock) || mdBlocks[index]!.matches(framedBlock)
                 ? 12
                 : 8;
         expect(

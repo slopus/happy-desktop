@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 import {
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ConversationEntry,
     type HappyAgentChatSnapshot,
@@ -135,6 +136,7 @@ function workspaceCreate(cached: boolean) {
     );
     const client = new Proxy(
         {
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             models: {
                 get: () => loading,
                 load: () => new Promise(() => undefined),

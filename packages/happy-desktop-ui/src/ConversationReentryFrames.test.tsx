@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { expect, it, vi } from "vitest";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ChatElement,
     type ConversationAuthor,
@@ -247,6 +248,7 @@ it.each([
     let acquisitions = 0;
     const client = new Proxy(
         {
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             models: {
                 get: () => ({ type: "loading" }),
                 load: () => new Promise(() => undefined),

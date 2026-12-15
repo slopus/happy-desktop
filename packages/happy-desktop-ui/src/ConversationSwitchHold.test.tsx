@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { expect, it } from "vitest";
 import {
     happyAgentChatStoreCreate,
+    happyAgentWorkspaceMemoryStoreCreate,
     happyAgentWorkspaceStoreCreate,
     type ChatElement,
     type HappyAgentChatStore,
@@ -133,6 +134,7 @@ it("holds the conversation left while the next is read, though the workspace kee
     } as unknown as HappyAgentSessionListSnapshot;
     const client = new Proxy(
         {
+            memory: happyAgentWorkspaceMemoryStoreCreate(),
             models: {
                 get: () => ({ type: "loading" }),
                 load: () => new Promise(() => undefined),
