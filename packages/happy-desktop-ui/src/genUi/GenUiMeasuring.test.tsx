@@ -71,8 +71,8 @@ const hosts = {
     cluster: genUiActionsServed({ backend: "cluster", origin: true, ...REPORTED }),
 } as const;
 
-/* An address that is never answered, so a picture stays loading while it is measured. */
-const NEVER = "http://10.255.255.1/pending.jpg";
+/* The browser test server holds this response open until the page disconnects. */
+const NEVER = "/__tests__/pending.jpg";
 
 function documentRaw(document: Measure["document"]): { name: string; raw: unknown } {
     if (typeof document !== "string") return { name: "inline", raw: document };
