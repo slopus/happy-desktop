@@ -101,12 +101,12 @@ export function happyAgentOnboardingGateRetired(id: string): id is HappyAgentOnb
 }
 
 /**
- * Payment steps a server may still name. Onboarding collects no payment, so
- * they are no step and no setting here; their screens stay in the code for
- * when it does.
+ * The top-up step a server may still name. Onboarding asks for no credit, so
+ * it is no step and no setting here; its screen stays in the code for when it
+ * does.
  */
-export function happyAgentOnboardingGatePayment(id: string): boolean {
-    return id === "paymentMethod" || id === "payment";
+export function happyAgentOnboardingGateTopUp(id: string): boolean {
+    return id === "payment";
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -151,7 +151,7 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     const gate = recordOf(value);
     const id = textOf(gate?.id);
     if (!gate || id === "" || happyAgentOnboardingGateRetired(id)) return undefined;
-    if (happyAgentOnboardingGatePayment(id)) return undefined;
+    if (happyAgentOnboardingGateTopUp(id)) return undefined;
     // `off` gates are omitted by the server; anything else unrecognised is the stricter reading.
     const requirement = gate.requirement === "optional" ? "optional" : "required";
     const status = STATUSES.find((status) => status === gate.status) ?? "open";

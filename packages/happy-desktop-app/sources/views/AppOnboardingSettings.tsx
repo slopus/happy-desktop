@@ -15,6 +15,7 @@ const STEPS: Readonly<Record<string, { readonly label: string; readonly descript
     },
     teammates: { label: "Team", description: "Someone invites a teammate." },
     mobileApp: { label: "Phone", description: "Each person signs in to the mobile app." },
+    paymentMethod: { label: "Payment", description: "An owner adds a card for the server." },
 };
 
 /** Settings › Administration on Happy Cloud, composed from its store. */

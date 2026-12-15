@@ -36,6 +36,10 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "./happyAgentProviderCredentials.js";
+import {
+    happyAgentPromotionStoreCreate,
+    type HappyAgentPromotionStore,
+} from "./happyAgentPromotionStore.js";
 import { HAPPY_AGENT_PROVIDER_SIGN_IN_EVENT } from "./happyAgentProviderSignIn.js";
 import { HAPPY_AGENT_PLUGIN_GITHUB, type HappyAgentPluginJob } from "./happyAgentPluginJobs.js";
 import {
@@ -208,6 +212,11 @@ export interface HappyAgentOnboardingStore {
      * the desktop shell can. Absent elsewhere: the step offers the stores.
      */
     readonly phonePairing?: HappyAgentPhonePairingStore;
+    /**
+     * The card bonus the payment method step offers, read each time the step
+     * comes on screen. Absent off Happy Cloud.
+     */
+    readonly cardBonus?: HappyAgentPromotionStore;
     get(): HappyAgentOnboardingSnapshot;
     subscribe(listener: () => void): () => void;
     onboardingBegin(): void;
@@ -406,6 +415,11 @@ export function happyAgentOnboardingStoreCreate(
     const phonePairing = options.phonePairing
         ? happyAgentPhonePairingStoreCreate(options.phonePairing, () => refresh())
         : undefined;
+    const cardBonus = options.cloudRequest
+        ? happyAgentPromotionStoreCreate({ request: options.cloudRequest, id: "card-bonus" })
+        : undefined;
+    /** The payment method step's status while on screen, which the card bonus was read for. */
+    let cardBonusRead: string | undefined;
     let walk = initialFlow;
     let gatePending: string | undefined;
     let discoveryUnsubscribe: (() => void) | undefined;
@@ -563,6 +577,18 @@ export function happyAgentOnboardingStoreCreate(
             if (wanted) phonePairing.pairingEnsure();
             else if (phonePairing.get().kind !== "idle") phonePairing.pairingStop();
         }
+        // Whether a card still earns credit is read as its step comes on screen,
+        // and again once a card is on file and the bonus claimed.
+        const cardStep =
+            gate?.kind === "paymentMethod" &&
+            !walk.answer?.cached &&
+            walk.top !== "other" &&
+            flow?.screen === "walking" &&
+            (!flow.stance || flow.stance === "act")
+                ? gate.status
+                : undefined;
+        if (cardStep !== undefined && cardStep !== cardBonusRead) cardBonus?.promotionRead();
+        cardBonusRead = cardStep;
         // The AI step looks at this computer only when the reader asks it to.
         if (
             gate?.kind === "inference" &&
@@ -1224,6 +1250,7 @@ export function happyAgentOnboardingStoreCreate(
         mobile,
         computer,
         ...(phonePairing ? { phonePairing } : {}),
+        ...(cardBonus ? { cardBonus } : {}),
         get: () => snapshot,
         onboardingBegin() {
             setupActive = true;
@@ -1406,6 +1433,7 @@ export function happyAgentOnboardingStoreCreate(
             mobile[Symbol.dispose]();
             computer[Symbol.dispose]();
             phonePairing?.[Symbol.dispose]();
+            cardBonus?.[Symbol.dispose]();
             listeners.clear();
         },
     };

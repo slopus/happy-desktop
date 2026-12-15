@@ -281,6 +281,9 @@ export function AppCloudOnboarding(props: {
     const paymentsStore =
         gate.kind === "paymentMethod" || gate.kind === "payment" ? props.payments?.() : undefined;
     const payments = useStepStore(paymentsStore);
+    const cardBonus = useStepStore(
+        gate.kind === "paymentMethod" ? props.store.cardBonus : undefined,
+    )?.promotion;
     // The AI step imports from this computer, as the computer step left it.
     const computerStore =
         gate.kind === "computer" || gate.kind === "inference" ? props.store.computer : undefined;
@@ -598,6 +601,14 @@ export function AppCloudOnboarding(props: {
                             gate.kind === "paymentMethod"
                                 ? "With it on file, adding credit later takes one step."
                                 : "Owners can cap what agents spend each month in Settings.",
+                        ...(gate.kind === "paymentMethod" && cardBonus?.status === "available"
+                            ? {
+                                  promotion: {
+                                      credit: moneyText(cardBonus.reward.credit, true),
+                                      expiresInDays: cardBonus.reward.expiresInDays,
+                                  },
+                              }
+                            : {}),
                         testMode: account?.mode === "test",
                         ...(gate.kind === "payment"
                             ? {

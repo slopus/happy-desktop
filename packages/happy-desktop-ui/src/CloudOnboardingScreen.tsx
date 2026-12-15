@@ -84,6 +84,13 @@ export interface CloudOnboardingInvite {
     readonly delivery: "sending" | "sent" | "failed";
 }
 
+/** Credit offered for putting a card on file. */
+export interface CloudOnboardingPromotion {
+    /** The amount, formatted, such as "$10". */
+    readonly credit: string;
+    readonly expiresInDays: number;
+}
+
 /** A top-up amount offered on the payment gate. */
 export interface CloudOnboardingAmount {
     readonly id: string;
@@ -152,6 +159,11 @@ export type CloudOnboardingView =
           readonly balance: string | null;
           /** What having it on file does for the team, one short line. */
           readonly detail: string;
+          /**
+           * Credit the server grants for adding a card: the amount, formatted,
+           * and the days it lasts. It replaces `detail` when present.
+           */
+          readonly promotion?: CloudOnboardingPromotion;
           readonly testMode: boolean;
           readonly amounts?: readonly CloudOnboardingAmount[];
           readonly amount?: string;
@@ -734,7 +746,12 @@ function page(
         }
         case "payment":
             return {
-                title: view.ask === "method" ? "Add a payment method" : "Add credit",
+                title:
+                    view.ask === "credit"
+                        ? "Add credit"
+                        : view.promotion
+                          ? "Add a card"
+                          : "Add a payment method",
                 copy:
                     view.ask === "method"
                         ? "Optional: with a card or Link on file, adding credit takes one step. Stripe keeps the details."
@@ -755,7 +772,11 @@ function page(
                                     ? (view.method ?? "Nothing on file yet")
                                     : (view.balance ?? "…")}
                             </span>
-                            <p className="happy-cloud-onboarding__note-text">{view.detail}</p>
+                            <p className="happy-cloud-onboarding__note-text">
+                                {view.promotion
+                                    ? `Get ${view.promotion.credit} of credit, valid for ${view.promotion.expiresInDays} days. You won’t be charged now.`
+                                    : view.detail}
+                            </p>
                         </div>
                         {view.ask === "credit" && view.amounts && view.onAmountSelect ? (
                             <div

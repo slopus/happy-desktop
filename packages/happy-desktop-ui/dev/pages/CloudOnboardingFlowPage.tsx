@@ -488,6 +488,26 @@ const screens: readonly Screen[] = [
         },
     },
     {
+        id: "payment-method-promotion",
+        label: "Payment method with credit",
+        props: {
+            currentStep: "paymentMethod",
+            serverLabel: "Acme",
+            action: { label: "Add card", onSelect: noop },
+            skip: { onSelect: noop },
+            view: {
+                kind: "payment",
+                ask: "method",
+                method: null,
+                balance: null,
+                detail: "With it on file, adding credit later takes one step.",
+                promotion: { credit: "$10", expiresInDays: 30 },
+                testMode: false,
+                waiting: false,
+            },
+        },
+    },
+    {
         id: "payment-credit",
         label: "Credit",
         props: {

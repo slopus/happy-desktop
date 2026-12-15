@@ -3,7 +3,7 @@ import type { UserError } from "../types.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import {
-    happyAgentOnboardingGatePayment,
+    happyAgentOnboardingGateTopUp,
     happyAgentOnboardingGateRetired,
 } from "./happyAgentOnboardingGates.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";
@@ -143,8 +143,7 @@ export function happyAgentOnboardingSettingsStoreCreate(deps: {
             if (!key.startsWith(GATE_PREFIX) || recordOf(layer)?.scope !== "tenant-editable")
                 continue;
             const id = key.slice(GATE_PREFIX.length);
-            if (happyAgentOnboardingGateRetired(id) || happyAgentOnboardingGatePayment(id))
-                continue;
+            if (happyAgentOnboardingGateRetired(id) || happyAgentOnboardingGateTopUp(id)) continue;
             const requirement = requirementOf(valueOf(key));
             if (!requirement) continue;
             gates.push({
