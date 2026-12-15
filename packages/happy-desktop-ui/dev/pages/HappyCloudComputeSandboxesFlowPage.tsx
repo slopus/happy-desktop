@@ -18,16 +18,17 @@ const noop = () => undefined;
 
 /**
  * A build box running for a release, an ephemeral scratch machine starting,
- * a macOS machine suspended overnight, and one stopped after it was idle.
+ * a machine suspended at its maximum run, and one stopped after it was idle.
  */
 const sandboxes: readonly HappyAgentComputeSandboxRow[] = [
     {
         id: "s1",
         name: "release-builder",
         tier: "Linux M",
-        detail: "Namespace · Running for 12 min · 34 min used, $0.41",
+        detail: "Running for 12 min · 34 min running, 2 h suspended · $0.41",
         state: "running",
         idle: "Suspends in 48 min if idle",
+        runEnds: "Run ends in 23 h 48 min",
         agent: { id: "a1", title: "Release Desktop 2026.12.4", openable: true },
         suspend: true,
         resume: false,
@@ -37,8 +38,9 @@ const sandboxes: readonly HappyAgentComputeSandboxRow[] = [
         id: "s2",
         name: "flaky-test-bisect",
         tier: "Linux S ephemeral",
-        detail: "Namespace · Starting for less than a minute · 1 min used, $0.005",
+        detail: "Starting for less than a minute · 1 min running · $0.005",
         state: "provisioning",
+        runEnds: "Run ends in 59 min",
         agent: { id: "a2", title: "an agent you can't open", openable: false },
 
         suspend: false,
@@ -48,8 +50,8 @@ const sandboxes: readonly HappyAgentComputeSandboxRow[] = [
     {
         id: "s3",
         name: "ios-simulator",
-        tier: "macOS M",
-        detail: "Namespace · Suspended for 9 h 20 min · 2 h 5 min used, $3.75",
+        tier: "Linux L",
+        detail: "Suspended for 9 h 20 min when it reached its maximum run time · 1 day running, 9 h 20 min suspended · $3.75",
         state: "suspended",
         agent: { id: "a3", title: "Fix the share sheet on iOS", openable: true },
         suspend: false,
@@ -60,7 +62,7 @@ const sandboxes: readonly HappyAgentComputeSandboxRow[] = [
         id: "s4",
         name: "docs-preview",
         tier: "Linux S",
-        detail: "Namespace · Stopped 2 days ago after it was idle · 1 h 10 min used, $0.34",
+        detail: "Stopped 2 days ago after it was idle · 1 h 10 min running · $0.34",
         state: "stopped",
         agent: { id: "a4", title: "Preview the new handbook pages", openable: true },
         suspend: false,
@@ -105,40 +107,46 @@ const watched: readonly HappyAgentComputeSandboxRow[] = sandboxes.map((sandbox) 
 
 const tiers: readonly HappyAgentComputeSandboxTierRow[] = [
     {
-        id: "namespace/linux-s",
+        id: "linux-s",
         name: "Linux S",
-        machine: "Namespace · Linux x86_64 · 4 vCPU · 8 GB memory · 64 GB disk",
-        idle: "Suspends when idle and keeps its disk. Runs at most 1 day at a time",
+        machine: "Linux x86_64 · 4 vCPU · 8 GB memory · 64 GB disk",
+        idle: "Suspends when idle, disk only",
+        maxRun: "Maximum run 1 day",
         perMinute: "$0.0048 a minute",
         perHour: "$0.288 an hour",
         os: "linux",
     },
     {
-        id: "namespace/linux-m",
+        id: "linux-m",
         name: "Linux M",
-        machine: "Namespace · Linux x86_64 · 8 vCPU · 16 GB memory · 64 GB disk",
-        idle: "Suspends when idle and keeps its disk. Runs at most 1 day at a time",
+        machine: "Linux x86_64 · 8 vCPU · 16 GB memory · 64 GB disk",
+        idle: "Suspends when idle, disk only",
+        maxRun: "Maximum run 1 day",
         perMinute: "$0.0096 a minute",
         perHour: "$0.576 an hour",
+        suspended: "$0.0001 a minute while suspended",
         os: "linux",
     },
     {
-        id: "namespace/linux-s-ephemeral",
+        id: "linux-s-ephemeral",
         name: "Linux S ephemeral",
-        machine: "Namespace · Linux x86_64 · 4 vCPU · 8 GB memory · 64 GB disk",
-        idle: "Shuts down when idle and deletes its disk. Runs at most 1 day at a time",
+        machine: "Linux x86_64 · 4 vCPU · 8 GB memory · 64 GB disk",
+        idle: "Shuts down when idle and deletes its disk",
+        maxRun: "Maximum run 1 h",
         perMinute: "$0.0048 a minute",
         perHour: "$0.288 an hour",
         os: "linux",
     },
     {
-        id: "namespace/macos-m",
-        name: "macOS M",
-        machine: "Namespace · macOS aarch64 · 6 vCPU · 14 GB memory · 128 GB disk",
-        idle: "Suspends when idle and keeps its disk. Runs at most 1 day at a time",
-        perMinute: "$0.03 a minute",
-        perHour: "$1.80 an hour",
-        os: "macos",
+        id: "linux-l-paused",
+        name: "Linux L",
+        machine: "Linux x86_64 · 16 vCPU · 32 GB memory · 128 GB disk",
+        idle: "Suspends when idle; processes keep running after resume",
+        maxRun: "Maximum run 1 day",
+        perMinute: "$0.0192 a minute",
+        perHour: "$1.152 an hour",
+        suspended: "$0.0004 a minute while suspended",
+        os: "linux",
     },
 ];
 
@@ -257,7 +265,7 @@ export function HappyCloudComputeSandboxesFlowPage() {
             <Screen detail="a stop that failed" number="07" screen="07-stop-failed">
                 <List />
                 <HappyAgentComputeSandboxStopDialog
-                    error="Happy couldn't reach Namespace. Try again."
+                    error="Happy couldn't reach the sandbox. Try again."
                     name="release-builder"
                     onClose={noop}
                     onConfirm={noop}

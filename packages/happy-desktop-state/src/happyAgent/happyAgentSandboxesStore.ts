@@ -38,27 +38,33 @@ export const HAPPY_AGENT_SANDBOX_IDLE_MINUTES_MIN = 5;
 export const HAPPY_AGENT_SANDBOX_IDLE_MINUTES_MAX = 1_440;
 export const HAPPY_AGENT_SANDBOX_IDLE_MINUTES_DEFAULT = 60;
 
-/** One kind of machine a sandbox source plugin makes, priced for this server. */
+/**
+ * One kind of machine Happy Sandboxes sells, priced for this server. Which
+ * provider runs it is never shown.
+ */
 export interface HappyAgentSandboxTier {
-    /** The plugin that makes it, such as `namespace`. */
-    readonly plugin: string;
-    /** Unique within its plugin, such as `linux-m`. */
+    /** Such as `linux-m`. */
     readonly id: string;
     readonly name: string;
     /** When to pick it; may be empty. */
     readonly description: string;
-    /** `linux` or `macos`, as the plugin names it. */
+    /** `linux` or `macos`. */
     readonly os: string;
-    /** `x86_64` or `aarch64`, as the plugin names it. */
+    /** `x86_64` or `aarch64`. */
     readonly arch: string;
     readonly vcpus: number;
     readonly memoryMb: number;
     readonly diskGb: number;
+    /** What idleness and the run's maximum do. */
     readonly idle: HappyAgentSandboxIdleAction;
-    /** The longest one run lasts before the plugin stops it; null without such a limit. */
+    /** Whether a suspend keeps memory and processes, not only the disk; false for `shutdown`. */
+    readonly suspendKeepsMemory: boolean;
+    /** The longest one run lasts before it is suspended or shut down; null without a limit. */
     readonly maxRunMinutes: number | null;
     /** The team's credits one running minute costs, in minor units; may be a fraction of one. */
     readonly pricePerMinuteMinor: number;
+    /** What one suspended minute costs, in minor units; null when suspended time is free. */
+    readonly suspendedPricePerMinuteMinor: number | null;
     /** ISO 4217, lower case, for example `usd`. */
     readonly currency: string;
 }
@@ -67,10 +73,7 @@ export interface HappyAgentSandboxTier {
 export interface HappyAgentSandbox {
     readonly id: string;
     readonly name: string;
-    /** The plugin that made it, which with `tier` names its tier. */
-    readonly plugin: string;
-    /** The plugin's name as people read it, such as "Namespace". */
-    readonly pluginName: string;
+    /** Its tier's ID. */
     readonly tier: string;
     readonly state: HappyAgentSandboxState;
     /** When it entered `state`, in milliseconds. */
@@ -81,10 +84,15 @@ export interface HappyAgentSandbox {
     readonly agentTitle: string | null;
     /** The member that agent acted for; null when the server names none. */
     readonly createdBy: string | null;
-    /** Why it stopped or failed, such as `idle`; null while it has not. */
+    /**
+     * Why it was suspended, stopped or failed, such as `idle` or `max_duration`;
+     * null while it is starting or running.
+     */
     readonly stoppedReason: string | null;
-    /** The minutes billed so far, across every run. */
+    /** The running minutes billed so far, across every run. */
     readonly billedMinutes: number;
+    /** The suspended minutes billed so far, across every suspension. */
+    readonly suspendedMinutes: number;
     /** What those minutes cost the team's credits so far, in minor units. */
     readonly chargedMinor: number;
     /** Its own idle limit, in minutes. */
@@ -96,6 +104,13 @@ export interface HappyAgentSandbox {
      * in milliseconds; null unless it is running.
      */
     readonly idleAt: number | null;
+    /** Its tier's maximum run when it was made; null without a limit. */
+    readonly maxRunMinutes: number | null;
+    /**
+     * When the open run reaches that maximum, in milliseconds; null unless it is
+     * starting or running with a maximum.
+     */
+    readonly runEndsAt: number | null;
     /** Whether its tier keeps its disk when suspended, so Suspend applies. */
     readonly canSuspend: boolean;
     readonly createdAt: number;
@@ -150,7 +165,7 @@ export interface HappyAgentSandboxesSnapshot {
     readonly now: number;
     /** Live ones first, newest first; then ended ones, most recently ended first. */
     readonly sandboxes: readonly HappyAgentSandbox[];
-    /** The tiers agents may make, by source and then as the source lists them. */
+    /** The tiers agents may make, as the server lists them. */
     readonly tiers: readonly HappyAgentSandboxTier[];
     readonly access: HappyAgentSandboxesAccess;
     /** The team's idle limit in minutes, showing a change still being saved. */
@@ -242,18 +257,17 @@ function idleOf(value: unknown): HappyAgentSandboxIdleAction | undefined {
 /** A tier from `GET /v0/sandboxes/tiers`; one without a machine or a price is left out. */
 export function happyAgentSandboxTierRead(value: unknown): HappyAgentSandboxTier | undefined {
     const tier = recordOf(value);
-    const plugin = textOf(tier?.plugin);
     const id = textOf(tier?.id);
     const idle = idleOf(tier?.idle);
     const vcpus = countOf(tier?.vcpus, 1);
     const memoryMb = countOf(tier?.memoryMb, 1);
     const diskGb = countOf(tier?.diskGb, 1);
     const price = numberOrNull(tier?.pricePerMinuteMinor);
+    const suspendedPrice = numberOrNull(tier?.suspendedPricePerMinuteMinor);
     const currency = textOf(tier?.currency);
-    if (!tier || !plugin || !id || !idle || !vcpus || !memoryMb || !diskGb) return undefined;
+    if (!tier || !id || !idle || !vcpus || !memoryMb || !diskGb) return undefined;
     if (price === null || price < 0 || !currency) return undefined;
     return {
-        plugin,
         id,
         name: textOf(tier.name) ?? id,
         description: textOf(tier.description) ?? "",
@@ -263,8 +277,11 @@ export function happyAgentSandboxTierRead(value: unknown): HappyAgentSandboxTier
         memoryMb,
         diskGb,
         idle,
+        suspendKeepsMemory: idle === "suspend" && tier.suspendKeepsMemory === true,
         maxRunMinutes: countOf(tier.maxRunMinutes, 1) ?? null,
         pricePerMinuteMinor: price,
+        suspendedPricePerMinuteMinor:
+            suspendedPrice !== null && suspendedPrice >= 0 ? suspendedPrice : null,
         currency: currency.toLowerCase(),
     };
 }
@@ -273,30 +290,30 @@ export function happyAgentSandboxTierRead(value: unknown): HappyAgentSandboxTier
 export function happyAgentSandboxRead(value: unknown): HappyAgentSandbox | undefined {
     const sandbox = recordOf(value);
     const id = textOf(sandbox?.id);
-    const plugin = textOf(sandbox?.plugin);
     const tier = textOf(sandbox?.tier);
     const state = stateOf(sandbox?.state);
-    if (!sandbox || !id || !plugin || !tier || !state) return undefined;
+    if (!sandbox || !id || !tier || !state) return undefined;
     const createdAt = numberOrNull(sandbox.createdAt) ?? 0;
+    const maxRunMinutes = countOf(sandbox.maxRunMinutes, 1) ?? null;
+    const runOpen = state === "provisioning" || state === "running";
     return {
         id,
         name: textOf(sandbox.name) ?? id.slice(0, 8),
-        plugin,
-        pluginName: textOf(sandbox.pluginName) ?? plugin,
         tier,
         state,
         stateAt: numberOrNull(sandbox.stateAt) ?? createdAt,
         agentId: textOf(sandbox.agentId) ?? null,
         agentTitle: textOf(sandbox.agentTitle) ?? null,
         createdBy: textOf(sandbox.createdBy) ?? null,
-        stoppedReason: happyAgentSandboxEnded({ state })
-            ? (textOf(sandbox.stoppedReason) ?? null)
-            : null,
+        stoppedReason: runOpen ? null : (textOf(sandbox.stoppedReason) ?? null),
         billedMinutes: countOf(sandbox.billedMinutes) ?? 0,
+        suspendedMinutes: countOf(sandbox.suspendedMinutes) ?? 0,
         chargedMinor: countOf(sandbox.chargedMinor) ?? 0,
         idleMinutes: countOf(sandbox.idleMinutes, 1) ?? HAPPY_AGENT_SANDBOX_IDLE_MINUTES_DEFAULT,
         lastUsedAt: numberOrNull(sandbox.lastUsedAt),
         idleAt: state === "running" ? numberOrNull(sandbox.idleAt) : null,
+        maxRunMinutes,
+        runEndsAt: runOpen && maxRunMinutes !== null ? numberOrNull(sandbox.runEndsAt) : null,
         canSuspend: sandbox.canSuspend === true,
         createdAt,
     };
@@ -307,7 +324,7 @@ export function happyAgentSandboxTierOf(
     sandbox: HappyAgentSandbox,
     tiers: readonly HappyAgentSandboxTier[],
 ): HappyAgentSandboxTier | undefined {
-    return tiers.find((tier) => tier.plugin === sandbox.plugin && tier.id === sandbox.tier);
+    return tiers.find((tier) => tier.id === sandbox.tier);
 }
 
 /** Whether a sandbox has ended for good, so no action applies to it. */

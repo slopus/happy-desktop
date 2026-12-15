@@ -49,9 +49,10 @@ export function sandboxMoneyText(minor: number, currency: string): string {
 const STOPPED_REASONS: Readonly<Record<string, string>> = {
     explicit: "on request",
     idle: "after it was idle",
+    max_duration: "when it reached its maximum run time",
     out_of_credits: "when the credits ran out",
-    source_stopped: "at its source's run limit",
-    removed: "when its source was removed",
+    source_stopped: "when its machine stopped",
+    removed: "when its tier was withdrawn",
     provision_failed: "while it was being made",
 };
 
@@ -69,7 +70,7 @@ function stateText(sandbox: HappyAgentSandbox, now: number): string {
         case "running":
             return `Running for ${since}`;
         case "suspended":
-            return `Suspended for ${since}`;
+            return `Suspended for ${since}${reasonText(sandbox)}`;
         case "failed":
             return `Failed to start ${since} ago${reasonText(sandbox)}`;
         case "stopped":
@@ -85,6 +86,21 @@ function idleText(sandbox: HappyAgentSandbox, now: number): string | undefined {
     return `${verb} in ${sandboxDurationText(left)} if idle`;
 }
 
+function runEndsText(sandbox: HappyAgentSandbox, now: number): string | undefined {
+    if (sandbox.runEndsAt === null) return undefined;
+    const left = (sandbox.runEndsAt - now) / MINUTE;
+    if (left < 1) return "Run ends within a minute";
+    return `Run ends in ${sandboxDurationText(left)}`;
+}
+
+/** Running minutes, then suspended ones once there are any. */
+function minutesText(sandbox: HappyAgentSandbox): string {
+    const running = `${sandboxDurationText(sandbox.billedMinutes)} running`;
+    return sandbox.suspendedMinutes > 0
+        ? `${running}, ${sandboxDurationText(sandbox.suspendedMinutes)} suspended`
+        : running;
+}
+
 /** The currency a sandbox's charge is counted in: its tier's, as `GET /v0/sandboxes/tiers` prices it. */
 const DEFAULT_CURRENCY = "usd";
 
@@ -96,6 +112,7 @@ function sandboxRow(
     const actions = snapshot.access.control ? happyAgentSandboxActions(sandbox) : [];
     const pending = snapshot.pending.get(sandbox.id);
     const idle = idleText(sandbox, snapshot.now);
+    const runEnds = runEndsText(sandbox, snapshot.now);
     const tier = happyAgentSandboxTierOf(sandbox, snapshot.tiers);
     const currency = tier?.currency ?? DEFAULT_CURRENCY;
     const agentId = sandbox.agentId;
@@ -104,12 +121,13 @@ function sandboxRow(
         name: sandbox.name,
         tier: tier?.name ?? sandbox.tier,
         detail: [
-            sandbox.pluginName,
             stateText(sandbox, snapshot.now),
-            `${sandboxDurationText(sandbox.billedMinutes)} used, ${sandboxMoneyText(sandbox.chargedMinor, currency)}`,
+            minutesText(sandbox),
+            sandboxMoneyText(sandbox.chargedMinor, currency),
         ].join(" · "),
         state: sandbox.state,
         ...(idle ? { idle } : {}),
+        ...(runEnds ? { runEnds } : {}),
         ...(agentId !== null
             ? {
                   agent: {
@@ -132,33 +150,36 @@ function gigabytesText(megabytes: number): string {
     return `${Number.isInteger(gigabytes) ? String(gigabytes) : gigabytes.toFixed(1)} GB`;
 }
 
-function tierRow(
-    tier: HappyAgentSandboxTier,
-    pluginNames: ReadonlyMap<string, string>,
-): HappyAgentComputeSandboxTierRow {
+function tierRow(tier: HappyAgentSandboxTier): HappyAgentComputeSandboxTierRow {
     const os = OS_NAMES[tier.os] ?? tier.os;
     const machine = [
-        pluginNames.get(tier.plugin) ?? tier.plugin,
         `${os} ${tier.arch}`.trim(),
         `${String(tier.vcpus)} vCPU`,
         `${gigabytesText(tier.memoryMb)} memory`,
         `${String(tier.diskGb)} GB disk`,
     ].join(" · ");
     const idle =
-        tier.idle === "suspend"
-            ? "Suspends when idle and keeps its disk"
-            : "Shuts down when idle and deletes its disk";
-    const limit =
-        tier.maxRunMinutes === null
-            ? ""
-            : `. Runs at most ${sandboxDurationText(tier.maxRunMinutes)} at a time`;
+        tier.idle === "shutdown"
+            ? "Shuts down when idle and deletes its disk"
+            : tier.suspendKeepsMemory
+              ? "Suspends when idle; processes keep running after resume"
+              : "Suspends when idle, disk only";
+    const suspended = tier.suspendedPricePerMinuteMinor;
     return {
-        id: `${tier.plugin}/${tier.id}`,
+        id: tier.id,
         name: tier.name,
         machine,
-        idle: `${idle}${limit}`,
+        idle,
+        ...(tier.maxRunMinutes !== null
+            ? { maxRun: `Maximum run ${sandboxDurationText(tier.maxRunMinutes)}` }
+            : {}),
         perMinute: `${sandboxMoneyText(tier.pricePerMinuteMinor, tier.currency)} a minute`,
         perHour: `${sandboxMoneyText(tier.pricePerMinuteMinor * 60, tier.currency)} an hour`,
+        ...(suspended !== null && suspended > 0
+            ? {
+                  suspended: `${sandboxMoneyText(suspended, tier.currency)} a minute while suspended`,
+              }
+            : {}),
         os: tier.os,
     };
 }
@@ -206,13 +227,7 @@ export function appComputeSandboxesProps(
         sandboxes: snapshot.sandboxes.map((sandbox) =>
             sandboxRow(sandbox, snapshot, onAgentOpen !== undefined),
         ),
-        // Tiers carry no plugin name; a sandbox of the same plugin lends its own.
-        tiers: snapshot.tiers.map((tier) =>
-            tierRow(
-                tier,
-                new Map(snapshot.sandboxes.map((sandbox) => [sandbox.plugin, sandbox.pluginName])),
-            ),
-        ),
+        tiers: snapshot.tiers.map(tierRow),
     };
 }
 

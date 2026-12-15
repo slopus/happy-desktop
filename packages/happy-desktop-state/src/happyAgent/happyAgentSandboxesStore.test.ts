@@ -17,7 +17,8 @@ const NOW = 1_765_800_000_000;
 const MINUTE = 60_000;
 
 const linuxM = {
-    plugin: "namespace",
+    plugin: "sandboxes",
+    pluginName: "Happy Sandboxes",
     id: "linux-m",
     name: "Linux M",
     description: "Builds and test suites",
@@ -27,8 +28,10 @@ const linuxM = {
     memoryMb: 16_384,
     diskGb: 64,
     idle: "suspend",
+    suspendKeepsMemory: false,
     maxRunMinutes: 1_440,
     pricePerMinuteMinor: 1,
+    suspendedPricePerMinuteMinor: 0.01,
     currency: "USD",
 };
 
@@ -39,15 +42,16 @@ const linuxSEphemeral = {
     vcpus: 4,
     memoryMb: 8_192,
     idle: "shutdown",
-    maxRunMinutes: null,
+    maxRunMinutes: 60,
     pricePerMinuteMinor: 0.5,
+    suspendedPricePerMinuteMinor: null,
 };
 
 const builder = {
     id: "sbx-builder",
     name: "builder",
-    plugin: "namespace",
-    pluginName: "Namespace",
+    plugin: "sandboxes",
+    pluginName: "Happy Sandboxes",
     tier: "linux-m",
     state: "running",
     stateAt: NOW - 12 * MINUTE,
@@ -56,8 +60,11 @@ const builder = {
     createdBy: "user-1",
     stoppedReason: null,
     billedMinutes: 34,
+    suspendedMinutes: 0,
     chargedMinor: 34,
     idleMinutes: 60,
+    maxRunMinutes: 1_440,
+    runEndsAt: NOW + 1_428 * MINUTE,
     lastUsedAt: NOW - 12 * MINUTE,
     idleAt: NOW + 48 * MINUTE,
     canSuspend: true,
@@ -75,6 +82,8 @@ const scratch = {
     agentId: "agent-2",
     canSuspend: false,
     idleAt: NOW,
+    stoppedReason: "max_duration",
+    suspendedMinutes: 120,
 };
 
 const ended = {
@@ -174,8 +183,6 @@ describe("reading sandboxes", () => {
         expect(happyAgentSandboxRead(builder)).toEqual({
             id: "sbx-builder",
             name: "builder",
-            plugin: "namespace",
-            pluginName: "Namespace",
             tier: "linux-m",
             state: "running",
             stateAt: NOW - 12 * MINUTE,
@@ -184,21 +191,24 @@ describe("reading sandboxes", () => {
             createdBy: "user-1",
             stoppedReason: null,
             billedMinutes: 34,
+            suspendedMinutes: 0,
             chargedMinor: 34,
             idleMinutes: 60,
             lastUsedAt: NOW - 12 * MINUTE,
             idleAt: NOW + 48 * MINUTE,
+            maxRunMinutes: 1_440,
+            runEndsAt: NOW + 1_428 * MINUTE,
             canSuspend: true,
             createdAt: NOW - 40 * MINUTE,
         });
     });
 
-    it("keeps a stop reason only once ended, and names the plugin by its ID without a name", () => {
+    it("keeps a stop reason only once suspended or ended", () => {
         expect(happyAgentSandboxRead(ended)?.stoppedReason).toBe("idle");
+        expect(happyAgentSandboxRead(scratch)?.stoppedReason).toBe("max_duration");
         expect(happyAgentSandboxRead({ ...builder, stoppedReason: "idle" })?.stoppedReason).toBe(
             null,
         );
-        expect(happyAgentSandboxRead({ ...builder, pluginName: "" })?.pluginName).toBe("namespace");
         expect(happyAgentSandboxRead({ ...builder, agentTitle: null })?.agentTitle).toBeNull();
     });
 
@@ -206,9 +216,21 @@ describe("reading sandboxes", () => {
         expect(happyAgentSandboxRead(scratch)?.idleAt).toBeNull();
     });
 
-    it("leaves out a sandbox without a known state, plugin or tier", () => {
+    it("keeps a run's end only while its run is open and has a maximum", () => {
+        const read = happyAgentSandboxRead({ ...scratch, runEndsAt: NOW });
+        expect(read?.runEndsAt).toBeNull();
+        expect(read?.maxRunMinutes).toBe(1_440);
+        expect(read?.suspendedMinutes).toBe(120);
+        expect(happyAgentSandboxRead({ ...builder, state: "provisioning" })?.runEndsAt).toBe(
+            NOW + 1_428 * MINUTE,
+        );
+        const unlimited = happyAgentSandboxRead({ ...builder, maxRunMinutes: null });
+        expect(unlimited?.maxRunMinutes).toBeNull();
+        expect(unlimited?.runEndsAt).toBeNull();
+    });
+
+    it("leaves out a sandbox without a known state or tier", () => {
         expect(happyAgentSandboxRead({ ...builder, state: "hibernating" })).toBeUndefined();
-        expect(happyAgentSandboxRead({ ...builder, plugin: undefined })).toBeUndefined();
         expect(happyAgentSandboxRead({ ...builder, tier: "" })).toBeUndefined();
     });
 
@@ -218,10 +240,24 @@ describe("reading sandboxes", () => {
         expect(read?.agentId).toBeNull();
     });
 
-    it("reads a tier and its fractional price", () => {
-        const tier = happyAgentSandboxTierRead(linuxSEphemeral);
-        expect(tier).toEqual({
-            plugin: "namespace",
+    it("reads a tier and its fractional prices", () => {
+        expect(happyAgentSandboxTierRead(linuxM)).toEqual({
+            id: "linux-m",
+            name: "Linux M",
+            description: "Builds and test suites",
+            os: "linux",
+            arch: "x86_64",
+            vcpus: 8,
+            memoryMb: 16_384,
+            diskGb: 64,
+            idle: "suspend",
+            suspendKeepsMemory: false,
+            maxRunMinutes: 1_440,
+            pricePerMinuteMinor: 1,
+            suspendedPricePerMinuteMinor: 0.01,
+            currency: "usd",
+        });
+        expect(happyAgentSandboxTierRead(linuxSEphemeral)).toEqual({
             id: "linux-s-ephemeral",
             name: "Linux S ephemeral",
             description: "Builds and test suites",
@@ -231,10 +267,26 @@ describe("reading sandboxes", () => {
             memoryMb: 8_192,
             diskGb: 64,
             idle: "shutdown",
-            maxRunMinutes: null,
+            suspendKeepsMemory: false,
+            maxRunMinutes: 60,
             pricePerMinuteMinor: 0.5,
+            suspendedPricePerMinuteMinor: null,
             currency: "usd",
         });
+    });
+
+    it("keeps memory across a suspend only for a tier that suspends", () => {
+        expect(
+            happyAgentSandboxTierRead({ ...linuxM, suspendKeepsMemory: true })?.suspendKeepsMemory,
+        ).toBe(true);
+        expect(
+            happyAgentSandboxTierRead({ ...linuxSEphemeral, suspendKeepsMemory: true })
+                ?.suspendKeepsMemory,
+        ).toBe(false);
+        expect(
+            happyAgentSandboxTierRead({ ...linuxM, suspendedPricePerMinuteMinor: -1 })
+                ?.suspendedPricePerMinuteMinor,
+        ).toBeNull();
     });
 
     it("leaves out a tier without a price or a machine", () => {
@@ -247,13 +299,13 @@ describe("reading sandboxes", () => {
         expect(happyAgentSandboxTierRead({ ...linuxM, idle: "sleep" })).toBeUndefined();
     });
 
-    it("finds a sandbox's tier by its plugin and ID", () => {
+    it("finds a sandbox's tier by its ID", () => {
         const tiers = [linuxM, linuxSEphemeral].map((tier) => happyAgentSandboxTierRead(tier)!);
         expect(happyAgentSandboxTierOf(happyAgentSandboxRead(scratch)!, tiers)?.name).toBe(
             "Linux S ephemeral",
         );
         expect(
-            happyAgentSandboxTierOf(happyAgentSandboxRead({ ...scratch, plugin: "other" })!, tiers),
+            happyAgentSandboxTierOf(happyAgentSandboxRead({ ...scratch, tier: "other" })!, tiers),
         ).toBeUndefined();
     });
 

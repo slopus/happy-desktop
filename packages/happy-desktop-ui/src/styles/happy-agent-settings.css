@@ -2335,7 +2335,7 @@ button.happy-agent-members__row:focus-visible {
     outline-offset: 1px;
 }
 
-/* A sandbox tier's price: per minute over per hour, at the row's trailing edge. */
+/* A sandbox tier's price: per minute over per hour, then while suspended, at the row's trailing edge. */
 .happy-agent-compute__price {
     display: flex;
     flex-direction: column;

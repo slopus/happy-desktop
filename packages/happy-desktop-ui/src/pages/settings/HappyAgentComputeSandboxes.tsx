@@ -23,11 +23,16 @@ export interface HappyAgentComputeSandboxRow {
     readonly name: string;
     /** The tier's name, shown as a tag beside the name. */
     readonly tier: string;
-    /** Already worded, for example "Namespace · Running for 12 min · 34 min used, $0.41". */
+    /**
+     * Already worded, for example "Running for 12 min · 34 min running, 2 h
+     * suspended · $0.41".
+     */
     readonly detail: string;
     readonly state: HappyAgentComputeSandboxState;
     /** Already worded, for example "Suspends in 48 min if idle"; absent unless running. */
     readonly idle?: string;
+    /** Already worded, for example "Run ends in 23 h 48 min"; absent without an open, limited run. */
+    readonly runEnds?: string;
     /** The agent it was made for; absent when the server names none. */
     readonly agent?: {
         readonly id: string;
@@ -47,14 +52,18 @@ export interface HappyAgentComputeSandboxRow {
 export interface HappyAgentComputeSandboxTierRow {
     readonly id: string;
     readonly name: string;
-    /** Already worded, for example "Namespace · Linux x86_64 · 8 vCPU · 16 GB memory · 64 GB disk". */
+    /** Already worded, for example "Linux x86_64 · 8 vCPU · 16 GB memory · 64 GB disk". */
     readonly machine: string;
-    /** Already worded, for example "Suspends when idle and keeps its disk". */
+    /** Already worded, for example "Suspends when idle, disk only". */
     readonly idle: string;
+    /** Already worded, for example "Maximum run 24 h"; absent without a limit. */
+    readonly maxRun?: string;
     /** Already worded, for example "$0.0096 a minute". */
     readonly perMinute: string;
     /** Already worded, for example "$0.576 an hour". */
     readonly perHour: string;
+    /** Already worded, for example "$0.0001 a minute while suspended"; absent when free. */
+    readonly suspended?: string;
     /** `linux` or `macos`, which picks the tile. */
     readonly os: string;
 }
@@ -159,10 +168,10 @@ function HappyAgentComputeSandboxItem(props: {
                 <span className="happy-agent-compute__meta" title={sandbox.detail}>
                     {sandbox.detail}
                 </span>
-                {sandbox.idle || agent ? (
+                {sandbox.idle || sandbox.runEnds || agent ? (
                     <span className="happy-agent-compute__description">
-                        {sandbox.idle}
-                        {sandbox.idle && agent ? " · " : null}
+                        {[sandbox.idle, sandbox.runEnds].filter(Boolean).join(" · ")}
+                        {(sandbox.idle || sandbox.runEnds) && agent ? " · " : null}
                         {agent ? (
                             <>
                                 {"Made for "}
@@ -227,9 +236,9 @@ function HappyAgentComputeSandboxItem(props: {
 
 /**
  * The Sandboxes group of Settings › Compute: the computers agents rent by the
- * minute, what each is doing and has cost, and how long until idleness
- * suspends or shuts it down; then every tier on offer with its machine and
- * price in Happy credits, and the team's idle limit. Agents create
+ * minute, what each is doing and has cost, and how long until idleness or the
+ * end of its run suspends or shuts it down; then every tier on offer with its
+ * machine, maximum run and prices in Happy credits, and the team's idle limit. Agents create
  * sandboxes, so the group offers no Create.
  */
 export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProps) {
@@ -292,7 +301,7 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
             {props.loading || props.error ? null : (
                 <>
                     <HappyAgentSettingsSection
-                        description="Billed per minute a sandbox is starting or running. A suspended sandbox costs nothing."
+                        description="Billed per minute a sandbox is starting or running, and per minute while suspended where a tier has a suspended price."
                         title="Sandbox tiers and prices"
                     >
                         {props.tiers.length === 0 ? (
@@ -313,9 +322,17 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                                             <span className="happy-agent-compute__price-sub">
                                                 {tier.perHour}
                                             </span>
+                                            {tier.suspended ? (
+                                                <span className="happy-agent-compute__price-sub">
+                                                    {tier.suspended}
+                                                </span>
+                                            ) : null}
                                         </span>
                                     }
-                                    description={`${tier.machine}. ${tier.idle}.`}
+                                    description={[tier.machine, tier.idle, tier.maxRun]
+                                        .filter(Boolean)
+                                        .map((part) => `${part}.`)
+                                        .join(" ")}
                                     icon={
                                         <IconTile
                                             ionicon={
