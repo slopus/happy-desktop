@@ -3,6 +3,7 @@
  * so an ordinary browser runs the production renderer against one exact daemon
  * from the session-speed gym’s private daemon manifest.
  */
+import "../../../scripts/test-scratch.mjs";
 import { createReadStream } from "node:fs";
 import { once } from "node:events";
 import { readFile, stat, writeFile, rename } from "node:fs/promises";
