@@ -3382,8 +3382,8 @@ function happyAgentSections(
 }
 
 /**
- * The bot list, with interactive subtasks nested beneath. Cloud has no
- * heading and gives Chief of Staff the first position.
+ * The bot list under its Bots heading, with interactive subtasks nested
+ * beneath. Cloud gives Chief of Staff the first position.
  */
 function happyAgentBotsSection(
     happyAgent: AppHappyAgentEntry,
@@ -3395,7 +3395,7 @@ function happyAgentBotsSection(
 ): SidebarSection {
     return {
         id: happyAgentBotsSectionId(happyAgent.id),
-        ...(happyAgent.happyCloud ? {} : { label: "Bots" }),
+        label: "Bots",
         items: [
             ...bots.flatMap((bot) => {
                 // A hidden bot leaves the list with everything nested
