@@ -286,7 +286,7 @@ function pluginProviderRead(
 ): HappyAgentCloudPluginProvider | undefined {
     if (!Value.Check(pluginProviderSchema, value)) return undefined;
     const raw = value as typeof value & { readonly image?: unknown; readonly group?: unknown };
-    const group = happyAgentProviderGroupRead(raw.group, endpoint);
+    const group = happyAgentProviderGroupRead(raw.group);
     return {
         id: value.id,
         name: value.name,
@@ -508,10 +508,7 @@ export function happyAgentCloudOperatorProvider(providerId: string): boolean {
     return providerId.startsWith("operator:");
 }
 
-function connectionRead(
-    value: unknown,
-    endpoint: string | undefined,
-): HappyAgentCloudConnection | undefined {
+function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
     const entry = recordOf(value);
     if (
         !entry ||
@@ -528,7 +525,7 @@ function connectionRead(
               return read ? [read] : [];
           })
         : undefined;
-    const group = happyAgentProviderGroupRead(entry.group, endpoint);
+    const group = happyAgentProviderGroupRead(entry.group);
     return {
         id: entry.id,
         name: typeof entry.name === "string" ? entry.name : entry.id,
@@ -554,13 +551,10 @@ function connectionRead(
     };
 }
 
-function connectionsRead(
-    value: unknown,
-    endpoint: string | undefined,
-): readonly HappyAgentCloudConnection[] {
+function connectionsRead(value: unknown): readonly HappyAgentCloudConnection[] {
     return Array.isArray(value)
         ? value.flatMap((entry: unknown) => {
-              const read = connectionRead(entry, endpoint);
+              const read = connectionRead(entry);
               return read ? [read] : [];
           })
         : [];
@@ -678,7 +672,7 @@ export function happyAgentCloudProvidersApiCreate(
                     options?.members ? "v0/cloud/providers?members=1" : "v0/cloud/providers",
                 ),
             );
-            const connections = connectionsRead(answer?.providers, endpoint);
+            const connections = connectionsRead(answer?.providers);
             const capabilities = recordOf(answer?.capabilities);
             const members =
                 options?.members && Array.isArray(answer?.members)
@@ -688,7 +682,7 @@ export function happyAgentCloudProvidersApiCreate(
                               ? [
                                     {
                                         userId: member.userId,
-                                        connections: connectionsRead(member.providers, endpoint),
+                                        connections: connectionsRead(member.providers),
                                     },
                                 ]
                               : [];

@@ -13,13 +13,12 @@ export const HAPPY_AGENT_PROVIDER_GROUP_KINDS: readonly HappyAgentProviderGroupK
 /**
  * The picker section a provider belongs to, as the server assigns it: a
  * vendor's subscriptions, a vendor's API keys, one custom endpoint, or one
- * plugin's provider, which carries the plugin's picture.
+ * plugin's provider.
  */
 export interface HappyAgentProviderGroup {
     readonly id: string;
     readonly name: string;
     readonly kind: HappyAgentProviderGroupKind;
-    readonly image?: HappyAgentPluginImage;
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -48,14 +47,8 @@ export function happyAgentPluginImageRead(
     };
 }
 
-/**
- * A provider's `group` as the server sends it; undefined from a server that
- * does not. Its picture is read only where the server's address is known.
- */
-export function happyAgentProviderGroupRead(
-    value: unknown,
-    endpoint: string | undefined,
-): HappyAgentProviderGroup | undefined {
+/** A provider's `group` as the server sends it; undefined from a server that does not. */
+export function happyAgentProviderGroupRead(value: unknown): HappyAgentProviderGroup | undefined {
     const group = recordOf(value);
     if (
         typeof group?.id !== "string" ||
@@ -63,11 +56,5 @@ export function happyAgentProviderGroupRead(
         !HAPPY_AGENT_PROVIDER_GROUP_KINDS.includes(group.kind as HappyAgentProviderGroupKind)
     )
         return undefined;
-    const image = endpoint === undefined ? null : happyAgentPluginImageRead(endpoint, group.image);
-    return {
-        id: group.id,
-        name: group.name,
-        kind: group.kind as HappyAgentProviderGroupKind,
-        ...(image ? { image } : {}),
-    };
+    return { id: group.id, name: group.name, kind: group.kind as HappyAgentProviderGroupKind };
 }

@@ -175,7 +175,6 @@ export function happyAgentComposerModelControlProps(
             section = {
                 id: sectionId,
                 label: group?.name ?? option.providerName ?? option.providerId,
-                ...(group?.image ? { image: group.image } : {}),
                 omitSoleAccountName: true,
                 account: option.providerId,
                 accounts: [],

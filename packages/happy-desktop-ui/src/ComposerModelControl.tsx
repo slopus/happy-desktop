@@ -1,4 +1,3 @@
-import type { HappyAgentPluginImage } from "happy-desktop-state";
 import {
     Fragment,
     useLayoutEffect,
@@ -11,7 +10,6 @@ import {
 } from "react";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { PluginMark } from "./pages/plugins/pluginPresentation";
 import { ScrollArea } from "./Scrollbar";
 import { Tooltip } from "./Tooltip";
 import { UsageRing, usageRingTone } from "./UsageRing";
@@ -139,8 +137,6 @@ export type ComposerModelServicePool = {
 export type ComposerModelService = {
     id: string;
     label: string;
-    /** A plugin's picture, drawn before the label; absent for anything else. */
-    image?: HappyAgentPluginImage;
     /** A cloud header only needs the pool's name when there is a choice of pools. */
     omitSoleAccountName?: boolean;
     /** The pool behind a Happy Cloud provider; absent for anything else. */
@@ -2025,12 +2021,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                                                             }}
                                                             type="button"
                                                         >
-                                                            {service.image ? (
-                                                                <PluginMark
-                                                                    image={service.image}
-                                                                    size="badge"
-                                                                />
-                                                            ) : null}
                                                             <span className="happy-composer-model-control__service-name">
                                                                 {service.label}
                                                             </span>

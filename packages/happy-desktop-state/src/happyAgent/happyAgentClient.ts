@@ -1058,18 +1058,12 @@ export function happyAgentWorkspaceClientCreate(
             : Math.max(1, Math.floor(configuredMaxLiveChatSubscriptions));
     const models = happyAgentModelStoreCreate({
         catalogRead: async () =>
-            happyAgentModelCatalogProject(
-                (await deps.client.getConfig()).config,
-                deps.client.endpoint,
-            ),
+            happyAgentModelCatalogProject((await deps.client.getConfig()).config),
         catalogCurrent: () => {
             const config = deps.connection.config();
-            return config === undefined
-                ? undefined
-                : happyAgentModelCatalogProject(config, deps.client.endpoint);
+            return config === undefined ? undefined : happyAgentModelCatalogProject(config);
         },
         sync: deps.connection.sync,
-        endpoint: deps.client.endpoint,
         ...(deps.cloudProviders ? { connectionsRead: deps.cloudProviders.connectionsRead } : {}),
         ...(deps.modelPreferencePersistence
             ? { preferencePersistence: deps.modelPreferencePersistence }
