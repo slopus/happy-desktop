@@ -1584,6 +1584,16 @@ export {
 } from "./pages/settings/HappyAgentComputeSettings";
 export { HappyAgentTeamComputersDialog } from "./pages/settings/HappyAgentTeamComputersDialog";
 export {
+    HappyAgentComputeSandboxes,
+    HappyAgentComputeSandboxStopDialog,
+    type HappyAgentComputeSandboxesProps,
+    type HappyAgentComputeSandboxIdleLimit,
+    type HappyAgentComputeSandboxRow,
+    type HappyAgentComputeSandboxState,
+    type HappyAgentComputeSandboxStopDialogProps,
+    type HappyAgentComputeSandboxTierRow,
+} from "./pages/settings/HappyAgentComputeSandboxes";
+export {
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
     HappyAgentTunnelRenameDialog,

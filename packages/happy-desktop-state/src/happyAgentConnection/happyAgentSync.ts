@@ -41,6 +41,7 @@ export type HappyCloudEventType =
     | "compute.approvals.updated"
     | "computers.inference_discovery.updated"
     | "tunnels.changed"
+    | "sandbox.updated"
     | "plugins.changed"
     | "onboarding.updated"
     | "invite.created"

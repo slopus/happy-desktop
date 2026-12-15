@@ -72,6 +72,7 @@ import {
     happyAgentPluginsStoreNone,
     happyAgentComputeStoreNoop,
     happyAgentTunnelsStoreNoop,
+    happyAgentSandboxesStoreNoop,
     type HappyAgentComputeSnapshot,
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
@@ -671,6 +672,8 @@ export interface AppHappyAgentSettingsViewProps {
     onComputerMonitorOpen?(computerId: string): void;
     /** The computer whose system monitor is open inside Compute, when the address names one. */
     computerMonitorId?: string;
+    /** Opens an agent's conversation, as a sandbox links to the agent it was made for. */
+    onAgentOpen?(agentId: string): void;
     /** Opens one Happy Cloud secret inside Settings › Secrets, as a tunnel's route links to it. */
     onClusterSecretOpen?(secretId: string): void;
     /** The Happy Cloud secret open inside Secrets, when the address names one. */
@@ -859,6 +862,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const repositoriesStore = host?.session?.repositories?.();
     const computeStore = host?.session?.compute?.();
     const tunnelsStore = host?.session?.tunnels?.();
+    const sandboxesStore = host?.session?.sandboxes?.();
     const teamsStore = host?.session?.cloudTeams?.();
     // A category the host cannot serve is left out of the list rather than
     // shown and refused.
@@ -1060,6 +1064,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (tunnelsShown ?? happyAgentTunnelsStoreNoop).subscribe,
         (tunnelsShown ?? happyAgentTunnelsStoreNoop).get,
         (tunnelsShown ?? happyAgentTunnelsStoreNoop).get,
+    );
+    // Sandboxes are listed in Compute, under the installed computers: read,
+    // and followed through `sandbox.updated`, only while Compute is on screen.
+    const sandboxesShown = section === "compute" ? sandboxesStore : undefined;
+    const sandboxes = useSyncExternalStore(
+        (sandboxesShown ?? happyAgentSandboxesStoreNoop).subscribe,
+        (sandboxesShown ?? happyAgentSandboxesStoreNoop).get,
+        (sandboxesShown ?? happyAgentSandboxesStoreNoop).get,
     );
     // Teams are read, and followed through their events, only while Teams
     // is on screen.
@@ -2049,6 +2061,23 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         policies={policies}
                         {...(props.onComputerMonitorOpen && host?.session?.computerMonitor
                             ? { onMachineMonitorOpen: props.onComputerMonitorOpen }
+                            : {})}
+                        {...(sandboxesShown
+                            ? {
+                                  sandboxes: {
+                                      snapshot: sandboxes,
+                                      store: sandboxesShown,
+                                      ...(props.onAgentOpen
+                                          ? { onAgentOpen: props.onAgentOpen }
+                                          : {}),
+                                      ...(categories.some((category) => category.id === "payments")
+                                          ? {
+                                                onBillingOpen: () =>
+                                                    props.onCategorySelect("payments"),
+                                            }
+                                          : {}),
+                                  },
+                              }
                             : {})}
                         snapshot={compute}
                         store={computeShown}

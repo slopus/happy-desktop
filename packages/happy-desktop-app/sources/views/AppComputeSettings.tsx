@@ -5,6 +5,8 @@ import {
     type HappyAgentComputeSnapshot,
     type HappyAgentComputeStore,
     type HappyAgentPoliciesSnapshot,
+    type HappyAgentSandboxesSnapshot,
+    type HappyAgentSandboxesStore,
 } from "happy-desktop-state";
 import {
     HappyAgentComputeMachineAddDialog,
@@ -16,6 +18,7 @@ import {
     type HappyAgentComputeMachineRow,
 } from "happy-desktop-ui";
 import { appPolicyNoticeField } from "./appPolicyNotice";
+import { AppComputeSandboxStopDialog, appComputeSandboxesProps } from "./appComputeSandboxes";
 
 /** Settings › Compute on Happy Cloud, composed from its store. */
 export function AppComputeSettings(props: {
@@ -25,9 +28,19 @@ export function AppComputeSettings(props: {
     readonly policies: HappyAgentPoliciesSnapshot;
     /** Opens a computer's system monitor inside Compute. */
     readonly onMachineMonitorOpen?: (machineId: string) => void;
+    /** The sandboxes agents rent, listed under the installed computers; absent where there are none. */
+    readonly sandboxes?: {
+        readonly snapshot: HappyAgentSandboxesSnapshot;
+        readonly store: HappyAgentSandboxesStore;
+        /** Opens the conversation of the agent a sandbox was made for. */
+        readonly onAgentOpen?: (agentId: string) => void;
+        /** Opens Settings › Billing, where the team's Happy credits are. */
+        readonly onBillingOpen?: () => void;
+    };
 }) {
     const { snapshot, store } = props;
     const add = snapshot.machineAdd;
+    const sandboxes = props.sandboxes;
     return (
         <>
             <HappyAgentComputeSettings
@@ -52,7 +65,25 @@ export function AppComputeSettings(props: {
                     store.approvalAnswer(key, approve ? "approve" : "deny")
                 }
                 requests={snapshot.approvals.map((approval) => requestRow(approval, snapshot))}
+                {...(sandboxes
+                    ? {
+                          sandboxes: appComputeSandboxesProps(sandboxes.snapshot, sandboxes.store, {
+                              ...(sandboxes.onAgentOpen
+                                  ? { onAgentOpen: sandboxes.onAgentOpen }
+                                  : {}),
+                              ...(sandboxes.onBillingOpen
+                                  ? { onBillingOpen: sandboxes.onBillingOpen }
+                                  : {}),
+                          }),
+                      }
+                    : {})}
             />
+            {sandboxes ? (
+                <AppComputeSandboxStopDialog
+                    snapshot={sandboxes.snapshot}
+                    store={sandboxes.store}
+                />
+            ) : null}
             {add ? (
                 <HappyAgentComputeMachineAddDialog
                     accesses={snapshot.access === "manage" ? "any" : "private"}

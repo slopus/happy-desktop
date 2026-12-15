@@ -13,6 +13,10 @@ import {
     HappyAgentPolicySection,
     type HappyAgentPolicyNotice,
 } from "./HappyAgentPolicyNotices";
+import {
+    HappyAgentComputeSandboxes,
+    type HappyAgentComputeSandboxesProps,
+} from "./HappyAgentComputeSandboxes";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** Who a computer is for: the whole team, or one member's own agents. */
@@ -88,6 +92,8 @@ export interface HappyAgentComputeSettingsProps {
     /** Opens a machine's live system monitor; offered on every row where given. */
     onMachineMonitorOpen?: (machineId: string) => void;
     onRequestAnswer: (key: string, approve: boolean) => void;
+    /** The Sandboxes group under the installed computers; absent where the server rents none. */
+    readonly sandboxes?: HappyAgentComputeSandboxesProps;
 }
 
 /**
@@ -307,7 +313,8 @@ function HappyAgentComputeMachineItem(props: {
  * Settings › Compute on a Happy Cloud server: the requests to join the
  * reader's private machines, then every machine agents can join with who it is
  * for and how many agents are on it. A manager adds a shared or private
- * machine; a member adds a private machine of their own.
+ * machine; a member adds a private machine of their own. Under them, where
+ * the server rents them, the sandboxes agents rent by the minute.
  */
 export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps) {
     if (props.error)
@@ -323,7 +330,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                 <span>Reading the compute…</span>
             </Box>
         );
-    if (props.machines.length === 0 && props.requests.length === 0)
+    if (props.machines.length === 0 && props.requests.length === 0 && !props.sandboxes)
         return (
             <Box className="happy-agent-compute__empty">
                 <EmptyState
@@ -444,6 +451,7 @@ export function HappyAgentComputeSettings(props: HappyAgentComputeSettingsProps)
                     </Box>
                 )}
             </HappyAgentSettingsSection>
+            {props.sandboxes ? <HappyAgentComputeSandboxes {...props.sandboxes} /> : null}
         </>
     );
 }

@@ -27,6 +27,7 @@ import {
     happyAgentSpaceLinkParse,
     happyAgentSpaceIdValid,
     happyAgentSurfaceCatalogStoreNoop,
+    formatHappyReferenceUrl,
     parseHappyUrl,
 } from "happy-desktop-state";
 import type {
@@ -1350,6 +1351,12 @@ function HappyAgentSettingsRoute() {
             }
             onClusterSecretOpen={(secretId) =>
                 void navigate({ params: { secretId }, to: "/settings/secrets/$secretId" })
+            }
+            onAgentOpen={(agentId) =>
+                happyAgentRouterHappyLinkOpen(
+                    router,
+                    formatHappyReferenceUrl({ kind: "agent", id: agentId }),
+                )
             }
             happyAgents={context.happyAgents}
             platform={context.platform}

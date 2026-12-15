@@ -2293,6 +2293,72 @@ button.happy-agent-members__row:focus-visible {
     background-color: var(--status-connecting);
 }
 
+/* A sandbox's state: running reads as online, starting as enrolling, failed in red. */
+.happy-agent-compute__status[data-status="running"] {
+    color: var(--status-connected);
+}
+
+.happy-agent-compute__status[data-status="running"] .happy-agent-compute__dot {
+    background-color: var(--status-connected);
+}
+
+.happy-agent-compute__status[data-status="provisioning"] .happy-agent-compute__dot {
+    background-color: var(--status-connecting);
+}
+
+.happy-agent-compute__status[data-status="failed"] {
+    color: var(--status-error);
+}
+
+.happy-agent-compute__status[data-status="failed"] .happy-agent-compute__dot {
+    background-color: var(--status-error);
+}
+
+/* The agent a sandbox was made for, a link inside its row's line. */
+.happy-agent-compute__link {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-link);
+    font: inherit;
+    cursor: pointer;
+}
+
+.happy-agent-compute__link:hover {
+    text-decoration: underline;
+}
+
+.happy-agent-compute__link:focus-visible {
+    border-radius: 2px;
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+/* A sandbox tier's price: per minute over per hour, at the row's trailing edge. */
+.happy-agent-compute__price {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.happy-agent-compute__price-main {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-agent-compute__price-sub {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
 .happy-agent-compute__none {
     padding: 12px 0;
     border-bottom: 1px solid var(--divider);

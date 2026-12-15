@@ -1,0 +1,540 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type {
+    HappyAgentSync,
+    HappyAgentSyncInput,
+} from "../happyAgentConnection/happyAgentSync.js";
+import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
+import {
+    happyAgentSandboxActions,
+    happyAgentSandboxesStoreCreate,
+    happyAgentSandboxRead,
+    happyAgentSandboxTierOf,
+    happyAgentSandboxTierRead,
+    type HappyAgentSandboxesStore,
+} from "./happyAgentSandboxesStore.js";
+
+const NOW = 1_765_800_000_000;
+const MINUTE = 60_000;
+
+const linuxM = {
+    plugin: "namespace",
+    id: "linux-m",
+    name: "Linux M",
+    description: "Builds and test suites",
+    os: "linux",
+    arch: "x86_64",
+    vcpus: 8,
+    memoryMb: 16_384,
+    diskGb: 64,
+    idle: "suspend",
+    maxRunMinutes: 1_440,
+    pricePerMinuteMinor: 1,
+    currency: "USD",
+};
+
+const linuxSEphemeral = {
+    ...linuxM,
+    id: "linux-s-ephemeral",
+    name: "Linux S ephemeral",
+    vcpus: 4,
+    memoryMb: 8_192,
+    idle: "shutdown",
+    maxRunMinutes: null,
+    pricePerMinuteMinor: 0.5,
+};
+
+const builder = {
+    id: "sbx-builder",
+    name: "builder",
+    plugin: "namespace",
+    tier: "linux-m",
+    state: "running",
+    stateAt: NOW - 12 * MINUTE,
+    agentId: "agent-1",
+    createdBy: "user-1",
+    billedMinutes: 34,
+    chargedMinor: 34,
+    idleMinutes: 60,
+    lastUsedAt: NOW - 12 * MINUTE,
+    idleAt: NOW + 48 * MINUTE,
+    canSuspend: true,
+    createdAt: NOW - 40 * MINUTE,
+};
+
+const scratch = {
+    ...builder,
+    id: "sbx-scratch",
+    name: "scratch",
+    tier: "linux-s-ephemeral",
+    state: "suspended",
+    stateAt: NOW - 2 * 60 * MINUTE,
+    createdAt: NOW - 3 * 60 * MINUTE,
+    agentId: "agent-2",
+    canSuspend: false,
+    idleAt: NOW,
+};
+
+const ended = {
+    ...builder,
+    id: "sbx-old",
+    name: "old",
+    state: "stopped",
+    stateAt: NOW - 24 * 60 * MINUTE,
+    createdAt: NOW - 25 * 60 * MINUTE,
+};
+
+type Answer = unknown | Error;
+
+/** A cluster that answers each route from a queue, recording exactly what was sent. */
+function cluster(routes: Record<string, Answer[]>) {
+    const sent: { readonly route: string; readonly body: unknown }[] = [];
+    const request = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+        const route = `${method} ${path}`;
+        sent.push({ route, body });
+        const queue = routes[route];
+        const answer = queue && queue.length > 1 ? queue.shift() : queue?.[0];
+        if (answer === undefined)
+            throw new HappyCloudRequestRefusal("Not found", "not_found", 404, undefined);
+        if (answer instanceof Error) throw answer;
+        return answer;
+    };
+    return { request, sent };
+}
+
+/** A connection whose events the test sends one by one. */
+function connection() {
+    const queue: HappyAgentSyncInput[] = [];
+    let wake: (() => void) | undefined;
+    const followed: string[][] = [];
+    const sync: HappyAgentSync = {
+        async *follow({ signal, events }) {
+            followed.push([...events]);
+            while (!signal.aborted) {
+                const next = queue.shift();
+                if (next) {
+                    yield next;
+                    continue;
+                }
+                await new Promise<void>((resume) => {
+                    wake = resume;
+                    signal.addEventListener("abort", () => resume(), { once: true });
+                });
+            }
+        },
+        health: () => undefined,
+    };
+    return {
+        sync,
+        followed,
+        event(type: string, payload: unknown): void {
+            queue.push({
+                kind: "update",
+                update: { kind: "event", event: { type, payload } } as never,
+            });
+            wake?.();
+        },
+    };
+}
+
+const opened: HappyAgentSandboxesStore[] = [];
+
+const MANAGER = { granted: ["computers.view", "computers.manage"] };
+const VIEWER = { granted: ["computers.view"] };
+
+function open(
+    routes: Record<string, Answer[]>,
+    options: { readonly sync?: HappyAgentSync; readonly permissions?: unknown } = {},
+) {
+    const wire = cluster({ "GET v0/permissions": [options.permissions ?? MANAGER], ...routes });
+    const store = happyAgentSandboxesStoreCreate({
+        request: wire.request,
+        now: () => NOW,
+        ...(options.sync ? { sync: options.sync } : {}),
+    });
+    opened.push(store);
+    const unsubscribe = store.subscribe(() => undefined);
+    return { store, sent: wire.sent, unsubscribe };
+}
+
+const page = (sandboxes: readonly unknown[], idleMinutes = 60) => ({ sandboxes, idleMinutes });
+
+const tiers = { tiers: [linuxM, linuxSEphemeral] };
+
+afterEach(() => {
+    vi.useRealTimers();
+    for (const store of opened.splice(0)) store[Symbol.dispose]();
+});
+
+describe("reading sandboxes", () => {
+    it("reads a sandbox as the API sends it", () => {
+        expect(happyAgentSandboxRead(builder)).toEqual({
+            id: "sbx-builder",
+            name: "builder",
+            plugin: "namespace",
+            tier: "linux-m",
+            state: "running",
+            stateAt: NOW - 12 * MINUTE,
+            agentId: "agent-1",
+            createdBy: "user-1",
+            billedMinutes: 34,
+            chargedMinor: 34,
+            idleMinutes: 60,
+            lastUsedAt: NOW - 12 * MINUTE,
+            idleAt: NOW + 48 * MINUTE,
+            canSuspend: true,
+            createdAt: NOW - 40 * MINUTE,
+        });
+    });
+
+    it("keeps an idle deadline only while running", () => {
+        expect(happyAgentSandboxRead(scratch)?.idleAt).toBeNull();
+    });
+
+    it("leaves out a sandbox without a known state, plugin or tier", () => {
+        expect(happyAgentSandboxRead({ ...builder, state: "hibernating" })).toBeUndefined();
+        expect(happyAgentSandboxRead({ ...builder, plugin: undefined })).toBeUndefined();
+        expect(happyAgentSandboxRead({ ...builder, tier: "" })).toBeUndefined();
+    });
+
+    it("names a sandbox by its ID when it has no name, and keeps one without an agent", () => {
+        const read = happyAgentSandboxRead({ ...scratch, name: "", agentId: null });
+        expect(read?.name).toBe("sbx-scra");
+        expect(read?.agentId).toBeNull();
+    });
+
+    it("reads a tier and its fractional price", () => {
+        const tier = happyAgentSandboxTierRead(linuxSEphemeral);
+        expect(tier).toEqual({
+            plugin: "namespace",
+            id: "linux-s-ephemeral",
+            name: "Linux S ephemeral",
+            description: "Builds and test suites",
+            os: "linux",
+            arch: "x86_64",
+            vcpus: 4,
+            memoryMb: 8_192,
+            diskGb: 64,
+            idle: "shutdown",
+            maxRunMinutes: null,
+            pricePerMinuteMinor: 0.5,
+            currency: "usd",
+        });
+    });
+
+    it("leaves out a tier without a price or a machine", () => {
+        expect(
+            happyAgentSandboxTierRead({ ...linuxM, pricePerMinuteMinor: undefined }),
+        ).toBeUndefined();
+        expect(happyAgentSandboxTierRead({ ...linuxM, pricePerMinuteMinor: -1 })).toBeUndefined();
+        expect(happyAgentSandboxTierRead({ ...linuxM, currency: "" })).toBeUndefined();
+        expect(happyAgentSandboxTierRead({ ...linuxM, vcpus: 0 })).toBeUndefined();
+        expect(happyAgentSandboxTierRead({ ...linuxM, idle: "sleep" })).toBeUndefined();
+    });
+
+    it("finds a sandbox's tier by its plugin and ID", () => {
+        const tiers = [linuxM, linuxSEphemeral].map((tier) => happyAgentSandboxTierRead(tier)!);
+        expect(happyAgentSandboxTierOf(happyAgentSandboxRead(scratch)!, tiers)?.name).toBe(
+            "Linux S ephemeral",
+        );
+        expect(
+            happyAgentSandboxTierOf(happyAgentSandboxRead({ ...scratch, plugin: "other" })!, tiers),
+        ).toBeUndefined();
+    });
+
+    it("offers suspend only where the sandbox can suspend", () => {
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(builder)!)).toEqual([
+            "suspend",
+            "stop",
+        ]);
+        expect(
+            happyAgentSandboxActions(happyAgentSandboxRead({ ...builder, canSuspend: false })!),
+        ).toEqual(["stop"]);
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(scratch)!)).toEqual([
+            "resume",
+            "stop",
+        ]);
+        expect(
+            happyAgentSandboxActions(happyAgentSandboxRead({ ...builder, state: "provisioning" })!),
+        ).toEqual(["stop"]);
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(ended)!)).toEqual([]);
+    });
+});
+
+describe("the sandboxes store", () => {
+    it("reads sandboxes, tiers and the idle limit, live ones first", async () => {
+        const { store, sent } = open({
+            "GET v0/sandboxes": [page([ended, scratch, builder], 90)],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        expect(store.get().loading).toBe(true);
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(sent.map((entry) => entry.route)).toEqual([
+            "GET v0/sandboxes",
+            "GET v0/sandboxes/tiers",
+            "GET v0/permissions",
+        ]);
+        const snapshot = store.get();
+        expect(snapshot.sandboxes.map((sandbox) => sandbox.id)).toEqual([
+            "sbx-builder",
+            "sbx-scratch",
+            "sbx-old",
+        ]);
+        expect(snapshot.tiers.map((tier) => tier.id)).toEqual(["linux-m", "linux-s-ephemeral"]);
+        expect(snapshot.idleMinutes).toBe(90);
+        expect(snapshot.access).toEqual({ control: true, settings: true });
+        expect(snapshot.now).toBe(NOW);
+        expect(snapshot.error).toBeUndefined();
+    });
+
+    it("grants nothing the server didn't, and starts from an hour", async () => {
+        const { store } = open(
+            {
+                "GET v0/sandboxes": [{ sandboxes: [builder] }],
+                "GET v0/sandboxes/tiers": [tiers],
+            },
+            { permissions: VIEWER },
+        );
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().access).toEqual({ control: false, settings: false });
+        expect(store.get().idleMinutes).toBe(60);
+        store.sandboxSuspend("sbx-builder");
+        store.sandboxStopOpen("sbx-builder");
+        store.idleMinutesUpdate(30);
+        expect(store.get().pending.size).toBe(0);
+        expect(store.get().stop).toBeUndefined();
+        expect(store.get().idleMinutes).toBe(60);
+    });
+
+    it("says why the first read failed", async () => {
+        const { store } = open({
+            "GET v0/sandboxes": [
+                new HappyCloudRequestRefusal("Not allowed", "forbidden", 403, undefined),
+            ],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().error?.message).toBe("Not allowed");
+        expect(store.get().sandboxes).toEqual([]);
+    });
+
+    it("reads again on sandbox.updated and keeps unchanged rows", async () => {
+        const live = connection();
+        const changed = { ...builder, billedMinutes: 35, chargedMinor: 35 };
+        const { store, sent } = open(
+            {
+                "GET v0/sandboxes": [page([builder, scratch]), page([changed, scratch])],
+                "GET v0/sandboxes/tiers": [tiers],
+            },
+            { sync: live.sync },
+        );
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(live.followed).toEqual([["sandbox.updated", "plugins.changed"]]);
+        const before = store.get();
+        live.event("sandbox.updated", { sandboxId: "sbx-builder" });
+        await vi.waitFor(() => expect(store.get().sandboxes[0]?.billedMinutes).toBe(35));
+        const after = store.get();
+        expect(after.sandboxes[1]).toBe(before.sandboxes[1]);
+        expect(after.tiers).toBe(before.tiers);
+        expect(sent.filter((entry) => entry.route === "GET v0/sandboxes")).toHaveLength(2);
+    });
+
+    it("suspends a sandbox and shows it under way until the read after the answer", async () => {
+        const suspended = { ...builder, state: "suspended", stateAt: NOW, idleAt: null };
+        let answer: (() => void) | undefined;
+        const wire = cluster({
+            "GET v0/permissions": [MANAGER],
+            "GET v0/sandboxes": [page([builder]), page([suspended])],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        const store = happyAgentSandboxesStoreCreate({
+            request: async (method, path, body) => {
+                if (path === "v0/sandboxes/sbx-builder/suspend") {
+                    wire.sent.push({ route: `${method} ${path}`, body });
+                    await new Promise<void>((resolve) => (answer = resolve));
+                    return { sandbox: suspended };
+                }
+                return wire.request(method, path, body);
+            },
+            now: () => NOW,
+        });
+        opened.push(store);
+        store.subscribe(() => undefined);
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+
+        store.sandboxSuspend("sbx-builder");
+        expect(store.get().pending.get("sbx-builder")).toBe("suspend");
+        // A second press while it is under way sends nothing.
+        store.sandboxSuspend("sbx-builder");
+        await vi.waitFor(() => expect(answer).toBeDefined());
+        const posts = wire.sent.filter((entry) => entry.route.startsWith("POST"));
+        expect(posts).toHaveLength(1);
+        expect(posts[0]?.body).toEqual({ mutationId: expect.any(String) });
+
+        answer?.();
+        await vi.waitFor(() => expect(store.get().sandboxes[0]?.state).toBe("suspended"));
+        expect(store.get().pending.size).toBe(0);
+    });
+
+    it("does not offer suspend for a sandbox that can't suspend", async () => {
+        const ephemeral = { ...builder, tier: "linux-s-ephemeral", canSuspend: false };
+        const { store, sent } = open({
+            "GET v0/sandboxes": [page([ephemeral])],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.sandboxSuspend("sbx-builder");
+        expect(store.get().pending.size).toBe(0);
+        expect(sent.some((entry) => entry.route.startsWith("POST"))).toBe(false);
+    });
+
+    it("says why a resume was refused, and lets it be dismissed", async () => {
+        const { store } = open({
+            "GET v0/sandboxes": [page([scratch])],
+            "GET v0/sandboxes/tiers": [tiers],
+            "POST v0/sandboxes/sbx-scratch/resume": [
+                new HappyCloudRequestRefusal(
+                    "This server's Happy credits have run out.",
+                    "payment_required",
+                    402,
+                    undefined,
+                ),
+            ],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.sandboxResume("sbx-scratch");
+        await vi.waitFor(() => expect(store.get().actionFailure).toBeDefined());
+        expect(store.get().actionFailure).toMatchObject({
+            sandboxId: "sbx-scratch",
+            name: "scratch",
+            action: "resume",
+        });
+        expect(store.get().actionFailure?.error.message).toBe(
+            "This server's Happy credits have run out.",
+        );
+        expect(store.get().pending.size).toBe(0);
+        store.actionFailureDismiss();
+        expect(store.get().actionFailure).toBeUndefined();
+    });
+
+    it("stops a sandbox after confirming, retrying with the same mutation", async () => {
+        const stopped = { ...builder, state: "stopped", stateAt: NOW, idleAt: null };
+        const { store, sent } = open({
+            "GET v0/sandboxes": [page([builder]), page([stopped])],
+            "GET v0/sandboxes/tiers": [tiers],
+            "POST v0/sandboxes/sbx-builder/stop": [
+                new HappyCloudRequestRefusal(
+                    "Happy couldn't reach Namespace.",
+                    "unavailable",
+                    503,
+                    undefined,
+                ),
+                { sandbox: stopped },
+            ],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.sandboxStopOpen("sbx-builder");
+        expect(store.get().stop).toMatchObject({ step: "confirming", name: "builder" });
+        store.sandboxStop();
+        expect(store.get().stop?.step).toBe("stopping");
+        // Closing while the stop is out does nothing.
+        store.sandboxStopClose();
+        expect(store.get().stop?.step).toBe("stopping");
+        await vi.waitFor(() => expect(store.get().stop?.step).toBe("failed"));
+
+        store.sandboxStop();
+        await vi.waitFor(() => expect(store.get().stop).toBeUndefined());
+        await vi.waitFor(() => expect(store.get().sandboxes[0]?.state).toBe("stopped"));
+        const stops = sent.filter((entry) => entry.route === "POST v0/sandboxes/sbx-builder/stop");
+        expect(stops).toHaveLength(2);
+        expect(stops[0]?.body).toEqual(stops[1]?.body);
+    });
+
+    it("drops the confirmation when the sandbox ended elsewhere", async () => {
+        const live = connection();
+        const stopped = { ...builder, state: "stopped", stateAt: NOW, idleAt: null };
+        const { store } = open(
+            {
+                "GET v0/sandboxes": [page([builder]), page([stopped])],
+                "GET v0/sandboxes/tiers": [tiers],
+            },
+            { sync: live.sync },
+        );
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.sandboxStopOpen("sbx-builder");
+        live.event("sandbox.updated", { sandboxId: "sbx-builder" });
+        await vi.waitFor(() => expect(store.get().stop).toBeUndefined());
+    });
+
+    it("saves the idle limit, showing it at once and the server's after", async () => {
+        const { store, sent } = open({
+            "GET v0/sandboxes": [page([builder]), page([builder], 120)],
+            "GET v0/sandboxes/tiers": [tiers],
+            "PUT v0/sandboxes/settings": [{ idleMinutes: 120 }],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.idleMinutesUpdate(120);
+        expect(store.get().idleMinutes).toBe(120);
+        expect(store.get().idleSaving).toBe(true);
+        await vi.waitFor(() => expect(store.get().idleSaving).toBe(false));
+        expect(store.get().idleMinutes).toBe(120);
+        expect(sent.find((entry) => entry.route === "PUT v0/sandboxes/settings")?.body).toEqual({
+            idleMinutes: 120,
+            mutationId: expect.any(String),
+        });
+    });
+
+    it("refuses an idle limit outside 5 to 1,440 minutes without sending it", async () => {
+        const { store, sent } = open({
+            "GET v0/sandboxes": [page([builder])],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.idleMinutesUpdate(4);
+        store.idleMinutesUpdate(1_441);
+        store.idleMinutesUpdate(7.5);
+        expect(store.get().idleMinutes).toBe(60);
+        expect(sent.some((entry) => entry.route.startsWith("PUT"))).toBe(false);
+    });
+
+    it("puts the idle limit back and says why when it is refused", async () => {
+        const { store } = open({
+            "GET v0/sandboxes": [page([builder])],
+            "GET v0/sandboxes/tiers": [tiers],
+            "PUT v0/sandboxes/settings": [
+                new HappyCloudRequestRefusal(
+                    "Only owners can change this.",
+                    "forbidden",
+                    403,
+                    undefined,
+                ),
+            ],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        store.idleMinutesUpdate(15);
+        await vi.waitFor(() => expect(store.get().idleSaveError).toBeDefined());
+        await vi.waitFor(() => expect(store.get().idleMinutes).toBe(60));
+        expect(store.get().idleSaving).toBe(false);
+        expect(store.get().idleSaveError?.message).toBe("Only owners can change this.");
+    });
+
+    it("moves its clock on while watched, and stops when nobody watches", async () => {
+        vi.useFakeTimers();
+        let clock = NOW;
+        const wire = cluster({
+            "GET v0/permissions": [MANAGER],
+            "GET v0/sandboxes": [page([builder])],
+            "GET v0/sandboxes/tiers": [tiers],
+        });
+        const store = happyAgentSandboxesStoreCreate({ request: wire.request, now: () => clock });
+        opened.push(store);
+        const unsubscribe = store.subscribe(() => undefined);
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        clock += 15_000;
+        vi.advanceTimersByTime(15_000);
+        expect(store.get().now).toBe(NOW + 15_000);
+        unsubscribe();
+        clock += 15_000;
+        vi.advanceTimersByTime(15_000);
+        expect(store.get().now).toBe(NOW + 15_000);
+    });
+});

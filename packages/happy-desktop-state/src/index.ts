@@ -322,6 +322,7 @@ export * from "./happyAgent/happyAgentGenUiForm.js";
 export * from "./happyAgent/happyAgentGenUiFormsStore.js";
 export * from "./happyAgent/happyAgentComputeStore.js";
 export * from "./happyAgent/happyAgentTunnelsStore.js";
+export * from "./happyAgent/happyAgentSandboxesStore.js";
 export * from "./features/featureAvailabilityStore.js";
 export * from "./pipelines/pipelineTypes.js";
 export * from "./pipelines/pipelinesStore.js";
