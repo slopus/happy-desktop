@@ -130,15 +130,15 @@ it("hangs a pool's accounts under the pool's account, named as the catalog names
         },
         { onModelChange: vi.fn(), onEffortChange: vi.fn() },
     );
-    expect(props.services[0]!.accounts.map((account) => [account.id, account.members])).toEqual([
+    expect(props.services.map((service) => [service.label, service.accounts[0]!.members])).toEqual([
         [
-            "codex_pool",
+            "Pool",
             [
                 { id: "codex", label: "Current CLI" },
                 { id: "codex_second", label: "codex_second" },
             ],
         ],
-        ["codex", undefined],
+        ["Current CLI", undefined],
     ]);
 });
 

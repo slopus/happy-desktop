@@ -258,7 +258,7 @@ it("maps hidden, switched-off, and missing accounts into the pill's notices", ()
     expect(hidden.services[0]!.accounts.map((account) => account.id)).toEqual(["claude"]);
     expect(hidden.selectionModel).toMatchObject({ id: "opus", label: "Opus 5.5" });
     expect(hidden.selection).toEqual({
-        service: "claude",
+        service: "claude_extra",
         account: "claude_extra",
         model: "opus",
         effort: "high",

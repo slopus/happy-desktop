@@ -2,7 +2,6 @@ import {
     happyAgentChiefOfStaffRequestText,
     happyAgentCloudOperatorProvider,
     happyAgentModelUsesTop,
-    happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentCloudCredential,
     type HappyAgentCloudProvidersSnapshot,
@@ -41,45 +40,6 @@ import {
 } from "./happyAgentCloudAccountName";
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
-
-/** The picker names a model family, not the CLI that serves it. */
-function familyOf(type: string): string {
-    switch (type) {
-        case "claude-code":
-        case "claude_code":
-        case "anthropic":
-            return "claude";
-        case "codex":
-            return "openai";
-        default:
-            return type;
-    }
-}
-
-function serviceOf(option: HappyAgentModelOption): string {
-    return option.cloudPoolLabel === undefined
-        ? option.providerType
-        : familyOf(option.providerType);
-}
-
-function accountLabelOf(
-    option: HappyAgentModelOption,
-    options: readonly HappyAgentModelOption[],
-): string {
-    const pool = option.cloudPoolLabel;
-    if (pool === undefined) return option.providerName ?? option.providerId;
-    // A team's API and subscription pools can both serve the same family.
-    // Qualify a name only when it otherwise describes two actual choices.
-    const peers = options.filter(
-        (other) =>
-            other.providerId !== option.providerId &&
-            other.cloudPoolLabel === pool &&
-            serviceOf(other) === serviceOf(option),
-    );
-    if (peers.length === 0) return pool;
-    const source = happyAgentServiceName(option.providerType);
-    return `${pool} · ${peers.some((peer) => peer.providerType === option.providerType) ? option.providerId : source}`;
-}
 
 function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
     return {
@@ -146,17 +106,6 @@ function accountsManageOf(
     return {};
 }
 
-/**
- * Maps a session menu snapshot into props for the shared composer model pill.
- *
- * Providers sharing a configured type are accounts of one service, listed in
- * catalog order. The service holding the current model opens on that model's
- * provider; any other service opens on its first account. A hidden account is
- * not listed, but a selection on it stays, named beside a grey notice; one
- * that is switched off or gone gets a red notice that can ask the Chief of
- * Staff for help. A pool lists the accounts it routes through under it, hidden
- * ones included.
- */
 /** A cloud chat's account, as the model picker shows and moves it. */
 export interface HappyAgentComposerModelCloudAccount {
     /** The credential the chat is on, or asked to move to; absent until it has one. */
@@ -165,6 +114,15 @@ export interface HappyAgentComposerModelCloudAccount {
     readonly onSelect: (pool: string, member: string | undefined) => void;
 }
 
+/**
+ * Maps a session menu snapshot into props for the shared composer model pill.
+ *
+ * Each provider is its own group, titled and listing models exactly as the
+ * server names them. A hidden provider is not listed, but a selection on it
+ * stays, named beside a grey notice; one that is switched off or gone gets a
+ * red notice that can ask the Chief of Staff for help. A pool lists the
+ * accounts it routes through under it, hidden ones included.
+ */
 export function happyAgentComposerModelControlProps(
     menus: HappyAgentMenusSnapshot,
     handlers: {
@@ -193,46 +151,35 @@ export function happyAgentComposerModelControlProps(
         readonly uses?: HappyAgentModelUsesDocument;
     },
 ): ComposerModelControlProps {
-    const services: (ComposerModelService & { accounts: ComposerModelAccount[] })[] = [];
+    // Each provider owns its title and model list, even when several use the same protocol.
+    const byProvider = new Map<string, ComposerModelAccount>();
     for (const option of menus.modelOptions) {
-        const id = serviceOf(option);
-        let service = services.find((candidate) => candidate.id === id);
-        if (service === undefined) {
-            service = {
-                id,
-                label: happyAgentServiceName(familyOf(option.providerType)),
-                ...(option.cloudPoolLabel === undefined ? {} : { omitSoleAccountName: true }),
-                account: option.providerId,
-                accounts: [],
-            };
-            services.push(service);
-        }
-        let account = service.accounts.find((candidate) => candidate.id === option.providerId);
-        if (account === undefined) {
+        let account = byProvider.get(option.providerId);
+        if (!account) {
             account = {
                 id: option.providerId,
-                label: accountLabelOf(option, menus.modelOptions),
+                label: option.providerName ?? option.providerId,
                 models: [],
                 ...(option.poolMembers === undefined
                     ? {}
                     : {
                           members: option.poolMembers.map((member) => ({
                               id: member.providerId,
-                              label:
-                                  happyAgentCloudAccountName(
-                                      member.providerName ?? member.providerId,
-                                      option.providerType,
-                                  ) ??
-                                  member.providerName ??
-                                  member.providerId,
+                              label: member.providerName ?? member.providerId,
                           })),
                       }),
             };
-            service.accounts.push(account);
+            byProvider.set(option.providerId, account);
         }
-        if (option.providerId === menus.currentProviderId) service.account = option.providerId;
         account.models = [...account.models, choiceOf(option)];
     }
+    const services: ComposerModelService[] = Array.from(byProvider.values(), (account) => ({
+        id: account.id,
+        label: account.label,
+        omitSoleAccountName: true,
+        account: account.id,
+        accounts: [account],
+    }));
     const listed = menus.modelOptions.some(
         (option) =>
             option.providerId === menus.currentProviderId &&
@@ -246,15 +193,6 @@ export function happyAgentComposerModelControlProps(
             (option) =>
                 option.providerId === providerId && option.modelId === modelId && !option.disabled,
         );
-    /* A family's models in the catalog's order, which lists the strongest first;
-     * one model served by several accounts takes a single place. */
-    const familyModels = new Map<string, string[]>();
-    for (const option of menus.modelOptions) {
-        const family = familyOf(option.providerType);
-        const models = familyModels.get(family) ?? [];
-        if (!models.includes(option.modelId)) models.push(option.modelId);
-        familyModels.set(family, models);
-    }
     const quickPicks =
         handlers.uses === undefined
             ? []
@@ -266,10 +204,13 @@ export function happyAgentComposerModelControlProps(
                   );
                   if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
                       return undefined;
-                  const family = familyOf(option.providerType);
+                  const family = option.providerId;
                   return {
                       family,
-                      model: familyModels.get(family)?.indexOf(option.modelId) ?? 0,
+                      model:
+                          byProvider
+                              .get(family)
+                              ?.models.findIndex((model) => model.id === option.modelId) ?? 0,
                       effort,
                       account: menus.modelOptions.indexOf(option),
                   };
@@ -279,7 +220,7 @@ export function happyAgentComposerModelControlProps(
                       ? []
                       : [
                             {
-                                service: serviceOf(option),
+                                service: option.providerId,
                                 account: use.providerId,
                                 model: use.modelId,
                                 ...(use.effort === undefined ? {} : { effort: use.effort }),
@@ -297,7 +238,7 @@ export function happyAgentComposerModelControlProps(
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
         ...accountsManageOf(handlers.onAccountsManage, ask),
         selection: {
-            service: current ? serviceOf(current) : menus.currentProviderId,
+            service: menus.currentProviderId,
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,
