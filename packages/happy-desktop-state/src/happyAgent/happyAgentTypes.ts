@@ -54,8 +54,12 @@ export type HappyAgentBotId = string & { readonly [happyAgentBotIdBrand]: true }
 /** Branded identifier of a task the daemon owns durably (CUID2 on the wire). */
 export type HappyAgentTaskId = string & { readonly [happyAgentTaskIdBrand]: true };
 
-/** Where Happy Cloud places a bot; see `HappyAgentBot.kind`. */
-export type HappyAgentBotKind = "personal";
+/**
+ * Who sees a Happy Cloud bot: `private`, only the member who made it;
+ * `personal`, the whole team, each member in a conversation of their own;
+ * `shared`, the whole team, in one conversation they all share.
+ */
+export type HappyAgentBotKind = "private" | "personal" | "shared";
 
 /**
  * A bot: one persistent assistant, one dedicated workspace, one conversation
@@ -90,9 +94,9 @@ export interface HappyAgentBot {
     /** Daemon-provided built-in bot identity; null or absent for ordinary bots. */
     readonly systemKey?: string | null;
     /**
-     * Where Happy Cloud places the bot: always `personal`, listed under Bots
-     * with each member talking to it in a conversation of their own, the
-     * Chief of Staff included. Absent on a Happy Agent daemon.
+     * Who sees the bot Happy Cloud places, and whose conversation it is; see
+     * `HappyAgentBotKind`. Every kind is listed under Bots, the Chief of Staff
+     * included. Absent on a Happy Agent daemon.
      */
     readonly kind?: HappyAgentBotKind;
     /** Whether the reader may change the bot's name, picture, and instructions. Happy Cloud only. */

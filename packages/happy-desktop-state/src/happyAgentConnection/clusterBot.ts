@@ -1,6 +1,18 @@
 import type { Bot, RenameBotRequest } from "@slopus/happy-agent-client";
 
 /**
+ * Who sees a Happy Cloud bot: `private`, only the member who made it, in their
+ * own conversation; `personal`, the whole team, each member in a conversation
+ * of their own; `shared`, the whole team, in one conversation they all share.
+ */
+export type ClusterBotKind = "private" | "personal" | "shared";
+
+/** A kind this client knows; a bot of any other is listed as a daemon's is. */
+function clusterBotKindIs(kind: unknown): kind is ClusterBotKind {
+    return kind === "private" || kind === "personal" || kind === "shared";
+}
+
+/**
  * The bot fields Happy Cloud sends beside the ones every Happy Agent sends.
  *
  * The published `@slopus/happy-agent-client` does not declare them yet, so
@@ -8,8 +20,8 @@ import type { Bot, RenameBotRequest } from "@slopus/happy-agent-client";
  * sends none of them, and a bot without `kind` is listed as it always was.
  */
 export interface ClusterBotFields {
-    /** Every Happy Cloud bot is personal: each member talks to it in a conversation of their own. */
-    readonly kind?: "personal";
+    /** Who sees the bot and whose conversation it is; see `ClusterBotKind`. */
+    readonly kind?: ClusterBotKind;
     /** Whether the caller may change the bot's name, picture, and instructions. */
     readonly editable?: boolean;
     /** The bot's instructions, present when the caller may edit them. */
@@ -44,7 +56,7 @@ export function clusterBotFields(
 ): Omit<ClusterBotFields, "disabledAt"> & { readonly disabledAt?: number } {
     const cluster: ClusterBot = bot;
     return {
-        ...(cluster.kind === "personal" ? { kind: cluster.kind } : {}),
+        ...(clusterBotKindIs(cluster.kind) ? { kind: cluster.kind } : {}),
         ...(typeof cluster.editable === "boolean" ? { editable: cluster.editable } : {}),
         ...(typeof cluster.instructions === "string" ? { instructions: cluster.instructions } : {}),
         ...(typeof cluster.revision === "number" ? { revision: cluster.revision } : {}),

@@ -252,6 +252,17 @@ export type SidebarItem = {
      * go without the sidebar claiming they already went there.
      */
     voiceFocus?: boolean;
+    /**
+     * A quiet glyph right after the name for something lasting about what the
+     * row stands for, such as who can see a bot. `label` is its accessible name
+     * and the words shown while the pointer rests on it.
+     */
+    labelMark?: SidebarItemLabelMark;
+};
+/** A row's `labelMark`: its glyph, and what it says. */
+export type SidebarItemLabelMark = {
+    icon: IconName;
+    label: string;
 };
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
@@ -2259,6 +2270,7 @@ function SidebarRow({
             data-unread={unread() ? "" : undefined}
             data-muted={item().muted ? "" : undefined}
             data-voice-focus={item().voiceFocus ? "" : undefined}
+            data-label-mark={item().labelMark ? "" : undefined}
             data-dragging={props.dragging ? "" : undefined}
             data-grabbed={props.grabbed ? "" : undefined}
             disabled={props.disabled}
@@ -2554,6 +2566,17 @@ function SidebarRow({
                                 item().label
                             )}
                         </span>
+                        {item().labelMark ? (
+                            <span
+                                aria-label={item().labelMark!.label}
+                                className="happy-sidebar__item-label-mark"
+                                data-happy-desktop-ui="sidebar-item-label-mark"
+                                role="img"
+                                title={item().labelMark!.label}
+                            >
+                                <Icon name={item().labelMark!.icon} size={12} />
+                            </span>
+                        ) : null}
                         {item().voiceFocus ? (
                             <span
                                 aria-label="Voice focus"

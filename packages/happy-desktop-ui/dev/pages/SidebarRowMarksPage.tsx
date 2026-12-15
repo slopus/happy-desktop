@@ -1,4 +1,4 @@
-import { Sidebar, type SidebarSection } from "../../src/Sidebar";
+import { Sidebar, type SidebarItemLabelMark, type SidebarSection } from "../../src/Sidebar";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 
@@ -8,9 +8,24 @@ export const componentNumber = "P-030";
 const noop = () => undefined;
 
 /**
+ * Who can see a Happy Cloud bot, as the app marks it after the name: a lock
+ * for a private bot, people for a personal or shared one. A Happy Agent
+ * daemon's bot wears no mark.
+ */
+const PRIVATE_BOT: SidebarItemLabelMark = { icon: "lock", label: "Only you can see this bot" };
+const PERSONAL_BOT: SidebarItemLabelMark = {
+    icon: "users",
+    label: "Your team sees this bot; your conversation with it is private",
+};
+const SHARED_BOT: SidebarItemLabelMark = {
+    icon: "users",
+    label: "Shared with your team: everyone sees one conversation",
+};
+
+/**
  * Every fixed and typed row the app's sidebar draws, in the app's order:
- * Activity and Artifacts are the first group, then Bots, Tasks, and Projects
- * with the home project.
+ * Activity and Artifacts are the first group, then Bots — one of each kind,
+ * and a daemon's without one — Tasks, and Projects with the home project.
  */
 const SECTIONS: readonly SidebarSection[] = [
     {
@@ -24,7 +39,27 @@ const SECTIONS: readonly SidebarSection[] = [
         id: "bots",
         label: "Bots",
         items: [
-            { id: "chief", kind: "agent", label: "Chief of Staff", placeholderSeed: "chief" },
+            {
+                id: "chief",
+                kind: "agent",
+                label: "Chief of Staff",
+                labelMark: PERSONAL_BOT,
+                placeholderSeed: "chief",
+            },
+            {
+                id: "journal",
+                kind: "agent",
+                label: "Journal",
+                labelMark: PRIVATE_BOT,
+                placeholderSeed: "journal",
+            },
+            {
+                id: "release",
+                kind: "agent",
+                label: "Release coordinator with a long name",
+                labelMark: SHARED_BOT,
+                placeholderSeed: "release",
+            },
             { id: "notes", kind: "agent", label: "Release notes", placeholderSeed: "notes" },
         ],
     },

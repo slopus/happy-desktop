@@ -1830,6 +1830,37 @@
     height: 16px;
 }
 
+/* A quiet mark right after the name, such as who can see a bot. It wears the
+   row's own colour and the microphone's 16px box, so the two sit alike. */
+.happy-sidebar__item-label-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+}
+
+/* Outside the trailing-fold run the name takes the row's free space, which
+   would park the mark at the far edge. A marked row sizes the name to its text
+   instead, ellipsized like a name in that run, and the last mark after it takes
+   the free space, so the trailing lane keeps its column. */
+.happy-sidebar__item[data-label-mark] > .happy-sidebar__item-label {
+    flex: 0 1 auto;
+    text-overflow: ellipsis;
+    mask-image: none;
+}
+
+.happy-sidebar__item[data-label-mark] > .happy-sidebar__item-label-mark,
+.happy-sidebar__item[data-label-mark] > .happy-sidebar__item-voice {
+    margin-right: auto;
+}
+
+.happy-sidebar__item[data-label-mark]
+    > .happy-sidebar__item-label-mark:has(+ .happy-sidebar__item-voice) {
+    margin-right: 0;
+}
+
 /* Takes the heading's free space so the microphone stands beside the label
    rather than midway between it and the heading's controls. */
 .happy-sidebar__section-voice {

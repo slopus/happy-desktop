@@ -230,6 +230,7 @@ import type {
     HappyAgentVoiceSettingsStore,
     HappyAgentBot,
     HappyAgentBotCreating,
+    HappyAgentBotKind,
     HappyAgentBotSubtask,
     HappyAgentSubtaskRoot,
     HappyAgentTask,
@@ -492,6 +493,7 @@ import {
     type KeyboardShortcut,
     type RepositoryStackEntry,
     type SidebarItem,
+    type SidebarItemLabelMark,
     type SidebarNumberShortcutTarget,
     type SidebarReorder,
     type SidebarSection,
@@ -1619,8 +1621,23 @@ export function botSidebarItem(
         ...sidebarActivity(bot.conversation.activity),
         ...sidebarUnread([bot.conversation]),
         ...(muted ? { muted: true } : {}),
+        ...(bot.kind === undefined ? {} : { labelMark: BOT_VISIBILITY_MARKS[bot.kind] }),
     };
 }
+
+/**
+ * Who can see a Happy Cloud bot, as the mark after its name says it: a lock
+ * for the reader's own, people for one the team sees. A Happy Agent daemon's
+ * bot has no kind and wears none.
+ */
+const BOT_VISIBILITY_MARKS: Readonly<Record<HappyAgentBotKind, SidebarItemLabelMark>> = {
+    private: { icon: "lock", label: "Only you can see this bot" },
+    personal: {
+        icon: "users",
+        label: "Your team sees this bot; your conversation with it is private",
+    },
+    shared: { icon: "users", label: "Shared with your team: everyone sees one conversation" },
+};
 
 /**
  * What a row says is unread across the conversations it holds: only that

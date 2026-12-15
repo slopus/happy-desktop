@@ -8,8 +8,8 @@ import type {
 } from "./happyAgentTypes.js";
 
 /*
- * Every bot is listed under Bots: Happy Cloud's, which are all personal, and a
- * Happy Agent daemon's, which carry no kind.
+ * Every bot is listed under Bots: Happy Cloud's, of every kind, and a Happy
+ * Agent daemon's, which carry no kind.
  */
 
 function bot(id: string, kind?: HappyAgentBotKind, systemKey?: string): HappyAgentBot {

@@ -10612,7 +10612,7 @@ export function happyAgentWorkspaceStoreCreate(
         botSettingsOpen(botId) {
             if (botSettings?.submitting) return;
             const bot = list.get().bots.find((candidate) => candidate.id === botId);
-            if (bot?.editable !== true || bot.kind !== "personal") return;
+            if (bot?.editable !== true || bot.kind === undefined) return;
             botSettings = {
                 botId,
                 name: bot.name,

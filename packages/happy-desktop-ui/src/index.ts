@@ -410,6 +410,7 @@ export {
     type SidebarHeaderAction,
     type SidebarItem,
     type SidebarItemAction,
+    type SidebarItemLabelMark,
     type SidebarNumberShortcutTarget,
     type SidebarProps,
     type SidebarReorder,
