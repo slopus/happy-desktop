@@ -20,6 +20,7 @@ export * from "./appearance/appearanceStore.js";
 export * from "./appearance/customTheme.js";
 export * from "./appearance/appearanceThemeSync.js";
 export * from "./keepAwake/keepAwakeStore.js";
+export * from "./fileDownloads/fileDownloadsStore.js";
 export * from "./commandPalette/commandPaletteStore.js";
 export * from "./commandPalette/searchStore.js";
 export * from "./commandPalette/searchTypes.js";

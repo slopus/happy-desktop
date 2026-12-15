@@ -2346,6 +2346,130 @@
     -webkit-line-clamp: 4;
 }
 
+/* The downloads mark: the footer marks' trigger widened to carry the share
+   that has arrived, in the page's ink rather than the update mark's warning
+   colour, since a download is the reader's own act and nothing is wrong. A
+   failure turns it red. Its card is as wide as the footer row so a file name
+   has room, and its list scrolls inside the card instead of growing it. */
+.happy-sidebar-downloads-action__trigger {
+    gap: 4px;
+    width: auto;
+    min-width: 28px;
+    padding: 0 6px;
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-sidebar-downloads-action[data-state="failed"] .happy-sidebar-update__trigger {
+    color: var(--status-error);
+}
+
+.happy-sidebar-downloads-action__panel {
+    max-width: none;
+    max-height: 320px;
+}
+
+.happy-sidebar-downloads-action__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 28px;
+    padding: 6px 6px 6px 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-sidebar-downloads-action__list {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+}
+
+.happy-sidebar-downloads-action__entry {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 6px 6px 12px;
+}
+
+.happy-sidebar-downloads-action__entry + .happy-sidebar-downloads-action__entry {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-sidebar-downloads-action__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin-right: 4px;
+}
+
+.happy-sidebar-downloads-action__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-sidebar-downloads-action__detail {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 14px;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-sidebar-downloads-action__entry[data-status="failed"]
+    .happy-sidebar-downloads-action__detail {
+    color: var(--status-error);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The same 4px track and full-ink fill as every other bar in the product
+   (segmented-progress.css): the fill slides in from the left by the share it
+   has not reached and is clipped by the track. A download whose size is not
+   known has no fill to draw and keeps its empty track. */
+.happy-sidebar-downloads-action__track {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+    height: 4px;
+    margin-top: 4px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-selected);
+}
+
+.happy-sidebar-downloads-action__fill {
+    display: block;
+    flex: none;
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--text);
+    transform: translateX(calc((var(--happy-progress, 0) - 1) * 100%));
+    transition: transform 260ms ease-out;
+}
+
 /* A refused sidebar act, on the same card as the footer marks but as wide as
    the footer row: the warning glyph, the reason, and the control that puts it
    away. Even 6px insets keep the dismiss button's corner parallel to the

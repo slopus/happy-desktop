@@ -349,6 +349,7 @@ import {
     type ConsoleWatchStore,
     consoleWatchStoreNoop,
     SidebarConsoleAction,
+    SidebarDownloadsAction,
     type MediaWindowOpener,
     Button,
     CommandPalette,
@@ -546,7 +547,7 @@ import {
     type AppBugReportHost,
 } from "./bugReport";
 import { changedFileRenderedDiffOffered } from "./changedFileRenderedDiff";
-import { fileDownload } from "./fileDownload";
+import { fileDownload, fileDownloadsStore } from "./fileDownload";
 import { imageCopy } from "./imageCopy";
 import { textCopy } from "./textCopy";
 import { reactFrameInputUpdate, reactFrameSubscribe } from "./reactFrameSubscribe";
@@ -4335,6 +4336,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         consoleWatchStore.get,
         consoleWatchStore.get,
     );
+    const fileDownloads = useSyncExternalStore(
+        fileDownloadsStore.subscribe,
+        fileDownloadsStore.get,
+        fileDownloadsStore.get,
+    );
     const statusBar = useSyncExternalStore(
         statusBarStore.subscribe,
         statusBarStore.get,
@@ -4877,6 +4883,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {sidebarOutage}
                     {remoteConnection}
                     {sidebarUpdate}
+                    <SidebarDownloadsAction
+                        downloads={fileDownloads.downloads}
+                        onCancel={fileDownloadsStore.downloadCancel}
+                        onDismiss={fileDownloadsStore.downloadDismiss}
+                        onFinishedClear={fileDownloadsStore.downloadsFinishedClear}
+                        onRetry={fileDownloadsStore.downloadRetry}
+                    />
                     {consoleWatch.enabled ? (
                         <SidebarConsoleAction
                             entries={consoleWatch.entries}

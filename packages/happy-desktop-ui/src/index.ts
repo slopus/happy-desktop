@@ -485,6 +485,7 @@ export {
 export { ConversationEntryView, type ConversationEntryViewProps } from "./ConversationEntryView";
 export { DelegatedAgentActivity, type DelegatedAgentActivityProps } from "./DelegatedAgentActivity";
 export { ContextMenu, type ContextMenuProps } from "./ContextMenu";
+export { SidebarDownloadsAction, type SidebarDownloadsActionProps } from "./SidebarDownloadsAction";
 export {
     FileDownloadContext,
     FileRevealContext,
