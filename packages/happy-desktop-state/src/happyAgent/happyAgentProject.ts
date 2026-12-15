@@ -95,11 +95,7 @@ function wireOf(model: object | undefined): string | undefined {
 }
 
 /** Projects Happy Agent's `/v0/config` model catalog into the product model vocabulary. */
-export function happyAgentModelCatalogProject(
-    config: DaemonConfig,
-    /** The server's address, where its plugin pictures are served; without it none are. */
-    endpoint?: string,
-): HappyAgentModelCatalog {
+export function happyAgentModelCatalogProject(config: DaemonConfig): HappyAgentModelCatalog {
     return {
         defaultModelId: config.defaults.modelId,
         defaultProviderId: config.defaults.providerId,
@@ -112,7 +108,6 @@ export function happyAgentModelCatalogProject(
             // Happy Cloud adds the picker section beyond the daemon's schema.
             const group = happyAgentProviderGroupRead(
                 (provider as { readonly group?: unknown }).group,
-                endpoint,
             );
             const references = provider.models.filter((model) => model.enabled);
             const models = references.flatMap((reference) => {
