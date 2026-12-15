@@ -363,8 +363,6 @@ export interface HappyAgentModel {
 }
 
 export interface HappyAgentModelProvider {
-    /** The server plugin managing access to this provider, when present. */
-    readonly pluginId?: string;
     readonly id: string;
     /** Cloud picker name: Team or Personal for a default pool, otherwise its configured name. */
     readonly cloudPoolLabel?: string;
@@ -1029,8 +1027,6 @@ export interface HappyAgentSlashCommand {
 // ---------------------------------------------------------------------------
 
 export interface HappyAgentModelOption {
-    /** The server plugin managing access to this provider, when present. */
-    readonly pluginId?: string;
     readonly providerId: string;
     /** The cloud pool's picker name; absent for a local provider. */
     readonly cloudPoolLabel?: string;
