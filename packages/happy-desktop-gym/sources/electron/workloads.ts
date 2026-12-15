@@ -5044,8 +5044,24 @@ async function streamingScrollRun(
     const runningStatus = page.locator(
         '[data-happy-desktop-ui="sidebar-item"][data-active][data-status="working"]',
     );
-    await composer.press("Enter");
-    await runningStatus.waitFor({ state: "visible", timeout: 30_000 });
+    const sendUntilFirstLine = async (marker: string) => {
+        // Poll every frame for real response text. Both the sidebar and the
+        // outgoing prompt can arrive first. A backoff can leave only the growing
+        // response visible, whose bottom edge moves with every new line.
+        await composer.press("Enter");
+        await page.waitForFunction(
+            (marker) =>
+                document.querySelector(
+                    '[data-happy-desktop-ui="sidebar-item"][data-active][data-status="working"]',
+                ) !== null &&
+                document
+                    .querySelector('[data-happy-desktop-ui="message-list"]:not([inert] *)')
+                    ?.textContent?.includes(`Gym transcript line 1 · script=${marker}`) === true,
+            marker,
+            { polling: "raf", timeout: 30_000 },
+        );
+    };
+    await sendUntilFirstLine(unstickMarker);
     const listBox = await list.boundingBox();
     if (!listBox) throw new Error("The streaming transcript has no wheel target.");
     await page.mouse.move(listBox.x + listBox.width / 2, listBox.y + listBox.height / 2);
@@ -5200,21 +5216,7 @@ async function streamingScrollRun(
             { capture: true, once: true },
         );
     });
-    // Arm before Enter. Poll on each frame for actual response text, not the
-    // outgoing prompt. A backoff between probes can leave only the growing
-    // response visible, whose bottom edge moves with every new line.
-    await composer.press("Enter");
-    await page.waitForFunction(
-        (marker) =>
-            document.querySelector(
-                '[data-happy-desktop-ui="sidebar-item"][data-active][data-status="working"]',
-            ) !== null &&
-            document
-                .querySelector('[data-happy-desktop-ui="message-list"]:not([inert] *)')
-                ?.textContent?.includes(`Gym transcript line 1 · script=${marker}`) === true,
-        microUnstickMarker,
-        { polling: "raf", timeout: 30_000 },
-    );
+    await sendUntilFirstLine(microUnstickMarker);
     await page.mouse.wheel(0, -4);
     await page.evaluate(
         () =>
