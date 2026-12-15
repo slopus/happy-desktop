@@ -162,7 +162,7 @@ async function scenarioRun(name: LiveVoiceEval, authFile: string, artifactDirect
     let window: LiveVoiceWindow | undefined;
     const outcome: Record<string, unknown> = { root: paths.root };
     try {
-        await happyAgentClientCreate(runtime.socketPath, runtime.token).completeOnboarding();
+        await happyAgentClientCreate(runtime.endpoint, runtime.token).completeOnboarding();
         const harbor = await harborSeed(runtime, inference);
         outcome.fixture = Object.fromEntries(
             [...harbor.tasks.values()].map((task) => [task.name, task]),
@@ -428,7 +428,7 @@ function focusOf(context: Context, events: readonly ControlEvent[]): string | nu
 
 /** The Voice subtask's conversation, read through the API while the daemon still runs. */
 async function voiceConversationWrite(runtime: StartedHappyAgentRuntime, path: string) {
-    const client = happyAgentClientCreate(runtime.socketPath, runtime.token);
+    const client = happyAgentClientCreate(runtime.endpoint, runtime.token);
     const conversations: Record<string, unknown> = {};
     for (const id of await voiceSubtaskIds(client))
         conversations[id] = await client.getMessages(id);
@@ -684,7 +684,7 @@ const SCENARIOS: Record<LiveVoiceEval, (context: Context) => Promise<void>> = {
             greeting.transcripts.join(" ") || "silence",
             "soft",
         );
-        const client = happyAgentClientCreate(context.runtime.socketPath, context.runtime.token);
+        const client = happyAgentClientCreate(context.runtime.endpoint, context.runtime.token);
         context.inference.script(ship.agentId, "Ship the cache", [
             {
                 content: [{ type: "text", text: BENCHMARK_REPLY }],

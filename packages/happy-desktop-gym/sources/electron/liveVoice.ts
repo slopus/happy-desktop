@@ -145,14 +145,14 @@ export async function gymLiveVoiceRun(options: {
         const configuration = `[settings]\nhappy_integration = false\nmenu_bar = false\n[profile]\nname = "Voice Gym"\nemail = "voice-gym@example.invalid"\n[providers]\ndefault_enable = false\n[providers.voice]\ntype = "codex"\nenabled = true\nhidden = ${options.poolDefault === true}\ncredential_isolation = true\nauth_file = ${JSON.stringify(options.authFile)}\n${options.poolDefault ? '[providers.voice_pool]\ntype = "smart"\nstrategy = "round_robin"\nproviders = ["voice"]\nenabled = true\n' : ""}[defaults]\nprovider = "${options.poolDefault ? "voice_pool" : "voice"}"\nmodel = "openai/gpt-6-astra"\neffort = "medium"\n`;
         runtime = await happyAgentRuntimeCreate(paths, undefined, configuration);
         const { config } = await happyAgentClientCreate(
-            runtime.socketPath,
+            runtime.endpoint,
             runtime.token,
         ).getConfig();
         result.serverControllerDefault = config.defaults;
         if (config.defaults.providerId !== result.controllerProvider)
             throw new Error("The daemon did not select the intended controller default.");
         result.onboardingBeforeApp = await happyAgentClientCreate(
-            runtime.socketPath,
+            runtime.endpoint,
             runtime.token,
         ).getOnboarding();
         console.log(
@@ -370,7 +370,7 @@ export async function gymLiveVoiceRun(options: {
         const hello = events.find((event) => event.frame.type === "hello");
         if (!hello || typeof hello.frame.sessionId !== "string")
             throw new Error("The provider call did not report its durable session identity.");
-        const client = happyAgentClientCreate(runtime.socketPath, runtime.token);
+        const client = happyAgentClientCreate(runtime.endpoint, runtime.token);
         let closed = await client.getLiveSession(hello.frame.sessionId as Cuid2);
         const closeDeadline = Date.now() + 45_000;
         while (closed.session.status === "closing" && Date.now() < closeDeadline) {

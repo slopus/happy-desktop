@@ -126,7 +126,7 @@ export async function harborSeed(
     runtime: StartedHappyAgentRuntime,
     inference: FixtureInference,
 ): Promise<HarborFixture> {
-    const client = happyAgentClientCreate(runtime.socketPath, runtime.token);
+    const client = happyAgentClientCreate(runtime.endpoint, runtime.token);
     const tasks = new Map<string, HarborTask>();
     const create = async (
         name: string,
@@ -218,7 +218,7 @@ export async function conversationTail(
     runtime: StartedHappyAgentRuntime,
     agentId: string,
 ): Promise<{ userText: string | null; draft: string | null }> {
-    const client = happyAgentClientCreate(runtime.socketPath, runtime.token);
+    const client = happyAgentClientCreate(runtime.endpoint, runtime.token);
     const history = await client.getMessages(agentId as Cuid2);
     const users: string[] = [];
     // Message shapes vary by kind; a person's text is any `role: "user"` record's text.

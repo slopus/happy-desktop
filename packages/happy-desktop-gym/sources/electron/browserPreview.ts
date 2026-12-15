@@ -3,7 +3,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { ElectronApplication, Page } from "playwright";
-import { createServer as viteServerCreate, type Plugin, type ViteDevServer } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
+import { viteTestServer } from "./viteTestServer.js";
 import { happyAgentRuntimeCreate, type StartedHappyAgentRuntime } from "./happyAgentRuntime.js";
 import { gymInferenceServerCreate } from "./inferenceServer.js";
 import { gymElectronInvisibleAssert, gymElectronLaunch } from "./launch.js";
@@ -339,16 +340,8 @@ export async function previewSiteStart(site: string): Promise<ViteDevServer> {
         join(site, "index.html"),
         `<!doctype html><html><head><title>Preview</title></head><body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>\n`,
     );
-    const server = await viteServerCreate({
-        root: site,
-        configFile: false,
-        logLevel: "silent",
-        plugins: [routes],
-        // `localhost` is what a person types; the server answers on loopback.
-        server: { host: "localhost", port: 0, strictPort: false },
-    });
-    await server.listen();
-    return server;
+    // `localhost` is what a person types; the server answers on loopback.
+    return viteTestServer({ root: site, logLevel: "silent", plugins: [routes] }, "localhost");
 }
 
 export function viteBase(server: ViteDevServer): string {

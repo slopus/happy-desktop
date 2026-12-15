@@ -124,7 +124,7 @@ export async function gymLiveVoiceRemoteRun(options: {
         const remoteToken = randomBytes(32).toString("base64url");
         await remoteInference.start();
         remote = await happyAgentRuntimeCreate(remotePaths, remoteInference);
-        await happyAgentClientCreate(remote.socketPath, remote.token).completeOnboarding();
+        await happyAgentClientCreate(remote.endpoint, remote.token).completeOnboarding();
         const remoteRepository = join(remotePaths.projects, remoteProject);
         await gitRepositoryCreate(
             remoteRepository,
@@ -150,7 +150,7 @@ export async function gymLiveVoiceRemoteRun(options: {
         );
         if (remote.environment.HAPPY_GYM_INFERENCE_URL)
             throw new Error("The remote unexpectedly kept deterministic inference.");
-        const remoteClient = happyAgentClientCreate(remote.socketPath, remote.token);
+        const remoteClient = happyAgentClientCreate(remote.endpoint, remote.token);
         const voice = (await remoteClient.getConfig()).config.voice;
         if (!voice) throw new Error("The remote daemon reports no voice settings.");
         await remoteClient.patchConfig({
@@ -180,7 +180,7 @@ export async function gymLiveVoiceRemoteRun(options: {
         );
         if (local.environment.HAPPY_GYM_INFERENCE_URL)
             throw new Error("Live run unexpectedly inherited deterministic inference.");
-        const remoteHealth = await happyAgentClientCreate(local.socketPath, local.token)
+        const remoteHealth = await happyAgentClientCreate(local.endpoint, local.token)
             .connection(REMOTE_CONNECTION)
             .getHealth();
         result.remoteThroughHost = {

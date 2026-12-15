@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { request as httpRequest } from "node:http";
-import { Readable } from "node:stream";
 
 import { HappyAgentClient } from "@slopus/happy-agent-client";
 import type * as happyAgentProtocol from "@slopus/happy-agent-client";
@@ -51,26 +49,17 @@ export interface HappyAgentStreamHandle {
     close(): void;
 }
 
-/** Creates the typed Agent client over one isolated daemon's Unix socket. */
-export function happyAgentClientCreate(socketPath: string, token: string): HappyAgentClient {
-    return new HappyAgentClient({
-        endpoint: "http://happy-agent.local/",
-        fetch: unixSocketFetch(socketPath),
-        token,
-    });
+/** The run's private, authenticated TCP listener. */
+export function happyAgentClientCreate(endpoint: string, token: string): HappyAgentClient {
+    return new HappyAgentClient({ endpoint, token });
 }
 
-/**
- * The Gym runs the actual local daemon over its Unix socket. This adapter
- * supplies that one runtime concern while the vendored Happy Agent client owns
- * every `/v0` route and event-stream detail.
- */
 export class GymHappyAgentClient {
     readonly #client: HappyAgentClient;
     readonly #runCursors = new Map<string, string>();
 
-    constructor(socketPath: string, token: string) {
-        this.#client = happyAgentClientCreate(socketPath, token);
+    constructor(endpoint: string, token: string) {
+        this.#client = happyAgentClientCreate(endpoint, token);
     }
 
     async health(): Promise<happyAgentProtocol.HealthResponse> {
@@ -442,60 +431,6 @@ export function eventAgentId(event: HappyAgentEvent): string | undefined {
 
 function cuid(value: string): Cuid2 {
     return value as Cuid2;
-}
-
-function unixSocketFetch(socketPath: string): typeof fetch {
-    return async (input, init): Promise<Response> => {
-        const url = new URL(input instanceof Request ? input.url : input.toString());
-        const requestHeaders = new Headers(init?.headers);
-        const body = init?.body;
-        return await new Promise<Response>((resolve, reject) => {
-            const request = httpRequest(
-                {
-                    headers: Object.fromEntries(requestHeaders.entries()),
-                    method: init?.method ?? "GET",
-                    path: `${url.pathname}${url.search}`,
-                    socketPath,
-                },
-                (response) => {
-                    const headers = new Headers();
-                    for (const [name, value] of Object.entries(response.headers)) {
-                        if (value === undefined) continue;
-                        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-                    }
-                    const status = response.statusCode ?? 500;
-                    // A null-body status cannot carry a stream; drain the empty one.
-                    const empty = status === 204 || status === 205 || status === 304;
-                    if (empty) response.resume();
-                    resolve(
-                        new Response(
-                            empty ? null : (Readable.toWeb(response) as ReadableStream<Uint8Array>),
-                            { headers, status, statusText: response.statusMessage },
-                        ),
-                    );
-                },
-            );
-            const abort = (): void => {
-                request.destroy(new DOMException("Aborted", "AbortError"));
-            };
-            if (init?.signal?.aborted) {
-                abort();
-                return;
-            }
-            init?.signal?.addEventListener("abort", abort, { once: true });
-            request.once("error", reject);
-            if (body === null || body === undefined) request.end();
-            else if (typeof body === "string" || body instanceof Uint8Array) request.end(body);
-            else {
-                reject(
-                    new Error(
-                        "Happy Agent Unix-socket fetch received an unsupported request body.",
-                    ),
-                );
-                request.destroy();
-            }
-        });
-    };
 }
 
 function delay(ms: number): Promise<void> {

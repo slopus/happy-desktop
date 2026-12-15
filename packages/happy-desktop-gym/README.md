@@ -156,22 +156,21 @@ History preparation waits on durable run-completion events rather than repeatedl
 downloading transcripts. Its `seed-progress.json` records completed turns; the
 catalog check verifies all seeded identities from one authoritative bootstrap.
 
-The gym creates one disposable run under `<system-temp>/hdg/g-<run-id>` by
+The gym creates one disposable run under `.context/hdg/g-<run-id>` by
 default. Every mutable path belongs to that one short root: `HOME`, `TMPDIR`,
-`HAPPY_HOME_DIR`, the Happy Agent socket and token, Electron user data,
+`HAPPY_HOME_DIR`, the Happy Agent token, Electron user data,
 deterministic Git repositories, real Happy Agent worktrees, and profiler
 artifacts. A stopped, prepared run has this representative shape:
 
 ```text
-<system-temp>/hdg/g-1234abcd/
+.context/hdg/g-1234abcd/
 ├── .happy/
 │   ├── agent/
 │   │   ├── agent.sqlite{,-shm,-wal,.lock}
 │   │   ├── auto-agent.sqlite{,-shm,-wal,.lock}
 │   │   ├── daemon.log
 │   │   ├── observation/agent.log
-│   │   ├── runtime.toml
-│   │   └── token
+│   │   └── runtime.toml
 ├── Happy/
 │   ├── Config/
 │   │   ├── AGENTS.md
@@ -203,18 +202,20 @@ artifacts. A stopped, prepared run has this representative shape:
 └── prepared.json
 ```
 
-While the daemon is live it creates `.happy/agent/server.sock`, its PID file,
-and its internal module sockets beneath the same agent directory; shutdown
-removes the live socket. Electron first creates the empty `electron-user-data/`
+The gym starts an owned foreground Agent on an ephemeral loopback TCP port.
+Its normal workloads authenticate as a synthetic team owner with a fresh signing
+key. The recording and live lanes that need a personal profile use the Agent's
+loopback HTTP interface instead. The standalone Agent can still use private IPC
+internally. No test client opens a Unix socket.
+
+Electron first creates the empty `electron-user-data/`
 launch base, then the development app selects `electron-user-data-<build>/` for
 its actual profile. The installed Agent adds extracted runtime assets beneath
 `tmp`, but nothing gets a parallel external root.
 
-`HAPPY_HOME_DIR=<run>/.happy` is the authoritative Agent boundary. The Agent
-derives its socket and token there; the launcher also names those same two paths
-explicitly to tell Electron this particular daemon is owned by Gym, not by the
-desktop's install/update lifecycle. All three values remain within the one run
-root. The launcher supplies an exact allowlisted environment and uses the
+`HAPPY_HOME_DIR=<run>/.happy` is the authoritative Agent boundary. A private test build connects the desktop client to that exact run's listener
+using the same authenticated HTTP and streaming protocol. The production host
+and its transport are unchanged. The launcher supplies an exact allowlisted environment and uses the
 run-owned `Happy/Config/happy.toml` with
 `settings.happy_integration = false`, and supplies no Happy credentials.
 Consequently a local desktop Gym does not start the optional Happy account/mobile
@@ -342,8 +343,8 @@ retain the same authoritative model-space row and offset through splitter drags 
 both directions, panel/sidebar toggles, and window resizing. That is the product's
 one-observer width-reflow contract: text naturally rewraps inside the stable row
 without DOM-range tracking or per-row measurement. Composer height changes do not
-rewrap text, so they retain the exact lowest visible text glyph and bottom-edge
-offset. The recorded `scrollStability` phases name the contract they enforce and
+rewrap text, so they retain the exact selected glyph at its screen coordinate
+while the lower edge moves. The recorded `scrollStability` phases name the contract they enforce and
 distinguish natural text rewrap from a lost scroll anchor.
 The standalone `streaming` workload submits through the real composer six times. A
 following send must remain exactly pinned while the working status and response
@@ -393,7 +394,7 @@ not downloaded it yet, point `HAPPY_DESKTOP_ELECTRON_EXECUTABLE` at an installed
 host Electron executable. The measured app is never moved into Docker.
 
 Profiles are deterministic and versioned: `smoke`, `realistic`, and `stress`.
-An explicit `--root` must be a direct child of `<system-temp>/hdg`; omitting it
+An explicit `--root` must be a direct child of `.context/hdg`; omitting it
 is the simplest and safest option. `--artifact-dir` is the sole intentional
 escape hatch: artifacts may stay in the run root or be written to the
 workspace's `.context` directory.
@@ -474,8 +475,9 @@ PERF_PORT=5741 PERF_SEED=424242 \
 `PERF_FIXTURE` holds `pristine/` (the two SQLite files), `home/`, `fakefs/` and
 `browser-profile/`. Build the renderer with
 [`perf/vite.names.config.ts`](../happy-desktop-electron/perf/vite.names.config.ts), which
-keeps component names. Keep `PERF_RUN_DIR` short, because the daemon socket
-lives in it.
+keeps component names. Keep `PERF_RUN_DIR` on workspace disk. After readiness
+the Agent publishes `daemon.json` with `readyMs`, a loopback `httpUrl` and the
+absolute path `tokenPath` of a private bearer token file.
 
 The defaults give 20 minutes of measurement
 (`PERF_LEAK_MINUTES`) after a warm-up of about 25 minutes. The run passes when
@@ -593,7 +595,9 @@ ChatGPT sign-in; an expired one is refused before anything starts.
   down. Only the remote's seeded reply is scripted.
 - `live-voice-latency`: one daemon prepared with `prepare --profile realistic`
   hosts calls as the window's own agent (`local`) and as a remote behind a small
-  host (`remote`) with a delay proxy on its socket. `latency.md` gives p50/p90
+  host (`remote`) with bidirectional TCP delay between Desktop and that host.
+  The delay also affects host-local traffic on this connection. It does not
+  delay traffic internal to the remote daemon. `latency.md` gives p50/p90
   per hop, from press to active through each desktop action. `--scenarios deep`
   instead asks by name about a conversation past the hundred voice is given,
   then opens it, and counts each step k/n.

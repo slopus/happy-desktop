@@ -15,13 +15,11 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { happyAgentDaemonPathsResolve } from "../../../happy-desktop-electron/sources/main/happyAgentDaemonClient.js";
 
 import type { GymOwnerMarker, GymProfile, GymRunPaths } from "./types.js";
 
 const OWNER_MARKER = ".happy-desktop-gym-owner.json";
 const RUNS_DIRECTORY = "hdg";
-const MAX_UNIX_SOCKET_PATH_BYTES = 103;
 const SEMANTIC_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
 const SAFE_SYSTEM_PATH = "/usr/bin:/bin:/usr/sbin:/sbin";
 const SAFE_PROFILE_ENVIRONMENT = new Set([
@@ -77,7 +75,6 @@ export async function gymRunPathsCreate(
     const artifacts = artifactDirectoryResolve(root, workspaceRoot, requestedArtifactDirectory);
     await assertArtifactDirectoryFresh(artifacts, requestedArtifactDirectory !== undefined);
     const paths = runPathsResolve(root, workspaceRoot, artifacts);
-    socketPathAssert(paths.socketPath);
     await mkdir(gymRunsRootResolve(), { recursive: true });
     try {
         await mkdir(root);
@@ -133,7 +130,6 @@ export async function gymRunPathsRead(root: string): Promise<GymRunPaths> {
         workspaceRoot,
         artifactDirectoryResolve(rootPath, workspaceRoot, marker.artifactDirectory),
     );
-    socketPathAssert(paths.socketPath);
     return paths;
 }
 
@@ -151,12 +147,6 @@ export async function gymRunClean(root: string): Promise<void> {
     if (marker.kind !== "happy-desktop-gym-run" || marker.schemaVersion !== 1) {
         throw new Error(`Unsupported Gym ownership marker at ${resolved}`);
     }
-    const socketPath = runPathsResolve(
-        resolved,
-        workspaceRootResolve(),
-        join(resolved, "artifacts"),
-    ).socketPath;
-    await unlink(socketPath).catch(() => undefined);
     await rm(resolved, { force: true, recursive: true, maxRetries: 3, retryDelay: 50 });
 }
 
@@ -316,7 +306,6 @@ function runPathsResolve(root: string, workspaceRoot: string, artifacts: string)
         projects: join(root, "projects"),
         workspaces: join(root, "workspaces"),
         agentHome,
-        socketPath: happyAgentDaemonPathsResolve({ HAPPY_HOME_DIR: happyHome }).socketPath,
         tokenPath: join(agentHome, "token"),
         electronUserData: join(root, "electron-user-data"),
         happyAgentWorkspacePath: join(root, "workspaces"),
@@ -328,15 +317,6 @@ function runPathsResolve(root: string, workspaceRoot: string, artifacts: string)
         streamLog: join(root, "stream-events.ndjson"),
         cluster: join(root, "session-cluster.json"),
     };
-}
-
-function socketPathAssert(socketPath: string): void {
-    if (process.platform === "win32") return;
-    const bytes = Buffer.byteLength(socketPath);
-    if (bytes <= MAX_UNIX_SOCKET_PATH_BYTES) return;
-    throw new Error(
-        `Gym socket path is ${String(bytes)} bytes; Unix permits ${String(MAX_UNIX_SOCKET_PATH_BYTES)}: ${socketPath}`,
-    );
 }
 
 function happyHomeResolve(environment: NodeJS.ProcessEnv, homeDirectory: string): string {

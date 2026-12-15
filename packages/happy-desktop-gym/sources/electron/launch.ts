@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { performance } from "node:perf_hooks";
 import { _electron as electron, type ElectronApplication, type Page } from "playwright";
 
@@ -61,6 +61,17 @@ const GYM_KEYCHAIN_SWITCH = "--use-mock-keychain";
  */
 const GYM_ENVIRONMENT = { DO_NOT_TRACK: "1", HAPPY_DESKTOP_WINDOWS_HIDDEN: "1" } as const;
 
+// Chromium creates its single-instance marker under TMPDIR. Linux limits
+// the marker path to 107 bytes, often shorter than an absolute checkout.
+// Refer to the same owned workspace via the parent process's working directory.
+function launchEnvironment(environment: Readonly<Record<string, string>>) {
+    const scratch = environment.TMPDIR;
+    if (!scratch || process.platform !== "linux" || Buffer.byteLength(scratch) < 65)
+        return { ...environment, ...GYM_ENVIRONMENT };
+    const short = `/proc/${process.pid}/cwd/${relative(process.cwd(), scratch)}`;
+    return { ...environment, ...GYM_ENVIRONMENT, TMPDIR: short, TEMP: short, TMP: short };
+}
+
 export async function gymElectronLaunch(
     options: GymElectronLaunchOptions,
 ): Promise<ElectronApplication> {
@@ -70,9 +81,17 @@ export async function gymElectronLaunch(
         throw new Error("gymElectronLaunch requires an owned --user-data-dir.");
     if ("recordVideo" in options)
         throw new Error("Use gymElectronVideoRecord instead of Playwright recordVideo.");
+    const args = [...options.args];
+    if (options.env.HAPPY_DESKTOP_GYM_AGENT_ENDPOINT) {
+        const { agentTestBuild } = await import("./agentTestBuild.js");
+        const { electronEntrypointResolve } = await import("./paths.js");
+        const index = args.indexOf(electronEntrypointResolve().main);
+        if (index < 0) throw new Error("The TCP gym requires its own desktop entry point");
+        args[index] = await agentTestBuild(args[index]!);
+    }
     const app = await electron.launch({
-        args: [...options.args, GYM_AUTOMATION_SWITCH, GYM_KEYCHAIN_SWITCH],
-        env: { ...options.env, ...GYM_ENVIRONMENT },
+        args: [...args, GYM_AUTOMATION_SWITCH, GYM_KEYCHAIN_SWITCH],
+        env: launchEnvironment(options.env),
         executablePath: await gymElectronAccessoryExecutable(options.executablePath),
         timeout: options.timeout ?? 60_000,
         ...(options.cwd ? { cwd: options.cwd } : {}),
@@ -260,7 +279,7 @@ export async function gymElectronProcessRun(
         throw new Error("gymElectronProcessRun requires an owned --user-data-dir.");
     const executable = await gymElectronAccessoryExecutable(options.executablePath);
     const child = spawn(executable, [...options.args, GYM_AUTOMATION_SWITCH, GYM_KEYCHAIN_SWITCH], {
-        env: { ...options.env, ...GYM_ENVIRONMENT },
+        env: launchEnvironment(options.env),
         stdio: ["ignore", "pipe", "pipe"],
         ...(options.cwd ? { cwd: options.cwd } : {}),
     });

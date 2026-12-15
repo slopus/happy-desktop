@@ -1,6 +1,5 @@
-import { execFile } from "node:child_process";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import { promisify } from "node:util";
+import { gymAgentStart, type GymAgent } from "./gymAgent.js";
+import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import {
@@ -11,8 +10,6 @@ import {
 import { GymHappyAgentClient } from "./happyAgentProtocol.js";
 import { gymHostEnvironment } from "./hostEnvironment.js";
 import type { GymInferenceServer, GymRunPaths, HappyAgentRuntime } from "./types.js";
-
-const execFileAsync = promisify(execFile);
 
 export interface StartedHappyAgentRuntime extends HappyAgentRuntime {
     readonly client: GymHappyAgentClient;
@@ -46,33 +43,21 @@ export async function happyAgentRuntimeCreate(
                 : []),
         ].map((directory) => mkdir(directory, { recursive: true })),
     );
-    await writeFile(
-        join(publicConfig, "happy.toml"),
-        // Onboarding scans the supported vendor IDs. The Agent's gym inference
-        // factory wraps this account, so discovery and verification exercise
-        // the ordinary API without reading credentials or contacting a vendor.
+    const configuration =
         liveConfiguration ??
-            '[settings]\nhappy_integration = false\nmenu_bar = false\n\n[providers.codex]\ntype = "codex"\nenabled = true\ncredential_isolation = true\n',
-        "utf8",
-    );
+        '[settings]\nhappy_integration = false\nmenu_bar = false\n\n[providers.codex]\ntype = "codex"\nenabled = true\ncredential_isolation = true\n';
     const isolated = environmentCreate(paths, inference);
     // The run's login profile keeps only isolated values; extras reach the daemon alone.
-    await gymRunProfileWrite(paths, isolated);
     const environment = { ...isolated, ...extraEnvironment };
-    // Electron/Playwright can terminate its Node controller before ordinary
-    // finally cleanup runs (for example, a host GUI launch abort). A detached
-    // Happy Agent from that attempt still owns this run's socket and retains the old
-    // inference endpoint. Stop only this isolated run's daemon before starting
-    // its next lifetime so a retry cannot silently attach to stale transport.
-    await execFileAsync(command, ["stop"], {
-        cwd: paths.root,
-        env: environment,
-        timeout: 15_000,
-        maxBuffer: 2 * 1024 * 1024,
-        windowsHide: true,
-    }).catch(() => undefined);
-    await unlink(paths.socketPath).catch(() => undefined);
-    const runtime = new LocalHappyAgentRuntime(paths, command, environment, inference);
+    const runtime = new LocalHappyAgentRuntime(
+        paths,
+        command,
+        environment,
+        inference,
+        join(publicConfig, "happy.toml"),
+        configuration,
+        liveConfiguration !== undefined,
+    );
     await runtime.start();
     return runtime;
 }
@@ -82,7 +67,10 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
     readonly #inference: GymInferenceServer | undefined;
     readonly #environment: Record<string, string>;
     readonly #command: string;
-    #token = "";
+    #agent: GymAgent | undefined;
+    readonly #configPath: string;
+    readonly #configuration: string;
+    readonly #standalone: boolean;
     #client: GymHappyAgentClient | undefined;
 
     constructor(
@@ -90,7 +78,13 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
         command: string,
         environment: Record<string, string>,
         inference: GymInferenceServer | undefined,
+        configPath: string,
+        configuration: string,
+        standalone: boolean,
     ) {
+        this.#standalone = standalone;
+        this.#configPath = configPath;
+        this.#configuration = configuration;
         this.#paths = paths;
         this.#command = command;
         this.#environment = environment;
@@ -102,11 +96,16 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
     }
 
     get environment(): Record<string, string> {
-        return this.#environment;
+        return {
+            ...this.#environment,
+            HAPPY_DESKTOP_GYM_AGENT_ENDPOINT: this.endpoint,
+            HAPPY_AGENT_SERVER_SOCKET_PATH: this.endpoint,
+        };
     }
 
-    get socketPath(): string {
-        return this.#paths.socketPath;
+    get endpoint(): string {
+        if (!this.#agent) throw new Error("Happy Agent runtime has not started.");
+        return this.#agent.endpoint;
     }
 
     get tokenPath(): string {
@@ -114,8 +113,8 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
     }
 
     get token(): string {
-        if (!this.#token) throw new Error("Happy Agent runtime has not started.");
-        return this.#token;
+        if (!this.#agent) throw new Error("Happy Agent runtime has not started.");
+        return this.#agent.token;
     }
 
     get client(): GymHappyAgentClient {
@@ -124,32 +123,34 @@ class LocalHappyAgentRuntime implements StartedHappyAgentRuntime {
     }
 
     async start(): Promise<void> {
-        await execFileAsync(this.#command, ["start"], {
+        if (this.#agent) throw new Error("Happy Agent runtime already started.");
+        this.#agent = await gymAgentStart({
+            command: this.command,
             cwd: this.#paths.root,
-            env: this.#environment,
-            timeout: 75_000,
-            maxBuffer: 2 * 1024 * 1024,
-            windowsHide: true,
+            environment: this.#environment,
+            configPath: this.#configPath,
+            configuration: this.#configuration,
+            standalone: this.#standalone,
         });
-        await waitForToken(this.tokenPath, 30_000);
-        this.#token = (await readFile(this.tokenPath, "utf8")).trim();
-        if (!this.#token)
-            throw new Error("Happy Agent daemon wrote an empty authentication token.");
-        this.#client = new GymHappyAgentClient(this.socketPath, this.#token);
-        await waitForHealth(this.#client, 30_000);
+        try {
+            await gymRunProfileWrite(this.#paths, {
+                ...environmentCreate(this.#paths, this.#inference),
+                HAPPY_AGENT_SERVER_SOCKET_PATH: this.endpoint,
+            });
+            if (this.#agent.memberToken)
+                await writeFile(this.tokenPath, this.token, { mode: 0o600 });
+            this.#client = new GymHappyAgentClient(this.endpoint, this.token);
+        } catch (error) {
+            await this.stop();
+            throw error;
+        }
     }
 
     async stop(): Promise<void> {
-        await execFileAsync(this.#command, ["stop"], {
-            cwd: this.#paths.root,
-            env: this.#environment,
-            timeout: 15_000,
-            maxBuffer: 2 * 1024 * 1024,
-            windowsHide: true,
-        }).catch(() => undefined);
+        await this.#agent?.stop();
+        this.#agent = undefined;
         this.#client = undefined;
-        this.#token = "";
-        await unlink(this.socketPath).catch(() => undefined);
+        await unlink(this.tokenPath).catch(() => undefined);
         await this.#inference?.stop().catch(() => undefined);
     }
 }
@@ -162,8 +163,7 @@ function environmentCreate(
         ...gymHostEnvironment(paths),
         HAPPY_HOME_DIR: paths.happyHome,
         HAPPY_AGENT_PROJECTS_DIRECTORY: paths.projects,
-        HAPPY_AGENT_SERVER_SOCKET_PATH: paths.socketPath,
-        HAPPY_AGENT_SERVER_TOKEN_PATH: paths.tokenPath,
+
         HAPPY_AGENT_WORKSPACES_DIRECTORY: paths.workspaces,
         ...(inference
             ? {
@@ -175,40 +175,4 @@ function environmentCreate(
             ? { BUN_OPTIONS: `--cpu-prof --cpu-prof-dir "${paths.artifacts}"` }
             : {}),
     };
-}
-
-async function waitForToken(path: string, timeoutMs: number): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-        try {
-            const token = (await readFile(path, "utf8")).trim();
-            if (token) return;
-        } catch {
-            // The detached daemon is still starting.
-        }
-        await delay(100);
-    }
-    throw new Error(`Timed out waiting for the isolated Happy Agent token at ${path}.`);
-}
-
-async function waitForHealth(client: GymHappyAgentClient, timeoutMs: number): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    let lastError: unknown;
-    while (Date.now() < deadline) {
-        try {
-            await client.health();
-            return;
-        } catch (error) {
-            lastError = error;
-        }
-        await delay(100);
-    }
-    throw new Error(`Timed out waiting for isolated Happy Agent health: ${String(lastError)}`);
-}
-
-function delay(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-        const timer = setTimeout(resolve, ms);
-        timer.unref?.();
-    });
 }

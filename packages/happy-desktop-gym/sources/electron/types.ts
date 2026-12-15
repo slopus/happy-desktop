@@ -93,7 +93,6 @@ export interface GymRunPaths {
     readonly workspaces: string;
     /** `<happyHome>/agent`, containing only this run's daemon state. */
     readonly agentHome: string;
-    readonly socketPath: string;
     readonly tokenPath: string;
     readonly electronUserData: string;
     /**
@@ -199,7 +198,7 @@ export interface GymInferenceServer {
 export interface HappyAgentRuntime {
     readonly command: string;
     readonly environment: Record<string, string>;
-    readonly socketPath: string;
+    readonly endpoint: string;
     readonly tokenPath: string;
     readonly token: string;
     readonly process?: ChildProcess;

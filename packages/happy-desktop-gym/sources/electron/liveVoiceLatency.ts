@@ -52,8 +52,8 @@ export type LiveVoiceLatencyScenario = "latency" | "deep";
 /**
  * Real GPT-Live calls hosted by one realistic daemon (the `realistic` gym
  * profile) reached two ways: as the window's own host, and as a remote behind
- * this run's small host over Tailcat with a delay proxy in front of the
- * remote's socket. The same daemon, data and prompts answer both lanes, so the
+ * this run's small host over Tailcat with a delay on the desktop-to-host
+ * loopback connection. The same daemon, data and prompts answer both lanes, so the
  * difference is the path. Muted exactly like every live lane.
  */
 export async function gymLiveVoiceLatencyRun(options: {
@@ -94,7 +94,7 @@ export async function gymLiveVoiceLatencyRun(options: {
         delay: {
             roundTripMs,
             jitterMs,
-            where: "stream proxy in front of the remote daemon's socket, behind its Tailcat serve",
+            where: "TCP between Desktop and the host, before the real Tailcat connection",
         },
         calls,
         scenario,
@@ -133,7 +133,7 @@ export async function gymLiveVoiceLatencyRun(options: {
         );
         if (realistic.environment.HAPPY_GYM_INFERENCE_URL)
             throw new Error("The realistic host unexpectedly inherited deterministic inference.");
-        const realisticClient = happyAgentClientCreate(realistic.socketPath, realistic.token);
+        const realisticClient = happyAgentClientCreate(realistic.endpoint, realistic.token);
         await realisticClient.completeOnboarding();
         // A node keeps the name its first start gave it; the rail names it by this.
         await realisticClient.patchConfig({ node: { name: REALISTIC_NODE } });
@@ -232,11 +232,13 @@ export async function gymLiveVoiceLatencyRun(options: {
                 profile: true,
                 connection: { id: "remote", name: "Realistic", address, token },
             });
-            const roundTrips = async (runtime: StartedHappyAgentRuntime) => {
-                const through = happyAgentClientCreate(
-                    runtime.socketPath,
-                    runtime.token,
-                ).connection("remote");
+            const roundTrips = async (
+                runtime: StartedHappyAgentRuntime,
+                endpoint = runtime.endpoint,
+            ) => {
+                const through = happyAgentClientCreate(endpoint, runtime.token).connection(
+                    "remote",
+                );
                 await through.getHealth();
                 const samples: number[] = [];
                 for (let index = 0; index < 10; index++) {
@@ -246,22 +248,25 @@ export async function gymLiveVoiceLatencyRun(options: {
                 }
                 return samples;
             };
-            // Tailcat-only baseline, then a fresh host: its carrier streams kept
-            // warm from before would still reach the moved socket directly.
+            // A new endpoint gives the delayed traffic its own TCP connections.
             host = await happyAgentRuntimeCreate(paths, undefined, hostConfiguration);
             const tailcatOnly = await roundTrips(host);
-            await host.stop();
-            host = undefined;
-            delay = await socketDelayInsert(realistic.socketPath, { roundTripMs, jitterMs });
-            host = await happyAgentRuntimeCreate(paths, undefined, hostConfiguration);
-            const withDelay = await roundTrips(host);
+            delay = await socketDelayInsert(host.endpoint, { roundTripMs, jitterMs });
+            const withDelay = await roundTrips(host, delay.endpoint);
             result.healthThroughHostMs = { tailcatOnly, withDelay };
             const median = [...withDelay].sort((a, b) => a - b)[5]!;
             if (median < roundTripMs * 0.7)
                 throw new Error(
                     `The remote path is not delayed: median health round trip ${median} ms.`,
                 );
-            window = await liveVoiceWindowOpen({ paths, environment: host.environment });
+            window = await liveVoiceWindowOpen({
+                paths,
+                environment: {
+                    ...host.environment,
+                    HAPPY_DESKTOP_GYM_AGENT_ENDPOINT: delay.endpoint,
+                    HAPPY_AGENT_SERVER_SOCKET_PATH: delay.endpoint,
+                },
+            });
             const lanePaths = { ...paths, artifacts: join(paths.artifacts, "lanes") };
             const outcome = await lane("remote", window, lanePaths, REALISTIC_NODE);
             laneResults.remote = {
@@ -360,7 +365,7 @@ async function deepSeed(
     await inference.start();
     const runtime = await happyAgentRuntimeCreate(paths, inference);
     try {
-        const client = happyAgentClientCreate(runtime.socketPath, runtime.token);
+        const client = happyAgentClientCreate(runtime.endpoint, runtime.token);
         type AgentId = Parameters<typeof client.getAgent>[0];
         const others = [...(seeded?.newer ?? [])];
         for (const id of sessionIds) {
