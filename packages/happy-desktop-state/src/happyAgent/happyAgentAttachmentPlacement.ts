@@ -1,5 +1,4 @@
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
+import { fileDigest } from "../media/fileDigest.js";
 import { UserError } from "../types.js";
 import type { HappyAgentHostServices } from "./happyAgentHostServices.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
@@ -106,13 +105,6 @@ function attachmentBlock(
     };
 }
 
-async function digestOf(file: Blob): Promise<string> {
-    const hash = sha256.create();
-    for (let offset = 0; offset < file.size; offset += CHUNK)
-        hash.update(new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer()));
-    return bytesToHex(hash.digest());
-}
-
 /** One file the reader attached, as a Happy Cloud upload needs it. */
 export interface HappyCloudAttachmentFile {
     readonly name: string;
@@ -200,7 +192,7 @@ export function happyAgentAttachmentPlacementCreate(
                     throw new UserError("The server didn't accept the file.", "attachment_failed");
                 return attachmentBlock(answer.attachment, attachment.name);
             }
-            const digest = await digestOf(attachment.file);
+            const digest = await fileDigest(attachment.file);
             const total = attachment.size;
             const path = `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`;
             const put = async (body: Blob, range: string) =>

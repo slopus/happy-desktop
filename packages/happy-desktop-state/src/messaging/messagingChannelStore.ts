@@ -24,9 +24,9 @@ import {
     type MessagingPage,
 } from "./messagingRead.js";
 import {
+    messagingUpload,
     messagingUploadPosterSend,
     messagingUploadRetryable,
-    messagingUploadRun,
     type MessagingUploadJob,
 } from "./messagingUpload.js";
 import {
@@ -460,7 +460,7 @@ export function happyMessagingChannelStoreCreate(
         try {
             for (let attempt = 0; ; attempt += 1) {
                 try {
-                    const file = await messagingUploadRun({
+                    const file = await messagingUpload({
                         request: deps.request,
                         channelPath: path,
                         job,

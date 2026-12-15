@@ -21,7 +21,12 @@ const allowedExternalSpecifiers = new Set([
 ]);
 // Mediabunny reads and writes video containers, and nowhere but the worker
 // that re-encodes large videos, so no other code parses media in the page.
-const fileOnlyExternalSpecifiers = new Map([["mediabunny", "media/videoCompressWorker.ts"]]);
+// Both upload paths hash large files incrementally through one digest implementation.
+const fileOnlyExternalSpecifiers = new Map([
+    ["mediabunny", "media/videoCompressWorker.ts"],
+    ["@noble/hashes/sha2.js", "media/fileDigest.ts"],
+    ["@noble/hashes/utils.js", "media/fileDigest.ts"],
+]);
 // A test may read the shared protocol message fixtures from disk.
 const testOnlyExternalSpecifiers = new Set(["node:fs", "node:sqlite"]);
 

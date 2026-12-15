@@ -1,9 +1,8 @@
-import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex } from "@noble/hashes/utils.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
+import { fileDigest } from "../media/fileDigest.js";
 import { videoCompress, videoCompressWanted } from "../media/videoCompress.js";
 import { UserError } from "../types.js";
 import { messagingFileRead, messagingRecordOf } from "./messagingRead.js";
@@ -148,13 +147,7 @@ async function prepare(
         file = await jpegIfHeic(input, signal);
     }
     withinLimit(file);
-    const hash = sha256.create();
-    for (let offset = 0; offset < file.size; offset += CHUNK) {
-        signal.throwIfAborted();
-        hash.update(new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer()));
-    }
-    signal.throwIfAborted();
-    return { file, digest: `sha256:${bytesToHex(hash.digest())}` };
+    return { file, digest: `sha256:${await fileDigest(file, signal)}` };
 }
 
 type ByteRange = readonly [start: number, end: number];
@@ -212,16 +205,8 @@ function nextChunk(received: readonly ByteRange[], total: number): ByteRange | u
     return start < total ? [start, Math.min(total - 1, start + CHUNK - 1)] : undefined;
 }
 
-export function messagingUploadRetryable(error: unknown): boolean {
-    return (
-        (error instanceof UserError &&
-            (error.code === "offline" || error.code === "upload_processing")) ||
-        (error instanceof HappyCloudRequestRefusal &&
-            (error.status === 408 || error.status === 429 || error.status >= 500))
-    );
-}
-
-export async function messagingUploadRun(options: {
+/** Uploads a channel file, resuming missing ranges and completing its video poster on retry. */
+export async function messagingUpload(options: {
     request: HappyCloudRequest;
     channelPath: string;
     job: MessagingUploadJob;
@@ -327,4 +312,13 @@ export async function messagingUploadPosterSend(options: {
         throw new UserError("The server returned an invalid video poster.");
     job.uploaded = updated;
     return updated;
+}
+
+export function messagingUploadRetryable(error: unknown): boolean {
+    return (
+        (error instanceof UserError &&
+            (error.code === "offline" || error.code === "upload_processing")) ||
+        (error instanceof HappyCloudRequestRefusal &&
+            (error.status === 408 || error.status === 429 || error.status >= 500))
+    );
 }
