@@ -119,9 +119,6 @@ export function happyAgentModelCatalogProject(config: DaemonConfig): HappyAgentM
                 id: providerId,
                 ...(provider.name === undefined ? {} : { name: provider.name }),
                 type: provider.type,
-                ...("pluginId" in provider && typeof provider.pluginId === "string"
-                    ? { pluginId: provider.pluginId }
-                    : {}),
                 models,
                 ...(provider.enabled
                     ? models.length === 0
