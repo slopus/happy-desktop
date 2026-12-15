@@ -171,7 +171,12 @@ import {
     type DesktopCloudWaitlistStore,
 } from "./desktopCloudWaitlistStore";
 import { desktopStartRequestFromValues, desktopStartupValues } from "./desktopStartupModel";
-import { dockUnreadPublish, happyAgentEntryUnreadCount } from "./dockUnread";
+import {
+    dockUnreadPublish,
+    happyAgentEntryUnreadCount,
+    messagingUnreadStoreCreate,
+    type MessagingUnreadStore,
+} from "./dockUnread";
 import { happyAgentListedConversations } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { humanChimePlay, humanChimeWanted } from "./humanChime";
@@ -984,6 +989,8 @@ interface DesktopLocalHappy {
 interface DesktopRendererProps {
     /** Bound to the surface that owns setup, including when another server is selected. */
     setupRestartFor(entry: DesktopDirectoryEntry | undefined): SetupRestart | undefined;
+    /** Each connection's unread channels and direct messages, which light its rail button. */
+    messagingUnread: MessagingUnreadStore;
     /** Told which way the person took on the welcome, and which account they opened on the rail. */
     analytics: Pick<DesktopAnalytics, "wayChosen" | "accountSelected">;
     connectionUis: ReadonlyMap<string, DesktopConnectionUi>;
@@ -1197,6 +1204,11 @@ function DesktopScreens(props: DesktopRendererProps) {
         props.notifications.get,
         props.notifications.get,
     ).subtaskUnreadShown;
+    const messagingUnread = useSyncExternalStore(
+        props.messagingUnread.subscribe,
+        props.messagingUnread.get,
+        props.messagingUnread.get,
+    );
     // Only which machine a voice call points into: the call's transcript moves
     // many times a second and must not re-render the shell.
     const voiceFocusConnectionId = useSyncExternalStore(
@@ -1300,6 +1312,7 @@ function DesktopScreens(props: DesktopRendererProps) {
                         status: entry.status,
                         working: listed.some((conversation) => conversation.activity === "running"),
                         unread:
+                            messagingUnread.has(entry.id) ||
                             happyAgentEntryUnreadCount(
                                 entry,
                                 projectsVisibility,
@@ -3180,9 +3193,16 @@ if (cloudWebJoinOpened) {
         // What is waiting for the person is a fact about the whole window, not
         // about the screen that happens to be open, so the Dock is marked from
         // the same directory the sidebar reads rather than from any one Happy Agent.
+        const messagingUnread = messagingUnreadStoreCreate(happyAgents);
+        appDisposers.push(messagingUnread.dispose);
         appDisposers.push(
-            dockUnreadPublish(happyAgents, projectsVisibility, attention, notifications, (count) =>
-                desktopBridge.dockUnreadSet(count),
+            dockUnreadPublish(
+                happyAgents,
+                projectsVisibility,
+                attention,
+                messagingUnread,
+                notifications,
+                (count) => desktopBridge.dockUnreadSet(count),
             ),
         );
         // Whether this computer is held out of sleep is likewise a fact about
@@ -3377,6 +3397,7 @@ if (cloudWebJoinOpened) {
                                         sidebarCollapse={sidebarCollapse}
                                         sidebarVisibility={sidebarVisibility}
                                         attention={attention}
+                                        messagingUnread={messagingUnread}
                                         // Only the Electron window hides its title bar; the browser
                                         // development server renders the same tree with web chrome.
                                         platform={browserLocal ? "web" : "desktop"}
