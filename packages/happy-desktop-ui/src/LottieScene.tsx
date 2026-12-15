@@ -10,9 +10,10 @@ import {
     type KeyboardEvent,
 } from "react";
 import {
-    LOTTIE_WORKER_ID,
     assetUrlAbsolute,
     dotLottieRuntimeLoad,
+    lottieWorkerAcquire,
+    lottieWorkerRelease,
     reducedMotionGet,
     reducedMotionSubscribe,
     scenePixelRatio,
@@ -215,7 +216,8 @@ export type LottieSceneProps = {
  * Every frame is decoded, rasterised, and composited by ThorVG (WASM) inside a
  * Web Worker, against an OffscreenCanvas the main thread transfers once and
  * never touches again. There is no requestAnimationFrame loop here, no timer,
- * and no React render per frame. All scenes share one worker.
+ * and no React render per frame. Scenes on screen together draw on separate
+ * workers, so several playing at once each keep their frame rate.
  *
  * It never loops unless its host passes `loop`. The scene plays once when the state it illustrates appears,
  * and then holds its playback range's last frame. Most scenes use the complete
@@ -419,6 +421,8 @@ export function LottieScene(props: LottieSceneProps) {
                  * then drawn squeezed into the square. Giving the element the
                  * square first makes that fallback the right size too.
                  */
+                const workerId = lottieWorkerAcquire();
+                release.push(() => lottieWorkerRelease(workerId));
                 const ratio = scenePixelRatio(view);
                 element.width = Math.round(props.size * ratio);
                 element.height = Math.round(props.size * ratio);
@@ -453,7 +457,7 @@ export function LottieScene(props: LottieSceneProps) {
                     },
                     // Absolute: the worker fetching this has a blob: base URL.
                     src: assetUrlAbsolute(SOURCES[props.name]),
-                    workerId: LOTTIE_WORKER_ID,
+                    workerId,
                 });
                 player = instance;
 
@@ -593,8 +597,8 @@ export function LottieScene(props: LottieSceneProps) {
             release.length = 0;
             /*
              * Frees the worker-side player, its ThorVG surface, and the
-             * transferred canvas buffer. The worker itself is shared and
-             * outlives this scene by design. If the player has not finished
+             * transferred canvas buffer. The worker itself outlives this
+             * scene by design: its lane goes to the next scene. If the player has not finished
              * being built this call does nothing, which is why the load handler
              * above checks `disposed` and destroys it then instead.
              */

@@ -7,11 +7,42 @@ import type { DotLottieWorker } from "@lottiefiles/dotlottie-web";
 import wasmUrl from "@lottiefiles/dotlottie-web/dotlottie-player.wasm?url";
 
 /**
- * Every scene on the screen shares this one worker. dotLottie keys its worker
- * pool by id, so a second empty state does not mean a second thread, a second
- * WASM instantiation, or a second copy of the runtime's heap.
+ * Scenes on screen together draw on separate workers. One worker rasterises
+ * its scenes one after another on one thread, so a page of several scenes
+ * playing at once (the setup drift beside a welcome slide) missed frames on
+ * every one of them at a 2x pixel ratio: three on one worker already skipped
+ * frames, and seven held about 42fps with two-frame skips throughout, which
+ * read as the art jumping instead of moving. On a worker of its own each
+ * scene keeps 60fps.
+ *
+ * dotLottie keys its workers by id and keeps each one alive once created, so
+ * the ids are lanes: a scene takes the least busy lane and gives it back when
+ * it goes, and the next scene reuses that thread rather than starting
+ * another. A worker costs one WASM instance with a heap of about 2 MB, and the
+ * lanes are capped below the machine's cores; past the cap, scenes share.
  */
-export const LOTTIE_WORKER_ID = "happy-empty-state";
+const LANE_COUNT_MAX = 8;
+const laneScenes: number[] = [];
+
+function laneCountMax(): number {
+    const cores = globalThis.navigator?.hardwareConcurrency ?? 2;
+    return Math.max(1, Math.min(LANE_COUNT_MAX, cores - 1));
+}
+
+/** Takes the least busy worker lane; pass the returned id to `lottieWorkerRelease`. */
+export function lottieWorkerAcquire(): string {
+    let lane = laneScenes.indexOf(0);
+    if (lane === -1 && laneScenes.length < laneCountMax()) lane = laneScenes.length;
+    if (lane === -1) lane = laneScenes.indexOf(Math.min(...laneScenes));
+    laneScenes[lane] = (laneScenes[lane] ?? 0) + 1;
+    return `happy-lottie-${String(lane)}`;
+}
+
+/** Gives back a lane taken with `lottieWorkerAcquire`. */
+export function lottieWorkerRelease(workerId: string): void {
+    const lane = Number(workerId.slice("happy-lottie-".length));
+    if (laneScenes[lane] !== undefined && laneScenes[lane] > 0) laneScenes[lane] -= 1;
+}
 
 /**
  * Frames are drawn on a worker thread against an OffscreenCanvas. The main
