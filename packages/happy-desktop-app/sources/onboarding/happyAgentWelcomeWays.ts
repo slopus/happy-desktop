@@ -31,22 +31,23 @@ export const happyAgentWelcomeWayCloudWaitlistedTag = "Beta · Waitlist";
 
 /** The first launch's card for a setup begun on a phone, with its live code. */
 export const happyAgentWelcomeEntryHandoff = {
-    caption: "Scan in Happy on your phone",
-    copy: "Finish the setup you began on your phone.",
-    title: "I started from mobile",
+    copy: "From Happy app on your phone scan this code to finish setup.",
+    title: "I started setup on my phone",
 } as const;
 
 /** The first launch's card for Happy on this computer. */
 export const happyAgentWelcomeEntrySelfHost = {
     actionLabel: "Self host on this computer",
-    copy: "Runs on this computer. No cloud account, your data stays here.",
+    points: ["Runs on this computer", "Your data stays here", "No account needed"],
     title: "Self-host Happy",
 } as const;
 
 /** The first launch's card for a new Happy Cloud server. */
 export const happyAgentWelcomeEntryCloud = {
     actionLabel: "Setup Happy Cloud",
-    copy: "Managed by Happy Cloud. Agents keep working with your laptop closed.",
+    points: [
+        "Always-on agents", "Invite your team", "Connect multiple computers",
+    ],
     tag: "Beta",
-    title: "Start a new cloud server",
+    title: "Happy Cloud",
 } as const;

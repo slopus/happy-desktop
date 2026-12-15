@@ -38,25 +38,28 @@ function Sky(props: {
                     <WelcomeEntryCards
                         cloud={{
                             actionLabel: "Setup Happy Cloud",
-                            copy: "Managed by Happy Cloud. Agents keep working with your laptop closed.",
+                            points: [
+                                "Always-on agents",
+                                "Invite your team",
+                                "Connect multiple computers",
+                            ],
                             onAction: noop,
                             tag: "Beta",
-                            title: "Start a new cloud server",
+                            title: "Happy Cloud",
                         }}
                         {...(props.handoff === false
                             ? {}
                             : {
                                   handoff: {
-                                      caption: "Scan in Happy on your phone",
                                       code: props.code,
-                                      copy: "Finish the setup you began on your phone.",
-                                      title: "I started from mobile",
+                                      copy: "From Happy app on your phone scan this code to finish setup.",
+                                      title: "I started setup on my phone",
                                   },
                               })}
                         selfHost={{
                             actionLabel: "Self host on this computer",
                             ...(props.busy ? { busy: true } : {}),
-                            copy: "Runs on this computer. No cloud account, your data stays here.",
+                            points: ["Runs on this computer", "Your data stays here", "No account needed"],
                             onAction: noop,
                             status: props.busy
                                 ? { text: "Setting up Happy on this computer…" }
