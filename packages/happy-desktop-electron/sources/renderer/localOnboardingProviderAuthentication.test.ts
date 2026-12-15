@@ -613,14 +613,14 @@ it("checks each custom provider on its own and says why each one failed", async 
     expect(continueButton(settled)?.hasAttribute("disabled")).toBe(false);
     // An account is counted on its provider's row: the Claude API key on
     // Claude's, while the custom row still has its failures to fix.
+    // The visible line says what the provider takes on every row; the count is
+    // read out beside it.
     const settledRow = (provider: string) =>
-        rowLine(
-            settled.querySelector(
-                `[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="${provider}"]`,
-            ) ?? undefined,
-        );
-    expect(settledRow("claude")).toContain("1 account");
-    expect(settledRow("custom")).toBe("Couldn't verify. Open to fix it.");
+        settled.querySelector(
+            `[data-happy-desktop-ui="cloud-onboarding-provider-row"][data-provider="${provider}"]`,
+        ) ?? undefined;
+    expect(settledRow("claude")?.textContent).toContain("1 account");
+    expect(rowLine(settledRow("custom"))).toBe("Couldn't verify. Open to fix it.");
 });
 
 it("says why a sign-in could not be verified under its button", async () => {
