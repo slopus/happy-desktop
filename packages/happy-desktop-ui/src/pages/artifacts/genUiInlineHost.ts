@@ -4,6 +4,7 @@ import type {
     GenUiHandbookHost,
     GenUiPluginHost,
     GenUiSecretHost,
+    GenUiTeamComputersHost,
 } from "../../genUi/GenUiArtifact";
 import type { GenUiActionType } from "../../genUi/genUiRender";
 import type { GenUiActionHandler } from "../../genUi/GenUiRenderView";
@@ -19,6 +20,8 @@ export interface GenUiInlineHost {
     /** Opens `plugin` elements' pages and submits their setup to the agent that asked. */
     readonly plugins?: GenUiPluginHost;
     readonly handbook?: GenUiHandbookHost;
+    /** Explains computers and asks the Chief of Staff for a team one. */
+    readonly teamComputers?: GenUiTeamComputersHost;
     /** A version's element states, where the server answers actions with results. */
     readonly results?: (
         source: HappyAgentGenUiSource,
@@ -34,6 +37,7 @@ export function genUiArtifactHost(host: GenUiInlineHost) {
         ...(host.clusterSecrets ? { clusterSecrets: host.clusterSecrets } : {}),
         ...(host.plugins ? { plugins: host.plugins } : {}),
         ...(host.handbook ? { handbook: host.handbook } : {}),
+        ...(host.teamComputers ? { teamComputers: host.teamComputers } : {}),
         ...(host.results ? { results: host.results } : {}),
     };
 }

@@ -39,12 +39,14 @@ export interface ConversationGenUiImage {
 }
 
 /**
- * The inline card a tool call showed and the server recorded with its result,
- * today `request_secret`'s: its secret and plugin elements are saved through
- * the call, under the terms the call asked for.
+ * The inline card a tool call showed and the server recorded with its result:
+ * `request_secret`'s, whose secret and plugin elements are saved through the
+ * call under the terms the call asked for, and a pending `join_computer`'s,
+ * whose owner approves or denies the agent through it.
  */
 export interface ConversationGenUiCard {
     readonly toolCall: HappyAgentGenUiToolCall;
+    /** A secret card's terms; `null` for a plain request and for every other card. */
     readonly terms: HappyAgentGenUiSecretRequestTerms | null;
     /** Markdown the call wrote for the top of its secret form, when it wrote any. */
     readonly instructions?: string;

@@ -979,6 +979,38 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     white-space: nowrap;
 }
 
+/* A label that will change keeps the width of the longer of its two words: the
+   other sits under it with no height, unseen. */
+.gen-ui-button__label[data-reserve] {
+    display: inline-flex;
+    flex-direction: column;
+}
+
+.gen-ui-button__label[data-reserve]::after {
+    content: attr(data-reserve);
+    height: 0;
+    overflow: hidden;
+    visibility: hidden;
+}
+
+/* A decided answer keeps its full face; the one not chosen rests. */
+.gen-ui-button[data-decided].happy-button:disabled {
+    cursor: default;
+    opacity: 1;
+}
+
+.gen-ui-button[data-decided].happy-button[data-variant="primary"]:disabled {
+    background-color: var(--button-primary-background);
+}
+
+.gen-ui-answer-refusal {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
 /* A pressed button is busy or done, not unavailable: it keeps its full face. */
 .gen-ui-button.happy-button:disabled:not([data-press="idle"]) {
     cursor: default;

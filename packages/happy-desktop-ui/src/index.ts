@@ -1578,6 +1578,7 @@ export {
     type HappyAgentComputeSettingsProps,
     type HappyAgentComputeSystemName,
 } from "./pages/settings/HappyAgentComputeSettings";
+export { HappyAgentTeamComputersDialog } from "./pages/settings/HappyAgentTeamComputersDialog";
 export {
     HappyAgentTunnelAddDialog,
     HappyAgentTunnelRemoveDialog,
@@ -1792,10 +1793,12 @@ export {
     GenUiArtifact,
     type GenUiClusterSecretForm,
     type GenUiClusterSecretHost,
+    type GenUiComputeApprovalHost,
     type GenUiHandbookHost,
     type GenUiPluginHost,
     type GenUiSecretForm,
     type GenUiSecretHost,
+    type GenUiTeamComputersHost,
 } from "./genUi/GenUiArtifact";
 export type { GenUiInlineHost } from "./pages/artifacts/genUiInlineHost";
 export { messageSettingsPageFromHref } from "./messageReferences";

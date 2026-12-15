@@ -1,0 +1,55 @@
+/* The two kinds of computer, laid out as a plugin's tool groups are on its store page. */
+
+.happy-team-computers__kinds {
+    display: flex;
+    flex-direction: column;
+    padding-inline: 16px;
+    border-radius: 14px;
+    background: var(--groupped-background);
+}
+
+.happy-team-computers__kind {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding-block: 16px;
+}
+
+.happy-team-computers__kind + .happy-team-computers__kind {
+    border-top: 1px solid var(--divider);
+}
+
+.happy-team-computers__text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.happy-team-computers__title {
+    margin: 0;
+    color: var(--text);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+}
+
+.happy-team-computers__description {
+    margin: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-team-computers__note {
+    margin: 16px 0 0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.happy-team-computers__note[data-tone="danger"] {
+    color: var(--text-destructive);
+}

@@ -708,6 +708,33 @@
                     "object": {
                         "type": {
                             "type": {
+                                "const": "team_computers"
+                            },
+                            "description": "Opens the host's settings for the team's computers, where people who may manage them set them up and change who may use them. It takes no other fields.",
+                            "required": true
+                        }
+                    }
+                },
+                {
+                    "object": {
+                        "type": {
+                            "type": {
+                                "const": "compute_approval"
+                            },
+                            "description": "Approves or denies the agent's request to join a private computer. Only a computer approval card a tool call recorded carries it; the computer and the agent are the card's, never the document's.",
+                            "required": true
+                        },
+                        "approve": {
+                            "type": "boolean",
+                            "description": "`true` approves, `false` denies.",
+                            "required": true
+                        }
+                    }
+                },
+                {
+                    "object": {
+                        "type": {
+                            "type": {
                                 "const": "submit"
                             },
                             "description": "Sends every `input` of the document, once, as the form's answer (FORMS.md). Only in a tool call's card on a server that reports `capabilities.forms`.",

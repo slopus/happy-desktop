@@ -7,6 +7,7 @@ import type {
 } from "happy-desktop-state";
 import { WindowOverlay } from "../WindowOverlay";
 import { HandbookComparison } from "../pages/handbook/HandbookComparison";
+import { HappyAgentTeamComputersDialog } from "../pages/settings/HappyAgentTeamComputersDialog";
 import {
     genUiRenderParseText,
     type GenUiAction,
@@ -40,6 +41,23 @@ export interface GenUiPluginHost {
         pluginId: string,
         tap: { readonly source: HappyAgentGenUiSource; readonly element: string } | undefined,
     ): void;
+}
+
+/**
+ * Sends the owner's answer on the card a pending `join_computer` showed: the
+ * server reads from the recorded card whether the pressed element approves.
+ */
+export interface GenUiComputeApprovalHost {
+    decide(source: HappyAgentGenUiSource, element: string): Promise<void>;
+}
+
+/**
+ * What a `team_computers` button's explanation offers: asking the Chief of
+ * Staff for a team computer. Without one it only explains.
+ */
+export interface GenUiTeamComputersHost {
+    /** Writes the request into the Chief of Staff's draft and opens it; nothing is sent. */
+    ask(): Promise<void>;
 }
 
 export interface GenUiHandbookHost {
@@ -128,6 +146,7 @@ const ORIGIN_BOUND: ReadonlySet<GenUiActionType> = new Set([
     "secret",
     "cluster_secret",
     "handbook_apply",
+    "compute_approval",
 ]);
 
 function messageOf(reason: unknown): string {
@@ -160,6 +179,8 @@ export function GenUiArtifact(props: {
     /** Opens a `plugin` element's page and submits its setup; without it the action goes to `onAction`. */
     readonly plugins?: GenUiPluginHost;
     readonly handbook?: GenUiHandbookHost;
+    /** Asks the Chief of Staff for a team computer from what a `team_computers` button explains. */
+    readonly teamComputers?: GenUiTeamComputersHost;
     /**
      * A version's element states by key, where the server answers actions with
      * results. Given, they are the only done mark, and a saved secret's form
@@ -178,7 +199,8 @@ export function GenUiArtifact(props: {
                     (source?.origin === true || !ORIGIN_BOUND.has(type)) &&
                     (type !== "secret" || secrets !== undefined) &&
                     (type !== "cluster_secret" || clusterSecrets !== undefined) &&
-                    (type !== "handbook_apply" || handbook !== undefined),
+                    (type !== "handbook_apply" || handbook !== undefined) &&
+                    type !== "compute_approval",
             ),
         );
     return (
@@ -216,14 +238,19 @@ export function GenUiCard(props: {
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly plugins?: GenUiPluginHost;
     readonly handbook?: GenUiHandbookHost;
+    /** Sends a recorded join card's answer; only a card with an origin agent has one. */
+    readonly computeApprovals?: GenUiComputeApprovalHost;
+    readonly teamComputers?: GenUiTeamComputersHost;
     readonly results?: (
         source: HappyAgentGenUiSource,
     ) => ReadonlyMap<string, HappyAgentGenUiActionResult>;
 }) {
     const document = props.document;
     const [form, setForm] = useState<GenUiSecretFormOpen | null>(null);
+    const [explaining, setExplaining] = useState(false);
     const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
-    const { source, secrets, clusterSecrets, plugins, handbook } = props;
+    const { source, secrets, clusterSecrets, plugins, handbook, computeApprovals, teamComputers } =
+        props;
     const pages = source?.origin && handbook ? handbookApproval(document.root) : undefined;
     // Each page's diff replaces the code element the server keyed by its item.
     const previews =
@@ -287,6 +314,15 @@ export function GenUiCard(props: {
                 elementKey,
                 action.pages.map((page) => page.title).join(", "),
             );
+        }
+        if (action.type === "compute_approval") {
+            if (!source?.origin || !computeApprovals)
+                return Promise.reject(new Error("This approval is unavailable."));
+            return computeApprovals.decide(source, elementKey);
+        }
+        if (action.type === "team_computers") {
+            setExplaining(true);
+            return;
         }
         if (action.type === "secret") {
             if (!secrets || !source) return;
@@ -355,6 +391,12 @@ export function GenUiCard(props: {
                 <WindowOverlay>
                     <GenUiSecretFormView open={form} />
                 </WindowOverlay>
+            ) : null}
+            {explaining ? (
+                <HappyAgentTeamComputersDialog
+                    {...(teamComputers ? { onAsk: teamComputers.ask } : {})}
+                    onClose={() => setExplaining(false)}
+                />
             ) : null}
         </>
     );

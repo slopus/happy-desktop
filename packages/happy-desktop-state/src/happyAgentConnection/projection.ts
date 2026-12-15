@@ -2317,8 +2317,13 @@ type ToolPresentationWire = NonNullable<
     Extract<MessageBlock, { type: "tool_call" }>["presentation"]
 >;
 
-/** The tool that inline secret cards come from, the one call whose card the server records. */
+/** The tool that inline secret cards come from, whose card the server records with its terms. */
 const INLINE_CARD_TOOL = "request_secret";
+/**
+ * The tool whose pending call shows the computer's owner a card to approve or
+ * deny the agent joining, which the server records with the call.
+ */
+const COMPUTE_APPROVAL_CARD_TOOL = "join_computer";
 
 function projectToolPresentation(
     presentation: ToolPresentationWire,
@@ -2394,13 +2399,15 @@ function projectToolPresentation(
             };
         case "gen_ui": {
             const images = genUiImagesProject(presentation.images, mediaUrl);
-            // A `request_secret` card is the one the server records with its result.
+            // `request_secret`'s and `join_computer`'s cards are the ones the server records with their results.
             const terms =
                 call.name === INLINE_CARD_TOOL
                     ? happyAgentGenUiSecretRequestTermsOf(call.arguments)
-                    : undefined;
+                    : call.name === COMPUTE_APPROVAL_CARD_TOOL
+                      ? null
+                      : undefined;
             const instructions =
-                terms === undefined
+                terms === undefined || call.name !== INLINE_CARD_TOOL
                     ? undefined
                     : happyAgentGenUiSecretRequestInstructionsOf(call.arguments);
             const form = happyAgentGenUiFormRead(call.form);

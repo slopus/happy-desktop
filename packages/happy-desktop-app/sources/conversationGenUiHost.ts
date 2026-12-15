@@ -11,9 +11,11 @@ import {
     messageSettingsPageFromHref,
     type GenUiAction,
     type GenUiClusterSecretHost,
+    type GenUiComputeApprovalHost,
     type GenUiMessageForms,
     type GenUiMessageHost,
     type GenUiPluginHost,
+    type GenUiTeamComputersHost,
     type MessageSettingsLinks,
 } from "happy-desktop-ui";
 
@@ -59,10 +61,11 @@ export function genUiSettingsPageOpen(page: string, settings: MessageSettingsLin
 export const GEN_UI_BILLING_SETTINGS_PAGE = "payments";
 
 /**
- * A direct message has only local actions, a send to its own conversation, and
- * plugin and Billing pages. A card the server recorded with its call, where the
- * server takes such cards' actions, also saves its secret form and reports its
- * plugin's setup through that call.
+ * A direct message has only local actions, a send to its own conversation,
+ * plugin and Billing pages, and the explanation of computers. A card the
+ * server recorded with its call, where the server takes such cards' actions,
+ * also saves its secret form, reports its plugin's setup and sends a computer
+ * owner's answer through that call.
  */
 export function conversationGenUiHostCreate(input: {
     readonly workspace: Pick<HappyAgentWorkspaceStore, "messageSend">;
@@ -75,6 +78,9 @@ export function conversationGenUiHostCreate(input: {
     readonly pluginOpen?: (pluginId: string) => void;
     /** Given only where the server saves recorded cards' forms. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    /** Given only where the server takes owners' answers on join cards. */
+    readonly computeApprovals?: GenUiComputeApprovalHost;
+    readonly teamComputers?: GenUiTeamComputersHost;
     readonly plugins?: GenUiPluginHost;
     readonly results?: (
         source: HappyAgentGenUiSource,
@@ -83,14 +89,17 @@ export function conversationGenUiHostCreate(input: {
     readonly forms?: Omit<GenUiMessageForms, "writable">;
 }): GenUiMessageHost {
     const supported: GenUiAction["type"][] = input.writable
-        ? ["message", "open", "copy"]
-        : ["open", "copy"];
+        ? ["message", "open", "copy", "team_computers"]
+        : ["open", "copy", "team_computers"];
     if (input.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)) supported.push("billing");
     if (input.pluginOpen) supported.push("plugin");
     if (input.clusterSecrets && input.writable) supported.push("cluster_secret");
+    if (input.computeApprovals) supported.push("compute_approval");
     return {
         actionsSupported: new Set(supported),
         ...(input.clusterSecrets && input.writable ? { clusterSecrets: input.clusterSecrets } : {}),
+        ...(input.computeApprovals ? { computeApprovals: input.computeApprovals } : {}),
+        ...(input.teamComputers ? { teamComputers: input.teamComputers } : {}),
         ...(input.pluginOpen && input.plugins ? { plugins: input.plugins } : {}),
         ...(input.results ? { results: input.results } : {}),
         ...(input.forms ? { forms: { ...input.forms, writable: input.writable } } : {}),

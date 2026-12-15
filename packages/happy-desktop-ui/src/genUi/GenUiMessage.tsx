@@ -14,22 +14,33 @@ import {
 } from "happy-desktop-state";
 import type { GenUiFormHost } from "./genUiFormContext";
 import type { InlinePageFit } from "../inlinePageFit";
-import { GenUiCard, type GenUiClusterSecretHost, type GenUiPluginHost } from "./GenUiArtifact";
+import {
+    GenUiCard,
+    type GenUiClusterSecretHost,
+    type GenUiComputeApprovalHost,
+    type GenUiPluginHost,
+    type GenUiTeamComputersHost,
+} from "./GenUiArtifact";
 import type { GenUiActionType } from "./genUiRender";
 import { genUiMessageDocumentParse, genUiMessageLinkSafe } from "./genUiMessageDocument";
 import type { GenUiActionHandler } from "./GenUiRenderView";
 
 /**
  * Direct-message actions need no artifact authority; a `plugin` only opens its
- * page, and `billing` only opens Billing settings. A card the server recorded
- * with its call also saves its `cluster_secret` form, and reports its plugin's
- * setup, through that call.
+ * page, `billing` only opens Billing settings, and `team_computers` only
+ * explains computers. A card the server recorded with its call also saves its
+ * `cluster_secret` form, reports its plugin's setup, and sends a computer
+ * owner's `compute_approval`, through that call.
  */
 export interface GenUiMessageHost {
     readonly actionsSupported: ReadonlySet<GenUiActionType>;
     readonly onAction: GenUiActionHandler;
     /** Opens and saves recorded cards' secret forms, where the server takes them. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
+    /** Sends recorded join cards' answers, where the server takes them. */
+    readonly computeApprovals?: GenUiComputeApprovalHost;
+    /** Explains computers and asks the Chief of Staff for a team one. */
+    readonly teamComputers?: GenUiTeamComputersHost;
     /** Opens a `plugin` element's page; on a recorded card, also submits its setup. */
     readonly plugins?: GenUiPluginHost;
     /** A recorded card's element states, where the server answers actions with results. */
@@ -86,8 +97,13 @@ const ACTIONS: ReadonlySet<GenUiActionType> = new Set([
     "copy",
     "plugin",
     "billing",
+    "team_computers",
 ]);
-const CARD_ACTIONS: ReadonlySet<GenUiActionType> = new Set([...ACTIONS, "cluster_secret"]);
+const CARD_ACTIONS: ReadonlySet<GenUiActionType> = new Set([
+    ...ACTIONS,
+    "cluster_secret",
+    "compute_approval",
+]);
 const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
 /* An address that never loads: a picture the call did not show keeps its placeholder. */
 const MISSING_FILE = "data:,";
@@ -111,7 +127,7 @@ export function GenUiMessage(props: {
     const host = props.host;
     const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
     // A recorded card's actions go to the agent that made the call.
-    const card = host?.clusterSecrets ? props.card : undefined;
+    const card = host?.clusterSecrets || host?.computeApprovals ? props.card : undefined;
     const source: HappyAgentGenUiSource | undefined = card && {
         toolCall: card.toolCall,
         terms: card.terms,
@@ -144,6 +160,10 @@ export function GenUiMessage(props: {
                     {...(source && host?.clusterSecrets
                         ? { clusterSecrets: host.clusterSecrets }
                         : {})}
+                    {...(source && host?.computeApprovals
+                        ? { computeApprovals: host.computeApprovals }
+                        : {})}
+                    {...(host?.teamComputers ? { teamComputers: host.teamComputers } : {})}
                     {...(source && host?.results ? { results: host.results } : {})}
                     {...(host?.plugins ? { plugins: host.plugins } : {})}
                     onAction={(key, action) => {

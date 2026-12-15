@@ -6,9 +6,18 @@ export type HappyAgentGenUiActionOutcome =
           readonly type: "success";
           readonly plugin?: { readonly id: string; readonly installationIds: readonly string[] };
           readonly secret?: { readonly id: string };
+          /** What the owner decided on an agent asking to join their computer. */
+          readonly approval?: HappyAgentGenUiComputeApproval;
       }
     | { readonly type: "failure"; readonly code: string; readonly message?: string }
     | { readonly type: "unknown" };
+
+/** An owner's decision on one agent joining one of their private computers. */
+export interface HappyAgentGenUiComputeApproval {
+    readonly computerId: string;
+    readonly agentId: string;
+    readonly state: "approved" | "denied";
+}
 
 /** A tool call, by the agent that made it and its ID in that agent's conversation. */
 export interface HappyAgentGenUiToolCall {
@@ -66,8 +75,8 @@ export type HappyAgentGenUiActionResult = HappyAgentGenUiCard & HappyAgentGenUiA
 export interface HappyAgentGenUiActionResultFields {
     /** The render key of the element. */
     readonly element: string;
-    readonly kind: "plugin" | "cluster_secret" | "handbook_apply";
-    /** The plugin's name or the secret's; never a value. */
+    readonly kind: "plugin" | "cluster_secret" | "handbook_apply" | "compute_approval";
+    /** The plugin's name, the secret's or the computer's; never a value. */
     readonly title: string;
     readonly userId: string;
     /** Epoch milliseconds. */
@@ -82,6 +91,14 @@ export function happyAgentGenUiConfirmationText(
     result: HappyAgentGenUiActionResult,
 ): string | undefined {
     if (result.kind === "handbook_apply" || result.outcome.type === "unknown") return undefined;
+    if (result.kind === "compute_approval") {
+        const computer = result.title.trim() || "your computer";
+        const state =
+            result.outcome.type === "success" ? result.outcome.approval?.state : undefined;
+        if (state === "approved") return `Approved joining ${computer}.`;
+        if (state === "denied") return `Denied joining ${computer}.`;
+        return `Deciding on ${computer} failed.`;
+    }
     const title = result.title.trim() || (result.kind === "plugin" ? "Plugin" : "Secret");
     if (result.outcome.type === "failure") return `${title} failed.`;
     return `${title} is ${result.kind === "plugin" ? "set up" : "saved"}.`;
@@ -108,12 +125,14 @@ function outcomeRead(value: unknown): HappyAgentGenUiActionOutcome | undefined {
         const pluginId = text(plugin?.id);
         const ids = plugin?.installationIds;
         const secretId = text(record(outcome.secret)?.id);
+        const approval = approvalRead(outcome.approval);
         return {
             type: "success",
             ...(pluginId && Array.isArray(ids) && ids.every((id) => typeof id === "string")
                 ? { plugin: { id: pluginId, installationIds: ids as string[] } }
                 : {}),
             ...(secretId ? { secret: { id: secretId } } : {}),
+            ...(approval ? { approval } : {}),
         };
     }
     if (outcome?.type === "failure") {
@@ -123,6 +142,16 @@ function outcomeRead(value: unknown): HappyAgentGenUiActionOutcome | undefined {
         return message ? { type: "failure", code, message } : { type: "failure", code };
     }
     return typeof outcome?.type === "string" ? { type: "unknown" } : undefined;
+}
+
+function approvalRead(value: unknown): HappyAgentGenUiComputeApproval | undefined {
+    const approval = record(value);
+    const computerId = text(approval?.computerId);
+    const agentId = text(approval?.agentId);
+    const state = approval?.state;
+    return computerId && agentId && (state === "approved" || state === "denied")
+        ? { computerId, agentId, state }
+        : undefined;
 }
 
 /** The card a result names: `artifactId` and `version`, or `toolCall`, never both. */
@@ -153,7 +182,10 @@ export function happyAgentGenUiActionResultRead(
         !outcome ||
         !card ||
         !text(element) ||
-        (kind !== "plugin" && kind !== "cluster_secret" && kind !== "handbook_apply") ||
+        (kind !== "plugin" &&
+            kind !== "cluster_secret" &&
+            kind !== "handbook_apply" &&
+            kind !== "compute_approval") ||
         typeof title !== "string" ||
         !text(userId) ||
         typeof at !== "number" ||
