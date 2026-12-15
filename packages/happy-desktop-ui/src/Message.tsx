@@ -2332,7 +2332,9 @@ export function MessageList(props: MessageListProps) {
                     anchor = { ...fromStart, itemOffset: Math.max(0, size - itemEndOffset) };
                 }
             }
-            if (!widthReflow && anchor.type === "item") {
+            // Idle refinement of other rows can run while a width change
+            // temporarily clips this point. Only a content change can retire it.
+            if (!widthReflow && from < previousCount && anchor.type === "item") {
                 const size = sizes[keys.indexOf(anchor.key)];
                 if (size !== undefined && anchor.itemOffset > size)
                     anchor = {
@@ -2958,7 +2960,7 @@ export function MessageList(props: MessageListProps) {
             Math.abs(
                 leadingGap(viewportHeight) +
                     item.start +
-                    anchor.itemOffset -
+                    Math.min(anchor.itemOffset, item.size) -
                     scrollTop -
                     (viewportHeight - anchor.viewportInset),
             ) <= 1
