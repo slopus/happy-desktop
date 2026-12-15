@@ -5,6 +5,7 @@ import type {
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
 import {
+    endpointUrl,
     HappyAgentApiError,
     type HappyAgentClient,
     type UserDeviceKind,
@@ -682,6 +683,13 @@ export interface HappyAgentWorkspaceClient {
      * Reads one workspace file as bytes, for showing it rather than editing it.
      * Makes no claim that the file is text, so an image or a video arrives whole.
      */
+    /**
+     * Where one workspace file's whole bytes are served for saving it to the
+     * reader's machine. A Happy Cloud conversation's file is read from its
+     * computer through the server, which answers it as an attachment; a local
+     * one, from the host as its preview reads it.
+     */
+    workspaceFileDownloadUrl(groupId: HappyAgentGroupId, path: string): Promise<string>;
     workspaceFileBytesRead(
         groupId: HappyAgentGroupId,
         path: string,
@@ -1394,6 +1402,17 @@ export function happyAgentWorkspaceClientCreate(
         },
         workspaceFileBytesRead: (groupId, path, signal) =>
             deps.hostServices.workspaceFileBytesRead(groupId, path, signal),
+        workspaceFileDownloadUrl: async (groupId, path) => {
+            const cloud = cloudFilesAt(groupId);
+            if (cloud === undefined)
+                return (await deps.hostServices.workspaceFileBytesRead(groupId, path)).url;
+            if (cloud === null) throw new UserError("This conversation has no computer attached.");
+            return endpointUrl(
+                deps.client.endpoint,
+                `v0/agents/${encodeURIComponent(cloud.agentId)}/file`,
+                { computerId: cloud.computerId, path, download: true },
+            );
+        },
         fileLinkWorkspaceResolve: (target) =>
             happyAgentFileLinkWorkspaceResolve(
                 deps.client,

@@ -88,8 +88,7 @@ async function urlDownload(name: string, url: string): Promise<void> {
                 : undefined;
         try {
             const response = await fetch(url, { signal: abort.signal });
-            if (!response.ok)
-                throw new Error(`The file could not be downloaded (${String(response.status)}).`);
+            if (!response.ok) throw new Error(await refusalRead(response));
             // A preview may stream ranges, but a save must contain the whole file.
             // `ok` includes 206, which would silently save a truncated recording.
             if (response.status === 206)
@@ -156,4 +155,20 @@ function blobSave(name: string, blob: Blob): void {
     // The save may read the blob after the click returns, so the URL outlives
     // the call by a margin instead of being revoked the moment it is used.
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** What the server said when it refused the file, or the status where it said nothing readable. */
+async function refusalRead(response: Response): Promise<string> {
+    const fallback = `The file could not be downloaded (${String(response.status)}).`;
+    try {
+        const body: unknown = await response.json();
+        return typeof body === "object" &&
+            body !== null &&
+            "error" in body &&
+            typeof body.error === "string"
+            ? body.error
+            : fallback;
+    } catch {
+        return fallback;
+    }
 }

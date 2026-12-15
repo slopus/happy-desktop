@@ -9342,14 +9342,14 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // put up by the store under the file's name.
     const fileSave = (groupId: HappyAgentGroupId, path: string): void => {
         void props.workspace
-            .fileBytesRead(groupId, path)
-            .then((file) => fileDownload(path, { type: "url", url: file.url }))
+            .fileDownloadUrl(groupId, path)
+            .then((url) => fileDownload(path, { type: "url", url }))
             .catch(() => undefined);
     };
     const fileLinkSave = (link: HappyAgentFileLink): void => {
         void props.workspace
-            .fileLinkBytesRead(link)
-            .then((file) => fileDownload(link.path, { type: "url", url: file.url }))
+            .fileLinkDownloadUrl(link)
+            .then((url) => fileDownload(link.path, { type: "url", url }))
             .catch(() => undefined);
     };
     const fileSaveHost: FileDownload | undefined = openGroup && {

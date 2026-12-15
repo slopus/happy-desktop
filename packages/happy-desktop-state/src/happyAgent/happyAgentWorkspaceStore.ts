@@ -2060,16 +2060,18 @@ export interface HappyAgentWorkspaceStore {
     /** Selects the file a `happy://` or `happy-file://` file link names in the machine's file manager. */
     fileLinkReveal(link: HappyAgentFileLink): void;
     /**
-     * Where one workspace file's bytes are served, for saving the whole file
-     * to the reader's machine. `path` is relative to the group's root. A
-     * failure is also put up as `fileOpenFailure`, under the file's path.
+     * Where one workspace file's whole bytes are served, for saving it to the
+     * reader's machine: from the host for a local workspace, from the
+     * conversation's computer through the server in Happy Cloud. `path` is
+     * relative to the group's root, or as an agent links a file on its
+     * computer. A failure is also put up as `fileOpenFailure`, under the path.
      */
-    fileBytesRead(groupId: HappyAgentGroupId, path: string): Promise<HappyAgentWorkspaceFileBytes>;
+    fileDownloadUrl(groupId: HappyAgentGroupId, path: string): Promise<string>;
     /**
-     * `fileBytesRead` for the file a `happy://` or `happy-file://` file link
+     * `fileDownloadUrl` for the file a `happy://` or `happy-file://` file link
      * names, read from the workspace the link names.
      */
-    fileLinkBytesRead(link: HappyAgentFileLink): Promise<HappyAgentWorkspaceFileBytes>;
+    fileLinkDownloadUrl(link: HappyAgentFileLink): Promise<string>;
     /** Puts away the notice about a reference that could not be followed. */
     fileOpenFailureDismiss(): void;
     /**
@@ -9836,8 +9838,8 @@ export function happyAgentWorkspaceStoreCreate(
                     recompute();
                 });
         },
-        fileBytesRead(groupId, path) {
-            return client.workspaceFileBytesRead(groupId, path).catch((error: unknown) => {
+        fileDownloadUrl(groupId, path) {
+            return client.workspaceFileDownloadUrl(groupId, path).catch((error: unknown) => {
                 if (!disposed) {
                     fileOpenFailure = { path, message: happyAgentUserError(error).message };
                     recompute();
@@ -9845,10 +9847,10 @@ export function happyAgentWorkspaceStoreCreate(
                 throw error;
             });
         },
-        fileLinkBytesRead(link) {
+        fileLinkDownloadUrl(link) {
             return client
                 .fileLinkWorkspaceResolve(link.target)
-                .then((workspaceId) => client.workspaceFileBytesRead(workspaceId, link.path))
+                .then((workspaceId) => client.workspaceFileDownloadUrl(workspaceId, link.path))
                 .catch((error: unknown) => {
                     if (!disposed) {
                         fileOpenFailure = {
