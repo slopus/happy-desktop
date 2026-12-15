@@ -69,14 +69,20 @@ export interface HappyAgentSandbox {
     readonly name: string;
     /** The plugin that made it, which with `tier` names its tier. */
     readonly plugin: string;
+    /** The plugin's name as people read it, such as "Namespace". */
+    readonly pluginName: string;
     readonly tier: string;
     readonly state: HappyAgentSandboxState;
     /** When it entered `state`, in milliseconds. */
     readonly stateAt: number;
     /** The agent it was made for; null when the server names none. */
     readonly agentId: string | null;
+    /** That agent's title; null when the reader may not see it. */
+    readonly agentTitle: string | null;
     /** The member that agent acted for; null when the server names none. */
     readonly createdBy: string | null;
+    /** Why it stopped or failed, such as `idle`; null while it has not. */
+    readonly stoppedReason: string | null;
     /** The minutes billed so far, across every run. */
     readonly billedMinutes: number;
     /** What those minutes cost the team's credits so far, in minor units. */
@@ -96,8 +102,8 @@ export interface HappyAgentSandbox {
 }
 
 /**
- * What the reader may do with sandboxes, from `computers.manage`: reading
- * them needs `computers.view`, which the server checks itself.
+ * What the reader may do with sandboxes, from `pools.manage`, as for the
+ * rest of Compute: reading them needs `compute.use`, which the server checks.
  */
 export interface HappyAgentSandboxesAccess {
     /** Suspend, resume and stop any of the team's sandboxes. */
@@ -107,7 +113,7 @@ export interface HappyAgentSandboxesAccess {
 }
 
 /** The permission that lets a member act on sandboxes and change their idle limit. */
-const MANAGE_PERMISSION = "computers.manage";
+const MANAGE_PERMISSION = "pools.manage";
 
 /**
  * Stopping a sandbox, from its confirmation until the server answers.
@@ -276,11 +282,16 @@ export function happyAgentSandboxRead(value: unknown): HappyAgentSandbox | undef
         id,
         name: textOf(sandbox.name) ?? id.slice(0, 8),
         plugin,
+        pluginName: textOf(sandbox.pluginName) ?? plugin,
         tier,
         state,
         stateAt: numberOrNull(sandbox.stateAt) ?? createdAt,
         agentId: textOf(sandbox.agentId) ?? null,
+        agentTitle: textOf(sandbox.agentTitle) ?? null,
         createdBy: textOf(sandbox.createdBy) ?? null,
+        stoppedReason: happyAgentSandboxEnded({ state })
+            ? (textOf(sandbox.stoppedReason) ?? null)
+            : null,
         billedMinutes: countOf(sandbox.billedMinutes) ?? 0,
         chargedMinor: countOf(sandbox.chargedMinor) ?? 0,
         idleMinutes: countOf(sandbox.idleMinutes, 1) ?? HAPPY_AGENT_SANDBOX_IDLE_MINUTES_DEFAULT,
@@ -300,7 +311,7 @@ export function happyAgentSandboxTierOf(
 }
 
 /** Whether a sandbox has ended for good, so no action applies to it. */
-export function happyAgentSandboxEnded(sandbox: HappyAgentSandbox): boolean {
+export function happyAgentSandboxEnded(sandbox: Pick<HappyAgentSandbox, "state">): boolean {
     return sandbox.state === "stopped" || sandbox.state === "failed";
 }
 

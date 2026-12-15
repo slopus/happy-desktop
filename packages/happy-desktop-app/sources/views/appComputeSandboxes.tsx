@@ -45,6 +45,22 @@ export function sandboxMoneyText(minor: number, currency: string): string {
     }).format(minor / 10 ** exponent);
 }
 
+/** Why a sandbox ended, by the reason the cluster names; one it doesn't know is shown as sent. */
+const STOPPED_REASONS: Readonly<Record<string, string>> = {
+    explicit: "on request",
+    idle: "after it was idle",
+    out_of_credits: "when the credits ran out",
+    source_stopped: "at its source's run limit",
+    removed: "when its source was removed",
+    provision_failed: "while it was being made",
+};
+
+function reasonText(sandbox: HappyAgentSandbox): string {
+    const reason = sandbox.stoppedReason;
+    if (reason === null) return "";
+    return ` ${STOPPED_REASONS[reason] ?? `(${reason.replace(/_/gu, " ")})`}`;
+}
+
 function stateText(sandbox: HappyAgentSandbox, now: number): string {
     const since = sandboxDurationText((now - sandbox.stateAt) / MINUTE);
     switch (sandbox.state) {
@@ -55,9 +71,9 @@ function stateText(sandbox: HappyAgentSandbox, now: number): string {
         case "suspended":
             return `Suspended for ${since}`;
         case "failed":
-            return `Failed to start ${since} ago`;
+            return `Failed to start ${since} ago${reasonText(sandbox)}`;
         case "stopped":
-            return `Stopped ${since} ago`;
+            return `Stopped ${since} ago${reasonText(sandbox)}`;
     }
 }
 
@@ -88,14 +104,20 @@ function sandboxRow(
         name: sandbox.name,
         tier: tier?.name ?? sandbox.tier,
         detail: [
-            sandbox.plugin,
+            sandbox.pluginName,
             stateText(sandbox, snapshot.now),
             `${sandboxDurationText(sandbox.billedMinutes)} used, ${sandboxMoneyText(sandbox.chargedMinor, currency)}`,
         ].join(" · "),
         state: sandbox.state,
         ...(idle ? { idle } : {}),
-        ...(agentId !== null && agentsOpen
-            ? { agent: { id: agentId, title: "Open the agent that made it" } }
+        ...(agentId !== null
+            ? {
+                  agent: {
+                      id: agentId,
+                      title: sandbox.agentTitle ?? "an agent you can't open",
+                      openable: agentsOpen && sandbox.agentTitle !== null,
+                  },
+              }
             : {}),
         suspend: actions.includes("suspend"),
         resume: actions.includes("resume"),
@@ -110,10 +132,13 @@ function gigabytesText(megabytes: number): string {
     return `${Number.isInteger(gigabytes) ? String(gigabytes) : gigabytes.toFixed(1)} GB`;
 }
 
-function tierRow(tier: HappyAgentSandboxTier): HappyAgentComputeSandboxTierRow {
+function tierRow(
+    tier: HappyAgentSandboxTier,
+    pluginNames: ReadonlyMap<string, string>,
+): HappyAgentComputeSandboxTierRow {
     const os = OS_NAMES[tier.os] ?? tier.os;
     const machine = [
-        tier.plugin,
+        pluginNames.get(tier.plugin) ?? tier.plugin,
         `${os} ${tier.arch}`.trim(),
         `${String(tier.vcpus)} vCPU`,
         `${gigabytesText(tier.memoryMb)} memory`,
@@ -181,7 +206,13 @@ export function appComputeSandboxesProps(
         sandboxes: snapshot.sandboxes.map((sandbox) =>
             sandboxRow(sandbox, snapshot, onAgentOpen !== undefined),
         ),
-        tiers: snapshot.tiers.map(tierRow),
+        // Tiers carry no plugin name; a sandbox of the same plugin lends its own.
+        tiers: snapshot.tiers.map((tier) =>
+            tierRow(
+                tier,
+                new Map(snapshot.sandboxes.map((sandbox) => [sandbox.plugin, sandbox.pluginName])),
+            ),
+        ),
     };
 }
 

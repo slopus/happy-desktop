@@ -47,11 +47,14 @@ const builder = {
     id: "sbx-builder",
     name: "builder",
     plugin: "namespace",
+    pluginName: "Namespace",
     tier: "linux-m",
     state: "running",
     stateAt: NOW - 12 * MINUTE,
     agentId: "agent-1",
+    agentTitle: "Release the app",
     createdBy: "user-1",
+    stoppedReason: null,
     billedMinutes: 34,
     chargedMinor: 34,
     idleMinutes: 60,
@@ -81,6 +84,7 @@ const ended = {
     state: "stopped",
     stateAt: NOW - 24 * 60 * MINUTE,
     createdAt: NOW - 25 * 60 * MINUTE,
+    stoppedReason: "idle",
 };
 
 type Answer = unknown | Error;
@@ -138,8 +142,8 @@ function connection() {
 
 const opened: HappyAgentSandboxesStore[] = [];
 
-const MANAGER = { granted: ["computers.view", "computers.manage"] };
-const VIEWER = { granted: ["computers.view"] };
+const MANAGER = { granted: ["compute.use", "pools.manage"] };
+const VIEWER = { granted: ["compute.use"] };
 
 function open(
     routes: Record<string, Answer[]>,
@@ -171,11 +175,14 @@ describe("reading sandboxes", () => {
             id: "sbx-builder",
             name: "builder",
             plugin: "namespace",
+            pluginName: "Namespace",
             tier: "linux-m",
             state: "running",
             stateAt: NOW - 12 * MINUTE,
             agentId: "agent-1",
+            agentTitle: "Release the app",
             createdBy: "user-1",
+            stoppedReason: null,
             billedMinutes: 34,
             chargedMinor: 34,
             idleMinutes: 60,
@@ -184,6 +191,15 @@ describe("reading sandboxes", () => {
             canSuspend: true,
             createdAt: NOW - 40 * MINUTE,
         });
+    });
+
+    it("keeps a stop reason only once ended, and names the plugin by its ID without a name", () => {
+        expect(happyAgentSandboxRead(ended)?.stoppedReason).toBe("idle");
+        expect(happyAgentSandboxRead({ ...builder, stoppedReason: "idle" })?.stoppedReason).toBe(
+            null,
+        );
+        expect(happyAgentSandboxRead({ ...builder, pluginName: "" })?.pluginName).toBe("namespace");
+        expect(happyAgentSandboxRead({ ...builder, agentTitle: null })?.agentTitle).toBeNull();
     });
 
     it("keeps an idle deadline only while running", () => {

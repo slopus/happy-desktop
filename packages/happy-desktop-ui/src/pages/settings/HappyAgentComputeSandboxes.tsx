@@ -28,11 +28,13 @@ export interface HappyAgentComputeSandboxRow {
     readonly state: HappyAgentComputeSandboxState;
     /** Already worded, for example "Suspends in 48 min if idle"; absent unless running. */
     readonly idle?: string;
-    /** A link to the agent it was made for; absent when there is none to open. */
+    /** The agent it was made for; absent when the server names none. */
     readonly agent?: {
         readonly id: string;
-        /** Already worded, for example "Open the agent that made it". */
+        /** Already worded: its title, or what to call one the reader can't see. */
         readonly title: string;
+        /** Whether its title links to its conversation. */
+        readonly openable: boolean;
     };
     readonly suspend: boolean;
     readonly resume: boolean;
@@ -162,14 +164,21 @@ function HappyAgentComputeSandboxItem(props: {
                         {sandbox.idle}
                         {sandbox.idle && agent ? " · " : null}
                         {agent ? (
-                            <button
-                                className="happy-agent-compute__link"
-                                onClick={() => props.onAgentOpen(agent.id)}
-                                title={agent.title}
-                                type="button"
-                            >
-                                {agent.title}
-                            </button>
+                            <>
+                                {"Made for "}
+                                {agent.openable ? (
+                                    <button
+                                        className="happy-agent-compute__link"
+                                        onClick={() => props.onAgentOpen(agent.id)}
+                                        title={agent.title}
+                                        type="button"
+                                    >
+                                        {agent.title}
+                                    </button>
+                                ) : (
+                                    agent.title
+                                )}
+                            </>
                         ) : null}
                     </span>
                 ) : null}
