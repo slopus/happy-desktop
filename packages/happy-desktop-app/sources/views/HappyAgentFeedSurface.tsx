@@ -38,7 +38,7 @@ import {
     type HappyAgentFeedFace,
     type HappyAgentFeedSubjectKind,
 } from "happy-desktop-ui";
-import { activityAgentOf, activityCardOf } from "../activityPresentation";
+import { activityAgentOf, activityCardOf, activityIsRoot } from "../activityPresentation";
 import { botFace, ownerInitials, taskFace } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
@@ -379,7 +379,9 @@ export function HappyAgentFeedSurface(props: {
         activities: activityReferences,
     };
     // Without `capabilities.activities` the page is the Feed alone, as it always was.
-    const liveItems = live.availability === "available" ? [...live.items.values()] : [];
+    // Only bots' and tasks' own activities are live here; a subtask's stay in its conversation.
+    const liveItems =
+        live.availability === "available" ? [...live.items.values()].filter(activityIsRoot) : [];
     const liveCards = liveItems.map((activity) => ({
         id: activity.id,
         content: (

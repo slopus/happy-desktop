@@ -34,6 +34,14 @@ const rootName = (root: ActivityRoot): string =>
     root.kind === "bot" ? root.bot.name : root.task.name;
 
 /**
+ * Whether an activity is a bot's or a task's own, not a subtask's: the
+ * Activity page shows only these live.
+ */
+export const activityIsRoot = (
+    activity: Pick<HappyAgentLiveActivity, "agentId" | "rootAgentId">,
+): boolean => activity.agentId === activity.rootAgentId;
+
+/**
  * The agent an activity belongs to, as its card's header names it: a bot or a
  * task by its own name and face, and any other agent by its conversation's
  * title, as a subtask of the root the server named (`rootAgentId`).

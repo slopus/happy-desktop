@@ -108,6 +108,7 @@ import {
 } from "happy-desktop-state";
 import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
+import { activityIsRoot } from "./activityPresentation";
 import {
     conversationPreviewOpen,
     useConversationPreviews,
@@ -4535,11 +4536,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         () => feedUnreadStore.get().unread,
         () => feedUnreadStore.get().unread,
     );
-    // The Activity row says how many activities are live, on a server that keeps them.
+    // The Activity row says how many bots' and tasks' activities are live, on a server that keeps them.
     const activitiesLiveStore = active?.session?.activities?.()?.live();
     const activitiesLiveCount = () => {
         const live = activitiesLiveStore?.get();
-        return live?.availability === "available" ? live.items.size : 0;
+        if (live?.availability !== "available") return 0;
+        let count = 0;
+        for (const activity of live.items.values()) if (activityIsRoot(activity)) count += 1;
+        return count;
     };
     const activitiesLive = useSyncExternalStore(
         activitiesLiveStore?.subscribe ?? SUBSCRIBE_NONE,
