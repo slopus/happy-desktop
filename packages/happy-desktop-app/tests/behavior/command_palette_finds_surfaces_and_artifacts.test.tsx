@@ -19,7 +19,7 @@ import type {
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
-    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
+    HAPPY_AGENT_SURFACE_VAULTS_ENABLED,
     appearanceStoreCreate,
     commandPaletteStoreCreate,
     happyAgentArtifactCatalogStoreNoop,
@@ -62,7 +62,7 @@ const surface = (id: string, name: string, kind: "chat" | "vault"): HappyAgentSu
     updatedAt: NOW,
 });
 
-const PLAN = surface("srf_plan", "Launch plan", "chat");
+const PLAN = surface("srf_plan", "Launch plan", "vault");
 const NOTES = surface("srf_notes", "Release notes", "vault");
 
 const CATALOG: HappyAgentSurfaceCatalogSnapshot = {
@@ -244,8 +244,8 @@ it("offers ⌘K as the sidebar's one search, with no field of its own", () => {
     expect(artifactsRead).not.toHaveBeenCalled();
 });
 
-// Its Surfaces are a chat and a vault, which ⌘K finds only while they are offered.
-it.skipIf(!HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED)(
+// Its Surfaces are vaults, which ⌘K finds only while they are offered.
+it.skipIf(!HAPPY_AGENT_SURFACE_VAULTS_ENABLED)(
     "finds Surfaces and artifacts, and opens each where its own row would",
     () => {
         const { palette, onSurfaceOpen, onArtifactOpen, artifactsRead } = view();

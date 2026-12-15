@@ -1127,7 +1127,7 @@ function surfaceGlyph(surface: HappyAgentSurface): CommandPaletteGlyph {
 
 /**
  * What a typed query finds among the machine's Surfaces that have a page of
- * their own — chats and vaults, while the desktop shows them.
+ * their own — vaults, while the desktop shows them.
  *
  * A Surface that only points at an artifact, a bot, or a task is left out: the
  * thing itself is already found under its own name. So is one this build

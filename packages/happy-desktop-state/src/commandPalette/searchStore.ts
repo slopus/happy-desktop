@@ -23,7 +23,7 @@ import type {
 } from "../happyAgent/happyAgentTypes.js";
 import { happyAgentSurfaceTypeProject } from "../surfaces/surfaceProject.js";
 import {
-    HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED,
+    HAPPY_AGENT_SURFACE_VAULTS_ENABLED,
     happyAgentSurfaceShown,
     type HappyAgentCalendarEventId,
     type HappyAgentSurfaceId,
@@ -233,7 +233,7 @@ function resultShown(result: WireHit): boolean {
             return happyAgentSpaceIdValid(result.spaceId);
         case "vault_file":
         case "vault_folder":
-            return HAPPY_AGENT_SURFACE_CHATS_AND_VAULTS_ENABLED;
+            return HAPPY_AGENT_SURFACE_VAULTS_ENABLED;
         case "surface":
             return happyAgentSurfaceShown(happyAgentSurfaceTypeProject(result.surfaceType));
         default:

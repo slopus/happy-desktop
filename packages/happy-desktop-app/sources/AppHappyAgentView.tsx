@@ -8425,7 +8425,7 @@ function HappyAgentSurfaceContent(props: {
             />
         );
     }
-    // Chats and vaults are not offered for now, and the machine's monitor is
+    // Chat Surfaces are retired for Happy Messaging, and the machine's monitor is
     // in Settings: a link to one says only that it is not available.
     if (!happyAgentSurfaceShown(surface.type))
         return (
