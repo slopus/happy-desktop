@@ -21,8 +21,15 @@ export interface CloudOnboardingProviderAccount {
 }
 
 /** One provider's row. */
-export interface CloudOnboardingProviderRow {
-    readonly id: CloudOnboardingProvider;
+export type CloudOnboardingProviderRow = (
+    | { readonly id: CloudOnboardingProvider }
+    | {
+          readonly id: "plugin";
+          readonly providerId: string;
+          readonly name: string;
+          readonly offer: string;
+      }
+) & {
     readonly accounts: readonly CloudOnboardingProviderAccount[];
     /** Opens the provider's dialog. The row and its "Add another" open the same form. */
     readonly onOpen?: () => void;
@@ -30,7 +37,7 @@ export interface CloudOnboardingProviderRow {
     readonly offer?: string;
     /** What a look at this computer found for this provider, each imported on its own. */
     readonly found?: readonly CloudOnboardingDiscoveredItem[];
-}
+};
 
 const ROWS: Readonly<
     Record<CloudOnboardingProvider, { readonly name: string; readonly offer: string }>
@@ -49,7 +56,7 @@ export function cloudOnboardingProviderName(provider: CloudOnboardingProvider): 
 
 /** A provider's mark: the vendor's own where there is one, a glyph otherwise. */
 export function CloudOnboardingProviderMark(props: {
-    readonly provider: CloudOnboardingProvider;
+    readonly provider: CloudOnboardingProvider | "plugin";
     readonly size: number;
 }) {
     switch (props.provider) {
@@ -61,6 +68,8 @@ export function CloudOnboardingProviderMark(props: {
             return <AssistantMark name="grok" size={props.size} tone="brand" />;
         case "bedrock":
             return <Ionicon name="cloud-outline" size={props.size} />;
+        case "plugin":
+            return <Ionicon name="sparkles-outline" size={props.size} />;
         case "custom":
             return <Ionicon name="code-slash-outline" size={props.size} />;
     }
@@ -120,25 +129,27 @@ export function CloudOnboardingProviderRows(props: {
             data-layout={list ? "list" : undefined}
         >
             {props.rows.map((row) => {
-                const known = ROWS[row.id];
+                const known = row.id === "plugin" ? row : ROWS[row.id];
+                const id = row.id === "plugin" ? row.providerId : row.id;
                 const count = row.accounts.filter(
                     (account) => account.removal?.kind !== "suggestion",
                 ).length;
                 const connected = count > 0;
-                const descriptionId = `${descriptionPrefix}-${row.id}`;
+                const descriptionId = `${descriptionPrefix}-${id}`;
                 // Accounts a finding's line shows in its own place, not here twice.
                 const carried = new Set(
                     (row.found ?? []).flatMap((item) =>
                         item.state.kind === "connected" ? [item.state.account.id] : [],
                     ),
                 );
-                const action = connected ? "Add another" : "Connect";
+                const action =
+                    row.id === "plugin" ? "Choose models" : connected ? "Add another" : "Connect";
                 const line =
                     list && connected
                         ? accountCount(row.accounts.length)
                         : (row.offer ?? known.offer);
                 return (
-                    <div className="happy-cloud-provider-group" key={row.id}>
+                    <div className="happy-cloud-provider-group" key={id}>
                         <button
                             aria-describedby={descriptionId}
                             aria-label={
@@ -149,7 +160,7 @@ export function CloudOnboardingProviderRows(props: {
                             className="happy-cloud-provider-row"
                             data-connected={connected ? "true" : undefined}
                             data-happy-desktop-ui="cloud-onboarding-provider-row"
-                            data-provider={row.id}
+                            data-provider={id}
                             disabled={!row.onOpen}
                             onClick={row.onOpen}
                             type="button"

@@ -261,6 +261,14 @@ const CONNECT: readonly CloudOnboardingProviderRow[] = [
         })),
         onOpen: noop,
     },
+    {
+        id: "plugin",
+        providerId: "happy-inference",
+        name: "Happy Inference",
+        offer: "Team models · Server credits",
+        accounts: [],
+        onOpen: noop,
+    },
     { id: "bedrock", accounts: [], onOpen: noop },
     { id: "custom", accounts: [], onOpen: noop },
 ];
@@ -298,6 +306,7 @@ function Shell(props: {
 function Inference(props: {
     readonly groups: readonly HappyAgentAiProviderGroup[];
     /** "Add account" shown open: on its provider list, or on one provider's form. */
+    readonly plugin?: "new" | "manage";
     readonly connect?: "rows" | CloudOnboardingProviderDialogProps;
 }) {
     // A dragged order and each account moved to the other group, kept for
@@ -355,6 +364,24 @@ function Inference(props: {
         >
             <HappyAgentAiProviders
                 connect={{ rows: () => CONNECT }}
+                plugin={
+                    props.plugin
+                        ? {
+                              name: "Happy Inference",
+                              pluginName: "Happy Inference",
+                              saving: false,
+                              models: [
+                                  { id: "deepseek", name: "DeepSeek V4.1 Flash 1214" },
+                                  { id: "kimi", name: "Kimi K3.1 Pro" },
+                              ],
+                              modelIds: props.plugin === "manage" ? ["deepseek"] : [],
+                              onClose: noop,
+                              onSave: noop,
+                              onModelChange: noop,
+                              ...(props.plugin === "manage" ? { onRemove: noop } : {}),
+                          }
+                        : undefined
+                }
                 defaultConnectOpen={props.connect !== undefined}
                 groups={groups}
                 {...(props.connect !== undefined && props.connect !== "rows"
@@ -960,6 +987,20 @@ export function CloudAccountUsageFlowPage() {
                 step="08-add-account"
             >
                 {() => <Inference connect="rows" groups={[teamGroup()]} />}
+            </Screens>
+            <Screens
+                detail="A plugin grants access to team models and uses server credits"
+                label="Add Happy Inference"
+                step="09-add-plugin-provider"
+            >
+                {() => <Inference plugin="new" groups={[teamGroup()]} />}
+            </Screens>
+            <Screens
+                detail="Change which models the team can use or remove the provider"
+                label="Manage Happy Inference"
+                step="10-manage-plugin-provider"
+            >
+                {() => <Inference plugin="manage" groups={[teamGroup()]} />}
             </Screens>
             <Screens
                 detail="Before the cluster reads any Claude token: Claude Code has no dial and no average, and every row says it has no usage yet"

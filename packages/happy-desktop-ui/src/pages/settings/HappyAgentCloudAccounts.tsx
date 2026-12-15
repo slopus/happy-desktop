@@ -94,6 +94,8 @@ export interface HappyAgentCloudSection {
     readonly columns: readonly HappyAgentCloudWindowId[];
     /** Why no accounts are listed, such as only managers seeing the team's. */
     readonly accountsHidden?: string;
+    /** A plugin-backed provider has team models in place of credentials. */
+    readonly plugin?: { readonly models: readonly string[]; readonly onManage?: () => void };
     /** One account's actions, in the menu its row's edit button opens. */
     readonly accountMenu?: (accountId: string) => readonly MenuItem[];
     onAccountMenuSelect?: (accountId: string, id: string) => void;
@@ -219,7 +221,10 @@ const ROW_HEIGHT = 44;
  */
 export function HappyAgentCloudAccounts(props: HappyAgentCloudAccountsProps) {
     const sections = props.sections.filter(
-        (section) => section.accounts.length > 0 || section.accountsHidden !== undefined,
+        (section) =>
+            section.accounts.length > 0 ||
+            section.accountsHidden !== undefined ||
+            section.plugin !== undefined,
     );
     return (
         <section
@@ -351,7 +356,16 @@ function Section(props: {
                 <IconTile {...section.tile} size="small" />
                 <span className="happy-agent-cloud-section__name">{section.name}</span>
             </span>
-            {section.accountsHidden !== undefined ? (
+            {section.plugin ? (
+                <div className="happy-agent-cloud-accounts__empty">
+                    <span>{section.plugin.models.join(" · ")} · Server credits</span>
+                    {section.plugin.onManage ? (
+                        <Button size="small" variant="secondary" onClick={section.plugin.onManage}>
+                            Manage models
+                        </Button>
+                    ) : null}
+                </div>
+            ) : section.accountsHidden !== undefined ? (
                 <span className="happy-agent-cloud-accounts__note">{section.accountsHidden}</span>
             ) : (
                 <>

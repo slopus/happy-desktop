@@ -1638,6 +1638,8 @@ export {
 } from "./pages/settings/HappyAgentProviderAddDialog";
 export {
     HappyAgentAccountAddDialog,
+    HappyAgentPluginProviderDialog,
+    type HappyAgentPluginProviderDialogProps,
     type HappyAgentAccountAddDialogProps,
 } from "./pages/settings/HappyAgentAccountAddDialog";
 export {

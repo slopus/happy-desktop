@@ -11,6 +11,8 @@ import {
 } from "./HappyAgentAiProviderDialogs";
 import {
     HappyAgentAccountAddDialog,
+    HappyAgentPluginProviderDialog,
+    type HappyAgentPluginProviderDialogProps,
     type HappyAgentAccountAddDialogProps,
 } from "./HappyAgentAccountAddDialog";
 import {
@@ -61,6 +63,7 @@ export interface HappyAgentAiProvidersProps {
     };
     /** The chosen provider's form, as onboarding's, while it is open. */
     readonly provider?: CloudOnboardingProviderDialogProps;
+    readonly plugin?: HappyAgentPluginProviderDialogProps | undefined;
     /** Fixtures pin the add card open; in the app it starts shut. */
     readonly defaultConnectOpen?: boolean;
     /** The one action open over a provider, while it is open. */
@@ -158,6 +161,19 @@ export function HappyAgentAiProviders(props: HappyAgentAiProvidersProps) {
                         onClose={() => setConnectOpen(false)}
                         onRowsShow={() => setConnectOpen(true)}
                         {...(props.provider ? { provider: props.provider } : {})}
+                    />
+                ) : null}
+                {props.plugin ? (
+                    <HappyAgentPluginProviderDialog
+                        {...props.plugin}
+                        {...(!props.plugin.onRemove
+                            ? {
+                                  onBack: () => {
+                                      props.plugin?.onClose();
+                                      setConnectOpen(true);
+                                  },
+                              }
+                            : {})}
                     />
                 ) : null}
                 {props.dialogs ? <HappyAgentAiProviderDialogs {...props.dialogs} /> : null}

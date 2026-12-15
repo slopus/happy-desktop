@@ -190,6 +190,7 @@ import { openExternalLink } from "../externalLink";
 import { APP_VENDOR_TILES } from "../components/appVendorTile";
 import {
     appCloudProviderDialogProps,
+    appPluginProviderDialogProps,
     appCloudProviderPlanBrowser,
     appCloudProviderSignInCodeInstead,
     appCloudProviderRows,
@@ -1769,6 +1770,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                 currentTime,
                                 memberNames(members),
                             )}
+                            plugin={appPluginProviderDialogProps(
+                                cloudProviders,
+                                cloudProvidersStore,
+                            )}
                             loading={cloudProviders.loading}
                             {...(cloudProviders.error
                                 ? { error: cloudProviders.error.message }
@@ -3212,8 +3217,27 @@ function cloudGroups(
     const team = ofScope("team");
     const own = ofScope("private");
     const groups: HappyAgentAiProviderGroup[] = [];
-    if (team.length > 0 || snapshot.teamAllowed) {
+    const plugins = snapshot.pluginProviders.filter((provider) => provider.modelIds.length > 0);
+    if (team.length > 0 || snapshot.teamAllowed || plugins.length > 0) {
         const sections = sectionsOf(team);
+        for (const provider of plugins) {
+            sections.push({
+                id: provider.id,
+                name: provider.name,
+                tile: { icon: "spark", tone: "indigo" },
+                accounts: [],
+                columns: [],
+                pool: null,
+                plugin: {
+                    models: provider.models
+                        .filter((model) => provider.modelIds.includes(model.id))
+                        .map((model) => model.name),
+                    ...(snapshot.teamAllowed && provider.canManage
+                        ? { onManage: () => store.pluginProviderOpen(provider.id) }
+                        : {}),
+                },
+            });
+        }
         groups.push({
             id: "team",
             name: "Team",
