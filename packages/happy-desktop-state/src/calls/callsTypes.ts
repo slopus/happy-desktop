@@ -40,7 +40,14 @@ export interface HappyCall {
     readonly endReason: HappyCallEndReason | null;
     readonly startedBy: string;
     readonly startedAt: number;
+    /**
+     * When someone other than the caller joined a direct message's call; a
+     * channel's call is answered as it starts. `null` while it rings.
+     */
+    readonly answeredAt: number | null;
     readonly endedAt: number | null;
+    /** Who declined a direct message's call, by user ID. */
+    readonly declinedBy: readonly string[];
     /** Whether the call is recorded, which every call is. */
     readonly recording: boolean;
     /** Everyone who has joined, in the order they joined, including those who left. */
@@ -77,6 +84,8 @@ export type HappyCallRecordingStatus = "recording" | "processing" | "ready" | "f
 export interface HappyCallRecordingTrack {
     readonly participantId: HappyCallParticipantId;
     readonly userId: string;
+    /** The track it recorded, in that participant's broadcast. */
+    readonly track: string;
     readonly codec: string;
     readonly mime: string;
     /** Where the track starts, measured from the start of the call. */
@@ -134,3 +143,34 @@ export type HappyCallMediaOpen = (
     handlers: HappyCallMediaHandlers,
     signal: AbortSignal,
 ) => Promise<HappyCallMedia>;
+
+/** What a recording's player tells the history store, on its own schedule. */
+export interface HappyCallRecordingPlayerHandlers {
+    /** It played to the end and stopped there. */
+    ended(): void;
+    /** It stopped for good; it has already released everything it held. */
+    failed(error: UserError): void;
+}
+
+/** One recording, loaded and ready to play its voices together. */
+export interface HappyCallRecordingPlayer {
+    /** Plays from where it was paused, or from the start once it ended. */
+    play(): void;
+    pause(): void;
+    /** How far into the call playback is, in milliseconds, read on demand. */
+    positionRead(): number;
+    /** Releases every buffer, node and context. Idempotent. */
+    close(): void;
+}
+
+/**
+ * Loads a ready recording's voices through `fileRead`, each placed at its
+ * track's start offset. Aborting `signal` while it loads releases whatever it
+ * took.
+ */
+export type HappyCallRecordingPlayerOpen = (
+    recording: HappyCallRecording,
+    fileRead: (digest: string, signal: AbortSignal) => Promise<Blob>,
+    handlers: HappyCallRecordingPlayerHandlers,
+    signal: AbortSignal,
+) => Promise<HappyCallRecordingPlayer>;

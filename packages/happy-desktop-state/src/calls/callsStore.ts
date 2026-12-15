@@ -5,7 +5,13 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { messagingRecordOf } from "../messaging/messagingRead.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
-import { callAnswerRead, callEventTargetRead, callSessionRead } from "./callsRead.js";
+import {
+    callAnswerRead,
+    callEventTargetRead,
+    callRefusalMoot,
+    callSessionRead,
+    callUserError,
+} from "./callsRead.js";
 import type {
     HappyCall,
     HappyCallId,
@@ -104,6 +110,8 @@ export interface HappyCallsStoreDeps {
     /** Which one the reader is. */
     readonly team: () => HappyAgentTeamRoster;
     readonly mediaOpen: HappyCallMediaOpen;
+    /** Whether a call's channel is a named channel or a direct message, where known. */
+    readonly channelKind?: (channelId: HappyMessagingChannelId) => "channel" | "dm" | undefined;
     readonly now?: () => number;
 }
 
@@ -165,6 +173,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             viewerId === undefined ||
             call.startedBy === viewerId ||
             declined.has(call.id) ||
+            call.declinedBy.includes(viewerId) ||
             call.id === attempt?.callId ||
             call.participants.some(
                 (participant) => participant.userId === viewerId && participant.leftAt === null,
@@ -221,6 +230,20 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             // Ended, or left from somewhere else: the call is over here too.
             if (call.status === "ended" || (self !== undefined && self.leftAt !== null)) {
                 attemptEnd(current);
+                return;
+            }
+            // A direct message's call, once answered, is over for the reader
+            // when everyone else has hung up; the server keeps it until they do.
+            const viewerId = deps.team().viewerId;
+            if (
+                call.answeredAt !== null &&
+                deps.channelKind?.(call.channelId) === "dm" &&
+                !call.participants.some(
+                    (participant) => participant.leftAt === null && participant.userId !== viewerId,
+                )
+            ) {
+                attemptEnd(current);
+                leaveSend(call.id);
                 return;
             }
             activeUpdate({ call });
@@ -280,7 +303,10 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     dropped = false;
                 } else if (update.kind === "event") {
                     // The published client does not name these events; their payload is read here.
-                    const event = update.event as { readonly type: string; readonly payload: unknown };
+                    const event = update.event as {
+                        readonly type: string;
+                        readonly payload: unknown;
+                    };
                     if (event.type !== "calls.call.updated") continue;
                     const target = callEventTargetRead(event.payload);
                     if (target) callRead(target.callId);
@@ -296,7 +322,9 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 if (call) callTake(call);
             },
             (error: unknown) => {
-                if (!disposed) publish({ failure: happyAgentUserError(error) });
+                // A call that already ended, or that this window already left, is left.
+                if (!disposed && !callRefusalMoot(error))
+                    publish({ failure: callUserError(error) });
             },
         );
     };
@@ -312,17 +340,22 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             const callId = current.callId;
             if (attempt !== current || callId === undefined) return;
             void deps
-                .request("POST", `${happyCallPath(callId)}/token`, undefined, undefined, current.controller.signal)
-                .then(
-                    (answer) => {
-                        const renewed = callSessionRead(messagingRecordOf(answer)?.session);
-                        if (attempt !== current) return;
-                        if (renewed === undefined) throw new UserError("The server answered with no session.");
-                        current.session = renewed;
-                        current.media?.tokenUpdate(renewed.token);
-                        refreshSchedule(current);
-                    },
+                .request(
+                    "POST",
+                    `${happyCallPath(callId)}/token`,
+                    undefined,
+                    undefined,
+                    current.controller.signal,
                 )
+                .then((answer) => {
+                    const renewed = callSessionRead(messagingRecordOf(answer)?.session);
+                    if (attempt !== current) return;
+                    if (renewed === undefined)
+                        throw new UserError("The server answered with no session.");
+                    current.session = renewed;
+                    current.media?.tokenUpdate(renewed.token);
+                    refreshSchedule(current);
+                })
                 .catch(() => {
                     // Tried again shortly while the old credential lasts; past it the
                     // relay refuses the media, which ends the call with its reason.
@@ -346,7 +379,11 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             const active = snapshot.active;
             if (attempt !== current || active === undefined) return;
             const held = active.peers.get(participantId);
-            if (peer === null ? held === undefined : held?.heard === peer.heard && held.speaking === peer.speaking)
+            if (
+                peer === null
+                    ? held === undefined
+                    : held?.heard === peer.heard && held.speaking === peer.speaking
+            )
                 return;
             const peers = new Map(active.peers);
             if (peer === null) peers.delete(participantId);
@@ -396,7 +433,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (call === undefined || session === undefined)
                 throw new UserError("The server answered with no call.");
         } catch (error) {
-            const refusal = happyAgentUserError(error);
+            const refusal = callUserError(error);
             attemptEnd(current, refusal);
             if (call !== undefined) leaveSend(call.id);
             throw refusal;
@@ -460,7 +497,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         },
         callJoin(callId) {
             const known = calls.get(callId);
-            if (known === undefined) return Promise.reject(new UserError("This call isn't here any more."));
+            if (known === undefined)
+                return Promise.reject(new UserError("This call isn't here any more."));
             return join(known.channelId, callId, () =>
                 deps.request("POST", `${happyCallPath(callId)}/join`),
             );
@@ -484,12 +522,15 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     if (call) callTake(call);
                 },
                 (error: unknown) => {
-                    if (!disposed) publish({ failure: happyAgentUserError(error) });
+                    // A call that stopped ringing meanwhile needs no declining.
+                    if (!disposed && !callRefusalMoot(error))
+                        publish({ failure: callUserError(error) });
                 },
             );
         },
         microphoneMutedUpdate(muted) {
-            if (disposed || snapshot.active === undefined || snapshot.active.muted === muted) return;
+            if (disposed || snapshot.active === undefined || snapshot.active.muted === muted)
+                return;
             activeUpdate({ muted });
             attempt?.media?.microphoneMutedUpdate(muted);
         },

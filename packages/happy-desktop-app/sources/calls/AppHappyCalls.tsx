@@ -1,0 +1,258 @@
+import { useSyncExternalStore, type ReactNode } from "react";
+import {
+    happyMessagingChannelTitle,
+    type HappyCall,
+    type HappyCallsHistorySnapshot,
+    type HappyCallsHistoryStore,
+    type HappyCallsSnapshot,
+    type HappyCallsStore,
+    type HappyMessagingChannelId,
+    type HappyMessagingPerson,
+    type HappyMessagingSnapshot,
+} from "happy-desktop-state";
+import {
+    HappyCallBar,
+    HappyCallButton,
+    HappyCallControls,
+    HappyCallIncoming,
+    HappyCallJoinBanner,
+    SidebarErrorNotice,
+    type HappyCallPerson,
+    type HappyMessagingChannelCalls,
+} from "happy-desktop-ui";
+
+const SUBSCRIBE_NONE = () => () => undefined;
+const CALLS_NONE: HappyCallsSnapshot = { incoming: [] };
+const callsNone = () => CALLS_NONE;
+const historyNone = () => undefined;
+
+/** The window's calls as one subscription; a server without calls reads as none. */
+function useCalls(store: HappyCallsStore | undefined): HappyCallsSnapshot {
+    return useSyncExternalStore(
+        store?.subscribe ?? SUBSCRIBE_NONE,
+        store?.get ?? callsNone,
+        store?.get ?? callsNone,
+    );
+}
+
+function useHistory(
+    store: HappyCallsHistoryStore | undefined,
+): HappyCallsHistorySnapshot | undefined {
+    return useSyncExternalStore(
+        store?.subscribe ?? SUBSCRIBE_NONE,
+        store?.get ?? historyNone,
+        store?.get ?? historyNone,
+    );
+}
+
+/** The channel's or direct message's name, as the sidebar shows it. */
+function channelTitleOf(messaging: HappyMessagingSnapshot, channelId: HappyMessagingChannelId) {
+    const entry = [...messaging.channels, ...messaging.dms, ...messaging.hidden].find(
+        ({ channel }) => channel.id === channelId,
+    );
+    if (entry === undefined) return "Call";
+    const title = happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId);
+    return entry.channel.kind === "channel" ? `#${title}` : title;
+}
+
+function personOf(people: ReadonlyMap<string, HappyMessagingPerson>, userId: string) {
+    const person = people.get(userId);
+    return {
+        id: userId,
+        name: person?.name ?? "Someone",
+        ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+    };
+}
+
+/** Who is in a call now, each once, in the order they joined. */
+function presentOf(people: ReadonlyMap<string, HappyMessagingPerson>, call: HappyCall) {
+    const seen = new Set<string>();
+    return call.participants.flatMap((participant) => {
+        if (participant.leftAt !== null || seen.has(participant.userId)) return [];
+        seen.add(participant.userId);
+        return [personOf(people, participant.userId)];
+    });
+}
+
+/**
+ * The left of the status bar while the reader is in a call, or one rings for
+ * them: the call bar, the ringing card above the row, or why the last call
+ * could not go on.
+ */
+export function AppHappyCallStatus(props: {
+    store: HappyCallsStore;
+    messaging: HappyMessagingSnapshot;
+    onChannelOpen: (channelId: HappyMessagingChannelId) => void;
+}) {
+    const { store, messaging } = props;
+    const state = useCalls(store);
+    const active = state.active;
+    const ringing = state.incoming[0];
+    let bar: ReactNode = null;
+    if (active) {
+        const peopleById = new Map<string, HappyCallPerson>();
+        for (const participant of active.call?.participants ?? []) {
+            if (participant.leftAt !== null) continue;
+            const self = participant.participantId === active.selfParticipantId;
+            const peer = active.peers.get(participant.participantId);
+            const known = peopleById.get(participant.userId);
+            // One person in the call from two windows is shown once, by
+            // whichever of their places is heard.
+            const person: HappyCallPerson = {
+                ...personOf(messaging.people, participant.userId),
+                connected: self ? active.phase === "live" : (peer?.heard ?? false),
+                speaking: self ? active.selfSpeaking && !active.muted : (peer?.speaking ?? false),
+                ...(self || participant.userId === messaging.viewerId ? { self: true } : {}),
+            };
+            if (known === undefined || (!known.connected && person.connected))
+                peopleById.set(participant.userId, person);
+        }
+        const phase = active.phase;
+        bar = (
+            <HappyCallBar
+                onOpen={() => props.onChannelOpen(active.channelId)}
+                people={[...peopleById.values()]}
+                {...(active.since === undefined ? {} : { since: active.since })}
+                state={phase === "live" && active.call?.status === "ringing" ? "ringing" : phase}
+                title={channelTitleOf(messaging, active.channelId)}
+            />
+        );
+    }
+    const caller = ringing ? personOf(messaging.people, ringing.startedBy) : undefined;
+    const ringingIn = ringing
+        ? [...messaging.dms, ...messaging.hidden].find(
+              ({ channel }) => channel.id === ringing.channelId,
+          )
+        : undefined;
+    const others = ringingIn?.channel.dmUserIds?.filter((id) => id !== messaging.viewerId) ?? [];
+    return (
+        <>
+            {bar}
+            {ringing && caller ? (
+                <HappyCallIncoming
+                    busy={active !== undefined}
+                    caller={caller}
+                    key={ringing.id}
+                    onAccept={() => void store.callJoin(ringing.id).catch(() => undefined)}
+                    onDecline={() => store.callDecline(ringing.id)}
+                    {...(others.length > 1
+                        ? { title: channelTitleOf(messaging, ringing.channelId) }
+                        : {})}
+                />
+            ) : (
+                <SidebarErrorNotice
+                    message={state.failure?.message}
+                    onDismiss={store.failureDismiss}
+                />
+            )}
+        </>
+    );
+}
+
+/**
+ * The status bar's voice slot: mute and leave while the reader is in a call,
+ * else whatever the slot holds without one.
+ */
+export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: ReactNode }) {
+    const active = useCalls(props.store).active;
+    if (active === undefined) return props.children;
+    return (
+        <HappyCallControls
+            connecting={active.phase === "starting" || active.phase === "connecting"}
+            muted={active.muted}
+            onLeave={props.store.callLeave}
+            onMutedChange={props.store.microphoneMutedUpdate}
+        />
+    );
+}
+
+/** The call in progress in a channel, as its history last read it. */
+function liveOf(history: HappyCallsHistorySnapshot | undefined): HappyCall | undefined {
+    return history?.calls.find((call) => call.status !== "ended");
+}
+
+/** The channel strip's call button: start, join, or leave this channel's call. */
+export function AppHappyCallButton(props: {
+    store: HappyCallsStore;
+    history: HappyCallsHistoryStore;
+    channelId: HappyMessagingChannelId;
+    unavailable?: string;
+}) {
+    const { store, channelId } = props;
+    const active = useCalls(store).active;
+    const history = useHistory(props.history);
+    const here = active?.channelId === channelId;
+    return (
+        <HappyCallButton
+            busy={active !== undefined && !here}
+            onLeave={store.callLeave}
+            onStart={() => void store.callStart(channelId).catch(() => undefined)}
+            state={here ? "joined" : liveOf(history) ? "inProgress" : "idle"}
+            {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
+        />
+    );
+}
+
+/**
+ * What a channel's page shows of its calls: each in the transcript by when it
+ * started, with its recording's player, and a call in progress over the
+ * composer.
+ */
+export function useHappyMessagingChannelCalls(
+    calls:
+        | { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore }
+        | undefined,
+    channelId: HappyMessagingChannelId,
+    people: ReadonlyMap<string, HappyMessagingPerson>,
+): HappyMessagingChannelCalls | undefined {
+    const state = useCalls(calls?.store);
+    const history = useHistory(calls?.history);
+    if (calls === undefined || history === undefined || history.status === "unavailable")
+        return undefined;
+    const { store } = calls;
+    const historyStore = calls.history;
+    const here = state.active?.channelId === channelId;
+    const live = liveOf(history);
+    const playback = history.playback;
+    const failure = history.playbackFailure;
+    return {
+        calls: history.calls,
+        recordings: history.recordings,
+        all: history.older === "none" && history.status === "ready",
+        actions: {
+            ...(playback
+                ? {
+                      playback: {
+                          callId: playback.callId,
+                          status: playback.status,
+                          positionRead: historyStore.recordingPositionRead,
+                      },
+                  }
+                : {}),
+            ...(failure && playback === undefined
+                ? { playbackFailure: { callId: failure.callId, message: failure.error.message } }
+                : {}),
+            onPlay: (callId) => historyStore.recordingPlay(callId as HappyCall["id"]),
+            onPause: historyStore.recordingPause,
+            ...(here
+                ? {}
+                : {
+                      onJoin: (callId: string) =>
+                          void store.callJoin(callId as HappyCall["id"]).catch(() => undefined),
+                  }),
+        },
+        ...(live && live.status === "active"
+            ? {
+                  banner: (
+                      <HappyCallJoinBanner
+                          busy={state.active !== undefined && !here}
+                          joined={here}
+                          onJoin={() => void store.callJoin(live.id).catch(() => undefined)}
+                          people={presentOf(people, live)}
+                          since={live.startedAt}
+                      />
+                  ),
+              }
+            : {}),
+    };
+}

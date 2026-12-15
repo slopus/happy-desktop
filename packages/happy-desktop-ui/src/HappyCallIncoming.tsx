@@ -1,7 +1,6 @@
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { HAPPY_CALL_RECORDED_NOTICE } from "./HappyCallRecordingBadge";
-import { Icon } from "./Icon";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
 
 export interface HappyCallIncomingProps {
@@ -58,12 +57,12 @@ export function HappyCallIncoming(props: HappyCallIncomingProps) {
                 </Button>
                 <Button
                     fullWidth
+                    icon="call"
                     onClick={(event) => {
                         if (event.isTrusted) props.onAccept();
                     }}
                     variant="success"
                 >
-                    <Icon name="call" size={14} />
                     Accept
                 </Button>
             </div>

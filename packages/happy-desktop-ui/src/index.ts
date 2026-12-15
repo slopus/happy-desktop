@@ -41,7 +41,13 @@ export {
 } from "./GptLiveVoiceSettings";
 export { GptLivePhone, type GptLivePhoneProps, type GptLivePhoneStatus } from "./GptLivePhone";
 export { GptLiveCallBar, type GptLiveCallBarProps, type GptLiveCallLevels } from "./GptLiveCallBar";
-export { HappyCallBar, type HappyCallBarProps, type HappyCallPerson } from "./HappyCallBar";
+export {
+    HappyCallBar,
+    HappyCallControls,
+    type HappyCallBarProps,
+    type HappyCallControlsProps,
+    type HappyCallPerson,
+} from "./HappyCallBar";
 export { HappyCallButton, type HappyCallButtonProps } from "./HappyCallButton";
 export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
 export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";

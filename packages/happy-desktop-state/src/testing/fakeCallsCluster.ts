@@ -31,6 +31,7 @@ interface FakeCall {
     endReason?: "hangup" | "missed" | "declined" | "timeout";
     readonly startedBy: string;
     readonly startedAt: number;
+    answeredAt?: number;
     endedAt?: number;
     readonly participants: FakeParticipant[];
     declinedBy: Set<string>;
@@ -39,6 +40,7 @@ interface FakeCall {
 interface FakeRecordingTrack {
     readonly participantId: string;
     readonly userId: string;
+    readonly track: string;
     readonly codec: string;
     readonly mime: string;
     readonly startOffsetMs: number;
@@ -93,7 +95,10 @@ export interface FakeCallsClusterOptions {
     /** How long a session's credential lasts. */
     readonly tokenTtlMs?: number;
     /** Each change, as the cluster publishes it. */
-    readonly event?: (type: "calls.call.updated" | "calls.recording.updated", payload: unknown) => void;
+    readonly event?: (
+        type: "calls.call.updated" | "calls.recording.updated",
+        payload: unknown,
+    ) => void;
     readonly now?: number;
 }
 
@@ -117,25 +122,26 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
         id: call.id,
         channelId: call.channelId,
         status: call.status,
-        ...(call.endReason === undefined ? {} : { endReason: call.endReason }),
+        endReason: call.endReason ?? null,
         startedBy: call.startedBy,
         startedAt: call.startedAt,
-        ...(call.endedAt === undefined ? {} : { endedAt: call.endedAt }),
+        answeredAt: call.answeredAt ?? null,
+        endedAt: call.endedAt ?? null,
+        declinedBy: [...call.declinedBy],
         recording: true,
         participants: call.participants.map((participant) => ({
             participantId: participant.participantId,
             userId: participant.userId,
             joinedAt: participant.joinedAt,
-            ...(participant.leftAt === null ? {} : { leftAt: participant.leftAt }),
+            leftAt: participant.leftAt,
             connected: participant.connected,
         })),
     });
-    const changed = (call: FakeCall) =>
-        options.event?.("calls.call.updated", { call: wire(call) });
+    const changed = (call: FakeCall) => options.event?.("calls.call.updated", { call: wire(call) });
     const recordingWire = (callId: string, recording: FakeRecording) => ({
         callId,
         status: recording.status,
-        ...(recording.durationMs === undefined ? {} : { durationMs: recording.durationMs }),
+        durationMs: recording.durationMs ?? null,
         tracks: recording.tracks,
     });
     const end = (call: FakeCall, reason: NonNullable<FakeCall["endReason"]>) => {
@@ -167,8 +173,11 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
             connected: false,
         };
         call.participants.push(participant);
-        // A direct message's call is answered when a second person joins.
-        if (call.status === "ringing" && inCall(call).length > 1) call.status = "active";
+        // A direct message's call is answered when someone other than its caller joins.
+        if (call.status === "ringing" && userId !== call.startedBy) {
+            call.status = "active";
+            call.answeredAt = clock;
+        }
         return participant;
     };
     const session = (callId: string, participant: FakeParticipant) => ({
@@ -182,7 +191,12 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
     const start = (channelId: string, userId: string) => {
         const channel = channels.get(channelId);
         if (!channel?.members.has(userId))
-            throw new HappyCloudRequestRefusal("Not a member of this channel.", "forbidden", 403, {});
+            throw new HappyCloudRequestRefusal(
+                "Not a member of this channel.",
+                "forbidden",
+                403,
+                {},
+            );
         let call = [...calls.values()].find(
             (entry) => entry.channelId === channelId && entry.status !== "ended",
         );
@@ -193,6 +207,8 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 status: channel.kind === "dm" ? "ringing" : "active",
                 startedBy: userId,
                 startedAt: clock,
+                // A channel's call is answered as it starts.
+                ...(channel.kind === "dm" ? {} : { answeredAt: clock }),
                 participants: [],
                 declinedBy: new Set(),
             };
@@ -209,14 +225,9 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 participant.leftAt = clock;
                 participant.connected = false;
             }
-        if (call.status !== "ended" && inCall(call).length === 0) end(call, "hangup");
-        // A direct message with one person left in it ends with them.
-        else if (
-            call.status === "active" &&
-            channels.get(call.channelId)?.kind === "dm" &&
-            inCall(call).length < 2
-        )
-            end(call, "hangup");
+        // It ends with its last participant: missed if it still rang.
+        if (call.status !== "ended" && inCall(call).length === 0)
+            end(call, call.status === "ringing" ? "missed" : "hangup");
         changed(call);
     };
     const callOf = (id: string): FakeCall => {
@@ -256,7 +267,7 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 if (!channels.get(channelId)?.members.has(viewer))
                     throw new HappyCloudRequestRefusal("Forbidden.", "forbidden", 403, {});
                 const query = new URLSearchParams(search);
-                const limit = Number(query.get("limit") ?? "20");
+                const limit = Number(query.get("limit") ?? "30");
                 const before = query.get("before");
                 const all = [...calls.values()]
                     .filter((call) => call.channelId === channelId)
@@ -266,7 +277,7 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 const more = from + limit < all.length;
                 return {
                     calls: page.map(wire),
-                    ...(more && page.length > 0 ? { next: page.at(-1)!.id } : {}),
+                    next: more && page.length > 0 ? page.at(-1)!.id : null,
                 };
             }
         }
@@ -276,7 +287,12 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
             if (method === "GET" && action === undefined) return { call: wire(call) };
             if (method === "POST" && action === "join") {
                 if (call.status === "ended")
-                    throw new HappyCloudRequestRefusal("This call has ended.", "ended", 409, {});
+                    throw new HappyCloudRequestRefusal(
+                        "This call has ended.",
+                        "call_ended",
+                        409,
+                        {},
+                    );
                 const participant = joinAs(call, viewer);
                 changed(call);
                 return { call: wire(call), session: session(call.id, participant) };
@@ -285,8 +301,15 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 const participant = call.participants.find(
                     (entry) => entry.userId === viewer && entry.leftAt === null,
                 );
-                if (!participant || call.status === "ended")
-                    throw new HappyCloudRequestRefusal("Not in this call.", "forbidden", 403, {});
+                if (call.status === "ended")
+                    throw new HappyCloudRequestRefusal(
+                        "This call has ended.",
+                        "call_ended",
+                        409,
+                        {},
+                    );
+                if (!participant)
+                    throw new HappyCloudRequestRefusal("Not in this call.", "not_in_call", 409, {});
                 return { session: session(call.id, participant) };
             }
             if (method === "POST" && action === "leave") {
@@ -294,6 +317,22 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 return { call: wire(call) };
             }
             if (method === "POST" && action === "decline") {
+                if (channels.get(call.channelId)?.kind !== "dm")
+                    throw new HappyCloudRequestRefusal(
+                        "Channel calls don't ring.",
+                        "not_ringing",
+                        409,
+                        {},
+                    );
+                if (call.startedBy === viewer)
+                    throw new HappyCloudRequestRefusal(
+                        "You started this call.",
+                        "invalid",
+                        400,
+                        {},
+                    );
+                // Declining a call that no longer rings changes nothing.
+                if (call.status !== "ringing") return { call: wire(call) };
                 call.declinedBy.add(viewer);
                 const others = [...(channels.get(call.channelId)?.members ?? [])].filter(
                     (id) => id !== call.startedBy,
@@ -306,10 +345,14 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
             }
             if (method === "GET" && action === "recording") {
                 const recording = recordings.get(call.id);
-                if (!recording) throw new HappyCloudRequestRefusal("No recording.", "not_found", 404, {});
+                if (!recording)
+                    throw new HappyCloudRequestRefusal("No recording.", "not_found", 404, {});
                 if (parts[4] === "files" && parts[5] !== undefined) {
-                    const bytes = files.get(parts[5]);
-                    if (!bytes) throw new HappyCloudRequestRefusal("No file.", "not_found", 404, {});
+                    // A digest with or without its `sha256:` prefix.
+                    const digest = parts[5].startsWith("sha256:") ? parts[5] : `sha256:${parts[5]}`;
+                    const bytes = files.get(digest);
+                    if (!bytes)
+                        throw new HappyCloudRequestRefusal("No file.", "not_found", 404, {});
                     return bytes;
                 }
                 return { recording: recordingWire(call.id, recording) };
