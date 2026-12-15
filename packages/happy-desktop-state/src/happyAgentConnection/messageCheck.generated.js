@@ -1947,7 +1947,10 @@ export const messageCheck = (() => {
                           value["failure"]["provider"]["label"].length <= 256 &&
                           value["failure"]["provider"]["label"].length >= 1 &&
                           (Number.isInteger(value["failure"]["resetsAt"]) ||
-                              value["failure"]["resetsAt"] === null)) ||
+                              value["failure"]["resetsAt"] === null) &&
+                          (value["failure"]["creditsSpent"] !== undefined
+                              ? value["failure"]["creditsSpent"] === true
+                              : true)) ||
                       (typeof value["failure"] === "object" &&
                           value["failure"] !== null &&
                           !Array.isArray(value["failure"]) &&

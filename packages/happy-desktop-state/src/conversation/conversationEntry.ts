@@ -914,6 +914,8 @@ export type ConversationFailure = ConversationFailureBase &
               readonly provider: ConversationFailureProvider;
               /** Unix milliseconds. */
               readonly resetsAt: number | null;
+              /** The team's prepaid Happy credits ran out, which adding credit in Billing lifts. */
+              readonly creditsSpent?: true;
           }
         | {
               readonly kind: "no_account_available";

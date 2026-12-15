@@ -1,5 +1,5 @@
 diff --git a/dist/HappyAgentClient.js b/dist/HappyAgentClient.js
-index b12e24a1f43488e2edaf1fbd055029220347b2b0..9f73ca88ed1a5b0b1f9d3a88abb032829d611818 100644
+index b12e24a..9f73ca8 100644
 --- a/dist/HappyAgentClient.js
 +++ b/dist/HappyAgentClient.js
 @@ -2810,6 +2810,7 @@ export class HappyAgentClient {
@@ -60,7 +60,7 @@ index b12e24a1f43488e2edaf1fbd055029220347b2b0..9f73ca88ed1a5b0b1f9d3a88abb03282
              headers["if-match"] = request.ifMatch;
          if (request.ifNoneMatch !== undefined)
 diff --git a/dist/protocol/agents.d.ts b/dist/protocol/agents.d.ts
-index af3ff0bfc5e91a44ccd95d61936dc28d2d15c3b2..552e87bc2cf8a3eb884f2549b4a907e34559cfcd 100644
+index af3ff0b..552e87b 100644
 --- a/dist/protocol/agents.d.ts
 +++ b/dist/protocol/agents.d.ts
 @@ -114,6 +114,11 @@ export type AgentEnforcedCompute = Static<typeof agentEnforcedComputeSchema>;
@@ -76,7 +76,7 @@ index af3ff0bfc5e91a44ccd95d61936dc28d2d15c3b2..552e87bc2cf8a3eb884f2549b4a907e3
      canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
      /** Where a Happy Cloud agent runs; Happy Agent never sends it. */
 diff --git a/dist/protocol/bootstrap.d.ts b/dist/protocol/bootstrap.d.ts
-index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a335683940 100644
+index 1fc1abf..ec0906e 100644
 --- a/dist/protocol/bootstrap.d.ts
 +++ b/dist/protocol/bootstrap.d.ts
 @@ -38,6 +38,7 @@ export declare const desktopBootstrapResponseSchema: import("@sinclair/typebox")
@@ -137,7 +137,7 @@ index 1fc1abfc4506e9563936758892ca7d993278c467..ec0906e428f9b20f81f81bfbed0ca6a3
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/bots.d.ts b/dist/protocol/bots.d.ts
-index eb4e4de34b5f9f7c9c3162a196c5d8fbfa783cf4..f2e170b656723db1c879861338e2745e21647ca7 100644
+index eb4e4de..f2e170b 100644
 --- a/dist/protocol/bots.d.ts
 +++ b/dist/protocol/bots.d.ts
 @@ -22,6 +22,7 @@ export declare const botSchema: import("@sinclair/typebox").TObject<{
@@ -165,7 +165,7 @@ index eb4e4de34b5f9f7c9c3162a196c5d8fbfa783cf4..f2e170b656723db1c879861338e2745e
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/events.d.ts b/dist/protocol/events.d.ts
-index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e31d558ca 100644
+index 9c414bb..8866b2a 100644
 --- a/dist/protocol/events.d.ts
 +++ b/dist/protocol/events.d.ts
 @@ -222,6 +222,7 @@ export declare const botCreatedPayloadSchema: import("@sinclair/typebox").TObjec
@@ -242,7 +242,7 @@ index 9c414bb081652b3637f81d312545bd65256182b4..8866b2a5a3f1a845012cc0227bc43e3e
          version: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
          workspaceId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
 diff --git a/dist/protocol/genUi.d.ts b/dist/protocol/genUi.d.ts
-index a80ae7b14f931b80f0f6cb1b840ad13e9e94d379..782791aaac84e059f503b1a3d37812c99fad7a03 100644
+index a80ae7b..782791a 100644
 --- a/dist/protocol/genUi.d.ts
 +++ b/dist/protocol/genUi.d.ts
 @@ -24,6 +24,20 @@ export declare const genUiRenderDocumentSchema: import("@sinclair/typebox").TObj
@@ -284,7 +284,7 @@ index a80ae7b14f931b80f0f6cb1b840ad13e9e94d379..782791aaac84e059f503b1a3d37812c9
  //# sourceMappingURL=genUi.d.ts.map
 \ No newline at end of file
 diff --git a/dist/protocol/genUi.js b/dist/protocol/genUi.js
-index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124f2b329e4 100644
+index 9ac6803..76145d6 100644
 --- a/dist/protocol/genUi.js
 +++ b/dist/protocol/genUi.js
 @@ -22,9 +22,24 @@ export const genUiRenderDocumentSchema = Type.Object({
@@ -314,7 +314,7 @@ index 9ac6803b65bb1d7b6f94a85368bb43ce37f071f4..76145d6b2dabf6da54de8853b39e9124
  //# sourceMappingURL=genUi.js.map
 \ No newline at end of file
 diff --git a/dist/protocol/messages.d.ts b/dist/protocol/messages.d.ts
-index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b225ea45c3e 100644
+index 3fe7107..f26c66e 100644
 --- a/dist/protocol/messages.d.ts
 +++ b/dist/protocol/messages.d.ts
 @@ -907,6 +907,11 @@ export type UserInputPresentationQuestion = Static<typeof userInputPresentationQ
@@ -357,7 +357,15 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
      questions: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
          id: import("@sinclair/typebox").TString;
          header: import("@sinclair/typebox").TString;
-@@ -2276,7 +2295,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
+@@ -1530,6 +1549,7 @@ export declare const signinMissingFailureSchema: import("@sinclair/typebox").TOb
+     }>]>>;
+ }>;
+ export declare const usageLimitFailureSchema: import("@sinclair/typebox").TObject<{
++    creditsSpent: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TLiteral<true>>;
+     fallbackProviders: import("@sinclair/typebox").TArray<import("@sinclair/typebox").TObject<{
+         providerId: import("@sinclair/typebox").TString;
+         /** The provider entry's display label, such as "claude_work". */
+@@ -2276,7 +2296,8 @@ declare const legacyMessageBlockSchema: import("@sinclair/typebox").TIntersect<[
      type: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TLiteral<"ui">, import("@sinclair/typebox").TLiteral<"action">, import("@sinclair/typebox").TLiteral<"quick_replies">]>;
  }>, import("@sinclair/typebox").TRecord<import("@sinclair/typebox").TString, import("@sinclair/typebox").TUnknown>]>;
  /** What is in a message, in order. */
@@ -367,7 +375,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
  /** Plain text. */
  export interface TextBlock {
      type: "text";
-@@ -2519,7 +2539,7 @@ export interface SendMessageRequest {
+@@ -2519,7 +2540,7 @@ export interface SendMessageRequest {
       * Optional rich blocks accompanying the text. Image bytes travel inline; a `file` block names
       * an attachment uploaded beforehand, to a daemon reporting `capabilities.attachments`.
       */
@@ -377,7 +385,7 @@ index 3fe7107b2e42d4fed9e89176845f33d1026adaa7..5e94d96c66f06752c01108fd13480b22
      quickReply?: unknown;
      /** Defaults to `"queue"`. On an idle agent the two are identical. */
 diff --git a/dist/protocol/messages.js b/dist/protocol/messages.js
-index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..afb603b9a68ce058d8997372f3d9f9fdf6764fbb 100644
+index de987f1..12900b4 100644
 --- a/dist/protocol/messages.js
 +++ b/dist/protocol/messages.js
 @@ -284,6 +284,11 @@ export const userInputPresentationQuestionSchema = Type.Object({
@@ -392,8 +400,17 @@ index de987f13cc935c0ae5bc3ee71d7521c2870b6e32..afb603b9a68ce058d8997372f3d9f9fd
      questions: Type.Array(userInputPresentationQuestionSchema, { minItems: 1, maxItems: 4 }),
      /**
       * Each question ID mapped to the person's values, in the shape a question's `answers` take:
+@@ -515,6 +520,8 @@ export const signinMissingFailureSchema = failureVariant("signin_missing", {
+ export const usageLimitFailureSchema = failureVariant("usage_limit", {
+     provider: messageFailureProviderSchema,
+     resetsAt: resetsAtSchema,
++    /** True when the team's prepaid Happy credits ran out, which adding credit in Billing lifts. */
++    creditsSpent: Type.Optional(Type.Literal(true)),
+ });
+ /** Why a pool set one of its accounts aside; unknown wire values are still readable. */
+ export const knownPoolMemberFailureReasonSchema = Type.Union([
 diff --git a/dist/protocol/projects.d.ts b/dist/protocol/projects.d.ts
-index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd730dc52fb 100644
+index 4fe21f0..679b073 100644
 --- a/dist/protocol/projects.d.ts
 +++ b/dist/protocol/projects.d.ts
 @@ -51,6 +51,7 @@ export declare const projectSchema: import("@sinclair/typebox").TObject<{
@@ -429,7 +446,7 @@ index 4fe21f0cadd3a01f9ef45cca9dfddb1f1f94a705..679b073bec5b83d913acc7a6b73c5bd7
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/questions.d.ts b/dist/protocol/questions.d.ts
-index 7ad829e2bdb60b64e433c8ee95199b037b398591..6f25d27f599abba40b0fb73a7ce0524f61e89091 100644
+index 7ad829e..6f25d27 100644
 --- a/dist/protocol/questions.d.ts
 +++ b/dist/protocol/questions.d.ts
 @@ -63,6 +63,12 @@ export interface Question {
@@ -446,7 +463,7 @@ index 7ad829e2bdb60b64e433c8ee95199b037b398591..6f25d27f599abba40b0fb73a7ce0524f
      status: "pending" | "answered" | "canceled";
      /**
 diff --git a/dist/protocol/surfaces.d.ts b/dist/protocol/surfaces.d.ts
-index 5ff8a77f9192af075987f297053c67b331e1d3f6..ff45ff51cc7e65cab8884806beb5cd8cb66f536b 100644
+index 5ff8a77..ff45ff5 100644
 --- a/dist/protocol/surfaces.d.ts
 +++ b/dist/protocol/surfaces.d.ts
 @@ -464,6 +464,7 @@ export type EnsureSurfaceChatRequest = Static<typeof ensureSurfaceChatRequestSch
@@ -458,7 +475,7 @@ index 5ff8a77f9192af075987f297053c67b331e1d3f6..ff45ff51cc7e65cab8884806beb5cd8c
          compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/tasks.d.ts b/dist/protocol/tasks.d.ts
-index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b92498938d3cfcec 100644
+index fa12bab..685d8bb 100644
 --- a/dist/protocol/tasks.d.ts
 +++ b/dist/protocol/tasks.d.ts
 @@ -11,6 +11,7 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
@@ -597,7 +614,7 @@ index fa12bab356f3b70887f4c642f2b5011f1f2f3575..685d8bb542ff5b70ac230aa2b9249893
      folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
      /** The retry key: repeating it returns the existing task unchanged. */
 diff --git a/dist/protocol/tasks.js b/dist/protocol/tasks.js
-index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a26531abd8742 100644
+index 9566503..ff90056 100644
 --- a/dist/protocol/tasks.js
 +++ b/dist/protocol/tasks.js
 @@ -30,6 +30,11 @@ export const taskSchema = Type.Object({
@@ -625,7 +642,7 @@ index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a2653
      folderName: Type.Optional(taskFolderNameSchema),
      /** The retry key: repeating it returns the existing task unchanged. */
 diff --git a/dist/protocol/workspaces.d.ts b/dist/protocol/workspaces.d.ts
-index e53a62d91197b9ecd5aac588af1b32a7f4d2f963..4c3f7aab38bcbbc7b7b4c8e0fdb290bb3129fe03 100644
+index e53a62d..4c3f7aa 100644
 --- a/dist/protocol/workspaces.d.ts
 +++ b/dist/protocol/workspaces.d.ts
 @@ -13,6 +13,7 @@ export declare const workspaceSchema: import("@sinclair/typebox").TObject<{

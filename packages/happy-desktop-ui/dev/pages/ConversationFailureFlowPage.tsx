@@ -199,6 +199,19 @@ const usageLimit: ConversationFailure = {
     resetsAt: RESETS,
     message: "Claude usage limit reached.",
 };
+/* A paid plugin provider the team's Happy credits no longer cover. */
+const creditsSpent: ConversationFailure = {
+    kind: "usage_limit",
+    provider: {
+        id: "plugin_inference_gemini",
+        type: "custom",
+        vendorName: "Happy Inference",
+        label: "Happy Inference",
+    },
+    resetsAt: null,
+    creditsSpent: true,
+    message: "Happy Inference usage limit reached.",
+};
 const noAccount = failed({
     kind: "no_account_available",
     poolName: "Claude pool",
@@ -299,6 +312,11 @@ const screens: readonly Screen[] = [
         label: "Usage limit · the composer's picker open on the same Claude accounts",
         entries: [...before, ...failed(usageLimit)],
         picker: { accounts: "claude", accountHover: "claude" },
+    },
+    {
+        id: "usage-limit-credits-spent",
+        label: "Credits spent · a paid plugin provider, Retry, the switch and Billing",
+        entries: [...before, ...failed(creditsSpent)],
     },
     {
         id: "usage-limit-older-daemon",
@@ -478,7 +496,7 @@ function conversation(screen: Screen): ReactNode {
             errorAssistance={
                 screen.chiefOwn ? [] : [{ entryId: "failed", assistance: { status: "ready" } }]
             }
-            failureActions={{ onNewChat: noop, onRetry: noop, onSwitch: noop }}
+            failureActions={{ onBilling: noop, onNewChat: noop, onRetry: noop, onSwitch: noop }}
             failureClock={CLOCK}
             {...(screen.olderDaemon ? {} : { failureSwitch: screen.source ?? SOURCE })}
             {...(screen.preview ? { failurePreview: screen.preview } : {})}

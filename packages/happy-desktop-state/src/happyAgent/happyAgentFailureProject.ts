@@ -118,6 +118,7 @@ export function happyAgentFailureProject(
                 kind: failure.kind,
                 provider: failure.provider,
                 resetsAt: failure.resetsAt,
+                ...(failure.creditsSpent === true ? { creditsSpent: true } : {}),
             };
         case "no_account_available":
             return {

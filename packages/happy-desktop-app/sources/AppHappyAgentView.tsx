@@ -39,7 +39,11 @@ import {
     type ReactNode,
 } from "react";
 import type { ConversationSummary } from "happy-desktop-state";
-import { conversationGenUiHostCreate } from "./conversationGenUiHost";
+import {
+    conversationGenUiHostCreate,
+    GEN_UI_BILLING_SETTINGS_PAGE,
+    genUiSettingsPageOpen,
+} from "./conversationGenUiHost";
 import { LinkPreviewsContext, useLinkPreviews, type LinkPreviewsHost } from "./linkPreviews";
 import {
     FileDownloadContext,
@@ -14764,6 +14768,17 @@ function HappyAgentConversationSurface(props: {
                                       );
                               },
                           }),
+                    /* Billing opens where this person has it, for a team whose
+                       Happy credits ran out. */
+                    ...(genUiMachine.settingsLinks?.has(GEN_UI_BILLING_SETTINGS_PAGE)
+                        ? {
+                              onBilling: () =>
+                                  genUiSettingsPageOpen(
+                                      GEN_UI_BILLING_SETTINGS_PAGE,
+                                      genUiMachine.settingsLinks,
+                                  ),
+                          }
+                        : {}),
                     ...(props.onNewChat === undefined
                         ? {}
                         : {

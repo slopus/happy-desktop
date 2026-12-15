@@ -564,6 +564,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     onNewChat={props.failure?.onNewChat}
                     onRetry={props.failure?.onRetry}
                     onSwitch={props.failure?.onSwitch}
+                    onBilling={props.failure?.onBilling}
                     onSwitchOpen={props.failure?.onSwitchOpen}
                     onTargetChange={props.failure?.onTargetChange}
                     style={props.activityAuthor ? undefined : props.style}

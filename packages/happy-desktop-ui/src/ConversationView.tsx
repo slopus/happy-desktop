@@ -611,6 +611,8 @@ export interface ConversationFailureHandlers {
     readonly onRetry?: (entryId: string) => void;
     readonly onNewChat?: (entryId: string) => void;
     readonly onSwitch?: (entryId: string, target: ConversationSwitchTarget) => void;
+    /** Opens Billing, offered on a failure whose team's Happy credits ran out. */
+    readonly onBilling?: () => void;
 }
 
 /**
@@ -640,6 +642,7 @@ function failureRowContext(failure: ConversationEntryFailureProps): Conversation
             retry: failure.onRetry !== undefined,
             newChat: failure.onNewChat !== undefined,
             switch: failure.onSwitch !== undefined,
+            billing: failure.onBilling !== undefined,
         },
         ...(failure.switchTargets === undefined ? {} : { switchTargets: failure.switchTargets }),
         ...(failure.target === undefined ? {} : { target: failure.target }),
@@ -910,6 +913,7 @@ export function ConversationView(props: ConversationViewProps) {
                           actions.onSwitch!(entry.id, switchTarget),
                   }
                 : {}),
+            ...(current && actions?.onBilling ? { onBilling: actions.onBilling } : {}),
             onTargetChange: (choice: string) =>
                 setFailureTargets((targets) => {
                     if (targets.get(key) === choice) return targets;
@@ -1195,6 +1199,7 @@ export function ConversationView(props: ConversationViewProps) {
                             props.failureActions?.onRetry === undefined,
                             props.failureActions?.onNewChat === undefined,
                             props.failureActions?.onSwitch === undefined,
+                            props.failureActions?.onBilling === undefined,
                             props.failureClock,
                             failureTargets,
                             currentFailureId,

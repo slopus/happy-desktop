@@ -83,6 +83,8 @@ export function conversationFailureMessage(
                       text(", then retry."),
                   ];
         case "usage_limit":
+            if (failure.creditsSpent)
+                return [text("This server's Happy credits have run out. Add credit, then retry.")];
             return [
                 text(
                     `${failure.provider.vendorName} usage limit reached${until(failure.resetsAt, clock)}.`,
@@ -241,6 +243,8 @@ export interface ConversationFailureCardLayout {
     readonly lineAction?: { readonly label: string };
     /** The switch split button's targets, when switching is offered. */
     readonly switchTargets?: readonly ConversationSwitchTarget[];
+    /** Billing, offered when the team's Happy credits ran out, after the switch. */
+    readonly billing?: { readonly label: string };
     readonly assistance?: ReturnType<typeof conversationErrorAssistanceText>;
     /** The muted record of what was done, in place of the actions. */
     readonly resolution?: string;
@@ -250,7 +254,8 @@ export interface ConversationFailureCardLayout {
  * Which buttons a card carries. A resolved card records what was done and
  * offers nothing; one the conversation has moved past offers only Ask Chief of
  * Staff. Otherwise the switch is offered when the live catalog has another
- * account to move to, between the message's own action and Ask Chief of Staff.
+ * account to move to, between the message's own action and Ask Chief of Staff,
+ * and Billing after it when the team's Happy credits ran out.
  */
 export function conversationFailureCardLayout(
     failure: ConversationFailure,
@@ -260,6 +265,7 @@ export function conversationFailureCardLayout(
             readonly retry: boolean;
             readonly newChat: boolean;
             readonly switch: boolean;
+            readonly billing?: boolean;
         };
         /** Every account the failed turn could continue on, from the live catalog. */
         readonly targets?: readonly ConversationSwitchTarget[];
@@ -280,9 +286,14 @@ export function conversationFailureCardLayout(
     const lineAction = (action === "retry" ? options.actions.retry : options.actions.newChat)
         ? { label: LINE_ACTION_LABEL[action] }
         : undefined;
+    const billing =
+        options.actions.billing && failure.kind === "usage_limit" && failure.creditsSpent
+            ? { label: "Billing" }
+            : undefined;
     return {
         ...(lineAction ? { lineAction } : {}),
         ...(switchTargets ? { switchTargets } : {}),
+        ...(billing ? { billing } : {}),
         ...(assistance ? { assistance } : {}),
     };
 }

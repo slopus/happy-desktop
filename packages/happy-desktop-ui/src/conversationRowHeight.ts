@@ -213,6 +213,8 @@ export type ConversationFailureRowContext = {
         readonly retry: boolean;
         readonly newChat: boolean;
         readonly switch: boolean;
+        /** Billing, offered only on a failure whose team's Happy credits ran out. */
+        readonly billing?: boolean;
     };
     /** Every account the turn can continue on; the switch is offered only with one. */
     readonly switchTargets?: readonly ConversationSwitchTarget[];
@@ -229,7 +231,7 @@ export type ConversationRequestFailureRowContext = {
 /** A failure card whose owner offers nothing: its message and nothing else. */
 const FAILURE_ROW_INERT: ConversationFailureRowContext = {
     current: false,
-    actions: { retry: false, newChat: false, switch: false },
+    actions: { retry: false, newChat: false, switch: false, billing: false },
 };
 function smallButtonWidth(label: string, cache: MessageTextLayoutCache | undefined): number {
     return controlLabelNaturalWidth(label, 12, 700, 0.12, cache) + SMALL_BUTTON_CHROME;
@@ -1909,7 +1911,9 @@ export function conversationRowHeight(
                     String(width),
                     String(lead),
                     segments.map((segment) => `${segment.kind}:${segment.text}`).join("\u0000"),
-                    layout.lineAction || layout.switchTargets || layout.assistance ? "actions" : "",
+                    layout.lineAction || layout.switchTargets || layout.billing || layout.assistance
+                        ? "actions"
+                        : "",
                     layout.assistance?.detail ?? "",
                     layout.resolution ?? "",
                     details === undefined

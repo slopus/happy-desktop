@@ -24,6 +24,8 @@ export interface ConversationFailureActions {
     readonly onRetry?: () => void;
     readonly onNewChat?: () => void;
     readonly onSwitch?: (target: ConversationSwitchTarget) => void;
+    /** Opens Billing, where the team adds Happy credit. */
+    readonly onBilling?: () => void;
 }
 
 export interface ConversationFailureCardProps extends ConversationFailureActions {
@@ -68,7 +70,7 @@ export interface ConversationFailureCardProps extends ConversationFailureActions
  * neutral hairline that stands out from the text column while its content
  * keeps that column, and the warning icon's tint its only colour. The message
  * is on top; under it one row of small buttons — its own action, the switch
- * split button, and Ask Chief of Staff. Once acted on, the card stays in the
+ * split button, Billing when the team's credits ran out, and Ask Chief of Staff. Once acted on, the card stays in the
  * transcript and records what was done.
  */
 export function ConversationFailureCard(props: ConversationFailureCardProps) {
@@ -79,6 +81,7 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
             retry: props.onRetry !== undefined,
             newChat: props.onNewChat !== undefined,
             switch: props.onSwitch !== undefined,
+            billing: props.onBilling !== undefined,
         },
         ...(props.switchTargets ? { targets: props.switchTargets } : {}),
         ...(props.assistance ? { assistance: props.assistance } : {}),
@@ -212,7 +215,10 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                         ) : null}
                     </div>
                 </div>
-                {layout.lineAction || layout.switchTargets || layout.assistance ? (
+                {layout.lineAction ||
+                layout.switchTargets ||
+                layout.billing ||
+                layout.assistance ? (
                     <div
                         className="happy-conversation-failure-card__actions"
                         data-happy-desktop-ui="conversation-failure-actions"
@@ -246,6 +252,16 @@ export function ConversationFailureCard(props: ConversationFailureCardProps) {
                                 targets={layout.switchTargets}
                                 usageNow={props.usageNow}
                             />
+                        ) : null}
+                        {layout.billing ? (
+                            <Button
+                                className="happy-conversation-failure-card__billing"
+                                onClick={props.onBilling}
+                                size="small"
+                                variant="secondary"
+                            >
+                                {layout.billing.label}
+                            </Button>
                         ) : null}
                         {layout.assistance ? (
                             <Button
