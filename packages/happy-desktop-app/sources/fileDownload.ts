@@ -47,7 +47,9 @@ export const fileDownloadsStore: FileDownloadsStore = downloads.store;
 /**
  * Saves one workspace file to the reader's machine under its own name.
  *
- * The bytes are handed to the anchor as a same-document object URL rather than
+ * An address is streamed straight into the file the reader picks, so a file
+ * of any size passes through without being held here. Where the window cannot
+ * ask where to save, the bytes are handed to the anchor as a same-document object URL rather than
  * as the address they are served from: a `download` attribute is ignored for a
  * cross-origin address, and the browser would then navigate the whole app to
  * the file instead of saving it. A text source is the copy already in hand; an
@@ -69,13 +71,48 @@ export async function fileDownload(
     else await urlDownload(name, source.url);
 }
 
+/** The part of the File System Access API a save uses; not yet in TypeScript's DOM types. */
+interface SaveFileHandle {
+    createWritable(): Promise<{
+        write(chunk: Uint8Array<ArrayBuffer>): Promise<void>;
+        close(): Promise<void>;
+        abort(): Promise<void>;
+    }>;
+}
+type SaveFilePicker = (options: { readonly suggestedName: string }) => Promise<SaveFileHandle>;
+
 /**
- * Reads an address whole, then saves it. Once shown, the row follows the read;
- * a retry from the row reads the address again into the same row.
+ * Where the reader wants the file, asked before any byte is read so the file
+ * streams straight to disk and a file of any size is never held in the
+ * window's memory. `"cancelled"` when they closed the dialog; `undefined`
+ * where the window cannot ask, and the file is then read whole and saved.
+ */
+async function saveTargetPick(name: string): Promise<SaveFileHandle | "cancelled" | undefined> {
+    const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
+    if (picker === undefined) return undefined;
+    try {
+        return await picker({ suggestedName: name });
+    } catch (error) {
+        // The reader closing the dialog is an answer; anything else (no user
+        // gesture left, a refused dialog) means the window cannot ask.
+        return error instanceof DOMException && error.name === "AbortError"
+            ? "cancelled"
+            : undefined;
+    }
+}
+
+/**
+ * Streams an address to the file the reader picked, or, where the window
+ * cannot ask, reads it whole and saves it. Once shown, the row follows the
+ * read; a retry from the row reads the address again into the same row and
+ * the same file.
  */
 async function urlDownload(name: string, url: string): Promise<void> {
+    const target = await saveTargetPick(name);
+    if (target === "cancelled") return;
     let id: FileDownloadId | undefined;
     const attempt = async (abort: AbortController): Promise<"saved" | "cancelled"> => {
+        const writable = await target?.createWritable();
         let received = 0;
         let total: number | undefined;
         let reported = 0;
@@ -96,13 +133,17 @@ async function urlDownload(name: string, url: string): Promise<void> {
             const length = Number(response.headers.get("content-length"));
             total = Number.isFinite(length) && length > 0 ? length : undefined;
             const chunks: Uint8Array<ArrayBuffer>[] = [];
+            const take = async (chunk: Uint8Array<ArrayBuffer>): Promise<void> => {
+                if (writable === undefined) chunks.push(chunk);
+                else await writable.write(chunk);
+            };
             const reader = response.body?.getReader();
-            if (reader === undefined) chunks.push(new Uint8Array(await response.arrayBuffer()));
+            if (reader === undefined) await take(new Uint8Array(await response.arrayBuffer()));
             else
                 for (;;) {
                     const { done, value } = await reader.read();
                     if (done) break;
-                    chunks.push(value);
+                    await take(value);
                     received += value.byteLength;
                     const now = Date.now();
                     if (id !== undefined && now - reported >= PROGRESS_EVERY_MS) {
@@ -111,13 +152,18 @@ async function urlDownload(name: string, url: string): Promise<void> {
                     }
                 }
             clearTimeout(shownTimer);
-            if (abort.signal.aborted) return "cancelled";
-            blobSave(
-                name,
-                new Blob(chunks, {
-                    type: response.headers.get("content-type") ?? "application/octet-stream",
-                }),
-            );
+            if (abort.signal.aborted) {
+                await writable?.abort();
+                return "cancelled";
+            }
+            if (writable !== undefined) await writable.close();
+            else
+                blobSave(
+                    name,
+                    new Blob(chunks, {
+                        type: response.headers.get("content-type") ?? "application/octet-stream",
+                    }),
+                );
             if (id !== undefined) {
                 downloads.downloadSaved(id);
                 transfers.delete(id);
@@ -125,6 +171,8 @@ async function urlDownload(name: string, url: string): Promise<void> {
             return "saved";
         } catch (error) {
             clearTimeout(shownTimer);
+            // A file left half-written is worse than none: the partial bytes go.
+            await writable?.abort().catch(() => undefined);
             if (abort.signal.aborted) return "cancelled";
             if (id !== undefined)
                 downloads.downloadFailed(
