@@ -14,6 +14,7 @@ import { WelcomeDeck, type WelcomeSlide } from "./WelcomeDeck";
  */
 import type { HappyAgentAppearanceChoice } from "./pages/settings/HappyAgentGeneralSettings";
 import { ScrollArea } from "./Scrollbar";
+import type { SetupPageCornerAction } from "./SetupPage";
 import { SetupRestartCorner } from "./SetupRestart";
 import { WindowDragRegion } from "./TitleBar";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -109,6 +110,11 @@ export interface WelcomeScreenProps {
         readonly disabled?: boolean;
         onAction(): void;
     };
+    /**
+     * Back to the page this screen was opened from, in the bottom-left corner
+     * where setup otherwise offers Restart.
+     */
+    readonly back?: SetupPageCornerAction;
     /** Between the deck and the actions, for what a flow reveals there. */
     readonly children?: ReactNode;
     /** A hidden, pointer-only press on the deck's art. */
@@ -193,6 +199,7 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
         "actions",
         "alternateAction",
         "secondaryAction",
+        "back",
         "children",
         "onArtPress",
         "appearance",
@@ -376,7 +383,21 @@ export function WelcomeScreen(props: WelcomeScreenProps) {
                 </div>
             ) : null}
 
-            <SetupRestartCorner className="happy-welcome-screen__back" />
+            {local.back ? (
+                <div className="happy-welcome-screen__back" data-happy-desktop-ui="welcome-back">
+                    <Button
+                        disabled={local.back.disabled}
+                        icon="arrow-left"
+                        onClick={local.back.onSelect}
+                        size="medium"
+                        variant="ghost"
+                    >
+                        {local.back.label}
+                    </Button>
+                </div>
+            ) : (
+                <SetupRestartCorner className="happy-welcome-screen__back" />
+            )}
 
             {/* Outside the scrollport as well as outside the flex flow: it is a
                 corner of the window rather than the last item of a column, and

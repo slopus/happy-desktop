@@ -1104,57 +1104,60 @@ function DesktopRenderer(props: DesktopRendererProps) {
         // connected. Every desktop shell reaches
         // Happy Cloud; only a renderer without that bridge (the browser
         // renderer, or this renderer on a shell from before every build
-        // offered Happy Cloud) goes without the toggle.
+        // offered Happy Cloud) goes without the toggle. Nothing has started
+        // here yet, so there is nothing to Restart.
         return (
-            <WelcomeScreen
-                appearance={appearance.mode}
-                backdrop={{ kind: "sky" }}
-                menu={
-                    <OnboardingMore
-                        onExternalOpen={
-                            props.platform === "desktop"
-                                ? desktopExternalLinkOpen(props.bridge)
-                                : (url) => window.open(url, "_blank", "noopener,noreferrer")
-                        }
-                    />
-                }
-                onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                slides={happyAgentWelcomeSlides}
-                {...(cloudConnect
-                    ? {
-                          ways: {
-                              label: happyAgentWelcomeWaysLabel,
-                              status: setupProgress.status,
-                              ways: [
-                                  {
-                                      ...happyAgentWelcomeWayLocal,
-                                      ...(setupProgress.busy ? { actionBusy: true } : {}),
-                                      onAction: localBegin,
-                                  },
-                                  {
-                                      ...desktopWelcomeWayCloud(waitlisted),
-                                      onAction: () => {
-                                          props.analytics.wayChosen("happy_cloud", "start");
-                                          // A server kept waiting its turn: its reservation,
-                                          // which needs no account sign-in.
-                                          const reserved = desktopReservedName(
-                                              props.happyAgents.get(),
-                                          );
-                                          if (reserved !== undefined)
-                                              cloudConnect.waitlistShow(reserved);
-                                          // The Cloud's own screen: its introduction over
-                                          // the ways to sign in on this computer.
-                                          else cloudConnect.welcomeConnectOpen();
+            <SetupRestartContext value={undefined}>
+                <WelcomeScreen
+                    appearance={appearance.mode}
+                    backdrop={{ kind: "sky" }}
+                    menu={
+                        <OnboardingMore
+                            onExternalOpen={
+                                props.platform === "desktop"
+                                    ? desktopExternalLinkOpen(props.bridge)
+                                    : (url) => window.open(url, "_blank", "noopener,noreferrer")
+                            }
+                        />
+                    }
+                    onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
+                    slides={happyAgentWelcomeSlides}
+                    {...(cloudConnect
+                        ? {
+                              ways: {
+                                  label: happyAgentWelcomeWaysLabel,
+                                  status: setupProgress.status,
+                                  ways: [
+                                      {
+                                          ...happyAgentWelcomeWayLocal,
+                                          ...(setupProgress.busy ? { actionBusy: true } : {}),
+                                          onAction: localBegin,
                                       },
-                                  },
-                              ],
-                          },
-                      }
-                    : {
-                          actionLabel: happyAgentWelcomeWayLocal.actionLabel,
-                          onAction: localBegin,
-                      })}
-            />
+                                      {
+                                          ...desktopWelcomeWayCloud(waitlisted),
+                                          onAction: () => {
+                                              props.analytics.wayChosen("happy_cloud", "start");
+                                              // A server kept waiting its turn: its reservation,
+                                              // which needs no account sign-in.
+                                              const reserved = desktopReservedName(
+                                                  props.happyAgents.get(),
+                                              );
+                                              if (reserved !== undefined)
+                                                  cloudConnect.waitlistShow(reserved);
+                                              // The Cloud's own screen: its introduction over
+                                              // the ways to sign in on this computer.
+                                              else cloudConnect.welcomeConnectOpen();
+                                          },
+                                      },
+                                  ],
+                              },
+                          }
+                        : {
+                              actionLabel: happyAgentWelcomeWayLocal.actionLabel,
+                              onAction: localBegin,
+                          })}
+                />
+            </SetupRestartContext>
         );
     }
     return (

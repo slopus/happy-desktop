@@ -635,6 +635,10 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                     }
                                     appearance={props.appearance}
                                     backdrop={{ kind: "sky" }}
+                                    // Opened from the start page: Back returns to it.
+                                    {...(view.start
+                                        ? { back: { label: "Back", onSelect: dismiss } }
+                                        : {})}
                                     decoration={<SetupDrift scenes={CLOUD_DRIFT} />}
                                     className="happy-cloud-connect happy-cloud-connect--welcome"
                                     data-testid="cloud-connect"
