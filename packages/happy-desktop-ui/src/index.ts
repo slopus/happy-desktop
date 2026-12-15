@@ -1615,6 +1615,12 @@ export {
     type HappyAgentTunnelsSettingsProps,
 } from "./pages/settings/HappyAgentTunnelsSettings";
 export {
+    HappyAgentDevicesSettings,
+    type HappyAgentDeviceKind,
+    type HappyAgentDeviceRow,
+    type HappyAgentDevicesSettingsProps,
+} from "./pages/settings/HappyAgentDevicesSettings";
+export {
     HappyAgentThisComputerSettings,
     type HappyAgentThisComputerSettingsProps,
     type HappyAgentThisComputerSettingsState,

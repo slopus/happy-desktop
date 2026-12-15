@@ -364,6 +364,7 @@ export {
     type HappyMessagingSideTabId,
 } from "./messaging/messagingSideStore.js";
 export * from "./happyAgent/happyCloudTeamsStore.js";
+export * from "./happyAgent/happyCloudDevicesStore.js";
 export * from "./happyAgent/happyAgentUserProfileStore.js";
 export * from "./happyAgent/happyAgentVoiceSettingsStore.js";
 export * from "./happyAgent/happyAgentSecurityPolicyStore.js";

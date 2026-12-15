@@ -1,0 +1,17 @@
+/* ---- Settings › Devices -------------------------------------------------- */
+
+.happy-agent-devices__empty {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+}
+
+/* When a device other than this one last used the account, in the status column. */
+.happy-agent-devices__last-used {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+}

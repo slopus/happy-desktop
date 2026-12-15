@@ -73,6 +73,7 @@ import {
     happyAgentComputeStoreNoop,
     happyAgentTunnelsStoreNoop,
     happyAgentSandboxesStoreNoop,
+    happyCloudDevicesStoreNoop,
     type HappyAgentComputeSnapshot,
     happyAgentOnboardingSettingsStoreNoop,
     happyAgentPaymentsStoreNoop,
@@ -180,6 +181,7 @@ import { AppOnboardingSettings } from "./AppOnboardingSettings";
 import { AppPaymentsSettings } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppTunnelsSettings } from "./AppTunnelsSettings";
+import { AppDevicesSettings } from "./AppDevicesSettings";
 import { AppTeamsSettings, appTeamsHeading } from "./AppTeamsSettings";
 import { AppPoliciesSettings } from "./AppPoliciesSettings";
 import { AppRepositoriesSettings } from "./AppRepositoriesSettings";
@@ -229,6 +231,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // address stays `sharing`, so links to it keep working.
     { icon: "bell", id: "sharing", label: "Notifications", tone: "red" },
     { icon: "mobile", id: "mobile-access", label: "Mobile access", tone: "green" },
+    // Every device signed in to the person's Happy account; Happy Cloud only.
+    { icon: "laptop", id: "devices", label: "Devices", tone: "indigo" },
     { icon: "call", id: "voice", label: "Voice", tone: "orange" },
     // The person's own browser profile, where web links opened from Happy
     // load; offered only by a host that keeps one.
@@ -554,6 +558,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
         "Who may do what with this server's computers, repositories, vaults, plugins, secrets and memory",
     compute: "The computers agents run on",
     tunnels: "The networks agents reach through happy-tunnel",
+    devices: "Every device signed in to your Happy account",
     administration: "How this server is set up for everyone on it",
     danger: "Deleting this server for everyone",
     payments: "Credit, an optional card on file and what agents spend",
@@ -853,6 +858,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "plugins" && pluginsStore === undefined) &&
         !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
+        !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
         !(props.section === "handbook" && !handbookPresent) &&
         !(props.section === "system-monitor" && !systemMonitorShown) &&
         !(props.section === "browser" && props.browserDataClear === undefined)
@@ -863,6 +869,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const computeStore = host?.session?.compute?.();
     const tunnelsStore = host?.session?.tunnels?.();
     const sandboxesStore = host?.session?.sandboxes?.();
+    const devicesStore = host?.session?.cloudDevices?.();
     const teamsStore = host?.session?.cloudTeams?.();
     // A category the host cannot serve is left out of the list rather than
     // shown and refused.
@@ -874,6 +881,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "policies" || host?.session?.policies?.() !== undefined) &&
             (category.id !== "compute" || computeStore !== undefined) &&
             (category.id !== "tunnels" || tunnelsStore !== undefined) &&
+            (category.id !== "devices" || devicesStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
@@ -1072,6 +1080,14 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (sandboxesShown ?? happyAgentSandboxesStoreNoop).subscribe,
         (sandboxesShown ?? happyAgentSandboxesStoreNoop).get,
         (sandboxesShown ?? happyAgentSandboxesStoreNoop).get,
+    );
+    // Devices are read, and read again every half minute, only while Devices
+    // is on screen.
+    const devicesShown = section === "devices" ? devicesStore : undefined;
+    const devices = useSyncExternalStore(
+        (devicesShown ?? happyCloudDevicesStoreNoop).subscribe,
+        (devicesShown ?? happyCloudDevicesStoreNoop).get,
+        (devicesShown ?? happyCloudDevicesStoreNoop).get,
     );
     // Teams are read, and followed through their events, only while Teams
     // is on screen.
@@ -2095,6 +2111,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         snapshot={tunnels}
                         store={tunnelsShown}
                     />
+                ) : null
+            ) : section === "devices" ? (
+                devicesShown ? (
+                    <AppDevicesSettings snapshot={devices} />
                 ) : null
             ) : section === "teams" ? (
                 teamsShown ? (
