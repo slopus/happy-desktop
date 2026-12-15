@@ -57,6 +57,8 @@ function familyOf(type: string): string {
 }
 
 function serviceOf(option: HappyAgentModelOption): string {
+    // Happy Inference shares a protocol with custom endpoints, but has its own model family.
+    if (option.pluginId === "inference") return "happy";
     return option.cloudPoolLabel === undefined
         ? option.providerType
         : familyOf(option.providerType);
@@ -200,8 +202,10 @@ export function happyAgentComposerModelControlProps(
         if (service === undefined) {
             service = {
                 id,
-                label: happyAgentServiceName(familyOf(option.providerType)),
-                ...(option.cloudPoolLabel === undefined ? {} : { omitSoleAccountName: true }),
+                label: happyAgentServiceName(familyOf(id)),
+                ...(option.cloudPoolLabel !== undefined || option.pluginId === "inference"
+                    ? { omitSoleAccountName: true }
+                    : {}),
                 account: option.providerId,
                 accounts: [],
             };
@@ -250,7 +254,7 @@ export function happyAgentComposerModelControlProps(
      * one model served by several accounts takes a single place. */
     const familyModels = new Map<string, string[]>();
     for (const option of menus.modelOptions) {
-        const family = familyOf(option.providerType);
+        const family = familyOf(serviceOf(option));
         const models = familyModels.get(family) ?? [];
         if (!models.includes(option.modelId)) models.push(option.modelId);
         familyModels.set(family, models);
@@ -266,7 +270,7 @@ export function happyAgentComposerModelControlProps(
                   );
                   if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
                       return undefined;
-                  const family = familyOf(option.providerType);
+                  const family = familyOf(serviceOf(option));
                   return {
                       family,
                       model: familyModels.get(family)?.indexOf(option.modelId) ?? 0,
