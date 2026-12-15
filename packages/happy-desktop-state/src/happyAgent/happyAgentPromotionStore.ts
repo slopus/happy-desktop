@@ -8,12 +8,23 @@ export type HappyAgentPromotionId = "card-bonus";
 /** `notEligible`: this reader cannot claim it, as `reason` says. */
 export type HappyAgentPromotionStatus = "available" | "claimed" | "notEligible";
 
+/** One thing a promotion's reward can be spent on, as the server words it. */
+export interface HappyAgentPromotionPerk {
+    readonly emoji: string;
+    readonly title: string;
+    readonly detail: string;
+}
+
 /** A promotion the server runs, as it stands for the reader. */
 export interface HappyAgentPromotion {
     readonly id: HappyAgentPromotionId;
     readonly title: string;
+    /** The selling line, such as "$10 to try everything". */
+    readonly headline: string;
     readonly description: string;
     readonly howTo: string;
+    /** Up to eight. */
+    readonly perks: readonly HappyAgentPromotionPerk[];
     readonly reward: {
         readonly credit: HappyAgentMoney;
         /** How long the credit lasts once granted. */
@@ -63,6 +74,20 @@ function wholeOf(value: unknown): number | undefined {
     return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
+const PERKS_MAX = 8;
+
+function perksOf(value: unknown): readonly HappyAgentPromotionPerk[] {
+    return (Array.isArray(value) ? value : [])
+        .flatMap((entry) => {
+            const perk = recordOf(entry);
+            const title = textOf(perk?.title);
+            return perk && title !== ""
+                ? [{ emoji: textOf(perk.emoji), title, detail: textOf(perk.detail) }]
+                : [];
+        })
+        .slice(0, PERKS_MAX);
+}
+
 function promotionOf(id: HappyAgentPromotionId, value: unknown): HappyAgentPromotion | null {
     const body = recordOf(value);
     const reward = recordOf(body?.reward);
@@ -75,8 +100,10 @@ function promotionOf(id: HappyAgentPromotionId, value: unknown): HappyAgentPromo
     return {
         id,
         title: textOf(body.title),
+        headline: textOf(body.headline),
         description: textOf(body.description),
         howTo: textOf(body.howTo),
+        perks: perksOf(body.perks),
         reward: { credit: { minor, currency }, expiresInDays },
         status,
         claimedAt: timeOrNull(body.claimedAt),

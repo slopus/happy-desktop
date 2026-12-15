@@ -294,6 +294,16 @@
     padding-top: 0;
 }
 
+/* A stacked page's picture centres with the rest of the group: no band of
+   its own above it, and only its own height. */
+.happy-setup-page[data-stack][data-art] .happy-setup-page__header {
+    padding-top: 0;
+}
+
+.happy-setup-page[data-stack] .happy-setup-page__art {
+    height: auto;
+}
+
 .happy-setup-page[data-stack] .happy-setup-page__core {
     flex: 0 1 auto;
     margin-bottom: auto;

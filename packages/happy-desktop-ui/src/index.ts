@@ -785,6 +785,7 @@ export { ThisComputerRunsAs, type ThisComputerRunsAsProps } from "./ThisComputer
 export {
     CloudOnboardingScreen,
     type CloudOnboardingAmount,
+    type CloudOnboardingPerk,
     type CloudOnboardingPromotion,
     type CloudOnboardingInvite,
     type CloudOnboardingPhoneSignIn,

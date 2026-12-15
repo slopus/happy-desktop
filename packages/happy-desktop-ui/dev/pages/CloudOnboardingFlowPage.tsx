@@ -476,6 +476,7 @@ const screens: readonly Screen[] = [
             currentStep: "paymentMethod",
             serverLabel: "Acme",
             action: { label: "Add a card", onSelect: noop },
+            skip: { onSelect: noop },
             view: {
                 kind: "payment",
                 ask: "method",
@@ -489,7 +490,7 @@ const screens: readonly Screen[] = [
     },
     {
         id: "payment-method-promotion",
-        label: "Payment method with credit",
+        label: "Card offer with perks",
         props: {
             currentStep: "paymentMethod",
             serverLabel: "Acme",
@@ -501,7 +502,31 @@ const screens: readonly Screen[] = [
                 method: null,
                 balance: null,
                 detail: "With it on file, adding credit later takes one step.",
-                promotion: { credit: "$10", expiresInDays: 30 },
+                promotion: {
+                    headline: "$10 to try everything",
+                    credit: "$10",
+                    expiresInDays: 30,
+                    perks: [
+                        {
+                            emoji: "🎨",
+                            title: "Image generation",
+                            detail: "Nano Banana Pro, Seedream and more",
+                        },
+                        {
+                            emoji: "🎬",
+                            title: "Video models",
+                            detail: "Veo, Kling, Seedance and Wan",
+                        },
+                        { emoji: "🧠", title: "Frontier AI", detail: "Claude, GPT and Gemini" },
+                        { emoji: "🌐", title: "Browsers", detail: "Agents browse the web for you" },
+                        { emoji: "📦", title: "Sandboxes", detail: "Run code safely in the cloud" },
+                        {
+                            emoji: "🎙️",
+                            title: "Voice and music",
+                            detail: "Speech, sound and songs",
+                        },
+                    ],
+                },
                 testMode: false,
                 waiting: false,
             },

@@ -604,8 +604,10 @@ export function AppCloudOnboarding(props: {
                         ...(gate.kind === "paymentMethod" && cardBonus?.status === "available"
                             ? {
                                   promotion: {
+                                      headline: cardBonus.headline,
                                       credit: moneyText(cardBonus.reward.credit, true),
                                       expiresInDays: cardBonus.reward.expiresInDays,
+                                      perks: cardBonus.perks,
                                   },
                               }
                             : {}),

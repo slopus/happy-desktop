@@ -43,6 +43,7 @@ import { TextField } from "./TextField";
 import { Button } from "./Button";
 import type { ThemeMode } from "./ThemeScope";
 import { Icon } from "./Icon";
+import { LottieScene } from "./LottieScene";
 import { MobileDirectEmoji } from "./MobileDirectConnection";
 import { PairingCode, PairingCodePlaceholder, PairingResult } from "./MobilePairingParts";
 import { Ionicon } from "./vectorIcons/VectorIcon";
@@ -84,11 +85,22 @@ export interface CloudOnboardingInvite {
     readonly delivery: "sending" | "sent" | "failed";
 }
 
-/** Credit offered for putting a card on file. */
+/** One thing the offered credit can be spent on. */
+export interface CloudOnboardingPerk {
+    readonly emoji: string;
+    readonly title: string;
+    readonly detail: string;
+}
+
+/** Credit offered for putting a card on file, as the server words it. */
 export interface CloudOnboardingPromotion {
+    /** The page's title, such as "$10 to try everything". */
+    readonly headline: string;
     /** The amount, formatted, such as "$10". */
     readonly credit: string;
     readonly expiresInDays: number;
+    /** What the credit buys, up to eight; none leaves the list out. */
+    readonly perks: readonly CloudOnboardingPerk[];
 }
 
 /** A top-up amount offered on the payment gate. */
@@ -160,8 +172,8 @@ export type CloudOnboardingView =
           /** What having it on file does for the team, one short line. */
           readonly detail: string;
           /**
-           * Credit the server grants for adding a card: the amount, formatted,
-           * and the days it lasts. It replaces `detail` when present.
+           * Credit the server grants for adding a card. With it, the `method`
+           * page sells what the credit buys instead of `detail`.
            */
           readonly promotion?: CloudOnboardingPromotion;
           readonly testMode: boolean;
@@ -304,6 +316,8 @@ export const CLOUD_ONBOARDING_CHANGE_LATER = "You can always change this later."
 
 /** The picture a step that asks for one draws above its title: a server's or a person's. */
 export const CLOUD_ONBOARDING_PICTURE_SIDE = 96;
+/** The card offer's mirror ball. */
+const CLOUD_ONBOARDING_OFFER_ART_SIDE = 112;
 
 /** The phone is signed in, in the stores' place. */
 function PhoneSignedIn() {
@@ -484,6 +498,8 @@ function page(
     readonly body: ReactNode;
     /** The picture the step asks for, above its title. */
     readonly art?: ReactNode;
+    /** The step sells something: its page stacks around the picture, words and body. */
+    readonly stack?: true;
 } {
     const server = serverLabel ?? "your server";
     switch (view.kind) {
@@ -745,13 +761,9 @@ function page(
             };
         }
         case "payment":
+            if (view.ask === "method" && view.promotion) return cardOffer(view, view.promotion);
             return {
-                title:
-                    view.ask === "credit"
-                        ? "Add credit"
-                        : view.promotion
-                          ? "Add a card"
-                          : "Add a payment method",
+                title: view.ask === "method" ? "Add a payment method" : "Add credit",
                 copy:
                     view.ask === "method"
                         ? "Optional: with a card or Link on file, adding credit takes one step. Stripe keeps the details."
@@ -772,11 +784,7 @@ function page(
                                     ? (view.method ?? "Nothing on file yet")
                                     : (view.balance ?? "…")}
                             </span>
-                            <p className="happy-cloud-onboarding__note-text">
-                                {view.promotion
-                                    ? `Get ${view.promotion.credit} of credit, valid for ${view.promotion.expiresInDays} days. You won’t be charged now.`
-                                    : view.detail}
-                            </p>
+                            <p className="happy-cloud-onboarding__note-text">{view.detail}</p>
                         </div>
                         {view.ask === "credit" && view.amounts && view.onAmountSelect ? (
                             <div
@@ -814,6 +822,70 @@ function page(
         case "notice":
             return NOTICES[view.reason](view.step, view.owners ?? []);
     }
+}
+
+/**
+ * The card step selling the credit a card earns: the mirror ball over the
+ * server's headline, the reward, and what the credit buys.
+ */
+function cardOffer(
+    view: Extract<CloudOnboardingView, { readonly kind: "payment" }>,
+    promotion: CloudOnboardingPromotion,
+): ReturnType<typeof page> {
+    return {
+        title: promotion.headline,
+        copy: `${promotion.credit} of credit, valid for ${String(promotion.expiresInDays)} days. You won’t be charged now.`,
+        art: (
+            <LottieScene
+                name="mirror-ball"
+                replayLabel={`Play the ${promotion.headline} animation again`}
+                size={CLOUD_ONBOARDING_OFFER_ART_SIDE}
+            />
+        ),
+        stack: true,
+        body: (
+            <div
+                className="happy-cloud-onboarding__offer"
+                data-happy-desktop-ui="cloud-onboarding-offer"
+            >
+                {promotion.perks.length > 0 ? (
+                    <ul aria-label="What the credit buys" className="happy-cloud-onboarding__perks">
+                        {promotion.perks.map((perk) => (
+                            <li className="happy-cloud-onboarding__perk" key={perk.title}>
+                                <span
+                                    aria-hidden="true"
+                                    className="happy-cloud-onboarding__perk-emoji"
+                                >
+                                    {perk.emoji}
+                                </span>
+                                <span className="happy-cloud-onboarding__perk-words">
+                                    <span className="happy-cloud-onboarding__perk-title">
+                                        {perk.title}
+                                    </span>
+                                    <span className="happy-cloud-onboarding__perk-detail">
+                                        {perk.detail}
+                                    </span>
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                ) : null}
+                <span className="happy-cloud-onboarding__offer-method">
+                    <Icon name="lock" size={14} />
+                    {view.method ?? "Stripe keeps the card details."}
+                    {view.testMode ? <Tag label="Test mode" tone="attention" /> : null}
+                </span>
+                <Hint
+                    text={
+                        view.error ??
+                        (view.waiting
+                            ? "Finish in your browser. This page moves on by itself."
+                            : undefined)
+                    }
+                />
+            </div>
+        ),
+    };
 }
 
 /** "Olga", "Olga or Sam", "Olga, Sam or Ana": who the reader is waiting on. */
@@ -1062,7 +1134,10 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 className={
                     props.view.kind === "inference" ||
                     props.view.kind === "plugins" ||
-                    props.view.kind === "computer"
+                    props.view.kind === "computer" ||
+                    (props.view.kind === "payment" &&
+                        props.view.ask === "method" &&
+                        props.view.promotion)
                         ? "happy-cloud-onboarding happy-cloud-onboarding--wide"
                         : "happy-cloud-onboarding"
                 }
@@ -1079,7 +1154,7 @@ export function CloudOnboardingScreen(props: CloudOnboardingScreenProps) {
                 copy={current.copy}
                 data-testid="cloud-onboarding-screen"
                 help={<OnboardingHelp onExternalOpen={props.onExternalOpen} />}
-                placement={ai ? "stack" : "top"}
+                placement={ai || current.stack ? "stack" : "top"}
                 steps={steps}
                 title={current.title}
                 transitionKey={props.currentStep}
