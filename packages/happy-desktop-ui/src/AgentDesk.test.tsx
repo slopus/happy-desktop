@@ -193,7 +193,7 @@ it("holds AgentDesk geometry, colors, and typography in the 340px shell panel", 
             "padding-top",
         ]),
     ).toEqual({
-        "overflow-y": "auto",
+        "overflow-y": engine() === "webkit" ? "scroll" : "auto",
         "padding-bottom": "0px",
         "padding-left": "0px",
         "padding-right": "0px",
@@ -886,7 +886,9 @@ it("stays fluid, clamps progress, and scrolls overflowing content", async () => 
     const scrollViewport = view.$(
         '[data-testid="desk-scroll"] [data-happy-desktop-ui="agent-desk-body"] [data-scrollbar-viewport]',
     );
-    expect(scrollViewport.computedStyle("overflow-y")).toBe("auto");
+    expect(scrollViewport.computedStyle("overflow-y")).toBe(
+        engine() === "webkit" ? "scroll" : "auto",
+    );
     expect(scrollViewport.element.scrollHeight).toBeGreaterThanOrEqual(400);
 
     await view.screenshot("AgentDesk.variants.test");

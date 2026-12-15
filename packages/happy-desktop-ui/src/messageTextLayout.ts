@@ -357,8 +357,11 @@ export function monoOutputTextHeight(
             line,
             `12px ${MONO_FAMILY}`,
             18,
-            measure,
+            // At a narrow zoom the padding alone can exhaust the measure.
+            // CSS still wraps the output one grapheme at a time.
+            Math.max(1, measure),
             index < open ? cache : streamingCache(cache),
+            "pre-wrap",
         );
     return Math.max(18, height);
 }

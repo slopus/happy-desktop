@@ -139,14 +139,10 @@ for (const mode of ["zoom", "panel"] as const) {
                     style={{
                         display: "flex",
                         flexDirection: "column",
-                        width:
-                            server.browser === "chromium"
-                                ? current.width / current.zoom
-                                : current.width,
-                        height:
-                            server.browser === "chromium"
-                                ? current.height / current.zoom
-                                : current.height,
+                        // Both page zoom and CSS zoom reduce the layout width
+                        // available inside an unchanged physical viewport.
+                        width: current.width / current.zoom,
+                        height: current.height / current.zoom,
                         zoom: server.browser === "chromium" ? 1 : current.zoom,
                     }}
                 >

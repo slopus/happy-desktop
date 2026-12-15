@@ -97,9 +97,10 @@ const frames = async (count = 3) => {
         await new Promise((done) => requestAnimationFrame(() => done(undefined)));
 };
 
-/** Longer than any glide, then a few frames for the last write to land. */
+/** The glide clock advances at most 1/60 second per frame. Wait for both
+ * its longest duration and enough painted frames to cover a slow renderer. */
 const settle = async () => {
-    await new Promise((done) => setTimeout(done, 600));
+    await Promise.all([new Promise((done) => setTimeout(done, 600)), frames(26)]);
     await frames();
 };
 
@@ -194,6 +195,8 @@ it("lets the reader's own scrolling stop a glide where it stands", async () => {
     view.pressNow();
     await frames(2);
     view.viewport.dispatchEvent(new WheelEvent("wheel", { deltaY: 10 }));
+    // WebKit may still apply the scroll written just before the wheel.
+    await frames(1);
     const stopped = view.viewport.scrollTop;
     await settle();
     expect(view.viewport.scrollTop).toBe(stopped);

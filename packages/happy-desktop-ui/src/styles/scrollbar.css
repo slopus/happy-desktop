@@ -109,6 +109,19 @@
     scrollbar-gutter: stable;
 }
 
+/* WebKit accepts scrollbar-gutter but does not reserve a styled bar until
+   overflow. Keep these width-sensitive native lanes stable even when empty. */
+@supports (background: -webkit-named-image(i)) {
+    .happy-composer__mention-scroller,
+    .happy-scroll-area__viewport:is(
+        .happy-agent-desk__body-viewport,
+        .happy-sidebar__body-viewport,
+        .happy-message-list__viewport
+    ) {
+        overflow-y: scroll;
+    }
+}
+
 /* Two selectors' weight, as the grid this replaced had, so a scrollport's own
    class cannot undo the column its viewport fills. */
 .happy-scroll-area[data-scrollbar-host] {

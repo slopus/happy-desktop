@@ -367,6 +367,7 @@
    sent it. Both read as quiet secondary text under their one-line summary. */
 .happy-agent-activity__reasoning,
 .happy-agent-activity__message {
+    overflow-wrap: break-word;
     gap: 0;
     font-size: 12px;
     line-height: 18px;

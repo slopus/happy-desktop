@@ -1,3 +1,4 @@
+import { server } from "vitest/browser";
 import { EditorView } from "@codemirror/view";
 import { expect, it } from "vitest";
 import "./theme.css";
@@ -136,7 +137,8 @@ it("holds FileEditor path row, code body, and tab-owned dirty affordances", asyn
         expect(
             (longScroller.element as HTMLElement).offsetWidth -
                 (longScroller.element as HTMLElement).clientWidth,
-        ).toBe(0);
+            // Headless Chromium hides native bars. WebKit paints the themed lane.
+        ).toBe(server.browser === "webkit" ? 8 : 0);
 
     /* ---- Compact status + no retired bottom bar ------------------------- */
 

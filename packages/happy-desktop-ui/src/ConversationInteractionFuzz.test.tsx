@@ -1816,13 +1816,15 @@ async function act(h: Harness, action: Action, pick: ReturnType<typeof random>, 
                 const current = [
                     ...h.viewport().querySelectorAll<HTMLButtonElement>("button"),
                 ].find((node) => /(?:View|Hide) traces/.test(node.textContent ?? ""));
-                const nextHeldRow = originalRow?.isConnected
-                    ? originalRow
-                    : wasExpanded && previousRow?.isConnected
-                      ? previousRow
-                      : (current?.closest<HTMLElement>(".happy-message-list__virtual-row") ??
-                        undefined);
+                // A disclosure may move from the answer to a trace row while
+                // the answer stays mounted. Measure the point in the row that
+                // contains the control after the toggle.
                 const pointControl = button.isConnected ? button : current;
+                const nextHeldRow =
+                    wasExpanded && !originalRow?.isConnected && previousRow?.isConnected
+                        ? previousRow
+                        : (pointControl?.closest<HTMLElement>(".happy-message-list__virtual-row") ??
+                          (originalRow?.isConnected ? originalRow : undefined));
                 const nextPointOffset = nextHeldRow
                     ? wasExpanded && !originalRow?.isConnected && nextHeldRow === previousRow
                         ? nextHeldRow.getBoundingClientRect().height

@@ -35,6 +35,9 @@ import { createRenderer } from "./testing";
 const growsDraft = () => CSS.supports("field-sizing", "content");
 /* Height of a draft `lines` tall, in the engine under test. */
 const draftHeight = (lines: number) => (growsDraft() ? 22 * lines : 22);
+// WebKit serializes the exact 5% alpha, Blink quantizes it to 13 / 255.
+const borderColor = () =>
+    server.browser === "webkit" ? "color(srgb 0 0 0 / 0.05)" : "color(srgb 0 0 0 / 0.0509804)";
 const uiFont = () =>
     server.browser === "webkit" && server.platform !== "darwin"
         ? "happy Figtree, system-ui, sans-serif"
@@ -315,7 +318,7 @@ it("holds Composer geometry, colors, and typography", async () => {
         // The input's fill a quarter of the way to a card's white, and the card's rim at half.
         "background-color": "color(srgb 0.970588 0.970588 0.970588)",
         "border-radius": "16px",
-        "border-top-color": "color(srgb 0 0 0 / 0.0509804)",
+        "border-top-color": borderColor(),
         "border-top-width": "1px",
         "box-sizing": "border-box",
         display: "flex",
@@ -512,7 +515,7 @@ it("holds Composer geometry, colors, and typography", async () => {
     (document.activeElement as HTMLElement | null)?.blur();
     await settle();
     // At rest it keeps the card's rim at half strength.
-    expect(surface.computedStyle("border-top-color")).toBe("color(srgb 0 0 0 / 0.0509804)");
+    expect(surface.computedStyle("border-top-color")).toBe(borderColor());
     // Disabled: textarea and controls disabled, muted draft text still paints.
     const disabledArea = view.$(
         '[data-testid="composer-disabled"] [data-happy-desktop-ui="composer-textarea"]',

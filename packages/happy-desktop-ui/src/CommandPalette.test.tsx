@@ -467,8 +467,10 @@ it("shrinks in a short host and keeps overflowing focused rows visible at both e
     const lastTopBeforeScroll = last.bounds().y;
     bodyElement.scrollTop = bodyElement.scrollHeight;
     await userEvent.wheel(bodyElement, { delta: { y: bodyElement.scrollHeight } });
-    for (let attempt = 0; attempt < 12 && last.bounds().y === lastTopBeforeScroll; attempt += 1)
-        await frame();
+    // A wheel can still be gliding in WebKit after the first movement.
+    await expect
+        .poll(() => bodyElement.scrollTop)
+        .toBe(bodyElement.scrollHeight - bodyElement.clientHeight);
     (last.element as HTMLButtonElement).focus({ preventScroll: true });
     expect(document.activeElement).toBe(last.element);
     expect(last.element.matches(":focus-visible")).toBe(true);
