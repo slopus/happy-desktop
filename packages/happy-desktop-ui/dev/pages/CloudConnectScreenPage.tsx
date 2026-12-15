@@ -141,6 +141,16 @@ const SPECIMENS: readonly {
         view: { kind: "deviceSigningIn", accountLabel: "steve@example.com", serverName: "acme" },
     },
     {
+        label: "Replace saved sign-in",
+        detail: "the selected account would replace a sign-in on this computer",
+        view: {
+            kind: "servers",
+            account: { email: "steve@example.com" },
+            servers: { status: "ready", servers: [{ ...ACME, inApp: true }] },
+            replacement: { serverName: ACME.name, accountLabel: "steve@example.com" },
+        },
+    },
+    {
         label: "QR expired",
         detail: "the code ran out · Get a new code, or Back",
         view: { kind: "deviceEnded", reason: "expired" },

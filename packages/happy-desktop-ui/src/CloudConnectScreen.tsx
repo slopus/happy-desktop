@@ -11,6 +11,8 @@ import {
 } from "./CloudOnboardingScreen";
 import { OnboardingMore } from "./OnboardingHelp";
 import { MobileDirectEmoji, MobileDirectEmojiPending } from "./MobileDirectConnection";
+import { Modal } from "./Modal";
+import { ModalOverlay } from "./ModalOverlay";
 import { PicturePicker, type PictureChoice } from "./PicturePicker";
 import { QRCode } from "./QRCode";
 import { SetupDrift } from "./SetupDrift";
@@ -206,11 +208,14 @@ export type CloudConnectView = (
      * screen returns to it, and there is no close button.
      */
     readonly start?: true;
+    /** The selected sign-in would replace one already saved on this computer. */
+    readonly replacement?: { readonly serverName: string; readonly accountLabel: string };
 };
 
 export interface CloudConnectScreenProps {
     readonly appearance: ThemeMode;
     readonly view: CloudConnectView;
+    readonly onReplacementAnswer?: (replace: boolean) => void;
     /**
      * The rail's "+" tab: the screen stands in a connection's place beside the
      * rail rather than over the window. It is there at once and gone at once,
@@ -589,7 +594,7 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
             // Over the app, Esc leaves from every state, wherever focus is: a
             // waiting step has nothing focused inside the screen to hear the key.
             ref={(element) => {
-                if (!element || !closable) return;
+                if (!element || !closable || view.replacement) return;
                 const document = element.ownerDocument;
                 const keyDown = (event: KeyboardEvent) => {
                     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -1202,6 +1207,38 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                         />
                     ) : null}
                 </div>
+                {view.replacement ? (
+                    <ModalOverlay onDismiss={() => props.onReplacementAnswer?.(false)}>
+                        <Modal
+                            size="small"
+                            title="Replace saved sign-in?"
+                            tone="danger"
+                            onClose={() => props.onReplacementAnswer?.(false)}
+                            footer={
+                                <>
+                                    <Button
+                                        autoFocus
+                                        variant="secondary"
+                                        onClick={() => props.onReplacementAnswer?.(false)}
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button
+                                        variant="danger"
+                                        onClick={() => props.onReplacementAnswer?.(true)}
+                                    >
+                                        Replace sign-in
+                                    </Button>
+                                </>
+                            }
+                        >
+                            Signing in to @{view.replacement.serverName} as{" "}
+                            {view.replacement.accountLabel} will sign out the current account on
+                            this computer and clear its local settings and unsaved drafts for this
+                            server.
+                        </Modal>
+                    </ModalOverlay>
+                ) : null}
             </WindowOverlayHostContext>
             <div className="happy-cloud-connect__overlays" ref={overlaysSet} />
         </div>

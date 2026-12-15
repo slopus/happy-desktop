@@ -2103,6 +2103,7 @@ function DesktopCloudConnect(props: {
             onEmailCodeResend={props.store.emailCodeResend}
             onEmailChangeOpen={props.store.emailChangeOpen}
             onServerPick={props.store.serverPick}
+            onReplacementAnswer={props.store.replacementAnswer}
             onServersRetry={props.store.serversRetry}
             onDeviceSignInOpen={props.store.deviceSignInOpen}
             onDeviceCodeRenew={props.store.deviceCodeRenew}
