@@ -995,8 +995,9 @@ export function happyAgentDirectoryStoreCreate(
         // session and everything it holds go, and so does what the window
         // stored for it. Signing out ends it as surely as a refused refresh;
         // a first sign-in has nothing to erase.
-        if (remote.entry.happyCloud && (!first || remote.entry.session)) {
+        if (remote.entry.happyCloud && (!first || remote.entry.session || remote.entry.setup)) {
             connectionClose(remote);
+            remote.picturePending = undefined;
             deps.connectionDataErase?.(remote.entry.id);
             // A fresh connection waits for the next sign-in, as a server never
             // signed in to does.
