@@ -5,7 +5,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * plugins, provider sign-in, the repositories of joined tasks, who else
  * views a target, whether the person is at a device, the team's handbook and its security pages, documents, todo
  * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
- * agents' live activities, and computer owners' decisions on inline join cards.
+ * the account's devices, agents' live activities, and computer owners' decisions on inline join cards.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -28,6 +28,7 @@ export type HappyAgentHealthCapabilityName =
     | "taskDrafts"
     | "memberActivity"
     | "forms"
+    | "accountDevices"
     | "activities"
     | "computeApprovalActions";
 

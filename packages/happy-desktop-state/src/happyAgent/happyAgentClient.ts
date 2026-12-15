@@ -1957,6 +1957,8 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (!request) return undefined;
+            if (!happyAgentHealthCapability(deps.connection.sync.health(), "accountDevices"))
+                return undefined;
             cloudDevicesStore ??= happyCloudDevicesStoreCreate({ request });
             return cloudDevicesStore;
         },
