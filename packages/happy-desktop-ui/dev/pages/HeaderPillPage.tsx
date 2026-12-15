@@ -1,5 +1,7 @@
 import { Button } from "../../src/Button";
 import { CopyButton } from "../../src/CopyButton";
+import type { HappyAgentActivityCondition } from "../../src/HappyAgentActivityCard";
+import { HappyAgentActivityHeaderStatus } from "../../src/HappyAgentActivityHeaderStatus";
 import { HeaderPill, type HeaderPillAppearance } from "../../src/HeaderPill";
 import { Icon } from "../../src/Icon";
 import { ViewerStack, type ViewerStackPerson } from "../../src/ViewerStack";
@@ -37,9 +39,22 @@ function sidebar(appearance: HeaderPillAppearance) {
     );
 }
 
-function people(appearance: HeaderPillAppearance, viewers: readonly ViewerStackPerson[]) {
+/** Open activities a task's header leads its people pill with. */
+const ONGOING: HappyAgentActivityCondition = { state: "ongoing", outcome: null, status: null };
+const BLOCKED: HappyAgentActivityCondition = {
+    state: "blocked",
+    outcome: null,
+    status: { label: "Needs Steve", icon: "user" },
+};
+
+function people(
+    appearance: HeaderPillAppearance,
+    viewers: readonly ViewerStackPerson[],
+    activities: readonly HappyAgentActivityCondition[] = [],
+) {
     return (
         <HeaderPill appearance={appearance} label="People and sharing">
+            <HappyAgentActivityHeaderStatus activities={activities} onOpen={() => undefined} />
             <ViewerStack compact now={VIEWERS_NOW} viewers={viewers} zone={VIEWERS_ZONE} />
             <CopyButton
                 glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
@@ -99,6 +114,17 @@ export function HeaderPillPage() {
                                 <DimensionRule label={label} />
                             </div>
                         ))}
+                        {(
+                            [
+                                ["Ongoing", [ONGOING]],
+                                ["Blocked of 3", [ONGOING, BLOCKED, ONGOING]],
+                            ] as const
+                        ).map(([label, activities]) => (
+                            <div key={label} style={{ ...cell, alignItems: "flex-end" }}>
+                                {people(appearance, [KIRILL], activities)}
+                                <DimensionRule label={label} />
+                            </div>
+                        ))}
                         <div style={cell}>
                             {side(appearance)}
                             <DimensionRule label="Side pane" />
@@ -141,7 +167,7 @@ export function HeaderPillPage() {
                                 {sidebar(appearance)}
                             </div>
                             <div style={{ position: "absolute", top: "4px", right: "100px" }}>
-                                {people(appearance, [KIRILL, GRACE])}
+                                {people(appearance, [KIRILL, GRACE], [ONGOING, BLOCKED])}
                             </div>
                             <div style={{ position: "absolute", top: "4px", right: "8px" }}>
                                 {side(appearance)}

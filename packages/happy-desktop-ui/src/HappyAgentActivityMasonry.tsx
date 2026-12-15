@@ -47,24 +47,70 @@ interface Placement {
 const LEAVING_NONE: ReadonlyMap<string, ReactNode> = new Map();
 const ENTERING_NONE: ReadonlySet<string> = new Set();
 
-/** A lane's height: its cards' measured heights, or the estimate, with the gaps between them. */
-function laneHeight(lane: readonly string[], heights: ReadonlyMap<string, number>): number {
-    const known = lane.reduce((sum, id) => sum + (heights.get(id) ?? ESTIMATE), 0);
-    return known + Math.max(0, lane.length - 1) * GAP;
+/**
+ * A lane's height: its cards' measured heights, or the estimate, with the
+ * gaps between them. A card leaving is already on its way out and takes no
+ * room, so a lane it empties is the shortest even before it has gone.
+ */
+function laneHeight(
+    lane: readonly string[],
+    heights: ReadonlyMap<string, number>,
+    leaving: ReadonlyMap<string, ReactNode>,
+): number {
+    const staying = lane.filter((id) => !leaving.has(id));
+    const known = staying.reduce((sum, id) => sum + (heights.get(id) ?? ESTIMATE), 0);
+    return known + Math.max(0, staying.length - 1) * GAP;
 }
 
 /** The first of the shortest lanes. */
-function shortest(lanes: readonly (readonly string[])[], heights: ReadonlyMap<string, number>) {
+function shortest(
+    lanes: readonly (readonly string[])[],
+    heights: ReadonlyMap<string, number>,
+    leaving: ReadonlyMap<string, ReactNode> = LEAVING_NONE,
+) {
     let best = 0;
     let bestHeight = Number.POSITIVE_INFINITY;
     lanes.forEach((lane, index) => {
-        const height = laneHeight(lane, heights);
+        const height = laneHeight(lane, heights, leaving);
         if (height < bestHeight) {
             best = index;
             bestHeight = height;
         }
     });
     return best;
+}
+
+/**
+ * The placement once a card has gone: when its column is left so short that
+ * the bottom card of the tallest one would stand lower there than where it
+ * is, that card moves over and fades in at its new place. One card at most,
+ * so a leave moves nothing but what it must.
+ */
+function placeLeft(held: Placement, id: string, heights: ReadonlyMap<string, number>): Placement {
+    const leaving = new Map(held.leaving);
+    leaving.delete(id);
+    const lanes = held.lanes.map((lane) => lane.filter((each) => each !== id));
+    const measured = lanes.map((lane) => laneHeight(lane, heights, leaving));
+    const tallest = measured.indexOf(Math.max(...measured));
+    const target = shortest(lanes, heights, leaving);
+    const from = lanes[tallest] ?? [];
+    const moved = from.filter((each) => !leaving.has(each)).at(-1);
+    const unchanged = { ...held, leaving, lanes };
+    if (moved === undefined || tallest === target || from.length < 2) return unchanged;
+    const movedHeight = heights.get(moved) ?? ESTIMATE;
+    const landsAt = (measured[target] ?? 0) + (measured[target] === 0 ? 0 : GAP);
+    if (landsAt + movedHeight >= (measured[tallest] ?? 0)) return unchanged;
+    return {
+        ...unchanged,
+        lanes: lanes.map((lane, index) =>
+            index === tallest
+                ? lane.filter((each) => each !== moved)
+                : index === target
+                  ? [...lane, moved]
+                  : lane,
+        ),
+        entering: new Set(held.entering).add(moved),
+    };
 }
 
 /** Every card placed afresh, each in the shortest column as it comes. */
@@ -99,7 +145,7 @@ function placeChanged(
     const entering = new Set(held.entering);
     for (const card of cards) {
         if (placed.has(card.id)) continue;
-        lanes[shortest(lanes, heights)]?.push(card.id);
+        lanes[shortest(lanes, heights, leaving)]?.push(card.id);
         entering.add(card.id);
     }
     return { columns: held.columns, lanes, leaving, entering, cards };
@@ -111,8 +157,10 @@ function placeChanged(
  * shortest column and never moves after that, and an update to a card moves
  * nothing but what is under it in its own column as it grows or shrinks. A
  * card that leaves the list fades out where it stands, then closes, and the
- * cards below it glide up once. Only a change in the number of columns lays
- * the cards out afresh.
+ * cards below it glide up once; when that leaves its column far shorter than
+ * another, that column's bottom card moves over and fades in there, so no
+ * column stands empty beside a stack. Only a change in the number of columns
+ * lays the cards out afresh.
  */
 export function HappyAgentActivityMasonry(props: HappyAgentActivityMasonryProps) {
     const [width, widthSet] = useState(0);
@@ -149,19 +197,21 @@ export function HappyAgentActivityMasonry(props: HappyAgentActivityMasonryProps)
         read();
         const observer = new ResizeObserver(read);
         observer.observe(element);
-        return () => observer.disconnect();
+        // A leave the browser drops, such as on a page hidden mid-way, still
+        // ends: the card goes. React has no handler for it.
+        const canceled = (event: AnimationEvent) => {
+            if (event.target === element) left(id);
+        };
+        element.addEventListener("animationcancel", canceled);
+        return () => {
+            observer.disconnect();
+            element.removeEventListener("animationcancel", canceled);
+        };
     };
     const left = (id: string) =>
-        placementSet((held) => {
-            if (held === null || !held.leaving.has(id)) return held;
-            const leaving = new Map(held.leaving);
-            leaving.delete(id);
-            return {
-                ...held,
-                leaving,
-                lanes: held.lanes.map((lane) => lane.filter((each) => each !== id)),
-            };
-        });
+        placementSet((held) =>
+            held === null || !held.leaving.has(id) ? held : placeLeft(held, id, heights),
+        );
     const contents = new Map(props.cards.map((card) => [card.id, card.content]));
     return (
         <div

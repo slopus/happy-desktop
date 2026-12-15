@@ -612,10 +612,13 @@ export {
 export {
     HappyAgentActivityGroups,
     type HappyAgentActivityGroupCard,
-    type HappyAgentActivityGroupRow,
     type HappyAgentActivityGroupsProps,
 } from "./HappyAgentActivityGroups";
 export { HappyAgentActivityLive, type HappyAgentActivityLiveProps } from "./HappyAgentActivityLive";
+export {
+    HappyAgentActivityHeaderStatus,
+    type HappyAgentActivityHeaderStatusProps,
+} from "./HappyAgentActivityHeaderStatus";
 export {
     SearchField,
     type SearchFieldEditableProps,

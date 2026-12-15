@@ -8,7 +8,6 @@ import type {
     HappyAgentActivityAgent,
     HappyAgentActivityCardActions,
     HappyAgentActivityCardProps,
-    HappyAgentActivityHistoryRowProps,
 } from "happy-desktop-ui";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
 
@@ -93,18 +92,5 @@ export function activityCardOf(
         now,
         ...(onAgentOpen ? { onAgentOpen: () => onAgentOpen(activity.agentId) } : {}),
         ...(host.actions ? { actions: host.actions } : {}),
-    };
-}
-
-/** A completed activity as its history row draws it. */
-export function activityHistoryRowOf(
-    activity: HappyAgentLiveActivity,
-): HappyAgentActivityHistoryRowProps {
-    return {
-        title: activity.title,
-        // Only a completed activity is in a history; its outcome is always set.
-        outcome: activity.outcome ?? "canceled",
-        status: activity.status,
-        summary: activity.summary,
     };
 }

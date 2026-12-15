@@ -1,24 +1,16 @@
 import { Button } from "./Button";
 import { HappyAgentActivityCard, type HappyAgentActivityCardProps } from "./HappyAgentActivityCard";
-import {
-    HappyAgentActivityHistoryRow,
-    type HappyAgentActivityHistoryRowProps,
-} from "./HappyAgentActivityHistoryRow";
 
-/** An open activity in a group, by its stable id. */
+/** An activity in a group, open or completed, by its stable id. */
 export type HappyAgentActivityGroupCard = HappyAgentActivityCardProps & { readonly id: string };
-/** A completed activity in the history, by its stable id. */
-export type HappyAgentActivityGroupRow = HappyAgentActivityHistoryRowProps & {
-    readonly id: string;
-};
 
 export interface HappyAgentActivityGroupsProps {
     /** The conversation's own agent's open activities. */
     own: readonly HappyAgentActivityGroupCard[];
     /** Its subagents' open activities. */
     subagents: readonly HappyAgentActivityGroupCard[];
-    /** Its completed activities, newest first. */
-    history: readonly HappyAgentActivityGroupRow[];
+    /** Its completed activities, newest first, each drawn as the card it finished with. */
+    history: readonly HappyAgentActivityGroupCard[];
     /** Older completed activities exist beyond the last one listed. */
     historyHasMore?: boolean;
     historyLoadingMore?: boolean;
@@ -58,7 +50,7 @@ function CardGroup(props: {
 /**
  * HappyAgentActivityGroups — one conversation's activities in its side
  * panel's Activity tab: its agent's open cards, its subagents' open cards,
- * and the history of what its agent finished. An empty group is not drawn;
+ * and the history of what its agent finished, each card as it finished. An empty group is not drawn;
  * with nothing at all, nothing is.
  */
 export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
@@ -78,9 +70,9 @@ export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
                     data-happy-desktop-ui="happy-agent-activity-groups-history"
                 >
                     <GroupHeading detail={finished} label="History" />
-                    <div className="happy-agent-activity-groups__rows">
-                        {props.history.map(({ id, ...row }) => (
-                            <HappyAgentActivityHistoryRow key={id} {...row} />
+                    <div className="happy-agent-activity-groups__cards">
+                        {props.history.map(({ id, ...card }) => (
+                            <HappyAgentActivityCard key={id} {...card} />
                         ))}
                     </div>
                     {props.historyHasMore && props.onHistoryMore ? (

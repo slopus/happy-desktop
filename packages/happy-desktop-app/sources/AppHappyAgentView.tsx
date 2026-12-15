@@ -580,6 +580,7 @@ import {
 } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentActivityGroupsSurface } from "./views/HappyAgentActivityGroupsSurface";
+import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
@@ -11734,6 +11735,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         if (target === undefined) documentFileLinkOpen(link);
         else placeStore.peekOpen(target);
     };
+    // The header's activity status shows the side pane on its Activity tab,
+    // unfolding the layout's pane where it is folded.
+    const taskActivityShow = () => {
+        if (taskPanes?.side !== undefined)
+            taskLayoutChange((stored, own) =>
+                happyAgentTaskLayoutSideCollapsedSet(stored, own, false),
+            );
+        props.workspace.activityPanelOpen();
+    };
     // Who else is looking at the chat main shows, and the link to it.
     const taskShareNoun = taskOwnAgentId === undefined ? undefined : tabAgentNoun(taskOwnAgentId);
     const taskShareLink =
@@ -11748,6 +11758,12 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     const archiveStatus = workspace.archiveStatus;
     const taskHeaderPeople = (
         <>
+            {activityStore !== undefined ? (
+                <HappyAgentActivityHeaderStatusSurface
+                    onOpen={taskActivityShow}
+                    store={activityStore}
+                />
+            ) : null}
             {archiveStatus !== undefined ? (
                 <Badge
                     label={HAPPY_AGENT_ARCHIVE_STATUS_LABELS[archiveStatus]}

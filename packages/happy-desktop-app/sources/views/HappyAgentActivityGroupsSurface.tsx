@@ -5,7 +5,7 @@ import type {
     HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import { HappyAgentActivityGroups, type HappyAgentActivityCardActions } from "happy-desktop-ui";
-import { activityCardOf, activityHistoryRowOf } from "../activityPresentation";
+import { activityCardOf } from "../activityPresentation";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
 /**
@@ -37,7 +37,7 @@ export function HappyAgentActivityGroupsSurface(props: {
         <HappyAgentActivityGroups
             history={snapshot.history.map((activity) => ({
                 id: activity.id,
-                ...activityHistoryRowOf(activity),
+                ...activityCardOf(activity, world, now, host),
             }))}
             historyHasMore={snapshot.historyHasMore}
             historyLoadingMore={snapshot.historyLoadingMore}

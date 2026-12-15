@@ -1090,6 +1090,27 @@
     border-radius: var(--happy-radius-pill);
 }
 
+/* Its shadow, as a capsule HeaderPill has one (header-pill.css). */
+.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+    > .happy-desktop-app-shell__sidebar-pill {
+    position: relative;
+    isolation: isolate;
+}
+
+.happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
+    > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
+    > .happy-desktop-app-shell__sidebar-pill::before {
+    position: absolute;
+    z-index: -1;
+    inset: -2px;
+    border-radius: inherit;
+    background: var(--surface);
+    box-shadow: 0 0 16px 10px var(--surface);
+    content: "";
+    pointer-events: none;
+}
+
 .happy-desktop-app-shell__main:has(.happy-task-layout[data-header-pill])
     > .happy-desktop-app-shell__sidebar-controls[data-collapsed]
     > .happy-desktop-app-shell__sidebar-pill

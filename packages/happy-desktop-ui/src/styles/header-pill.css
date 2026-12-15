@@ -12,7 +12,7 @@
  * would, so a second control arriving moves nothing already there.
  *
  * A compact `ViewerStack` in it cuts its marks, such as the online dot, in
- * the pill's fill.
+ * the chat's surface, what stands behind the pill.
  */
 
 .happy-desktop-app-shell,
@@ -69,10 +69,31 @@
     height: var(--happy-header-pill-size);
 }
 
-/* A filled capsule a step off the chat's surface: darker in light, lighter in
-   dark, with no rule and no shadow. */
+/* An activity status is wider than a circle: a pill holding it alone keeps
+   its ends. */
+.happy-header-pill:has(> .happy-tooltip > .happy-agent-activity-header-status) {
+    width: auto;
+    padding: var(--happy-header-pill-inset);
+}
+
+/* No face of its own: a control takes the hover fill only under the pointer.
+   A wide, soft shadow of the chat's own surface stands behind the controls
+   instead, so what scrolls under them fades out and their glyphs stay
+   readable over it. It paints nothing over the bare chat. */
 .happy-header-pill[data-appearance="capsule"] {
-    background: var(--surface-pressed);
+    position: relative;
+    isolation: isolate;
+}
+
+.happy-header-pill[data-appearance="capsule"]::before {
+    position: absolute;
+    z-index: -1;
+    inset: -2px;
+    border-radius: inherit;
+    background: var(--surface);
+    box-shadow: 0 0 16px 10px var(--surface);
+    content: "";
+    pointer-events: none;
 }
 
 /* No shape: the chat's own surface behind the controls, with no feathering

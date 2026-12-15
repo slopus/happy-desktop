@@ -187,6 +187,48 @@ button.happy-agent-activity-card__agent:focus-visible {
     color: var(--box-error-text);
 }
 
+/* ---- Header status -------------------------------------------------------- */
+
+/* A control among a header pill's 28px ones: the status pill 3px in from its
+   round ends, and the open count after it; the hover fill only under the
+   pointer, as the pill's other controls take it. */
+.happy-agent-activity-header-status {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    height: var(--happy-header-pill-control, 28px);
+    margin: 0;
+    padding: 0 3px;
+    border: none;
+    border-radius: var(--happy-radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    cursor: pointer;
+}
+
+.happy-agent-activity-header-status:has(.happy-agent-activity-header-status__count) {
+    padding-right: 10px;
+}
+
+.happy-agent-activity-header-status:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-agent-activity-header-status:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-agent-activity-header-status__count {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
 /* ---- Masonry ------------------------------------------------------------- */
 
 .happy-agent-activity-masonry {
@@ -386,12 +428,6 @@ button.happy-agent-activity-history:focus-visible {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    min-width: 0;
-}
-
-.happy-agent-activity-groups__rows {
-    display: flex;
-    flex-direction: column;
     min-width: 0;
 }
 

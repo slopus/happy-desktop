@@ -8,8 +8,7 @@
  *
  * The dot, the badge, and the gap inside a ring are cut in `--surface`, what
  * a header stands on, so they part cleanly from the faces behind. Compact,
- * they are cut in the `HeaderPill` capsule's fill instead (header-pill.css
- * for its other look).
+ * they are cut in the same surface, which a `HeaderPill` stands on too.
  */
 
 .happy-viewer-stack,
@@ -304,11 +303,11 @@
 }
 
 .happy-viewer-stack[data-compact] :is(.happy-viewer-stack__avatar, .happy-viewer-stack__more) {
-    box-shadow: 0 0 0 1.5px var(--surface-pressed);
+    box-shadow: 0 0 0 1.5px var(--surface);
 }
 
 .happy-viewer-stack[data-compact] .happy-viewer-stack__dot {
-    border-color: var(--surface-pressed);
+    border-color: var(--surface);
 }
 
 /* No room for how long ago under a 20px face: the list says it. */

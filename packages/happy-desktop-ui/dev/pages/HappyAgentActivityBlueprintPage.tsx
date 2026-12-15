@@ -112,6 +112,27 @@ const liveCards = (cards: readonly Card[]) =>
 
 const agentCount = (cards: readonly Card[]) => new Set(cards.map((each) => each.agent.name)).size;
 
+/** Completed activities as the side panel keeps them: each the card it finished with. */
+const finished: readonly Card[] = [
+    card("finished-release", {
+        title: "Desktop 2026.12.2",
+        agent: releaseBot,
+        render: releaseDocument,
+        state: "completed",
+        outcome: "success",
+        status: { label: "Shipped", icon: "check" },
+        updatedAt: NOW - 2 * 60 * MINUTE,
+    }),
+    card("finished-paused", {
+        title: "Move producers to hc-events",
+        agent: designTask,
+        render: pausedDocument,
+        state: "completed",
+        outcome: "canceled",
+        updatedAt: NOW - 5 * 60 * MINUTE,
+    }),
+];
+
 /** Completed activities, with the real outcome's colour beside the agent's own words. */
 const history = [
     {
@@ -194,7 +215,7 @@ function SidePanel() {
                 backgroundProcesses={[]}
                 leading={
                     <HappyAgentActivityGroups
-                        history={history.map((row) => ({ ...row }))}
+                        history={finished}
                         historyHasMore
                         onHistoryMore={() => undefined}
                         own={[{ ...design, id: design.id }]}
