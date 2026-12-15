@@ -1,0 +1,363 @@
+/*
+ * Happy Calls: voice calls in Happy Messaging channels and direct messages.
+ * HappyCallRecordingBadge, HappyCallBar (status bar), HappyCallIncoming (a
+ * ringing call's card over the status bar), HappyCallButton (a channel's
+ * strip), HappyCallJoinBanner (a call in progress over the composer) and
+ * HappyCallRow (a call in the transcript).
+ */
+
+/* Recording: a red 8px dot and the word, 4px apart, never truncated. */
+.happy-call-recording {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    color: var(--status-error);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    font-synthesis: none;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
+.happy-call-recording__dot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 8px;
+    height: 8px;
+}
+
+/*
+ * HappyCallBar — the status bar's free space, from its leading edge: the
+ * badge, faces, then the length or state, then the title, which ellipsizes
+ * first. Like GptLiveCallBar it clips whatever does not fit, so it never
+ * pushes the row's buttons.
+ */
+.happy-call-bar {
+    container: happy-call-bar / inline-size;
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 28px;
+    margin: 0;
+    padding: 0 4px 0 7px;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--happy-hover-radius);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-synthesis: none;
+    line-height: 16px;
+    text-align: start;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+button.happy-call-bar {
+    cursor: pointer;
+}
+
+button.happy-call-bar:hover {
+    background: var(--surface-ripple);
+}
+
+.happy-call-bar__faces {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+/* A face takes a 2px ring: transparent at rest, green while its voice is heard
+   speaking, so speaking changes colour and never size. */
+.happy-call-bar__face {
+    display: flex;
+    flex: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px transparent;
+    opacity: 0.5;
+    transition: box-shadow 120ms ease-out;
+}
+
+.happy-call-bar__face[data-connected] {
+    opacity: 1;
+}
+
+.happy-call-bar__face[data-speaking] {
+    box-shadow: 0 0 0 2px var(--status-connected);
+}
+
+.happy-call-bar__more,
+.happy-call-bar__time {
+    flex: none;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.happy-call-bar__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@container happy-call-bar (max-width: 200px) {
+    .happy-call-bar__title {
+        display: none;
+    }
+}
+
+@container happy-call-bar (max-width: 150px) {
+    .happy-call-bar__time {
+        display: none;
+    }
+}
+
+/*
+ * HappyCallIncoming — the footer's containing block hangs it above the row,
+ * as the bug report's panel (sidebar-bug-report.css). 14px from every edge to
+ * its content.
+ */
+.happy-call-incoming {
+    position: absolute;
+    right: 0;
+    bottom: calc((100% + var(--happy-surface-footer-height)) / 2 + 8px);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-sizing: border-box;
+    padding: 14px;
+    border: 1px solid var(--modal-border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-call-incoming__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-call-incoming__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-call-incoming__title {
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}
+
+.happy-call-incoming__detail,
+.happy-call-incoming__notice {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-call-incoming__actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* HappyCallButton — the strip's 28px icon; its question hangs from its anchor. */
+.happy-call-button__anchor {
+    position: relative;
+    display: flex;
+    flex: none;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-call-button__ask {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 30;
+    width: 280px;
+}
+
+.happy-button.happy-call-button[data-state="inProgress"] {
+    color: var(--status-connected);
+}
+
+.happy-button.happy-call-button[data-state="joined"],
+.happy-button.happy-call-button[data-state="joined"]:hover:not(:disabled) {
+    background: var(--status-error);
+    color: var(--happy-call-end-ink);
+}
+
+/* HappyCallJoinBanner — one framed row over the composer, 12px from every edge. */
+.happy-call-join {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--divider);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-call-join__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--status-connected);
+}
+
+.happy-call-join__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.happy-call-join__title {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.happy-call-join__time {
+    color: var(--text-secondary);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-call-join__notice {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-call-join__faces {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+/*
+ * HappyCallRow — a call in the transcript: 8px above and below a 44px frame
+ * whose content sits 8px from every edge. The frame stands out of the text
+ * column by its padding, so its content keeps the column's left edge.
+ */
+.happy-call-row {
+    display: flex;
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 60px;
+    padding: 8px 0;
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-call-row__frame {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 44px;
+    margin-inline: -8px;
+    padding: 8px;
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-call-row__mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
+.happy-call-row__mark[data-status="active"],
+.happy-call-row__mark[data-status="ringing"] {
+    color: var(--status-connected);
+}
+
+.happy-call-row__mark[data-missed] {
+    color: var(--status-error);
+}
+
+.happy-call-row__title {
+    flex: none;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.happy-call-row__faces {
+    display: flex;
+    flex: none;
+    gap: 2px;
+}
+
+.happy-call-row__people {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-call-row__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-call-row__status,
+.happy-call-row__time {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

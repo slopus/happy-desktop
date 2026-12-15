@@ -1,4 +1,5 @@
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
+import { HappyCallRow } from "./HappyCallRow";
 import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
 import {
     conversationMessageCompactLayout,
@@ -767,6 +768,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
             </>
         );
     }
+    if (entry.kind === "call")
+        return (
+            <HappyCallRow
+                className={props.className}
+                data-testid={props["data-testid"]}
+                entry={entry}
+                style={props.style}
+            />
+        );
     if (entry.kind === "invalidMessage") {
         const report = props.onInvalidMessageReport;
         return (

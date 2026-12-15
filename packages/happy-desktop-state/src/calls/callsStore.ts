@@ -1,0 +1,515 @@
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
+import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { messagingRecordOf } from "../messaging/messagingRead.js";
+import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
+import { UserError } from "../types.js";
+import { callAnswerRead, callEventTargetRead, callSessionRead } from "./callsRead.js";
+import type {
+    HappyCall,
+    HappyCallId,
+    HappyCallMedia,
+    HappyCallMediaHandlers,
+    HappyCallMediaOpen,
+    HappyCallMediaSession,
+    HappyCallParticipantId,
+    HappyCallPeerMedia,
+} from "./callsTypes.js";
+
+/** The events that say a call, or its recording, may have changed. */
+export const HAPPY_CALLS_EVENT_TYPES = ["calls.call.updated", "calls.recording.updated"] as const;
+
+/** How long a direct message rings before the server calls it missed. */
+export const HAPPY_CALL_RING_MS = 45_000;
+
+export function happyCallPath(callId: HappyCallId): string {
+    return `v0/calls/${encodeURIComponent(callId)}`;
+}
+
+/** A channel's or direct message's own call routes. */
+export function happyCallsChannelPath(channelId: HappyMessagingChannelId): string {
+    return `v0/messaging/channels/${encodeURIComponent(channelId)}`;
+}
+
+/**
+ * Where this window's own call stands.
+ *
+ * - `starting`: the server has not answered the start or join yet.
+ * - `connecting`: joined; the media is opening or has not reached the relay.
+ * - `live`: the media is connected.
+ * - `reconnecting`: the media lost the relay and is dialing it again.
+ */
+export type HappyCallActivePhase = "starting" | "connecting" | "live" | "reconnecting";
+
+export interface HappyCallActive {
+    readonly channelId: HappyMessagingChannelId;
+    /** Absent while `starting` a new call, whose ID the server has not said. */
+    readonly callId?: HappyCallId;
+    readonly phase: HappyCallActivePhase;
+    /** The call as the server last said, once it has. */
+    readonly call?: HappyCall;
+    /** This window's own place in the call, once joined. */
+    readonly selfParticipantId?: HappyCallParticipantId;
+    readonly muted: boolean;
+    /** When the media first connected, in epoch milliseconds. */
+    readonly since?: number;
+    /** What the media hears of everyone else, by their place in the call. */
+    readonly peers: ReadonlyMap<HappyCallParticipantId, HappyCallPeerMedia>;
+    readonly selfSpeaking: boolean;
+}
+
+export interface HappyCallsSnapshot {
+    /** The one call this window is in, or joining. */
+    readonly active?: HappyCallActive;
+    /** Direct-message calls ringing for the reader, the newest first. */
+    readonly incoming: readonly HappyCall[];
+    /** Why the last start, join, leave or decline failed, or why the call dropped. */
+    readonly failure?: UserError;
+}
+
+/**
+ * The window's calls: the one call it is in, with its media, and the direct
+ * message calls ringing for the reader.
+ *
+ * The constructor opens nothing. The first subscriber follows `calls.*`
+ * events, each a hint to read that call again from the server; a reconnect
+ * reads every call held again.
+ */
+export interface HappyCallsStore {
+    get(): HappyCallsSnapshot;
+    subscribe(listener: () => void): () => void;
+    /**
+     * Starts the channel's call, or joins the one in progress there, leaving
+     * any other call first. Resolves once joined and the media is open;
+     * rejects with why not.
+     */
+    callStart(channelId: HappyMessagingChannelId): Promise<void>;
+    /** Joins a call by its ID, such as one ringing, leaving any other call first. */
+    callJoin(callId: HappyCallId): Promise<void>;
+    /** Leaves this window's call at once; the server is told in the background. */
+    callLeave(): void;
+    /** Stops a call ringing for the reader. */
+    callDecline(callId: HappyCallId): void;
+    microphoneMutedUpdate(muted: boolean): void;
+    /** A voice's level, 0 to 1, read on demand: `self` for the reader's own. */
+    levelRead(participantId: HappyCallParticipantId | "self"): number;
+    failureDismiss(): void;
+    [Symbol.dispose](): void;
+}
+
+export interface HappyCallsStoreDeps {
+    readonly request: HappyCloudRequest;
+    readonly sync: HappyAgentSync;
+    /** Which one the reader is. */
+    readonly team: () => HappyAgentTeamRoster;
+    readonly mediaOpen: HappyCallMediaOpen;
+    readonly now?: () => number;
+}
+
+const NO_CALLS: readonly HappyCall[] = [];
+const NO_PEERS: ReadonlyMap<HappyCallParticipantId, HappyCallPeerMedia> = new Map();
+
+/** How long before a credential expires it is renewed: a fifth of its life, at least 30 s. */
+function refreshLead(lifetime: number): number {
+    return Math.max(30_000, lifetime / 5);
+}
+
+/** The call this window is in, with everything it holds for it. */
+interface Attempt {
+    readonly controller: AbortController;
+    callId?: HappyCallId;
+    session?: HappyCallMediaSession;
+    media?: HappyCallMedia;
+    refresh?: ReturnType<typeof setTimeout>;
+}
+
+export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStore {
+    const now = deps.now ?? Date.now;
+    let snapshot: HappyCallsSnapshot = { incoming: NO_CALLS };
+    const listeners = new Set<() => void>();
+    /** Every call not yet ended that the server has told this window of, by ID. */
+    const calls = new Map<HappyCallId, HappyCall>();
+    const declined = new Set<HappyCallId>();
+    /** Calls being read again, and whether another read was asked for meanwhile. */
+    const reading = new Map<HappyCallId, { again: boolean }>();
+    let attempt: Attempt | undefined;
+    let follow: AbortController | undefined;
+    let ringTimer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+
+    const publish = (next: Partial<HappyCallsSnapshot>): void => {
+        snapshot = { ...snapshot, ...next };
+        for (const listener of listeners) listener();
+    };
+    const activeUpdate = (change: Partial<HappyCallActive>): void => {
+        if (snapshot.active === undefined) return;
+        publish({ active: { ...snapshot.active, ...change } });
+    };
+    const activeClear = (failure?: UserError): void => {
+        const { active: _ended, ...rest } = snapshot;
+        snapshot = failure === undefined ? rest : { ...rest, failure };
+        publish({});
+    };
+    const failureClear = (): void => {
+        if (snapshot.failure === undefined) return;
+        const { failure: _failure, ...rest } = snapshot;
+        snapshot = rest;
+    };
+
+    /** Whether the call rings for the reader now, and until when. */
+    const ringsUntil = (call: HappyCall): number | undefined => {
+        const viewerId = deps.team().viewerId;
+        if (
+            call.status !== "ringing" ||
+            viewerId === undefined ||
+            call.startedBy === viewerId ||
+            declined.has(call.id) ||
+            call.id === attempt?.callId ||
+            call.participants.some(
+                (participant) => participant.userId === viewerId && participant.leftAt === null,
+            )
+        )
+            return undefined;
+        const until = call.startedAt + HAPPY_CALL_RING_MS;
+        return until > now() ? until : undefined;
+    };
+
+    /** The ringing list, and a timer that takes each call out when it stops ringing. */
+    const incomingUpdate = (): void => {
+        if (ringTimer !== undefined) clearTimeout(ringTimer);
+        ringTimer = undefined;
+        let next: number | undefined;
+        const ringing: HappyCall[] = [];
+        for (const call of calls.values()) {
+            const until = ringsUntil(call);
+            if (until === undefined) continue;
+            ringing.push(call);
+            next = next === undefined ? until : Math.min(next, until);
+        }
+        ringing.sort((left, right) => right.startedAt - left.startedAt);
+        const same =
+            ringing.length === snapshot.incoming.length &&
+            ringing.every((call, index) => snapshot.incoming[index] === call);
+        if (!same) publish({ incoming: ringing.length === 0 ? NO_CALLS : ringing });
+        if (next !== undefined && listeners.size > 0 && !disposed)
+            ringTimer = setTimeout(incomingUpdate, Math.max(0, next - now()));
+    };
+
+    /** Ends this window's part in its call here: media, timers and the snapshot. */
+    const attemptEnd = (current: Attempt, failure?: UserError): void => {
+        if (attempt !== current) return;
+        attempt = undefined;
+        current.controller.abort();
+        if (current.refresh !== undefined) clearTimeout(current.refresh);
+        current.media?.close();
+        activeClear(failure);
+        incomingUpdate();
+    };
+
+    /** Takes a call as the server answered it. */
+    const callTake = (call: HappyCall): void => {
+        if (disposed) return;
+        if (call.status === "ended") calls.delete(call.id);
+        else calls.set(call.id, call);
+        const current = attempt;
+        const active = snapshot.active;
+        if (current?.callId === call.id && active !== undefined) {
+            const self = call.participants.find(
+                (participant) => participant.participantId === active.selfParticipantId,
+            );
+            // Ended, or left from somewhere else: the call is over here too.
+            if (call.status === "ended" || (self !== undefined && self.leftAt !== null)) {
+                attemptEnd(current);
+                return;
+            }
+            activeUpdate({ call });
+        }
+        incomingUpdate();
+    };
+
+    const callRead = (callId: HappyCallId): void => {
+        const held = reading.get(callId);
+        if (held) {
+            held.again = true;
+            return;
+        }
+        const entry = { again: false };
+        reading.set(callId, entry);
+        void deps
+            .request("GET", happyCallPath(callId))
+            .then(
+                (answer) => {
+                    const call = callAnswerRead(answer);
+                    if (call) callTake(call);
+                },
+                () => undefined,
+            )
+            .finally(() => {
+                reading.delete(callId);
+                if (entry.again && !disposed) callRead(callId);
+            });
+    };
+
+    const reconcile = (): void => {
+        const ids = new Set(calls.keys());
+        if (attempt?.callId !== undefined) ids.add(attempt.callId);
+        for (const id of ids) callRead(id);
+    };
+
+    const followStart = (): void => {
+        if (follow || disposed) return;
+        const active = new AbortController();
+        follow = active;
+        void (async () => {
+            let dropped = false;
+            for await (const input of deps.sync.follow({
+                signal: active.signal,
+                events: [...HAPPY_CALLS_EVENT_TYPES],
+            })) {
+                if (input.kind === "bootstrap" || input.kind === "reconcile") {
+                    dropped = false;
+                    reconcile();
+                    continue;
+                }
+                if (input.kind !== "update") continue;
+                const update = input.update;
+                if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
+                else if (update.kind === "connected") {
+                    if (dropped) reconcile();
+                    dropped = false;
+                } else if (update.kind === "event") {
+                    // The published client does not name these events; their payload is read here.
+                    const event = update.event as { readonly type: string; readonly payload: unknown };
+                    if (event.type !== "calls.call.updated") continue;
+                    const target = callEventTargetRead(event.payload);
+                    if (target) callRead(target.callId);
+                }
+            }
+        })().catch(() => undefined);
+    };
+
+    const leaveSend = (callId: HappyCallId): void => {
+        void deps.request("POST", `${happyCallPath(callId)}/leave`).then(
+            (answer) => {
+                const call = callAnswerRead(answer);
+                if (call) callTake(call);
+            },
+            (error: unknown) => {
+                if (!disposed) publish({ failure: happyAgentUserError(error) });
+            },
+        );
+    };
+
+    /** Renews the credential ahead of its expiry, for as long as the call lasts. */
+    const refreshSchedule = (current: Attempt): void => {
+        const session = current.session;
+        if (session === undefined || attempt !== current) return;
+        const remaining = session.expiresAt - now();
+        const delay = Math.max(5_000, remaining - refreshLead(remaining));
+        current.refresh = setTimeout(() => {
+            current.refresh = undefined;
+            const callId = current.callId;
+            if (attempt !== current || callId === undefined) return;
+            void deps
+                .request("POST", `${happyCallPath(callId)}/token`, undefined, undefined, current.controller.signal)
+                .then(
+                    (answer) => {
+                        const renewed = callSessionRead(messagingRecordOf(answer)?.session);
+                        if (attempt !== current) return;
+                        if (renewed === undefined) throw new UserError("The server answered with no session.");
+                        current.session = renewed;
+                        current.media?.tokenUpdate(renewed.token);
+                        refreshSchedule(current);
+                    },
+                )
+                .catch(() => {
+                    // Tried again shortly while the old credential lasts; past it the
+                    // relay refuses the media, which ends the call with its reason.
+                    if (attempt !== current) return;
+                    if (session.expiresAt > now()) refreshSchedule(current);
+                });
+        }, delay);
+    };
+
+    const handlersOf = (current: Attempt): HappyCallMediaHandlers => ({
+        connectionUpdated(status) {
+            if (attempt !== current) return;
+            if (status === "connected")
+                activeUpdate({
+                    phase: "live",
+                    ...(snapshot.active?.since === undefined ? { since: now() } : {}),
+                });
+            else activeUpdate({ phase: status === "connecting" ? "connecting" : "reconnecting" });
+        },
+        peerUpdated(participantId, peer) {
+            const active = snapshot.active;
+            if (attempt !== current || active === undefined) return;
+            const held = active.peers.get(participantId);
+            if (peer === null ? held === undefined : held?.heard === peer.heard && held.speaking === peer.speaking)
+                return;
+            const peers = new Map(active.peers);
+            if (peer === null) peers.delete(participantId);
+            else peers.set(participantId, peer);
+            activeUpdate({ peers });
+        },
+        selfSpeakingUpdated(speaking) {
+            if (attempt !== current || snapshot.active?.selfSpeaking === speaking) return;
+            activeUpdate({ selfSpeaking: speaking });
+        },
+        failed(error) {
+            if (attempt !== current) return;
+            const callId = current.callId;
+            attemptEnd(current, error);
+            if (callId !== undefined) leaveSend(callId);
+        },
+    });
+
+    /** Joins through `send`, which answers `{ call, session }`, then opens the media. */
+    const join = async (
+        channelId: HappyMessagingChannelId,
+        callId: HappyCallId | undefined,
+        send: () => Promise<unknown>,
+    ): Promise<void> => {
+        if (disposed) throw new UserError("Calls are closed here.");
+        if (attempt) store.callLeave();
+        failureClear();
+        const current: Attempt = { controller: new AbortController() };
+        attempt = current;
+        if (callId !== undefined) declined.delete(callId);
+        publish({
+            active: {
+                channelId,
+                ...(callId === undefined ? {} : { callId }),
+                phase: "starting",
+                muted: false,
+                peers: NO_PEERS,
+                selfSpeaking: false,
+            },
+        });
+        let call: HappyCall | undefined;
+        let session: HappyCallMediaSession | undefined;
+        try {
+            const answer = await send();
+            call = callAnswerRead(answer);
+            session = callSessionRead(messagingRecordOf(answer)?.session);
+            if (call === undefined || session === undefined)
+                throw new UserError("The server answered with no call.");
+        } catch (error) {
+            const refusal = happyAgentUserError(error);
+            attemptEnd(current, refusal);
+            if (call !== undefined) leaveSend(call.id);
+            throw refusal;
+        }
+        if (attempt !== current) {
+            // Left, or replaced, while the server answered.
+            leaveSend(call.id);
+            return;
+        }
+        current.callId = call.id;
+        current.session = session;
+        activeUpdate({
+            callId: call.id,
+            call,
+            selfParticipantId: session.participantId,
+            phase: "connecting",
+        });
+        callTake(call);
+        refreshSchedule(current);
+        let media: HappyCallMedia;
+        try {
+            media = await deps.mediaOpen(session, handlersOf(current), current.controller.signal);
+        } catch (error) {
+            const refusal = happyAgentUserError(error);
+            if (attempt === current) {
+                attemptEnd(current, refusal);
+                leaveSend(call.id);
+            }
+            throw refusal;
+        }
+        if (attempt !== current) {
+            media.close();
+            return;
+        }
+        current.media = media;
+        media.microphoneMutedUpdate(snapshot.active?.muted ?? false);
+    };
+
+    const store: HappyCallsStore = {
+        get: () => snapshot,
+        subscribe(listener) {
+            if (disposed) return () => undefined;
+            listeners.add(listener);
+            if (listeners.size === 1) followStart();
+            let released = false;
+            return () => {
+                if (released) return;
+                released = true;
+                listeners.delete(listener);
+                if (listeners.size > 0) return;
+                follow?.abort();
+                follow = undefined;
+                if (ringTimer !== undefined) clearTimeout(ringTimer);
+                ringTimer = undefined;
+            };
+        },
+        callStart(channelId) {
+            return join(channelId, undefined, () =>
+                deps.request("POST", `${happyCallsChannelPath(channelId)}/call`),
+            );
+        },
+        callJoin(callId) {
+            const known = calls.get(callId);
+            if (known === undefined) return Promise.reject(new UserError("This call isn't here any more."));
+            return join(known.channelId, callId, () =>
+                deps.request("POST", `${happyCallPath(callId)}/join`),
+            );
+        },
+        callLeave() {
+            const current = attempt;
+            if (current === undefined) return;
+            const callId = current.callId;
+            attemptEnd(current);
+            // A join the server has not answered yet is left once it answers.
+            if (callId !== undefined) leaveSend(callId);
+        },
+        callDecline(callId) {
+            if (disposed || declined.has(callId)) return;
+            failureClear();
+            declined.add(callId);
+            incomingUpdate();
+            void deps.request("POST", `${happyCallPath(callId)}/decline`).then(
+                (answer) => {
+                    const call = callAnswerRead(answer);
+                    if (call) callTake(call);
+                },
+                (error: unknown) => {
+                    if (!disposed) publish({ failure: happyAgentUserError(error) });
+                },
+            );
+        },
+        microphoneMutedUpdate(muted) {
+            if (disposed || snapshot.active === undefined || snapshot.active.muted === muted) return;
+            activeUpdate({ muted });
+            attempt?.media?.microphoneMutedUpdate(muted);
+        },
+        levelRead(participantId) {
+            return attempt?.media?.levelRead(participantId) ?? 0;
+        },
+        failureDismiss() {
+            if (disposed || snapshot.failure === undefined) return;
+            failureClear();
+            publish({});
+        },
+        [Symbol.dispose]() {
+            if (disposed) return;
+            store.callLeave();
+            disposed = true;
+            follow?.abort();
+            follow = undefined;
+            if (ringTimer !== undefined) clearTimeout(ringTimer);
+            listeners.clear();
+        },
+    };
+    return store;
+}

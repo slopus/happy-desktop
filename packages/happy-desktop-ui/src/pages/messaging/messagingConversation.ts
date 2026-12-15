@@ -1,7 +1,12 @@
 import {
     happyReferencePlaceholder,
     type ConversationAttachment,
+    type ConversationCallEntry,
+    type ConversationCallRecording,
     type ConversationEntry,
+    type HappyCall,
+    type HappyCallId,
+    type HappyCallRecordingState,
     type ConversationMessageAction,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
@@ -131,7 +136,73 @@ type ChannelTranscript = Pick<
     HappyMessagingChannelSnapshot,
     "channelId" | "messages" | "sending" | "viewerId" | "people" | "unreadFromSeq"
 > &
-    Partial<Pick<HappyMessagingChannelSnapshot, "membership">>;
+    Partial<Pick<HappyMessagingChannelSnapshot, "membership">> & {
+        /**
+         * The channel's calls, the oldest first, each set among the messages
+         * by when it started. Those before the oldest message held wait until
+         * its history is read, unless `callsAll` says it is all there.
+         */
+        readonly calls?: readonly ConversationCallEntry[];
+        readonly callsAll?: boolean;
+    };
+
+/** How a call's recording reads in its row, from what the server said of it. */
+function callRecordingOf(state: HappyCallRecordingState | undefined): ConversationCallRecording {
+    if (state?.status !== "loaded") return { status: "none" };
+    const recording = state.recording;
+    if (recording.status === "ready")
+        return {
+            status: "ready",
+            durationMs:
+                recording.durationMs ??
+                Math.max(
+                    0,
+                    ...recording.tracks.map((track) => track.startOffsetMs + track.durationMs),
+                ),
+        };
+    return { status: recording.status };
+}
+
+/**
+ * A channel's calls as transcript rows, the oldest first, with the people in
+ * each by their live names.
+ */
+export function messagingCallEntries(
+    calls: readonly HappyCall[],
+    recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>,
+    people: HappyMessagingChannelSnapshot["people"],
+): readonly ConversationCallEntry[] {
+    return [...calls]
+        .sort((left, right) => left.startedAt - right.startedAt)
+        .map((call) => {
+            const seen = new Set<string>();
+            return {
+                kind: "call",
+                id: call.id,
+                sequence: call.id,
+                occurredAt: call.startedAt,
+                status: call.status,
+                endReason: call.endReason,
+                durationMs:
+                    call.endedAt === null ? null : Math.max(0, call.endedAt - call.startedAt),
+                people: call.participants.flatMap((participant) => {
+                    if (seen.has(participant.userId)) return [];
+                    seen.add(participant.userId);
+                    const person = people.get(participant.userId);
+                    return [
+                        {
+                            userId: participant.userId,
+                            name: person?.name ?? "Someone",
+                            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+                        },
+                    ];
+                }),
+                recording: call.recording
+                    ? callRecordingOf(recordings.get(call.id))
+                    : { status: "none" },
+            };
+        });
+}
 
 /**
  * What a service message says about the person it names, in this client's
@@ -222,7 +293,24 @@ export function messagingConversationEntries(
     };
     let divided = false;
     const admin = snapshot.membership?.role === "admin";
+    const calls = snapshot.calls ?? [];
+    let callAt = 0;
+    const first = snapshot.messages[0];
+    // Calls older than the history held wait for it, so none lands out of order.
+    if (first !== undefined && snapshot.callsAll !== true)
+        while (calls[callAt] !== undefined && calls[callAt]!.occurredAt < first.createdAt) callAt++;
+    let lastSequence = "0";
+    /** Sets every call that started before `until` in its place. */
+    const callsUpTo = (until: number) => {
+        for (; calls[callAt] !== undefined && calls[callAt]!.occurredAt <= until; callAt++) {
+            const call = calls[callAt]!;
+            dayDivide(call.occurredAt, lastSequence);
+            entries.push({ ...call, sequence: lastSequence });
+        }
+    };
     for (const message of snapshot.messages) {
+        callsUpTo(message.createdAt);
+        lastSequence = String(message.seq);
         const deleted = message.status === "deleted";
         if (message.service !== null) {
             // A removed service message leaves nothing behind: nobody wrote it.
@@ -282,6 +370,7 @@ export function messagingConversationEntries(
             },
         });
     }
+    callsUpTo(Number.POSITIVE_INFINITY);
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);
     for (const message of snapshot.sending) {
         dayDivide(message.createdAt, message.id);

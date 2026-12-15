@@ -12,3 +12,9 @@ export {
     type FakeHandbookCall,
     type FakeHandbookCluster,
 } from "./fakeHandbookCluster.js";
+export {
+    fakeCallsClusterCreate,
+    type FakeCallsCall,
+    type FakeCallsCluster,
+    type FakeCallsClusterOptions,
+} from "./fakeCallsCluster.js";

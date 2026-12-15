@@ -1237,6 +1237,38 @@ export interface ConversationServiceMessageEntry {
     readonly actions?: readonly ConversationMessageAction[];
 }
 
+/** Where a call's recording stands, as a channel's transcript shows it. */
+export type ConversationCallRecording =
+    | { readonly status: "none" }
+    | { readonly status: "recording" }
+    | { readonly status: "processing" }
+    | { readonly status: "ready"; readonly durationMs: number }
+    | { readonly status: "failed" };
+
+/**
+ * A voice call in a Happy Messaging channel or direct message, in its place
+ * among the messages by when it started: who was in it, how it went, and its
+ * recording. One row of a fixed height whatever its state.
+ */
+export interface ConversationCallEntry {
+    readonly kind: "call";
+    /** The call's own ID, which its row's actions name. */
+    readonly id: string;
+    readonly sequence: string;
+    readonly occurredAt: number;
+    readonly status: "ringing" | "active" | "ended";
+    readonly endReason: "hangup" | "missed" | "declined" | "timeout" | null;
+    /** How long it lasted, once ended. */
+    readonly durationMs: number | null;
+    /** Everyone who joined, in the order they joined. */
+    readonly people: readonly {
+        readonly userId: string;
+        readonly name: string;
+        readonly imageUrl?: string;
+    }[];
+    readonly recording: ConversationCallRecording;
+}
+
 /**
  * Everything a desktop conversation can contain, as one closed union. Every
  * session projects its transcript into these render-ready entries.
@@ -1251,6 +1283,7 @@ export type ConversationEntry = (
     | ConversationSummaryEntry
     | ConversationInvalidMessageEntry
     | ConversationServiceMessageEntry
+    | ConversationCallEntry
     | { readonly kind: "unreadDivider"; readonly id: string; readonly sequence: string }
 ) & {
     /** Stable turn identity used to find the summary if this row folds away. */
@@ -1293,6 +1326,7 @@ export function entryTrace(entry: ConversationEntry): AgentTurnTraceSummary | un
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
+        entry.kind === "call" ||
         entry.kind === "unreadDivider"
     )
         return undefined;
@@ -1314,6 +1348,7 @@ export function entryTraceWith(
         entry.kind === "summary" ||
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
+        entry.kind === "call" ||
         entry.kind === "unreadDivider"
     )
         return entry;

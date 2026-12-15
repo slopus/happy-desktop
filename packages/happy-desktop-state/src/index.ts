@@ -337,6 +337,25 @@ export * from "./linkPreviews/linkPreviewsStore.js";
 export * from "./happyAgent/happyAgentDailyUsageStore.js";
 export * from "./happyAgent/happyAgentMemberActivity.js";
 export * from "./happyAgent/happyAgentMembersStore.js";
+export * from "./calls/callsTypes.js";
+export {
+    HAPPY_CALL_RING_MS,
+    HAPPY_CALLS_EVENT_TYPES,
+    happyCallsStoreCreate,
+    type HappyCallActive,
+    type HappyCallActivePhase,
+    type HappyCallsSnapshot,
+    type HappyCallsStore,
+    type HappyCallsStoreDeps,
+} from "./calls/callsStore.js";
+export {
+    HAPPY_CALLS_HISTORY_PAGE,
+    happyCallsHistoryStoreCreate,
+    type HappyCallRecordingState,
+    type HappyCallsHistorySnapshot,
+    type HappyCallsHistoryStore,
+    type HappyCallsHistoryStoreDeps,
+} from "./calls/callsHistoryStore.js";
 export * from "./messaging/messagingTypes.js";
 export {
     happyMessagingStoreNoop,

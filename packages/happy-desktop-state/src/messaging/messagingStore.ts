@@ -1,3 +1,10 @@
+import {
+    happyCallsHistoryStoreCreate,
+    type HappyCallsHistoryStore,
+} from "../calls/callsHistoryStore.js";
+import { happyCallsStoreCreate, type HappyCallsStore } from "../calls/callsStore.js";
+import type { HappyCallMediaOpen } from "../calls/callsTypes.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
 import {
@@ -126,6 +133,14 @@ export interface HappyMessagingStore {
     /** Takes a channel or direct message out of the sidebar, or puts it back. */
     channelHiddenUpdate(channelId: HappyMessagingChannelId, hidden: boolean): void;
     failureDismiss(): void;
+    /**
+     * The window's voice calls in its channels and direct messages, made the
+     * first time it is asked for with the media engine it opens calls with.
+     * Undefined on a server that has no calls.
+     */
+    calls(mediaOpen: HappyCallMediaOpen): HappyCallsStore | undefined;
+    /** One channel's or direct message's calls and recordings; undefined without calls. */
+    callsHistory(channelId: HappyMessagingChannelId): HappyCallsHistoryStore | undefined;
     [Symbol.dispose](): void;
 }
 
@@ -273,6 +288,10 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         deps.messageArrived?.(channelId);
     };
     let rosterSeen: HappyAgentTeamRoster | undefined;
+    let callsStore: HappyCallsStore | undefined;
+    const callsHistoryStores = new Map<HappyMessagingChannelId, HappyCallsHistoryStore>();
+    const callsAvailable = (): boolean =>
+        !disposed && happyAgentHealthCapability(deps.sync.health(), "calls");
     let follow: AbortController | undefined;
     let reading = false;
     let readAgain = false;
@@ -755,7 +774,33 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             failureClear();
             publish({});
         },
+        calls(mediaOpen) {
+            if (!callsAvailable()) return undefined;
+            return (callsStore ??= happyCallsStoreCreate({
+                request: deps.request,
+                sync: deps.sync,
+                team: deps.team,
+                mediaOpen,
+            }));
+        },
+        callsHistory(channelId) {
+            if (!callsAvailable()) return undefined;
+            let history = callsHistoryStores.get(channelId);
+            if (!history) {
+                history = happyCallsHistoryStoreCreate({
+                    channelId,
+                    request: deps.request,
+                    sync: deps.sync,
+                });
+                callsHistoryStores.set(channelId, history);
+            }
+            return history;
+        },
         [Symbol.dispose]() {
+            callsStore?.[Symbol.dispose]();
+            callsStore = undefined;
+            for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
+            callsHistoryStores.clear();
             disposed = true;
             follow?.abort();
             follow = undefined;
@@ -835,5 +880,7 @@ export const happyMessagingStoreNoop: HappyMessagingStore = {
     channelNotifyUpdate: () => undefined,
     channelHiddenUpdate: () => undefined,
     failureDismiss: () => undefined,
+    calls: () => undefined,
+    callsHistory: () => undefined,
     [Symbol.dispose]: () => undefined,
 };
