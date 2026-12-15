@@ -60,6 +60,7 @@ export type IconName =
     | "unfold"
     | "locate"
     | "mobile"
+    | "laptop"
     | "smile"
     | "paperclip"
     | "mic"
@@ -323,6 +324,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // A tab that stays: the tilted pin, as GitHub draws it.
     pushpin: { set: "octicons", name: "pin" },
     mobile: { set: "ionicons", name: "phone-portrait-outline" },
+    // A computer signed in to the account, as Settings › Devices heads it.
+    laptop: { set: "ionicons", name: "laptop-outline" },
     smile: { set: "ionicons", name: "happy-outline" },
     paperclip: { set: "ionicons", name: "attach-outline" },
     mic: { set: "ionicons", name: "mic-outline" },

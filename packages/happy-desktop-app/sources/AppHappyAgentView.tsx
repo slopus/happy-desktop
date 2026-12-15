@@ -1091,6 +1091,8 @@ export interface AppHappyAgentSession {
     readonly compute?: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
     /** Settings › Tunnels, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly tunnels?: () => import("happy-desktop-state").HappyAgentTunnelsStore | undefined;
+    /** Settings › Devices, on a Happy Cloud server; absent or undefined elsewhere. */
+    readonly cloudDevices?: () => import("happy-desktop-state").HappyCloudDevicesStore | undefined;
     /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
     readonly computerMonitor?: (
         computerId: string,

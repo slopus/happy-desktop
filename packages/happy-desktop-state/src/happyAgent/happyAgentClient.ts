@@ -197,6 +197,10 @@ import {
     happyAgentTunnelsStoreCreate,
     type HappyAgentTunnelsStore,
 } from "./happyAgentTunnelsStore.js";
+import {
+    happyCloudDevicesStoreCreate,
+    type HappyCloudDevicesStore,
+} from "./happyCloudDevicesStore.js";
 import { happyAgentComputerMonitorStoreCreate } from "./happyAgentComputerMonitorStore.js";
 import type { HappyAgentSystemMonitorStore } from "../surfaces/surfaceSystemMonitorStore.js";
 import {
@@ -439,6 +443,8 @@ export interface HappyAgentWorkspaceClient {
     compute(): HappyAgentComputeStore | undefined;
     /** Settings › Tunnels on Happy Cloud: its tunnels and their routes; undefined anywhere else. */
     tunnels(): HappyAgentTunnelsStore | undefined;
+    /** Settings › Devices on Happy Cloud: the devices signed in to the account; undefined anywhere else. */
+    cloudDevices(): HappyCloudDevicesStore | undefined;
     /**
      * One Happy Cloud computer's live system monitor, as Settings › Compute
      * opens it; materialized per computer and kept. Undefined anywhere else.
@@ -1106,6 +1112,7 @@ export function happyAgentWorkspaceClientCreate(
     let genUiForms: HappyAgentGenUiFormsStore | undefined;
     let computeStore: HappyAgentComputeStore | undefined;
     let tunnelsStore: HappyAgentTunnelsStore | undefined;
+    let cloudDevicesStore: HappyCloudDevicesStore | undefined;
     const computerMonitors = new Map<string, HappyAgentSystemMonitorStore>();
     let featureAvailability:
         | { readonly store: FeatureAvailabilityStore; readonly writer: FeatureAvailabilityWriter }
@@ -1832,6 +1839,13 @@ export function happyAgentWorkspaceClientCreate(
             tunnelsStore ??= happyAgentTunnelsStoreCreate({ request, sync: deps.connection.sync });
             return tunnelsStore;
         },
+        cloudDevices() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            cloudDevicesStore ??= happyCloudDevicesStoreCreate({ request });
+            return cloudDevicesStore;
+        },
         computerMonitor(computerId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2340,6 +2354,8 @@ export function happyAgentWorkspaceClientCreate(
             computeStore = undefined;
             tunnelsStore?.[Symbol.dispose]();
             tunnelsStore = undefined;
+            cloudDevicesStore?.[Symbol.dispose]();
+            cloudDevicesStore = undefined;
             for (const store of computerMonitors.values()) store[Symbol.dispose]();
             computerMonitors.clear();
             featureAvailability?.store[Symbol.dispose]();

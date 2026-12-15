@@ -161,6 +161,7 @@ export interface HappyAgentSession {
         | undefined;
     readonly compute: () => import("happy-desktop-state").HappyAgentComputeStore | undefined;
     readonly tunnels: () => import("happy-desktop-state").HappyAgentTunnelsStore | undefined;
+    readonly cloudDevices: () => import("happy-desktop-state").HappyCloudDevicesStore | undefined;
     /** One Happy Cloud computer's live system monitor, opened from Settings › Compute. */
     readonly computerMonitor: (
         computerId: string,
@@ -937,6 +938,7 @@ export function happyAgentConnectionOpen(input: {
                     repositories: () => client.repositories(),
                     compute: () => client.compute(),
                     tunnels: () => client.tunnels(),
+                    cloudDevices: () => client.cloudDevices(),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
                     cloudTeams: () => client.cloudTeams(),
