@@ -724,7 +724,10 @@ export function happyAgentConnectionOpen(input: {
         ...(cloudRequest
             ? {
                   cloudRequest,
-                  cloudProviders: happyAgentCloudProvidersApiCreate(cloudRequest),
+                  cloudProviders: happyAgentCloudProvidersApiCreate(
+                      cloudRequest,
+                      directClient.endpoint,
+                  ),
                   ...((listener) => (listener ? { cloudSignInListener: listener } : {}))(
                       cloudSignInListenerOf(window.happyDesktop),
                   ),

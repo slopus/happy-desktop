@@ -1,7 +1,9 @@
+import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useId } from "react";
 import { AssistantMark } from "./AssistantMark";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
+import { PluginMark } from "./pages/plugins/pluginPresentation";
 import { Spinner } from "./Spinner";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 
@@ -28,6 +30,8 @@ export type CloudOnboardingProviderRow = (
           readonly providerId: string;
           readonly name: string;
           readonly offer: string;
+          /** The plugin's picture; the plugin glyph where it has none. */
+          readonly image?: HappyAgentPluginImage | null;
       }
 ) & {
     readonly accounts: readonly CloudOnboardingProviderAccount[];
@@ -166,7 +170,11 @@ export function CloudOnboardingProviderRows(props: {
                             type="button"
                         >
                             <span aria-hidden className="happy-cloud-provider-row__mark">
-                                <CloudOnboardingProviderMark provider={row.id} size={24} />
+                                {row.id === "plugin" && row.image ? (
+                                    <PluginMark image={row.image} size="badge" />
+                                ) : (
+                                    <CloudOnboardingProviderMark provider={row.id} size={24} />
+                                )}
                             </span>
                             <span className="happy-cloud-provider-row__text">
                                 <span className="happy-cloud-provider-row__name">{known.name}</span>

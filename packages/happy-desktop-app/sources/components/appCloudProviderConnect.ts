@@ -444,6 +444,7 @@ export function appCloudProviderRows(
                           id: "plugin",
                           providerId: provider.id,
                           name: provider.name,
+                          image: provider.image,
                           offer: provider.modelIds.length
                               ? "Manage team models · Server credits"
                               : "Team models · Server credits",
@@ -585,6 +586,7 @@ export function appPluginProviderDialogProps(
     return {
         name: provider.name,
         pluginName: provider.pluginName,
+        image: provider.image,
         models: provider.models,
         modelIds: editor.modelIds,
         saving: editor.saving,

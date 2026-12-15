@@ -1,3 +1,4 @@
+import type { HappyAgentPluginImage } from "happy-desktop-state";
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
@@ -8,6 +9,7 @@ import { localClockTime, localDayTime, type LocalTimeZone } from "../../localTim
 import type { MenuItem } from "../../Menu";
 import { MenuButton } from "../../MenuButton";
 import { PoolDial } from "../../PoolDial";
+import { PluginMark } from "../plugins/pluginPresentation";
 import { REORDERING_LIST_STATIC, ReorderingList } from "../../ReorderingList";
 import { Spinner } from "../../Spinner";
 import { Tooltip } from "../../Tooltip";
@@ -95,7 +97,12 @@ export interface HappyAgentCloudSection {
     /** Why no accounts are listed, such as only managers seeing the team's. */
     readonly accountsHidden?: string;
     /** A plugin-backed provider has team models in place of credentials. */
-    readonly plugin?: { readonly models: readonly string[]; readonly onManage?: () => void };
+    readonly plugin?: {
+        readonly models: readonly string[];
+        /** The plugin's picture, in place of the section's tile; the tile where it has none. */
+        readonly image?: HappyAgentPluginImage | null;
+        readonly onManage?: () => void;
+    };
     /** One account's actions, in the menu its row's edit button opens. */
     readonly accountMenu?: (accountId: string) => readonly MenuItem[];
     onAccountMenuSelect?: (accountId: string, id: string) => void;
@@ -353,7 +360,11 @@ function Section(props: {
             style={{ "--happy-agent-cloud-quota-columns": section.columns.length } as CSSProperties}
         >
             <span className="happy-agent-cloud-section__head">
-                <IconTile {...section.tile} size="small" />
+                {section.plugin?.image ? (
+                    <PluginMark image={section.plugin.image} size="badge" />
+                ) : (
+                    <IconTile {...section.tile} size="small" />
+                )}
                 <span className="happy-agent-cloud-section__name">{section.name}</span>
             </span>
             {section.plugin ? (

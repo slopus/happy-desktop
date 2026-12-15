@@ -1,4 +1,5 @@
 import type { DaemonConfig, GitFileChange, Project } from "@slopus/happy-agent-client";
+import { happyAgentProviderGroupRead } from "./happyAgentProviderGroup.js";
 import type {
     HappyAgentChangedFileDocument,
     HappyAgentGitChangedFile,
@@ -94,7 +95,11 @@ function wireOf(model: object | undefined): string | undefined {
 }
 
 /** Projects Happy Agent's `/v0/config` model catalog into the product model vocabulary. */
-export function happyAgentModelCatalogProject(config: DaemonConfig): HappyAgentModelCatalog {
+export function happyAgentModelCatalogProject(
+    config: DaemonConfig,
+    /** The server's address, where its plugin pictures are served; without it none are. */
+    endpoint?: string,
+): HappyAgentModelCatalog {
     return {
         defaultModelId: config.defaults.modelId,
         defaultProviderId: config.defaults.providerId,
@@ -104,6 +109,11 @@ export function happyAgentModelCatalogProject(config: DaemonConfig): HappyAgentM
             return model === undefined ? [] : [model];
         }),
         providers: Object.entries(config.providers).map(([providerId, provider]) => {
+            // Happy Cloud adds the picker section beyond the daemon's schema.
+            const group = happyAgentProviderGroupRead(
+                (provider as { readonly group?: unknown }).group,
+                endpoint,
+            );
             const references = provider.models.filter((model) => model.enabled);
             const models = references.flatMap((reference) => {
                 const model = modelProject(config, reference.id, reference);
@@ -118,6 +128,7 @@ export function happyAgentModelCatalogProject(config: DaemonConfig): HappyAgentM
                 ...(provider.pool === undefined ? {} : { poolMembers: provider.pool.members }),
                 id: providerId,
                 ...(provider.name === undefined ? {} : { name: provider.name }),
+                ...(group ? { group } : {}),
                 type: provider.type,
                 models,
                 ...(provider.enabled

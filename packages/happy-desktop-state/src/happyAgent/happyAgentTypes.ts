@@ -7,6 +7,7 @@
 
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
+import type { HappyAgentProviderGroup } from "./happyAgentProviderGroup.js";
 import type { HappyAgentTaskLayout } from "./happyAgentTaskLayout.js";
 import type { HappyAgentTaskPins } from "./happyAgentTaskPins.js";
 
@@ -366,6 +367,8 @@ export interface HappyAgentModelProvider {
     readonly id: string;
     /** The configured friendly account name; separate from service type and routing ID. */
     readonly name?: string;
+    /** The picker section the server puts it in; absent from a server that does not say. */
+    readonly group?: HappyAgentProviderGroup;
     /**
      * The canonical kind of service behind this provider, as configured: `"codex"`,
      * `"claude"`, `"grok"`, `"bedrock"`, … Several providers may share one type,
@@ -1028,6 +1031,8 @@ export interface HappyAgentModelOption {
     readonly providerId: string;
     /** The configured friendly account name, when supplied by the catalog. */
     readonly providerName?: string;
+    /** The picker section the server puts its provider in, when it says. */
+    readonly group?: HappyAgentProviderGroup;
     readonly modelId: string;
     readonly name: string;
     readonly disabled: boolean;

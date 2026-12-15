@@ -8,6 +8,12 @@ import type {
     HappyAgentModelProvider,
     HappyAgentServiceTier,
 } from "./happyAgentTypes.js";
+import type { HappyAgentPluginImage } from "./happyAgentPluginsStore.js";
+import {
+    happyAgentPluginImageRead,
+    happyAgentProviderGroupRead,
+    type HappyAgentProviderGroup,
+} from "./happyAgentProviderGroup.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 
 /** Whose a Happy Cloud connection is: the whole team's, or the reader's own. */
@@ -105,6 +111,8 @@ export interface HappyAgentCloudConnection {
     readonly id: string;
     /** The server's name for it; see `happyAgentCloudConnectionName` for what to show. */
     readonly name: string;
+    /** The picker section the server puts it in; absent from a server that does not say. */
+    readonly group?: HappyAgentProviderGroup;
     readonly scope: HappyAgentCloudScope;
     /** The credential vendors that can serve right now. */
     readonly vendors: readonly string[];
@@ -265,7 +273,32 @@ const pluginProviderSchema = Type.Object({
     modelIds: Type.Array(Type.String()),
     canManage: Type.Boolean(),
 });
-export type HappyAgentCloudPluginProvider = Readonly<Static<typeof pluginProviderSchema>>;
+export type HappyAgentCloudPluginProvider = Readonly<Static<typeof pluginProviderSchema>> & {
+    /** The plugin's picture; null where the server sends none. */
+    readonly image: HappyAgentPluginImage | null;
+    /** The picker section the server puts it in; absent from a server that does not say. */
+    readonly group?: HappyAgentProviderGroup;
+};
+
+function pluginProviderRead(
+    value: unknown,
+    endpoint: string | undefined,
+): HappyAgentCloudPluginProvider | undefined {
+    if (!Value.Check(pluginProviderSchema, value)) return undefined;
+    const raw = value as typeof value & { readonly image?: unknown; readonly group?: unknown };
+    const group = happyAgentProviderGroupRead(raw.group, endpoint);
+    return {
+        id: value.id,
+        name: value.name,
+        pluginId: value.pluginId,
+        pluginName: value.pluginName,
+        models: value.models,
+        modelIds: value.modelIds,
+        canManage: value.canManage,
+        image: endpoint === undefined ? null : happyAgentPluginImageRead(endpoint, raw.image),
+        ...(group ? { group } : {}),
+    };
+}
 
 /** Happy Cloud's provider routes, over the connection's own transport. */
 export interface HappyAgentCloudProvidersApi {
@@ -475,7 +508,10 @@ export function happyAgentCloudOperatorProvider(providerId: string): boolean {
     return providerId.startsWith("operator:");
 }
 
-function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
+function connectionRead(
+    value: unknown,
+    endpoint: string | undefined,
+): HappyAgentCloudConnection | undefined {
     const entry = recordOf(value);
     if (
         !entry ||
@@ -492,9 +528,11 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
               return read ? [read] : [];
           })
         : undefined;
+    const group = happyAgentProviderGroupRead(entry.group, endpoint);
     return {
         id: entry.id,
         name: typeof entry.name === "string" ? entry.name : entry.id,
+        ...(group ? { group } : {}),
         scope: entry.scope,
         vendors,
         models: stringsOf(entry.models),
@@ -516,10 +554,13 @@ function connectionRead(value: unknown): HappyAgentCloudConnection | undefined {
     };
 }
 
-function connectionsRead(value: unknown): readonly HappyAgentCloudConnection[] {
+function connectionsRead(
+    value: unknown,
+    endpoint: string | undefined,
+): readonly HappyAgentCloudConnection[] {
     return Array.isArray(value)
         ? value.flatMap((entry: unknown) => {
-              const read = connectionRead(entry);
+              const read = connectionRead(entry, endpoint);
               return read ? [read] : [];
           })
         : [];
@@ -609,18 +650,23 @@ export function happyAgentCloudRouteMissing(error: unknown): boolean {
 
 export function happyAgentCloudProvidersApiCreate(
     request: HappyCloudRequest,
+    /** The server's address, where plugin pictures are served; without it none are shown. */
+    endpoint?: string,
 ): HappyAgentCloudProvidersApi {
     const credentials = (connectionId: string): string =>
         `v0/cloud/providers/${encodeURIComponent(connectionId)}/credentials`;
     const cli = (id: HappyAgentCloudSignInCli): string => `v0/provider-clis/${id}`;
     const api: HappyAgentCloudProvidersApi = {
         pluginProviderSave: async (id, modelIds) => {
-            const provider = recordOf(
-                await request("PUT", `v0/cloud/providers/plugins/${encodeURIComponent(id)}`, {
-                    modelIds,
-                }),
-            )?.provider;
-            if (!Value.Check(pluginProviderSchema, provider) || provider.id !== id)
+            const provider = pluginProviderRead(
+                recordOf(
+                    await request("PUT", `v0/cloud/providers/plugins/${encodeURIComponent(id)}`, {
+                        modelIds,
+                    }),
+                )?.provider,
+                endpoint,
+            );
+            if (provider?.id !== id)
                 throw new UserError("The server did not confirm the provider’s models.");
             return provider;
         },
@@ -632,7 +678,7 @@ export function happyAgentCloudProvidersApiCreate(
                     options?.members ? "v0/cloud/providers?members=1" : "v0/cloud/providers",
                 ),
             );
-            const connections = connectionsRead(answer?.providers);
+            const connections = connectionsRead(answer?.providers, endpoint);
             const capabilities = recordOf(answer?.capabilities);
             const members =
                 options?.members && Array.isArray(answer?.members)
@@ -642,7 +688,7 @@ export function happyAgentCloudProvidersApiCreate(
                               ? [
                                     {
                                         userId: member.userId,
-                                        connections: connectionsRead(member.providers),
+                                        connections: connectionsRead(member.providers, endpoint),
                                     },
                                 ]
                               : [];
@@ -652,10 +698,10 @@ export function happyAgentCloudProvidersApiCreate(
                 connections,
                 ...(Array.isArray(answer?.pluginProviders)
                     ? {
-                          pluginProviders: answer.pluginProviders.filter(
-                              (entry: unknown): entry is HappyAgentCloudPluginProvider =>
-                                  Value.Check(pluginProviderSchema, entry),
-                          ),
+                          pluginProviders: answer.pluginProviders.flatMap((entry: unknown) => {
+                              const read = pluginProviderRead(entry, endpoint);
+                              return read ? [read] : [];
+                          }),
                       }
                     : {}),
                 ...(capabilities
@@ -901,6 +947,7 @@ export function happyAgentCloudConnectionsCatalogProject(
         return {
             id: connection.id,
             name: connection.name,
+            ...(connection.group ? { group: connection.group } : {}),
             type: connectionType(connection),
             models: offered,
             hiddenModels: [],

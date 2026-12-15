@@ -61,7 +61,9 @@ it("follows availability, saves only selected team model IDs, and removes the pr
     expect(store.get().pluginProviders).toEqual([]);
     installed = true;
     changed();
-    await vi.waitFor(() => expect(store.get().pluginProviders).toEqual([provider]));
+    await vi.waitFor(() =>
+        expect(store.get().pluginProviders).toEqual([{ ...provider, image: null }]),
+    );
     store.pluginProviderOpen(provider.id);
     store.pluginProviderSave();
     store.pluginModelUpdate("unknown", true);

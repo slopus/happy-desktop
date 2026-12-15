@@ -835,3 +835,9 @@
     text-align: center;
     text-wrap: balance;
 }
+
+/* A plugin's picture fills the mark's glyph box; the frame is PluginMark's. */
+.happy-cloud-provider-row__mark .happy-agent-plugin-mark {
+    width: 24px;
+    height: 24px;
+}
