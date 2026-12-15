@@ -1,19 +1,3 @@
-import type { HappyAgentAvatarImage } from "happy-desktop-state";
-
-/**
- * What a server made in this window is given. Its picture is the one the
- * person chose, or the generated placeholder they left in place; the server is
- * told which, so a placeholder is never taken for a real picture.
- */
-export interface DesktopCloudCreated {
-    readonly picture?: DesktopCloudCreatedPicture;
-}
-
-export interface DesktopCloudCreatedPicture {
-    readonly image: HappyAgentAvatarImage;
-    readonly source: "chosen" | "generated";
-}
-
 const CLOUD_SERVER_CREATED_KEY = "happy.cloud.created.v1";
 
 /** Where the mark of a server created in this window is kept; it is erased with the server's sign-in. */

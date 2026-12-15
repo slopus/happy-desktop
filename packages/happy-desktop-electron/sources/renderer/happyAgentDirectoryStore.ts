@@ -14,6 +14,7 @@ import {
     serverAccessRefusalOf,
     serverAuthenticationOutcome,
     serverAuthFailure,
+    type HappyAgentAvatarImage,
     type HappyAgentConnectionItem,
     type HappyAgentConnectionsPersistence,
     type HappyAgentConnectionsStore,
@@ -56,11 +57,7 @@ import {
 } from "./happyAgentConnection";
 import type { DesktopRuntimeStore } from "./runtimeStore";
 import { desktopThisComputerHostCreate } from "./desktopThisComputerHost";
-import {
-    desktopCloudServerCreatedUpdate,
-    type DesktopCloudCreated,
-    type DesktopCloudCreatedPicture,
-} from "./desktopCloudServerCreated";
+import { desktopCloudServerCreatedUpdate } from "./desktopCloudServerCreated";
 
 export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
@@ -275,7 +272,7 @@ export interface HappyAgentDirectoryStore {
      */
     happyAgentCloudConnect?(
         connectionId: string,
-        created?: DesktopCloudCreated,
+        created?: { readonly picture?: HappyAgentAvatarImage },
         /**
          * Asked right before the server is selected. When it answers no, the
          * server stays listed and signed in, nothing on screen changes, and
@@ -295,8 +292,8 @@ export interface HappyAgentDirectoryStore {
      * `created` marks a server this window just made.
      */
     happyAgentCloudAsk?(connectionId: string): Promise<CloudAsked>;
-    happyAgentCloudKeep?(connectionId: string, created?: DesktopCloudCreated): Promise<CloudDone>;
-    happyAgentCloudEnter?(connectionId: string, created?: DesktopCloudCreated): Promise<CloudDone>;
+    happyAgentCloudKeep?(connectionId: string, created?: CloudCreated): Promise<CloudDone>;
+    happyAgentCloudEnter?(connectionId: string, created?: CloudCreated): Promise<CloudDone>;
     /** Stops listing a Happy Cloud server the shell removed. */
     happyAgentCloudForget?(connectionId: string): void;
 }
@@ -305,6 +302,7 @@ type CloudDone = { readonly ok: true } | { readonly ok: false; readonly message:
 type CloudAsked =
     | { readonly ok: true; readonly access: ServerAccess | undefined }
     | Extract<CloudDone, { ok: false }>;
+type CloudCreated = { readonly picture?: HappyAgentAvatarImage };
 const cloudFailed = (message: string) => ({ ok: false, message }) as const;
 const CLOUD_UNKNOWN = cloudFailed("That server isn't on Happy Cloud.");
 const CLOUD_NOT_KEPT = cloudFailed("Happy couldn't save this server's sign-in on this computer.");
@@ -500,7 +498,7 @@ interface LocalHappyAgent {
      * until its creator's profile is saved: the server takes a picture only
      * from someone with a profile. A quit before then loses it.
      */
-    picturePending?: DesktopCloudCreatedPicture;
+    picturePending?: HappyAgentAvatarImage;
     pictureUnfollow?: () => void;
     url?: string;
     /** Opens this remote's connection afresh, with nothing carried over. */
@@ -1222,12 +1220,11 @@ export function happyAgentDirectoryStoreCreate(
 
     /**
      * Gives a server just created the picture chosen for it, over the
-     * connection signed in to it. A generated placeholder is sent marked as
-     * one, so the server knows it still has no real picture. The server's own
-     * `config.updated` brings the picture to its tile once it is kept; one
-     * that is not kept is only logged, since the server is there either way.
+     * connection signed in to it. The server's own `config.updated` brings the
+     * picture to its tile once it is kept; one that is not kept is only logged,
+     * since the server is there either way.
      */
-    const nodePictureSend = (id: string, picture: DesktopCloudCreatedPicture): void => {
+    const nodePictureSend = (id: string, picture: HappyAgentAvatarImage): void => {
         const failed = (error: unknown): void => {
             console.warn("The new server's picture was not sent.", error);
             const remote = remotes.get(id);
@@ -1242,9 +1239,9 @@ export function happyAgentDirectoryStoreCreate(
         }
         void happyCloudRequestCreate({ endpoint: url, token: LOCAL_CAPABILITY })(
             "PUT",
-            picture.source === "generated" ? "v0/node/avatar?source=generated" : "v0/node/avatar",
-            new Blob([picture.image.data], { type: picture.image.contentType }),
-            { "content-type": picture.image.contentType },
+            "v0/node/avatar",
+            new Blob([picture.data], { type: picture.contentType }),
+            { "content-type": picture.contentType },
         ).catch(failed);
     };
 
@@ -1311,7 +1308,7 @@ export function happyAgentDirectoryStoreCreate(
         );
 
     /** A server this window just made: its creator's setup follows, with its picture. */
-    const cloudCreatedGive = (id: string, created: DesktopCloudCreated | undefined) => {
+    const cloudCreatedGive = (id: string, created: CloudCreated | undefined) => {
         const remote = remotes.get(id);
         if (created) desktopCloudServerCreatedUpdate(id, true);
         if (remote && created?.picture) {
@@ -2066,7 +2063,7 @@ export function happyAgentDirectoryStoreCreate(
                       ? {
                             async happyAgentCloudConnect(
                                 connectionId: string,
-                                created?: DesktopCloudCreated,
+                                created?: { readonly picture?: HappyAgentAvatarImage },
                                 wanted?: () => boolean,
                             ) {
                                 const item = cloudItems([connectionId])[0];
@@ -2108,7 +2105,7 @@ export function happyAgentDirectoryStoreCreate(
                                 cloudAsk(connectionId, Date.now() + CLOUD_SIGNED_IN_WAIT_MS),
                             async happyAgentCloudKeep(
                                 connectionId: string,
-                                created?: DesktopCloudCreated,
+                                created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
@@ -2134,7 +2131,7 @@ export function happyAgentDirectoryStoreCreate(
                             },
                             async happyAgentCloudEnter(
                                 connectionId: string,
-                                created?: DesktopCloudCreated,
+                                created?: CloudCreated,
                             ) {
                                 const item = cloudItems([connectionId])[0];
                                 if (!item) return CLOUD_UNKNOWN;
