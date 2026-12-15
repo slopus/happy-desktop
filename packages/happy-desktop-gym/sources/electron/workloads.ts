@@ -10,7 +10,12 @@ import { jumpShimmerRun } from "./jumpShimmer.js";
 import { stopShimmerRun } from "./stopShimmer.js";
 import { windowZoomRun } from "./windowZoom.js";
 import { GYM_STOP_SHIMMER_PROMPT, gymLiveToolMutationLineCount } from "./inferenceServer.js";
-import { gymElectronInvisibleAssert, gymElectronLaunch } from "./launch.js";
+import {
+    gymElectronInvisibleAssert,
+    gymElectronLaunch,
+    gymElectronVideoRecord,
+    type GymElectronVideo,
+} from "./launch.js";
 import { electronEntrypointResolve } from "./paths.js";
 import { gymProfilerArtifactReferenceRead } from "./profilerArtifacts.js";
 import type { HappyAgentJournalEvent, HappyAgentStreamHandle } from "./happyAgentProtocol.js";
@@ -251,6 +256,7 @@ interface ScrollStabilityFrame {
     readonly listIdentityPreserved: boolean;
     readonly modelAnchorIndex?: number;
     readonly modelAnchorOffset?: number;
+    readonly modelAnchorHeight?: number;
     readonly panelWidth?: number;
     readonly rowOverlapCount: number;
     readonly scrollHeight: number;
@@ -269,7 +275,7 @@ interface ScrollStabilityFrame {
     readonly stableRowPairCount: number;
     readonly stableRowSpacingDeltaMax: number;
     readonly trackedBodyHeight?: number;
-    readonly trackedProgressiveTableParagraph?: boolean;
+    readonly trackedTableHeaderLeaked?: boolean;
     readonly trackedPrefixPreserved?: boolean;
     readonly trackedRowHeight?: number;
     readonly trackedTableColumns?: readonly number[];
@@ -381,7 +387,7 @@ interface StreamingPaintMeasurement {
     readonly maxBottomDistance: number;
     readonly maxRowOverlapCount: number;
     readonly maxStableRowSpacingDelta: number;
-    readonly progressiveTableParagraphObserved: boolean;
+    readonly tableHeaderWithheld: boolean;
     readonly prefixCaptureFrameCount: number;
     readonly prefixNodePreserved: boolean;
     readonly settledStatusFrameCount: number;
@@ -465,6 +471,7 @@ export async function electronWorkloadsRun(options: {
             : [options.workload];
     const samples: GymMeasurement[] = [];
     const artifacts: string[] = [];
+    let video: GymElectronVideo | undefined;
     let nativeProfilerRunning = false;
     let nativeProfilerAvailable = false;
     try {
@@ -474,6 +481,14 @@ export async function electronWorkloadsRun(options: {
         // can close the capture before React's profiling handshake arrives.
         await page.waitForTimeout(500);
         for (const workload of workloads) {
+            // Linux idles a hidden compositor at 1Hz without a frame consumer.
+            // Keep recording during measurements. The hidden-window workload
+            // has its own full-resolution capture and always runs first.
+            if (process.platform === "linux" && workload !== "hidden-window" && !video) {
+                const path = join(options.paths.artifacts, "workloads.webm");
+                video = await gymElectronVideoRecord(page, { path, scale: 0.25 });
+                artifacts.push(path);
+            }
             const uiTraceArtifact = join(options.paths.artifacts, `${workload}.zip`);
             let uiTraceStarted = false;
             if (options.uiTrace) {
@@ -546,7 +561,11 @@ export async function electronWorkloadsRun(options: {
         if (nativeProfilerRunning) {
             await nativeProfilerStop(page).catch(() => undefined);
         }
-        await app.close();
+        try {
+            await video?.stop();
+        } finally {
+            await app.close();
+        }
     }
     return {
         workload: options.workload,
@@ -985,7 +1004,9 @@ async function workloadRun(
         });
     }
     if (workload === "streaming") {
-        const composer = page.locator('[data-happy-desktop-ui="composer-textarea"]').first();
+        const composer = page.locator(
+            '[data-happy-desktop-ui="composer-textarea"]:visible:not([inert] *)',
+        );
         await composer.waitFor({ state: "visible", timeout: 20_000 }).catch(() => undefined);
         if ((await composer.count()) === 0 || !(await composer.isVisible().catch(() => false))) {
             return finish({ reason: "The composer is not mounted.", status: "skipped" });
@@ -1071,7 +1092,10 @@ async function archiveReconcileRun(
     const addressedRoute = await routeRead(page);
     const sidebarRowBefore = await sidebarGroupRowCount(page, victim.id);
     const requestedAt = performance.now();
-    await options.runtime.client.archiveWorkspace(victim);
+    // Visiting the workspace can advance its version after initialization.
+    // Archive the revision that is actually open, preserving the CAS check.
+    const current = await options.runtime.client.waitForWorkspace(victim.id, "ready", 90_000);
+    await options.runtime.client.archiveWorkspace(current);
     await options.runtime.client.waitForWorkspace(victim.id, "archived", 90_000);
     await mark("host-archived");
     // The window is never told to move; it is watched until it moves itself.
@@ -1158,12 +1182,16 @@ async function panelFileEditRun(
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
     // The transcript names the file it worked on. Clicking that name is the
     // whole entry point this lane exists to cover.
-    const fileLink = page.locator('[data-happy-desktop-ui="message-md-file"]').first();
+    const fileLink = activeTranscript(page)
+        .locator('[data-happy-desktop-ui="message-md-file"]:visible')
+        .first();
     await fileLink.waitFor({ state: "visible", timeout: 20_000 }).catch(() => undefined);
     if ((await fileLink.count()) === 0) return skipped("No file path in the transcript to open.");
     const linkedPath = (await fileLink.getAttribute("data-path")) ?? "README.md";
-    const panel = page.locator('[data-happy-desktop-ui="task-layout-side"]').first();
-    const panelEditor = panel.locator('[data-happy-desktop-ui="file-editor"]').first();
+    const panel = page
+        .locator('[data-happy-desktop-ui="task-layout-side"]:visible:not([inert] *)')
+        .first();
+    const panelEditor = panel.locator('[data-happy-desktop-ui="file-editor"]:visible').first();
     for (let attempt = 0; attempt < 4; attempt += 1) {
         await fileLink.click().catch(() => undefined);
         await panelEditor.waitFor({ state: "visible", timeout: 10_000 }).catch(() => undefined);
@@ -1385,40 +1413,49 @@ async function fileSwitchSequence(
                 await beforeOpen(path, index);
                 beforeOpenDurationMs = performance.now() - beforeOpenStarted;
             }
-            const contentSelector =
-                scope === "changed"
-                    ? '[data-happy-desktop-ui="changed-file-diff-body"]'
-                    : '[data-happy-desktop-ui="file-editor"]';
+            // A new or untracked fixture has no baseline. Like All Files, it
+            // opens as a file even when selected from the Changes list.
+            const expectDiff =
+                scope === "changed" && path === "src/changes/modified/deep/large-modified.md";
+            const contentSelector = expectDiff
+                ? '[data-happy-desktop-ui="changed-file-diff-body"]'
+                : '[data-happy-desktop-ui="file-editor"]';
             await page.waitForSelector(contentSelector, { timeout: 20_000 });
             await page.waitForFunction(
                 (expected) => {
-                    const tab = [
+                    // In a named tab the title belongs to the tab, so the
+                    // editor deliberately omits a duplicate filename header.
+                    return [
                         ...document.querySelectorAll(
                             '[data-happy-desktop-ui="tab"][aria-selected="true"]',
                         ),
-                    ].find((candidate) => candidate.textContent?.includes(expected) === true);
-                    const pane = tab?.closest('[data-happy-desktop-ui="tabbed-pane"]');
-                    return (
-                        pane !== null &&
-                        // The editor heads itself with a file path label, whose
-                        // name span is the file it is showing.
-                        (pane
-                            ?.querySelector(
-                                '[data-happy-desktop-ui="file-editor"] ' +
-                                    '[data-happy-desktop-ui="file-path-label-name"]',
-                            )
-                            ?.textContent?.includes(expected) === true ||
-                            pane
-                                ?.querySelector('[data-happy-desktop-ui="changed-file-diff"]')
-                                ?.getAttribute("aria-label")
-                                ?.includes(expected) === true)
-                    );
+                    ].some((tab) => {
+                        if (
+                            !tab.checkVisibility() ||
+                            tab.querySelector('[data-happy-desktop-ui="tab-label"]')
+                                ?.textContent !== expected
+                        )
+                            return false;
+                        const pane = tab.closest('[data-happy-desktop-ui="tabbed-pane"]');
+                        if (!pane) return false;
+                        return [
+                            ...pane.querySelectorAll(
+                                '[data-happy-desktop-ui="file-editor"], [data-happy-desktop-ui="changed-file-diff"]',
+                            ),
+                        ].some(
+                            (node) =>
+                                node.checkVisibility() &&
+                                !node.closest("[inert]") &&
+                                (node.matches('[data-happy-desktop-ui="file-editor"]') ||
+                                    node.getAttribute("aria-label")?.includes(expected)),
+                        );
+                    });
                 },
                 path.split("/").at(-1) ?? path,
                 { timeout: 30_000 },
             );
             await afterOpen?.(path, index);
-            if (scope === "all" && /\.(?:md|markdown|mdx)$/iu.test(path)) {
+            if (!expectDiff && /\.(?:md|markdown|mdx)$/iu.test(path)) {
                 const fenced = path === "README.md";
                 await markdownCompletionBarrier(page, fenced, path.split("/").at(-1) ?? path);
                 markdownFencedCodeObserved ||= fenced;
@@ -1519,8 +1556,21 @@ async function fileLoadingObserverStop(page: Page, key: string): Promise<boolean
 }
 
 async function fileTreeRowEnsureMounted(page: Page, path: string): Promise<Locator | undefined> {
-    const row = page.locator(`[data-happy-desktop-ui="file-tree-row"][data-path="${path}"]`);
-    const tree = page.locator('[data-happy-desktop-ui="file-tree"][data-virtualized]').first();
+    const tree = page
+        .locator(
+            '[data-happy-desktop-ui="file-tree"][data-virtualized]:visible > [data-scrollbar-viewport]',
+        )
+        .first();
+    const row = tree.locator(`[data-happy-desktop-ui="file-tree-row"][data-path="${path}"]`);
+    // The checkout view starts collapsed. Open the parents in order before
+    // looking for a virtual row that does not exist until its folder opens.
+    const parts = path.split("/");
+    for (let i = 1; i < parts.length && !(await row.count()); i++) {
+        const folder = tree.locator(
+            `[data-path="${parts.slice(0, i).join("/")}"][aria-expanded="false"]`,
+        );
+        if (await folder.count()) await folder.click();
+    }
     for (let fraction = 0; fraction <= 1 && (await row.count()) === 0; fraction += 0.1) {
         await tree
             .evaluate(async (element, offset) => {
@@ -1548,14 +1598,21 @@ async function changedFileStatsBarrier(
     if (row === undefined) {
         throw new Error(`Changed-file virtual row did not mount for ${path}.`);
     }
+    // FileTree abbreviates the visible count but always exposes the exact
+    // values on the same row, including changes within one abbreviated bucket.
+    const display = (lines: number) =>
+        lines < 1000
+            ? String(lines)
+            : `${lines < 5000 ? Math.round(lines / 100) / 10 : Math.round(lines / 1000)}k`;
     const expected = {
-        deletions: `−${String(expectedDeletions)}`,
-        insertions: `+${String(expectedInsertions)}`,
+        label: `${expectedInsertions} lines added, ${expectedDeletions} lines deleted`,
+        deletions: `−${display(expectedDeletions)}`,
+        insertions: `+${display(expectedInsertions)}`,
         path,
     };
     try {
         await page.waitForFunction(
-            ({ deletions, insertions, path: expectedPath }) => {
+            ({ deletions, insertions, label, path: expectedPath }) => {
                 const row = [
                     ...document.querySelectorAll<HTMLElement>(
                         '[data-happy-desktop-ui="file-tree-row"][data-path]',
@@ -1575,6 +1632,9 @@ async function changedFileStatsBarrier(
                         '[data-happy-desktop-ui="file-tree-deletions"]',
                     ) ?? row.querySelector<HTMLElement>(".happy-file-tree__stat-deleted");
                 return (
+                    row.querySelector(
+                        '[data-happy-desktop-ui="file-tree-stat"] .happy-visually-hidden',
+                    )?.textContent === label &&
                     insertion?.textContent?.trim() === insertions &&
                     deletion?.textContent?.trim() === deletions
                 );
@@ -1659,6 +1719,21 @@ async function changedFileSelectionBarrier(
         await row.click();
     }
     const started = performance.now();
+    // Changed Markdown opens in its rendered view. This lane exercises text
+    // selection on Pierre's highlighted Unified diff.
+    const viewer = page.locator(
+        '[data-happy-desktop-ui="changed-file-diff"]:visible:not([inert] *)',
+    );
+    const unified = viewer.locator('button[data-value="unified"]');
+    await unified.click();
+    // Only the worker's highlighted result has token spans. The provisional
+    // plain text is replaced as a unit when that result arrives.
+    await viewer
+        .locator(
+            'diffs-container [data-code] [data-line] span[style], diffs-container [data-code] [data-line] span[class*="hl-"]',
+        )
+        .first()
+        .waitFor({ state: "attached", timeout: 30000 });
     const observation = await diffSelectionStabilityObserve(page, path);
     const before = observation.selectionSamples[0];
     const after = observation.selectionSamples.at(-1);
@@ -1726,17 +1801,17 @@ async function diffSelectionStabilityObserve(
 
                 documentObserver = new MutationObserver(() => {
                     if (staged || completed) return;
-                    const selectedTab = document.querySelector<HTMLElement>(
-                        '[data-happy-desktop-ui="tab"][aria-selected="true"]',
+                    const candidateDiff = [
+                        ...document.querySelectorAll<HTMLElement>(
+                            '[data-happy-desktop-ui="changed-file-diff"][data-mode="unified"]',
+                        ),
+                    ].find(
+                        (node) =>
+                            node.checkVisibility() &&
+                            !node.closest("[inert]") &&
+                            node.getAttribute("aria-label")?.includes(expected),
                     );
-                    const pane = selectedTab?.closest<HTMLElement>(
-                        '[data-happy-desktop-ui="tabbed-pane"]',
-                    );
-                    const candidateDiff = pane?.querySelector<HTMLElement>(
-                        '[data-happy-desktop-ui="changed-file-diff"]',
-                    );
-                    if (candidateDiff?.getAttribute("aria-label")?.includes(expected) !== true)
-                        return;
+                    if (!candidateDiff) return;
                     const renderer = candidateDiff.querySelector<HTMLElement>("diffs-container");
                     const candidateRoot = renderer?.shadowRoot;
                     if (
@@ -2759,7 +2834,9 @@ async function composerTypingRun(
     targets: readonly MixedSessionTarget[],
     mark: (name: string) => Promise<void>,
 ): Promise<Record<string, unknown>> {
-    const composer = page.locator('[data-happy-desktop-ui="composer-textarea"]').first();
+    const composer = page.locator(
+        '[data-happy-desktop-ui="composer-textarea"]:visible:not([inert] *)',
+    );
     await composer.waitFor({ state: "visible", timeout: 20_000 });
     // An earlier run that failed mid-lane can leave its words behind.
     if ((await composer.inputValue()) !== "") {
@@ -2806,7 +2883,7 @@ async function composerTypingRun(
         await page.waitForFunction(
             (marker) =>
                 document
-                    .querySelector('[data-happy-desktop-ui="conversation-view"]')
+                    .querySelector('[data-happy-desktop-ui="conversation-view"]:not([inert] *)')
                     ?.textContent?.includes(`script=${String(marker)}`) === true,
             visible.marker,
             { timeout: 30_000 },
@@ -3076,7 +3153,9 @@ async function sessionSwitchSequence(
                     document
                         .querySelector(`[data-happy-desktop-ui="tab"][data-tab-id="${expected}"]`)
                         ?.getAttribute("aria-selected") === "true" &&
-                    document.querySelector('[data-happy-desktop-ui="conversation-view"]') !== null,
+                    document.querySelector(
+                        '[data-happy-desktop-ui="conversation-view"]:not([inert] *)',
+                    ) !== null,
                 target.id,
                 { timeout: 30_000 },
             );
@@ -3128,19 +3207,19 @@ async function sessionSwitchSequence(
     return interactions;
 }
 
+function activeTranscript(page: Page) {
+    return page.locator('[data-happy-desktop-ui="message-list"]:visible:not([inert] *)');
+}
+
 async function transcriptViewportRead(page: Page): Promise<TranscriptViewportMeasurement> {
-    await page.waitForSelector('[data-happy-desktop-ui="message-list"]', {
-        state: "attached",
-        timeout: 90_000,
-    });
-    return page.evaluate(() => {
-        const list = document.querySelector<HTMLElement>(
-            '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
-        );
-        const content = document.querySelector<HTMLElement>(
+    const transcript = activeTranscript(page);
+    await transcript.waitFor({ state: "visible", timeout: 90_000 });
+    return transcript.evaluate((root) => {
+        const list = root.querySelector<HTMLElement>(":scope > [data-scrollbar-viewport]");
+        const content = root.querySelector<HTMLElement>(
             '[data-happy-desktop-ui="message-list-content"]',
         );
-        const virtual = document.querySelector<HTMLElement>(
+        const virtual = root.querySelector<HTMLElement>(
             '[data-happy-desktop-ui="message-list-virtual"]',
         );
         if (!list || !content) throw new Error("The conversation message list did not mount.");
@@ -3172,14 +3251,12 @@ async function transcriptScrollSequence(
     for (const [index, requestedFraction] of fractions.entries()) {
         if (requestedFraction < 1) await transcriptReaderControlTake(page);
         const startedAt = new Date().toISOString();
-        const measurement = await page.evaluate(async (fraction) => {
-            const list = document.querySelector<HTMLElement>(
-                '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
-            );
-            const content = document.querySelector<HTMLElement>(
+        const measurement = await activeTranscript(page).evaluate(async (root, fraction) => {
+            const list = root.querySelector<HTMLElement>(":scope > [data-scrollbar-viewport]");
+            const content = root.querySelector<HTMLElement>(
                 '[data-happy-desktop-ui="message-list-content"]',
             );
-            const virtual = document.querySelector<HTMLElement>(
+            const virtual = root.querySelector<HTMLElement>(
                 '[data-happy-desktop-ui="message-list-virtual"]',
             );
             if (!list || !content) throw new Error("The conversation message list did not mount.");
@@ -3195,9 +3272,10 @@ async function transcriptScrollSequence(
                 });
                 longTaskObserver.observe({ buffered: true, type: "longtask" });
             }
-            const maxScrollTop = Math.max(0, list.scrollHeight - list.clientHeight);
             const historyScrollHeightBefore = list.scrollHeight;
-            list.scrollTop = maxScrollTop * fraction;
+            const target = Math.max(0, historyScrollHeightBefore - list.clientHeight) * fraction;
+            list.scrollTop = target;
+            const landed = list.scrollTop;
             await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
             if (longTaskObserver !== undefined) {
                 observedLongTasks.push(...longTaskObserver.takeRecords());
@@ -3208,7 +3286,10 @@ async function transcriptScrollSequence(
                 (entry) =>
                     entry.startTime < finished && entry.startTime + entry.duration >= started,
             );
+            const maxScrollTop = Math.max(0, list.scrollHeight - list.clientHeight);
             return {
+                landed,
+                target,
                 actualFraction: maxScrollTop === 0 ? 0 : list.scrollTop / maxScrollTop,
                 clientHeight: list.clientHeight,
                 durationMs: finished - started,
@@ -3230,7 +3311,18 @@ async function transcriptScrollSequence(
                 historyScrollHeightAfter: list.scrollHeight,
             };
         }, requestedFraction);
-        if (Math.abs(measurement.scrollTop - measurement.maxScrollTop * requestedFraction) > 8) {
+        // A stream can extend the tail or history can be prepended between the
+        // scroll and its paint. Check both the original landing and the painted
+        // position. A follower tracks the new end. At the top, prepended rows
+        // can move the offset by exactly their height to hold the same reader.
+        const growth = measurement.scrollHeight - measurement.historyScrollHeightBefore;
+        const heldHistory =
+            requestedFraction === 0 && growth > 0 && Math.abs(measurement.scrollTop - growth) <= 8;
+        const expected = requestedFraction === 1 ? measurement.maxScrollTop : measurement.target;
+        if (
+            Math.abs(measurement.landed - measurement.target) > 8 ||
+            (!heldHistory && Math.abs(measurement.scrollTop - expected) > 8)
+        ) {
             throw new Error(
                 `The transcript did not reach the requested scroll position: ${JSON.stringify(measurement)}.`,
             );
@@ -3246,7 +3338,7 @@ async function transcriptScrollSequence(
                 .waitForFunction(
                     (before) => {
                         const list = document.querySelector<HTMLElement>(
-                            '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                            '[data-happy-desktop-ui="message-list"]:not([inert] *) > [data-scrollbar-viewport]',
                         );
                         const conversation = document.querySelector<HTMLElement>(
                             '[data-happy-desktop-ui="conversation-view"]',
@@ -3264,7 +3356,7 @@ async function transcriptScrollSequence(
                 .catch(() => undefined);
             const history = await page.evaluate((before) => {
                 const list = document.querySelector<HTMLElement>(
-                    '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                    '[data-happy-desktop-ui="message-list"]:not([inert] *) > [data-scrollbar-viewport]',
                 );
                 const conversation = document.querySelector<HTMLElement>(
                     '[data-happy-desktop-ui="conversation-view"]',
@@ -3287,10 +3379,11 @@ async function transcriptScrollSequence(
     return interactions;
 }
 
-async function transcriptReaderControlTake(page: Page): Promise<void> {
-    const list = page
-        .locator('[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]')
-        .first();
+async function transcriptReaderControlTake(
+    page: Page,
+    direction: "up" | "down" = "up",
+): Promise<void> {
+    const list = activeTranscript(page).locator(":scope > [data-scrollbar-viewport]");
     const box = await list.boundingBox();
     if (!box) throw new Error("The conversation message list has no wheel target.");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -3300,14 +3393,14 @@ async function transcriptReaderControlTake(page: Page): Promise<void> {
      * real transcript; a synthetic scroll event cannot stand in for that
      * ownership boundary while follow mode is active.
      */
-    await page.mouse.wheel(0, -4);
+    await page.mouse.wheel(0, direction === "up" ? -4 : 4);
     await page.waitForTimeout(16);
 }
 
 async function scrollListToFraction(page: Page, fraction: number): Promise<void> {
     if (fraction < 1) await transcriptReaderControlTake(page);
-    await page.evaluate(
-        (requestedFraction) =>
+    await activeTranscript(page).evaluate(
+        (root, requestedFraction) =>
             new Promise<void>((resolve, reject) => {
                 const started = performance.now();
                 let consecutiveFrames = 0;
@@ -3322,8 +3415,8 @@ async function scrollListToFraction(page: Page, fraction: number): Promise<void>
                     __happyDesktopGymSettleScrollFraction?: () => void;
                 };
                 browserWindow.__happyDesktopGymSettleScrollFraction = () => {
-                    const list = document.querySelector<HTMLElement>(
-                        '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                    const list = root.querySelector<HTMLElement>(
+                        ":scope > [data-scrollbar-viewport]",
                     );
                     if (!list) {
                         if (performance.now() - started > 10_000) {
@@ -3376,6 +3469,9 @@ async function scrollListToFraction(page: Page, fraction: number): Promise<void>
             }),
         fraction,
     );
+    // Reaching the end by setting scrollTop does not clear a parked reader's
+    // upward intent. Resume follow with the same trusted input as a reader.
+    if (fraction === 1) await transcriptReaderControlTake(page, "down");
 }
 
 async function scrollStabilityCapture(
@@ -3383,8 +3479,8 @@ async function scrollStabilityCapture(
     action: () => Promise<void>,
     trackedText?: string,
 ): Promise<readonly ScrollStabilityFrame[]> {
-    const framesPromise = page.evaluate(
-        (tracked) =>
+    const framesPromise = activeTranscript(page).evaluate(
+        (root, tracked) =>
             new Promise<ScrollStabilityFrame[]>((resolve) => {
                 const frames: ScrollStabilityFrame[] = [];
                 const started = performance.now();
@@ -3396,10 +3492,11 @@ async function scrollStabilityCapture(
                     { readonly height: number; readonly top: number }
                 >();
                 let frameHandle = 0;
-                let timerHandle = 0;
+                let sampler: ResizeObserver | undefined;
+                let timer = 0;
                 let stopped = false;
-                const listAtStart = document.querySelector<HTMLElement>(
-                    '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                const listAtStart = root.querySelector<HTMLElement>(
+                    ":scope > [data-scrollbar-viewport]",
                 );
                 const listRectAtStart = listAtStart?.getBoundingClientRect();
                 let textAnchor:
@@ -3445,22 +3542,23 @@ async function scrollStabilityCapture(
                 const browserWindow = window as Window & {
                     __happyDesktopGymScrollStabilityFrameCount?: () => number;
                     __happyDesktopGymSampleScrollStability?: () => void;
+                    __happyDesktopGymFrameRead?: () => void;
                     __happyDesktopGymStopScrollStability?: () => void;
                 };
                 browserWindow.__happyDesktopGymScrollStabilityFrameCount = () => frames.length;
                 browserWindow.__happyDesktopGymSampleScrollStability = () => {
                     /*
-                     * rAF itself runs before the frame's ResizeObserver delivery.
-                     * Measure from the following task so this records geometry
-                     * the browser was able to paint, not an internal pre-layout
-                     * state that TanStack corrects before presentation.
+                     * A timer after rAF can see the next input before its layout.
+                     * Take one sample per frame after the transcript's existing
+                     * ResizeObserver has flushed geometry and before paint.
                      */
-                    timerHandle = window.setTimeout(() => {
+                    browserWindow.__happyDesktopGymFrameRead = () => {
+                        sampler?.disconnect();
                         if (stopped) return;
-                        const list = document.querySelector<HTMLElement>(
-                            '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                        const list = root.querySelector<HTMLElement>(
+                            ":scope > [data-scrollbar-viewport]",
                         );
-                        const virtual = document.querySelector<HTMLElement>(
+                        const virtual = root.querySelector<HTMLElement>(
                             '[data-happy-desktop-ui="message-list-virtual"]',
                         );
                         const panel = document.querySelector<HTMLElement>(
@@ -3683,7 +3781,9 @@ async function scrollStabilityCapture(
                                     range.getClientRects()[0] ?? range.getBoundingClientRect();
                                 if (rect.height > 0 || rect.width > 0) {
                                     anchorIndex = textAnchor.index;
-                                    anchorOffset = listRect.bottom - rect.top;
+                                    // Height-only changes move the lower edge. MessageList
+                                    // keeps the same text point at its screen coordinate.
+                                    anchorOffset = rect.top;
                                     anchorSource = "text";
                                 }
                             }
@@ -3702,6 +3802,7 @@ async function scrollStabilityCapture(
                                 firstRowTop: first?.top,
                                 listIdentityPreserved: list === listAtStart,
                                 modelAnchorIndex: modelAnchorRow?.index,
+                                modelAnchorHeight: modelAnchorRow?.height,
                                 modelAnchorOffset:
                                     modelAnchorRow === undefined
                                         ? undefined
@@ -3736,7 +3837,7 @@ async function scrollStabilityCapture(
                                 stableRowPairCount,
                                 stableRowSpacingDeltaMax,
                                 trackedBodyHeight: trackedBody?.getBoundingClientRect().height,
-                                trackedProgressiveTableParagraph: trackedBody
+                                trackedTableHeaderLeaked: trackedBody
                                     ? [...trackedBody.querySelectorAll("p")].some((paragraph) =>
                                           paragraph.textContent?.includes("| Surface |"),
                                       )
@@ -3779,15 +3880,25 @@ async function scrollStabilityCapture(
                             frameHandle = requestAnimationFrame(
                                 browserWindow.__happyDesktopGymSampleScrollStability!,
                             );
-                    }, 0);
+                    };
+                    // Streaming Markdown tables have their own layout observers.
+                    // Sample their committed layout after the observer round.
+                    if (tracked !== undefined)
+                        timer = window.setTimeout(browserWindow.__happyDesktopGymFrameRead, 0);
+                    else {
+                        sampler = new ResizeObserver(browserWindow.__happyDesktopGymFrameRead);
+                        sampler.observe(document.documentElement);
+                    }
                 };
                 browserWindow.__happyDesktopGymStopScrollStability = () => {
                     if (stopped) return;
                     stopped = true;
                     cancelAnimationFrame(frameHandle);
-                    clearTimeout(timerHandle);
+                    clearTimeout(timer);
+                    sampler?.disconnect();
                     delete browserWindow.__happyDesktopGymScrollStabilityFrameCount;
                     delete browserWindow.__happyDesktopGymSampleScrollStability;
+                    delete browserWindow.__happyDesktopGymFrameRead;
                     delete browserWindow.__happyDesktopGymStopScrollStability;
                     resolve(frames);
                 };
@@ -3875,7 +3986,15 @@ function scrollStabilityPhaseBuild(
                     frame.modelAnchorIndex === first.modelAnchorIndex &&
                     frame.modelAnchorOffset !== undefined &&
                     first.modelAnchorOffset !== undefined &&
-                    Math.abs(frame.modelAnchorOffset - first.modelAnchorOffset) <= 2,
+                    // A shorter row holds its lower edge at the fixed point.
+                    // Every return to the original width must restore the full offset.
+                    frame.modelAnchorHeight !== undefined &&
+                    Math.abs(
+                        frame.modelAnchorOffset -
+                            (frame.clientWidth === first.clientWidth
+                                ? first.modelAnchorOffset
+                                : Math.min(frame.modelAnchorHeight, first.modelAnchorOffset)),
+                    ) <= 2,
             ));
     const listWidths = frames.map((frame) => frame.clientWidth);
     const listHeights = frames.map((frame) => frame.clientHeight);
@@ -3943,14 +4062,11 @@ async function scrollStabilityRun(
     page: Page,
     mark: (name: string) => Promise<void>,
 ): Promise<ScrollStabilityMeasurement> {
-    await page.waitForSelector('[data-happy-desktop-ui="message-list"]', {
-        state: "visible",
-        timeout: 30_000,
-    });
-    await page.waitForSelector('[data-happy-desktop-ui="message-list-virtual"]', {
-        state: "attached",
-        timeout: 30_000,
-    });
+    const transcript = activeTranscript(page);
+    await transcript.waitFor({ state: "visible", timeout: 30_000 });
+    await transcript
+        .locator('[data-happy-desktop-ui="message-list-virtual"]')
+        .waitFor({ state: "attached", timeout: 30_000 });
     const showPanel = page.locator('button[aria-label="Show side pane"]').first();
     if (await showPanel.isVisible().catch(() => false)) await showPanel.click();
     const handle = page.locator('[data-happy-desktop-ui="task-layout-divider"]');
@@ -3994,7 +4110,9 @@ async function scrollStabilityRun(
     );
     await mark("scroll-stability-panel-resize");
 
-    const composer = page.locator('[data-happy-desktop-ui="composer-textarea"]').first();
+    const composer = page.locator(
+        '[data-happy-desktop-ui="composer-textarea"]:visible:not([inert] *)',
+    );
     await composer.waitFor({ state: "visible", timeout: 30_000 });
     const originalComposerValue = await composer.inputValue();
     const multilineComposerValue = [
@@ -4543,7 +4661,7 @@ async function windowEdgeResizeTranscriptRead(
 ): Promise<TranscriptViewportMeasurement & { readonly textLength: number }> {
     const viewport = await transcriptViewportRead(page);
     const textLength = await page
-        .locator('[data-happy-desktop-ui="message-list"]')
+        .locator('[data-happy-desktop-ui="message-list"]:visible:not([inert] *)')
         .evaluate((element) => element.textContent?.trim().length ?? 0);
     if (textLength === 0) throw new Error("The window resize workload opened an empty transcript.");
     if (!viewport.virtualized || viewport.renderedRows === 0) {
@@ -4639,9 +4757,14 @@ function streamingPaintMeasurementBuild(
     );
     const stableRowPairFrameCount = frames.filter((frame) => frame.stableRowPairCount > 0).length;
     const tableObserved = frames.some((frame) => (frame.trackedTableRows ?? 0) >= 3);
-    const progressiveTableParagraphObserved = frames.some(
-        (frame) => frame.trackedProgressiveTableParagraph === true,
-    );
+    // happyAgentStreamingMarkdownTrim withholds a pipe-led header while
+    // its delimiter is incomplete. The anchor paragraph must paint first,
+    // with no frame ever exposing raw table markup as a paragraph.
+    const tableHeaderWithheld =
+        frames.some(
+            (frame) =>
+                frame.trackedPrefixPreserved === true && frame.trackedTableColumns === undefined,
+        ) && frames.every((frame) => frame.trackedTableHeaderLeaked !== true);
     const prefixFrames = frames.filter((frame) => frame.trackedPrefixPreserved !== undefined);
     const prefixCaptureFrameCount = prefixFrames.length;
     const prefixNodePreserved = prefixFrames.every(
@@ -4717,7 +4840,7 @@ function streamingPaintMeasurementBuild(
         maxBottomDistance,
         maxRowOverlapCount,
         maxStableRowSpacingDelta,
-        progressiveTableParagraphObserved,
+        tableHeaderWithheld,
         prefixCaptureFrameCount,
         prefixNodePreserved,
         settledStatusFrameCount: settledStatusFrames.length,
@@ -4732,7 +4855,7 @@ function streamingPaintMeasurementBuild(
             maxRowOverlapCount === 0 &&
             maxStableRowSpacingDelta <= 1 &&
             stableRowPairFrameCount >= 2 &&
-            progressiveTableParagraphObserved &&
+            tableHeaderWithheld &&
             prefixCaptureFrameCount >= 2 &&
             prefixNodePreserved &&
             statusGapMin !== undefined &&
@@ -4860,7 +4983,9 @@ async function streamingScrollRun(
     mark: (name: string) => Promise<void>,
 ): Promise<StreamingScrollMeasurement> {
     const list = page
-        .locator('[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]')
+        .locator(
+            '[data-happy-desktop-ui="message-list"]:visible:not([inert] *) > [data-scrollbar-viewport]',
+        )
         .first();
     const armFollowing = async () => {
         await scrollListToFraction(page, 1);
@@ -4900,14 +5025,9 @@ async function streamingScrollRun(
             await composer.press("Enter");
             await runningStatus.waitFor({ state: "visible", timeout: 30_000 });
             if (anchorMode === "following") {
-                await page.waitForFunction(
-                    (scriptMarker) =>
-                        document
-                            .querySelector('[data-happy-desktop-ui="conversation-view"]')
-                            ?.textContent?.includes(`script=${String(scriptMarker)}`) === true,
-                    marker,
-                    { timeout: 90_000 },
-                );
+                await activeTranscript(page)
+                    .filter({ hasText: `script=${marker}` })
+                    .waitFor({ state: "visible", timeout: 90_000 });
             }
             await runningStatus.waitFor({ state: "hidden", timeout: 90_000 });
         });
@@ -4933,7 +5053,7 @@ async function streamingScrollRun(
     await page.waitForFunction(
         () => {
             const element = document.querySelector<HTMLElement>(
-                '[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]',
+                '[data-happy-desktop-ui="message-list"]:not([inert] *) > [data-scrollbar-viewport]',
             );
             return (
                 element !== null &&
@@ -5027,18 +5147,10 @@ async function streamingScrollRun(
     await page.waitForTimeout(200);
     const microUnstickMarker = `gym-mixed-replay-stream-unstick-micro-${Date.now().toString(36)}`;
     await composer.fill(`Exercise a tiny real mid-stream unstick. [${microUnstickMarker}]`);
-    await composer.press("Enter");
-    await runningStatus.waitFor({ state: "visible", timeout: 30_000 });
-    await page.waitForFunction(
-        (marker) =>
-            document
-                .querySelector('[data-happy-desktop-ui="conversation-view"]')
-                ?.textContent?.includes(String(marker)) === true,
-        microUnstickMarker,
-        { timeout: 30_000 },
-    );
     const microList = page
-        .locator('[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]')
+        .locator(
+            '[data-happy-desktop-ui="message-list"]:visible:not([inert] *) > [data-scrollbar-viewport]',
+        )
         .first();
     const microListBox = await microList.boundingBox();
     if (!microListBox) throw new Error("The tiny unstick transcript has no wheel target.");
@@ -5088,6 +5200,21 @@ async function streamingScrollRun(
             { capture: true, once: true },
         );
     });
+    // Arm before Enter. Poll on each frame for actual response text, not the
+    // outgoing prompt. A backoff between probes can leave only the growing
+    // response visible, whose bottom edge moves with every new line.
+    await composer.press("Enter");
+    await page.waitForFunction(
+        (marker) =>
+            document.querySelector(
+                '[data-happy-desktop-ui="sidebar-item"][data-active][data-status="working"]',
+            ) !== null &&
+            document
+                .querySelector('[data-happy-desktop-ui="message-list"]:not([inert] *)')
+                ?.textContent?.includes(`Gym transcript line 1 · script=${marker}`) === true,
+        microUnstickMarker,
+        { polling: "raf", timeout: 30_000 },
+    );
     await page.mouse.wheel(0, -4);
     await page.evaluate(
         () =>
@@ -5494,7 +5621,7 @@ async function mixedReplayRun(
             "src/changes/added/deep/added-large.md",
         ];
         // Ensure the first open sees the live mutation before the cold
-        // plain-to-highlight selection barrier starts. Otherwise the worker
+        // highlighted selection barrier starts. Otherwise the worker
         // may finish the pre-mutation document before the range is staged.
         await liveFileMutationBarrier;
         let changedFileSelection: DiffSelectionMeasurement | undefined;
@@ -5952,9 +6079,11 @@ async function waitForSessionUiReady(page: Page, route: string, sessionId?: stri
                 { timeout: 20_000 },
             );
         }
+        // Retained chats remain attached. Only the view that is actually on
+        // screen and no longer held for the next one is ready for interaction.
         await page
-            .locator('[data-happy-desktop-ui="conversation-view"]')
-            .waitFor({ state: "attached", timeout: 20_000 });
+            .locator('[data-happy-desktop-ui="conversation-view"]:visible:not([inert] *)')
+            .waitFor({ state: "visible", timeout: 20_000 });
     } catch (error) {
         throw new Error(
             `Session UI did not mount for ${route} at ${page.url()}: ` +
@@ -5965,30 +6094,17 @@ async function waitForSessionUiReady(page: Page, route: string, sessionId?: stri
 
 async function waitForReplayMarker(page: Page, marker: string): Promise<void> {
     try {
-        await page.waitForSelector('[data-happy-desktop-ui="message-list"]', {
-            state: "attached",
-            timeout: 90_000,
+        const list = activeTranscript(page);
+        await list.waitFor({ state: "visible", timeout: 90_000 });
+        await list.locator(":scope > [data-scrollbar-viewport]").evaluate(async (element) => {
+            const viewport = element as HTMLElement;
+            viewport.scrollTop = viewport.scrollHeight;
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
         });
-        await page
-            .locator('[data-happy-desktop-ui="message-list"] [data-scrollbar-viewport]')
-            .evaluate(async (element) => {
-                const list = element as HTMLElement;
-                list.scrollTop = list.scrollHeight;
-                await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-            });
-        await page.waitForFunction(
-            (expected) =>
-                document
-                    .querySelector('[data-happy-desktop-ui="message-list"]')
-                    ?.textContent?.includes(expected) === true,
-            marker,
-            {
-                timeout: 90_000,
-            },
-        );
+        await list.filter({ hasText: marker }).waitFor({ state: "visible", timeout: 90_000 });
     } catch (error) {
         const conversation = await page
-            .locator('[data-happy-desktop-ui="conversation-view"]')
+            .locator('[data-happy-desktop-ui="conversation-view"]:visible:not([inert] *)')
             .innerText()
             .catch(() => "");
         throw new Error(

@@ -67,6 +67,11 @@ export async function hiddenWindowRun(
         const before = await gymElectronInvisibleAssert(app);
         await mark("sampling-started");
 
+        // Start the real capture before sampling. On Linux the compositor
+        // idles a hidden surface at 1 Hz until it has a frame consumer.
+        video = await gymElectronVideoRecord(page, {
+            path: join(artifacts, "hidden-window.webm"),
+        });
         const framesPerSecond = await page.evaluate(
             () =>
                 new Promise<number>((resolve) => {
@@ -113,9 +118,6 @@ export async function hiddenWindowRun(
             throw new Error(`The hidden page reports ${layout.visibilityState}.`);
         await mark("layout");
 
-        video = await gymElectronVideoRecord(page, {
-            path: join(artifacts, "hidden-window.webm"),
-        });
         const composer = page.locator('[data-happy-desktop-ui="composer-textarea"]').first();
         const typed = "Typed into a window nobody can see.";
         await composer.click();
