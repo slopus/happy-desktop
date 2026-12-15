@@ -28,7 +28,8 @@ const SLACK_SECONDS = 0.15;
 const CAPTURE_SECONDS = 0.01;
 
 class CaptureProcessor extends AudioWorkletProcessor {
-    private block = new Float32Array(Math.round(sampleRate * CAPTURE_SECONDS));
+    private readonly size = Math.round(sampleRate * CAPTURE_SECONDS);
+    private block = new Float32Array(this.size);
     private filled = 0;
 
     process(inputs: Float32Array[][]): boolean {
@@ -41,9 +42,9 @@ class CaptureProcessor extends AudioWorkletProcessor {
             this.filled += take;
             read += take;
             if (this.filled === this.block.length) {
-                const full = this.block;
-                this.port.postMessage(full, [full.buffer]);
-                this.block = new Float32Array(full.length);
+                // Transferring detaches the block, so the next is sized afresh.
+                this.port.postMessage(this.block, [this.block.buffer]);
+                this.block = new Float32Array(this.size);
                 this.filled = 0;
             }
         }

@@ -112,13 +112,28 @@ button.happy-call-bar:hover {
     white-space: nowrap;
 }
 
-@container happy-call-bar (max-width: 200px) {
+/* Narrower, the title goes first, then faces past the second, then every
+   face; the badge and the call's length stay whole to the last. */
+@container happy-call-bar (max-width: 260px) {
     .happy-call-bar__title {
         display: none;
     }
 }
 
+@container happy-call-bar (max-width: 190px) {
+    .happy-call-bar__face:nth-child(n + 3),
+    .happy-call-bar__more {
+        display: none;
+    }
+}
+
 @container happy-call-bar (max-width: 150px) {
+    .happy-call-bar__faces {
+        display: none;
+    }
+}
+
+@container happy-call-bar (max-width: 110px) {
     .happy-call-bar__time {
         display: none;
     }
@@ -180,6 +195,12 @@ button.happy-call-bar:hover {
 .happy-call-incoming__actions {
     display: flex;
     gap: 8px;
+}
+
+/* Decline and Accept share the row evenly. */
+.happy-call-incoming__actions > .happy-button {
+    flex: 1 1 0;
+    min-width: 0;
 }
 
 /* HappyCallButton — the strip's 28px icon; its question hangs from its anchor. */

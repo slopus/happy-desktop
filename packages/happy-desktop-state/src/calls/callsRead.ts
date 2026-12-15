@@ -1,4 +1,7 @@
+import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
+import { UserError } from "../types.js";
 import { messagingListOf, messagingRecordOf } from "../messaging/messagingRead.js";
 import type {
     HappyCall,
@@ -93,7 +96,12 @@ export function callRead(value: unknown): HappyCall | undefined {
         endReason: endReasonOf(fields?.endReason) ?? null,
         startedBy,
         startedAt,
+        answeredAt: timeOf(fields?.answeredAt) ?? null,
         endedAt: timeOf(fields?.endedAt) ?? null,
+        declinedBy: messagingListOf(fields?.declinedBy).flatMap((entry) => {
+            const userId = textOf(entry);
+            return userId === undefined ? [] : [userId];
+        }),
         recording: fields?.recording === true,
         participants: messagingListOf(fields?.participants).flatMap((entry) => {
             const participant = participantRead(entry);
@@ -136,6 +144,7 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
     const fields = messagingRecordOf(value);
     const participantId = textOf(fields?.participantId);
     const userId = textOf(fields?.userId);
+    const track = textOf(fields?.track);
     const codec = textOf(fields?.codec);
     const mime = textOf(fields?.mime);
     const startOffsetMs = countOf(fields?.startOffsetMs);
@@ -145,6 +154,7 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
     if (
         participantId === undefined ||
         userId === undefined ||
+        track === undefined ||
         codec === undefined ||
         mime === undefined ||
         startOffsetMs === undefined ||
@@ -156,6 +166,7 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
     return {
         participantId: participantId as HappyCallParticipantId,
         userId,
+        track,
         codec,
         mime,
         startOffsetMs,
@@ -203,4 +214,31 @@ export function callEventTargetRead(
         callId: callId as HappyCallId,
         ...(channelId === undefined ? {} : { channelId: channelId as HappyMessagingChannelId }),
     };
+}
+
+/** What a call route's refusal says to the person, by the code the server gave. */
+const REFUSALS: Readonly<Record<string, string>> = {
+    call_ended: "This call has ended.",
+    not_in_call: "You're no longer in this call.",
+    calls_unavailable: "This server doesn't offer calls.",
+    archived: "This channel is archived, so it can't have calls.",
+};
+
+/** A call route's failure as the person reads it. */
+export function callUserError(error: unknown): UserError {
+    const known = error instanceof UserError ? error : undefined;
+    const words = known?.code === undefined ? undefined : REFUSALS[known.code];
+    return words === undefined
+        ? happyAgentUserError(error)
+        : new UserError(words, known?.code, error);
+}
+
+/** Whether a refusal only says there was nothing left to do, such as leaving an ended call. */
+export function callRefusalMoot(error: unknown): boolean {
+    return (
+        error instanceof HappyCloudRequestRefusal &&
+        (error.code === "call_ended" ||
+            error.code === "not_in_call" ||
+            error.code === "not_ringing")
+    );
 }

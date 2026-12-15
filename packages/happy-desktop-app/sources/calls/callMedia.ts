@@ -277,7 +277,9 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         // The relay: one origin carries this broadcast out and everyone else's in.
         const origin = new Moq.Origin.Producer();
         cleanups.push(() => origin.close());
-        const tokens = new Signal<readonly string[]>([session.token]);
+        // An empty credential is none: the relay is asked anonymously.
+        const tokensOf = (token: string): readonly string[] => (token === "" ? [] : [token]);
+        const tokens = new Signal<readonly string[]>(tokensOf(session.token));
         const connection = new Moq.Connection({
             url: callRelayUrl(session),
             tokens,
@@ -572,7 +574,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
             handlers.peerUpdated(id as HappyCallParticipantId, null);
         };
         cleanups.push(() => {
-            for (const id of [...peers.keys()]) peerClose(id);
+            for (const id of peers.keys()) peerClose(id);
         });
         const announced = origin.announced(Moq.Path.empty());
         cleanups.push(() => announced.close());
@@ -593,7 +595,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         if (closed) throw aborted();
         const media: HappyCallMedia = {
             tokenUpdate(token) {
-                if (!closed) tokens.set([token]);
+                if (!closed) tokens.set(tokensOf(token));
             },
             microphoneMutedUpdate(next) {
                 if (closed) return;

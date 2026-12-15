@@ -6,6 +6,7 @@ import {
     messageReferencesCreate,
     type MessageReferenceEntities,
 } from "../messageReferences";
+import { useHappyMessagingChannelCalls } from "../calls/AppHappyCalls";
 import {
     happyMessagingChannelItems,
     happyMessagingChannelTitle,
@@ -13,6 +14,8 @@ import {
     happyMessagingUnread,
     type HappyAgentArtifactId,
     type HappyAgentArtifactTitlesStore,
+    type HappyCallsHistoryStore,
+    type HappyCallsStore,
     type HappyMessagingChannelItem,
     type HappyMessagingChannelId,
     type HappyMessagingChannelStore,
@@ -300,6 +303,8 @@ export function HappyMessagingPane(props: {
     entry: HappyMessagingJoinedChannel | undefined;
     snapshot: HappyMessagingSnapshot;
     store: HappyMessagingChannelStore | undefined;
+    /** The channel's call button, before its topic and people. */
+    call?: ReactNode;
     onMenuSelect: (action: string) => void;
     children: ReactNode;
 }) {
@@ -334,7 +339,14 @@ export function HappyMessagingPane(props: {
             tabMenuItems={() => (entry ? messagingMenuItems(entry) : [])}
             tabSizing="content"
             tabs={[tab]}
-            trailing={props.store ? <HappyMessagingAboutSlot store={props.store} /> : undefined}
+            trailing={
+                props.store || props.call ? (
+                    <>
+                        {props.call}
+                        {props.store ? <HappyMessagingAboutSlot store={props.store} /> : null}
+                    </>
+                ) : undefined
+            }
         >
             {props.children}
         </TabbedPane>
@@ -398,9 +410,12 @@ export function HappyMessagingView(props: {
      */
     onPersonOpen?: (userId: string) => void;
     onSpaceOpen?: (spaceId: string, preview: boolean) => void;
+    /** The window's calls and this channel's own, on a server that has calls. */
+    calls?: { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore };
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const calls = useHappyMessagingChannelCalls(props.calls, snapshot.channelId, snapshot.people);
     const sideStore = props.side?.store ?? SIDE_NONE;
     const side = useSyncExternalStore(sideStore.subscribe, sideStore.get, sideStore.get);
     const linkPreviews = useLinkPreviews();
@@ -474,6 +489,7 @@ export function HappyMessagingView(props: {
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}
+                {...(calls ? { calls } : {})}
             />
             {channel && settings ? (
                 <HappyMessagingChannelSettingsDialog

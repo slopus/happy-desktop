@@ -1,4 +1,7 @@
 import { Avatar } from "./Avatar";
+import { Button } from "./Button";
+import { Icon } from "./Icon";
+import { Tooltip } from "./Tooltip";
 import { HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { gptLiveCallClockRun } from "./gptLiveCallMotion";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
@@ -117,5 +120,55 @@ export function HappyCallBar(props: HappyCallBarProps) {
         >
             {content}
         </div>
+    );
+}
+
+export interface HappyCallControlsProps {
+    readonly muted: boolean;
+    /** The call is not through yet: leaving cancels joining it. */
+    readonly connecting?: boolean;
+    onMutedChange(muted: boolean): void;
+    onLeave(): void;
+}
+
+/**
+ * The status bar's voice slot while the reader is in a call: the microphone's
+ * mute, then the red hang-up in the phone's own 28px box, as `GptLivePhone`
+ * lays them out, so nothing else on the row moves.
+ */
+export function HappyCallControls(props: HappyCallControlsProps) {
+    const muteLabel = props.muted ? "Unmute microphone" : "Mute microphone";
+    const leaveLabel = props.connecting ? "Cancel call" : "Leave call";
+    return (
+        <>
+            <Tooltip className="happy-gpt-live-slot" label={muteLabel}>
+                <Button
+                    aria-label={muteLabel}
+                    aria-pressed={props.muted}
+                    className="happy-gpt-live-mute"
+                    data-muted={props.muted ? "" : undefined}
+                    iconOnly
+                    onClick={() => props.onMutedChange(!props.muted)}
+                    size="small"
+                    variant="ghost"
+                >
+                    <Icon name={props.muted ? "mic-off" : "mic"} size={14} />
+                </Button>
+            </Tooltip>
+            <Tooltip className="happy-gpt-live-slot" label={leaveLabel}>
+                <Button
+                    aria-label={leaveLabel}
+                    className="happy-gpt-live-phone"
+                    data-happy-desktop-ui="call-leave"
+                    data-status={props.connecting ? "connecting" : "active"}
+                    iconOnly
+                    onClick={props.onLeave}
+                    size="small"
+                    variant="ghost"
+                >
+                    <Icon name="call-end" size={14} />
+                </Button>
+            </Tooltip>
+        </>
     );
 }

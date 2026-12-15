@@ -353,6 +353,7 @@ export {
     happyCallsHistoryStoreCreate,
     type HappyCallRecordingState,
     type HappyCallsHistorySnapshot,
+    type HappyCallsPlayback,
     type HappyCallsHistoryStore,
     type HappyCallsHistoryStoreDeps,
 } from "./calls/callsHistoryStore.js";

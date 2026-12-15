@@ -28,6 +28,9 @@ import {
     messagingRowId,
     messagingSections,
 } from "./views/HappyMessagingView";
+import { AppHappyCallButton, AppHappyCallStatus, AppHappyCallVoice } from "./calls/AppHappyCalls";
+import { callMediaOpen } from "./calls/callMedia";
+import { callRecordingPlayerOpen } from "./calls/callRecordingPlayer";
 import {
     createContext,
     Fragment,
@@ -4611,6 +4614,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
+    // Voice calls in the server's channels and direct messages, where it has them.
+    const callsStore = messagingStore.calls(callMediaOpen);
     // Hidden ones included: an open channel keeps its name and menu once hidden.
     const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
     const messagingEntryOf = (rowId: string) =>
@@ -4878,22 +4883,40 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 />
             }
             call={
-                props.gptLive && gptLiveCallHeld ? (
-                    <AppGptLiveCallBar
-                        store={props.gptLive}
-                        {...(props.experiments ? { experiments: props.experiments } : {})}
-                    />
+                callsStore || (props.gptLive && gptLiveCallHeld) ? (
+                    <>
+                        {callsStore ? (
+                            <AppHappyCallStatus
+                                messaging={messaging}
+                                onChannelOpen={messagingChannelOpen}
+                                store={callsStore}
+                            />
+                        ) : null}
+                        {props.gptLive && gptLiveCallHeld ? (
+                            <AppGptLiveCallBar
+                                store={props.gptLive}
+                                {...(props.experiments ? { experiments: props.experiments } : {})}
+                            />
+                        ) : null}
+                    </>
                 ) : undefined
             }
-            voice={
-                props.gptLive && callHost ? (
-                    <AppGptLivePhone
-                        store={props.gptLive}
-                        connectionId={callHost.id}
-                        {...(props.experiments ? { experiments: props.experiments } : {})}
-                    />
-                ) : undefined
-            }
+            voice={(() => {
+                const phone =
+                    props.gptLive && callHost ? (
+                        <AppGptLivePhone
+                            store={props.gptLive}
+                            connectionId={callHost.id}
+                            {...(props.experiments ? { experiments: props.experiments } : {})}
+                        />
+                    ) : undefined;
+                // While the reader is in a voice call, the slot is its mute and hang-up.
+                return callsStore ? (
+                    <AppHappyCallVoice store={callsStore}>{phone}</AppHappyCallVoice>
+                ) : (
+                    phone
+                );
+            })()}
             actions={
                 <>
                     {sidebarOutage}
@@ -5745,6 +5768,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const id = props.messagingChannelId as HappyMessagingChannelId;
             const store = active?.session?.messagingChannel?.(id);
             const side = active?.session?.messagingSide?.(id);
+            const callsHistory = callsStore
+                ? messagingStore.callsHistory(id, callRecordingPlayerOpen)
+                : undefined;
             const entry = messagingEntryOf(messagingRowId(id));
             const title = entry
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
@@ -5758,6 +5784,20 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     }
                     snapshot={messaging}
                     store={store}
+                    {...(callsStore && callsHistory && store
+                        ? {
+                              call: (
+                                  <AppHappyCallButton
+                                      channelId={id}
+                                      history={callsHistory}
+                                      store={callsStore}
+                                      {...(active?.status === "connected"
+                                          ? {}
+                                          : { unavailable: "This server is offline." })}
+                                  />
+                              ),
+                          }
+                        : {})}
                 >
                     {content}
                 </HappyMessagingPane>
@@ -5864,6 +5904,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     {...(mediaSource ? { mediaSource } : {})}
+                    {...(callsStore && callsHistory
+                        ? { calls: { store: callsStore, history: callsHistory } }
+                        : {})}
                     {...(active?.status === "connected"
                         ? {}
                         : { unavailable: "This server is offline." })}

@@ -3,7 +3,7 @@ import {
     type HappyCallsHistoryStore,
 } from "../calls/callsHistoryStore.js";
 import { happyCallsStoreCreate, type HappyCallsStore } from "../calls/callsStore.js";
-import type { HappyCallMediaOpen } from "../calls/callsTypes.js";
+import type { HappyCallMediaOpen, HappyCallRecordingPlayerOpen } from "../calls/callsTypes.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
@@ -139,8 +139,14 @@ export interface HappyMessagingStore {
      * Undefined on a server that has no calls.
      */
     calls(mediaOpen: HappyCallMediaOpen): HappyCallsStore | undefined;
-    /** One channel's or direct message's calls and recordings; undefined without calls. */
-    callsHistory(channelId: HappyMessagingChannelId): HappyCallsHistoryStore | undefined;
+    /**
+     * One channel's or direct message's calls and recordings, which it plays
+     * with the player `playerOpen` loads; undefined without calls.
+     */
+    callsHistory(
+        channelId: HappyMessagingChannelId,
+        playerOpen: HappyCallRecordingPlayerOpen,
+    ): HappyCallsHistoryStore | undefined;
     [Symbol.dispose](): void;
 }
 
@@ -781,9 +787,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 sync: deps.sync,
                 team: deps.team,
                 mediaOpen,
+                channelKind: (channelId) =>
+                    [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden].find(
+                        ({ channel }) => channel.id === channelId,
+                    )?.channel.kind,
             }));
         },
-        callsHistory(channelId) {
+        callsHistory(channelId, playerOpen) {
             if (!callsAvailable()) return undefined;
             let history = callsHistoryStores.get(channelId);
             if (!history) {
@@ -791,6 +801,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                     channelId,
                     request: deps.request,
                     sync: deps.sync,
+                    playerOpen,
                 });
                 callsHistoryStores.set(channelId, history);
             }

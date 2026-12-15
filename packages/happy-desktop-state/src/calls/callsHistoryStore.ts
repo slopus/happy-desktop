@@ -9,7 +9,13 @@ import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
 import { callAnswerRead, callEventTargetRead, callRead, callRecordingRead } from "./callsRead.js";
 import { HAPPY_CALLS_EVENT_TYPES, happyCallPath, happyCallsChannelPath } from "./callsStore.js";
-import type { HappyCall, HappyCallId, HappyCallRecording } from "./callsTypes.js";
+import type {
+    HappyCall,
+    HappyCallId,
+    HappyCallRecording,
+    HappyCallRecordingPlayer,
+    HappyCallRecordingPlayerOpen,
+} from "./callsTypes.js";
 
 /** How many calls one read of a channel's history brings. */
 export const HAPPY_CALLS_HISTORY_PAGE = 20;
@@ -31,6 +37,15 @@ export interface HappyCallsHistorySnapshot {
     readonly recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>;
     /** The last read failed; what was held stays. */
     readonly error?: UserError;
+    /** The one recording this channel is playing, or paused in. */
+    readonly playback?: HappyCallsPlayback;
+    /** Why the last recording could not be played, and which it was. */
+    readonly playbackFailure?: { readonly callId: HappyCallId; readonly error: UserError };
+}
+
+export interface HappyCallsPlayback {
+    readonly callId: HappyCallId;
+    readonly status: "loading" | "playing" | "paused";
 }
 
 /**
@@ -46,6 +61,15 @@ export interface HappyCallsHistoryStore {
     olderLoad(): void;
     /** One recorded voice's bytes, as the server stores them; rejects with why not. */
     recordingFileRead(callId: HappyCallId, digest: string, signal?: AbortSignal): Promise<Blob>;
+    /**
+     * Plays a ready recording, every voice at its offset; another one playing
+     * stops. Playing the one paused resumes it.
+     */
+    recordingPlay(callId: HappyCallId): void;
+    recordingPause(): void;
+    /** How far into the playing recording playback is, in milliseconds. */
+    recordingPositionRead(): number;
+    playbackFailureDismiss(): void;
     [Symbol.dispose](): void;
 }
 
@@ -53,6 +77,7 @@ export interface HappyCallsHistoryStoreDeps {
     readonly channelId: HappyMessagingChannelId;
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    readonly playerOpen: HappyCallRecordingPlayerOpen;
 }
 
 const NO_CALLS: readonly HappyCall[] = [];
@@ -89,6 +114,8 @@ export function happyCallsHistoryStoreCreate(
     const recordingReading = new Map<HappyCallId, { again: boolean }>();
     let disposed = false;
     const life = new AbortController();
+    /** The recording loaded or loading, which `snapshot.playback` names. */
+    let player: { readonly abort: AbortController; held?: HappyCallRecordingPlayer } | undefined;
 
     const publish = (next: Partial<HappyCallsHistorySnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -114,7 +141,9 @@ export function happyCallsHistoryStoreCreate(
         const entry = { again: false };
         recordingReading.set(callId, entry);
         if (snapshot.recordings.get(callId) === undefined)
-            publish({ recordings: new Map(snapshot.recordings).set(callId, { status: "loading" }) });
+            publish({
+                recordings: new Map(snapshot.recordings).set(callId, { status: "loading" }),
+            });
         void deps
             .request("GET", `${happyCallPath(callId)}/recording`, undefined, undefined, life.signal)
             .then(
@@ -155,13 +184,20 @@ export function happyCallsHistoryStoreCreate(
         const query = new URLSearchParams({ limit: String(HAPPY_CALLS_HISTORY_PAGE) });
         if (before !== undefined) query.set("before", before);
         const answer = messagingRecordOf(
-            await deps.request("GET", `${listPath}?${query.toString()}`, undefined, undefined, life.signal),
+            await deps.request(
+                "GET",
+                `${listPath}?${query.toString()}`,
+                undefined,
+                undefined,
+                life.signal,
+            ),
         );
         const calls = messagingListOf(answer?.calls).flatMap((value) => {
             const call = callRead(value);
             return call ? [call] : [];
         });
-        const next = typeof answer?.next === "string" && answer.next !== "" ? answer.next : undefined;
+        const next =
+            typeof answer?.next === "string" && answer.next !== "" ? answer.next : undefined;
         return { calls, next };
     };
 
@@ -256,7 +292,10 @@ export function happyCallsHistoryStoreCreate(
                     }
                     dropped = false;
                 } else if (update.kind === "event") {
-                    const event = update.event as { readonly type: string; readonly payload: unknown };
+                    const event = update.event as {
+                        readonly type: string;
+                        readonly payload: unknown;
+                    };
                     const target = callEventTargetRead(event.payload);
                     if (target === undefined) continue;
                     if (event.type === "calls.call.updated") {
@@ -270,6 +309,41 @@ export function happyCallsHistoryStoreCreate(
                 }
             }
         })().catch(() => undefined);
+    };
+
+    const fileRead = (callId: HappyCallId, digest: string, signal?: AbortSignal): Promise<Blob> =>
+        deps
+            .request(
+                "GET",
+                `${happyCallPath(callId)}/recording/files/${encodeURIComponent(digest)}`,
+                undefined,
+                { accept: "application/octet-stream" },
+                signal ?? life.signal,
+            )
+            .then((bytes) => {
+                if (!(bytes instanceof Blob))
+                    throw new UserError("The server didn’t return the recording.");
+                return bytes;
+            });
+
+    const playerClose = (): void => {
+        const current = player;
+        player = undefined;
+        current?.abort.abort();
+        current?.held?.close();
+    };
+
+    const playbackPublish = (
+        callId: HappyCallId,
+        status: HappyCallsPlayback["status"] | undefined,
+        failure?: UserError,
+    ): void => {
+        const { playback: _playback, playbackFailure: _failure, ...rest } = snapshot;
+        snapshot = rest;
+        publish({
+            ...(status === undefined ? {} : { playback: { callId, status } }),
+            ...(failure === undefined ? {} : { playbackFailure: { callId, error: failure } }),
+        });
     };
 
     const store: HappyCallsHistoryStore = {
@@ -312,18 +386,82 @@ export function happyCallsHistoryStoreCreate(
         },
         async recordingFileRead(callId, digest, signal) {
             if (disposed) throw new UserError("Calls are closed here.");
-            const bytes = await deps.request(
-                "GET",
-                `${happyCallPath(callId)}/recording/files/${encodeURIComponent(digest)}`,
-                undefined,
-                { accept: "application/octet-stream" },
-                signal ?? life.signal,
-            );
-            if (!(bytes instanceof Blob)) throw new UserError("The server didn’t return the recording.");
-            return bytes;
+            return fileRead(callId, digest, signal);
+        },
+        recordingPlay(callId) {
+            if (disposed) return;
+            const current = snapshot.playback;
+            if (current?.callId === callId && player?.held) {
+                player.held.play();
+                playbackPublish(callId, "playing");
+                return;
+            }
+            if (current?.callId === callId) return;
+            const state = snapshot.recordings.get(callId);
+            if (state?.status !== "loaded" || state.recording.status !== "ready") return;
+            playerClose();
+            const entry: { readonly abort: AbortController; held?: HappyCallRecordingPlayer } = {
+                abort: new AbortController(),
+            };
+            player = entry;
+            playbackPublish(callId, "loading");
+            const owned = (): boolean => player === entry && !disposed;
+            void deps
+                .playerOpen(
+                    state.recording,
+                    (digest, signal) => fileRead(callId, digest, signal),
+                    {
+                        ended: () => {
+                            if (owned()) playbackPublish(callId, "paused");
+                        },
+                        failed: (error) => {
+                            if (!owned()) return;
+                            player = undefined;
+                            playbackPublish(callId, undefined, error);
+                        },
+                    },
+                    entry.abort.signal,
+                )
+                .then(
+                    (opened) => {
+                        if (!owned()) {
+                            opened.close();
+                            return;
+                        }
+                        entry.held = opened;
+                        opened.play();
+                        playbackPublish(callId, "playing");
+                    },
+                    (error: unknown) => {
+                        if (!owned()) return;
+                        player = undefined;
+                        playbackPublish(callId, undefined, happyAgentUserError(error));
+                    },
+                );
+        },
+        recordingPause() {
+            const current = snapshot.playback;
+            if (disposed || current === undefined) return;
+            if (current.status === "loading") {
+                playerClose();
+                playbackPublish(current.callId, undefined);
+                return;
+            }
+            player?.held?.pause();
+            playbackPublish(current.callId, "paused");
+        },
+        recordingPositionRead() {
+            return player?.held?.positionRead() ?? 0;
+        },
+        playbackFailureDismiss() {
+            if (disposed || snapshot.playbackFailure === undefined) return;
+            const { playbackFailure: _failure, ...rest } = snapshot;
+            snapshot = rest;
+            publish({});
         },
         [Symbol.dispose]() {
             disposed = true;
+            playerClose();
             life.abort();
             follow?.abort();
             follow = undefined;
