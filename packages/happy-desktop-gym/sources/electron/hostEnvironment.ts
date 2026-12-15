@@ -11,6 +11,8 @@ export function gymHostEnvironment(paths: GymRunPaths): Record<string, string> {
         TERM: "xterm-256color",
         USER: "happy-desktop-gym",
         TMPDIR: paths.tmp,
+        TEMP: paths.tmp,
+        TMP: paths.tmp,
         XDG_CACHE_HOME: join(paths.home, ".cache"),
         XDG_CONFIG_HOME: join(paths.home, ".config"),
         XDG_DATA_HOME: join(paths.home, ".local", "share"),
@@ -35,7 +37,5 @@ export function gymHostEnvironment(paths: GymRunPaths): Record<string, string> {
         USERPROFILE: paths.home,
         APPDATA: join(paths.home, "AppData", "Roaming"),
         LOCALAPPDATA: join(paths.home, "AppData", "Local"),
-        TEMP: paths.tmp,
-        TMP: paths.tmp,
     };
 }

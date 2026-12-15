@@ -1,3 +1,4 @@
+import "../../../../scripts/test-scratch.mjs";
 import { gymPrepare, gymRun } from "./gym.js";
 import { gymProfilesList } from "./manifest.js";
 import { gymRunClean, gymRunsRootResolve } from "./paths.js";

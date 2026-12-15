@@ -14,12 +14,16 @@
  *
  * BENCH_URL=http://127.0.0.1:5193/ BENCH_OUT=/abs/dir node --import tsx bench.ts
  */
+import "../../../../scripts/test-scratch.mjs";
+import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Browser } from "playwright";
 
 const url = process.env.BENCH_URL ?? "http://127.0.0.1:5193/";
-const out = process.env.BENCH_OUT ?? "/tmp/mention-bench";
+const out =
+    process.env.BENCH_OUT ??
+    fileURLToPath(new URL("../../../../.context/benchmarks/mention-bench", import.meta.url));
 const variants = (process.env.BENCH_VARIANTS ?? "plain,layer").split(",");
 const repeats = Number(process.env.BENCH_REPEATS ?? "3");
 const keys = Number(process.env.BENCH_KEYS ?? "40");

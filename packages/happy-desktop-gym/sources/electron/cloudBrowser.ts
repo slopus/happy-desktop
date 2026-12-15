@@ -177,7 +177,9 @@ export async function gymCloudBrowserRun(
             env: {
                 PATH: process.env.PATH ?? "/usr/bin:/bin",
                 HOME: paths.root,
-                TMPDIR: process.env.TMPDIR ?? "/tmp",
+                TMPDIR: paths.tmp,
+                TMP: paths.tmp,
+                TEMP: paths.tmp,
                 ...linuxDisplayEnvironment(),
                 HAPPY_CLOUD_BROWSER_HARNESS: JSON.stringify({
                     serverUrl: target.serverUrl,

@@ -7,12 +7,16 @@
  * Serve a production Blueprint build (`vite build --config vite.bench.config.ts`)
  * and run: BENCH_URL=http://127.0.0.1:5193/ BENCH_OUT=/abs/dir node --import tsx align.ts
  */
+import "../../../../scripts/test-scratch.mjs";
+import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chromium, type Page } from "playwright";
 
 const url = process.env.BENCH_URL ?? "http://127.0.0.1:5193/";
-const out = process.env.BENCH_OUT ?? "/tmp/mention-align";
+const out =
+    process.env.BENCH_OUT ??
+    fileURLToPath(new URL("../../../../.context/benchmarks/mention-align", import.meta.url));
 const variant = process.env.BENCH_VARIANT ?? "layer";
 mkdirSync(out, { recursive: true });
 

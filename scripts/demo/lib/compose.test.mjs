@@ -1,3 +1,4 @@
+import "../../test-scratch.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";

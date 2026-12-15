@@ -13,6 +13,8 @@ GYM=${SCRIPT:h:h}
 RUN=${PERF_RUN_DIR:?}
 SOCKET=$RUN/h/agent/server.sock
 if (( ${#SOCKET} > 103 )); then echo "PERF_RUN_DIR is too long for the daemon socket: $SOCKET" >&2; exit 1; fi
+mkdir -p "$RUN/tmp"
+export TMPDIR="$RUN/tmp" TMP="$RUN/tmp" TEMP="$RUN/tmp"
 export PERF_PROBE_DIR=$RUN/probe
 
 daemon() {

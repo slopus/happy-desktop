@@ -7,7 +7,7 @@
         ".": "./src/index.ts"
     },
     "scripts": {
-        "test": "vitest run",
+        "test": "node --import ../../scripts/test-scratch.mjs ./node_modules/vitest/vitest.mjs run",
         "typecheck": "tsc --project tsconfig.json",
         "format": "oxfmt --write .",
         "format:check": "oxfmt --check .",

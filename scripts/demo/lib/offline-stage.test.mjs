@@ -1,14 +1,16 @@
+import "../../test-scratch.mjs";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { once } from "node:events";
 import { test } from "node:test";
 import { offlineStageInstall } from "./offline-stage.mjs";
 import { nativeCredentialPrepare } from "../scenario/native-credential.mjs";
 
 test("full-app transport preserves HTTP bodies, SSE delivery and cancellation through Unix", async () => {
-    const root = await mkdtemp(resolve(".s-"));
+    const root = await mkdtemp(join(tmpdir(), "stage-"));
     const socketPath = join(root, "s");
     const tokenPath = join(root, "token");
     await writeFile(tokenPath, "test-token");
@@ -140,7 +142,7 @@ test("full-app transport preserves HTTP bodies, SSE delivery and cancellation th
 });
 
 test("native credential copy verifies identity, excludes refresh and preserves source", async () => {
-    const root = await mkdtemp(resolve(".c-"));
+    const root = await mkdtemp(join(tmpdir(), "credential-"));
     try {
         const source = join(root, "source.json");
         const home = join(root, "private");

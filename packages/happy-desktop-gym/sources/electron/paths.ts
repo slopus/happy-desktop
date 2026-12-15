@@ -12,7 +12,7 @@ import {
     writeFile,
 } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { happyAgentDaemonPathsResolve } from "../../../happy-desktop-electron/sources/main/happyAgentDaemonClient.js";
@@ -60,9 +60,9 @@ export function workspaceRootResolve(): string {
     return resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 }
 
-/** Short, host-temporary ownership root shared by every desktop Gym run. */
+/** Keep explicit prepare/run/clean invocations on the same disk-backed root. */
 export function gymRunsRootResolve(): string {
-    return resolve(tmpdir(), RUNS_DIRECTORY);
+    return resolve(workspaceRootResolve(), ".context", RUNS_DIRECTORY);
 }
 
 export async function gymRunPathsCreate(

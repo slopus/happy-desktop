@@ -92,6 +92,16 @@ done.
 
 ## Tests
 
+Keep scratch on disk in a private run directory under the ignored workspace
+`.context/`. Never write test, smoke, benchmark or recording data to `/tmp`,
+which is often memory-backed. Set `TMPDIR`, `TEMP` and `TMP` before starting
+workers, browsers or other tools. Remove each run's scratch when it ends.
+
+Use normal TCP connections on `127.0.0.1` for fixtures and test services.
+Bind an ephemeral port, wait for the listener or child to become ready, and
+close connections and stop owned children during cleanup. Cover Unix socket
+path parsing with inert values only. Never open Unix domain sockets in tests.
+
 Do not write tests unless the user asked for them. No unit tests, no `gym`
 tests, no browser tests — not "just one to be safe", not as a side effect of
 touching a file that already has tests. Verify your change by building and

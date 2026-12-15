@@ -1,3 +1,4 @@
+import "../../../../scripts/test-scratch.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -119,6 +120,8 @@ async function main(): Promise<number> {
             HAPPY_HOME_DIR: join(home, ".happy"),
             PATH: "/usr/bin:/bin:/usr/sbin:/sbin",
             TMPDIR: root,
+            TEMP: root,
+            TMP: root,
             XDG_CONFIG_HOME: join(home, ".config"),
             XDG_CACHE_HOME: join(home, ".cache"),
             XDG_DATA_HOME: join(home, ".local", "share"),

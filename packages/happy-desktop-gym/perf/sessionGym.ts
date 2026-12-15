@@ -11,6 +11,7 @@
  * PERF_DAEMON_PID, PERF_OUT (results JSON), PERF_LABEL, PERF_STREAM_MS, PERF_DAEMON_START (a command that
  * starts the daemon again over the same data, for the reload window) and PERF_DAEMON_PIDFILE.
  */
+import "../../../scripts/test-scratch.mjs";
 import { execFileSync, spawn } from "node:child_process";
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { request } from "node:http";

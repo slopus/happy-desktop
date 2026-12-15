@@ -17,6 +17,7 @@
  * opened with `?documents=blueprint-documents`. A page that reads documents
  * (the Gen UI page does) renders those instead of its built-in fixtures.
  */
+import "./test-scratch.mjs";
 import { spawnSync } from "node:child_process";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";

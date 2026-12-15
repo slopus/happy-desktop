@@ -1,3 +1,4 @@
+import "./test-scratch.mjs";
 import { spawnSync } from "node:child_process";
 import { basename } from "node:path";
 import {
