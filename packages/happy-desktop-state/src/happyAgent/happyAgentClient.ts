@@ -993,6 +993,94 @@ export async function happyAgentCloudFileTreeRead(
     );
 }
 
+/**
+ * Media types a Happy Cloud file is previewed as, by extension: the same ones
+ * the desktop host previews a local file as.
+ */
+const CLOUD_PREVIEW_CONTENT_TYPE: Readonly<Record<string, string>> = {
+    aac: "audio/aac",
+    avif: "image/avif",
+    bmp: "image/bmp",
+    flac: "audio/flac",
+    gif: "image/gif",
+    heic: "image/heic",
+    ico: "image/x-icon",
+    jpeg: "image/jpeg",
+    jpg: "image/jpeg",
+    m4a: "audio/mp4",
+    m4v: "video/x-m4v",
+    mkv: "video/x-matroska",
+    mov: "video/quicktime",
+    mp3: "audio/mpeg",
+    mp4: "video/mp4",
+    ogg: "audio/ogg",
+    pdf: "application/pdf",
+    png: "image/png",
+    svg: "image/svg+xml",
+    tiff: "image/tiff",
+    wav: "audio/wav",
+    webm: "video/webm",
+    webp: "image/webp",
+};
+
+/**
+ * One Happy Cloud file for showing, read where its save reads it: the server's
+ * download route answers the bytes typed by extension, a range of them if
+ * asked, so a picture or a video fetches it itself and nothing holds it whole.
+ * The file's folder is listed first, which says the file is there and gives its
+ * size and modification time without reading it; the two stand for its version,
+ * and a changed file gets a new address, so the preview fetches it again.
+ */
+export async function happyAgentCloudFileBytesRead(
+    client: Pick<HappyAgentClient, "endpoint" | "getAgentFileTree">,
+    at: HappyAgentCloudFilesAt | null,
+    path: string,
+    signal?: AbortSignal,
+): Promise<HappyAgentWorkspaceFileBytes> {
+    if (at === null) throw new UserError("This conversation has no computer attached.");
+    const slash = path.lastIndexOf("/");
+    const folder = slash < 0 ? "" : path.slice(0, slash);
+    const name = path.slice(slash + 1);
+    let cursor: string | undefined;
+    for (;;) {
+        const page = await client.getAgentFileTree(
+            at.agentId,
+            {
+                computerId: at.computerId,
+                ...(folder === "" ? {} : { path: folder }),
+                ...(cursor === undefined ? {} : { cursor }),
+                limit: 500,
+            },
+            { signal },
+        );
+        const entry = page.entries.find((candidate) => candidate.name === name);
+        if (entry !== undefined) {
+            if (entry.type === "directory") throw new UserError(`${name} is a folder.`);
+            // A sandbox without `stat` leaves both unknown (`null`).
+            const size = entry.size ?? 0;
+            const version = `${entry.size ?? ""}:${entry.modified ?? ""}`;
+            const dot = name.lastIndexOf(".");
+            const extension = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+            const url = endpointUrl(
+                client.endpoint,
+                `v0/agents/${encodeURIComponent(at.agentId)}/file`,
+                { computerId: at.computerId, path, download: true },
+            );
+            return {
+                path,
+                contentType: CLOUD_PREVIEW_CONTENT_TYPE[extension] ?? "application/octet-stream",
+                // The fragment never reaches the server; it only makes a new
+                // version a new address.
+                url: `${url}#v=${encodeURIComponent(version)}`,
+                size,
+                hash: version,
+            };
+        }
+        if (page.nextCursor === null) throw new UserError(`${name} is no longer there.`);
+        cursor = page.nextCursor;
+    }
+}
+
 /** Why a changed file shows no diff on a server that cannot read its old side. */
 export const HAPPY_AGENT_DIFF_UNAVAILABLE = "Diff not available on this server yet.";
 
@@ -1400,8 +1488,13 @@ export function happyAgentWorkspaceClientCreate(
             })();
             return () => follow.abort();
         },
-        workspaceFileBytesRead: (groupId, path, signal) =>
-            deps.hostServices.workspaceFileBytesRead(groupId, path, signal),
+        workspaceFileBytesRead: (groupId, path, signal) => {
+            // Happy Cloud's files are on its own server, not the desktop host's.
+            const cloud = cloudFilesAt(groupId);
+            return cloud === undefined
+                ? deps.hostServices.workspaceFileBytesRead(groupId, path, signal)
+                : happyAgentCloudFileBytesRead(deps.client, cloud, path, signal);
+        },
         workspaceFileDownloadUrl: async (groupId, path) => {
             const cloud = cloudFilesAt(groupId);
             if (cloud === undefined)
