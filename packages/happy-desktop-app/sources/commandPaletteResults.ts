@@ -1145,7 +1145,9 @@ function messagingRows(input: CommandPaletteInput): Ranked[] {
     const messaging = input.messaging;
     if (messaging?.status !== "ready") return [];
     const query = input.query.trim().toLowerCase();
-    return [...messaging.channels, ...messaging.dms].flatMap(({ channel }): Ranked[] => {
+    // What the reader hid from the sidebar is still theirs to find here.
+    const entries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
+    return entries.flatMap(({ channel }): Ranked[] => {
         const title = happyMessagingChannelTitle(channel, messaging.people, messaging.viewerId);
         const meta =
             channel.kind === "dm"

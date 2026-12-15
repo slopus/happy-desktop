@@ -43,6 +43,16 @@ import {
 
 export const messagingRowId = (id: string) => `messaging:${id}`;
 
+/** The Direct messages heading's menu item that shows one hidden direct message again. */
+const MESSAGING_MENU_SHOW_PREFIX = "show:";
+
+/** The direct message a Direct messages heading menu item shows again, if it is one. */
+export function messagingSectionMenuShown(actionId: string): HappyMessagingChannelId | undefined {
+    return actionId.startsWith(MESSAGING_MENU_SHOW_PREFIX)
+        ? (actionId.slice(MESSAGING_MENU_SHOW_PREFIX.length) as HappyMessagingChannelId)
+        : undefined;
+}
+
 export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSection[] {
     if (snapshot.status !== "ready") return [];
     const rows = (entries: readonly HappyMessagingJoinedChannel[]): SidebarSection["items"] =>
@@ -83,6 +93,9 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                 ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
             };
         });
+    // Hidden channels are shown again from Browse channels; hidden direct
+    // messages from their heading, which offers them while there are any.
+    const hiddenDms = snapshot.hidden.filter(({ channel }) => channel.kind === "dm");
     return [
         {
             id: "messaging-channels",
@@ -97,6 +110,26 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
             label: "Direct messages",
             items: rows(snapshot.dms),
             action: { icon: "plus", label: "New direct message" },
+            ...(hiddenDms.length === 0
+                ? {}
+                : {
+                      secondaryAction: {
+                          icon: "eye-off",
+                          label: "Hidden direct messages",
+                          reveal: "hover",
+                          menuItems: [
+                              { kind: "label", label: "Hidden direct messages" },
+                              ...hiddenDms.map(
+                                  ({ channel }): MenuItem => ({
+                                      kind: "item",
+                                      id: `${MESSAGING_MENU_SHOW_PREFIX}${channel.id}`,
+                                      label: `Show ${happyMessagingChannelTitle(channel, snapshot.people, snapshot.viewerId)}`,
+                                      icon: "eye",
+                                  }),
+                              ),
+                          ],
+                      },
+                  }),
         },
     ];
 }
@@ -142,6 +175,10 @@ export function messagingMenuItems(entry: HappyMessagingJoinedChannel): MenuItem
                 checked: entry.membership.notify === id,
             }),
         ),
+        { kind: "separator" },
+        entry.membership.hidden
+            ? { kind: "item", id: "show", label: "Show in sidebar", icon: "eye" }
+            : { kind: "item", id: "hide", label: "Hide from sidebar", icon: "eye-off" },
         ...(entry.channel.kind === "channel"
             ? ([
                   { kind: "separator" },
@@ -172,6 +209,10 @@ export function messagingMenuSelect(
             break;
         case "leave":
             store.channelLeave(channelId);
+            break;
+        case "hide":
+        case "show":
+            store.channelHiddenUpdate(channelId, action === "hide");
             break;
         case "all":
         case "mentions":
@@ -219,10 +260,14 @@ export function HappyMessagingDialogs(props: {
                 <HappyMessagingBrowseDialog
                     {...error}
                     channels={dialog.channels}
+                    hidden={props.snapshot.hidden.flatMap(({ channel }) =>
+                        channel.kind === "channel" ? [channel] : [],
+                    )}
                     joining={dialog.joining}
                     status={dialog.status}
                     onClose={store.dialogClose}
                     onJoin={(id) => void store.channelJoin(id).then(props.onOpen, () => undefined)}
+                    onShow={(id) => store.channelHiddenUpdate(id, false)}
                 />
             );
     }

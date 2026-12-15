@@ -24,6 +24,7 @@ import {
     HappyMessagingView,
     messagingMenuItems,
     messagingMenuSelect,
+    messagingSectionMenuShown,
     messagingRowId,
     messagingSections,
 } from "./views/HappyMessagingView";
@@ -4596,7 +4597,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
-    const messagingEntries = [...messaging.channels, ...messaging.dms];
+    // Hidden ones included: an open channel keeps its name and menu once hidden.
+    const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
     const messagingEntryOf = (rowId: string) =>
         messagingEntries.find(({ channel }) => messagingRowId(channel.id) === rowId);
     /* A channel's settings open over the channel itself, so asking for them
@@ -5330,6 +5332,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             // The Bots heading's menu of hidden bots puts one, or all, back.
             onSectionMenuSelect={(sectionId, _source, actionId) => {
+                if (sectionId === "messaging-dms") {
+                    const shown = messagingSectionMenuShown(actionId);
+                    if (shown) messagingStore.channelHiddenUpdate(shown, false);
+                    return;
+                }
                 const section = happyAgentSectionParse(sectionId);
                 if (section?.kind !== "bots") return;
                 const happyAgent = happyAgentOf(section.happyAgentId);

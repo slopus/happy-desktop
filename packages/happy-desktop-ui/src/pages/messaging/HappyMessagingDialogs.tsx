@@ -222,10 +222,14 @@ export interface HappyMessagingBrowseDialogProps {
     readonly status: "loading" | "ready";
     /** Public channels the reader is not in. */
     readonly channels: readonly HappyMessagingChannel[];
+    /** Channels the reader is in and hid from the sidebar, listed first to show again. */
+    readonly hidden?: readonly HappyMessagingChannel[];
     /** Joins asked for and not answered yet. */
     readonly joining: readonly HappyMessagingChannelId[];
     readonly error?: string;
     onJoin: (channelId: HappyMessagingChannelId) => void;
+    /** Puts a hidden channel back in the sidebar. */
+    onShow?: (channelId: HappyMessagingChannelId) => void;
     onClose: () => void;
 }
 
@@ -236,12 +240,15 @@ export function happyMessagingMemberCountText(count: number): string {
 
 /**
  * The public channels the reader is not in yet, to find one by name or
- * topic and join it. A joined channel leaves the list and opens.
+ * topic and join it. A joined channel leaves the list and opens. Channels
+ * the reader hid from the sidebar lead the list, to show again.
  */
 export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProps) {
     const [query, setQuery] = useState("");
     const needle = query.trim().toLowerCase();
-    const shown = props.channels.filter(
+    const hidden = props.hidden ?? [];
+    const hiddenIds = new Set(hidden.map((channel) => channel.id));
+    const shown = [...hidden, ...props.channels].filter(
         (channel) =>
             needle === "" ||
             (channel.name ?? "").includes(needle) ||
@@ -277,7 +284,7 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                     {props.status === "loading" ? null : shown.length === 0 ? (
                         <EmptyState
                             description={
-                                props.channels.length === 0
+                                props.channels.length + hidden.length === 0
                                     ? "You're in every public channel here. Make a new one from the sidebar."
                                     : `No channel matches “${query.trim()}”.`
                             }
@@ -294,7 +301,12 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                                     key={channel.id}
                                 >
                                     <span className="happy-messaging-browse__mark">
-                                        <Icon name="hash" size={16} />
+                                        <Icon
+                                            name={
+                                                channel.visibility === "private" ? "lock" : "hash"
+                                            }
+                                            size={16}
+                                        />
                                     </span>
                                     <span className="happy-messaging-browse__text">
                                         <span className="happy-messaging-browse__name">
@@ -306,14 +318,24 @@ export function HappyMessagingBrowseDialog(props: HappyMessagingBrowseDialogProp
                                                 : `${happyMessagingMemberCountText(channel.memberCount)} · ${channel.topic}`}
                                         </span>
                                     </span>
-                                    <Button
-                                        loading={props.joining.includes(channel.id)}
-                                        onClick={() => props.onJoin(channel.id)}
-                                        size="small"
-                                        variant="secondary"
-                                    >
-                                        Join
-                                    </Button>
+                                    {hiddenIds.has(channel.id) ? (
+                                        <Button
+                                            onClick={() => props.onShow?.(channel.id)}
+                                            size="small"
+                                            variant="secondary"
+                                        >
+                                            Show
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            loading={props.joining.includes(channel.id)}
+                                            onClick={() => props.onJoin(channel.id)}
+                                            size="small"
+                                            variant="secondary"
+                                        >
+                                            Join
+                                        </Button>
+                                    )}
                                 </div>
                             ))}
                         </div>
