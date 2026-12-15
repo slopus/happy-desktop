@@ -1771,9 +1771,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const draftStampAfter = (previous: AgentDraftSnapshot, at: number): number =>
         Math.max(at, (previous.updatedAt ?? 0) + 1);
 
-    const draftHoldsText = (draft: AgentDraftSnapshot | undefined): boolean =>
-        (draft?.value?.text ?? "") !== "";
-
     const replaceDraft = (agentId: string, draft: AgentDraftSnapshot): void => {
         const previous = agentDrafts.get(agentId);
         agentDrafts.set(agentId, draft);
@@ -1783,11 +1780,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             publishSession(entry);
         }
         // A row shows the mode a draft picks at once. The start of its text
-        // follows a second after typing pauses, or at once when it empties,
+        // follows a second after typing pauses, even for the first character,
+        // or at once when it empties,
         // so typing does not redraw every list on each keystroke.
         if (
             config !== undefined &&
-            draftHoldsText(previous) === draftHoldsText(draft) &&
             deepEqual(
                 modeOf(config, previous, agentModes.get(agentId)),
                 modeOf(config, draft, agentModes.get(agentId)),
