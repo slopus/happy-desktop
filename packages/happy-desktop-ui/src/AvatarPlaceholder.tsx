@@ -51,11 +51,6 @@ export function avatarPlaceholderIndex(seed: string): number {
     return avatarPlaceholderHash(seed) % AVATAR_PLACEHOLDER_COUNT;
 }
 
-/** The address of the still `seed` picks, for a host that gives it to something as its picture. */
-export function avatarPlaceholderStillUrl(seed: string): string {
-    return stillOf(avatarPlaceholderIndex(seed));
-}
-
 /**
  * Animated avatars: whether placeholders are drawn live by their shader
  * rather than shown as their stills. Off unless the host turns it on

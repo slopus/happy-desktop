@@ -1,6 +1,5 @@
 import {
     happyAgentPicturePickStoreCreate,
-    happyAgentProfilePhotoRead,
     happyCloudDeviceSignInStoreCreate,
     happyCloudFlowStart,
     happyCloudFlowStep,
@@ -150,21 +149,6 @@ export interface DesktopCloudConnectServers {
     signInShow?(connectionId: string): void;
 }
 
-/**
- * A bundled asset's bytes. The bundler inlines a small one as a `data:` URL,
- * which the window's content policy keeps `fetch` from reading, so that one is
- * decoded here.
- */
-async function assetRead(url: string): Promise<Blob | undefined> {
-    const inlined = /^data:([^;,]+);base64,(.*)$/.exec(url);
-    if (inlined)
-        return new Blob([Uint8Array.from(atob(inlined[2]), (c) => c.charCodeAt(0))], {
-            type: inlined[1],
-        });
-    const response = await fetch(url);
-    return response.ok ? response.blob() : undefined;
-}
-
 const LOGO_PRESSES = 10;
 const LOGO_WINDOW_MS = 4000;
 const RESEND_COOLDOWN_MS = 60_000;
@@ -263,8 +247,6 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly memory?: DesktopCloudSignInMemory;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
-    /** The placeholder still a seed picks, given to a new server without a chosen picture. */
-    readonly placeholderStillUrl?: (seed: string) => string;
     /** Whether a server, by its connection ID, is already in this app. */
     readonly inApp?: (connectionId: string) => boolean;
     /** The shell's word on each server's own sign-in. Absent, no server is signed in. */
@@ -301,9 +283,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let accountSeen = false;
     let said: string | undefined;
     let form: NameForm | undefined;
-    let made:
-        | { readonly server: string; readonly seed: string; picture?: HappyAgentAvatarImage }
-        | undefined;
+    let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
     let drawnAs: "form" | "row" | "reservation" | "device" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
     const known = new Map<string, HappyCloudServer>();
@@ -643,22 +623,17 @@ export function desktopCloudConnectStoreCreate(input: {
     };
 
     /**
-     * The picture a server the form made is given: the one chosen, else the
-     * form's placeholder. Taken once, so a server kept and later let in keeps it.
+     * The picture a server the form made is given: only one the person chose.
+     * Without one the server is sent none, and the app draws its own
+     * placeholder. Taken once, so a server kept and later let in keeps it.
      */
     const madePicture = async (
         server: string,
     ): Promise<{ readonly picture?: HappyAgentAvatarImage } | undefined> => {
         const here = made?.server === server ? made : undefined;
         if (!here) return undefined;
-        const { placeholderStillUrl } = input;
         if (!here.picture && picture)
-            here.picture = await (async () => {
-                const chosen = await picture.pictureTake();
-                if (chosen || !placeholderStillUrl) return chosen;
-                const still = await assetRead(placeholderStillUrl(here.seed));
-                return still ? happyAgentProfilePhotoRead(still) : undefined;
-            })().catch(() => undefined);
+            here.picture = await picture.pictureTake().catch(() => undefined);
         return here.picture ? { picture: here.picture } : {};
     };
 
@@ -816,7 +791,7 @@ export function desktopCloudConnectStoreCreate(input: {
         }
         if (after.kind === "connecting" && before.kind === "creating") {
             drawnAs = "form";
-            if (form) made = { server: after.server, seed: form.placeholderSeed };
+            if (form) made = { server: after.server };
         } else if (after.kind === "connecting" && before.kind === "list") drawnAs = "row";
         // A server signed in to from a phone is asked as a kept one, and
         // drawn as its confirmation until it is in or waits its turn.

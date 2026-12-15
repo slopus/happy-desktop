@@ -118,7 +118,6 @@ import {
     happyAgentOnboardingCovers,
 } from "happy-desktop-state";
 import {
-    avatarPlaceholderStillUrl,
     CodeHighlightWorkers,
     commandShortcut,
     commandShortcutMatches,
@@ -2825,7 +2824,6 @@ if (cloudWebJoinOpened) {
                       bridge: desktopBridge,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
-                      placeholderStillUrl: avatarPlaceholderStillUrl,
                       inApp: cloudServerInApp,
                       servers: {
                           ask: happyAgentCloudAsk,
