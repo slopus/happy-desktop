@@ -104,6 +104,12 @@ export interface HappyCallsStore {
     /** A voice's level, 0 to 1, read on demand: `self` for the reader's own. */
     levelRead(participantId: HappyCallParticipantId | "self"): number;
     failureDismiss(): void;
+    /**
+     * Whether calls are offered here. Off, nothing rings, nothing new is
+     * started or joined, and events are followed only until a call going on
+     * ends. On, which the store starts as, it follows them again.
+     */
+    availableUpdate(available: boolean): void;
     [Symbol.dispose](): void;
 }
 
@@ -163,6 +169,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     let attempt: Attempt | undefined;
     let follow: AbortController | undefined;
     let ringTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Whether calls are offered here; see `availableUpdate`. */
+    let available = true;
     let disposed = false;
 
     const publish = (next: Partial<HappyCallsSnapshot>): void => {
@@ -188,6 +196,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     const ringsUntil = (call: HappyCall): number | undefined => {
         const viewerId = deps.team().viewerId;
         if (
+            !available ||
             call.status !== "ringing" ||
             viewerId === undefined ||
             call.startedBy === viewerId ||
@@ -234,6 +243,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         current.media?.close();
         activeClear(failure);
         incomingUpdate();
+        followSync();
     };
 
     /** Takes a call as the server answered it. */
@@ -299,6 +309,19 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         const ids = new Set(calls.keys());
         if (attempt?.callId !== undefined) ids.add(attempt.callId);
         for (const id of ids) callRead(id);
+    };
+
+    /**
+     * Follows `calls.*` events while someone watches and calls are offered,
+     * or while a call goes on here, which must hear its own end.
+     */
+    const followSync = (): void => {
+        const wanted = !disposed && listeners.size > 0 && (available || attempt !== undefined);
+        if (wanted) followStart();
+        else if (follow) {
+            follow.abort();
+            follow = undefined;
+        }
     };
 
     const followStart = (): void => {
@@ -482,6 +505,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         send: () => Promise<unknown>,
     ): Promise<void> => {
         if (disposed) throw new UserError("Calls are closed here.");
+        if (!available) throw new UserError("Voice calls are turned off on this server.");
         if (attempt) store.callLeave();
         failureClear();
         const current: Attempt = { controller: new AbortController() };
@@ -552,7 +576,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         subscribe(listener) {
             if (disposed) return () => undefined;
             listeners.add(listener);
-            if (listeners.size === 1) followStart();
+            if (listeners.size === 1) followSync();
             let released = false;
             return () => {
                 if (released) return;
@@ -585,6 +609,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             attemptEnd(current);
             // A join the server has not answered yet is left once it answers.
             if (callId !== undefined) leaveSend(callId);
+        },
+        availableUpdate(next) {
+            if (disposed || available === next) return;
+            available = next;
+            incomingUpdate();
+            followSync();
+            // Turned back on: the calls it knows are read again, as after a lost connection.
+            if (next && follow) reconcile();
         },
         callDecline(callId) {
             if (disposed || declined.has(callId)) return;

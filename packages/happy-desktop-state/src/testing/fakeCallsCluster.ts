@@ -85,6 +85,8 @@ export interface FakeCallsCluster {
     /** The next request to the route is refused, or never answered. */
     refuseNext(method: string, pathStart: string, status: number, body: unknown): void;
     failNext(method: string, pathStart: string): void;
+    /** Turns the `voice_calls` feature flag on or off, announced as `config.updated`. */
+    voiceCallsUpdate(on: boolean): void;
     /** Moves the clock: a direct message's ring past 45 s is missed. */
     advance(milliseconds: number): void;
 }
@@ -98,9 +100,11 @@ export interface FakeCallsClusterOptions {
     readonly relayTtlMs?: number;
     /** Each change, as the cluster publishes it. */
     readonly event?: (
-        type: "calls.call.updated" | "calls.recording.updated",
+        type: "calls.call.updated" | "calls.recording.updated" | "config.updated",
         payload: unknown,
     ) => void;
+    /** Whether `GET /v0/config` lists the `voice_calls` feature flag; on unless said. */
+    readonly voiceCalls?: boolean;
     readonly now?: number;
 }
 
@@ -120,6 +124,7 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
     const refusals: { method: string; pathStart: string; status: number; body: unknown }[] = [];
     const failures: { method: string; pathStart: string }[] = [];
 
+    let voiceCalls = options.voiceCalls ?? true;
     const idNext = (prefix: string) => `${prefix}_${String(++serial)}`;
     const wire = (call: FakeCall) => ({
         id: call.id,
@@ -275,6 +280,8 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
         const [route, search = ""] = path.split("?");
         const parts = (route ?? "").split("/").map(decodeURIComponent);
         const viewer = options.viewerId;
+        if (method === "GET" && route === "v0/config")
+            return { config: { featureFlags: voiceCalls ? ["voice_calls"] : [] } };
         // v0/messaging/channels/{id}/call and /calls
         if (parts[1] === "messaging" && parts[2] === "channels" && parts[3] !== undefined) {
             const channelId = parts[3];
@@ -437,6 +444,10 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
             }
             recordings.set(callId, recording);
             options.event?.("calls.recording.updated", { callId, status });
+        },
+        voiceCallsUpdate(on) {
+            voiceCalls = on;
+            options.event?.("config.updated", {});
         },
         fileAdd(digest, bytes) {
             files.set(digest, bytes);

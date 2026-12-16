@@ -264,3 +264,12 @@ export function callRefusalMoot(error: unknown): boolean {
             error.code === "not_ringing")
     );
 }
+
+/** The external feature flag that turns voice calls on, among `GET /v0/config`'s `featureFlags`. */
+export const HAPPY_CALLS_FEATURE_FLAG = "voice_calls";
+
+/** Whether `GET /v0/config`'s answer turns voice calls on; anything else reads as off. */
+export function callsFeatureFlagRead(answer: unknown): boolean {
+    const flags = messagingRecordOf(messagingRecordOf(answer)?.config)?.featureFlags;
+    return Array.isArray(flags) && flags.includes(HAPPY_CALLS_FEATURE_FLAG);
+}
