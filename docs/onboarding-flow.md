@@ -68,8 +68,11 @@ cache can draw a step but cannot start pairing or submit completion.
   plugin's dialog, keeps its own way back to that step.
 
 Desktop keeps its computer step, moving it ahead of AI when the shell can find
-local sign-ins. The existing parser filters retired avatar and both payment IDs
-while payment collection is disabled. The inference gate decides access via
+local sign-ins. The parser filters the retired avatar gate. The `payment`
+gate is the inference top-up: the server offers its amounts and currency in
+the gate's data and makes it required when the team runs on Happy Inference
+with no credit; once a top-up lands the step moves on by itself. The
+inference gate decides access via
 `canComplete`. Live permissions select private or team storage and the team-only
 Bedrock and Custom rows.
 

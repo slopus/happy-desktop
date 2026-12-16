@@ -82,7 +82,18 @@ export type HappyAgentOnboardingGate = HappyAgentOnboardingGateCommon &
               readonly playStoreUrl: string | null;
           }
         | { readonly kind: "paymentMethod" }
-        | { readonly kind: "payment" }
+        | {
+              readonly kind: "payment";
+              /** The top-ups the step offers, in minor units of `currency`, smallest first. */
+              readonly amounts: readonly number[];
+              /** The team's billing currency, lowercase, such as `usd`. */
+              readonly currency: string;
+              /**
+               * The team runs on Happy Inference and holds no credit, so its
+               * agents cannot answer until some is added.
+               */
+              readonly requiredForInference: boolean;
+          }
         /** A gate this client predates. Blocking, it asks for an update; otherwise it is passed over. */
         | { readonly kind: "unknown" }
     );
@@ -101,9 +112,8 @@ export function happyAgentOnboardingGateRetired(id: string): id is HappyAgentOnb
 }
 
 /**
- * The top-up step a server may still name. Onboarding asks for no credit, so
- * it is no step and no setting here; its screen stays in the code for when it
- * does.
+ * The top-up step, whose requirement the server sets from the team's credit
+ * and inference: a step of the flow, but no setting an owner changes.
  */
 export function happyAgentOnboardingGateTopUp(id: string): boolean {
     return id === "payment";
@@ -151,7 +161,6 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     const gate = recordOf(value);
     const id = textOf(gate?.id);
     if (!gate || id === "" || happyAgentOnboardingGateRetired(id)) return undefined;
-    if (happyAgentOnboardingGateTopUp(id)) return undefined;
     // `off` gates are omitted by the server; anything else unrecognised is the stricter reading.
     const requirement = gate.requirement === "optional" ? "optional" : "required";
     const status = STATUSES.find((status) => status === gate.status) ?? "open";
@@ -170,8 +179,17 @@ function gateRead(value: unknown): HappyAgentOnboardingGate | undefined {
     switch (id) {
         case "profile":
         case "paymentMethod":
-        case "payment":
             return { ...common, kind: id };
+        case "payment":
+            return {
+                ...common,
+                kind: "payment",
+                amounts: (Array.isArray(data.amounts) ? data.amounts : [])
+                    .filter((amount): amount is number => Number.isInteger(amount) && amount > 0)
+                    .sort((a, b) => a - b),
+                currency: textOf(data.currency).toLowerCase(),
+                requiredForInference: data.requiredForInference === true,
+            };
         case "inference":
             return {
                 ...common,

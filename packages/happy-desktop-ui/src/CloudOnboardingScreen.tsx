@@ -167,6 +167,11 @@ export type CloudOnboardingView =
            */
           readonly promotion?: CloudOnboardingPromotion;
           readonly testMode: boolean;
+          /**
+           * For `credit`: the team's agents run on Happy Inference and cannot
+           * answer until credit is added.
+           */
+          readonly required?: boolean;
           readonly amounts?: readonly CloudOnboardingAmount[];
           readonly amount?: string;
           onAmountSelect?(id: string): void;
@@ -551,11 +556,13 @@ function page(
         case "payment":
             if (view.ask === "method" && view.promotion) return cardOffer(view, view.promotion);
             return {
-                title: view.ask === "method" ? "Add a payment method" : "Add credit",
+                title: view.ask === "method" ? "Add a payment method" : "Add credit for AI",
                 copy:
                     view.ask === "method"
                         ? "Optional: with a card or Link on file, adding credit takes one step. Stripe keeps the details."
-                        : `Agents on ${server} spend from the team's credit.`,
+                        : view.required
+                          ? `Agents on ${server} run on Happy Inference. Add credit so they can answer.`
+                          : `Agents on ${server} that use Happy Inference spend from the team's credit.`,
                 body: (
                     <div
                         className="happy-cloud-onboarding__payment"

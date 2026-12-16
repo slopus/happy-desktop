@@ -8,7 +8,6 @@ import {
     type HappyAgentOnboardingStore,
     type HappyAgentPaymentsStore,
     type HappyAgentProvidersStore,
-    happyAgentMoneyExponent,
     type HappyAgentPluginsStore,
     type HappyAgentProfileSnapshot,
     type HappyAgentProfileStore,
@@ -32,7 +31,7 @@ import {
     appCloudProviderRows,
     appPluginProviderDialogProps,
 } from "./appCloudProviderConnect";
-import { methodText, moneyText, PAYMENT_PRESETS } from "../views/AppPaymentsSettings";
+import { methodText, moneyText } from "../views/AppPaymentsSettings";
 import { cloudOnboardingToolsDialog, cloudOnboardingToolsView } from "./AppCloudOnboardingTools";
 
 const STEP_LABELS: Readonly<Record<HappyAgentOnboardingGate["kind"], string>> = {
@@ -537,71 +536,87 @@ export function AppCloudOnboarding(props: {
                         ...(skip ? { skip } : {}),
                     };
                 const account = payments.account;
-                const currency = account?.currency ?? "usd";
-                const unit = 10 ** happyAgentMoneyExponent(currency);
                 const kind = gate.kind === "paymentMethod" ? "setup" : "topUp";
                 const waiting =
                     !done && (payments.redirecting === kind || payments.opened === kind);
                 // Either way Stripe's page opens in another window or tab.
                 const target = { opens: "outside", open } as const;
                 const error = payments.actionError?.message ?? payments.error?.message ?? gateError;
+                const promotion =
+                    gate.kind === "paymentMethod" && cardBonus?.status === "available"
+                        ? {
+                              promotion: {
+                                  headline: cardBonus.headline,
+                                  credit: moneyText(cardBonus.reward.credit, true),
+                                  expiresInDays: cardBonus.reward.expiresInDays,
+                                  perks: cardBonus.perks,
+                              },
+                          }
+                        : {};
+                const common = {
+                    kind: "payment",
+                    method: account?.paymentMethod ? methodText(account.paymentMethod) : null,
+                    balance: account ? moneyText(account.balance) : null,
+                    testMode: account?.mode === "test",
+                    waiting,
+                    ...(error ? { error } : {}),
+                } as const;
+                if (gate.kind === "paymentMethod")
+                    return {
+                        view: {
+                            ...common,
+                            ask: "method",
+                            detail: "With it on file, adding credit later takes one step.",
+                            ...promotion,
+                        },
+                        // Stripe reports back to the server; the gate's own status
+                        // moves the page on, so the action is Continue once it is done.
+                        action: done
+                            ? proceed
+                            : {
+                                  label: "Add card",
+                                  busy: payments.redirecting === "setup",
+                                  disabled: payments.loading,
+                                  onSelect: () => paymentsStore.methodSetup(target),
+                              },
+                        ...(skip ? { skip } : {}),
+                    };
+                // The server's amounts, in its currency; the one picked in
+                // Settings stands when it is one of them, else the middle one.
+                const currency = gate.currency || account?.currency || "usd";
+                const preset = payments.topUp.preset;
                 const selected =
-                    payments.topUp.preset === "custom" ? undefined : payments.topUp.preset;
+                    typeof preset === "number" && gate.amounts.includes(preset)
+                        ? preset
+                        : gate.amounts[Math.floor(gate.amounts.length / 2)];
                 return {
                     view: {
-                        kind: "payment",
-                        ask: gate.kind === "paymentMethod" ? "method" : "credit",
-                        method: account?.paymentMethod ? methodText(account.paymentMethod) : null,
-                        balance: account ? moneyText(account.balance) : null,
-                        detail:
-                            gate.kind === "paymentMethod"
-                                ? "With it on file, adding credit later takes one step."
-                                : "Owners can cap what agents spend each month in Settings.",
-                        ...(gate.kind === "paymentMethod" && cardBonus?.status === "available"
-                            ? {
-                                  promotion: {
-                                      headline: cardBonus.headline,
-                                      credit: moneyText(cardBonus.reward.credit, true),
-                                      expiresInDays: cardBonus.reward.expiresInDays,
-                                      perks: cardBonus.perks,
-                                  },
-                              }
-                            : {}),
-                        testMode: account?.mode === "test",
-                        ...(gate.kind === "payment"
-                            ? {
-                                  amounts: PAYMENT_PRESETS.map((major) => ({
-                                      id: String(major * unit),
-                                      label: moneyText({ minor: major * unit, currency }, true),
-                                  })),
-                                  ...(selected !== undefined ? { amount: String(selected) } : {}),
-                                  onAmountSelect: (id: string) =>
-                                      paymentsStore.topUpPresetSelect(Number(id)),
-                              }
-                            : {}),
-                        waiting,
-                        ...(error ? { error } : {}),
+                        ...common,
+                        ask: "credit",
+                        required: gate.requiredForInference,
+                        detail: "Credit pays for Happy Inference: the AI your agents run on. Owners can cap monthly spend in Settings.",
+                        amounts: gate.amounts.map((minor) => ({
+                            id: String(minor),
+                            label: moneyText({ minor, currency }, true),
+                        })),
+                        ...(selected !== undefined ? { amount: String(selected) } : {}),
+                        onAmountSelect: (id: string) => paymentsStore.topUpPresetSelect(Number(id)),
                     },
-                    // Stripe reports back to the server; the gate's own status
-                    // moves the page on, so the action is Continue once it is done.
                     action: done
                         ? proceed
-                        : gate.kind === "paymentMethod"
-                          ? {
-                                label: "Add card",
-                                busy: payments.redirecting === "setup",
-                                disabled: payments.loading,
-                                onSelect: () => paymentsStore.methodSetup(target),
-                            }
-                          : {
-                                label:
-                                    selected !== undefined
-                                        ? `Add ${moneyText({ minor: selected, currency }, true)}`
-                                        : "Add credit",
-                                busy: payments.redirecting === "topUp",
-                                disabled: payments.loading || selected === undefined,
-                                onSelect: () => paymentsStore.topUpSubmit(target),
-                            },
+                        : {
+                              label:
+                                  selected !== undefined
+                                      ? `Add ${moneyText({ minor: selected, currency }, true)}`
+                                      : "Add credit",
+                              busy: payments.redirecting === "topUp",
+                              disabled: payments.loading || selected === undefined,
+                              onSelect: () => {
+                                  if (preset !== selected && selected !== undefined)
+                                      paymentsStore.topUpPresetSelect(selected);
+                                  paymentsStore.topUpSubmit(target);
+                              },
+                          },
                     ...(skip ? { skip } : {}),
                     footnote: "Pick an amount to continue.",
                 };

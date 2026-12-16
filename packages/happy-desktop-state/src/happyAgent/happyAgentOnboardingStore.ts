@@ -430,6 +430,8 @@ export function happyAgentOnboardingStoreCreate(
         : undefined;
     /** The payment method step's status while on screen, which the card bonus was read for. */
     let cardBonusRead: string | undefined;
+    /** The top-up step was on screen still open: credit landing moves it on. */
+    let topUpOpen: string | undefined;
     let walk = initialFlow;
     let gatePending: string | undefined;
     let discoveryUnsubscribe: (() => void) | undefined;
@@ -604,6 +606,25 @@ export function happyAgentOnboardingStoreCreate(
         ) {
             queueMicrotask(() => gateContinue(gate.id));
         }
+        // Stripe told the server the top-up landed: the step moves on, as its page says.
+        const topUpStep =
+            gate?.kind === "payment" &&
+            !walk.answer?.cached &&
+            walk.top !== "other" &&
+            flow?.screen === "walking" &&
+            (!flow.stance || flow.stance === "act")
+                ? gate
+                : undefined;
+        if (
+            topUpStep &&
+            topUpOpen === topUpStep.id &&
+            topUpStep.status === "done" &&
+            !topUpStep.blocking &&
+            gatePending === undefined
+        ) {
+            queueMicrotask(() => gateContinue(topUpStep.id));
+        }
+        topUpOpen = topUpStep?.status === "open" ? topUpStep.id : undefined;
         if (
             discoveryUnsubscribe &&
             (gate?.kind !== "inference" ||
