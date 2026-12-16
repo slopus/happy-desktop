@@ -62,20 +62,46 @@ export interface HappyCallCodecs {
     readonly fallback: string;
 }
 
+/** The one frame encryption scheme calls use: AES-256-GCM per frame, keyed per sender. */
+export const HAPPY_CALL_FRAME_SCHEME = "happy-calls-frame-v1";
+
+/** The call's media key, chosen by the server and the same for everyone in the call. */
+export interface HappyCallMediaEncryption {
+    readonly scheme: typeof HAPPY_CALL_FRAME_SCHEME;
+    /** 32 bytes, base64. */
+    readonly key: string;
+}
+
 /**
- * What the media engine needs to join a call's relay: where it is, the
- * credential it presents, and the one broadcast it may publish. Only the
- * calls store and the media engine it opens ever hold one.
+ * The relay a call's media goes through, exactly as the server gave it, so
+ * the relay provider can change without the client changing.
+ */
+export interface HappyCallRelay {
+    /** Dialed verbatim; it may carry the credential. Never built or parsed. */
+    readonly url: string;
+    /** A credential presented in SETUP, when the server gives one. */
+    readonly token: string | null;
+    /** The MoQ versions to offer, as `@moq/net` names them; only these. */
+    readonly protocols: readonly string[];
+    /** When the relay stops accepting this credential, in epoch milliseconds. */
+    readonly expiresAt: number;
+}
+
+/**
+ * What the media engine needs to take part in a call: the relay, the
+ * namespace its broadcasts sit under, the one broadcast it publishes, and
+ * the key every frame is sealed with. Only the calls store and the media
+ * engine it opens ever hold one.
  */
 export interface HappyCallMediaSession {
-    readonly relayUrl: string;
-    readonly token: string;
-    /** When `token` stops being accepted, in epoch milliseconds. */
-    readonly expiresAt: number;
-    /** The call's broadcast root on the relay, `calls/<callId>`. */
-    readonly root: string;
+    readonly relay: HappyCallRelay;
+    /** Where the call's broadcasts are discovered and subscribed. */
+    readonly namespace: string;
+    /** The one broadcast this window publishes, exactly; `null` publishes nothing. */
+    readonly publish: string | null;
     readonly participantId: HappyCallParticipantId;
     readonly codecs: HappyCallCodecs;
+    readonly media: HappyCallMediaEncryption;
 }
 
 export type HappyCallRecordingStatus = "recording" | "processing" | "ready" | "failed";
@@ -122,13 +148,30 @@ export interface HappyCallMediaHandlers {
     failed(error: UserError): void;
 }
 
+/** Counts of a call's media frames, read on demand. */
+export interface HappyCallMediaStats {
+    readonly framesSent: number;
+    readonly framesReceived: number;
+    /** Frames that failed to decrypt, were replayed, or were not sealed when they had to be. */
+    readonly framesDropped: number;
+}
+
 /** One call's open media: microphone, relay connection, playback. */
 export interface HappyCallMedia {
-    /** Presents a renewed credential before the current one expires. */
-    tokenUpdate(token: string): void;
+    /**
+     * Moves to a renewed relay credential: presented in band where the
+     * session supports it, else by redialing, keeping the call.
+     */
+    relayUpdate(relay: HappyCallRelay): void;
+    /**
+     * Who else is in the call now, by their place in it. Only their
+     * broadcasts are played: the relay may carry others under the namespace.
+     */
+    participantsUpdate(participantIds: readonly HappyCallParticipantId[]): void;
     microphoneMutedUpdate(muted: boolean): void;
     /** A voice's level from 0 to 1, read on demand; `self` for the microphone. */
     levelRead(participantId: HappyCallParticipantId | "self"): number;
+    statsRead(): HappyCallMediaStats;
     /** Releases every track, timer and connection. Idempotent. */
     close(): void;
 }

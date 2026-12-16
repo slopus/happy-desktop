@@ -1,6 +1,9 @@
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
-import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { messagingRecordOf } from "../messaging/messagingRead.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
@@ -118,9 +121,22 @@ export interface HappyCallsStoreDeps {
 const NO_CALLS: readonly HappyCall[] = [];
 const NO_PEERS: ReadonlyMap<HappyCallParticipantId, HappyCallPeerMedia> = new Map();
 
-/** How long before a credential expires it is renewed: a fifth of its life, at least 30 s. */
-function refreshLead(lifetime: number): number {
-    return Math.max(30_000, lifetime / 5);
+/** How long before the relay's credential expires a new one is asked for. */
+export const HAPPY_CALL_RELAY_RENEW_LEAD_MS = 120_000;
+
+/** How often a window whose media is connected tells the server it is still in the call. */
+export const HAPPY_CALL_HEARTBEAT_MS = 15_000;
+
+/** Everyone in a call but the given place, who has not left it. */
+function othersOf(
+    call: HappyCall,
+    self: HappyCallParticipantId | undefined,
+): HappyCallParticipantId[] {
+    return call.participants.flatMap((participant) =>
+        participant.leftAt === null && participant.participantId !== self
+            ? [participant.participantId]
+            : [],
+    );
 }
 
 /** The call this window is in, with everything it holds for it. */
@@ -129,7 +145,10 @@ interface Attempt {
     callId?: HappyCallId;
     session?: HappyCallMediaSession;
     media?: HappyCallMedia;
-    refresh?: ReturnType<typeof setTimeout>;
+    /** Repeats the heartbeat while the media is connected. */
+    heartbeat?: ReturnType<typeof setInterval>;
+    /** Asks for the relay's next credential ahead of its expiry. */
+    renew?: ReturnType<typeof setTimeout>;
 }
 
 export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStore {
@@ -210,7 +229,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (attempt !== current) return;
         attempt = undefined;
         current.controller.abort();
-        if (current.refresh !== undefined) clearTimeout(current.refresh);
+        if (current.heartbeat !== undefined) clearInterval(current.heartbeat);
+        if (current.renew !== undefined) clearTimeout(current.renew);
         current.media?.close();
         activeClear(failure);
         incomingUpdate();
@@ -247,6 +267,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 return;
             }
             activeUpdate({ call });
+            current.media?.participantsUpdate(othersOf(call, active.selfParticipantId));
         }
         incomingUpdate();
     };
@@ -329,14 +350,48 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         );
     };
 
-    /** Renews the credential ahead of its expiry, for as long as the call lasts. */
-    const refreshSchedule = (current: Attempt): void => {
+    /**
+     * Tells the server this window is still in its call. The relay reports no
+     * presence, so the server's `connected` is these heartbeats.
+     */
+    const heartbeatSend = (current: Attempt): void => {
+        const callId = current.callId;
+        if (attempt !== current || callId === undefined) return;
+        void deps
+            .request(
+                "POST",
+                `${happyCallPath(callId)}/heartbeat`,
+                undefined,
+                undefined,
+                current.controller.signal,
+            )
+            .catch((error: unknown) => {
+                if (attempt !== current) return;
+                // The server no longer has this window in the call: it is over here.
+                if (callRefusalMoot(error)) {
+                    attemptEnd(current, callUserError(error));
+                    return;
+                }
+                // A server without heartbeats stops being told; any other miss waits for the next.
+                if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                    heartbeatStop(current);
+            });
+    };
+
+    /**
+     * Renews the relay's credential ahead of its expiry, for as long as the
+     * call lasts; a credential the server makes as long as the call is
+     * renewed only if the call outlasts it.
+     */
+    const renewSchedule = (current: Attempt): void => {
         const session = current.session;
         if (session === undefined || attempt !== current) return;
-        const remaining = session.expiresAt - now();
-        const delay = Math.max(5_000, remaining - refreshLead(remaining));
-        current.refresh = setTimeout(() => {
-            current.refresh = undefined;
+        const delay = Math.max(
+            5_000,
+            session.relay.expiresAt - HAPPY_CALL_RELAY_RENEW_LEAD_MS - now(),
+        );
+        current.renew = setTimeout(() => {
+            current.renew = undefined;
             const callId = current.callId;
             if (attempt !== current || callId === undefined) return;
             void deps
@@ -353,21 +408,39 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                     if (renewed === undefined)
                         throw new UserError("The server answered with no session.");
                     current.session = renewed;
-                    current.media?.tokenUpdate(renewed.token);
-                    refreshSchedule(current);
+                    current.media?.relayUpdate(renewed.relay);
+                    renewSchedule(current);
                 })
-                .catch(() => {
+                .catch((error: unknown) => {
+                    if (attempt !== current) return;
+                    // No longer in the call, or it ended: it is over here too.
+                    if (callRefusalMoot(error)) {
+                        attemptEnd(current, callUserError(error));
+                        return;
+                    }
                     // Tried again shortly while the old credential lasts; past it the
                     // relay refuses the media, which ends the call with its reason.
-                    if (attempt !== current) return;
-                    if (session.expiresAt > now()) refreshSchedule(current);
+                    if (session.relay.expiresAt > now()) renewSchedule(current);
                 });
         }, delay);
+    };
+
+    const heartbeatStart = (current: Attempt): void => {
+        if (current.heartbeat !== undefined) return;
+        heartbeatSend(current);
+        current.heartbeat = setInterval(() => heartbeatSend(current), HAPPY_CALL_HEARTBEAT_MS);
+    };
+
+    const heartbeatStop = (current: Attempt): void => {
+        if (current.heartbeat !== undefined) clearInterval(current.heartbeat);
+        current.heartbeat = undefined;
     };
 
     const handlersOf = (current: Attempt): HappyCallMediaHandlers => ({
         connectionUpdated(status) {
             if (attempt !== current) return;
+            if (status === "connected") heartbeatStart(current);
+            else heartbeatStop(current);
             if (status === "connected")
                 activeUpdate({
                     phase: "live",
@@ -452,7 +525,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             phase: "connecting",
         });
         callTake(call);
-        refreshSchedule(current);
+        renewSchedule(current);
         let media: HappyCallMedia;
         try {
             media = await deps.mediaOpen(session, handlersOf(current), current.controller.signal);
@@ -470,6 +543,8 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         }
         current.media = media;
         media.microphoneMutedUpdate(snapshot.active?.muted ?? false);
+        const held = snapshot.active?.call;
+        if (held !== undefined) media.participantsUpdate(othersOf(held, session.participantId));
     };
 
     const store: HappyCallsStore = {

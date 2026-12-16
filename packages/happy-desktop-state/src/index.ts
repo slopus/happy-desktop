@@ -339,6 +339,8 @@ export * from "./happyAgent/happyAgentMemberActivity.js";
 export * from "./happyAgent/happyAgentMembersStore.js";
 export * from "./calls/callsTypes.js";
 export {
+    HAPPY_CALL_HEARTBEAT_MS,
+    HAPPY_CALL_RELAY_RENEW_LEAD_MS,
     HAPPY_CALL_RING_MS,
     HAPPY_CALLS_EVENT_TYPES,
     happyCallsStoreCreate,

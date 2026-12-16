@@ -5,20 +5,32 @@ import * as Json from "@moq/json";
 import * as Moq from "@moq/net";
 import { Signal } from "@moq/signals";
 import {
+    HAPPY_CALL_FRAME_SCHEME,
     UserError,
     type HappyCallCodecs,
     type HappyCallMedia,
     type HappyCallMediaOpen,
     type HappyCallMediaSession,
     type HappyCallParticipantId,
+    type HappyCallRelay,
 } from "happy-desktop-state";
 import workletUrl from "./callAudio.worklet.ts?worker&url";
+import {
+    callFrameCounterNext,
+    callFrameKeyImport,
+    callFrameOpen,
+    callFrameSeal,
+    callFrameSenderKey,
+} from "./callFrameCrypto";
 
 /*
  * A call's media, in the browser: the microphone encoded with WebCodecs and
  * published over MoQ as this participant's hang broadcast, and every other
- * broadcast under the call's root decoded and mixed through an AudioWorklet.
- * WebTransport is raced against the WebSocket fallback by `@moq/net`.
+ * listed participant's broadcast under the call's namespace decoded and mixed through an AudioWorklet.
+ * WebTransport is raced against the WebSocket fallback by `@moq/net`. Every
+ * frame is sealed with the call's key (happy-calls-frame-v1, `callFrameCrypto`)
+ * before it leaves, and opened before it is decoded; the relay sees only the
+ * timestamps.
  */
 
 /** Everything the call's audio runs at. */
@@ -34,6 +46,9 @@ const AUDIO_TRACK = "audio";
 /** A level above which a voice counts as speaking, and how long it keeps counting after. */
 const SPEAKING_LEVEL = 0.04;
 const SPEAKING_HOLD_MS = 400;
+/** How soon a participant's broadcast is asked for again when it is not there, doubling to the most. */
+const PEER_RETRY_MIN_MS = 250;
+const PEER_RETRY_MAX_MS = 2_000;
 
 /** The codec a call publishes with, as its encoder and its catalog entry configure it. */
 export interface CallAudioCodec {
@@ -88,14 +103,34 @@ export async function callAudioCodecPick(
     return undefined;
 }
 
+/** A path the server named, as `@moq/net` holds it; empty for the relay's top. */
+function pathOf(name: string): Moq.Path.Valid {
+    return name === "" ? Moq.Path.empty() : Moq.Path.from(name);
+}
+
 /**
- * The relay address a session's root is dialed at: the root is the session's
- * path on the relay, which its credential is scoped to.
+ * Where another participant publishes, by the layout the session itself
+ * shows: this window's own broadcast, relative to the namespace, with its
+ * participant ID in one segment. `undefined` when that segment is not there,
+ * where only the relay's announcements can name others' broadcasts.
  */
-export function callRelayUrl(session: HappyCallMediaSession): URL {
-    const base = new URL(session.relayUrl);
-    if (!base.pathname.endsWith("/")) base.pathname = `${base.pathname}/`;
-    return new URL(session.root.replace(/^\/+/u, ""), base);
+export function callPeerPathOf(
+    session: HappyCallMediaSession,
+): ((participantId: string) => Moq.Path.Valid) | undefined {
+    if (session.publish === null) return undefined;
+    const namespace = pathOf(session.namespace);
+    const relative = Moq.Path.stripPrefix(namespace, pathOf(session.publish));
+    if (relative === null) return undefined;
+    const segments = Moq.Path.parts(relative);
+    const at = segments.indexOf(session.participantId);
+    if (at < 0) return undefined;
+    return (participantId) =>
+        Moq.Path.join(
+            namespace,
+            Moq.Path.from(
+                ...segments.map((segment, index) => (index === at ? participantId : segment)),
+            ),
+        );
 }
 
 function aborted(): DOMException {
@@ -183,14 +218,47 @@ async function microphoneOpen(): Promise<MediaStream> {
         });
 }
 
-/** The first audio rendition a catalog declares, by its track name. */
+/** A participant's catalog: hang's own fields, and each audio rendition's encryption. */
+interface CallCatalog {
+    readonly root: Catalog.Root;
+    /** The `encryption` each audio rendition declares, which hang's schema does not keep. */
+    readonly encryption: ReadonlyMap<string, string>;
+}
+
+/** Reads a catalog as hang does, keeping each audio rendition's `encryption` beside it. */
+function callCatalogSchema(path: Moq.Path.Valid): Json.Schema<CallCatalog> {
+    return {
+        parse(value) {
+            const root = Catalog.checkResolvable(
+                Catalog.checkRenditions(Catalog.RootSchema.parse(value)),
+                path,
+            );
+            const encryption = new Map<string, string>();
+            const audio = (value as { audio?: { renditions?: unknown } } | null)?.audio;
+            const renditions = audio?.renditions;
+            if (typeof renditions === "object" && renditions !== null)
+                for (const [name, rendition] of Object.entries(renditions)) {
+                    const scheme = (rendition as { encryption?: unknown } | null)?.encryption;
+                    if (typeof scheme === "string") encryption.set(name, scheme);
+                }
+            return { root, encryption };
+        },
+    };
+}
+
+/**
+ * The first audio rendition a catalog declares, by its track name, and only
+ * one sealed with the call's scheme.
+ */
 function renditionOf(
-    root: Catalog.Root,
+    catalog: CallCatalog,
 ): { readonly track: string; readonly config: Catalog.AudioConfig } | undefined {
-    const [entry] = Catalog.Audio.ranked(root.audio?.renditions ?? {});
+    const [entry] = Catalog.Audio.ranked(catalog.root.audio?.renditions ?? {});
     if (!entry) return undefined;
     const [name, config] = entry;
     if (config.container.kind !== "legacy") return undefined;
+    // Unsealed audio, or audio sealed another way, is refused.
+    if (catalog.encryption.get(name) !== HAPPY_CALL_FRAME_SCHEME) return undefined;
     return { track: Catalog.track(config, name), config };
 }
 
@@ -200,6 +268,22 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         throw new UserError("Calls need a newer version of the app to send and play audio.");
     const codec = await callAudioCodecPick(session.codecs);
     if (!codec) throw new UserError("This device can't encode audio for calls.");
+    if (session.publish === null)
+        throw new UserError("This call gives you nowhere to speak.", "connection");
+    const publishPath = pathOf(session.publish);
+    const namespace = pathOf(session.namespace);
+    const peerPathOf = callPeerPathOf(session);
+    // The call's key, and this window's own sender key, before anything is sent.
+    const encryption = session.media;
+    let callKey: CryptoKey;
+    let ownKey: CryptoKey;
+    try {
+        callKey = await callFrameKeyImport(encryption.key);
+        ownKey = await callFrameSenderKey(callKey, session.participantId, AUDIO_TRACK);
+    } catch (error) {
+        throw new UserError("This call's audio couldn't be secured.", "connection", error);
+    }
+    const stats = { framesSent: 0, framesReceived: 0, framesDropped: 0 };
 
     let closed = false;
     /** Undone in reverse when the media closes. */
@@ -277,12 +361,16 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         // The relay: one origin carries this broadcast out and everyone else's in.
         const origin = new Moq.Origin.Producer();
         cleanups.push(() => origin.close());
-        // An empty credential is none: the relay is asked anonymously.
-        const tokensOf = (token: string): readonly string[] => (token === "" ? [] : [token]);
-        const tokens = new Signal<readonly string[]>(tokensOf(session.token));
+        // The relay as the server gave it: its URL dialed verbatim, its token
+        // presented in SETUP only when given, and only its protocols offered.
+        let relay = session.relay;
+        const tokensOf = (next: HappyCallRelay): readonly string[] =>
+            next.token === null ? [] : [next.token];
+        const tokens = new Signal<readonly string[]>(tokensOf(relay));
         const connection = new Moq.Connection({
-            url: callRelayUrl(session),
+            url: new URL(relay.url),
             tokens,
+            versions: [...relay.protocols],
             publish: origin.consume(),
             consume: origin,
         });
@@ -311,7 +399,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         );
 
         // Publishing: a hidden route until its catalog exists, then announced.
-        const route = origin.route(Moq.Path.from(session.participantId), { hidden: true });
+        const route = origin.route(publishPath, { hidden: true });
         cleanups.push(() => route.broadcast.close());
         const catalogTrack = route.broadcast.createTrack(Catalog.TRACK, {
             timescale: Moq.Time.Timescale.MILLI,
@@ -348,13 +436,17 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 audioTrack,
                 new Container.Legacy.Format(config),
             );
+            // hang's schema keeps no `encryption`; the catalog carries it beside the config.
+            const rendition = { ...config, encryption: encryption.scheme };
             const root = Catalog.encode({
-                audio: { renditions: { [AUDIO_TRACK]: config } },
+                audio: { renditions: { [AUDIO_TRACK]: rendition } },
             } as Catalog.Root);
             catalog.update(root, Json.next(catalogTrack, Moq.Time.Timestamp.now()));
             route.announce();
         };
 
+        /** The sealed frames still being written, in order. */
+        let sending: Promise<void> = Promise.resolve();
         const encoder = new AudioEncoder({
             output: (chunk, metadata) => {
                 if (closed) return;
@@ -373,7 +465,26 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 const keyframe =
                     groupStart === undefined || chunk.timestamp - groupStart >= GROUP_MICROS;
                 if (keyframe) groupStart = chunk.timestamp;
-                publisher!.encode(chunk, Duration.micros(chunk.timestamp), keyframe);
+                const timestamp = chunk.timestamp;
+                const producer = publisher!;
+                // Sealed off the encoder's callback, in order: each frame takes its
+                // counter now and is written once every frame before it is.
+                const payload = new Uint8Array(chunk.byteLength);
+                chunk.copyTo(payload);
+                const counter = callFrameCounterNext(session.participantId, AUDIO_TRACK);
+                const key = ownKey;
+                sending = sending
+                    .then(() => callFrameSeal(key, counter, timestamp, payload))
+                    .then(
+                        (sealed) => {
+                            if (closed) return;
+                            producer.encode(sealed, Duration.micros(timestamp), keyframe);
+                            stats.framesSent++;
+                        },
+                        () => {
+                            stats.framesDropped++;
+                        },
+                    );
             },
             error: (error) =>
                 fail(
@@ -423,21 +534,39 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
             }
         };
 
-        // Subscribing: every other broadcast under the root, one reader each.
-        const peers = new Map<
-            string,
-            {
-                following: Moq.Origin.Following;
-                unwatch: () => void;
-                stop?: () => void;
-                meter: SpeakingMeter;
-            }
-        >();
+        // Subscribing: the broadcast of everyone the call lists, one reader each.
+        // The relay is shared, so a broadcast under the namespace that is not
+        // a participant's is never read.
+        interface Peer {
+            readonly life: AbortController;
+            readonly meter: SpeakingMeter;
+            /** Each sender track's key, derived once. */
+            readonly keys: Map<string, Promise<CryptoKey>>;
+            /** The highest counter opened per track: an older or repeated one is a replay. */
+            readonly highest: Map<string, bigint>;
+            /** Where the relay announced their broadcast, where the session's layout does not say. */
+            announced?: Moq.Path.Valid;
+            /** Ends a wait between requests early, when the relay announces the broadcast. */
+            wake?: () => void;
+        }
+        const peers = new Map<string, Peer>();
         const peerLevel = (id: string): number => peers.get(id)?.meter.level ?? 0;
-        const peerRead = (id: string, broadcast: Moq.Broadcast.Consumer): (() => void) => {
+        const peerKeyOf = (peer: Peer, id: string, track: string): Promise<CryptoKey> => {
+            let key = peer.keys.get(track);
+            if (key === undefined) {
+                key = callFrameSenderKey(callKey, id, track);
+                peer.keys.set(track, key);
+            }
+            return key;
+        };
+        const peerRead = (
+            id: string,
+            peer: Peer,
+            broadcast: Moq.Broadcast.Consumer,
+        ): (() => void) => {
             const life = new AbortController();
             const participantId = id as HappyCallParticipantId;
-            const meter = peers.get(id)!.meter;
+            const meter = peer.meter;
             let heard = false;
             const told = (): void => {
                 if (!life.signal.aborted)
@@ -487,26 +616,44 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                         ? {}
                         : { warmup: Duration.millis(config.warmup) }),
                 });
+                const keyRead = peerKeyOf(peer, id, name);
                 void (async () => {
                     const { supported } = await AudioDecoder.isConfigSupported(decoderConfig).catch(
                         () => ({
                             supported: false,
                         }),
                     );
-                    if (!supported || stop.signal.aborted) return;
+                    const key = await keyRead.catch(() => undefined);
+                    if (!supported || key === undefined || stop.signal.aborted) return;
                     decoder.configure(decoderConfig);
                     for (;;) {
                         const read = await consumer.next().catch(() => undefined);
                         if (!read || stop.signal.aborted) break;
                         if (read.kind !== "frame") continue;
                         if (decoder.state !== "configured") break;
-                        decoder.decode(
-                            new EncodedAudioChunk({
-                                type: "key",
-                                timestamp: read.frame.timestamp.asMicros(),
-                                data: read.frame.payload,
-                            }),
-                        );
+                        const timestamp = read.frame.timestamp.asMicros();
+                        // Opened here, off the audio thread; a frame that fails is dropped.
+                        const opened = await callFrameOpen(key, timestamp, read.frame.payload);
+                        if (stop.signal.aborted) break;
+                        const highest = peer.highest.get(name);
+                        if (
+                            opened === undefined ||
+                            (highest !== undefined && opened.counter <= highest)
+                        ) {
+                            stats.framesDropped++;
+                            continue;
+                        }
+                        peer.highest.set(name, opened.counter);
+                        const payload = opened.payload;
+                        stats.framesReceived++;
+                        if (decoder.state !== "configured") break;
+                        try {
+                            decoder.decode(
+                                new EncodedAudioChunk({ type: "key", timestamp, data: payload }),
+                            );
+                        } catch {
+                            stats.framesDropped++;
+                        }
                     }
                 })();
                 return () => {
@@ -519,10 +666,18 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
             void (async () => {
                 let stopTrack: (() => void) | undefined;
                 let current: string | undefined;
+                const catalog = new Json.Snapshot.Consumer({
+                    track: broadcast.track(Catalog.TRACK),
+                    schema: callCatalogSchema(broadcast.path),
+                    priority: Catalog.PRIORITY.catalog,
+                    delay: Duration.ZERO,
+                });
+                life.signal.addEventListener("abort", () => catalog.close(), { once: true });
                 try {
-                    for await (const { value } of Catalog.watch(broadcast)) {
-                        if (life.signal.aborted) break;
-                        const rendition = renditionOf(value);
+                    for (;;) {
+                        const next = await catalog.latest();
+                        if (!next || life.signal.aborted) break;
+                        const rendition = renditionOf(next.value);
                         const key =
                             rendition &&
                             `${rendition.track}:${rendition.config.codec}:${rendition.config.description ?? ""}`;
@@ -536,6 +691,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 } catch {
                     // A catalog that stops or fails reads as the voice leaving.
                 } finally {
+                    catalog.close();
                     stopTrack?.();
                 }
             })();
@@ -548,44 +704,98 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 playback.port.postMessage({ kind: "remove", id });
             };
         };
+        /**
+         * Reads a participant's broadcast for as long as they are in the call:
+         * asked for by its path, which works on a relay that announces nothing,
+         * and asked again whenever it ends or is not there yet.
+         */
         const peerOpen = (id: string): void => {
             if (peers.has(id) || id === session.participantId) return;
-            const following = origin.follow(Moq.Path.from(id));
-            const peer = { following, unwatch: () => undefined, meter: new SpeakingMeter() } as {
-                following: Moq.Origin.Following;
-                unwatch: () => void;
-                stop?: () => void;
-                meter: SpeakingMeter;
+            const peer: Peer = {
+                life: new AbortController(),
+                meter: new SpeakingMeter(),
+                keys: new Map(),
+                highest: new Map(),
             };
             peers.set(id, peer);
-            peer.unwatch = following.active.watch((broadcast) => {
-                if (closed) return;
-                peer.stop?.();
-                peer.stop = broadcast ? peerRead(id, broadcast) : undefined;
-            });
+            const known = peerPathOf?.(id);
+            void (async () => {
+                let wait = PEER_RETRY_MIN_MS;
+                while (!peer.life.signal.aborted && !closed) {
+                    const path = known ?? peer.announced;
+                    if (path === undefined) {
+                        // Nothing names their broadcast yet: wait for the relay to announce it.
+                        await new Promise<void>((resolve) => {
+                            const done = (): void => {
+                                peer.life.signal.removeEventListener("abort", done);
+                                resolve();
+                            };
+                            peer.wake = done;
+                            peer.life.signal.addEventListener("abort", done, { once: true });
+                        });
+                        peer.wake = undefined;
+                        continue;
+                    }
+                    const request = origin.request(path);
+                    const ended = (): void => request.close();
+                    peer.life.signal.addEventListener("abort", ended, { once: true });
+                    try {
+                        const broadcast = await request.broadcast();
+                        wait = PEER_RETRY_MIN_MS;
+                        const stop = peerRead(id, peer, broadcast);
+                        await Promise.resolve(request.closed).catch(() => undefined);
+                        stop();
+                    } catch {
+                        // Not there yet, or gone: asked again below.
+                    } finally {
+                        peer.life.signal.removeEventListener("abort", ended);
+                        request.close();
+                    }
+                    if (peer.life.signal.aborted || closed) break;
+                    await new Promise<void>((resolve) => {
+                        const done = (): void => {
+                            clearTimeout(timer);
+                            peer.life.signal.removeEventListener("abort", done);
+                            resolve();
+                        };
+                        const timer = setTimeout(done, wait);
+                        peer.wake = done;
+                        peer.life.signal.addEventListener("abort", done, { once: true });
+                    });
+                    peer.wake = undefined;
+                    wait = Math.min(PEER_RETRY_MAX_MS, wait * 2);
+                }
+            })();
         };
         const peerClose = (id: string): void => {
             const peer = peers.get(id);
             if (!peer) return;
             peers.delete(id);
-            peer.unwatch();
-            peer.stop?.();
-            peer.following.close();
+            peer.life.abort();
             handlers.peerUpdated(id as HappyCallParticipantId, null);
         };
         cleanups.push(() => {
             for (const id of peers.keys()) peerClose(id);
         });
-        const announced = origin.announced(Moq.Path.empty());
+        // Where the relay announces broadcasts, an announcement asks for a listed one at once,
+        // and names it where the session's layout does not.
+        const announced = origin.announced(namespace);
         cleanups.push(() => announced.close());
         void (async () => {
             try {
                 for await (const event of announced) {
                     if (closed) break;
-                    const id = Moq.Path.parts(event.prefix)[0];
-                    if (id === undefined) continue;
-                    if (event.kind === "present") peerOpen(id);
-                    else peerClose(id);
+                    if (event.kind !== "present") continue;
+                    const below = Moq.Path.stripPrefix(namespace, event.prefix);
+                    if (below === null) continue;
+                    // A listed participant's ID among the broadcast's segments names it theirs.
+                    for (const segment of Moq.Path.parts(below)) {
+                        const peer = peers.get(segment);
+                        if (peer === undefined) continue;
+                        peer.announced ??= event.prefix;
+                        peer.wake?.();
+                        break;
+                    }
                 }
             } catch {
                 // The announcements end with the connection; the store hears why there.
@@ -594,8 +804,32 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
 
         if (closed) throw aborted();
         const media: HappyCallMedia = {
-            tokenUpdate(token) {
-                if (!closed) tokens.set(tokensOf(token));
+            relayUpdate(next) {
+                if (closed) return;
+                const previous = relay;
+                relay = next;
+                const sameProtocols =
+                    next.protocols.length === previous.protocols.length &&
+                    next.protocols.every(
+                        (protocol, index) => previous.protocols[index] === protocol,
+                    );
+                // In band only where the session granted the last token in band (moq-lite-07);
+                // moq-transport has no AUTH exchange, so a new token means a new dial.
+                const inBand =
+                    next.url === previous.url &&
+                    sameProtocols &&
+                    connection.auth.peek()?.grant.peek() !== undefined;
+                tokens.set(tokensOf(next));
+                // A new dial keeps the origin, so the broadcast and every reader resume on it.
+                if (!sameProtocols) connection.versions.set([...next.protocols]);
+                if (next.url !== previous.url || (sameProtocols && !inBand))
+                    connection.url.set(new URL(next.url));
+            },
+            participantsUpdate(participantIds) {
+                if (closed) return;
+                const listed = new Set<string>(participantIds);
+                for (const id of peers.keys()) if (!listed.has(id)) peerClose(id);
+                for (const id of listed) peerOpen(id);
             },
             microphoneMutedUpdate(next) {
                 if (closed) return;
@@ -611,6 +845,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                         : self.level
                     : peerLevel(participantId);
             },
+            statsRead: () => ({ ...stats }),
             close,
         };
         return media;

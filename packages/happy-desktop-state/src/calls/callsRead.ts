@@ -3,17 +3,20 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyMessagingChannelId } from "../messaging/messagingTypes.js";
 import { UserError } from "../types.js";
 import { messagingListOf, messagingRecordOf } from "../messaging/messagingRead.js";
-import type {
-    HappyCall,
-    HappyCallEndReason,
-    HappyCallId,
-    HappyCallMediaSession,
-    HappyCallParticipant,
-    HappyCallParticipantId,
-    HappyCallRecording,
-    HappyCallRecordingStatus,
-    HappyCallRecordingTrack,
-    HappyCallStatus,
+import {
+    HAPPY_CALL_FRAME_SCHEME,
+    type HappyCall,
+    type HappyCallEndReason,
+    type HappyCallId,
+    type HappyCallMediaEncryption,
+    type HappyCallMediaSession,
+    type HappyCallRelay,
+    type HappyCallParticipant,
+    type HappyCallParticipantId,
+    type HappyCallRecording,
+    type HappyCallRecordingStatus,
+    type HappyCallRecordingTrack,
+    type HappyCallStatus,
 } from "./callsTypes.js";
 
 /**
@@ -110,33 +113,52 @@ export function callRead(value: unknown): HappyCall | undefined {
     };
 }
 
+/** The call's frame encryption; `undefined` for a scheme this client cannot speak. */
+function encryptionRead(value: unknown): HappyCallMediaEncryption | undefined {
+    const fields = messagingRecordOf(value);
+    const key = textOf(fields?.key);
+    if (fields?.scheme !== HAPPY_CALL_FRAME_SCHEME || key === undefined) return undefined;
+    return { scheme: HAPPY_CALL_FRAME_SCHEME, key };
+}
+
+function relayRead(value: unknown): HappyCallRelay | undefined {
+    const fields = messagingRecordOf(value);
+    const url = textOf(fields?.url);
+    const expiresAt = timeOf(fields?.expiresAt);
+    const protocols = messagingListOf(fields?.protocols).flatMap((entry) => {
+        const protocol = textOf(entry);
+        return protocol === undefined ? [] : [protocol];
+    });
+    if (url === undefined || expiresAt === undefined || protocols.length === 0) return undefined;
+    return { url, token: textOf(fields?.token) ?? null, protocols, expiresAt };
+}
+
 export function callSessionRead(value: unknown): HappyCallMediaSession | undefined {
     const fields = messagingRecordOf(value);
-    const relayUrl = textOf(fields?.relayUrl);
-    const token = textOf(fields?.token);
-    const expiresAt = timeOf(fields?.expiresAt);
-    const root = textOf(fields?.root);
+    const relay = relayRead(fields?.relay);
+    const namespace = textOf(fields?.namespace);
     const participantId = textOf(fields?.participantId);
     const codecs = messagingRecordOf(fields?.codecs);
     const preferred = textOf(codecs?.preferred);
     const fallback = textOf(codecs?.fallback);
+    // Media sealed with a scheme this client lacks cannot be joined.
+    const media = encryptionRead(fields?.media);
     if (
-        relayUrl === undefined ||
-        token === undefined ||
-        expiresAt === undefined ||
-        root === undefined ||
+        relay === undefined ||
+        namespace === undefined ||
         participantId === undefined ||
         preferred === undefined ||
-        fallback === undefined
+        fallback === undefined ||
+        media === undefined
     )
         return undefined;
     return {
-        relayUrl,
-        token,
-        expiresAt,
-        root,
+        relay,
+        namespace,
+        publish: textOf(fields?.publish) ?? null,
         participantId: participantId as HappyCallParticipantId,
         codecs: { preferred, fallback },
+        media,
     };
 }
 
