@@ -1,6 +1,7 @@
 import {
     happyAgentMoneyExponent,
     happyAgentSandboxActions,
+    happyAgentSandboxesVisibility,
     happyAgentSandboxTierOf,
     type HappyAgentSandbox,
     type HappyAgentSandboxesSnapshot,
@@ -109,7 +110,9 @@ function sandboxRow(
     snapshot: HappyAgentSandboxesSnapshot,
     agentsOpen: boolean,
 ): HappyAgentComputeSandboxRow {
-    const actions = snapshot.access.control ? happyAgentSandboxActions(sandbox) : [];
+    const actions = snapshot.access.control
+        ? happyAgentSandboxActions(sandbox, snapshot.available)
+        : [];
     const pending = snapshot.pending.get(sandbox.id);
     const idle = idleText(sandbox, snapshot.now);
     const runEnds = runEndsText(sandbox, snapshot.now);
@@ -186,7 +189,12 @@ function tierRow(tier: HappyAgentSandboxTier): HappyAgentComputeSandboxTierRow {
 
 const ACTION_VERBS = { suspend: "suspend", resume: "resume", stop: "stop" } as const;
 
-/** The Sandboxes group of Settings › Compute on Happy Cloud, as its props, from its store. */
+/**
+ * The Sandboxes group of Settings › Compute on Happy Cloud, as its props, from
+ * its store; absent while there is nothing to show (see
+ * `happyAgentSandboxesVisibility`). Where sandboxes are no longer offered, the
+ * tiers and idle limit are left out.
+ */
 export function appComputeSandboxesProps(
     snapshot: HappyAgentSandboxesSnapshot,
     store: HappyAgentSandboxesStore,
@@ -196,7 +204,10 @@ export function appComputeSandboxesProps(
         /** Opens Settings › Billing; absent where the reader can't open it. */
         readonly onBillingOpen?: () => void;
     },
-): HappyAgentComputeSandboxesProps {
+): HappyAgentComputeSandboxesProps | undefined {
+    const visibility = happyAgentSandboxesVisibility(snapshot);
+    if (visibility === "hidden") return undefined;
+    const offered = visibility === "offered";
     const failure = snapshot.actionFailure;
     const onAgentOpen = links.onAgentOpen;
     return {
@@ -217,6 +228,7 @@ export function appComputeSandboxesProps(
             ...(snapshot.idleSaveError ? { error: snapshot.idleSaveError.message } : {}),
         },
         loading: snapshot.loading,
+        offered,
         onActionFailureDismiss: () => store.actionFailureDismiss(),
         onAgentOpen: (agentId) => onAgentOpen?.(agentId),
         ...(links.onBillingOpen ? { onBillingOpen: links.onBillingOpen } : {}),
@@ -227,7 +239,7 @@ export function appComputeSandboxesProps(
         sandboxes: snapshot.sandboxes.map((sandbox) =>
             sandboxRow(sandbox, snapshot, onAgentOpen !== undefined),
         ),
-        tiers: snapshot.tiers.map(tierRow),
+        tiers: offered ? snapshot.tiers.map(tierRow) : [],
     };
 }
 

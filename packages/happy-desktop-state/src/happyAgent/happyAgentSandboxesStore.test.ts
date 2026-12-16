@@ -3,10 +3,13 @@ import type {
     HappyAgentSync,
     HappyAgentSyncInput,
 } from "../happyAgentConnection/happyAgentSync.js";
+import { UserError } from "../types.js";
 import { HappyCloudRequestRefusal } from "./happyAgentProviderCredentials.js";
 import {
     happyAgentSandboxActions,
+    happyAgentSandboxesAvailableRead,
     happyAgentSandboxesStoreCreate,
+    happyAgentSandboxesVisibility,
     happyAgentSandboxRead,
     happyAgentSandboxTierOf,
     happyAgentSandboxTierRead,
@@ -310,21 +313,82 @@ describe("reading sandboxes", () => {
     });
 
     it("offers suspend only where the sandbox can suspend", () => {
-        expect(happyAgentSandboxActions(happyAgentSandboxRead(builder)!)).toEqual([
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(builder)!, true)).toEqual([
             "suspend",
             "stop",
         ]);
         expect(
-            happyAgentSandboxActions(happyAgentSandboxRead({ ...builder, canSuspend: false })!),
+            happyAgentSandboxActions(
+                happyAgentSandboxRead({ ...builder, canSuspend: false })!,
+                true,
+            ),
         ).toEqual(["stop"]);
-        expect(happyAgentSandboxActions(happyAgentSandboxRead(scratch)!)).toEqual([
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(scratch)!, true)).toEqual([
             "resume",
             "stop",
         ]);
         expect(
-            happyAgentSandboxActions(happyAgentSandboxRead({ ...builder, state: "provisioning" })!),
+            happyAgentSandboxActions(
+                happyAgentSandboxRead({ ...builder, state: "provisioning" })!,
+                true,
+            ),
         ).toEqual(["stop"]);
-        expect(happyAgentSandboxActions(happyAgentSandboxRead(ended)!)).toEqual([]);
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(ended)!, true)).toEqual([]);
+    });
+
+    it("offers no resume where sandboxes are no longer offered", () => {
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(scratch)!, false)).toEqual(["stop"]);
+        expect(happyAgentSandboxActions(happyAgentSandboxRead(builder)!, false)).toEqual([
+            "suspend",
+            "stop",
+        ]);
+    });
+});
+
+describe("whether sandboxes are offered", () => {
+    const flagged = { config: { settings: {}, featureFlags: ["sandboxes"] } };
+    const unflagged = { config: { settings: {}, featureFlags: ["other"] } };
+
+    it("takes the config's feature flag over the page", () => {
+        expect(happyAgentSandboxesAvailableRead(flagged, { available: false })).toBe(true);
+        expect(happyAgentSandboxesAvailableRead(unflagged, { available: true })).toBe(true);
+        expect(happyAgentSandboxesAvailableRead(unflagged, { available: false })).toBe(false);
+    });
+
+    it("reads a missing flag list as empty, and a missing `available` as offered", () => {
+        expect(happyAgentSandboxesAvailableRead({ config: {} }, { available: false })).toBe(false);
+        expect(happyAgentSandboxesAvailableRead(undefined, { available: false })).toBe(false);
+        expect(happyAgentSandboxesAvailableRead({ config: {} }, { sandboxes: [] })).toBe(true);
+        expect(happyAgentSandboxesAvailableRead(unflagged, { available: "no" })).toBe(true);
+        expect(happyAgentSandboxesAvailableRead(undefined, undefined)).toBe(true);
+    });
+
+    const listed = [happyAgentSandboxRead(scratch)!];
+
+    it("shows the whole group where sandboxes are offered, with or without any", () => {
+        const base = { loading: false, available: true } as const;
+        expect(happyAgentSandboxesVisibility({ ...base, sandboxes: [] })).toBe("offered");
+        expect(happyAgentSandboxesVisibility({ ...base, sandboxes: listed })).toBe("offered");
+    });
+
+    it("shows only those left where sandboxes are no longer offered, else nothing", () => {
+        const base = { loading: false, available: false } as const;
+        expect(happyAgentSandboxesVisibility({ ...base, sandboxes: listed })).toBe("withdrawn");
+        expect(happyAgentSandboxesVisibility({ ...base, sandboxes: [] })).toBe("hidden");
+    });
+
+    it("shows nothing before the first answer, and a failed read", () => {
+        expect(
+            happyAgentSandboxesVisibility({ loading: true, available: true, sandboxes: [] }),
+        ).toBe("hidden");
+        expect(
+            happyAgentSandboxesVisibility({
+                loading: false,
+                available: false,
+                sandboxes: [],
+                error: new UserError("Not allowed"),
+            }),
+        ).toBe("offered");
     });
 });
 
@@ -340,6 +404,7 @@ describe("the sandboxes store", () => {
             "GET v0/sandboxes",
             "GET v0/sandboxes/tiers",
             "GET v0/permissions",
+            "GET v0/config",
         ]);
         const snapshot = store.get();
         expect(snapshot.sandboxes.map((sandbox) => sandbox.id)).toEqual([
@@ -583,6 +648,50 @@ describe("the sandboxes store", () => {
         await vi.waitFor(() => expect(store.get().idleMinutes).toBe(60));
         expect(store.get().idleSaving).toBe(false);
         expect(store.get().idleSaveError?.message).toBe("Only owners can change this.");
+    });
+
+    it("is offered by the config's flag even when the page says it isn't", async () => {
+        const { store } = open({
+            "GET v0/sandboxes": [{ ...page([scratch]), available: false }],
+            "GET v0/sandboxes/tiers": [tiers],
+            "GET v0/config": [{ config: { featureFlags: ["sandboxes"] } }],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().available).toBe(true);
+    });
+
+    it("offers sandboxes on a server that names neither", async () => {
+        const { store } = open({
+            "GET v0/sandboxes": [page([scratch])],
+            "GET v0/sandboxes/tiers": [tiers],
+            "GET v0/config": [{ config: { settings: {} } }],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().available).toBe(true);
+        expect(happyAgentSandboxesVisibility(store.get())).toBe("offered");
+    });
+
+    it("where no longer offered, lists those left but neither resumes nor saves the idle limit", async () => {
+        const { store, sent } = open({
+            "GET v0/sandboxes": [{ ...page([builder, scratch]), available: false }],
+            "GET v0/sandboxes/tiers": [{ tiers: [] }],
+            "GET v0/config": [{ config: { featureFlags: [] } }],
+            "POST v0/sandboxes/sbx-builder/suspend": [{}],
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().available).toBe(false);
+        expect(happyAgentSandboxesVisibility(store.get())).toBe("withdrawn");
+        store.sandboxResume("sbx-scratch");
+        store.idleMinutesUpdate(30);
+        expect(store.get().pending.size).toBe(0);
+        expect(store.get().idleMinutes).toBe(60);
+        store.sandboxSuspend("sbx-builder");
+        store.sandboxStopOpen("sbx-scratch");
+        expect(store.get().pending.get("sbx-builder")).toBe("suspend");
+        expect(store.get().stop?.sandboxId).toBe("sbx-scratch");
+        expect(
+            sent.filter((entry) => entry.route.startsWith("P")).map((entry) => entry.route),
+        ).toEqual(["POST v0/sandboxes/sbx-builder/suspend"]);
     });
 
     it("moves its clock on while watched, and stops when nobody watches", async () => {

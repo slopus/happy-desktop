@@ -28,7 +28,10 @@ export function AppComputeSettings(props: {
     readonly policies: HappyAgentPoliciesSnapshot;
     /** Opens a computer's system monitor inside Compute. */
     readonly onMachineMonitorOpen?: (machineId: string) => void;
-    /** The sandboxes agents rent, listed under the installed computers; absent where there are none. */
+    /**
+     * The sandboxes agents rent, listed under the installed computers where the
+     * server offers them or still has some; absent where there are none.
+     */
     readonly sandboxes?: {
         readonly snapshot: HappyAgentSandboxesSnapshot;
         readonly store: HappyAgentSandboxesStore;
@@ -41,6 +44,12 @@ export function AppComputeSettings(props: {
     const { snapshot, store } = props;
     const add = snapshot.machineAdd;
     const sandboxes = props.sandboxes;
+    const sandboxesProps = sandboxes
+        ? appComputeSandboxesProps(sandboxes.snapshot, sandboxes.store, {
+              ...(sandboxes.onAgentOpen ? { onAgentOpen: sandboxes.onAgentOpen } : {}),
+              ...(sandboxes.onBillingOpen ? { onBillingOpen: sandboxes.onBillingOpen } : {}),
+          })
+        : undefined;
     return (
         <>
             <HappyAgentComputeSettings
@@ -65,18 +74,7 @@ export function AppComputeSettings(props: {
                     store.approvalAnswer(key, approve ? "approve" : "deny")
                 }
                 requests={snapshot.approvals.map((approval) => requestRow(approval, snapshot))}
-                {...(sandboxes
-                    ? {
-                          sandboxes: appComputeSandboxesProps(sandboxes.snapshot, sandboxes.store, {
-                              ...(sandboxes.onAgentOpen
-                                  ? { onAgentOpen: sandboxes.onAgentOpen }
-                                  : {}),
-                              ...(sandboxes.onBillingOpen
-                                  ? { onBillingOpen: sandboxes.onBillingOpen }
-                                  : {}),
-                          }),
-                      }
-                    : {})}
+                {...(sandboxesProps ? { sandboxes: sandboxesProps } : {})}
             />
             {sandboxes ? (
                 <AppComputeSandboxStopDialog

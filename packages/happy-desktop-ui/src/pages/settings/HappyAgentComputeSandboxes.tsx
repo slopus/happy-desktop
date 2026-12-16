@@ -81,6 +81,11 @@ export interface HappyAgentComputeSandboxIdleLimit {
 /** The Sandboxes group of Settings › Compute. */
 export interface HappyAgentComputeSandboxesProps {
     readonly loading: boolean;
+    /**
+     * Whether the server still offers sandboxes. When not, only the ones left
+     * are listed, with a note, and the tiers and idle limit are left out.
+     */
+    readonly offered: boolean;
     /** Why the sandboxes could not be read. */
     readonly error?: string;
     /** What the reader should know about the last action that went through. */
@@ -239,7 +244,8 @@ function HappyAgentComputeSandboxItem(props: {
  * minute, what each is doing and has cost, and how long until idleness or the
  * end of its run suspends or shuts it down; then every tier on offer with its
  * machine, maximum run and prices in Happy credits, and the team's idle limit. Agents create
- * sandboxes, so the group offers no Create.
+ * sandboxes, so the group offers no Create. Where sandboxes are no longer offered, only the
+ * list of those left is shown, with a note.
  */
 export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProps) {
     const idle = props.idleLimit;
@@ -258,7 +264,11 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                 <Banner tone="info">{props.actionNotice}</Banner>
             ) : null}
             <HappyAgentSettingsSection
-                description="Computers agents rent by the minute when they need a machine of their own, paid from this server's Happy credits. Agents create them; you can suspend, resume or stop any of them."
+                description={
+                    props.offered
+                        ? "Computers agents rent by the minute when they need a machine of their own, paid from this server's Happy credits. Agents create them; you can suspend, resume or stop any of them."
+                        : "Sandboxes are no longer offered on this server, so agents can't create new ones. You can still suspend or stop the ones left."
+                }
                 title="Sandboxes"
             >
                 <Box
@@ -298,7 +308,7 @@ export function HappyAgentComputeSandboxes(props: HappyAgentComputeSandboxesProp
                     </Box>
                 ) : null}
             </HappyAgentSettingsSection>
-            {props.loading || props.error ? null : (
+            {props.loading || props.error || !props.offered ? null : (
                 <>
                     <HappyAgentSettingsSection
                         description="Billed per minute a sandbox is starting or running, and per minute while suspended where a tier has a suspended price."

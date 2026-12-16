@@ -130,6 +130,9 @@ export interface HappyAgentSandboxesAccess {
 /** The permission that lets a member act on sandboxes and change their idle limit. */
 const MANAGE_PERMISSION = "pools.manage";
 
+/** The feature flag `GET /v0/config` lists when the server offers Happy Sandboxes. */
+const FEATURE_FLAG = "sandboxes";
+
 /**
  * Stopping a sandbox, from its confirmation until the server answers.
  * `mutationId` is sent again by a retry, so a stop that went through without
@@ -161,6 +164,13 @@ export interface HappyAgentSandboxActionFailure {
 export interface HappyAgentSandboxesSnapshot {
     /** True until the first answer, so "no sandboxes" is never claimed early. */
     readonly loading: boolean;
+    /**
+     * Whether this server offers Happy Sandboxes: `GET /v0/config` lists the
+     * `sandboxes` feature flag, or `GET /v0/sandboxes` says `available`. When
+     * not, only the sandboxes made while it did are listed, and they can only
+     * be suspended or stopped.
+     */
+    readonly available: boolean;
     /** The wall clock the page words durations against, in milliseconds. */
     readonly now: number;
     /** Live ones first, newest first; then ended ones, most recently ended first. */
@@ -332,15 +342,19 @@ export function happyAgentSandboxEnded(sandbox: Pick<HappyAgentSandbox, "state">
     return sandbox.state === "stopped" || sandbox.state === "failed";
 }
 
-/** The actions a reader who may control sandboxes is offered on this one. */
+/**
+ * The actions a reader who may control sandboxes is offered on this one; where
+ * sandboxes are no longer offered, a suspended one can't be resumed.
+ */
 export function happyAgentSandboxActions(
     sandbox: HappyAgentSandbox,
+    available: boolean,
 ): readonly HappyAgentSandboxAction[] {
     switch (sandbox.state) {
         case "running":
             return sandbox.canSuspend ? ["suspend", "stop"] : ["stop"];
         case "suspended":
-            return ["resume", "stop"];
+            return available ? ["resume", "stop"] : ["stop"];
         case "provisioning":
             return ["stop"];
         case "stopped":
@@ -356,6 +370,34 @@ function sandboxCompare(left: HappyAgentSandbox, right: HappyAgentSandbox): numb
     return happyAgentSandboxEnded(left)
         ? right.stateAt - left.stateAt
         : right.createdAt - left.createdAt;
+}
+
+/**
+ * Whether the server offers Happy Sandboxes: its `GET /v0/config` flags list
+ * them, or its `GET /v0/sandboxes` page says so. A page without `available`
+ * comes from a server older than the flag, which offers them.
+ */
+export function happyAgentSandboxesAvailableRead(config: unknown, page: unknown): boolean {
+    const flags = recordOf(recordOf(config)?.config)?.featureFlags;
+    if (Array.isArray(flags) && flags.includes(FEATURE_FLAG)) return true;
+    const available = recordOf(page)?.available;
+    return typeof available === "boolean" ? available : true;
+}
+
+/**
+ * How Settings › Compute shows sandboxes: the whole group where they are
+ * offered, only the list of those left where they no longer are, and nothing
+ * where none were ever made. Nothing is shown until the first answer says
+ * which; a failed read is shown so it can be seen.
+ */
+export type HappyAgentSandboxesVisibility = "hidden" | "offered" | "withdrawn";
+
+export function happyAgentSandboxesVisibility(
+    snapshot: Pick<HappyAgentSandboxesSnapshot, "loading" | "error" | "available" | "sandboxes">,
+): HappyAgentSandboxesVisibility {
+    if (snapshot.loading) return "hidden";
+    if (snapshot.error || snapshot.available) return "offered";
+    return snapshot.sandboxes.length > 0 ? "withdrawn" : "hidden";
 }
 
 /** What `GET /v0/permissions` grants the reader over sandboxes. */
@@ -390,6 +432,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
     const now = deps.now ?? Date.now;
     const store = createStore<HappyAgentSandboxesSnapshot>()(() => ({
         loading: true,
+        available: true,
         now: now(),
         sandboxes: [],
         tiers: [],
@@ -434,13 +477,16 @@ export function happyAgentSandboxesStoreCreate(deps: {
     const read = async (): Promise<void> => {
         const settled = [...answered];
         answered.clear();
-        const [answer, catalog, permissions] = await Promise.all([
+        const [answer, catalog, permissions, config] = await Promise.all([
             deps.request("GET", "v0/sandboxes"),
             deps.request("GET", "v0/sandboxes/tiers"),
             deps.request("GET", "v0/permissions"),
+            // Without the config, the page's own `available` decides.
+            deps.request("GET", "v0/config").catch(() => undefined),
         ]);
         if (disposed) return;
         const page = recordOf(answer);
+        const available = happyAgentSandboxesAvailableRead(config, answer);
         const sandboxes = listRead(page?.sandboxes, happyAgentSandboxRead).sort(sandboxCompare);
         const tiers = listRead(recordOf(catalog)?.tiers, happyAgentSandboxTierRead);
         const access = accessRead(permissions);
@@ -458,6 +504,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
                 // A sandbox that ended elsewhere takes its confirmation with it, unless the stop is out.
                 ...(stop && (stop.step === "stopping" || present(stop.sandboxId)) ? { stop } : {}),
                 loading: false,
+                available,
                 now: now(),
                 sandboxes: referencesPreserve(current.sandboxes, sandboxes),
                 tiers: referencesPreserve(current.tiers, tiers),
@@ -534,7 +581,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
     ): sandbox is HappyAgentSandbox =>
         sandbox !== undefined &&
         store.getState().access.control &&
-        happyAgentSandboxActions(sandbox).includes(action);
+        happyAgentSandboxActions(sandbox, store.getState().available).includes(action);
 
     /** Suspends or resumes at once; the row shows it under way until the read after the answer. */
     const act = (sandboxId: string, action: "suspend" | "resume"): void => {
@@ -665,7 +712,8 @@ export function happyAgentSandboxesStoreCreate(deps: {
         },
         idleMinutesUpdate(minutes) {
             const snapshot = store.getState();
-            if (disposed || !snapshot.access.settings || snapshot.idleMinutes === minutes) return;
+            if (disposed || !snapshot.available || !snapshot.access.settings) return;
+            if (snapshot.idleMinutes === minutes) return;
             if (idleMinutesOf(minutes) === undefined) return;
             idlePending = minutes;
             const { idleSaveError: _cleared, ...rest } = snapshot;
@@ -700,6 +748,7 @@ export function happyAgentSandboxesStoreCreate(deps: {
 
 const INERT_SNAPSHOT: HappyAgentSandboxesSnapshot = {
     loading: false,
+    available: false,
     now: 0,
     sandboxes: [],
     tiers: [],

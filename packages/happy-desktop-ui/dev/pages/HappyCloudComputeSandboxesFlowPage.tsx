@@ -199,6 +199,7 @@ function List(props: Partial<HappyAgentComputeSandboxesProps> & { readonly empty
             sandboxes={{
                 idleLimit: { minutes: 60, editable: true, saving: false },
                 loading: false,
+                offered: true,
                 onActionFailureDismiss: noop,
                 onAgentOpen: noop,
                 onBillingOpen: noop,
@@ -219,7 +220,7 @@ export function HappyCloudComputeSandboxesFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The Sandboxes group of a Happy Cloud server's Compute settings, under its installed computers: the computers agents rent by the minute, with each one's state and time in it, the agent it was made for, what it has cost and how long until idleness suspends it; suspending, resuming and stopping one; the tiers on offer with their machines and prices; and the team's idle limit. Agents create sandboxes, so there is no Create."
+            summary="The Sandboxes group of a Happy Cloud server's Compute settings, under its installed computers: the computers agents rent by the minute, with each one's state and time in it, the agent it was made for, what it has cost and how long until idleness suspends it; suspending, resuming and stopping one; the tiers on offer with their machines and prices; and the team's idle limit. Agents create sandboxes, so there is no Create. Where the server no longer offers sandboxes, only the ones left are listed, with a note."
             title="Happy Cloud compute sandboxes flow"
             width={WINDOWS[0].width + 96}
         >
@@ -277,6 +278,13 @@ export function HappyCloudComputeSandboxesFlowPage() {
             </Screen>
             <Screen detail="sandboxes unavailable" number="09" screen="09-error">
                 <List error="Happy couldn't read the sandboxes." />
+            </Screen>
+            <Screen detail="no longer offered on this server" number="10" screen="10-withdrawn">
+                <List
+                    offered={false}
+                    sandboxes={sandboxes.map((sandbox) => ({ ...sandbox, resume: false }))}
+                    tiers={[]}
+                />
             </Screen>
         </ComponentPage>
     );
