@@ -1,4 +1,4 @@
-import type { ConnectionListResponse, HappyAgentClient } from "@slopus/happy-agent-client";
+import type { ConnectionListResponse, HappyAgentClient } from "happy-desktop-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";

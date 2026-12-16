@@ -13,7 +13,7 @@ import {
     type CreateClusterSecretRequest,
     type HappyAgentClient,
     type UpdateClusterSecretRequest,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -55,7 +55,7 @@ export interface HappyAgentClusterSecretReach {
 
 /**
  * The secret fields scopes and expiry add to the cluster's wire contract,
- * which `@slopus/happy-agent-client` does not carry yet; checked here until it
+ * which `happy-desktop-client` does not carry yet; checked here until it
  * does. A cluster from before scopes sends none of them, and its secrets mean
  * what they meant then: the global catalog, no expiry, no reach it can name,
  * deleted by whoever manages.
@@ -188,7 +188,7 @@ export interface HappyAgentClusterEndpointVia {
 
 /**
  * An endpoint's public data. A tunnel route may add no credential at all
- * (`none`) and names its tunnel in `via`; `@slopus/happy-agent-client` does
+ * (`none`) and names its tunnel in `via`; `happy-desktop-client` does
  * not carry either yet, so they are read here until it does.
  */
 export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algorithm"> & {
@@ -600,7 +600,7 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 
     /**
-     * A change that names `public` or `uses`, which `@slopus/happy-agent-client`
+     * A change that names `public` or `uses`, which `happy-desktop-client`
      * does not carry yet, sent as the cluster's own `PATCH`, as an owner move is.
      */
     const metadataUpdate = async (

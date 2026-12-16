@@ -1,4 +1,4 @@
-import { HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentClient } from "happy-desktop-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
     HappyAgentSync,

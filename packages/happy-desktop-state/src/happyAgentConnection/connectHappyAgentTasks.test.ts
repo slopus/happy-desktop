@@ -4,7 +4,7 @@ import {
     type Message,
     type MessageMode,
     type ServiceMessage,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type {
     HappyAgentConnection,

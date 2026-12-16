@@ -1,4 +1,4 @@
-import { formatHappyUrl, parseHappyUrl, type HappyLink } from "@slopus/happy-agent-client";
+import { formatHappyUrl, parseHappyUrl, type HappyLink } from "happy-desktop-client";
 import { happyCloudInviteLinkParse, type HappyCloudInviteLink } from "./happyCloudInviteLink.js";
 import { happyCloudWebLinkParse } from "./happyCloudWebLink.js";
 import { happyShareLinkParse } from "./happyShareLink.js";

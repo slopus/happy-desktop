@@ -1,7 +1,4 @@
-import type {
-    LiveControlClientMessage,
-    LiveControlServerMessage,
-} from "@slopus/happy-agent-client";
+import type { LiveControlClientMessage, LiveControlServerMessage } from "happy-desktop-client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type {
     HappyAgentVoiceSession,

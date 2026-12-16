@@ -1,4 +1,4 @@
-import type { HappyAgentClient, HappyIntegration } from "@slopus/happy-agent-client";
+import type { HappyAgentClient, HappyIntegration } from "happy-desktop-client";
 import {
     happyAgentMobileConnectorStoreNoop,
     type HappyAgentMobileConnectorStore,

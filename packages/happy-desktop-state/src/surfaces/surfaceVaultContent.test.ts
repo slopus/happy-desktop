@@ -1,4 +1,4 @@
-import { GEN_UI_RENDER_PATH } from "@slopus/happy-agent-client";
+import { GEN_UI_RENDER_PATH } from "happy-desktop-client";
 import { expect, it } from "vitest";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import {

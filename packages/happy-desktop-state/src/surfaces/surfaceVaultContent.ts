@@ -1,4 +1,4 @@
-import { GEN_UI_RENDER_PATH, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { GEN_UI_RENDER_PATH, type HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentArtifactPageModeRead } from "../artifacts/artifactPageMode.js";

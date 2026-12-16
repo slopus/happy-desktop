@@ -1,4 +1,4 @@
-import type { GitState } from "@slopus/happy-agent-client";
+import type { GitState } from "happy-desktop-client";
 import type { GitChangeSnapshot } from "./types.js";
 
 /** The latest scan and the last complete comparison belong to one workspace. */

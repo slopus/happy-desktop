@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { entriesMerge } from "../conversation/conversationEntries.js";
 import type { ConversationEntry } from "../conversation/conversationEntry.js";
-import type { MessageFailure } from "@slopus/happy-agent-client";
+import type { MessageFailure } from "happy-desktop-client";
 import { happyAgentFailureProject, happyAgentRetryingProject } from "./happyAgentFailureProject.js";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 

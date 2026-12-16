@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { DaemonConfig } from "@slopus/happy-agent-client";
+import type { DaemonConfig } from "happy-desktop-client";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 import { happyAgentChiefOfStaffRequestText } from "./happyAgentChiefOfStaffRequest.js";
 import {

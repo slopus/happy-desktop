@@ -1,5 +1,5 @@
 import type { HappyAgentGenUiSource } from "../happyAgent/happyAgentGenUiActions.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentArtifactSiteOpening } from "../happyAgent/happyAgentHostServices.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";

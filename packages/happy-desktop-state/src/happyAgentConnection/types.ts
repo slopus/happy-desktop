@@ -21,7 +21,7 @@ import type {
     Project,
     SlashCommand,
     Task,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type {
     ConversationGenUiCard,
     ConversationGenUiDocument,

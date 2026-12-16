@@ -1,4 +1,4 @@
-import type { Agent, Bot, Project, Task, Workspace } from "@slopus/happy-agent-client";
+import type { Agent, Bot, Project, Task, Workspace } from "happy-desktop-client";
 import { agentTreeFind, agentTreeUpdate } from "./agentSubtasks.js";
 import { replaceResource } from "./projection.js";
 

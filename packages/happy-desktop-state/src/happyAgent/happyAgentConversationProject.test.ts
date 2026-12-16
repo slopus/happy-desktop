@@ -6,7 +6,7 @@ import type {
 import { expect, it } from "vitest";
 import { entryEquivalent } from "../conversation/conversationEntries.js";
 import { happyAgentConversationProject } from "./happyAgentConversationProject.js";
-import type { MessageBlock } from "@slopus/happy-agent-client";
+import type { MessageBlock } from "happy-desktop-client";
 import { projectElements } from "../happyAgentConnection/projection.js";
 import {
     fakeAgentMessage,

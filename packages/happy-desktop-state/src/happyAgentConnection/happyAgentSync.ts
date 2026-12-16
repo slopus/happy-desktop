@@ -1,8 +1,4 @@
-import type {
-    HappyAgentClient,
-    HappyAgentEvent,
-    HappyAgentUpdate,
-} from "@slopus/happy-agent-client";
+import type { HappyAgentClient, HappyAgentEvent, HappyAgentUpdate } from "happy-desktop-client";
 import type { HappyAgentProfileSuggestedPhoto } from "../happyAgent/happyAgentProfileContract.js";
 
 type DesktopBootstrap = Awaited<ReturnType<HappyAgentClient["getDesktopBootstrap"]>>;

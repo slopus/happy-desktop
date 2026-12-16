@@ -2,7 +2,7 @@ import {
     HappyAgentApiError,
     type HappyAgentClient,
     type SystemMonitorSnapshot,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSurfaceCatalogStore } from "./surfaceCatalogStore.js";
 import type { HappyAgentSurfaceSupportStore } from "./surfaceSupportStore.js";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";

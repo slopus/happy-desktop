@@ -1,4 +1,4 @@
-import type { DaemonConfig, GitFileChange, Project } from "@slopus/happy-agent-client";
+import type { DaemonConfig, GitFileChange, Project } from "happy-desktop-client";
 import { happyAgentProviderGroupRead } from "./happyAgentProviderGroup.js";
 import type {
     HappyAgentChangedFileDocument,

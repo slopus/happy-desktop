@@ -1,4 +1,4 @@
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 
 export type ProjectRegistrationErrorCode =
     | "invalid_request"

@@ -1,4 +1,4 @@
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import {
     happyAgentGenUiCardActionsPath,

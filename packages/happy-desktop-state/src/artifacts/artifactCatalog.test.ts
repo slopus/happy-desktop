@@ -1,4 +1,4 @@
-import type { HappyAgentEvent } from "@slopus/happy-agent-client";
+import type { HappyAgentEvent } from "happy-desktop-client";
 import { describe, expect, it } from "vitest";
 import {
     happyAgentArtifactCatalogApply,

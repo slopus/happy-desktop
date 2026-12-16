@@ -1,4 +1,4 @@
-import type { ConfigurationBlock } from "@slopus/happy-agent-client";
+import type { ConfigurationBlock } from "happy-desktop-client";
 import type { HappyAgentModel, HappyAgentModelProvider } from "./happyAgentTypes.js";
 import { happyAgentPermissionLabel, happyAgentPermissionModeRead } from "./happyAgentSupport.js";
 

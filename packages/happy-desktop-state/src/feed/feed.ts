@@ -1,9 +1,4 @@
-import type {
-    FeedActor,
-    FeedItem,
-    FeedSubject,
-    HappyAgentClient,
-} from "@slopus/happy-agent-client";
+import type { FeedActor, FeedItem, FeedSubject, HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentArtifactTitlesStore } from "../artifacts/artifactTitlesStore.js";
 import type {
     HappyAgentActivityId,
@@ -23,7 +18,7 @@ import {
     type HappyAgentFeedTodoReference,
 } from "./feedReferences.js";
 
-export type { FeedActor, FeedSubject } from "@slopus/happy-agent-client";
+export type { FeedActor, FeedSubject } from "happy-desktop-client";
 export * from "./feedReferences.js";
 
 /**

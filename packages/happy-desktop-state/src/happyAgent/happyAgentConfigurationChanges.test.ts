@@ -5,7 +5,7 @@ import type {
     MessageError,
     MessageMode,
     Run,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { happyAgentConfigurationChanges } from "./happyAgentConfigurationChanges.js";
 import { happyAgentConversationProject } from "./happyAgentConversationProject.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";

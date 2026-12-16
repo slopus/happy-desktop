@@ -6,7 +6,7 @@ import type {
     ArtifactSource,
     ArtifactVersion,
     HappyAgentClient,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type {
     HappyAgentArtifact,
     HappyAgentArtifactAuthor,

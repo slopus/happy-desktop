@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
-import type { Message } from "@slopus/happy-agent-client";
+import type { Message } from "happy-desktop-client";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type { ChatElement, HappyAgentConnection } from "./types.js";
 import {

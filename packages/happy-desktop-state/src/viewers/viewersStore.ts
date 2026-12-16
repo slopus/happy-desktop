@@ -5,7 +5,7 @@ import {
     type UserDeviceKind,
     type ViewerRequestTarget,
     type ViewerTarget,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";

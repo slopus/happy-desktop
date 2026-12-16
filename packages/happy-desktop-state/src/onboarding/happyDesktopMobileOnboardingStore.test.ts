@@ -1,4 +1,4 @@
-import type { HappyIntegration, MobileConnector } from "@slopus/happy-agent-client";
+import type { HappyIntegration, MobileConnector } from "happy-desktop-client";
 import { expect, it, vi } from "vitest";
 import { happyAgentMobileConnectorStoreCreate } from "../happyAgent/happyAgentMobileConnectorStore.js";
 import {

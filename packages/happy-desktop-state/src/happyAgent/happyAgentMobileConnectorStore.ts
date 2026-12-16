@@ -3,7 +3,7 @@ import {
     type HappyAgentClient,
     type MobileConnector,
     type MobileConnectorResponse,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";

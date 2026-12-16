@@ -1,4 +1,4 @@
-import type { DaemonConfig, HappyAgentEvent } from "@slopus/happy-agent-client";
+import type { DaemonConfig, HappyAgentEvent } from "happy-desktop-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";

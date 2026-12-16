@@ -1,4 +1,4 @@
-import type { Cuid2 } from "@slopus/happy-agent-client";
+import type { Cuid2 } from "happy-desktop-client";
 
 /** Private Electron-main → transport header. Never accepted from a renderer or sent to a daemon. */
 export const HAPPY_AGENT_LIVE_WINDOW_HEADER = "x-happy-live-window-id";

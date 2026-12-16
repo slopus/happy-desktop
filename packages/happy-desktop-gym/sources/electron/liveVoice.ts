@@ -15,7 +15,7 @@ import {
     liveVoiceSpeakersMute,
     liveVoiceSpeakersVerify,
 } from "./liveVoiceSilence.js";
-import type { Cuid2 } from "@slopus/happy-agent-client";
+import type { Cuid2 } from "happy-desktop-client";
 
 const exec = promisify(execFile);
 export const LIVE_VOICE_PROMPT =

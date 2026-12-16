@@ -1,6 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import type { Loadable } from "../conversation/loadable.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import type { UserError } from "../types.js";
 import type { HappyCloudRequest } from "./happyAgentProviderCredentials.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";

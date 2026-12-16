@@ -1,4 +1,4 @@
-import { GEN_UI_RENDER_PATH } from "@slopus/happy-agent-client";
+import { GEN_UI_RENDER_PATH } from "happy-desktop-client";
 /**
  * Closed product projections of a Happy Agent's artifacts: finished work an agent
  * or a person published to the installation's one global catalog, with every

@@ -1,4 +1,4 @@
-import type { Workspace } from "@slopus/happy-agent-client";
+import type { Workspace } from "happy-desktop-client";
 import { expect, it } from "vitest";
 import { workspacePath } from "./projection.js";
 

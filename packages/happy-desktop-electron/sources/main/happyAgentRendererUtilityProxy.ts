@@ -1,5 +1,5 @@
 import type { UtilityProcess } from "electron";
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 import type { HappyAgentRemoteAuthorization } from "./happyAgentDaemonClient";
 import { ArtifactSiteError } from "./artifactSite";
 import type { ServerRemoteCredential } from "../shared/serverRemoteAuthorization";

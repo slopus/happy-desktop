@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { LiveControlClientMessage } from "@slopus/happy-agent-client";
+import type { LiveControlClientMessage } from "happy-desktop-client";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 import { happyAgentChatStoreCreate } from "../happyAgent/happyAgentChatStore.js";

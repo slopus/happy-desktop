@@ -15,7 +15,7 @@ import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsSt
 import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
 import { gitSnapshotProject, type GitSnapshotState } from "./gitSnapshotState.js";
 import { mediaLayoutProject, mediaScaleProject } from "./mediaLayoutProject.js";
-import { endpointUrl } from "@slopus/happy-agent-client";
+import { endpointUrl } from "happy-desktop-client";
 import type {
     Agent,
     AgentCompute,
@@ -36,7 +36,7 @@ import type {
     TaskMembership,
     UsageBreakdown,
     Workspace,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { happyAgentServiceTierFromWire } from "../happyAgentServiceTier.js";
 import { happyAgentConversationActivityProject } from "../happyAgent/happyAgentConversationAuthors.js";
 import type {

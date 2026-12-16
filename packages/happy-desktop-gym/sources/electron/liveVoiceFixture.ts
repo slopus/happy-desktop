@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import type { Cuid2 } from "@slopus/happy-agent-client";
+import type { Cuid2 } from "happy-desktop-client";
 import { happyAgentClientCreate } from "./happyAgentProtocol.js";
 import type { StartedHappyAgentRuntime } from "./happyAgentRuntime.js";
 import type { GymInferenceResponse, GymInferenceServer, GymRunPaths } from "./types.js";

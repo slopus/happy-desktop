@@ -1,6 +1,6 @@
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
-import { HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentClient } from "happy-desktop-client";
 import {
     connectHappyAgent,
     happyAgentOnboardingStoreCreate,

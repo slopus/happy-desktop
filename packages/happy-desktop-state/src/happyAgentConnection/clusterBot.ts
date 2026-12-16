@@ -1,9 +1,9 @@
-import type { Bot, RenameBotRequest } from "@slopus/happy-agent-client";
+import type { Bot, RenameBotRequest } from "happy-desktop-client";
 
 /**
  * The bot fields Happy Cloud sends beside the ones every Happy Agent sends.
  *
- * The published `@slopus/happy-agent-client` does not declare them yet, so
+ * The published `happy-desktop-client` does not declare them yet, so
  * they are declared here in the same names and shapes. A Happy Agent daemon
  * sends none of them, and a bot without `kind` is listed as it always was.
  */

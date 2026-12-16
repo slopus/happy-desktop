@@ -1,4 +1,4 @@
-import type { HappyAgentClient } from "@slopus/happy-agent-client";
+import type { HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSurfacePerson } from "./surfaceTypes.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 

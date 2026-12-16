@@ -1,5 +1,5 @@
 import { agentArchived } from "../happyAgentConnection/agentArchived.js";
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 
 /** What one agent a message names reads as, once the host has been asked about it. */
 export type HappyAgentAgentTitle =

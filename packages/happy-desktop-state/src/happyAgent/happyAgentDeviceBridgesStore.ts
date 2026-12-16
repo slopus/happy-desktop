@@ -5,7 +5,7 @@ import {
     type WorkspaceBridge,
     type WorkspaceBridgeCapabilities,
     type WorkspaceBridgeCapability,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type {
     HappyAgentDeviceBridgeHost,

@@ -1,4 +1,4 @@
-import { HappyAgentApiError, type HappyIntegration } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyIntegration } from "happy-desktop-client";
 import { describe, expect, it, vi } from "vitest";
 import type {
     HappyAgentSync,

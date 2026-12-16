@@ -5,7 +5,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { createServer } from "node:net";
 import { setTimeout as wait } from "node:timers/promises";
-import { HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentClient } from "happy-desktop-client";
 
 export interface GymAgent {
     readonly endpoint: string;

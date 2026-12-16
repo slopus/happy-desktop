@@ -1,4 +1,4 @@
-import type { Viewer, ViewerTarget } from "@slopus/happy-agent-client";
+import type { Viewer, ViewerTarget } from "happy-desktop-client";
 
 /** How long after leaving a person still counts as recent. */
 export const VIEWERS_RECENT_MS = 10 * 60_000;

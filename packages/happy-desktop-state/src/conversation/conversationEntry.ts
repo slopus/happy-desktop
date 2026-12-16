@@ -1,4 +1,4 @@
-import type { MessageBlock } from "@slopus/happy-agent-client";
+import type { MessageBlock } from "happy-desktop-client";
 import type {
     HappyAgentArtifactDisplay,
     HappyAgentArtifactId,
@@ -360,7 +360,7 @@ export type ConversationMediaLayoutCssProperty =
  * typed tree serialized twice, by the daemon and here, and the two would
  * drift. The keys are closed, and every value has passed the protocol's own
  * per-property grammar (`mediaLayoutStyleValue` in
- * `@slopus/happy-agent-client`) a second time on this side of the wire. That
+ * `happy-desktop-client`) a second time on this side of the wire. That
  * grammar admits only lowercase keywords, bounded non-negative numbers in
  * px/%/em/rem/fr, and `repeat`/`minmax`/`fit-content`: no colour, `url`,
  * `var`, `calc`, quote, escape, or `!`, so a value can neither load anything

@@ -1,12 +1,8 @@
 export * from "./types.js";
 export * from "./transport.js";
-export { HappyAgentApiError, HappyAgentClient } from "@slopus/happy-agent-client";
-export type {
-    ApiErrorBody,
-    DaemonDrain,
-    HappyAgentClientOptions,
-} from "@slopus/happy-agent-client";
-export * as happyAgentProtocol from "@slopus/happy-agent-client";
+export { HappyAgentApiError, HappyAgentClient } from "happy-desktop-client";
+export type { ApiErrorBody, DaemonDrain, HappyAgentClientOptions } from "happy-desktop-client";
+export * as happyAgentProtocol from "happy-desktop-client";
 export * from "./happyAgentConnection/index.js";
 export { type DeepReadonly } from "./deepReadonly.js";
 export * from "./conversation/conversationAuthor.js";
@@ -248,7 +244,7 @@ export {
     type HappyReference,
     type HappyReferenceKind,
     type HappySettingsPage,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 export {
     HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL,
     happyAgentFileLinkParse,

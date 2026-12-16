@@ -1,4 +1,4 @@
-import type { Agent } from "@slopus/happy-agent-client";
+import type { Agent } from "happy-desktop-client";
 
 /**
  * A repository's name and photo as the `repository.updated` events this connection followed

@@ -1,4 +1,4 @@
-import { mediaLayoutStyleValue, type MediaLayoutStyleKey } from "@slopus/happy-agent-client";
+import { mediaLayoutStyleValue, type MediaLayoutStyleKey } from "happy-desktop-client";
 import {
     CONVERSATION_MEDIA_LAYOUT_CSS_PROPERTIES,
     type ConversationMediaLayout,

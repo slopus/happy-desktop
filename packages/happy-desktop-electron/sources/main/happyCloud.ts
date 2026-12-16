@@ -15,7 +15,7 @@ import type {
     DesktopHappyCloudEmailCodeResult,
     DesktopServerSignInResult,
 } from "../shared/desktopContract";
-import { completeOAuthSignIn, type OAuthCredential } from "@slopus/happy-agent-client";
+import { completeOAuthSignIn, type OAuthCredential } from "happy-desktop-client";
 import type {
     HappyCloudInviteAcceptResult,
     HappyCloudInviteClosedCode,

@@ -1,4 +1,4 @@
-import type { ConnectionListResponse, HappyAgentClient } from "@slopus/happy-agent-client";
+import type { ConnectionListResponse, HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 

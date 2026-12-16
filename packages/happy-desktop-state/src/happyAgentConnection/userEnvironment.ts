@@ -4,7 +4,7 @@ import {
     type UserCalendar,
     type UserDeviceKind,
     type UserHourCycle,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 
 /**
  * What one device tells a Happy Agent about where and how its person works. A field left out was

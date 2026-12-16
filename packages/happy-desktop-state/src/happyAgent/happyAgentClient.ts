@@ -9,7 +9,7 @@ import {
     HappyAgentApiError,
     type HappyAgentClient,
     type UserDeviceKind,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { happyAgentProjectAddError } from "./happyAgentProjectRegistration.js";
 import {
     happyAgentFileLinkWorkspaceResolve,

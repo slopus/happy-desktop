@@ -1,4 +1,4 @@
-import type { UserSettingValue } from "@slopus/happy-agent-client";
+import type { UserSettingValue } from "happy-desktop-client";
 import type { UserError } from "../types.js";
 import {
     happyAgentUserSettingsCreate,

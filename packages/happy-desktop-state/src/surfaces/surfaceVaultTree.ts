@@ -1,4 +1,4 @@
-import { isVaultArtifactName, VAULT_ARTIFACT_SUFFIX } from "@slopus/happy-agent-client";
+import { isVaultArtifactName, VAULT_ARTIFACT_SUFFIX } from "happy-desktop-client";
 import type {
     HappyAgentVaultCrumb,
     HappyAgentVaultItem,

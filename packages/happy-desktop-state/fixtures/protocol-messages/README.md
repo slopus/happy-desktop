@@ -4,8 +4,8 @@ Conversation messages as a Happy Agent server sends them, for checking a
 client's message validation. Every client that validates messages at ingest
 (desktop, iOS, Android) can run the same files.
 
-The schema is the one `@slopus/happy-agent-client` 0.0.184 defines: its
-published TypeBox schemas for blocks, presentations, failures and metadata, and
+The schema is the one `happy-desktop-client` (Desktop's own client, which began as
+`@slopus/happy-agent-client` 0.0.192) defines: its TypeBox schemas for blocks, presentations, failures and metadata, and
 its `Message` TypeScript types for the envelope and the text, image, reasoning
 and tool-call blocks. Desktop's composition of them is
 `packages/happy-desktop-state/src/happyAgentConnection/messageSchema.ts`.

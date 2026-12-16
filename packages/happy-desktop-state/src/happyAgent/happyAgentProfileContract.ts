@@ -4,7 +4,7 @@ import type {
     ProfileResponse,
     ProfileUpdateRequest,
     RequestOptions,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 
 /*
  * The profile routes as the server now states them, ahead of the published

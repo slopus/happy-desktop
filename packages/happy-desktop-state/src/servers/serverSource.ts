@@ -1,4 +1,4 @@
-import { HappyAgentApiError, type AuthenticationResponse } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type AuthenticationResponse } from "happy-desktop-client";
 
 /** One sign-in's progress, reported by the source as it happens. */
 export interface ServerSignInProgress {

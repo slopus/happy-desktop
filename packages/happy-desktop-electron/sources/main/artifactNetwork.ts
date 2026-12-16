@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { createServer, request as httpRequest, type IncomingHttpHeaders } from "node:http";
-import { artifactAddressPublic } from "@slopus/happy-agent-client";
+import { artifactAddressPublic } from "happy-desktop-client";
 import { connect, isIP, type AddressInfo, type Socket } from "node:net";
 import { pipeline } from "node:stream/promises";
 import { artifactSiteScheme } from "./artifactSite";

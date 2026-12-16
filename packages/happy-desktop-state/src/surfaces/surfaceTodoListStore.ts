@@ -1,4 +1,4 @@
-import { HappyAgentApiError, type HappyAgentClient, type Todo } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient, type Todo } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";

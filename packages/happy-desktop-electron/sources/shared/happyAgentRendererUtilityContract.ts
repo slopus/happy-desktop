@@ -1,4 +1,4 @@
-import type { Cuid2 } from "@slopus/happy-agent-client";
+import type { Cuid2 } from "happy-desktop-client";
 import type { ServerRemoteCredential } from "./serverRemoteAuthorization.js";
 
 /** Private ownership metadata; no provider payload or credential is remembered here. */

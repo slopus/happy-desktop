@@ -3,7 +3,7 @@ import type {
     LiveAppStateModel,
     LiveAppStateServer,
     LiveAppStateSession,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { ConversationEntry } from "../conversation/conversationEntry.js";
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { HappyAgentModelStore } from "../happyAgent/happyAgentModelStore.js";

@@ -29,7 +29,7 @@ import {
     agentNetworkKindSchema,
     networkIdSchema,
     type AgentNetworkKind,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { Value } from "@sinclair/typebox/value";
 import { WebSocket, createWebSocketStream } from "ws";
 import {

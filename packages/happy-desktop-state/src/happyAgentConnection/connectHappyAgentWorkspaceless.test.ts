@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { HappyAgentClient, type Agent, type Bot, type Task } from "@slopus/happy-agent-client";
+import { HappyAgentClient, type Agent, type Bot, type Task } from "happy-desktop-client";
 import { happyAgentCloudFileTreeRead } from "../happyAgent/happyAgentClient.js";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type { BotGroup, HappyAgentConnection, TaskGroup } from "./types.js";

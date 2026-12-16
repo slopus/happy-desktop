@@ -11,7 +11,7 @@ import type {
     SurfaceMember,
     SurfaceTarget,
     Todo,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import type {
     HappyAgentBotId,
