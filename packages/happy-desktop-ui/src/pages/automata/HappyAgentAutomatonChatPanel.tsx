@@ -6,6 +6,7 @@ import { ConversationView } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import { PanelHeader } from "../../PanelHeader";
 import {
+    automatonConversationAuthor,
     automatonConversationEntries,
     type HappyAgentAutomatonAuthorFace,
     type HappyAgentAutomatonPerson,
@@ -115,7 +116,7 @@ export function HappyAgentAutomatonChatPanel(props: HappyAgentAutomatonChatPanel
                         />
                     }
                     loading={chat.loading && entries.length === 0}
-                    people="group"
+                    agentAuthor={automatonConversationAuthor(automaton)}
                     {...(viewerId === undefined ? {} : { viewerId })}
                     onStartReached={chat.older === "more" ? props.onOlderLoad : undefined}
                     dock={
