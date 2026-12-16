@@ -1245,10 +1245,27 @@ export type ConversationCallRecording =
     | { readonly status: "ready"; readonly durationMs: number }
     | { readonly status: "failed" };
 
+/** Someone in a call, as its row names them. */
+export interface ConversationCallPerson {
+    readonly userId: string;
+    readonly name: string;
+    readonly imageUrl?: string;
+}
+
+/**
+ * How an ended call went, as its row says it:
+ *
+ * - `connected`: someone answered, and it ran.
+ * - `missed`: nobody answered before it stopped ringing or was hung up.
+ * - `declined`: the person rung turned it down.
+ * - `notConnected`: it ended as it began, under a second after it started.
+ */
+export type ConversationCallOutcome = "connected" | "missed" | "declined" | "notConnected";
+
 /**
  * A voice call in a Happy Messaging channel or direct message, in its place
- * among the messages by when it started: who was in it, how it went, and its
- * recording. One row of a fixed height whatever its state.
+ * among the messages by when it started, on the side of whoever started it:
+ * who was in it, how it went, and its recording.
  */
 export interface ConversationCallEntry {
     readonly kind: "call";
@@ -1257,15 +1274,14 @@ export interface ConversationCallEntry {
     readonly sequence: string;
     readonly occurredAt: number;
     readonly status: "ringing" | "active" | "ended";
-    readonly endReason: "hangup" | "missed" | "declined" | "timeout" | null;
+    /** How it went, once ended; `null` while it rings or runs. */
+    readonly outcome: ConversationCallOutcome | null;
     /** How long it lasted, once ended. */
     readonly durationMs: number | null;
+    /** Who started it: their side of the transcript is where it stands. */
+    readonly startedBy: ConversationCallPerson;
     /** Everyone who joined, in the order they joined. */
-    readonly people: readonly {
-        readonly userId: string;
-        readonly name: string;
-        readonly imageUrl?: string;
-    }[];
+    readonly people: readonly ConversationCallPerson[];
     readonly recording: ConversationCallRecording;
 }
 

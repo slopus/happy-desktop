@@ -72,38 +72,47 @@ export const callRecordingPlayerOpen: HappyCallRecordingPlayerOpen = async (
         running = undefined;
     };
 
+    const play = (): void => {
+        if (closed || running !== undefined) return;
+        if (positionMs >= lengthMs) positionMs = 0;
+        const fromMs = positionMs;
+        const at = context.currentTime;
+        void context.resume().catch(() => undefined);
+        for (const voice of voices) {
+            const endMs = voice.startMs + voice.buffer.duration * 1000;
+            if (fromMs >= endMs) continue;
+            const source = context.createBufferSource();
+            source.buffer = voice.buffer;
+            source.connect(context.destination);
+            const waitMs = Math.max(0, voice.startMs - fromMs);
+            const intoMs = Math.max(0, fromMs - voice.startMs);
+            source.start(at + waitMs / 1000, intoMs / 1000);
+            sources.push(source);
+        }
+        running = { at, fromMs };
+        endTimer = setTimeout(
+            () => {
+                stop();
+                positionMs = lengthMs;
+                handlers.ended();
+            },
+            Math.max(0, lengthMs - fromMs),
+        );
+    };
+
     return {
-        play() {
-            if (closed || running !== undefined) return;
-            if (positionMs >= lengthMs) positionMs = 0;
-            const fromMs = positionMs;
-            const at = context.currentTime;
-            void context.resume().catch(() => undefined);
-            for (const voice of voices) {
-                const endMs = voice.startMs + voice.buffer.duration * 1000;
-                if (fromMs >= endMs) continue;
-                const source = context.createBufferSource();
-                source.buffer = voice.buffer;
-                source.connect(context.destination);
-                const waitMs = Math.max(0, voice.startMs - fromMs);
-                const intoMs = Math.max(0, fromMs - voice.startMs);
-                source.start(at + waitMs / 1000, intoMs / 1000);
-                sources.push(source);
-            }
-            running = { at, fromMs };
-            endTimer = setTimeout(
-                () => {
-                    stop();
-                    positionMs = lengthMs;
-                    handlers.ended();
-                },
-                Math.max(0, lengthMs - fromMs),
-            );
-        },
+        play,
         pause() {
             if (closed || running === undefined) return;
             positionMs = positionRead();
             stop();
+        },
+        seek(target) {
+            if (closed) return;
+            const playing = running !== undefined;
+            stop();
+            positionMs = Math.min(lengthMs, Math.max(0, target));
+            if (playing) play();
         },
         positionRead,
         close() {

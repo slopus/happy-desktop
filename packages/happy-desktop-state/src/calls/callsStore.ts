@@ -22,6 +22,7 @@ import type {
     HappyCallMediaHandlers,
     HappyCallMediaOpen,
     HappyCallMediaSession,
+    HappyCallMicrophone,
     HappyCallParticipantId,
     HappyCallPeerMedia,
 } from "./callsTypes.js";
@@ -47,7 +48,9 @@ export function happyCallsChannelPath(channelId: HappyMessagingChannelId): strin
  * - `starting`: the server has not answered the start or join yet.
  * - `connecting`: joined; the media is opening or has not reached the relay.
  * - `live`: the media is connected.
- * - `reconnecting`: the media lost the relay and is dialing it again.
+ * - `reconnecting`: the media lost the relay and is dialing it again, or is
+ *   waiting for a renewed credential the relay will take. The call goes on
+ *   meanwhile: it ends here only when the reader leaves or the server ends it.
  */
 export type HappyCallActivePhase = "starting" | "connecting" | "live" | "reconnecting";
 
@@ -60,7 +63,10 @@ export interface HappyCallActive {
     readonly call?: HappyCall;
     /** This window's own place in the call, once joined. */
     readonly selfParticipantId?: HappyCallParticipantId;
+    /** The reader's own choice; a microphone that is not `on` sends nothing either way. */
     readonly muted: boolean;
+    /** Whether the microphone feeds the call; without it the reader listens. */
+    readonly microphone: HappyCallMicrophone;
     /** When the media first connected, in epoch milliseconds. */
     readonly since?: number;
     /** What the media hears of everyone else, by their place in the call. */
@@ -101,6 +107,11 @@ export interface HappyCallsStore {
     /** Stops a call ringing for the reader. */
     callDecline(callId: HappyCallId): void;
     microphoneMutedUpdate(muted: boolean): void;
+    /**
+     * Asks for the microphone again while it is unavailable, and speaks from
+     * it once it opens, in the same call.
+     */
+    microphoneRetry(): void;
     /** A voice's level, 0 to 1, read on demand: `self` for the reader's own. */
     levelRead(participantId: HappyCallParticipantId | "self"): number;
     failureDismiss(): void;
@@ -133,6 +144,16 @@ export const HAPPY_CALL_RELAY_RENEW_LEAD_MS = 120_000;
 /** How often a window whose media is connected tells the server it is still in the call. */
 export const HAPPY_CALL_HEARTBEAT_MS = 15_000;
 
+/**
+ * How long after the relay refuses the session, or a credential could not be
+ * renewed, a new one is asked for: at once the first time, then doubling to
+ * the most, for as long as the call lasts.
+ */
+const RENEW_RETRY_MIN_MS = 2_000;
+const RENEW_RETRY_MAX_MS = 30_000;
+
+const MICROPHONE_OPENING: HappyCallMicrophone = { status: "opening" };
+
 /** Everyone in a call but the given place, who has not left it. */
 function othersOf(
     call: HappyCall,
@@ -153,8 +174,10 @@ interface Attempt {
     media?: HappyCallMedia;
     /** Repeats the heartbeat while the media is connected. */
     heartbeat?: ReturnType<typeof setInterval>;
-    /** Asks for the relay's next credential ahead of its expiry. */
+    /** Asks for the relay's next credential ahead of its expiry, or after a refusal. */
     renew?: ReturnType<typeof setTimeout>;
+    /** Credentials asked for in a row without the relay taking one; reset once connected. */
+    retries: number;
 }
 
 export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStore {
@@ -402,17 +425,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     };
 
     /**
-     * Renews the relay's credential ahead of its expiry, for as long as the
-     * call lasts; a credential the server makes as long as the call is
-     * renewed only if the call outlasts it.
+     * Asks for the relay's next credential after `delay`, for as long as the
+     * call lasts, and hands it to the media, which redials where it must. A
+     * call the server no longer has this window in is over here; any other
+     * miss asks again, sooner while the old credential lasts.
      */
-    const renewSchedule = (current: Attempt): void => {
-        const session = current.session;
-        if (session === undefined || attempt !== current) return;
-        const delay = Math.max(
-            5_000,
-            session.relay.expiresAt - HAPPY_CALL_RELAY_RENEW_LEAD_MS - now(),
-        );
+    const renewAfter = (current: Attempt, delay: number): void => {
+        if (attempt !== current) return;
+        if (current.renew !== undefined) clearTimeout(current.renew);
         current.renew = setTimeout(() => {
             current.renew = undefined;
             const callId = current.callId;
@@ -441,11 +461,29 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                         attemptEnd(current, callUserError(error));
                         return;
                     }
-                    // Tried again shortly while the old credential lasts; past it the
-                    // relay refuses the media, which ends the call with its reason.
-                    if (session.relay.expiresAt > now()) renewSchedule(current);
+                    renewRetry(current);
                 });
         }, delay);
+    };
+
+    /** Renews the relay's credential ahead of its expiry. */
+    const renewSchedule = (current: Attempt): void => {
+        const session = current.session;
+        if (session === undefined) return;
+        renewAfter(
+            current,
+            Math.max(5_000, session.relay.expiresAt - HAPPY_CALL_RELAY_RENEW_LEAD_MS - now()),
+        );
+    };
+
+    /** Asks for a credential again, backing off while none is taken. */
+    const renewRetry = (current: Attempt): void => {
+        const delay =
+            current.retries === 0
+                ? 0
+                : Math.min(RENEW_RETRY_MAX_MS, RENEW_RETRY_MIN_MS * 2 ** (current.retries - 1));
+        current.retries += 1;
+        renewAfter(current, delay);
     };
 
     const heartbeatStart = (current: Attempt): void => {
@@ -462,8 +500,10 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
     const handlersOf = (current: Attempt): HappyCallMediaHandlers => ({
         connectionUpdated(status) {
             if (attempt !== current) return;
-            if (status === "connected") heartbeatStart(current);
-            else heartbeatStop(current);
+            if (status === "connected") {
+                current.retries = 0;
+                heartbeatStart(current);
+            } else heartbeatStop(current);
             if (status === "connected")
                 activeUpdate({
                     phase: "live",
@@ -490,11 +530,30 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
             if (attempt !== current || snapshot.active?.selfSpeaking === speaking) return;
             activeUpdate({ selfSpeaking: speaking });
         },
-        failed(error) {
+        relayRefused() {
             if (attempt !== current) return;
-            const callId = current.callId;
-            attemptEnd(current, error);
-            if (callId !== undefined) leaveSend(callId);
+            heartbeatStop(current);
+            // The call goes on: a fresh credential, or the server saying the
+            // call is over, decides what comes next.
+            activeUpdate({
+                phase: snapshot.active?.since === undefined ? "connecting" : "reconnecting",
+            });
+            renewRetry(current);
+        },
+        microphoneUpdated(microphone) {
+            const active = snapshot.active;
+            if (attempt !== current || active === undefined) return;
+            if (
+                active.microphone.status === microphone.status &&
+                (microphone.status !== "unavailable" ||
+                    (active.microphone.status === "unavailable" &&
+                        active.microphone.error === microphone.error))
+            )
+                return;
+            activeUpdate({
+                microphone,
+                ...(microphone.status === "on" ? {} : { selfSpeaking: false }),
+            });
         },
     });
 
@@ -508,7 +567,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
         if (!available) throw new UserError("Voice calls are turned off on this server.");
         if (attempt) store.callLeave();
         failureClear();
-        const current: Attempt = { controller: new AbortController() };
+        const current: Attempt = { controller: new AbortController(), retries: 0 };
         attempt = current;
         if (callId !== undefined) declined.delete(callId);
         publish({
@@ -517,6 +576,7 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 ...(callId === undefined ? {} : { callId }),
                 phase: "starting",
                 muted: false,
+                microphone: MICROPHONE_OPENING,
                 peers: NO_PEERS,
                 selfSpeaking: false,
             },
@@ -640,6 +700,14 @@ export function happyCallsStoreCreate(deps: HappyCallsStoreDeps): HappyCallsStor
                 return;
             activeUpdate({ muted });
             attempt?.media?.microphoneMutedUpdate(muted);
+        },
+        microphoneRetry() {
+            const active = snapshot.active;
+            if (disposed || active?.microphone.status !== "unavailable") return;
+            const media = attempt?.media;
+            if (media === undefined) return;
+            activeUpdate({ microphone: { status: "opening", after: active.microphone.error } });
+            media.microphoneRetry();
         },
         levelRead(participantId) {
             return attempt?.media?.levelRead(participantId) ?? 0;

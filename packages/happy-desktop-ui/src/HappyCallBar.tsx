@@ -125,9 +125,16 @@ export function HappyCallBar(props: HappyCallBarProps) {
 
 export interface HappyCallControlsProps {
     readonly muted: boolean;
+    /**
+     * Whether the microphone feeds the call. `unavailable` reads as muted, and
+     * the control asks for the microphone again instead of muting.
+     */
+    readonly microphone?: "opening" | "on" | "unavailable";
     /** The call is not through yet: leaving cancels joining it. */
     readonly connecting?: boolean;
     onMutedChange(muted: boolean): void;
+    /** Asks for the microphone again, in the same call. */
+    onMicrophoneRetry?(): void;
     onLeave(): void;
 }
 
@@ -137,22 +144,33 @@ export interface HappyCallControlsProps {
  * lays them out, so nothing else on the row moves.
  */
 export function HappyCallControls(props: HappyCallControlsProps) {
-    const muteLabel = props.muted ? "Unmute microphone" : "Mute microphone";
+    const unavailable = props.microphone === "unavailable";
+    const muted = props.muted || unavailable;
+    const muteLabel = unavailable
+        ? "Microphone unavailable. Try again"
+        : props.muted
+          ? "Unmute microphone"
+          : "Mute microphone";
     const leaveLabel = props.connecting ? "Cancel call" : "Leave call";
     return (
         <>
             <Tooltip className="happy-gpt-live-slot" label={muteLabel}>
                 <Button
                     aria-label={muteLabel}
-                    aria-pressed={props.muted}
+                    aria-pressed={unavailable ? undefined : props.muted}
                     className="happy-gpt-live-mute"
-                    data-muted={props.muted ? "" : undefined}
+                    data-muted={muted ? "" : undefined}
+                    data-unavailable={unavailable ? "" : undefined}
                     iconOnly
-                    onClick={() => props.onMutedChange(!props.muted)}
+                    onClick={() =>
+                        unavailable
+                            ? props.onMicrophoneRetry?.()
+                            : props.onMutedChange(!props.muted)
+                    }
                     size="small"
                     variant="ghost"
                 >
-                    <Icon name={props.muted ? "mic-off" : "mic"} size={14} />
+                    <Icon name={muted ? "mic-off" : "mic"} size={14} />
                 </Button>
             </Tooltip>
             <Tooltip className="happy-gpt-live-slot" label={leaveLabel}>

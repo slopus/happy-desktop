@@ -1,9 +1,7 @@
-import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { HAPPY_CALL_RECORDED_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
-import { Icon } from "./Icon";
+import { HappyCallCard, HappyCallFaces, HappyCallGlyph } from "./HappyCallCard";
+import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { gptLiveCallClockRun } from "./gptLiveCallMotion";
-import { initialsOf } from "./pages/surfaces/surfacePresentation";
 
 export interface HappyCallJoinBannerProps {
     /** Who is in the call now. */
@@ -22,76 +20,63 @@ export interface HappyCallJoinBannerProps {
     onJoin(): void;
 }
 
-const FACES = 4;
-
 /**
- * HappyCallJoinBanner — a call in progress in the channel, over its composer:
- * that it is recorded, who is in it and for how long, and Join, with the line
- * every call says before anyone joins. Once the reader is in, it says so in
- * place of the button.
+ * HappyCallJoinBanner — a call in progress in the channel, over its composer,
+ * as the same card the call has in the transcript, at the composer's width:
+ * how long it has run, who is in it, that it is recorded and who can play it
+ * back, and Join. Once the reader is in, it says so in
+ * place of the line, and Join goes.
  */
 export function HappyCallJoinBanner(props: HappyCallJoinBannerProps) {
     const clock = props.clock ?? Date.now;
     const count = props.people.length;
     return (
-        <div
-            className="happy-call-join"
-            data-happy-desktop-ui="call-join"
-            role="group"
+        <HappyCallCard
             aria-label="Call in progress"
-        >
-            <span className="happy-call-join__mark">
-                <Icon name="call" size={16} />
-            </span>
-            <span className="happy-call-join__copy">
-                <span className="happy-call-join__title">
-                    <span>
-                        {count === 1
-                            ? "Call in progress · 1 person"
-                            : `Call in progress · ${String(count)} people`}
-                    </span>
+            lead={<HappyCallGlyph icon="call" tone="live" />}
+            meta={
+                <>
                     <span
-                        className="happy-call-join__time"
+                        className="happy-call-card__clock"
+                        data-happy-desktop-ui="call-join-time"
                         ref={(node) =>
                             node ? gptLiveCallClockRun(node, props.since, clock) : undefined
                         }
                         role="timer"
                     />
-                </span>
-                <span
-                    className="happy-call-join__notice"
-                    data-happy-desktop-ui="call-recorded-notice"
-                >
-                    {props.joined
-                        ? "You're in this call. It is being recorded."
-                        : props.busy
-                          ? `Joining ends your current call. ${HAPPY_CALL_RECORDED_NOTICE}`
-                          : HAPPY_CALL_RECORDED_NOTICE}
-                </span>
-            </span>
-            <span aria-hidden="true" className="happy-call-join__faces">
-                {props.people.slice(0, FACES).map((person) => (
-                    <Avatar
-                        initials={initialsOf(person.name)}
-                        key={person.id}
-                        placeholderSeed={person.id}
-                        size="xs"
-                        {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                    />
-                ))}
-            </span>
-            <HappyCallRecordingBadge />
-            {props.joined ? null : (
-                <Button
-                    onClick={(event) => {
-                        if (event.isTrusted) props.onJoin();
-                    }}
-                    size="small"
-                    variant="success"
-                >
-                    Join
-                </Button>
-            )}
-        </div>
+                    {" · "}
+                    <span data-happy-desktop-ui="call-recorded-notice">
+                        {props.joined
+                            ? "You're in this call."
+                            : props.busy
+                              ? "Joining ends your current call."
+                              : HAPPY_CALL_PLAYBACK_NOTICE}
+                    </span>
+                </>
+            }
+            title={
+                count === 1
+                    ? "Call in progress · 1 person"
+                    : `Call in progress · ${String(count)} people`
+            }
+            trailing={
+                <>
+                    <HappyCallFaces people={props.people} />
+                    <HappyCallRecordingBadge />
+                    {props.joined ? null : (
+                        <Button
+                            onClick={(event) => {
+                                if (event.isTrusted) props.onJoin();
+                            }}
+                            size="small"
+                            variant="success"
+                        >
+                            Join
+                        </Button>
+                    )}
+                </>
+            }
+            variant="banner"
+        />
     );
 }

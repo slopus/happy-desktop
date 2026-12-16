@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
 import {
+    type HappyCall,
+    type HappyCallId,
+    type HappyCallParticipantId,
+    type HappyCallRecordingState,
     type HappyMessagingChannel,
     type HappyMessagingChannelId,
     type HappyMessagingChannelSnapshot,
@@ -26,7 +30,11 @@ import { Sidebar } from "../../src/Sidebar";
 import { TabbedPane } from "../../src/TabbedPane";
 import { WindowOverlayHostContext } from "../../src/WindowOverlay";
 import { HappyMessagingChannelAbout } from "../../src/pages/messaging/HappyMessagingChannelAbout";
-import { HappyMessagingChannelPage } from "../../src/pages/messaging/HappyMessagingChannelPage";
+import {
+    HappyMessagingChannelPage,
+    type HappyMessagingChannelCalls,
+} from "../../src/pages/messaging/HappyMessagingChannelPage";
+import { HappyCallJoinBanner } from "../../src/HappyCallJoinBanner";
 import { HappyMessagingChannelSettingsDialog } from "../../src/pages/messaging/HappyMessagingChannelSettingsDialog";
 import {
     HappyMessagingBrowseDialog,
@@ -606,6 +614,7 @@ function Channel(props: {
     channel: HappyMessagingChannelSnapshot;
     source?: (digest: HappyMessagingFileDigest) => string | undefined;
     onPersonOpen?: (userId: string) => void;
+    calls?: HappyMessagingChannelCalls;
 }) {
     const [draft, setDraft] = useState("");
     const [sent, setSent] = useState<HappyMessagingChannelSnapshot["sending"]>([]);
@@ -618,6 +627,7 @@ function Channel(props: {
                 channel={shown}
                 onDraftChange={setDraft}
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
+                {...(props.calls ? { calls: props.calls } : {})}
                 onImageCopy={async () => undefined}
                 onDraftSubmit={() => {
                     if (!draft.trim()) return;
@@ -637,6 +647,140 @@ function Channel(props: {
         </ChannelPane>
     );
 }
+
+/** A call in the fixtures' channel, `minutes` after the first message, with who joined it. */
+function callOf(
+    id: string,
+    minutes: number,
+    patch: Partial<HappyCall> & { readonly joined: readonly string[] },
+): HappyCall {
+    const startedAt = time + minutes * 60_000;
+    const { joined, ...rest } = patch;
+    return {
+        id: id as HappyCallId,
+        channelId: channel.id,
+        status: "ended",
+        endReason: "hangup",
+        startedBy: joined[0] ?? "u-ada",
+        startedAt,
+        answeredAt: startedAt,
+        endedAt: startedAt + 754_000,
+        declinedBy: [],
+        recording: true,
+        participants: joined.map((userId) => ({
+            participantId: `${id}-${userId}` as HappyCallParticipantId,
+            userId,
+            joinedAt: startedAt,
+            leftAt: rest.status === "active" ? null : startedAt + 754_000,
+            connected: rest.status === "active",
+        })),
+        ...rest,
+    };
+}
+
+function recordingOf(
+    id: string,
+    status: "ready" | "processing" | "failed",
+    durationMs = 754_000,
+): readonly [HappyCallId, HappyCallRecordingState] {
+    return [
+        id as HappyCallId,
+        {
+            status: "loaded",
+            recording: { callId: id as HappyCallId, status, durationMs, tracks: [] },
+        },
+    ];
+}
+
+const callActions = {
+    playback: { callId: "call-review", status: "paused", positionRead: () => 83_000 },
+    onPlay: noop,
+    onPause: noop,
+    onSeek: noop,
+    onJoin: noop,
+    clock: () => time + 3.5 * 60_000 + 125_000,
+} as const;
+
+const groupCallMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "Quick call about the launch checklist?" },
+    { authorUserId: "u-ada", text: "Thanks, that settled it. Trying again with Noor." },
+    { authorUserId: "u-noor", text: "Sorry, my microphone was off. Calling now." },
+    { authorUserId: "u-remy", text: "Starting the design review, join when you can." },
+]);
+
+const groupCalls: HappyMessagingChannelCalls = {
+    calls: [
+        callOf("call-review", 0.5, { joined: ["u-jamie", "u-ada", "u-remy"] }),
+        callOf("call-quick", 1.5, {
+            joined: ["u-ada"],
+            endedAt: time + 1.5 * 60_000 + 400,
+        }),
+        callOf("call-noor", 2.5, {
+            joined: ["u-noor", "u-ada"],
+            endedAt: time + 2.5 * 60_000 + 180_000,
+        }),
+        callOf("call-live", 3.5, {
+            status: "active",
+            endReason: null,
+            endedAt: null,
+            joined: ["u-remy", "u-jamie"],
+        }),
+    ],
+    recordings: new Map([
+        recordingOf("call-review", "ready"),
+        recordingOf("call-noor", "processing", 180_000),
+    ]),
+    all: true,
+    actions: callActions,
+    banner: (
+        <HappyCallJoinBanner
+            clock={() => time + 3.5 * 60_000 + 125_000}
+            joined={false}
+            onJoin={noop}
+            people={[
+                { id: "u-remy", name: "Remy Chen" },
+                { id: "u-jamie", name: "Jamie Flores" },
+            ]}
+            since={time + 3.5 * 60_000}
+        />
+    ),
+};
+
+const directCallMessages = messagesOf([
+    { authorUserId: "u-jamie", text: "Tried to reach you about the release notes." },
+    { authorUserId: "u-ada", text: "In a meeting, calling back in a bit." },
+    { authorUserId: "u-jamie", text: "Notes are in the recording." },
+]);
+
+const directCalls: HappyMessagingChannelCalls = {
+    calls: [
+        callOf("dm-missed", 0.5, {
+            channelId: "dm" as HappyMessagingChannelId,
+            endReason: "missed",
+            answeredAt: null,
+            endedAt: time + 0.5 * 60_000 + 45_000,
+            recording: false,
+            joined: ["u-jamie"],
+        }),
+        callOf("dm-declined", 1.5, {
+            channelId: "dm" as HappyMessagingChannelId,
+            endReason: "declined",
+            answeredAt: null,
+            endedAt: time + 1.5 * 60_000 + 8_000,
+            declinedBy: ["u-jamie"],
+            recording: false,
+            joined: ["u-ada"],
+        }),
+        callOf("dm-call", 1.7, {
+            channelId: "dm" as HappyMessagingChannelId,
+            joined: ["u-jamie", "u-ada"],
+            endedAt: time + 1.7 * 60_000 + 320_000,
+        }),
+    ],
+    recordings: new Map([recordingOf("dm-call", "failed")]),
+    all: true,
+    actions: callActions,
+};
 
 /** What the channel sent, newest first, as its side pane's Activity lists it. */
 const sentRows: readonly ChatAttachmentRow[] = [
@@ -1573,6 +1717,39 @@ export function HappyMessagingBlueprintPage() {
             >
                 <DialogWindow>
                     <Channel channel={{ ...read, messages: attachmentMessages }} />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Each call stands in the transcript where it started, as a message of whoever started it: someone else's on the left under their name and beside their face, the reader's own on the right, its card where attachments stand. A call going on is offered over the composer too."
+                label="Calls in a channel"
+                number="10e"
+                screen="channel-calls"
+                window={{ width: 1080, height: 1000 }}
+            >
+                <DialogWindow>
+                    <Channel
+                        calls={groupCalls}
+                        channel={{ ...read, messages: groupCallMessages }}
+                    />
+                </DialogWindow>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="With one other person: no names or faces, each call on its starter's side — missed, declined, and one whose recording failed."
+                label="Calls in a direct message"
+                number="10f"
+                screen="direct-calls"
+                window={{ width: 1080, height: 760 }}
+            >
+                <DialogWindow>
+                    <Channel
+                        calls={directCalls}
+                        channel={{
+                            ...read,
+                            channel: { ...dmChannel, dmUserIds: ["u-ada", "u-jamie"] },
+                            members: read.members.slice(0, 2),
+                            messages: directCallMessages,
+                        }}
+                    />
                 </DialogWindow>
             </FullScreenSpecimen>
             <FullScreenSpecimen

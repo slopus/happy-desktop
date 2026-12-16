@@ -10,6 +10,7 @@ import {
     type ConversationToolCall,
 } from "happy-desktop-state";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
+import { happyCallEntryCardHeight } from "./happyCallGeometry";
 import { UNREAD_DIVIDER_HEIGHT } from "./Message";
 import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./ConversationInlineVideo";
 import {
@@ -535,8 +536,8 @@ const SUMMARY_HEIGHT = 36;
 const INVALID_MESSAGE_HEIGHT = 36;
 /** `ServiceMessageLine`: its one 20px line and 8px above and below. */
 const SERVICE_MESSAGE_HEIGHT = 36;
-/** `HappyCallRow`: its 44px frame and 8px above and below. */
-const CALL_ROW_HEIGHT = 60;
+/** `HappyCallRow` outside a transcript among people: its card, 8px above and below. */
+const CALL_ROW_PADDING = 16;
 const SUMMARY_DETAIL_HEIGHT = 22;
 const SUMMARY_DETAILS_PADDING = 6;
 /** `.happy-day-divider` — 20px padding around a 20px label that never wraps. */
@@ -1167,6 +1168,11 @@ export function conversationMessagePeople(
 ): ConversationMessagePeople | undefined {
     if (context.people === undefined) return undefined;
     const entry = entries[index];
+    /* A call stands as a message of whoever started it, a run of its own. */
+    if (entry?.kind === "call") {
+        const others = context.people === "group" && entry.startedBy.userId !== context.viewerId;
+        return PEOPLE_ROWS[1 | 2 | (others ? 4 | 32 : 0) | (context.people === "group" ? 8 : 0)];
+    }
     const stands = conversationPeopleRun(entries, index);
     if (entry?.kind !== "message" || stands === undefined) return undefined;
     const run = context.underStatus ? { opens: true, closes: stands.closes } : stands;
@@ -2076,7 +2082,18 @@ export function conversationRowHeight(
         );
     if (entry.kind === "invalidMessage") return INVALID_MESSAGE_HEIGHT;
     if (entry.kind === "serviceMessage") return SERVICE_MESSAGE_HEIGHT;
-    if (entry.kind === "call") return CALL_ROW_HEIGHT;
+    if (entry.kind === "call") {
+        const people = conversationMessagePeople(entries, index, context);
+        const card = happyCallEntryCardHeight(entry);
+        /* Among people a call stands as a message with no text does: its
+           run's padding, its starter's name bar, then its card 4px under. */
+        return people === undefined
+            ? CALL_ROW_PADDING + card
+            : (people.opens ? PEOPLE_PADDING.opens : PEOPLE_PADDING.within) +
+                  (people.named ? PEOPLE_NAME_BAR_HEIGHT : 0) +
+                  MEDIA_MARGIN_BARE +
+                  card;
+    }
     if (entry.kind === "unreadDivider")
         return context.people === undefined || context.people === "agent"
             ? UNREAD_DIVIDER_HEIGHT

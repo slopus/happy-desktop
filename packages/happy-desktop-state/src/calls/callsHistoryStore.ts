@@ -67,6 +67,12 @@ export interface HappyCallsHistoryStore {
      */
     recordingPlay(callId: HappyCallId): void;
     recordingPause(): void;
+    /**
+     * Moves a recording's playback to this far into its call: the one playing
+     * or paused keeps playing or stays paused there; any other starts playing
+     * from there.
+     */
+    recordingSeek(callId: HappyCallId, positionMs: number): void;
     /** How far into the playing recording playback is, in milliseconds. */
     recordingPositionRead(): number;
     playbackFailureDismiss(): void;
@@ -115,7 +121,14 @@ export function happyCallsHistoryStoreCreate(
     let disposed = false;
     const life = new AbortController();
     /** The recording loaded or loading, which `snapshot.playback` names. */
-    let player: { readonly abort: AbortController; held?: HappyCallRecordingPlayer } | undefined;
+    let player:
+        | {
+              readonly abort: AbortController;
+              held?: HappyCallRecordingPlayer;
+              /** Where playback starts once loaded, when it was moved while loading. */
+              seekMs?: number;
+          }
+        | undefined;
 
     const publish = (next: Partial<HappyCallsHistorySnapshot>): void => {
         snapshot = { ...snapshot, ...next };
@@ -400,9 +413,7 @@ export function happyCallsHistoryStoreCreate(
             const state = snapshot.recordings.get(callId);
             if (state?.status !== "loaded" || state.recording.status !== "ready") return;
             playerClose();
-            const entry: { readonly abort: AbortController; held?: HappyCallRecordingPlayer } = {
-                abort: new AbortController(),
-            };
+            const entry: NonNullable<typeof player> = { abort: new AbortController() };
             player = entry;
             playbackPublish(callId, "loading");
             const owned = (): boolean => player === entry && !disposed;
@@ -429,6 +440,7 @@ export function happyCallsHistoryStoreCreate(
                             return;
                         }
                         entry.held = opened;
+                        if (entry.seekMs !== undefined) opened.seek(entry.seekMs);
                         opened.play();
                         playbackPublish(callId, "playing");
                     },
@@ -449,6 +461,14 @@ export function happyCallsHistoryStoreCreate(
             }
             player?.held?.pause();
             playbackPublish(current.callId, "paused");
+        },
+        recordingSeek(callId, positionMs) {
+            if (disposed) return;
+            const position = Math.max(0, positionMs);
+            if (snapshot.playback?.callId !== callId) store.recordingPlay(callId);
+            if (snapshot.playback?.callId !== callId || player === undefined) return;
+            if (player.held) player.held.seek(position);
+            else player.seekMs = position;
         },
         recordingPositionRead() {
             return player?.held?.positionRead() ?? 0;
