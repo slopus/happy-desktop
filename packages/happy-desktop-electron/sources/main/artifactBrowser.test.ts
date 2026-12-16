@@ -227,7 +227,7 @@ describe("artifact partition", () => {
         expect(installed.proxy?.proxyRules).toBe("http://127.0.0.1:9");
     });
 
-    it("refuses every permission and every download", async () => {
+    it("refuses every permission but pointer lock and fullscreen, and every download", async () => {
         const { session, events, installed } = sessionFake();
         await artifactSessionConfigure(session, sites, new ArtifactGuests(sites), 40404);
         for (const permission of [
@@ -238,8 +238,6 @@ describe("artifact partition", () => {
             "clipboard-sanitized-write",
             "display-capture",
             "midi",
-            "pointerLock",
-            "fullscreen",
             "openExternal",
             "fileSystem",
             "hid",
@@ -266,6 +264,25 @@ describe("artifact partition", () => {
                 ),
                 permission,
             ).toBe(false);
+        }
+        for (const permission of ["pointerLock", "fullscreen"]) {
+            let granted: boolean | undefined;
+            installed.permission!(
+                {} as WebContents,
+                permission as never,
+                (value) => (granted = value),
+                { requestingUrl: ENTRY, isMainFrame: true } as never,
+            );
+            expect(granted, permission).toBe(true);
+            expect(
+                installed.check!(
+                    null,
+                    permission as never,
+                    `happy-artifact://${SITE}`,
+                    {} as never,
+                ),
+                permission,
+            ).toBe(true);
         }
         expect(installed.device!({} as never)).toBe(false);
         let prevented = false;

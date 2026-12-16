@@ -147,14 +147,24 @@ export class ArtifactGuests {
 }
 
 /**
+ * A game or canvas page may capture the mouse and take the screen, both of
+ * which the reader leaves with Escape. Nothing else a page can ask for reaches
+ * past its own box.
+ */
+function artifactPermissionAllowed(permission: string): boolean {
+    return permission === "pointerLock" || permission === "fullscreen";
+}
+
+/**
  * Walls the artifact partition off from everything Happy holds.
  *
  * Its pages run their own scripts, so everything that keeps them in their box
  * is decided here rather than by the page: the protocol handler answers only
- * this partition, every permission is refused, nothing is downloaded, every
- * request is held to the guest's own site or the public web, no credential or
- * cookie leaves for the web or is kept from it, and the only route onto the
- * network is the proxy that judges each resolved address.
+ * this partition, every permission but a game's pointer lock and fullscreen is
+ * refused, nothing is downloaded, every request is held to the guest's own
+ * site or the public web, no credential or cookie leaves for the web or is
+ * kept from it, and the only route onto the network is the proxy that judges
+ * each resolved address.
  */
 export async function artifactSessionConfigure(
     session: Session,
@@ -171,8 +181,12 @@ export async function artifactSessionConfigure(
                 : `http://127.0.0.1:${String(networkProxyPort)}`,
     });
     session.protocol.handle(artifactSiteScheme, (request) => sites.handle(request));
-    session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
-    session.setPermissionCheckHandler(() => false);
+    session.setPermissionRequestHandler((_contents, permission, callback) =>
+        callback(artifactPermissionAllowed(permission)),
+    );
+    session.setPermissionCheckHandler((_contents, permission) =>
+        artifactPermissionAllowed(permission),
+    );
     session.setDevicePermissionHandler(() => false);
     session.on("will-download", (event) => event.preventDefault());
     session.webRequest.onBeforeRequest((details, callback) => {
