@@ -29,7 +29,7 @@ import {
     type LocalHappyAgentConnector,
 } from "./localHappyAgent";
 import { HappyAgentDataNewerError } from "./happyAgentDataVersion";
-import { HappyAgentClient } from "happy-desktop-client";
+import { HappyAgentApi, type OnboardingState, type ProjectListResponse } from "./happyAgentApi";
 import type { LocalHappyAgentOnboardingState } from "./localOnboarding";
 import {
     HappyAgentDaemonHttpError,
@@ -105,7 +105,7 @@ export class DesktopRuntime implements AsyncDisposable {
     private happyAgentConnection?: LocalHappyAgentConnection;
     private happyAgentClient?: {
         readonly generation: number;
-        readonly client: HappyAgentClient;
+        readonly client: HappyAgentApi;
     };
     private happyAgentProxy?: HappyAgentHttpProxyHandle;
     /**
@@ -237,7 +237,10 @@ export class DesktopRuntime implements AsyncDisposable {
             this.localConnectionRequire(expectedConnectionId);
             const client = this.localHappyAgentClient();
             if (!client) throw new Error("The local Happy Agent daemon is unavailable.");
-            const catalog = await client.listProjects();
+            const catalog = await client.json<ProjectListResponse>({
+                method: "GET",
+                path: "v0/projects",
+            });
             this.localConnectionRequire(expectedConnectionId);
             return catalog.projects.length > 0 ? "used" : "fresh";
         });
@@ -251,7 +254,7 @@ export class DesktopRuntime implements AsyncDisposable {
             this.localConnectionRequire(expectedConnectionId);
             const client = this.localHappyAgentClient();
             if (!client) throw new Error("The local Happy Agent daemon is unavailable.");
-            await client.registerProject({ path });
+            await client.json({ method: "POST", path: "v0/projects", json: { path } });
             return { path };
         });
     }
@@ -268,13 +271,13 @@ export class DesktopRuntime implements AsyncDisposable {
     }
 
     /** The one shared Happy Agent HTTP client for this local activation. */
-    private localHappyAgentClient(): HappyAgentClient | undefined {
+    private localHappyAgentClient(): HappyAgentApi | undefined {
         const endpoint = this.localHappyAgentEndpoint();
         if (!endpoint) return undefined;
         const generation = this.connectionGeneration;
         if (this.happyAgentClient?.generation !== generation) {
             this.happyAgentClient = {
-                client: new HappyAgentClient({
+                client: new HappyAgentApi({
                     endpoint,
                     token: "happy-local-capability",
                 }),
@@ -743,10 +746,12 @@ function displayError(error: unknown): string {
  * consumes the protocol. Main asks only for daemon-owned onboarding state.
  */
 async function connectedHappyAgentOnboardingResolve(
-    client: HappyAgentClient,
+    client: HappyAgentApi,
 ): Promise<LocalHappyAgentOnboardingState> {
     try {
-        const state = await client.getOnboarding({
+        const state = await client.json<OnboardingState>({
+            method: "GET",
+            path: "v0/onboarding",
             signal: AbortSignal.timeout(onboardingRequestTimeoutMs),
         });
         // A profile is not asked for here: a solo machine runs without one, and a

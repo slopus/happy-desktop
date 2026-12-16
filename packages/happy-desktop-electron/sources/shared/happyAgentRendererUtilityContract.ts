@@ -1,9 +1,8 @@
-import type { Cuid2 } from "happy-desktop-client";
 import type { ServerRemoteCredential } from "./serverRemoteAuthorization.js";
 
 /** Private ownership metadata; no provider payload or credential is remembered here. */
 export interface RendererLiveAttempt {
-    readonly id: Cuid2;
+    readonly id: string;
     readonly windowId: string;
     readonly connectionId?: string;
 }

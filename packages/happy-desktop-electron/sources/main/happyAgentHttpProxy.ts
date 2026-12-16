@@ -2,7 +2,8 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomBytes } from "node:crypto";
 import type { AddressInfo } from "node:net";
-import type { happyAgentProtocol, HappyAgentDaemonHealth } from "happy-desktop-state";
+import type { HappyAgentDaemonHealth } from "happy-desktop-state";
+import type { HealthResponse } from "./happyAgentApi";
 import type { HtmlPreviewProxyHandle } from "./htmlPreviewProxy";
 import type { ArtifactSiteClient, ArtifactSiteHandle } from "./artifactSite";
 import type { DeviceBridgeClient, DeviceBridgeHost } from "./deviceBridgeHost";
@@ -79,9 +80,7 @@ export interface HappyAgentHttpProxyOptions extends HappyAgentHttpProxyBacking {
 }
 
 /** Projects Happy Agent health into the minimal liveness shape the renderer loader consumes. */
-export function happyAgentDaemonHealthProject(
-    value: happyAgentProtocol.HealthResponse,
-): HappyAgentDaemonHealth {
+export function happyAgentDaemonHealthProject(value: HealthResponse): HappyAgentDaemonHealth {
     return value.ready
         ? { status: "ready", version: value.version.daemon }
         : { status: "starting", version: value.version.daemon };

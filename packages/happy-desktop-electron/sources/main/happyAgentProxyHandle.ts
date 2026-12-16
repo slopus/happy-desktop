@@ -2,7 +2,7 @@ import { stat } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { HappyAgentApiError } from "happy-desktop-client";
+import { HappyAgentApiError } from "./happyAgentApi";
 import {
     happyAgentDaemonConnectionUnavailable,
     HappyAgentDaemonHttpError,

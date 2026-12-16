@@ -6,7 +6,7 @@ import {
     type OAuthAuthenticationMethod,
     type OAuthCredential,
     type OAuthSignIn,
-} from "happy-desktop-client";
+} from "./oauthSignIn";
 import { serverOAuthRedirectUri } from "../shared/cloudAuthConfig";
 import type { DesktopHappyCloudSignInProvider } from "../shared/desktopContract";
 import {

@@ -1,8 +1,14 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import { HappyAgentClient, type Cuid2 } from "happy-desktop-client";
 import { ArtifactSiteError, type ArtifactSiteClient } from "./artifactSite";
+import {
+    artifactFilePath,
+    artifactVersionPath,
+    HappyAgentApi,
+    vaultArtifactFilePath,
+    vaultVersionPath,
+} from "./happyAgentApi";
 import type {
     HappyAgentDaemonRawResponse,
     HappyAgentRemoteAuthorization,
@@ -62,8 +68,8 @@ export function happyCloudArtifactClient(
         await response.body?.cancel();
         return attempt(fresh.accessToken);
     };
-    const server = (): HappyAgentClient =>
-        new HappyAgentClient({ endpoint: credentialRequire().serverUrl, fetch: send });
+    const server = (): HappyAgentApi =>
+        new HappyAgentApi({ endpoint: credentialRequire().serverUrl, fetch: send });
     const open = async (
         url: string,
         options: {
@@ -99,27 +105,22 @@ export function happyCloudArtifactClient(
         });
     return {
         getArtifactVersion: async (artifactId, version, signal) =>
-            server().getArtifactVersion(
-                artifactId as Cuid2,
-                version,
-                signal ? { signal } : undefined,
-            ),
-        openArtifactFile: async (artifactId, version, filePath, range, signal) =>
-            fileOpen(
-                server().artifactFileUrl(artifactId as Cuid2, version, filePath),
-                range,
+            server().json({
+                method: "GET",
+                path: artifactVersionPath(artifactId, version),
                 signal,
-            ),
+            }),
+        openArtifactFile: async (artifactId, version, filePath, range, signal) =>
+            fileOpen(server().url(artifactFilePath(artifactId, version, filePath)), range, signal),
         getVaultVersion: async (surfaceId, fileId, version, signal) =>
-            server().getVaultVersion(
-                surfaceId,
-                fileId as Cuid2,
-                version,
-                signal ? { signal } : undefined,
-            ),
+            server().json({
+                method: "GET",
+                path: vaultVersionPath(surfaceId, fileId, version),
+                signal,
+            }),
         openVaultArtifactFile: async (surfaceId, fileId, version, filePath, range, signal) =>
             fileOpen(
-                server().vaultArtifactFileUrl(surfaceId, fileId as Cuid2, version, filePath),
+                server().url(vaultArtifactFilePath(surfaceId, fileId, version, filePath)),
                 range,
                 signal,
             ),

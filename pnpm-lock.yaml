@@ -259,9 +259,6 @@ importers:
       happy-desktop-app:
         specifier: workspace:*
         version: link:../happy-desktop-app
-      happy-desktop-client:
-        specifier: workspace:*
-        version: link:../happy-desktop-client
       happy-desktop-state:
         specifier: workspace:*
         version: link:../happy-desktop-state

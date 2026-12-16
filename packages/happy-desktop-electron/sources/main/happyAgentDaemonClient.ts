@@ -6,17 +6,20 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { Readable, type Duplex } from "node:stream";
 import {
+    agentNetworkKindSchema,
+    artifactFilePath,
+    artifactVersionPath,
+    HappyAgentApi,
     HappyAgentApiError,
-    HappyAgentClient,
+    networkIdSchema,
+    vaultArtifactFilePath,
+    vaultVersionPath,
     WORKSPACE_BRIDGE_MAX_BINARY_MESSAGE_BYTES,
-    type AgentResponse,
+    type AgentNetworkKind,
     type ArtifactVersionResponse,
-    type Cuid2,
-    type CreateLiveSessionRequest,
-    type CreateLiveSessionResponse,
-    type CloseLiveSessionRequest,
-    type LiveSessionResponse,
+    type ConnectionListResponse,
     type DrainResponse,
+    type DrainWaitingFor,
     type FileContentResponse,
     type HealthResponse,
     type InspectorStartedResponse,
@@ -26,10 +29,13 @@ import {
     type WorkspaceResponse,
     type WriteFileRequest,
     type WriteFileResponse,
-    agentNetworkKindSchema,
-    networkIdSchema,
-    type AgentNetworkKind,
-} from "happy-desktop-client";
+} from "./happyAgentApi";
+import type {
+    CloseLiveSessionRequest,
+    CreateLiveSessionRequest,
+    CreateLiveSessionResponse,
+    LiveSessionResponse,
+} from "./happyAgentLiveProtocol";
 import { Value } from "@sinclair/typebox/value";
 import { WebSocket, createWebSocketStream } from "ws";
 import {
@@ -106,8 +112,7 @@ export interface HappyAgentDaemonRawResponse {
     readonly body: Readable;
 }
 
-/** One runtime component whose admitted work has not finished draining. */
-export type DrainWaitingFor = NonNullable<HealthResponse["drainWaitingFor"]>[number];
+export type { DrainWaitingFor };
 
 /** Where a debugger attaches once Happy Agent's inspector is listening. */
 export type HappyAgentDaemonInspectorResponse = InspectorStartedResponse;
@@ -118,7 +123,7 @@ export type HappyAgentDaemonInspectorStopResponse = InspectorStoppedResponse;
 /**
  * Authenticated Unix-socket boundary for Happy Agent.
  *
- * It intentionally does not reproduce the browser-safe HappyAgentClient API.
+ * It intentionally does not reproduce the renderer's Happy Agent client API.
  * The renderer already owns that client and reaches it through `rawRequest`.
  * Main only keeps the few transport operations a sandboxed browser cannot do:
  * health during bootstrap, terminal WebSockets, browser CONNECT tunnels, and
@@ -127,19 +132,19 @@ export type HappyAgentDaemonInspectorStopResponse = InspectorStoppedResponse;
 export class HappyAgentDaemonClient {
     readonly socketPath: string;
     readonly #token: string;
-    readonly #client: HappyAgentClient;
+    readonly #client: HappyAgentApi;
     readonly #connectionId?: string;
     readonly #connections = new Map<string, HappyAgentDaemonClient>();
     readonly #remote?: HappyAgentRemoteAuthorization;
     /** The host Happy Agent itself, unscoped, for its roster. */
-    readonly #host: HappyAgentClient;
+    readonly #host: HappyAgentApi;
 
     constructor(options: HappyAgentDaemonClientOptions, remote?: HappyAgentRemoteAuthorization) {
         this.socketPath = options.socketPath;
         this.#token = options.token;
         this.#connectionId = options.connectionId;
         if (remote) this.#remote = remote;
-        const client = new HappyAgentClient({
+        const client = new HappyAgentApi({
             endpoint: "http://happy-agent/",
             token: options.token,
             fetch: async (input, init) => {
@@ -285,15 +290,17 @@ export class HappyAgentDaemonClient {
     serverRoster(): Promise<ReadonlyMap<string, string>> {
         const pending = rosterReads.get(this.socketPath);
         if (pending) return pending;
-        const read = this.#host.listConnections().then(({ connections }) => {
-            const servers = new Map<string, string>();
-            for (const connection of connections) {
-                if (connection.authentication !== "oauth") continue;
-                const url = serverUrlNormalize(connection.url);
-                if (url !== undefined) servers.set(connection.id, url);
-            }
-            return servers;
-        });
+        const read = this.#host
+            .json<ConnectionListResponse>({ method: "GET", path: "v0/connections" })
+            .then(({ connections }) => {
+                const servers = new Map<string, string>();
+                for (const connection of connections) {
+                    if (connection.authentication !== "oauth") continue;
+                    const url = serverUrlNormalize(connection.url);
+                    if (url !== undefined) servers.set(connection.id, url);
+                }
+                return servers;
+            });
         const settled = read.finally(() => {
             if (rosterReads.get(this.socketPath) === settled) rosterReads.delete(this.socketPath);
         });
@@ -302,7 +309,7 @@ export class HappyAgentDaemonClient {
     }
 
     health(signal?: AbortSignal): Promise<HealthResponse> {
-        return this.#client.getHealth(signal ? { signal } : undefined);
+        return this.#client.json({ method: "GET", path: "v0/health", signal });
     }
 
     /**
@@ -311,48 +318,60 @@ export class HappyAgentDaemonClient {
      * back out, which is why only a decided restart calls it.
      */
     drain(signal?: AbortSignal): Promise<DrainResponse> {
-        return this.#client.drain(signal ? { signal } : undefined);
+        return this.#client.json({ method: "POST", path: "v0/drain", signal });
     }
 
     /** Asks the daemon to exit; it answers with its pid before going. */
     shutdown(signal?: AbortSignal): Promise<ShutdownResponse> {
-        return this.#client.shutdown(signal ? { signal } : undefined);
+        return this.#client.json({ method: "POST", path: "v0/shutdown", signal });
     }
 
     startInspector(signal?: AbortSignal): Promise<HappyAgentDaemonInspectorResponse> {
-        return this.#client.startInspector(signal ? { signal } : undefined);
+        return this.#client.json({ method: "POST", path: "v0/debug/inspector", signal });
     }
 
     stopInspector(signal?: AbortSignal): Promise<HappyAgentDaemonInspectorStopResponse> {
-        return this.#client.stopInspector(signal ? { signal } : undefined);
-    }
-
-    getAgent(agentId: string, signal?: AbortSignal): Promise<AgentResponse> {
-        return this.#client.getAgent(agentId as Cuid2, signal ? { signal } : undefined);
+        return this.#client.json({ method: "DELETE", path: "v0/debug/inspector", signal });
     }
 
     createLiveSession(
         request: CreateLiveSessionRequest,
         signal?: AbortSignal,
     ): Promise<CreateLiveSessionResponse> {
-        return this.#client.createLiveSession(request, signal ? { signal } : undefined);
+        return this.#client.json({
+            method: "POST",
+            path: "v0/live/sessions",
+            json: request,
+            signal,
+        });
     }
 
-    getLiveSession(id: Cuid2, signal?: AbortSignal): Promise<LiveSessionResponse> {
-        return this.#client.getLiveSession(id, signal ? { signal } : undefined);
+    getLiveSession(id: string, signal?: AbortSignal): Promise<LiveSessionResponse> {
+        return this.#client.json({
+            method: "GET",
+            path: `v0/live/sessions/${encodeURIComponent(id)}`,
+            signal,
+        });
     }
 
     closeLiveSession(
-        id: Cuid2,
+        id: string,
         request: CloseLiveSessionRequest = {},
         signal?: AbortSignal,
     ): Promise<LiveSessionResponse> {
-        return this.#client.closeLiveSession(id, request, signal ? { signal } : undefined);
+        return this.#client.json({
+            method: "POST",
+            path: `v0/live/sessions/${encodeURIComponent(id)}/close`,
+            json: request,
+            signal,
+        });
     }
 
     /** JSON frames stay intact; neither daemon credentials nor provider keys leave this transport. */
-    attachLiveSession(id: Cuid2, windowId: string): Promise<WebSocket> {
-        const url = new URL(this.#client.liveSessionControlUrl(id, windowId));
+    attachLiveSession(id: string, windowId: string): Promise<WebSocket> {
+        const url = new URL(
+            this.#client.url(`v0/live/sessions/${encodeURIComponent(id)}/control`, { windowId }),
+        );
         url.protocol = "ws:";
         return this.#remoteOpen(
             url.pathname,
@@ -394,7 +413,11 @@ export class HappyAgentDaemonClient {
     }
 
     getWorkspace(workspaceId: string, signal?: AbortSignal): Promise<WorkspaceResponse> {
-        return this.#client.getWorkspace(workspaceId as Cuid2, signal ? { signal } : undefined);
+        return this.#client.json({
+            method: "GET",
+            path: `v0/workspaces/${encodeURIComponent(workspaceId)}`,
+            signal,
+        });
     }
 
     readWorkspaceFile(
@@ -402,11 +425,12 @@ export class HappyAgentDaemonClient {
         filePath: string,
         signal?: AbortSignal,
     ): Promise<FileContentResponse> {
-        return this.#client.readFile(
-            workspaceId as Cuid2,
-            filePath,
-            signal ? { signal } : undefined,
-        );
+        return this.#client.json({
+            method: "GET",
+            path: `v0/workspaces/${encodeURIComponent(workspaceId)}/file`,
+            query: { path: filePath },
+            signal,
+        });
     }
 
     writeWorkspaceFile(
@@ -414,11 +438,12 @@ export class HappyAgentDaemonClient {
         request: WriteFileRequest,
         signal?: AbortSignal,
     ): Promise<WriteFileResponse> {
-        return this.#client.writeFile(
-            workspaceId as Cuid2,
-            request,
-            signal ? { signal } : undefined,
-        );
+        return this.#client.json({
+            method: "PUT",
+            path: `v0/workspaces/${encodeURIComponent(workspaceId)}/file`,
+            json: request,
+            signal,
+        });
     }
 
     /** One numbered artifact version and its whole manifest. */
@@ -427,11 +452,11 @@ export class HappyAgentDaemonClient {
         version: number,
         signal?: AbortSignal,
     ): Promise<ArtifactVersionResponse> {
-        return this.#client.getArtifactVersion(
-            artifactId as Cuid2,
-            version,
-            signal ? { signal } : undefined,
-        );
+        return this.#client.json({
+            method: "GET",
+            path: artifactVersionPath(artifactId, version),
+            signal,
+        });
     }
 
     /**
@@ -446,7 +471,7 @@ export class HappyAgentDaemonClient {
         range?: string,
         signal?: AbortSignal,
     ): Promise<HappyAgentDaemonRawResponse> {
-        const url = new URL(this.#client.artifactFileUrl(artifactId as Cuid2, version, filePath));
+        const url = new URL(this.#client.url(artifactFilePath(artifactId, version, filePath)));
         return this.rawRequest({
             method: "GET",
             path: `${url.pathname}${url.search}`,
@@ -462,12 +487,11 @@ export class HappyAgentDaemonClient {
         version: number,
         signal?: AbortSignal,
     ): Promise<VaultVersionDetailResponse> {
-        return this.#client.getVaultVersion(
-            surfaceId,
-            fileId as Cuid2,
-            version,
-            signal ? { signal } : undefined,
-        );
+        return this.#client.json({
+            method: "GET",
+            path: vaultVersionPath(surfaceId, fileId, version),
+            signal,
+        });
     }
 
     /**
@@ -484,7 +508,7 @@ export class HappyAgentDaemonClient {
         signal?: AbortSignal,
     ): Promise<HappyAgentDaemonRawResponse> {
         const url = new URL(
-            this.#client.vaultArtifactFileUrl(surfaceId, fileId as Cuid2, version, filePath),
+            this.#client.url(vaultArtifactFilePath(surfaceId, fileId, version, filePath)),
         );
         return this.rawRequest({
             method: "GET",
@@ -621,11 +645,11 @@ export class HappyAgentDaemonClient {
             throw new Error(
                 `Happy Agent ${version.daemon} (protocol ${String(version.protocol)}) cannot open a workspace browser; it needs protocol ${String(BROWSER_NETWORK_PROTOCOL)}.`,
             );
-        const response: unknown = await this.#client.getWorkspaceAgentNetwork(
-            workspaceId as Cuid2,
-            agentId as Cuid2,
-            signal ? { signal } : undefined,
-        );
+        const response: unknown = await this.#client.json({
+            method: "GET",
+            path: `v0/workspaces/${encodeURIComponent(workspaceId)}/agents/${encodeURIComponent(agentId)}/proxy`,
+            signal,
+        });
         return happyAgentNetworkAnswerRead(response);
     }
 
@@ -635,7 +659,8 @@ export class HappyAgentDaemonClient {
      * back to another one.
      */
     openNetworkHttpProxy(networkId: string, signal?: AbortSignal): Promise<Duplex> {
-        const url = new URL(this.#client.networkProxyUrl(networkId));
+        if (!Value.Check(networkIdSchema, networkId)) throw new Error("The network ID is invalid.");
+        const url = new URL(this.#client.url(`v0/networks/${networkId}/proxy`));
         return this.#openConnect(url.pathname, signal);
     }
 
@@ -645,13 +670,15 @@ export class HappyAgentDaemonClient {
      * address its page may reach.
      */
     openArtifactHttpProxy(artifactId: string, signal?: AbortSignal): Promise<Duplex> {
-        const url = new URL(this.#client.artifactProxyUrl(artifactId));
+        const url = new URL(
+            this.#client.url(`v0/artifacts/${encodeURIComponent(artifactId)}/proxy`),
+        );
         return this.#openConnect(url.pathname, signal);
     }
 
     /** Opens `CONNECT /v0/workspaces/:workspaceId/proxy`. */
     openWorkspaceHttpProxy(workspaceId: string, signal?: AbortSignal): Promise<Duplex> {
-        // The SDK owns and validates the host-published connection prefix, just
+        // The API owns and validates the host-published connection prefix, just
         // as it does for ordinary HTTP requests and terminal attachments.
         const prefix = new URL(this.#client.endpoint).pathname.replace(/\/$/u, "");
         const path = `${prefix}/v0/workspaces/${encodeURIComponent(workspaceId)}/proxy`;
@@ -737,9 +764,10 @@ export class HappyAgentDaemonClient {
         query: { readonly busId: string; readonly id: string; readonly name: string },
     ): Promise<WebSocket> {
         return this.#openBridgeSocket(
-            this.#client.workspaceUsbBridgeUrl(workspaceId as Cuid2, {
-                ...query,
-                id: query.id as Cuid2,
+            this.#client.url(`v0/workspaces/${encodeURIComponent(workspaceId)}/bridges/usb`, {
+                busId: query.busId,
+                id: query.id,
+                name: query.name,
             }),
         );
     }
@@ -750,7 +778,10 @@ export class HappyAgentDaemonClient {
         query: { readonly port: number; readonly name: string },
     ): Promise<WebSocket> {
         return this.#openBridgeSocket(
-            this.#client.workspacePortBridgeUrl(workspaceId as Cuid2, query),
+            this.#client.url(`v0/workspaces/${encodeURIComponent(workspaceId)}/bridges/port`, {
+                port: query.port,
+                name: query.name,
+            }),
         );
     }
 
@@ -761,10 +792,8 @@ export class HappyAgentDaemonClient {
         connectionId: string,
     ): Promise<WebSocket> {
         return this.#openBridgeSocket(
-            this.#client.workspaceBridgeConnectionUrl(
-                workspaceId as Cuid2,
-                bridgeId as Cuid2,
-                connectionId as Cuid2,
+            this.#client.url(
+                `v0/workspaces/${encodeURIComponent(workspaceId)}/bridges/${encodeURIComponent(bridgeId)}/connections/${encodeURIComponent(connectionId)}`,
             ),
         );
     }
@@ -839,7 +868,7 @@ export class HappyAgentDaemonClient {
         connectionId?: string,
     ): Promise<Duplex> {
         const remote = connectionId ?? this.#connectionId;
-        // The SDK validates the connection ID and owns the proxy prefix.
+        // The API validates the connection ID and owns the proxy prefix.
         const prefix = remote
             ? new URL(
                   this.#connectionId === remote
