@@ -84,11 +84,13 @@ async function fixture() {
 }
 
 describe("native GPT-Live microphone and window boundary", () => {
-    it("requires explicit enabled Start, permits only the app main document's audio, and revokes on End", async () => {
+    it("lets the app main document open the microphone without a Start, and no one else", async () => {
         const f = await fixture();
         try {
-            expect(f.microphoneCheck()).toBe(false);
-            expect(f.microphoneRequest()).toBe(false);
+            // Our own document needs no Start: a call opens it, and macOS asks the person.
+            expect(f.microphoneCheck()).toBe(true);
+            expect(f.microphoneRequest()).toBe(true);
+            expect(f.microphoneRequest(f.contents, { mediaTypes: [] })).toBe(false);
             expect(() =>
                 f.native.liveMicrophoneStart(f.contents, f.contents.mainFrame, { enabled: false }),
             ).toThrow();
@@ -117,8 +119,8 @@ describe("native GPT-Live microphone and window boundary", () => {
             expect(f.microphoneCheck(guest)).toBe(false);
             expect(f.microphoneRequest(guest)).toBe(false);
             f.native.liveMicrophoneRevoke(f.contents, f.contents.mainFrame);
-            expect(f.microphoneCheck()).toBe(false);
-            expect(f.microphoneRequest()).toBe(false);
+            expect(f.microphoneCheck()).toBe(true);
+            expect(f.microphoneRequest()).toBe(true);
             expect(f.sent).toEqual([{ type: "live-window-start", windowId: "host-window" }]);
         } finally {
             f.native.close();
@@ -132,8 +134,6 @@ describe("native GPT-Live microphone and window boundary", () => {
             expect(f.microphoneCheck(f.contents, { mediaType: "video" })).toBe(true);
             expect(f.microphoneRequest(f.contents, { mediaTypes: ["video"] })).toBe(true);
             expect(f.microphoneRequest(f.contents, { mediaTypes: ["audio", "video"] })).toBe(true);
-            // The microphone alone is still GPT-Live's.
-            expect(f.microphoneRequest(f.contents, { mediaTypes: ["audio"] })).toBe(false);
             const guest = { ...f.contents, id: 2 } as WebContents;
             expect(f.microphoneCheck(guest, { mediaType: "video" })).toBe(false);
             expect(f.microphoneRequest(guest, { mediaTypes: ["audio", "video"] })).toBe(false);
@@ -241,7 +241,7 @@ describe("native GPT-Live microphone and window boundary", () => {
         }
     });
 
-    it("strips all spoofed window-header cases, injects only the host ID, and closes only voice on reload/crash", async () => {
+    it("strips all spoofed window-header cases, injects only the host ID, and closes voice on reload/crash", async () => {
         const f = await fixture();
         try {
             f.native.liveMicrophoneStart(f.contents, f.contents.mainFrame, { enabled: true });
@@ -270,20 +270,20 @@ describe("native GPT-Live microphone and window boundary", () => {
             expect(result?.["Proxy-Authorization"]).toBe(
                 `Basic ${Buffer.from("private:credential").toString("base64")}`,
             );
+            const sentBefore = f.sent.length;
             (f.contents as unknown as EventEmitter).emit("did-start-navigation", {
                 isMainFrame: true,
                 isSameDocument: true,
             });
-            expect(f.microphoneCheck()).toBe(true);
+            expect(f.sent.length).toBe(sentBefore);
             (f.contents as unknown as EventEmitter).emit("did-start-navigation", {
                 isMainFrame: true,
                 isSameDocument: false,
             });
-            expect(f.microphoneCheck()).toBe(false);
             expect(f.sent.at(-1)).toEqual({ type: "live-window-close", windowId: "host-window" });
             f.native.liveMicrophoneStart(f.contents, f.contents.mainFrame, { enabled: true });
             (f.contents as unknown as EventEmitter).emit("render-process-gone");
-            expect(f.microphoneCheck()).toBe(false);
+            expect(f.sent.at(-1)).toEqual({ type: "live-window-close", windowId: "host-window" });
             (f.contents as unknown as EventEmitter).emit("destroyed");
             expect(() =>
                 f.native.liveMicrophoneStart(f.contents, f.contents.mainFrame, { enabled: true }),

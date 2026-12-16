@@ -98,29 +98,12 @@ export async function happyAgentRendererSessionCreate(
             throw new Error("This document cannot start GPT-Live audio.");
         return window;
     };
-    const microphoneAllowed = (
-        contents: WebContents | null,
-        details: { readonly isMainFrame: boolean; readonly requestingUrl?: string },
-    ) => {
-        if (!contents || !details.isMainFrame || contents.isDestroyed()) return false;
-        const window = windows.get(contents.id);
-        return (
-            window !== undefined &&
-            !window.mediaOnly &&
-            window.liveWindowId !== undefined &&
-            window.microphoneFrame === contents.mainFrame &&
-            !contents.mainFrame.detached &&
-            details.requestingUrl !== undefined &&
-            liveDocumentAllowed(details.requestingUrl, window.document) &&
-            liveDocumentAllowed(contents.mainFrame.url, window.document)
-        );
-    };
-    // A round video for a story: the registered app document itself, and only
-    // its main frame, may open the system's default camera, with the
-    // microphone alongside it. macOS asks the person the first time; a guest,
-    // a subframe or a media preview never may. The microphone alone stays
-    // GPT-Live's, behind its Start.
-    const cameraAllowed = (
+    // The registered app document itself, and only its main frame, may open the
+    // system's default microphone and camera whenever it needs them: a call, a
+    // GPT-Live conversation, a round video for a story. We trust our own code;
+    // macOS asks the person the first time and is the only gate. A guest, a
+    // subframe or a media preview never may.
+    const captureAllowed = (
         contents: WebContents | null,
         details: { readonly isMainFrame: boolean; readonly requestingUrl?: string },
     ) => {
@@ -143,8 +126,8 @@ export async function happyAgentRendererSessionCreate(
         (contents, permission, _origin, details) =>
             permission !== "display-capture" &&
             (permission !== "media" ||
-                (details.mediaType === "audio" && microphoneAllowed(contents, details)) ||
-                (details.mediaType === "video" && cameraAllowed(contents, details))),
+                ((details.mediaType === "audio" || details.mediaType === "video") &&
+                    captureAllowed(contents, details))),
     );
     session.setPermissionRequestHandler((contents, permission, callback, details) => {
         if (permission === "display-capture") {
@@ -158,10 +141,9 @@ export async function happyAgentRendererSessionCreate(
         const media = details as Electron.MediaAccessPermissionRequest;
         const types = media.mediaTypes ?? [];
         callback(
-            (types.length === 1 && types[0] === "audio" && microphoneAllowed(contents, details)) ||
-                (types.includes("video") &&
-                    types.every((type) => type === "video" || type === "audio") &&
-                    cameraAllowed(contents, details)),
+            types.length > 0 &&
+                types.every((type) => type === "audio" || type === "video") &&
+                captureAllowed(contents, details),
         );
     });
     // No DNS lookup or DIRECT fallback for happy-agent. Other origins use the

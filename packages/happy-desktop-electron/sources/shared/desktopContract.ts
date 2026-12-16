@@ -1110,9 +1110,9 @@ export const desktopMacosTrafficLightPosition: DesktopTrafficLightPosition = {
 export interface HappyDesktopBridge {
     /** Native window identity; absent from the browser development bridge. */
     readonly liveWindowId?: string;
-    /** An enabled feature and an explicit Start are required before audio capture. */
+    /** An enabled feature and an explicit Start are required before a GPT-Live session starts. */
     liveMicrophoneStart?(input: { readonly enabled: true }): Promise<void>;
-    /** Ends permission to capture audio; graceful call settlement remains with the renderer. */
+    /** Ends permission to start GPT-Live sessions; graceful call settlement remains with the renderer. */
     liveMicrophoneRevoke?(): Promise<void>;
     /**
      * This window's development identity, absent in a packaged build. It is a
