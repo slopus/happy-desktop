@@ -79,7 +79,13 @@ export type HappyCloudEventType =
     | "activity.created"
     | "activity.updated"
     | "activity.completed"
-    | "activity.removed";
+    | "activity.removed"
+    | "automaton.created"
+    | "automaton.updated"
+    | "automaton.archived"
+    | "automaton.unarchived"
+    | "automaton.status"
+    | "automaton.message";
 
 /**
  * Events the daemon sends that the published protocol package does not name

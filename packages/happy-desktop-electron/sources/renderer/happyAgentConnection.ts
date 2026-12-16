@@ -248,6 +248,7 @@ export interface HappyAgentSession {
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
     /** Agents' live activities, on Happy Cloud; undefined elsewhere. */
     readonly activities: () => import("happy-desktop-state").HappyAgentActivities | undefined;
+    readonly automata: () => import("happy-desktop-state").HappyAgentAutomata | undefined;
     /** This Happy Agent's shared Surfaces, such as todo lists, materialized as they open. */
     readonly surfaces: HappyAgentSurfaces;
     /** Who else is looking at what this window shows, materialized as headers open. */
@@ -1030,6 +1031,7 @@ export function happyAgentConnectionOpen(input: {
                     spaces: () => client.spaces(),
                     feed: client.feed(),
                     activities: () => client.activities(),
+                    automata: () => client.automata(),
                     surfaces: client.surfaces(),
                     viewers: client.viewers(),
                     search: client.search(),

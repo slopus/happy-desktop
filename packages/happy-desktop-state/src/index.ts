@@ -134,6 +134,7 @@ export type {
 } from "./artifacts/artifactCreationStore.js";
 export * from "./feed/feed.js";
 export * from "./activities/activities.js";
+export * from "./automata/automata.js";
 export type {
     HappyAgentInlineArtifact,
     HappyAgentInlineArtifactsSnapshot,

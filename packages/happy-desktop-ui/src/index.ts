@@ -1104,6 +1104,28 @@ export {
     type HappyAgentPluginSetupRefusal,
 } from "./pages/plugins/HappyAgentPluginPage";
 export {
+    HappyAgentAutomatonPage,
+    type HappyAgentAutomatonPageProps,
+    type HappyAgentAutomatonView,
+} from "./pages/automata/HappyAgentAutomatonPage";
+export {
+    HappyAgentAutomatonStatusCard,
+    type HappyAgentAutomatonStatusCardProps,
+} from "./pages/automata/HappyAgentAutomatonStatusCard";
+export {
+    HappyAgentAutomatonChatPanel,
+    type HappyAgentAutomatonChatPanelProps,
+} from "./pages/automata/HappyAgentAutomatonChatPanel";
+export {
+    HappyAgentAutomatonCreateDialog,
+    type HappyAgentAutomatonCreateDialogProps,
+} from "./pages/automata/HappyAgentAutomatonCreateDialog";
+export {
+    automatonConversationEntries,
+    type HappyAgentAutomatonAuthorFace,
+    type HappyAgentAutomatonPerson,
+} from "./pages/automata/automatonConversation";
+export {
     HappyAgentPipelinesPage,
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";

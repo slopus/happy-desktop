@@ -304,6 +304,9 @@ import { happyAgentArtifactsCreate, type HappyAgentArtifacts } from "../artifact
 import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
+import { happyAgentAutomataCreate } from "../automata/automata.js";
+import { defaultMode } from "../happyAgentConnection/projection.js";
+import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
 import {
@@ -606,6 +609,13 @@ export interface HappyAgentWorkspaceClient {
      * `capabilities.activities` says so through each store's availability.
      */
     activities(): HappyAgentActivities | undefined;
+    /**
+     * Automata on a Happy Cloud server: agents with a bot's identity whose
+     * status and visible chat people see, never their transcript. Undefined
+     * anywhere but Happy Cloud; a server without them says so through the
+     * list's availability.
+     */
+    automata(): HappyAgentAutomata | undefined;
     /**
      * This Happy Agent's Surfaces: the catalog, the reader's sidebar of it, and
      * each todo list. Materialized on first access; a daemon too old to have
@@ -1285,6 +1295,18 @@ export function happyAgentWorkspaceClientCreate(
             sync: deps.connection.sync,
         }));
     };
+    let automata: HappyAgentAutomata | undefined;
+    const automataOf = (): HappyAgentAutomata | undefined => {
+        const request = deps.cloudRequest;
+        if (!request) return undefined;
+        return (automata ??= happyAgentAutomataCreate({
+            request,
+            sync: deps.connection.sync,
+            endpoint: deps.client.endpoint,
+            // A message runs on the server's own defaults: an automaton has no composer controls.
+            mode: async (signal) => defaultMode((await deps.client.getConfig({ signal })).config),
+        }));
+    };
     let feed: HappyAgentFeed | undefined;
     const feedOf = (): HappyAgentFeed =>
         (feed ??= happyAgentFeedCreate({
@@ -1621,6 +1643,10 @@ export function happyAgentWorkspaceClientCreate(
         activities() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return activitiesOf();
+        },
+        automata() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            return automataOf();
         },
         viewers() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2486,6 +2512,7 @@ export function happyAgentWorkspaceClientCreate(
             spaces = undefined;
             handbookStore?.[Symbol.dispose]();
             activities?.[Symbol.dispose]();
+            automata?.[Symbol.dispose]();
             handbookStore = undefined;
             pipelinesStore?.[Symbol.dispose]();
             pipelinesStore = undefined;

@@ -584,6 +584,15 @@ import {
     type SpacesProps,
 } from "./views/HappyAgentSpacesSurface";
 import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
+import {
+    AUTOMATA_NONE,
+    AUTOMATA_SECTION_ID,
+    automataSections,
+    automatonRowId,
+    automatonRowParse,
+    HappyAgentAutomatonCreateHost,
+    HappyAgentAutomatonSurface,
+} from "./views/HappyAgentAutomataSurface";
 import { useFeatureAvailable } from "./featureAvailable";
 import {
     HappyAgentUserProfileSurface,
@@ -1176,6 +1185,12 @@ export interface AppHappyAgentSession {
      */
     readonly activities?: () => import("happy-desktop-state").HappyAgentActivities | undefined;
     /**
+     * Automata on a Happy Cloud server: their status and visible chat, never
+     * their transcript. The list says through its availability whether the
+     * server has them; absent or undefined elsewhere.
+     */
+    readonly automata?: () => import("happy-desktop-state").HappyAgentAutomata | undefined;
+    /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
      */
@@ -1507,6 +1522,10 @@ export interface AppHappyAgentViewProps {
     pipelineRunId?: string;
     /** Addresses one pipeline run on one server. */
     onPipelineRunOpen?(happyAgentId: string, runId: string): void;
+    /** The automaton the URL opens on the addressed Happy Cloud server. */
+    automatonId?: string;
+    /** Addresses one automaton on one server. */
+    onAutomatonOpen?(happyAgentId: string, automatonId: string): void;
     /** Leaves the open artifact for wherever it was opened from. */
     onArtifactClose?(happyAgentId: string): void;
     /** The person whose profile the URL opens, on the addressed Happy Agent. */
@@ -3348,6 +3367,10 @@ function happyAgentSections(
         readonly connectionId: string;
         readonly navigation: import("happy-desktop-state").SpaceNavigation;
     },
+    automata?: {
+        readonly connectionId: string;
+        readonly snapshot: import("happy-desktop-state").HappyAgentAutomataSnapshot;
+    },
 ): SidebarSection[] {
     return directory.happyAgents.flatMap((happyAgent) => {
         const bots = sidebarBots(happyAgent);
@@ -3368,6 +3391,10 @@ function happyAgentSections(
                           subtaskUnreadShown,
                       ),
                   ]
+                : []),
+            // A server's automata stand under its bots, which share their identity.
+            ...(automata?.connectionId === happyAgent.id
+                ? automataSections(automata.snapshot, happyAgent.status === "connected")
                 : []),
             // The whole Bots block, including subtasks, precedes the open Spaces for this server.
             ...(spaces?.connectionId === happyAgent.id
@@ -4160,6 +4187,12 @@ const FEED_ITEM = "feed";
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
 
+/** The automata of a connection without them. */
+const automataNone = () => AUTOMATA_NONE;
+
+/** The roster of a connection outside team mode: nobody to name. */
+const TEAM_NONE: import("happy-desktop-state").HappyAgentTeamRoster = { members: [] };
+
 /** The unread count of a connection without a feed: nothing to count. */
 const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
     get: () => FEED_UNREAD_NONE,
@@ -4579,6 +4612,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         spaces?.subscribe ?? spaceSubscribeNone,
         spaces?.get ?? spaceNavigationNone,
         spaces?.get ?? spaceNavigationNone,
+    );
+    // The addressed server's automata, for the sidebar's Automata heading, its
+    // dialog, and an automaton's page.
+    const automataStore = active?.session?.automata?.()?.list();
+    const automata = useSyncExternalStore(
+        automataStore?.subscribe ?? SUBSCRIBE_NONE,
+        automataStore?.get ?? automataNone,
+        automataStore?.get ?? automataNone,
     );
     const spaceSurface: SpacesProps | undefined =
         spaces && active?.session && props.onSpaceOpen
@@ -5074,27 +5115,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     ? messagingRowId(props.messagingChannelId)
                     : experimental.inbox && props.inboxOpen
                       ? INBOX_ITEM
-                      : props.spacesOpen && spaces
-                        ? props.spaceId
-                            ? spaceRowId(props.spaceId)
-                            : ARTIFACTS_ITEM
-                        : props.artifactsOpen
-                          ? ARTIFACTS_ITEM
-                          : props.pipelinesOpen && pipelinesAvailable
-                            ? PIPELINES_ITEM
-                            : props.feedOpen
-                              ? FEED_ITEM
-                              : props.surfaceId === undefined && props.groupId
-                                ? happyAgentItemId(
-                                      props.happyAgentId,
-                                      activeRowId(
-                                          active?.bots ?? [],
-                                          active === undefined ? [] : tasksShown(active),
-                                          props.groupId,
-                                          props.chatId,
-                                      ),
-                                  )
-                                : ""
+                      : props.automatonId !== undefined
+                        ? automatonRowId(props.automatonId)
+                        : props.spacesOpen && spaces
+                          ? props.spaceId
+                              ? spaceRowId(props.spaceId)
+                              : ARTIFACTS_ITEM
+                          : props.artifactsOpen
+                            ? ARTIFACTS_ITEM
+                            : props.pipelinesOpen && pipelinesAvailable
+                              ? PIPELINES_ITEM
+                              : props.feedOpen
+                                ? FEED_ITEM
+                                : props.surfaceId === undefined && props.groupId
+                                  ? happyAgentItemId(
+                                        props.happyAgentId,
+                                        activeRowId(
+                                            active?.bots ?? [],
+                                            active === undefined ? [] : tasksShown(active),
+                                            props.groupId,
+                                            props.chatId,
+                                        ),
+                                    )
+                                  : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -5178,6 +5221,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
+                if (sectionId === AUTOMATA_SECTION_ID) return automataStore?.createDialogOpen();
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 // Folding the list is this window's own record, whatever the
@@ -5433,6 +5477,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
                     return;
                 }
+                const automatonId = automatonRowParse(id);
+                if (automatonId !== undefined) {
+                    props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, automatonId);
+                    return;
+                }
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5684,6 +5733,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                 : sidebarCollapse.collapsed
                             : undefined,
                         active ? { connectionId: active.id, navigation } : undefined,
+                        active ? { connectionId: active.id, snapshot: automata } : undefined,
                     ),
                     sidebarCollapse.collapsed,
                     voiceFocus,
@@ -6064,6 +6114,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     />
                 </>
             );
+
+        // An automaton belongs to the addressed Happy Cloud server, as its
+        // pipelines do. Its page is its canvas and its chat, never its transcript.
+        if (props.automatonId !== undefined && active?.session) {
+            const session = active.session;
+            const serverAutomata = session.automata?.();
+            if (!serverAutomata)
+                return (
+                    <EmptyState
+                        description="This server does not run automata."
+                        icon="spark"
+                        size="panel"
+                        title="No automata here"
+                    />
+                );
+            return (
+                <HappyAgentAutomatonSurface
+                    key={props.automatonId}
+                    automata={serverAutomata}
+                    automatonId={props.automatonId}
+                    clock={session.clock}
+                    online={active.status === "connected"}
+                    team={session.team?.() ?? TEAM_NONE}
+                />
+            );
+        }
 
         // The pipelines belong to the addressed Happy Cloud server. A server that
         // runs none says so, in case its address was reached some other way than
@@ -6736,6 +6812,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                         store={messagingStore}
                                                         snapshot={messaging}
                                                         onOpen={messagingChannelOpen}
+                                                    />
+                                                ) : null}
+                                                {active && automataStore ? (
+                                                    <HappyAgentAutomatonCreateHost
+                                                        onCreated={(automatonId) =>
+                                                            props.onAutomatonOpen?.(
+                                                                active.id,
+                                                                automatonId,
+                                                            )
+                                                        }
+                                                        snapshot={automata}
+                                                        store={automataStore}
                                                     />
                                                 ) : null}
                                                 {active &&
