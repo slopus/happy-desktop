@@ -1,11 +1,27 @@
-import { createContext, useContext, type CSSProperties } from "react";
+import {
+    createContext,
+    useContext,
+    type CSSProperties,
+    type KeyboardEvent,
+    type PointerEvent,
+} from "react";
 import type { ConversationCallEntry } from "happy-desktop-state";
-import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
-import { Icon } from "./Icon";
-import { Tooltip } from "./Tooltip";
+import {
+    HappyCallCard,
+    HappyCallCardSection,
+    HappyCallFaces,
+    HappyCallGlyph,
+    HappyCallSlot,
+    type HappyCallTone,
+} from "./HappyCallCard";
+import { happyCallEntryBand } from "./happyCallGeometry";
+import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
+import { Icon, type IconName } from "./Icon";
+import { Message, type MessagePeer } from "./Message";
+import type { ConversationMessagePeople } from "./conversationRowHeight";
 import { gptLiveCallClockRun, gptLiveCallDurationFormat } from "./gptLiveCallMotion";
+import { personNameTone } from "./personHue";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
 
 /** The one recording this window is playing, as a call row shows it. */
@@ -23,138 +39,397 @@ export interface HappyCallRowActions {
     readonly playbackFailure?: { readonly callId: string; readonly message: string };
     onPlay(callId: string): void;
     onPause(): void;
+    /** Moves a recording's playback, starting it there when it is not the one playing. */
+    onSeek(callId: string, positionMs: number): void;
     /** Joins a call still in progress; absent where this window is already in it. */
     onJoin?(callId: string): void;
+    /** The clock a call in progress counts on; a fixture pins it. */
+    readonly clock?: () => number;
 }
 
 /** A transcript's call rows' actions; absent, rows show the recording without a player. */
 export const HappyCallRowActionsContext = createContext<HappyCallRowActions | undefined>(undefined);
 
-/** How many faces a call row shows before the rest are only named. */
-const FACES = 3;
+/** A call's length as the card's meta line says it: `45 s`, `12 min`, `1 h 5 min`. */
+export function happyCallLengthText(milliseconds: number): string {
+    const seconds = Math.max(0, Math.round(milliseconds / 1000));
+    if (seconds < 60) return `${String(seconds)} s`;
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${String(minutes)} min`;
+    const hours = Math.floor(minutes / 60);
+    const rest = minutes % 60;
+    return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest)} min`;
+}
+
+function headOf(
+    entry: ConversationCallEntry,
+    own: boolean,
+): { readonly title: string; readonly icon: IconName; readonly tone: HappyCallTone } {
+    if (entry.status === "ringing")
+        return { title: own ? "Calling…" : "Incoming call", icon: "call", tone: "live" };
+    if (entry.status === "active") return { title: "Call in progress", icon: "call", tone: "live" };
+    if (entry.outcome === "missed")
+        return { title: "Missed call", icon: "call-end", tone: "failed" };
+    if (entry.outcome === "declined")
+        return { title: "Call declined", icon: "call-end", tone: "failed" };
+    if (entry.outcome === "notConnected")
+        return { title: "Call didn't connect", icon: "call-end", tone: "failed" };
+    return { title: "Voice call", icon: "call", tone: "ended" };
+}
+
+export interface HappyCallEntryCardProps {
+    readonly entry: ConversationCallEntry;
+    /** The reader started the call. */
+    readonly own?: boolean;
+    /** When it started, as the transcript writes a time. */
+    readonly time?: string;
+    /** The clock a call in progress counts on; a fixture pins it. */
+    readonly clock?: () => number;
+}
+
+/**
+ * HappyCallEntryCard — a call in a transcript as one card: how it went and
+ * when, who was in it, and under a hairline what it offers — joining while it
+ * goes on, and once it has ended its recording, with a player. A call that
+ * never connected says so and has nothing under its head.
+ */
+export function HappyCallEntryCard(props: HappyCallEntryCardProps) {
+    const entry = props.entry;
+    const actions = useContext(HappyCallRowActionsContext);
+    const head = headOf(entry, props.own === true);
+    const band = happyCallEntryBand(entry);
+    const clock = props.clock ?? actions?.clock ?? Date.now;
+    const meta =
+        entry.status === "active" ? (
+            <>
+                <span
+                    className="happy-call-card__clock"
+                    data-happy-desktop-ui="call-card-clock"
+                    ref={(node) =>
+                        node ? gptLiveCallClockRun(node, entry.occurredAt, clock) : undefined
+                    }
+                    role="timer"
+                />
+                {props.time ? ` · Started ${props.time}` : null}
+            </>
+        ) : entry.outcome === "connected" && entry.durationMs !== null ? (
+            [props.time, happyCallLengthText(entry.durationMs)].filter(Boolean).join(" · ")
+        ) : (
+            props.time
+        );
+    const join = actions?.onJoin;
+    const section =
+        band === "join" ? (
+            <>
+                <HappyCallRecordingBadge />
+                <span className="happy-call-card__note">
+                    {join ? HAPPY_CALL_PLAYBACK_NOTICE : "You're in this call."}
+                </span>
+                {join ? (
+                    <Button
+                        onClick={(event) => {
+                            if (event.isTrusted) join(entry.id);
+                        }}
+                        size="small"
+                        variant="success"
+                    >
+                        Join
+                    </Button>
+                ) : null}
+            </>
+        ) : band === "recording" ? (
+            <HappyCallRecordingBand actions={actions} entry={entry} />
+        ) : undefined;
+    return (
+        <HappyCallCard
+            aria-label={head.title}
+            lead={<HappyCallGlyph icon={head.icon} tone={head.tone} />}
+            meta={meta}
+            title={head.title}
+            {...(entry.people.length > 0
+                ? {
+                      trailing: (
+                          <HappyCallFaces
+                              people={entry.people.map((person) => ({
+                                  id: person.userId,
+                                  name: person.name,
+                                  ...(person.imageUrl ? { imageUrl: person.imageUrl } : {}),
+                              }))}
+                          />
+                      ),
+                  }
+                : {})}
+        >
+            {section === undefined ? null : <HappyCallCardSection>{section}</HappyCallCardSection>}
+        </HappyCallCard>
+    );
+}
+
+/** How far an arrow key moves a recording, in milliseconds. */
+const SEEK_STEP_MS = 5_000;
+
+/** The scrubber's position, as a share of the recording, from a pointer over its track. */
+function shareAt(track: HTMLElement, clientX: number): number {
+    const box = track.getBoundingClientRect();
+    return box.width <= 0 ? 0 : Math.min(1, Math.max(0, (clientX - box.left) / box.width));
+}
+
+/** Draws where playback is: the scrubber's fill and the elapsed time. */
+function playerDraw(player: HTMLElement, positionMs: number, totalMs: number): void {
+    const share = totalMs <= 0 ? 0 : Math.min(1, Math.max(0, positionMs / totalMs));
+    player.style.setProperty("--happy-call-progress", String(share));
+    const elapsed = player.querySelector<HTMLElement>("[data-elapsed]");
+    const text = gptLiveCallDurationFormat(positionMs);
+    if (elapsed && elapsed.textContent !== text) elapsed.textContent = text;
+    const slider = player.querySelector<HTMLElement>("[role=slider]");
+    slider?.setAttribute("aria-valuenow", String(Math.round(positionMs)));
+    slider?.setAttribute("aria-valuetext", text);
+}
+
+/**
+ * Keeps the player showing where playback is: every frame while it plays,
+ * once while it is paused. A drag on the scrubber owns the drawing until it
+ * lets go. Returns the cleanup.
+ */
+function playerRun(
+    player: HTMLElement,
+    read: () => number,
+    totalMs: number,
+    playing: boolean,
+): () => void {
+    let frame: number | undefined;
+    const step = (): void => {
+        if (player.dataset.scrubbing === undefined) playerDraw(player, read(), totalMs);
+        frame = playing ? requestAnimationFrame(step) : undefined;
+    };
+    step();
+    return () => {
+        if (frame !== undefined) cancelAnimationFrame(frame);
+    };
+}
+
+/** The recording band of an ended call: where its recording stands, or its player. */
+function HappyCallRecordingBand(props: {
+    readonly entry: ConversationCallEntry;
+    readonly actions: HappyCallRowActions | undefined;
+}) {
+    const { entry, actions } = props;
+    const recording = entry.recording;
+    if (recording.status === "recording" || recording.status === "processing")
+        return (
+            <>
+                <HappyCallSlot>
+                    <Icon name="clock" size={16} />
+                </HappyCallSlot>
+                <span className="happy-call-card__note">
+                    {recording.status === "recording"
+                        ? "Saving recording…"
+                        : "Preparing recording…"}
+                </span>
+            </>
+        );
+    if (recording.status !== "ready")
+        return (
+            <>
+                <HappyCallSlot tone="failed">
+                    <Icon name="alert" size={16} />
+                </HappyCallSlot>
+                <span className="happy-call-card__note">Recording unavailable</span>
+            </>
+        );
+    const totalMs = recording.durationMs;
+    const playback = actions?.playback?.callId === entry.id ? actions.playback : undefined;
+    const failure =
+        actions?.playbackFailure?.callId === entry.id ? actions.playbackFailure.message : undefined;
+    const playing = playback?.status === "playing" || playback?.status === "loading";
+    const label = playing ? "Pause recording" : "Play recording";
+    const seek = (positionMs: number): void =>
+        actions?.onSeek(entry.id, Math.min(totalMs, Math.max(0, positionMs)));
+    const scrubStart = (event: PointerEvent<HTMLElement>): void => {
+        if (actions === undefined || event.button !== 0) return;
+        const track = event.currentTarget;
+        const player = track.closest<HTMLElement>(".happy-call-player");
+        if (!player) return;
+        track.setPointerCapture(event.pointerId);
+        player.dataset.scrubbing = "";
+        playerDraw(player, shareAt(track, event.clientX) * totalMs, totalMs);
+    };
+    const scrubMove = (event: PointerEvent<HTMLElement>): void => {
+        const track = event.currentTarget;
+        const player = track.closest<HTMLElement>(".happy-call-player");
+        if (player?.dataset.scrubbing === undefined) return;
+        playerDraw(player, shareAt(track, event.clientX) * totalMs, totalMs);
+    };
+    const scrubEnd = (event: PointerEvent<HTMLElement>): void => {
+        const track = event.currentTarget;
+        const player = track.closest<HTMLElement>(".happy-call-player");
+        if (player?.dataset.scrubbing === undefined) return;
+        delete player.dataset.scrubbing;
+        if (track.hasPointerCapture(event.pointerId)) track.releasePointerCapture(event.pointerId);
+        seek(shareAt(track, event.clientX) * totalMs);
+    };
+    const scrubKey = (event: KeyboardEvent<HTMLElement>): void => {
+        const at = playback?.positionRead() ?? 0;
+        const target =
+            event.key === "ArrowLeft" || event.key === "ArrowDown"
+                ? at - SEEK_STEP_MS
+                : event.key === "ArrowRight" || event.key === "ArrowUp"
+                  ? at + SEEK_STEP_MS
+                  : event.key === "Home"
+                    ? 0
+                    : event.key === "End"
+                      ? totalMs
+                      : undefined;
+        if (target === undefined) return;
+        event.preventDefault();
+        seek(target);
+    };
+    return (
+        <>
+            <HappyCallSlot>
+                <Button
+                    aria-label={label}
+                    aria-pressed={playing}
+                    className="happy-call-play"
+                    data-happy-desktop-ui="call-play"
+                    disabled={actions === undefined}
+                    iconOnly
+                    loading={playback?.status === "loading"}
+                    onClick={() => (playing ? actions?.onPause() : actions?.onPlay(entry.id))}
+                    size="small"
+                    variant="secondary"
+                >
+                    <Icon name={playing ? "pause" : "play"} size={14} />
+                </Button>
+            </HappyCallSlot>
+            {failure === undefined ? (
+                <span
+                    className="happy-call-player"
+                    data-happy-desktop-ui="call-player"
+                    ref={(node) =>
+                        node
+                            ? playback
+                                ? playerRun(
+                                      node,
+                                      playback.positionRead,
+                                      totalMs,
+                                      playback.status === "playing",
+                                  )
+                                : playerDraw(node, 0, totalMs)
+                            : undefined
+                    }
+                    style={{ "--happy-call-progress": "0" } as CSSProperties}
+                >
+                    <span
+                        aria-disabled={actions === undefined ? true : undefined}
+                        aria-label="Recording position"
+                        aria-valuemax={Math.round(totalMs)}
+                        aria-valuemin={0}
+                        aria-valuenow={0}
+                        className="happy-call-scrubber"
+                        data-happy-desktop-ui="call-scrubber"
+                        onKeyDown={scrubKey}
+                        onLostPointerCapture={scrubEnd}
+                        onPointerCancel={scrubEnd}
+                        onPointerDown={scrubStart}
+                        onPointerMove={scrubMove}
+                        onPointerUp={scrubEnd}
+                        role="slider"
+                        tabIndex={actions === undefined ? -1 : 0}
+                    >
+                        <span className="happy-call-scrubber__track">
+                            <span className="happy-call-scrubber__fill" />
+                        </span>
+                        <span className="happy-call-scrubber__thumb" />
+                    </span>
+                    <span className="happy-call-player__time">
+                        <span data-elapsed="">00:00</span>
+                        {` / ${gptLiveCallDurationFormat(totalMs)}`}
+                    </span>
+                </span>
+            ) : (
+                <span className="happy-call-card__note" data-tone="failed" role="alert">
+                    {failure}
+                </span>
+            )}
+        </>
+    );
+}
 
 export interface HappyCallRowProps {
     readonly entry: ConversationCallEntry;
+    /**
+     * Where the call stands among people, as a message of whoever started it
+     * would: the same value its row was sized from. Absent, the card stands
+     * alone at the column's leading edge.
+     */
+    readonly people?: ConversationMessagePeople;
+    /** The reader, whose own calls stand on their side. */
+    readonly viewerId?: string;
+    /** When it started, as the transcript writes a time. */
+    readonly time?: string;
+    readonly clock?: () => number;
+    /** Opens the profile of whoever started it, from their name. */
+    onPersonOpen?(userId: string): void;
     readonly className?: string;
     readonly "data-testid"?: string;
     readonly style?: CSSProperties;
 }
 
-function titleOf(entry: ConversationCallEntry): string {
-    if (entry.status === "ringing") return "Calling…";
-    if (entry.status === "active") return "Call in progress";
-    if (entry.endReason === "missed" || entry.endReason === "timeout") return "Missed call";
-    if (entry.endReason === "declined") return "Declined call";
-    return entry.durationMs === null
-        ? "Call"
-        : `Call · ${gptLiveCallDurationFormat(entry.durationMs)}`;
-}
-
 /**
  * HappyCallRow — a voice call in a channel's transcript, in its place by when
- * it started: how it went, who was in it, and its recording. While the call
- * is on it offers to join; once its recording is ready it plays it, every
- * voice aligned where it spoke. It is one framed row of a fixed height in
- * every state, so a call ending or its recording finishing moves nothing.
+ * it started, drawn as a message of whoever started it: on their side, under
+ * their name and beside their face where the transcript shows them, its card
+ * where their attachments stand.
  */
 export function HappyCallRow(props: HappyCallRowProps) {
     const entry = props.entry;
-    const actions = useContext(HappyCallRowActionsContext);
-    const names = entry.people.map((person) => person.name);
-    const missed =
-        entry.endReason === "missed" ||
-        entry.endReason === "timeout" ||
-        entry.endReason === "declined";
-    const playback = actions?.playback?.callId === entry.id ? actions.playback : undefined;
-    const failure =
-        actions?.playbackFailure?.callId === entry.id ? actions.playbackFailure.message : undefined;
-    const recording = entry.recording;
-    const trailing = (() => {
-        if (entry.status !== "ended") {
-            const join = actions?.onJoin;
-            return (
-                <>
-                    {entry.recording.status === "none" ? null : <HappyCallRecordingBadge />}
-                    {join ? (
-                        <Button onClick={() => join(entry.id)} size="small" variant="success">
-                            Join
-                        </Button>
-                    ) : null}
-                </>
-            );
-        }
-        if (recording.status === "processing")
-            return <span className="happy-call-row__status">Preparing recording…</span>;
-        if (recording.status === "recording")
-            return <span className="happy-call-row__status">Saving recording…</span>;
-        if (recording.status === "failed")
-            return <span className="happy-call-row__status">Recording unavailable</span>;
-        if (recording.status !== "ready" || actions === undefined) return null;
-        const playing = playback?.status === "playing" || playback?.status === "loading";
-        const label = playing ? "Pause recording" : "Play recording";
+    const starter = entry.startedBy;
+    const own = props.viewerId !== undefined && starter.userId === props.viewerId;
+    const card = (
+        <HappyCallEntryCard
+            entry={entry}
+            own={own}
+            {...(props.time === undefined ? {} : { time: props.time })}
+            {...(props.clock === undefined ? {} : { clock: props.clock })}
+        />
+    );
+    const people = props.people;
+    if (people === undefined)
         return (
-            <>
-                <span
-                    className="happy-call-row__time"
-                    data-happy-desktop-ui="call-row-time"
-                    ref={(node) =>
-                        node && playback
-                            ? gptLiveCallClockRun(node, 0, playback.positionRead)
-                            : undefined
-                    }
-                >
-                    {playback ? null : gptLiveCallDurationFormat(recording.durationMs)}
-                </span>
-                <Tooltip label={failure ?? label}>
-                    <Button
-                        aria-label={label}
-                        aria-pressed={playing}
-                        className="happy-call-row__play"
-                        iconOnly
-                        loading={playback?.status === "loading"}
-                        onClick={() => (playing ? actions.onPause() : actions.onPlay(entry.id))}
-                        size="small"
-                        variant="ghost"
-                    >
-                        <Icon name={playing ? "pause" : "play"} size={14} />
-                    </Button>
-                </Tooltip>
-            </>
-        );
-    })();
-    return (
-        <div
-            className={["happy-call-row", props.className].filter(Boolean).join(" ")}
-            data-happy-desktop-ui="call-row"
-            data-status={entry.status}
-            data-testid={props["data-testid"]}
-            style={props.style}
-        >
-            <div className="happy-call-row__frame" data-happy-desktop-ui="call-row-frame">
-                <span
-                    className="happy-call-row__mark"
-                    data-missed={missed ? "" : undefined}
-                    data-status={entry.status}
-                >
-                    <Icon name={missed ? "call-end" : "call"} size={16} />
-                </span>
-                <span className="happy-call-row__title">{titleOf(entry)}</span>
-                <span aria-hidden="true" className="happy-call-row__faces">
-                    {entry.people.slice(0, FACES).map((person) => (
-                        <Avatar
-                            initials={initialsOf(person.name)}
-                            key={person.userId}
-                            placeholderSeed={person.userId}
-                            size="xs"
-                            {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                        />
-                    ))}
-                </span>
-                <span className="happy-call-row__people" title={names.join(", ")}>
-                    {names.join(", ")}
-                </span>
-                <span className="happy-call-row__trailing">{trailing}</span>
+            <div
+                className={["happy-call-row", props.className].filter(Boolean).join(" ")}
+                data-happy-desktop-ui="call-row"
+                data-testid={props["data-testid"]}
+                style={props.style}
+            >
+                {card}
             </div>
-        </div>
+        );
+    const peer: MessagePeer = {
+        opens: people.opens,
+        closes: people.closes,
+        ...(people.named ? { name: personNameTone(starter.userId) } : {}),
+        ...(people.lane ? { lane: true } : {}),
+        ...(people.face ? { face: true } : {}),
+    };
+    const open = props.onPersonOpen;
+    return (
+        <Message
+            author={starter.name}
+            body=""
+            className={["happy-call-message", props.className].filter(Boolean).join(" ")}
+            data-happy-desktop-ui="call-row"
+            data-testid={props["data-testid"]}
+            initials={initialsOf(starter.name)}
+            own={own}
+            peer={peer}
+            placeholderSeed={starter.userId}
+            style={props.style}
+            {...(starter.imageUrl ? { imageUrl: starter.imageUrl } : {})}
+            {...(open ? { onAuthorSelect: () => open(starter.userId) } : {})}
+        >
+            {card}
+        </Message>
     );
 }

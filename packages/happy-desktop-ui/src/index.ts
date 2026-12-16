@@ -49,12 +49,27 @@ export {
     type HappyCallPerson,
 } from "./HappyCallBar";
 export { HappyCallButton, type HappyCallButtonProps } from "./HappyCallButton";
+export {
+    HappyCallCard,
+    HappyCallCardSection,
+    HappyCallFaces,
+    HappyCallGlyph,
+    HappyCallSlot,
+    type HappyCallCardProps,
+    type HappyCallTone,
+} from "./HappyCallCard";
+export {
+    HappyCallMicrophoneNotice,
+    type HappyCallMicrophoneNoticeProps,
+} from "./HappyCallMicrophoneNotice";
 export { HappyCallIncoming, type HappyCallIncomingProps } from "./HappyCallIncoming";
 export { HappyCallJoinBanner, type HappyCallJoinBannerProps } from "./HappyCallJoinBanner";
 export { HAPPY_CALL_RECORDED_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 export {
+    HappyCallEntryCard,
     HappyCallRow,
     HappyCallRowActionsContext,
+    type HappyCallEntryCardProps,
     type HappyCallRowActions,
     type HappyCallRowPlayback,
     type HappyCallRowProps,

@@ -16,6 +16,7 @@ import {
     HappyCallControls,
     HappyCallIncoming,
     HappyCallJoinBanner,
+    HappyCallMicrophoneNotice,
     SidebarErrorNotice,
     type HappyCallPerson,
     type HappyMessagingChannelCalls,
@@ -76,8 +77,8 @@ function presentOf(people: ReadonlyMap<string, HappyMessagingPerson>, call: Happ
 
 /**
  * The left of the status bar while the reader is in a call, or one rings for
- * them: the call bar, the ringing card above the row, or why the last call
- * could not go on.
+ * them: the call bar, and above the row the ringing card, that the call has no
+ * microphone, or why the last call could not go on.
  */
 export function AppHappyCallStatus(props: {
     store: HappyCallsStore;
@@ -125,6 +126,13 @@ export function AppHappyCallStatus(props: {
           )
         : undefined;
     const others = ringingIn?.channel.dmUserIds?.filter((id) => id !== messaging.viewerId) ?? [];
+    const microphone = active?.microphone;
+    const microphoneError =
+        microphone?.status === "unavailable"
+            ? microphone.error
+            : microphone?.status === "opening"
+              ? microphone.after
+              : undefined;
     return (
         <>
             {bar}
@@ -138,6 +146,12 @@ export function AppHappyCallStatus(props: {
                     {...(others.length > 1
                         ? { title: channelTitleOf(messaging, ringing.channelId) }
                         : {})}
+                />
+            ) : microphoneError ? (
+                <HappyCallMicrophoneNotice
+                    onRetry={store.microphoneRetry}
+                    reason={microphoneError.message}
+                    retrying={microphone?.status === "opening"}
                 />
             ) : (
                 <SidebarErrorNotice
@@ -159,8 +173,10 @@ export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: Re
     return (
         <HappyCallControls
             connecting={active.phase === "starting" || active.phase === "connecting"}
+            microphone={active.microphone.status}
             muted={active.muted}
             onLeave={props.store.callLeave}
+            onMicrophoneRetry={props.store.microphoneRetry}
             onMutedChange={props.store.microphoneMutedUpdate}
         />
     );
@@ -234,6 +250,8 @@ export function useHappyMessagingChannelCalls(
                 : {}),
             onPlay: (callId) => historyStore.recordingPlay(callId as HappyCall["id"]),
             onPause: historyStore.recordingPause,
+            onSeek: (callId, positionMs) =>
+                historyStore.recordingSeek(callId as HappyCall["id"], positionMs),
             ...(here
                 ? {}
                 : {

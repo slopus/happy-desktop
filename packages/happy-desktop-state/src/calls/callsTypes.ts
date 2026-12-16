@@ -138,14 +138,33 @@ export interface HappyCallPeerMedia {
 /** How this window's own media connection to the call's relay stands. */
 export type HappyCallMediaStatus = "connecting" | "connected" | "reconnecting";
 
+/**
+ * Whether this window's microphone feeds its call. Without one the window
+ * stays in the call and listens; asking again (`microphoneRetry`) publishes
+ * from it once it opens, without joining again.
+ */
+export type HappyCallMicrophone =
+    | {
+          readonly status: "opening";
+          /** Why it was unavailable, while it is asked for again. */
+          readonly after?: UserError;
+      }
+    | { readonly status: "on" }
+    | { readonly status: "unavailable"; readonly error: UserError };
+
 /** What an open call's media tells the store, on its own schedule. */
 export interface HappyCallMediaHandlers {
     connectionUpdated(status: HappyCallMediaStatus): void;
+    /**
+     * The relay would not take this window's session, or gave up dialing it.
+     * The media keeps everything else open; the call goes on once a renewed
+     * credential arrives through `relayUpdate`.
+     */
+    relayRefused(error: UserError): void;
+    microphoneUpdated(microphone: HappyCallMicrophone): void;
     /** `null` once their broadcast is gone. */
     peerUpdated(participantId: HappyCallParticipantId, peer: HappyCallPeerMedia | null): void;
     selfSpeakingUpdated(speaking: boolean): void;
-    /** The media ended for good; it has already released everything it held. */
-    failed(error: UserError): void;
 }
 
 /** Counts of a call's media frames, read on demand. */
@@ -169,6 +188,8 @@ export interface HappyCallMedia {
      */
     participantsUpdate(participantIds: readonly HappyCallParticipantId[]): void;
     microphoneMutedUpdate(muted: boolean): void;
+    /** Asks for the microphone again where it is unavailable, keeping the call. */
+    microphoneRetry(): void;
     /** A voice's level from 0 to 1, read on demand; `self` for the microphone. */
     levelRead(participantId: HappyCallParticipantId | "self"): number;
     statsRead(): HappyCallMediaStats;
@@ -200,6 +221,8 @@ export interface HappyCallRecordingPlayer {
     /** Plays from where it was paused, or from the start once it ended. */
     play(): void;
     pause(): void;
+    /** Moves playback to this far into the call, playing on if it was playing. */
+    seek(positionMs: number): void;
     /** How far into the call playback is, in milliseconds, read on demand. */
     positionRead(): number;
     /** Releases every buffer, node and context. Idempotent. */

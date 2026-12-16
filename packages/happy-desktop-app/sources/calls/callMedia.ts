@@ -195,7 +195,10 @@ function monoOf(data: AudioData): Float32Array {
     return out;
 }
 
-/** The microphone, with the call's processing on, or a displayable refusal. */
+/**
+ * The microphone, with the call's processing on, or a displayable refusal
+ * that says why, under the call's own "Microphone unavailable".
+ */
 async function microphoneOpen(): Promise<MediaStream> {
     if (!navigator.mediaDevices?.getUserMedia)
         throw new UserError("This window can't use a microphone.", "microphonePermission");
@@ -211,10 +214,18 @@ async function microphoneOpen(): Promise<MediaStream> {
         })
         .catch((error: unknown) => {
             if (error instanceof DOMException && error.name === "NotAllowedError")
-                throw new UserError("Microphone access was denied.", "microphonePermission", error);
+                throw new UserError(
+                    "Check microphone permissions, then try again.",
+                    "microphonePermission",
+                    error,
+                );
             if (error instanceof DOMException && error.name === "NotFoundError")
-                throw new UserError("No microphone is available.", "microphonePermission", error);
-            throw error;
+                throw new UserError("No microphone is connected.", "microphonePermission", error);
+            throw new UserError(
+                "The microphone couldn't be opened.",
+                "microphonePermission",
+                error,
+            );
         });
 }
 
@@ -302,30 +313,8 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         cleanups.length = 0;
     };
     signal.addEventListener("abort", close, { once: true });
-    const fail = (error: UserError): void => {
-        if (closed) return;
-        close();
-        handlers.failed(error);
-    };
 
     try {
-        const stream = await microphoneOpen();
-        cleanups.push(() => {
-            for (const track of stream.getTracks()) {
-                track.onended = null;
-                track.stop();
-            }
-        });
-        if (closed) throw aborted();
-        for (const track of stream.getAudioTracks())
-            track.onended = () =>
-                fail(
-                    new UserError(
-                        "Microphone access ended. Join the call again when your microphone is available.",
-                        "microphonePermission",
-                    ),
-                );
-
         const context = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "interactive" });
         cleanups.push(() => void context.close().catch(() => undefined));
         await context.audioWorklet.addModule(workletUrl);
@@ -342,7 +331,8 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         cleanups.push(() => playback.disconnect());
 
         // Capture: a silent sink keeps the capture node in the rendered graph.
-        const source = context.createMediaStreamSource(stream);
+        // The microphone feeds it once it opens; until then the call is heard
+        // and nothing is sent.
         const capture = new AudioWorkletNode(context, "happy-call-capture", {
             numberOfInputs: 1,
             numberOfOutputs: 1,
@@ -350,10 +340,9 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         });
         const sink = context.createGain();
         sink.gain.value = 0;
-        source.connect(capture).connect(sink).connect(context.destination);
+        capture.connect(sink).connect(context.destination);
         cleanups.push(() => {
             capture.port.onmessage = null;
-            source.disconnect();
             capture.disconnect();
             sink.disconnect();
         });
@@ -385,16 +374,16 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 } else handlers.connectionUpdated(everConnected ? "reconnecting" : "connecting");
             }),
         );
+        // A refused or unreachable relay stops dialing: the call stays, and the
+        // store's renewed credential (`relayUpdate`) dials it again.
+        let refused = false;
         cleanups.push(
             connection.error.watch((error) => {
-                if (error)
-                    fail(
-                        new UserError(
-                            "The call's audio connection was refused. Join the call again to reconnect.",
-                            "connection",
-                            error,
-                        ),
-                    );
+                if (!error || closed) return;
+                refused = true;
+                handlers.relayRefused(
+                    new UserError("The call's audio connection was refused.", "connection", error),
+                );
             }),
         );
 
@@ -447,55 +436,59 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
 
         /** The sealed frames still being written, in order. */
         let sending: Promise<void> = Promise.resolve();
-        const encoder = new AudioEncoder({
-            output: (chunk, metadata) => {
-                if (closed) return;
-                if (!publisher) {
-                    const raw = metadata?.decoderConfig?.description;
-                    const description =
-                        raw === undefined
-                            ? codec.kind === "aac"
-                                ? Catalog.Aac.audioSpecificConfig(SAMPLE_RATE, 1)
-                                : undefined
-                            : ArrayBuffer.isView(raw)
-                              ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
-                              : new Uint8Array(raw);
-                    catalogPublish(description);
-                }
-                const keyframe =
-                    groupStart === undefined || chunk.timestamp - groupStart >= GROUP_MICROS;
-                if (keyframe) groupStart = chunk.timestamp;
-                const timestamp = chunk.timestamp;
-                const producer = publisher!;
-                // Sealed off the encoder's callback, in order: each frame takes its
-                // counter now and is written once every frame before it is.
-                const payload = new Uint8Array(chunk.byteLength);
-                chunk.copyTo(payload);
-                const counter = callFrameCounterNext(session.participantId, AUDIO_TRACK);
-                const key = ownKey;
-                sending = sending
-                    .then(() => callFrameSeal(key, counter, timestamp, payload))
-                    .then(
-                        (sealed) => {
-                            if (closed) return;
-                            producer.encode(sealed, Duration.micros(timestamp), keyframe);
-                            stats.framesSent++;
-                        },
-                        () => {
-                            stats.framesDropped++;
-                        },
-                    );
-            },
-            error: (error) =>
-                fail(
-                    new UserError(
-                        "Your microphone's audio could not be encoded.",
-                        "connection",
-                        error,
+        const encoderMake = (): AudioEncoder => {
+            const made = new AudioEncoder({
+                output: (chunk, metadata) => {
+                    if (closed) return;
+                    if (!publisher) {
+                        const raw = metadata?.decoderConfig?.description;
+                        const description =
+                            raw === undefined
+                                ? codec.kind === "aac"
+                                    ? Catalog.Aac.audioSpecificConfig(SAMPLE_RATE, 1)
+                                    : undefined
+                                : ArrayBuffer.isView(raw)
+                                  ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength)
+                                  : new Uint8Array(raw);
+                        catalogPublish(description);
+                    }
+                    const keyframe =
+                        groupStart === undefined || chunk.timestamp - groupStart >= GROUP_MICROS;
+                    if (keyframe) groupStart = chunk.timestamp;
+                    const timestamp = chunk.timestamp;
+                    const producer = publisher!;
+                    // Sealed off the encoder's callback, in order: each frame takes its
+                    // counter now and is written once every frame before it is.
+                    const payload = new Uint8Array(chunk.byteLength);
+                    chunk.copyTo(payload);
+                    const counter = callFrameCounterNext(session.participantId, AUDIO_TRACK);
+                    const key = ownKey;
+                    sending = sending
+                        .then(() => callFrameSeal(key, counter, timestamp, payload))
+                        .then(
+                            (sealed) => {
+                                if (closed) return;
+                                producer.encode(sealed, Duration.micros(timestamp), keyframe);
+                                stats.framesSent++;
+                            },
+                            () => {
+                                stats.framesDropped++;
+                            },
+                        );
+                },
+                error: (error) =>
+                    microphoneLost(
+                        new UserError(
+                            "The microphone's audio couldn't be encoded.",
+                            "microphonePermission",
+                            error,
+                        ),
                     ),
-                ),
-        });
-        encoder.configure(codec.encoder);
+            });
+            made.configure(codec.encoder);
+            return made;
+        };
+        let encoder = encoderMake();
         cleanups.push(() => {
             if (encoder.state !== "closed") encoder.close();
         });
@@ -507,7 +500,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         let pendingFilled = 0;
         let samplesSent = 0;
         capture.port.onmessage = (event: MessageEvent<Float32Array>) => {
-            if (closed || encoder.state !== "configured") return;
+            if (closed || microphone === undefined || encoder.state !== "configured") return;
             const block = event.data;
             if (!muted && self.take(block, performance.now()))
                 handlers.selfSpeakingUpdated(self.speaking);
@@ -532,6 +525,86 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 pending = new Float32Array(FRAME_SAMPLES);
                 pendingFilled = 0;
             }
+        };
+
+        /** The open microphone and its source in the capture graph. */
+        let microphone:
+            | { readonly stream: MediaStream; readonly source: MediaStreamAudioSourceNode }
+            | undefined;
+        /** Counts microphone requests, so only the latest one's answer is taken. */
+        let microphoneRequest = 0;
+        const microphoneRelease = (): void => {
+            const held = microphone;
+            microphone = undefined;
+            if (held === undefined) return;
+            held.source.disconnect();
+            for (const track of held.stream.getTracks()) {
+                track.onended = null;
+                track.stop();
+            }
+        };
+        cleanups.push(microphoneRelease);
+        /** The microphone is gone, or will not send: the call goes on, heard and silent. */
+        const microphoneLost = (error: UserError): void => {
+            if (closed) return;
+            microphoneRequest += 1;
+            microphoneRelease();
+            if (encoder.state !== "closed") encoder.close();
+            if (self.silence()) handlers.selfSpeakingUpdated(false);
+            handlers.microphoneUpdated({ status: "unavailable", error });
+        };
+        /** Asks for the microphone and, once it opens, sends from it. */
+        const microphoneStart = (): void => {
+            if (closed) return;
+            const request = ++microphoneRequest;
+            microphoneRelease();
+            handlers.microphoneUpdated({ status: "opening" });
+            void microphoneOpen().then(
+                (stream) => {
+                    if (closed || request !== microphoneRequest) {
+                        for (const track of stream.getTracks()) track.stop();
+                        return;
+                    }
+                    if (encoder.state === "closed") encoder = encoderMake();
+                    for (const track of stream.getAudioTracks()) {
+                        track.enabled = !muted;
+                        track.onended = () =>
+                            microphoneLost(
+                                new UserError(
+                                    "The microphone was disconnected, or its access was turned off.",
+                                    "microphonePermission",
+                                ),
+                            );
+                    }
+                    // After a gap the timeline picks up at the call's own clock,
+                    // so a voice that comes back is not heard as running late.
+                    samplesSent = Math.max(
+                        samplesSent,
+                        Math.round(context.currentTime * SAMPLE_RATE),
+                    );
+                    pending = new Float32Array(FRAME_SAMPLES);
+                    pendingFilled = 0;
+                    groupStart = undefined;
+                    const source = context.createMediaStreamSource(stream);
+                    source.connect(capture);
+                    microphone = { stream, source };
+                    handlers.microphoneUpdated({ status: "on" });
+                },
+                (error: unknown) => {
+                    if (closed || request !== microphoneRequest) return;
+                    handlers.microphoneUpdated({
+                        status: "unavailable",
+                        error:
+                            error instanceof UserError
+                                ? error
+                                : new UserError(
+                                      "The microphone couldn't be opened.",
+                                      "microphonePermission",
+                                      error,
+                                  ),
+                    });
+                },
+            );
         };
 
         // Subscribing: the broadcast of everyone the call lists, one reader each.
@@ -803,6 +876,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         })();
 
         if (closed) throw aborted();
+        microphoneStart();
         const media: HappyCallMedia = {
             relayUpdate(next) {
                 if (closed) return;
@@ -824,6 +898,12 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 if (!sameProtocols) connection.versions.set([...next.protocols]);
                 if (next.url !== previous.url || (sameProtocols && !inBand))
                     connection.url.set(new URL(next.url));
+                // A relay that refused the last dial stopped trying: dial it again.
+                if (refused) {
+                    refused = false;
+                    connection.enabled.set(false);
+                    connection.enabled.set(true);
+                }
             },
             participantsUpdate(participantIds) {
                 if (closed) return;
@@ -834,13 +914,18 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
             microphoneMutedUpdate(next) {
                 if (closed) return;
                 muted = next;
-                for (const track of stream.getAudioTracks()) track.enabled = !next;
+                for (const track of microphone?.stream.getAudioTracks() ?? [])
+                    track.enabled = !next;
                 if (next && self.silence()) handlers.selfSpeakingUpdated(false);
+            },
+            microphoneRetry() {
+                if (closed || microphone !== undefined) return;
+                microphoneStart();
             },
             levelRead(participantId) {
                 if (closed) return 0;
                 return participantId === "self"
-                    ? muted
+                    ? muted || microphone === undefined
                         ? 0
                         : self.level
                     : peerLevel(participantId);

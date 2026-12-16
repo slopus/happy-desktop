@@ -4,8 +4,9 @@ import { HappyCallBar, HappyCallControls, type HappyCallBarProps } from "../../s
 import { HappyCallButton, type HappyCallButtonProps } from "../../src/HappyCallButton";
 import { HappyCallIncoming } from "../../src/HappyCallIncoming";
 import { HappyCallJoinBanner } from "../../src/HappyCallJoinBanner";
+import { HappyCallMicrophoneNotice } from "../../src/HappyCallMicrophoneNotice";
 import {
-    HappyCallRow,
+    HappyCallEntryCard,
     HappyCallRowActionsContext,
     type HappyCallRowActions,
 } from "../../src/HappyCallRow";
@@ -19,15 +20,31 @@ export const componentNumber = "C-403";
 /* Calls 2 minutes 5 seconds in, on a pinned clock. */
 const clock = () => 125_000;
 const MODES = ["light", "dark"] as const;
+type Mode = (typeof MODES)[number];
 
 const ADA = { id: "u-ada", name: "Ada Lovelace" };
 const GRACE = { id: "u-grace", name: "Grace Hopper" };
 const ALAN = { id: "u-alan", name: "Alan Turing" };
 const KATHERINE = { id: "u-katherine", name: "Katherine Johnson" };
 
+const noop = () => undefined;
+
+/** Both appearances side by side, each on its own stage. */
+function Modes(props: { children: (mode: Mode) => ReactNode }) {
+    return (
+        <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
+            {MODES.map((mode) => (
+                <ThemeScope key={mode} mode={mode}>
+                    {props.children(mode)}
+                </ThemeScope>
+            ))}
+        </div>
+    );
+}
+
 /** The status bar as the app draws it with the reader in a call, or rung. */
 function StatusBar(props: {
-    mode: "light" | "dark";
+    mode: Mode;
     call?: ReactNode;
     voice?: ReactNode;
     width?: number;
@@ -49,16 +66,16 @@ function StatusBar(props: {
                     footer={
                         <SidebarFooter
                             call={props.call}
-                            onSettingsOpen={() => {}}
+                            onSettingsOpen={noop}
                             theme={{
                                 appearance: props.mode,
                                 mode: props.mode,
-                                onModeSelect: () => {},
+                                onModeSelect: noop,
                             }}
                             voice={props.voice}
                         />
                     }
-                    onItemSelect={() => {}}
+                    onItemSelect={noop}
                     sections={[]}
                     style={{ width: "100%" }}
                 />
@@ -67,6 +84,12 @@ function StatusBar(props: {
     );
 }
 
+const LIVE_PEOPLE: HappyCallBarProps["people"] = [
+    { ...ADA, connected: true, speaking: false, self: true },
+    { ...GRACE, connected: true, speaking: true },
+    { ...ALAN, connected: false, speaking: false },
+];
+
 const BARS: readonly {
     id: string;
     label: string;
@@ -74,17 +97,19 @@ const BARS: readonly {
     bar: HappyCallBarProps;
     muted?: boolean;
     connecting?: boolean;
+    microphone?: "opening" | "on" | "unavailable";
+    notice?: ReactNode;
 }[] = [
     {
         id: "01-starting",
-        label: "Starting",
-        detail: "The server has not answered yet: “Starting…”, the badge already on",
+        label: "In call: starting",
+        detail: "The server has not answered yet: “Joining…”, the badge already on",
         bar: { state: "starting", title: "#design", people: [] },
         connecting: true,
     },
     {
         id: "02-ringing",
-        label: "Ringing",
+        label: "In call: ringing",
         detail: "A direct message's call waits for its answer",
         bar: {
             state: "ringing",
@@ -94,23 +119,13 @@ const BARS: readonly {
     },
     {
         id: "03-live",
-        label: "Live, someone speaking",
+        label: "In call: normal",
         detail: "The speaker's face rings green; faces not yet heard are faded",
-        bar: {
-            state: "live",
-            title: "#design",
-            since: 0,
-            clock,
-            people: [
-                { ...ADA, connected: true, speaking: false, self: true },
-                { ...GRACE, connected: true, speaking: true },
-                { ...ALAN, connected: false, speaking: false },
-            ],
-        },
+        bar: { state: "live", title: "#design", since: 0, clock, people: LIVE_PEOPLE },
     },
     {
         id: "04-muted",
-        label: "Muted",
+        label: "In call: muted",
         detail: "Microphone slashed on a red wash in the phone's slot",
         bar: {
             state: "live",
@@ -127,32 +142,58 @@ const BARS: readonly {
         muted: true,
     },
     {
-        id: "05-reconnecting",
-        label: "Reconnecting",
-        detail: "The relay dropped: the call stays, its clock gives way to “Reconnecting…”",
+        id: "05-microphone",
+        label: "In call: microphone unavailable",
+        detail: "The microphone could not be opened or was lost: the call goes on, heard. The mute slot is amber and asks for it again; the card over the bar says why, with Try again",
+        bar: { state: "live", title: "#design", since: 0, clock, people: LIVE_PEOPLE },
+        microphone: "unavailable",
+        notice: (
+            <HappyCallMicrophoneNotice
+                onRetry={noop}
+                reason="Check microphone permissions, then try again."
+            />
+        ),
+    },
+    {
+        id: "06-microphone-retry",
+        label: "In call: asking for the microphone again",
+        detail: "Try again pressed: it works in place, the card holding until the microphone opens or says why not",
+        bar: { state: "live", title: "#design", since: 0, clock, people: LIVE_PEOPLE },
+        microphone: "unavailable",
+        notice: (
+            <HappyCallMicrophoneNotice
+                onRetry={noop}
+                reason="Check microphone permissions, then try again."
+                retrying
+            />
+        ),
+    },
+    {
+        id: "07-reconnecting",
+        label: "In call: reconnecting",
+        detail: "The relay dropped or refused the session: the call stays, its clock gives way to “Reconnecting…” while a fresh credential is fetched and the relay dialed again",
         bar: {
             state: "reconnecting",
             title: "#design",
-            people: [{ ...ADA, connected: false, speaking: false, self: true }],
+            people: [{ ...ADA, connected: false, speaking: false, self: true }, GRACE].map(
+                (person) => ({ ...person, connected: false, speaking: false }),
+            ),
         },
     },
 ];
 
 const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps }[] = [
-    {
-        id: "idle",
-        label: "No call",
-        props: { state: "idle", onStart: () => {}, onLeave: () => {} },
-    },
+    { id: "idle", label: "No call", props: { state: "idle", onStart: noop, onLeave: noop } },
     {
         id: "progress",
         label: "In progress",
-        props: { state: "inProgress", onStart: () => {}, onLeave: () => {} },
+        props: { state: "inProgress", onStart: noop, onLeave: noop },
     },
+    { id: "joined", label: "Joined", props: { state: "joined", onStart: noop, onLeave: noop } },
     {
-        id: "joined",
-        label: "Joined",
-        props: { state: "joined", onStart: () => {}, onLeave: () => {} },
+        id: "asking",
+        label: "Asked first",
+        props: { state: "idle", defaultAsking: true, onStart: noop, onLeave: noop },
     },
     {
         id: "offline",
@@ -160,102 +201,245 @@ const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps
         props: {
             state: "idle",
             unavailable: "This server is offline.",
-            onStart: () => {},
-            onLeave: () => {},
+            onStart: noop,
+            onLeave: noop,
         },
     },
 ];
 
-const people = [ADA, GRACE].map((person) => ({ userId: person.id, name: person.name }));
-const row = (id: string, patch: Partial<ConversationCallEntry>): ConversationCallEntry => ({
+const person = (who: { id: string; name: string }) => ({ userId: who.id, name: who.name });
+const card = (id: string, patch: Partial<ConversationCallEntry>): ConversationCallEntry => ({
     kind: "call",
     id,
     sequence: id,
     occurredAt: 0,
     status: "ended",
-    endReason: "hangup",
+    outcome: "connected",
     durationMs: 754_000,
-    people,
+    startedBy: person(GRACE),
+    people: [GRACE, ADA, ALAN].map(person),
     recording: { status: "ready", durationMs: 754_000 },
     ...patch,
 });
 
-const ROWS: readonly { label: string; entry: ConversationCallEntry }[] = [
+const CARDS: readonly {
+    label: string;
+    entry: ConversationCallEntry;
+    own?: boolean;
+    joined?: boolean;
+}[] = [
     {
-        label: "Ringing",
-        entry: row("c1", {
+        label: "Ringing, the reader calling",
+        own: true,
+        joined: true,
+        entry: card("ringing", {
             status: "ringing",
-            endReason: null,
+            outcome: null,
             durationMs: null,
+            startedBy: person(ADA),
+            people: [person(ADA)],
             recording: { status: "recording" },
         }),
     },
     {
         label: "In progress",
-        entry: row("c2", {
+        entry: card("active", {
             status: "active",
-            endReason: null,
+            outcome: null,
             durationMs: null,
             recording: { status: "recording" },
         }),
     },
     {
-        label: "Missed",
-        entry: row("c3", {
-            endReason: "missed",
+        label: "In progress, the reader in it",
+        joined: true,
+        entry: card("active-joined", {
+            status: "active",
+            outcome: null,
             durationMs: null,
-            people: people.slice(0, 1),
+            people: [GRACE, ADA, ALAN, KATHERINE].map(person),
+            recording: { status: "recording" },
+        }),
+    },
+    { label: "Ended, recording ready", entry: card("ready", {}) },
+    { label: "Ended, recording playing", entry: card("playing", {}) },
+    {
+        label: "Ended, recording saving",
+        entry: card("saving", { recording: { status: "recording" } }),
+    },
+    {
+        label: "Ended, recording processing",
+        entry: card("processing", { durationMs: 42_000, recording: { status: "processing" } }),
+    },
+    {
+        label: "Ended, recording failed",
+        entry: card("failed", { recording: { status: "failed" } }),
+    },
+    { label: "Ended, recording would not play", entry: card("unplayable", {}) },
+    {
+        label: "Missed",
+        entry: card("missed", {
+            outcome: "missed",
+            durationMs: 45_000,
+            people: [person(GRACE)],
             recording: { status: "none" },
         }),
     },
     {
         label: "Declined",
-        entry: row("c4", {
-            endReason: "declined",
-            durationMs: null,
-            people: people.slice(0, 1),
+        own: true,
+        entry: card("declined", {
+            outcome: "declined",
+            durationMs: 8_000,
+            startedBy: person(ADA),
+            people: [person(ADA)],
             recording: { status: "none" },
         }),
     },
-    { label: "Processing", entry: row("c5", { recording: { status: "processing" } }) },
-    { label: "Ready", entry: row("c6", {}) },
-    { label: "Playing", entry: row("c7", {}) },
-    { label: "Failed", entry: row("c8", { recording: { status: "failed" } }) },
+    {
+        label: "Didn't connect",
+        own: true,
+        entry: card("not-connected", {
+            outcome: "notConnected",
+            durationMs: 0,
+            startedBy: person(ADA),
+            people: [person(ADA)],
+            recording: { status: "failed" },
+        }),
+    },
 ];
 
-const ROW_ACTIONS: HappyCallRowActions = {
-    playback: { callId: "c7", status: "playing", positionRead: () => 83_000 },
-    onPlay: () => {},
-    onPause: () => {},
-    onJoin: () => {},
+const ACTIONS: HappyCallRowActions = {
+    playback: { callId: "playing", status: "playing", positionRead: () => 83_000 },
+    playbackFailure: {
+        callId: "unplayable",
+        message: "This recording couldn’t be played.",
+    },
+    onPlay: noop,
+    onPause: noop,
+    onSeek: noop,
+    onJoin: noop,
 };
+const { onJoin: _join, ...JOINED_ACTIONS } = ACTIONS;
 
 export function HappyCallsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Voice calls in channels and direct messages: the status bar while in a call, the ringing card, the strip's call button, the join banner over the composer, and each call's row in the transcript with its recording. Every call is recorded, and every surface says so."
+            summary="Voice calls in channels and direct messages, drawn as the chat's own cards: each call in the transcript on its starter's side with its recording's player, the join card over the composer, the status bar while in a call, and the cards standing over it — a call ringing, a call without its microphone. Every call is recorded, and every surface says so."
             title="Voice calls"
         >
+            <Specimen
+                detail="A call in the transcript is a chat card at a file card's width (420px): its glyph in the 40px slot, how it went and when, who was in it, and under a hairline what it offers. The card's height is fixed by its state. A call that never connected says so and has no player"
+                label="Call cards"
+                number="01"
+            >
+                <Modes>
+                    {(mode) => (
+                        <div
+                            style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "16px",
+                                padding: "16px",
+                                background: "var(--groupped-background)",
+                                width: "460px",
+                            }}
+                        >
+                            {CARDS.map((entry) => (
+                                <div
+                                    key={`${mode}-${entry.label}`}
+                                    style={{ display: "flex", flexDirection: "column", gap: "6px" }}
+                                >
+                                    <small style={{ color: "var(--text-secondary)" }}>
+                                        {entry.label}
+                                    </small>
+                                    <HappyCallRowActionsContext
+                                        value={entry.joined ? JOINED_ACTIONS : ACTIONS}
+                                    >
+                                        <HappyCallEntryCard
+                                            clock={clock}
+                                            entry={entry.entry}
+                                            own={entry.own ?? false}
+                                            time="3:04 PM"
+                                        />
+                                    </HappyCallRowActionsContext>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </Modes>
+            </Specimen>
+            <Specimen
+                detail="Over a channel's composer while its call is on, as the same card at the composer's width: how long, the recorded notice, who is in it, and Join · the reader in it · joining leaves the reader's other call"
+                label="Call in progress"
+                number="02"
+            >
+                <Modes>
+                    {() => (
+                        <div
+                            style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: "8px",
+                                padding: "16px",
+                                background: "var(--surface)",
+                                width: "640px",
+                            }}
+                        >
+                            <HappyCallJoinBanner
+                                clock={clock}
+                                joined={false}
+                                onJoin={noop}
+                                people={[GRACE, ALAN]}
+                                since={0}
+                            />
+                            <HappyCallJoinBanner
+                                clock={clock}
+                                joined
+                                onJoin={noop}
+                                people={[ADA, GRACE, ALAN, KATHERINE]}
+                                since={0}
+                            />
+                            <HappyCallJoinBanner
+                                busy
+                                clock={clock}
+                                joined={false}
+                                onJoin={noop}
+                                people={[GRACE]}
+                                since={0}
+                            />
+                        </div>
+                    )}
+                </Modes>
+            </Specimen>
             {BARS.map((entry) => (
                 <Specimen
                     detail={entry.detail}
                     key={entry.id}
                     label={entry.label}
-                    number={entry.id.slice(0, 2)}
+                    number={`03.${entry.id.slice(0, 2)}`}
                 >
                     <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
                         {MODES.map((mode) => (
                             <StatusBar
-                                call={<HappyCallBar {...entry.bar} />}
+                                call={
+                                    <>
+                                        <HappyCallBar {...entry.bar} />
+                                        {entry.notice}
+                                    </>
+                                }
+                                height={entry.notice ? 240 : 120}
                                 key={mode}
                                 mode={mode}
                                 voice={
                                     <HappyCallControls
                                         connecting={entry.connecting ?? false}
+                                        microphone={entry.microphone ?? "on"}
                                         muted={entry.muted ?? false}
-                                        onLeave={() => {}}
-                                        onMutedChange={() => {}}
+                                        onLeave={noop}
+                                        onMicrophoneRetry={noop}
+                                        onMutedChange={noop}
                                     />
                                 }
                             />
@@ -266,7 +450,7 @@ export function HappyCallsPage() {
             <Specimen
                 detail="290px, the sidebar at Happy's 1100 × 760 window · 250px, the narrowest: the title goes first, then faces, then the call's length; the Recording badge always stays"
                 label="Sidebar widths"
-                number="05b"
+                number="04"
             >
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
                     {([290, 250] as const).map((width) => (
@@ -277,8 +461,8 @@ export function HappyCallsPage() {
                             voice={
                                 <HappyCallControls
                                     muted={false}
-                                    onLeave={() => {}}
-                                    onMutedChange={() => {}}
+                                    onLeave={noop}
+                                    onMutedChange={noop}
                                 />
                             }
                             width={width}
@@ -287,9 +471,9 @@ export function HappyCallsPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="A direct message rings the reader: the card stands over the status bar with the recorded notice, Decline and Accept · busy: answering ends the call they are in"
+                detail="A direct message rings the reader: a call card stands over the status bar with the caller's face, that the call is recorded, Decline and Accept · in a group direct message · busy: answering ends the call they are in"
                 label="Incoming call"
-                number="06"
+                number="05"
             >
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
                     {MODES.map((mode) => (
@@ -297,8 +481,8 @@ export function HappyCallsPage() {
                             call={
                                 <HappyCallIncoming
                                     caller={GRACE}
-                                    onAccept={() => {}}
-                                    onDecline={() => {}}
+                                    onAccept={noop}
+                                    onDecline={noop}
                                 />
                             }
                             height={300}
@@ -311,8 +495,8 @@ export function HappyCallsPage() {
                             <HappyCallIncoming
                                 busy
                                 caller={GRACE}
-                                onAccept={() => {}}
-                                onDecline={() => {}}
+                                onAccept={noop}
+                                onDecline={noop}
                                 title="Grace Hopper, Alan Turing"
                             />
                         }
@@ -322,12 +506,12 @@ export function HappyCallsPage() {
                 </div>
             </Specimen>
             <Specimen
-                detail="On the channel's strip: start a call, join the one in progress (accent), or leave it (red). Starting or joining first asks, with the recorded notice"
+                detail="On the channel's strip: start a call, join the one in progress (green), or leave it (red). Starting or joining first asks, in place, with the recorded notice"
                 label="Call button"
-                number="07"
+                number="06"
             >
-                {MODES.map((mode) => (
-                    <ThemeScope key={mode} mode={mode}>
+                <Modes>
+                    {() => (
                         <div
                             style={{
                                 display: "flex",
@@ -335,8 +519,9 @@ export function HappyCallsPage() {
                                 padding: "12px",
                                 justifyContent: "flex-end",
                                 background: "var(--surface)",
-                                width: "720px",
-                                alignItems: "center",
+                                width: "840px",
+                                height: "200px",
+                                alignItems: "flex-start",
                             }}
                         >
                             {BUTTONS.map((button) => (
@@ -349,67 +534,8 @@ export function HappyCallsPage() {
                                 </span>
                             ))}
                         </div>
-                    </ThemeScope>
-                ))}
-            </Specimen>
-            <Specimen
-                detail="Over a channel's composer while its call is on: who is in it, how long, the recorded notice, and Join"
-                label="Call in progress"
-                number="08"
-            >
-                {MODES.map((mode) => (
-                    <ThemeScope key={mode} mode={mode}>
-                        <div
-                            style={{
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: "8px",
-                                padding: "12px",
-                                width: "560px",
-                            }}
-                        >
-                            <HappyCallJoinBanner
-                                clock={clock}
-                                joined={false}
-                                onJoin={() => {}}
-                                people={[GRACE, ALAN]}
-                                since={0}
-                            />
-                            <HappyCallJoinBanner
-                                clock={clock}
-                                joined
-                                onJoin={() => {}}
-                                people={[ADA, GRACE, ALAN, KATHERINE]}
-                                since={0}
-                            />
-                        </div>
-                    </ThemeScope>
-                ))}
-            </Specimen>
-            <Specimen
-                detail="Each call in the transcript where it started: how it went, who was in it, and its recording, which plays every voice at its offset"
-                label="Call rows"
-                number="09"
-            >
-                <HappyCallRowActionsContext value={ROW_ACTIONS}>
-                    {MODES.map((mode) => (
-                        <ThemeScope key={mode} mode={mode}>
-                            <div
-                                style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    padding: "12px",
-                                    background: "var(--surface)",
-                                    width: "620px",
-                                }}
-                            >
-                                {ROWS.map((entry) => (
-                                    <HappyCallRow entry={entry.entry} key={entry.label} />
-                                ))}
-                            </div>
-                        </ThemeScope>
-                    ))}
-                </HappyCallRowActionsContext>
+                    )}
+                </Modes>
             </Specimen>
         </ComponentPage>
     );

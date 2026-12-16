@@ -2,7 +2,7 @@ import { Ionicon } from "./vectorIcons/VectorIcon";
 
 /**
  * HappyCallRecordingBadge — says a call is being recorded: a red dot and the
- * word. It stands wherever a call is shown while the call is on, and is never
+ * word, on a red wash. It stands wherever a call is shown while the call is on, and is never
  * hidden by narrowing, since every call is recorded and everyone in it must
  * be able to see so.
  */
@@ -24,3 +24,6 @@ export function HappyCallRecordingBadge(props: { readonly className?: string }) 
 /** The line said before anyone joins a call. */
 export const HAPPY_CALL_RECORDED_NOTICE =
     "Calls are recorded. Everyone in the call can play it back.";
+
+/** That line's second half, said beside the Recording badge, which says the first. */
+export const HAPPY_CALL_PLAYBACK_NOTICE = "Everyone in the call can play it back.";

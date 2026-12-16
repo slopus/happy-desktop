@@ -1,18 +1,332 @@
 /*
  * Happy Calls: voice calls in Happy Messaging channels and direct messages.
- * HappyCallRecordingBadge, HappyCallBar (status bar), HappyCallIncoming (a
- * ringing call's card over the status bar), HappyCallButton (a channel's
- * strip), HappyCallJoinBanner (a call in progress over the composer) and
- * HappyCallRow (a call in the transcript).
+ * HappyCallCard and its parts (the chat's card a call is drawn as),
+ * HappyCallRecordingBadge, HappyCallBar (status bar), the cards that stand
+ * over the status bar (HappyCallIncoming, HappyCallMicrophoneNotice),
+ * HappyCallButton (a channel's strip), HappyCallJoinBanner (a call in
+ * progress over the composer) and HappyCallRow (a call in the transcript).
  */
 
-/* Recording: a red 8px dot and the word, 4px apart, never truncated. */
+/*
+ * HappyCallCard — a chat file card's frame and width (`file-attachment.css`,
+ * `chat`), whichever side of the transcript it stands on:
+ * a 1px hairline, the window radius, the chat's own surface. Its head is
+ * 64px: a 40px slot 11px inside the hairline on every side, so the glyph sits
+ * as far from the frame's left edge as from its top. Each band under it is
+ * 51px: a hairline, then 28px of content 11px from every edge. The heights
+ * mirror `happyCallGeometry.ts`, which the transcript reserves.
+ */
+.happy-call-card {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: 420px;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-window);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    text-align: start;
+}
+
+.happy-call-card[data-variant="banner"] {
+    width: 100%;
+}
+
+.happy-call-card[data-variant="floating"] {
+    width: 100%;
+    border-color: var(--modal-border);
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+.happy-call-card__head {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 62px;
+    padding: 0 11px;
+}
+
+/* Standing over other content, its words wrap rather than end short: the
+   head grows under them, its slot still 11px from the top. */
+.happy-call-card[data-variant="floating"] .happy-call-card__head {
+    align-items: flex-start;
+    height: auto;
+    min-height: 62px;
+    padding: 11px;
+}
+
+.happy-call-card__lead {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+}
+
+.happy-call-card__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+    min-height: 40px;
+}
+
+.happy-call-card__title,
+.happy-call-card__meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-call-card__title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+.happy-call-card__meta {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-call-card[data-variant="floating"] .happy-call-card__title,
+.happy-call-card[data-variant="floating"] .happy-call-card__meta,
+.happy-call-card[data-variant="floating"] .happy-call-card__note {
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+/* Standing over other content, a band grows under words that wrap, its
+   content still 11px from every edge. */
+.happy-call-card[data-variant="floating"] .happy-call-card__section {
+    height: auto;
+    min-height: 51px;
+}
+
+.happy-call-card__clock {
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-call-card__trailing {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-call-card__section {
+    box-sizing: border-box;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    height: 51px;
+    padding: 11px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-call-card__note {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-call-card__note[data-tone="failed"] {
+    color: var(--status-error);
+}
+
+/* Two answers sharing the band evenly, such as Decline and Accept. */
+.happy-call-card__actions {
+    display: flex;
+    flex: 1 1 auto;
+    gap: 8px;
+    min-width: 0;
+}
+
+.happy-call-card__actions > .happy-button {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+/* The neutral 40px chip every chat card leads with; its glyph's colour says
+   how the call stands. */
+.happy-call-glyph {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: var(--happy-radius-sm);
+    background: var(--surface-selected);
+    color: var(--text-secondary);
+}
+
+.happy-call-glyph[data-tone="live"],
+.happy-call-slot[data-tone="live"] {
+    color: var(--status-connected);
+}
+
+.happy-call-glyph[data-tone="failed"],
+.happy-call-slot[data-tone="failed"] {
+    color: var(--status-error);
+}
+
+.happy-call-glyph[data-tone="warning"],
+.happy-call-slot[data-tone="warning"] {
+    color: var(--box-warning-text);
+}
+
+/* A band's leading 40 × 28 slot, in the head glyph's column. */
+.happy-call-slot {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 28px;
+    color: var(--text-secondary);
+}
+
+/* Play is a pill as wide as the glyph's chip above it, filling the slot. */
+.happy-button.happy-call-play[data-icon-only][data-size="small"] {
+    width: 40px;
+}
+
+/*
+ * The faces of the people in a call, each 20px and overlapping the next by
+ * 6px: every face but the last takes a 14px slot and runs out of it, ringed
+ * in the card's surface, and the last's 6px is the stack's own padding.
+ */
+.happy-call-faces {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding-right: 6px;
+}
+
+.happy-call-faces__face {
+    display: flex;
+    flex: none;
+    width: 14px;
+}
+
+.happy-call-faces__face > .happy-avatar {
+    flex: none;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.happy-call-faces__more {
+    flex: none;
+    padding-left: 10px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The recording's player: the scrubber, then where playback is of how long
+ * the recording runs. The scrubber is the 28px band's full height to press,
+ * its 4px track centred, and its fill and 12px thumb follow
+ * `--happy-call-progress` (0–1), written by `playerRun` as it plays.
+ */
+.happy-call-player {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-call-scrubber {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    height: 28px;
+    cursor: pointer;
+    touch-action: none;
+    outline: none;
+}
+
+.happy-call-scrubber[aria-disabled] {
+    cursor: default;
+}
+
+.happy-call-scrubber__track {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--surface-selected);
+}
+
+.happy-call-scrubber__fill {
+    position: absolute;
+    inset: 0;
+    background: var(--text);
+    transform: scaleX(var(--happy-call-progress, 0));
+    transform-origin: 0 50%;
+}
+
+.happy-call-scrubber__thumb {
+    position: absolute;
+    top: 8px;
+    left: calc(var(--happy-call-progress, 0) * (100% - 12px));
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: var(--text);
+}
+
+.happy-call-scrubber:focus-visible .happy-call-scrubber__thumb {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-call-player__time {
+    flex: none;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Recording: a red 8px dot and the word on a red wash, never truncated. */
 .happy-call-recording {
+    box-sizing: border-box;
     display: flex;
     flex: none;
     align-items: center;
     gap: 4px;
     height: 20px;
+    padding: 0 8px 0 6px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--status-error) 12%, transparent);
     color: var(--status-error);
     font-family: var(--happy-font-ui);
     font-size: 12px;
@@ -20,6 +334,13 @@
     font-synthesis: none;
     line-height: 16px;
     white-space: nowrap;
+}
+
+/* In the status bar, where every pixel is a face, the badge drops its wash
+   and reads as the dot and the word alone. */
+.happy-call-bar .happy-call-recording {
+    padding: 0;
+    background: none;
 }
 
 .happy-call-recording__dot {
@@ -140,67 +461,24 @@ button.happy-call-bar:hover {
 }
 
 /*
- * HappyCallIncoming — the footer's containing block hangs it above the row,
- * as the bug report's panel (sidebar-bug-report.css). 14px from every edge to
- * its content.
+ * The cards that stand over the status bar — a call ringing, a call without
+ * its microphone — hang from the sidebar footer, their containing block, as
+ * the bug report's panel does (sidebar-bug-report.css), so they move nothing.
  */
-.happy-call-incoming {
+.happy-call-float {
     position: absolute;
     right: 0;
     bottom: calc((100% + var(--happy-surface-footer-height)) / 2 + 8px);
     left: 0;
     z-index: 30;
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    box-sizing: border-box;
-    padding: 14px;
-    border: 1px solid var(--modal-border);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: 0 2px 8px var(--shadow-color);
-    color: var(--text);
-    font-family: var(--happy-font-ui);
-    font-synthesis: none;
 }
 
-.happy-call-incoming__head {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-}
-
-.happy-call-incoming__copy {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.happy-call-incoming__title {
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
-    overflow-wrap: anywhere;
-}
-
-.happy-call-incoming__detail,
-.happy-call-incoming__notice {
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-}
-
-.happy-call-incoming__actions {
-    display: flex;
-    gap: 8px;
-}
-
-/* Decline and Accept share the row evenly. */
-.happy-call-incoming__actions > .happy-button {
-    flex: 1 1 0;
-    min-width: 0;
+/* No microphone: the slashed glyph on an amber wash, which asks for it again. */
+.happy-button.happy-gpt-live-mute[data-muted][data-unavailable],
+.happy-button.happy-gpt-live-mute[data-muted][data-unavailable]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--box-warning-text) 14%, transparent);
+    color: var(--box-warning-text);
 }
 
 /* HappyCallButton — the strip's 28px icon; its question hangs from its anchor. */
@@ -230,155 +508,22 @@ button.happy-call-bar:hover {
     color: var(--happy-call-end-ink);
 }
 
-/* HappyCallJoinBanner — one framed row over the composer, 12px from every edge. */
-.happy-call-join {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    box-sizing: border-box;
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid var(--divider);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--text);
-    font-family: var(--happy-font-ui);
-    font-synthesis: none;
-}
-
-.happy-call-join__mark {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    color: var(--status-connected);
-}
-
-.happy-call-join__copy {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.happy-call-join__title {
-    display: flex;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 18px;
-    white-space: nowrap;
-}
-
-.happy-call-join__time {
-    color: var(--text-secondary);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
-}
-
-.happy-call-join__notice {
-    overflow: hidden;
-    color: var(--text-secondary);
-    font-size: 12px;
-    line-height: 16px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-call-join__faces {
-    display: flex;
-    flex: none;
-    gap: 2px;
-}
-
-/*
- * HappyCallRow — a call in the transcript: 8px above and below a 44px frame
- * whose content sits 8px from every edge. The frame stands out of the text
- * column by its padding, so its content keeps the column's left edge.
- */
+/* HappyCallRow outside a transcript among people: its card, 8px above and below. */
 .happy-call-row {
+    box-sizing: border-box;
     display: flex;
     flex: none;
-    box-sizing: border-box;
     width: 100%;
     min-width: 0;
-    height: 60px;
     padding: 8px 0;
-    font-family: var(--happy-font-ui);
-    font-synthesis: none;
 }
 
-.happy-call-row__frame {
-    display: flex;
-    flex: 1 1 auto;
-    align-items: center;
-    gap: 8px;
-    box-sizing: border-box;
-    min-width: 0;
-    height: 44px;
-    margin-inline: -8px;
-    padding: 8px;
-    border: 1px solid var(--divider);
-    border-radius: 10px;
-    color: var(--text);
-    font-size: 13px;
-    line-height: 18px;
+/* Among people the card stands where a message's attachments do, on its
+   starter's side. */
+.happy-message__attachments > .happy-call-card {
+    align-self: flex-start;
 }
 
-.happy-call-row__mark {
-    display: flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 16px;
-    height: 16px;
-    color: var(--text-secondary);
-}
-
-.happy-call-row__mark[data-status="active"],
-.happy-call-row__mark[data-status="ringing"] {
-    color: var(--status-connected);
-}
-
-.happy-call-row__mark[data-missed] {
-    color: var(--status-error);
-}
-
-.happy-call-row__title {
-    flex: none;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.happy-call-row__faces {
-    display: flex;
-    flex: none;
-    gap: 2px;
-}
-
-.happy-call-row__people {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text-secondary);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.happy-call-row__trailing {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
-}
-
-.happy-call-row__status,
-.happy-call-row__time {
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+.happy-message[data-own] .happy-message__attachments > .happy-call-card {
+    align-self: flex-end;
 }

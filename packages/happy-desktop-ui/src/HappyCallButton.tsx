@@ -15,6 +15,8 @@ export interface HappyCallButtonProps {
     readonly busy?: boolean;
     /** Why no call can be placed right now, such as being offline. */
     readonly unavailable?: string;
+    /** Opens with its question already asked, as a fixture shows it. */
+    readonly defaultAsking?: boolean;
     /** Starts the call, or joins the one in progress, once the reader has read the notice. */
     onStart(): void;
     onLeave(): void;
@@ -26,7 +28,7 @@ export interface HappyCallButtonProps {
  * before anyone joins: calls are recorded. In the call it is the red hang-up.
  */
 export function HappyCallButton(props: HappyCallButtonProps) {
-    const [asking, setAsking] = useState(false);
+    const [asking, setAsking] = useState(props.defaultAsking === true);
     if (props.state === "joined")
         return (
             <Tooltip label="Leave call">

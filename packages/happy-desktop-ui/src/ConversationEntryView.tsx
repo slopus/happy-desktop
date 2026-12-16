@@ -775,6 +775,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 data-testid={props["data-testid"]}
                 entry={entry}
                 style={props.style}
+                {...(props.people ? { people: props.people } : {})}
+                {...(props.viewerId === undefined ? {} : { viewerId: props.viewerId })}
+                {...((time) => (time ? { time } : {}))(eventTime(entry.occurredAt))}
+                {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
             />
         );
     if (entry.kind === "invalidMessage") {

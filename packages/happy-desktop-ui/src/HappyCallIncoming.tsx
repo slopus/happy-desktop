@@ -1,6 +1,7 @@
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
-import { HAPPY_CALL_RECORDED_NOTICE } from "./HappyCallRecordingBadge";
+import { HappyCallCard, HappyCallCardSection } from "./HappyCallCard";
+import { HAPPY_CALL_PLAYBACK_NOTICE, HappyCallRecordingBadge } from "./HappyCallRecordingBadge";
 import { initialsOf } from "./pages/surfaces/surfacePresentation";
 
 export interface HappyCallIncomingProps {
@@ -15,57 +16,65 @@ export interface HappyCallIncomingProps {
 }
 
 /**
- * HappyCallIncoming — a direct message call ringing for the reader, as a card
- * standing over the status bar wherever they are: who is calling, that calls
- * are recorded, and Decline and Accept. It hangs from the sidebar footer, its
- * containing block, as the footer's other panels do, so it moves nothing.
+ * HappyCallIncoming — a direct message call ringing for the reader, as a call
+ * card standing over the status bar wherever they are: the caller's face and
+ * name, that calls are recorded, and Decline and Accept. It hangs from the
+ * sidebar footer, its containing block, as the footer's other panels do, so
+ * it moves nothing.
  */
 export function HappyCallIncoming(props: HappyCallIncomingProps) {
     const caller = props.caller;
     return (
-        <div
-            aria-label={`${caller.name} is calling`}
-            className="happy-call-incoming"
-            data-happy-desktop-ui="call-incoming"
-            role="alertdialog"
-        >
-            <div className="happy-call-incoming__head">
-                <Avatar
-                    initials={initialsOf(caller.name)}
-                    placeholderSeed={caller.id}
-                    size="md"
-                    {...(caller.imageUrl ? { imageUrl: caller.imageUrl } : {})}
-                />
-                <span className="happy-call-incoming__copy">
-                    <span className="happy-call-incoming__title">{`${caller.name} is calling`}</span>
-                    <span className="happy-call-incoming__detail">
-                        {props.title ?? "Voice call"}
-                    </span>
-                </span>
-            </div>
-            <span
-                className="happy-call-incoming__notice"
-                data-happy-desktop-ui="call-recorded-notice"
+        <div className="happy-call-float" data-happy-desktop-ui="call-incoming">
+            <HappyCallCard
+                aria-label={`${caller.name} is calling`}
+                lead={
+                    <Avatar
+                        initials={initialsOf(caller.name)}
+                        placeholderSeed={caller.id}
+                        size="md"
+                        {...(caller.imageUrl ? { imageUrl: caller.imageUrl } : {})}
+                    />
+                }
+                meta={props.title ? `Calling you in ${props.title}` : "Calling you"}
+                role="alertdialog"
+                title={caller.name}
+                variant="floating"
             >
-                {props.busy
-                    ? `Answering ends your current call. ${HAPPY_CALL_RECORDED_NOTICE}`
-                    : HAPPY_CALL_RECORDED_NOTICE}
-            </span>
-            <div className="happy-call-incoming__actions">
-                <Button fullWidth onClick={props.onDecline} variant="danger">
-                    Decline
-                </Button>
-                <Button
-                    fullWidth
-                    icon="call"
-                    onClick={(event) => {
-                        if (event.isTrusted) props.onAccept();
-                    }}
-                    variant="success"
-                >
-                    Accept
-                </Button>
-            </div>
+                <HappyCallCardSection>
+                    <HappyCallRecordingBadge />
+                    <span
+                        className="happy-call-card__note"
+                        data-happy-desktop-ui="call-recorded-notice"
+                    >
+                        {props.busy
+                            ? "Answering ends your current call."
+                            : HAPPY_CALL_PLAYBACK_NOTICE}
+                    </span>
+                </HappyCallCardSection>
+                <HappyCallCardSection>
+                    <span className="happy-call-card__actions">
+                        <Button
+                            icon="call-end"
+                            onClick={props.onDecline}
+                            size="small"
+                            variant="danger"
+                        >
+                            Decline
+                        </Button>
+                        <Button
+                            icon="call"
+                            onClick={(event) => {
+                                if (event.isTrusted) props.onAccept();
+                            }}
+                            size="small"
+                            variant="success"
+                        >
+                            Accept
+                        </Button>
+                    </span>
+                </HappyCallCardSection>
+            </HappyCallCard>
         </div>
     );
 }

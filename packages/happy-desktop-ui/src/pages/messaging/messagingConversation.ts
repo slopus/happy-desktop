@@ -2,6 +2,8 @@ import {
     happyReferencePlaceholder,
     type ConversationAttachment,
     type ConversationCallEntry,
+    type ConversationCallOutcome,
+    type ConversationCallPerson,
     type ConversationCallRecording,
     type ConversationEntry,
     type HappyCall,
@@ -163,6 +165,21 @@ function callRecordingOf(state: HappyCallRecordingState | undefined): Conversati
     return { status: recording.status };
 }
 
+/** A call that ended this soon after it started never connected anyone. */
+const CALL_CONNECT_MS = 1_000;
+
+/** How an ended call went, from what the server said of it; `null` while it goes on. */
+function callOutcomeOf(call: HappyCall): ConversationCallOutcome | null {
+    if (call.status !== "ended") return null;
+    if (call.endReason === "declined") return "declined";
+    // A channel's call is answered as it starts; a direct message's only once someone picks up.
+    if (call.endReason === "missed" || call.endReason === "timeout" || call.answeredAt === null)
+        return "missed";
+    if (call.endedAt !== null && call.endedAt - call.startedAt < CALL_CONNECT_MS)
+        return "notConnected";
+    return "connected";
+}
+
 /**
  * A channel's calls as transcript rows, the oldest first, with the people in
  * each by their live names.
@@ -172,6 +189,14 @@ export function messagingCallEntries(
     recordings: ReadonlyMap<HappyCallId, HappyCallRecordingState>,
     people: HappyMessagingChannelSnapshot["people"],
 ): readonly ConversationCallEntry[] {
+    const personOf = (userId: string): ConversationCallPerson => {
+        const person = people.get(userId);
+        return {
+            userId,
+            name: person?.name ?? "Someone",
+            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
+        };
+    };
     return [...calls]
         .sort((left, right) => left.startedAt - right.startedAt)
         .map((call) => {
@@ -182,20 +207,14 @@ export function messagingCallEntries(
                 sequence: call.id,
                 occurredAt: call.startedAt,
                 status: call.status,
-                endReason: call.endReason,
+                outcome: callOutcomeOf(call),
                 durationMs:
                     call.endedAt === null ? null : Math.max(0, call.endedAt - call.startedAt),
+                startedBy: personOf(call.startedBy),
                 people: call.participants.flatMap((participant) => {
                     if (seen.has(participant.userId)) return [];
                     seen.add(participant.userId);
-                    const person = people.get(participant.userId);
-                    return [
-                        {
-                            userId: participant.userId,
-                            name: person?.name ?? "Someone",
-                            ...(person?.imageUrl ? { imageUrl: person.imageUrl } : {}),
-                        },
-                    ];
+                    return [personOf(participant.userId)];
                 }),
                 recording: call.recording
                     ? callRecordingOf(recordings.get(call.id))
