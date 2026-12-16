@@ -66,13 +66,15 @@ export function HappyAgentToolMediaPreview(props: {
             ? "image"
             : item.kind === "video"
               ? "video"
-              : document?.type === "external"
-                ? "binary"
-                : item.kind === "document"
-                  ? "pdf"
-                  : (textKind ?? "binary");
+              : nameKind === "model"
+                ? "model"
+                : document?.type === "external"
+                  ? "binary"
+                  : item.kind === "document"
+                    ? "pdf"
+                    : (textKind ?? "binary");
     const content: FilePreviewContent =
-        item.kind === "image" || item.kind === "video"
+        item.kind === "image" || item.kind === "video" || nameKind === "model"
             ? { type: "url", url: item.url }
             : view === undefined
               ? { type: "unavailable" }

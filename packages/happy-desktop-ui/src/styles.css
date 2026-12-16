@@ -101,6 +101,7 @@
 @import "./styles/math-formula.css";
 @import "./styles/file-preview.css";
 @import "./styles/image-viewer.css";
+@import "./styles/model-viewer.css";
 @import "./styles/video-viewer.css";
 @import "./styles/html-preview.css";
 @import "./styles/file-editor.css";

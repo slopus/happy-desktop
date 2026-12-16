@@ -2732,7 +2732,14 @@ function fileTabItem(tab: HappyAgentFileTabSnapshot): TabItem {
  */
 export function fileTabKind(path: string): HappyAgentFileTabKind {
     const kind = filePreviewKind(path);
-    if (kind === "image" || kind === "video" || kind === "audio" || kind === "pdf") return "media";
+    if (
+        kind === "image" ||
+        kind === "video" ||
+        kind === "audio" ||
+        kind === "pdf" ||
+        kind === "model"
+    )
+        return "media";
     if (kind === "binary") return "media";
     // An HTML file is text that is also a page. It opens as the page, with its
     // source a toggle away, even out of the changed list: someone opening a
@@ -13240,9 +13247,11 @@ function HappyAgentFilePreview(props: {
     if (!("contentType" in value))
         return <FilePreview content={{ type: "unavailable" }} path={props.path} />;
     // A format with no viewer is stated as such rather than rendered as an
-    // <img> that will only ever show a broken-image glyph.
+    // <img> that will only ever show a broken-image glyph. A model has no media
+    // type the hosts agree on, so its name is what says the viewer reads it.
     const kind = filePreviewKind(props.path);
-    const showable = value.contentType !== "application/octet-stream" && kind !== "binary";
+    const showable =
+        kind === "model" || (value.contentType !== "application/octet-stream" && kind !== "binary");
     const mediaWindow = props.mediaWindow;
     return (
         <FilePreview

@@ -16,6 +16,8 @@ import { useFileRevealMenu } from "./FileRevealMenu";
 import { Icon, type IconName } from "./Icon";
 import { ImageViewer } from "./ImageViewer";
 import { MarkdownDocument } from "./MarkdownDocument";
+import { ModelViewer } from "./ModelViewer";
+import { MODEL_EXTENSIONS, modelFormat } from "./modelViewer/modelFormat";
 import { ScrollArea } from "./Scrollbar";
 import { SegmentedControl } from "./SegmentedControl";
 import { Spinner } from "./Spinner";
@@ -34,6 +36,7 @@ export type FilePreviewKind =
     | "html"
     | "text"
     | "pdf"
+    | "model"
     | "binary";
 /** What the preview is looking at, once the caller has resolved the bytes. */
 export type FilePreviewContent =
@@ -137,6 +140,7 @@ const MARKDOWN_FACES: readonly { value: MarkdownFace; label: string }[] = [
 ];
 /** File extensions this surface can actually render, by how it renders them. */
 const EXTENSION_KIND: Record<string, FilePreviewKind> = {
+    ...Object.fromEntries(MODEL_EXTENSIONS.map((ext) => [ext, "model" as const])),
     avif: "image",
     bmp: "image",
     gif: "image",
@@ -235,6 +239,7 @@ const KIND_ICON: Record<FilePreviewKind, IconName> = {
     html: "globe",
     image: "image",
     markdown: "doc",
+    model: "model",
     pdf: "doc",
     text: "code",
     video: "play",
@@ -481,6 +486,15 @@ function FilePreviewBody(props: {
                 content={props.content}
                 name={props.name}
                 onNaturalSize={props.onMediaMeasure}
+            />
+        );
+    // A model is drawn by its own viewer in every state, as a picture is.
+    if (props.kind === "model" && props.content.type !== "text")
+        return (
+            <ModelViewer
+                content={props.content}
+                format={modelFormat(props.name) ?? "glb"}
+                name={props.name}
             />
         );
     if (props.content.type === "loading")

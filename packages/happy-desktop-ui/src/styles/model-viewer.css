@@ -1,0 +1,176 @@
+/*
+ * C-404 ModelViewer — one 3D model, turned in the hand.
+ *
+ * The same room as the image viewer: a frame that fills the region it is given
+ * and a ruled tool bar beneath it, a real row rather than an overlay so it never
+ * covers the model. The canvas is transparent, so the model sits on the frame's
+ * own theme colour in either appearance. Colors and type are theme tokens only.
+ */
+
+.happy-model-viewer,
+.happy-model-viewer * {
+    box-sizing: border-box;
+}
+
+.happy-model-viewer {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    container: happy-model-viewer / inline-size;
+    background: var(--surface);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    color: var(--text);
+}
+
+/* ---- Frame ------------------------------------------------------------- */
+
+/* The stage fills the frame and the notice sits centred over it, so the
+   canvas is already the right size when the model arrives and nothing moves. */
+.happy-model-viewer__frame {
+    display: flex;
+    flex: 1 1 0%;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--groupped-background);
+}
+
+.happy-model-viewer__stage {
+    display: flex;
+    position: absolute;
+    inset: 0;
+    cursor: grab;
+    touch-action: none;
+}
+
+.happy-model-viewer__stage:active {
+    cursor: grabbing;
+}
+
+.happy-model-viewer__stage:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-model-viewer__canvas {
+    display: block;
+    flex: 1 1 0%;
+    width: 100%;
+    height: 100%;
+}
+
+/* ---- Notices ----------------------------------------------------------- */
+
+.happy-model-viewer__notice {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    max-width: 320px;
+    padding: 24px;
+    text-align: center;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
+.happy-model-viewer__notice[data-tone="danger"] {
+    color: var(--text-destructive);
+}
+
+.happy-model-viewer__notice-title {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    color: var(--text);
+}
+
+.happy-model-viewer__notice[data-tone="danger"] .happy-model-viewer__notice-title {
+    color: var(--text-destructive);
+}
+
+.happy-model-viewer__notice-detail {
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--text-secondary);
+}
+
+/* ---- Tools ------------------------------------------------------------- */
+
+.happy-model-viewer__tools {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 40px;
+    padding: 0 12px;
+    border-top: 1px solid var(--divider);
+    background: var(--surface);
+}
+
+.happy-model-viewer__stats {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 0 8px;
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums lining-nums;
+    line-height: 16px;
+    color: var(--text-secondary);
+}
+
+/* A toggle that is on wears the same quiet fill as a selected row. */
+.happy-model-viewer__tools [aria-pressed="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-model-viewer__divider {
+    display: block;
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--divider);
+}
+
+.happy-model-viewer__picker {
+    display: flex;
+    position: relative;
+    flex: none;
+    align-items: center;
+}
+
+/* Opened upwards: the bar is already at the bottom of the viewer. */
+.happy-model-viewer__menu {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 8px);
+    z-index: 1;
+}
+
+/* In a narrow panel the size goes first, then the dividers: the controls stay. */
+@container happy-model-viewer (max-width: 480px) {
+    .happy-model-viewer__stats {
+        display: none;
+    }
+}
+
+@container happy-model-viewer (max-width: 400px) {
+    .happy-model-viewer__divider {
+        display: none;
+    }
+}

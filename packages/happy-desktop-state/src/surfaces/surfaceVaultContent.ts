@@ -42,9 +42,16 @@ export interface HappyAgentVaultContentRead {
     readonly release?: () => void;
 }
 
-/** How the preview reads a file, from its media type: by address, whole as a document, or as text. */
-function fileView(mediaType: string): "url" | "document" | "text" {
-    if (/^(image|video|audio)\//u.test(mediaType)) return "url";
+/**
+ * 3D models the preview draws from their address. Most have no media type the
+ * server knows, and several are text, so the name is what says one is a model.
+ */
+const MODEL_NAME =
+    /\.(?:3ds|3mf|amf|brep|dae|fbx|gcode|glb|gltf|iges|igs|kmz|lwo|obj|pcd|ply|step|stl|stp|usd[acz]?|vox|vtk|vtp|wrl|xyz)$/iu;
+
+/** How the preview reads a file, from its media type and name: by address, whole as a document, or as text. */
+function fileView(mediaType: string, name: string): "url" | "document" | "text" {
+    if (/^(image|video|audio|model)\//u.test(mediaType) || MODEL_NAME.test(name)) return "url";
     if (mediaType === "application/pdf") return "document";
     return "text";
 }
@@ -81,7 +88,7 @@ export async function happyAgentVaultContentRead(
 ): Promise<HappyAgentVaultContentRead> {
     const { client, surfaceId } = deps;
     if (vaultFile.kind === "file") {
-        const view = fileView(vaultFile.mediaType);
+        const view = fileView(vaultFile.mediaType, vaultFile.name);
         if (view === "url")
             return {
                 content: {

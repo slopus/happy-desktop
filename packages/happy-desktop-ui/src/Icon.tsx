@@ -38,6 +38,7 @@ export type IconName =
     | "code"
     | "braces"
     | "image"
+    | "model"
     | "play"
     | "stop"
     | "pause"
@@ -258,6 +259,8 @@ const glyphs: Record<IconName, IconGlyph> = {
     // purpose, so managing packages never wears the glyph of using one.
     package: { set: "ionicons", name: "cube-outline" },
     image: { set: "ionicons", name: "image-outline" },
+    // A 3D model: a solid seen from its corner, the thing the model viewer turns.
+    model: { set: "ionicons", name: "cube-outline" },
     // A shared calendar, and the events in it.
     calendar: { set: "ionicons", name: "calendar-outline" },
     // A shared vault of files: trays stacked on one another, a store of many
