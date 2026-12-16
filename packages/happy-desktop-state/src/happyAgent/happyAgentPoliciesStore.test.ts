@@ -165,18 +165,7 @@ describe("reading the policies", () => {
                     users: [],
                     actors: "any",
                     actions: ["view", "use"],
-                    branches: [],
-                    repos: [],
-                    plugins: [],
-                    tools: [],
-                    toolClasses: [],
-                    paths: [],
-                    classes: [],
-                    entities: [],
-                    predicates: [],
-                    types: [],
-                    owner: [],
-                    kinds: [],
+                    conditions: new Map(),
                     not: [],
                     message: null,
                 },
@@ -194,13 +183,14 @@ describe("reading the policies", () => {
         expect(policy?.enabled).toBe(false);
     });
 
-    it("leaves out a policy this client cannot read", async () => {
+    it("leaves out a policy this client cannot read, and keeps one of a kind it does not know", async () => {
         const { store } = await loaded([
             rulesPolicy,
             { ...rulesPolicy, id: "p_unknown", format: "spreadsheet" },
-            { ...rulesPolicy, id: "p_kindless", targets: { kind: "weather", all: true } },
+            { ...rulesPolicy, id: "p_kindless", targets: { all: true } },
+            { ...rulesPolicy, id: "p_weather", targets: { kind: "weather", all: true } },
         ]);
-        expect(store.get().policies.map((policy) => policy.id)).toEqual(["p_secrets"]);
+        expect(store.get().policies.map((policy) => policy.id)).toEqual(["p_secrets", "p_weather"]);
     });
 
     it("says a reader who may not change them cannot", async () => {
@@ -259,7 +249,7 @@ describe("one kind's schema", () => {
         // Asked for again, it is not read twice.
         store.schemaLoad("repository");
         expect(
-            sent.filter((request) => request.path.startsWith("v0/policies/schema")),
+            sent.filter((request) => request.path.startsWith("v0/policies/schema?")),
         ).toHaveLength(1);
     });
 });
@@ -279,18 +269,7 @@ describe("writing a policy", () => {
                         users: [],
                         actors: "agents",
                         actions: ["force_push"],
-                        branches: ["main"],
-                        repos: [],
-                        plugins: [],
-                        tools: [],
-                        toolClasses: [],
-                        paths: [],
-                        classes: [],
-                        entities: [],
-                        predicates: [],
-                        types: [],
-                        owner: [],
-                        kinds: [],
+                        conditions: new Map([["branches", ["main"]]]),
                         not: [],
                         message: "Ask a person.",
                     },
@@ -460,11 +439,11 @@ describe("memory policies", () => {
         const { store } = await loaded([salaries]);
         const body = store.get().policies[0]?.body;
         if (body?.format !== "rules") throw new Error("expected rules");
-        expect(body.rules[0]?.predicates).toEqual(["crm/salary"]);
-        expect(body.rules[0]?.not[0]?.predicates).toEqual(["crm/salary"]);
+        expect(body.rules[0]?.conditions.get("predicates")).toEqual(["crm/salary"]);
+        expect(body.rules[0]?.not[0]?.conditions.get("predicates")).toEqual(["crm/salary"]);
         expect(body.rules[0]?.not[0]?.teams).toEqual(["owners"]);
-        expect(body.rules[1]?.classes).toEqual(["Secret"]);
-        expect(body.rules[1]?.entities).toEqual(["class:secret"]);
+        expect(body.rules[1]?.conditions.get("classes")).toEqual(["Secret"]);
+        expect(body.rules[1]?.conditions.get("entities")).toEqual(["class:secret"]);
     });
 
     it("sends them back as the cluster takes them", async () => {
@@ -621,10 +600,10 @@ describe("task and bot policies, and who changes policies", () => {
         const policy = store.get().policies[0];
         expect(policy?.targets).toEqual({ kind: "agent", all: true });
         if (policy?.body.format !== "rules") throw new Error("expected rules");
-        expect(policy.body.rules[0]?.types).toEqual(["task"]);
-        expect(policy.body.rules[0]?.owner).toEqual([]);
-        expect(policy.body.rules[1]?.types).toEqual(["bot"]);
-        expect(policy.body.rules[1]?.owner).toEqual(["self", "none"]);
+        expect(policy.body.rules[0]?.conditions.get("types")).toEqual(["task"]);
+        expect(policy.body.rules[0]?.conditions.has("owner")).toBe(false);
+        expect(policy.body.rules[1]?.conditions.get("types")).toEqual(["bot"]);
+        expect(policy.body.rules[1]?.conditions.get("owner")).toEqual(["self", "none"]);
     });
 
     it("reads the kinds a policy about changing policies names, in its exceptions too", async () => {
@@ -633,7 +612,7 @@ describe("task and bot policies, and who changes policies", () => {
         expect(policy?.targets).toEqual({ kind: "policy", all: true });
         if (policy?.body.format !== "rules") throw new Error("expected rules");
         expect(policy.body.rules[0]?.actors).toBe("chief_of_staff");
-        expect(policy.body.rules[0]?.not[0]?.kinds).toEqual(["policy"]);
+        expect(policy.body.rules[0]?.not[0]?.conditions.get("kinds")).toEqual(["policy"]);
     });
 
     it("sends them back as the cluster takes them", async () => {
@@ -681,6 +660,7 @@ describe("task and bot policies, and who changes policies", () => {
         ]);
         expect(store.get().targetNames.get("b_support")).toBe("Support");
         expect(sent.filter((request) => request.method === "GET").map((r) => r.path)).toEqual([
+            "v0/policies/schema",
             "v0/policies",
             "v0/tasks",
             "v0/bots",
@@ -691,7 +671,7 @@ describe("task and bot policies, and who changes policies", () => {
         const { store, sent } = await loaded([]);
         store.objectsLoad("policy");
         await Promise.resolve();
-        expect(sent.map((request) => request.path)).toEqual(["v0/policies"]);
+        expect(sent.map((request) => request.path)).toEqual(["v0/policies/schema", "v0/policies"]);
         expect(store.get().objects.has("policy")).toBe(false);
     });
 

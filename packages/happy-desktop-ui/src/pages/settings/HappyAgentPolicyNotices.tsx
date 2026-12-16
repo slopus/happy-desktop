@@ -4,11 +4,7 @@ import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { CodeBlock } from "../../CodeBlock";
 import { Icon } from "../../Icon";
-import {
-    happyAgentPolicyRulesJson,
-    happyAgentPolicyTargetsText,
-    HAPPY_AGENT_POLICY_KIND_TEXT,
-} from "./happyAgentPolicyDraft";
+import { happyAgentPolicyRulesJson, happyAgentPolicyTargetsText } from "./happyAgentPolicyDraft";
 
 /** What a policy decided about one action, as a badge says it. */
 export interface HappyAgentPolicyActionView {
@@ -158,8 +154,10 @@ export function HappyAgentPolicyCard(props: {
             </Box>
             <span className="happy-agent-policies__meta">
                 {[
-                    HAPPY_AGENT_POLICY_KIND_TEXT[policy.targets.kind].one,
-                    happyAgentPolicyTargetsText(policy.targets, props.names),
+                    // The card sits on one object's own page, so its kind goes without saying.
+                    "all" in policy.targets
+                        ? "Covers every one of its kind"
+                        : happyAgentPolicyTargetsText(policy.targets, props.names, []),
                     policy.enabled ? undefined : "Off",
                 ]
                     .filter(Boolean)

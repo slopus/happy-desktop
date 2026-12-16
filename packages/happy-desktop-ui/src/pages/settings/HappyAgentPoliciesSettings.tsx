@@ -3,6 +3,7 @@ import type {
     HappyAgentPolicy,
     HappyAgentPolicyFormat,
     HappyAgentPolicyKind,
+    HappyAgentPolicyKindInfo,
     HappyAgentPolicyMemoryNames,
     HappyAgentPolicyObject,
     HappyAgentPolicySchema,
@@ -11,8 +12,8 @@ import { Banner } from "../../Banner";
 import { Box } from "../../Box";
 import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
-import { Icon } from "../../Icon";
-import { IconTile } from "../../IconTile";
+import { Icon, type IconName } from "../../Icon";
+import { IconTile, type IconTileTone } from "../../IconTile";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
 import { Switch } from "../../Switch";
@@ -23,11 +24,11 @@ import {
 import { HappyAgentPolicyTags } from "./HappyAgentPolicyNotices";
 import {
     happyAgentPolicyDraftCreate,
+    happyAgentPolicyDraftKindChange,
     happyAgentPolicyDraftOf,
     happyAgentPolicySummary,
+    happyAgentPolicyKindLabel,
     happyAgentPolicyTargetsText,
-    HAPPY_AGENT_POLICY_KIND_OPTIONS,
-    HAPPY_AGENT_POLICY_KIND_TEXT,
     type HappyAgentPolicyDraft,
 } from "./happyAgentPolicyDraft";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
@@ -57,6 +58,8 @@ export interface HappyAgentPoliciesSettingsProps {
      * rules decide. A change those rules refuse is shown in the server's words.
      */
     readonly canChange: boolean;
+    /** Every kind a policy may be on, as the server lists them, in its order. */
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     /** What each kind lets a policy say, for the kinds asked for. */
     readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
     /** The objects of each kind asked for, for picking what a policy covers. */
@@ -84,9 +87,8 @@ export interface HappyAgentPoliciesSettingsProps {
 }
 
 /**
- * Settings › Policies on a Happy Cloud server: who may do what with the
- * team's computers, repositories, vaults, plugin installations, secrets,
- * tunnels, memory, tasks and bots, and who may change the policies.
+ * Settings › Policies on a Happy Cloud server: who may do what with every
+ * kind of object the server lists, and who may change the policies.
  * Whoever the `policy` rules let change them writes them (`canChange`);
  * everyone else reads them.
  */
@@ -109,11 +111,13 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
         setSaving(false);
     };
     const createOpen = (): void => {
-        const kind = filter === "all" ? HAPPY_AGENT_POLICY_KIND_OPTIONS[0] : filter;
+        const kind = filter === "all" ? props.kinds[0]?.kind : filter;
         if (kind === undefined) return;
         props.onKindLoad(kind);
         setError(undefined);
-        setDraft(happyAgentPolicyDraftCreate({ kind, format: "rules" }));
+        const draft = happyAgentPolicyDraftCreate({ kind, format: "rules" });
+        const info = props.kinds.find((candidate) => candidate.kind === kind);
+        setDraft(info ? happyAgentPolicyDraftKindChange(draft, info) : draft);
         setDialog({ kind: "create" });
     };
     const policyOpen = (policy: HappyAgentPolicy): void => {
@@ -151,14 +155,19 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
     const rows = props.policies.filter(
         (row) => filter === "all" || row.policy.targets.kind === filter,
     );
-    const kinds = HAPPY_AGENT_POLICY_KIND_OPTIONS.filter((kind) =>
-        props.policies.some((row) => row.policy.targets.kind === kind),
-    );
-    const createButton = props.canChange ? (
-        <Button icon="plus" onClick={createOpen} size="small" variant="secondary">
-            New policy
-        </Button>
-    ) : null;
+    // The kinds policies are on, in the server's order; one it does not list comes last.
+    const listed = [...new Set(props.policies.map((row) => row.policy.targets.kind))];
+    const order = (kind: HappyAgentPolicyKind): number => {
+        const at = props.kinds.findIndex((info) => info.kind === kind);
+        return at === -1 ? props.kinds.length : at;
+    };
+    const kinds = listed.sort((left, right) => order(left) - order(right));
+    const createButton =
+        props.canChange && props.kinds.length > 0 ? (
+            <Button icon="plus" onClick={createOpen} size="small" variant="secondary">
+                New policy
+            </Button>
+        ) : null;
     if (props.error)
         return (
             <Banner tone="danger" title="Policies unavailable">
@@ -200,21 +209,17 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                 >
                     {kinds.length > 1 ? (
                         <Box className="happy-agent-policies__filter">
-                            {/* A select rather than segments: nine kinds do not fit a row. */}
+                            {/* A select rather than segments: the kinds do not fit a row. */}
                             <Select
                                 aria-label="Which kind of policies are listed"
                                 onValueChange={(value) =>
-                                    setFilter(
-                                        HAPPY_AGENT_POLICY_KIND_OPTIONS.find(
-                                            (kind) => kind === value,
-                                        ) ?? "all",
-                                    )
+                                    setFilter(kinds.find((kind) => kind === value) ?? "all")
                                 }
                                 options={[
                                     { value: "all", label: "All kinds" },
                                     ...kinds.map((kind) => ({
                                         value: kind,
-                                        label: HAPPY_AGENT_POLICY_KIND_TEXT[kind].many,
+                                        label: happyAgentPolicyKindLabel(props.kinds, kind),
                                     })),
                                 ]}
                                 size="small"
@@ -231,6 +236,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                             <PolicyRow
                                 canChange={props.canChange}
                                 key={row.policy.id}
+                                kinds={props.kinds}
                                 names={props.names}
                                 onEnabledChange={(enabled) =>
                                     void props
@@ -268,6 +274,7 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
                     draft={draft}
                     {...(error ? { error } : {})}
                     key={dialog.kind === "edit" ? dialog.policyId : "create"}
+                    kinds={props.kinds}
                     {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
                     names={props.names}
                     objects={props.objects}
@@ -296,33 +303,14 @@ export function HappyAgentPoliciesSettings(props: HappyAgentPoliciesSettingsProp
     );
 }
 
-/** The tile each kind of policy wears in the list. */
-const KIND_TILE: Readonly<
-    Record<
-        HappyAgentPolicyKind,
-        {
-            readonly icon:
-                | "terminal"
-                | "repository"
-                | "vault"
-                | "plugin"
-                | "lock"
-                | "link"
-                | "spark"
-                | "agents"
-                | "shield";
-            readonly tone:
-                | "blue"
-                | "gray"
-                | "purple"
-                | "orange"
-                | "green"
-                | "red"
-                | "teal"
-                | "indigo";
-        }
-    >
-> = {
+/** The tile a kind of policy wears in the list. */
+interface KindTile {
+    readonly icon: IconName;
+    readonly tone: IconTileTone;
+}
+
+/** The tiles of the kinds this client knows; any other kind wears `OTHER_TILE`. */
+const KIND_TILE: Readonly<Partial<Record<HappyAgentPolicyKind, KindTile>>> = {
     compute: { icon: "terminal", tone: "blue" },
     repository: { icon: "repository", tone: "gray" },
     vault: { icon: "vault", tone: "purple" },
@@ -331,18 +319,26 @@ const KIND_TILE: Readonly<
     tunnel: { icon: "link", tone: "red" },
     memory: { icon: "spark", tone: "teal" },
     agent: { icon: "agents", tone: "indigo" },
+    space: { icon: "space", tone: "purple" },
+    oidc: { icon: "globe", tone: "green" },
+    notification: { icon: "bell", tone: "red" },
+    handbook: { icon: "book", tone: "orange" },
+    channel: { icon: "hash", tone: "blue" },
     policy: { icon: "shield", tone: "gray" },
 };
 
+const OTHER_TILE: KindTile = { icon: "shield", tone: "gray" };
+
 function PolicyRow(props: {
     readonly row: HappyAgentPolicyRow;
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     readonly names: ReadonlyMap<string, string>;
     readonly canChange: boolean;
     onOpen: () => void;
     onEnabledChange: (enabled: boolean) => void;
 }) {
     const policy = props.row.policy;
-    const tile = KIND_TILE[policy.targets.kind];
+    const tile = KIND_TILE[policy.targets.kind] ?? OTHER_TILE;
     const format: HappyAgentPolicyFormat = policy.body.format;
     return (
         <Box
@@ -361,7 +357,7 @@ function PolicyRow(props: {
                     <span className="happy-agent-policies__description">{policy.description}</span>
                     <span className="happy-agent-policies__meta">
                         {[
-                            happyAgentPolicyTargetsText(policy.targets, props.names),
+                            happyAgentPolicyTargetsText(policy.targets, props.names, props.kinds),
                             happyAgentPolicySummary(policy),
                             props.row.changed,
                         ]

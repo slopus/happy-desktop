@@ -8,6 +8,7 @@ import {
     type ConversationEntry,
     type HappyAgentPolicy,
     type HappyAgentPolicyKind,
+    type HappyAgentPolicyKindInfo,
     type HappyAgentPolicyMemoryNames,
     type HappyAgentPolicyObject,
     type HappyAgentPolicySchema,
@@ -52,18 +53,7 @@ const secretsPolicy: HappyAgentPolicy = {
                 users: [],
                 actors: "any",
                 actions: ["view", "use"],
-                branches: [],
-                repos: [],
-                plugins: [],
-                tools: [],
-                toolClasses: [],
-                paths: [],
-                classes: [],
-                entities: [],
-                predicates: [],
-                types: [],
-                owner: [],
-                kinds: [],
+                conditions: new Map(),
                 not: [],
                 message: null,
             },
@@ -91,35 +81,16 @@ const repositoryPolicy: HappyAgentPolicy = {
                 users: [],
                 actors: "agents",
                 actions: ["force_push", "delete_ref"],
-                branches: ["release/*", "main"],
-                repos: ["acme/*"],
-                plugins: [],
-                tools: [],
-                toolClasses: [],
-                paths: [],
-                classes: [],
-                entities: [],
-                predicates: [],
-                types: [],
-                owner: [],
-                kinds: [],
+                conditions: new Map([
+                    ["branches", ["release/*", "main"]],
+                    ["repos", ["acme/*"]],
+                ]),
                 not: [
                     {
                         teams: ["infra"],
                         users: [],
                         actors: "any",
-                        branches: [],
-                        repos: [],
-                        plugins: [],
-                        tools: [],
-                        toolClasses: [],
-                        paths: [],
-                        classes: [],
-                        entities: [],
-                        predicates: [],
-                        types: [],
-                        owner: [],
-                        kinds: [],
+                        conditions: new Map(),
                     },
                 ],
                 message: "Release branches are protected. Ask a person to push it.",
@@ -159,21 +130,10 @@ const computePolicy: HappyAgentPolicy = {
     updatedAt: CHANGED,
 };
 
-/** A memory rule or exception's empty lists, filled in by what each one names. */
+/** A rule or exception naming no people and no conditions, filled in by what each one names. */
 const NO_CONDITIONS = {
     users: [],
-    branches: [],
-    repos: [],
-    plugins: [],
-    tools: [],
-    toolClasses: [],
-    paths: [],
-    classes: [],
-    entities: [],
-    predicates: [],
-    types: [],
-    owner: [],
-    kinds: [],
+    conditions: new Map<string, readonly string[]>(),
 } as const;
 
 const memoryPolicy: HappyAgentPolicy = {
@@ -189,7 +149,7 @@ const memoryPolicy: HappyAgentPolicy = {
                 teams: ["everyone"],
                 actors: "any",
                 actions: ["view"],
-                predicates: ["crm/salary"],
+                conditions: new Map([["predicates", ["crm/salary"]]]),
                 not: [{ ...NO_CONDITIONS, teams: ["infra"], actors: "any" }],
                 message: null,
             },
@@ -198,7 +158,7 @@ const memoryPolicy: HappyAgentPolicy = {
                 teams: ["everyone"],
                 actors: "agents",
                 actions: ["*"],
-                classes: ["Secret"],
+                conditions: new Map([["classes", ["Secret"]]]),
                 not: [],
                 message: "Secret records are for people. Ask one.",
             },
@@ -253,8 +213,10 @@ const agentPolicy: HappyAgentPolicy = {
                 teams: ["contractors"],
                 actors: "any",
                 actions: ["read"],
-                types: ["task"],
-                owner: ["others", "none"],
+                conditions: new Map([
+                    ["types", ["task"]],
+                    ["owner", ["others", "none"]],
+                ]),
                 not: [],
                 message: "Ask the task's owner to add you.",
             },
@@ -263,7 +225,7 @@ const agentPolicy: HappyAgentPolicy = {
                 teams: ["contractors"],
                 actors: "any",
                 actions: ["*"],
-                types: ["bot"],
+                conditions: new Map([["types", ["bot"]]]),
                 not: [],
                 message: null,
             },
@@ -299,7 +261,7 @@ const policyPeoplePolicy: HappyAgentPolicy = {
                 teams: ["infra"],
                 actors: "people",
                 actions: ["*"],
-                kinds: ["agent"],
+                conditions: new Map([["kinds", ["agent"]]]),
                 not: [],
                 message: null,
             },
@@ -327,7 +289,14 @@ const policyAgentsPolicy: HappyAgentPolicy = {
                 teams: ["owners"],
                 actors: "chief_of_staff",
                 actions: ["*"],
-                not: [{ ...NO_CONDITIONS, teams: [], actors: "any", kinds: ["policy"] }],
+                not: [
+                    {
+                        ...NO_CONDITIONS,
+                        teams: [],
+                        actors: "any",
+                        conditions: new Map([["kinds", ["policy"]]]),
+                    },
+                ],
                 message: null,
             },
         ],
@@ -390,11 +359,55 @@ const objects = new Map<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>
     ],
 ]);
 
+/** Every kind the server lists, in its order, as `GET /v0/policies/schema` answers. */
+const kinds: readonly HappyAgentPolicyKindInfo[] = (
+    [
+        ["compute", "Computers", "Who may see and use the team's computers.", null],
+        [
+            "repository",
+            "Repositories",
+            "Who may see, use and push to the team's repositories.",
+            null,
+        ],
+        ["vault", "Vaults", "Who may read and change the team's vaults.", null],
+        [
+            "plugin",
+            "Plugin installations",
+            "Who may use each plugin installation and its tools.",
+            null,
+        ],
+        ["secret", "Secrets", "Who may see, use and attach the team's secrets.", null],
+        ["memory", "Memory", "Who may read and change what memory holds.", "memory"],
+        ["tunnel", "Tunnels", "Who may see, change and use the team's tunnels.", null],
+        ["agent", "Tasks and bots", "Who may read and write tasks and bots.", null],
+        ["space", "Spaces", "Who may open, change and publish Spaces.", null],
+        ["oidc", "OIDC tokens", "Who may get OIDC tokens for outside services.", "oidc"],
+        ["notification", "Notifications", "Who may send notifications to people.", "notification"],
+        ["handbook", "Handbook", "Who may read, propose and apply handbook pages.", "handbook"],
+        ["channel", "Channels", "Who may read, post in and manage channels.", null],
+        ["policy", "Policies", "Who may change the policies themselves.", "policies"],
+    ] as const
+).map(([kind, label, description, onlyId]) => ({
+    kind,
+    label,
+    description,
+    actions: [],
+    conditions: [],
+    onlyId,
+}));
+
+/** What the kinds list says of one kind, for its schema below. */
+function kindFixture(kind: HappyAgentPolicyKind): HappyAgentPolicyKindInfo {
+    const info = kinds.find((candidate) => candidate.kind === kind);
+    if (info === undefined) throw new Error(`No kind ${kind}`);
+    return info;
+}
+
 const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "agent",
         {
-            kind: "agent",
+            ...kindFixture("agent"),
             actions: ["*", "read", "write"],
             conditions: ["types", "owner"],
             teams: ["owners", "members", "infra", "contractors"],
@@ -404,7 +417,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "policy",
         {
-            kind: "policy",
+            ...kindFixture("policy"),
             actions: ["*", "create", "update", "enable", "disable", "delete"],
             conditions: ["kinds"],
             teams: ["owners", "members", "infra", "contractors"],
@@ -414,7 +427,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "tunnel",
         {
-            kind: "tunnel",
+            ...kindFixture("tunnel"),
             actions: ["*", "view", "manage", "create", "rename", "remove", "route", "use"],
             conditions: [],
             teams: ["infra", "support", "everyone"],
@@ -424,7 +437,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "secret",
         {
-            kind: "secret",
+            ...kindFixture("secret"),
             actions: ["*", "view", "use", "attach"],
             conditions: [],
             teams: ["infra", "support", "everyone"],
@@ -434,7 +447,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "compute",
         {
-            kind: "compute",
+            ...kindFixture("compute"),
             actions: ["*", "view", "use"],
             conditions: [],
             teams: ["infra", "support", "everyone"],
@@ -451,7 +464,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "memory",
         {
-            kind: "memory",
+            ...kindFixture("memory"),
             actions: [
                 "*",
                 "view",
@@ -476,7 +489,7 @@ const schemas = new Map<HappyAgentPolicyKind, HappyAgentPolicySchema>([
     [
         "repository",
         {
-            kind: "repository",
+            ...kindFixture("repository"),
             actions: ["*", "view", "use", "force_push", "delete_ref"],
             conditions: ["repos", "branches"],
             teams: ["infra", "support", "everyone"],
@@ -549,6 +562,7 @@ function Page(props: {
     return (
         <HappyAgentPoliciesSettings
             canChange={props.canChange ?? true}
+            kinds={kinds}
             {...(props.dialog ? { initialDialog: props.dialog } : {})}
             {...(props.error ? { initialError: props.error } : {})}
             memoryNames={props.memoryNames ?? memoryNames}

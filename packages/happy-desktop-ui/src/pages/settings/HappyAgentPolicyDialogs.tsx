@@ -2,14 +2,17 @@ import { useState } from "react";
 import {
     HAPPY_AGENT_POLICY_AGENT_OWNERS,
     HAPPY_AGENT_POLICY_AGENT_TYPES,
-    HAPPY_AGENT_POLICY_KINDS,
+    HAPPY_AGENT_POLICY_CHANNEL_ROLES,
     happyAgentPolicyKindAllowOnly,
+    happyAgentPolicyKindListable,
     happyAgentPolicyKindRulesOnly,
     type HappyAgentPolicy,
     type HappyAgentPolicyAgentOwner,
     type HappyAgentPolicyAgentType,
+    type HappyAgentPolicyChannelRole,
     type HappyAgentPolicyClause,
     type HappyAgentPolicyKind,
+    type HappyAgentPolicyKindInfo,
     type HappyAgentPolicyMemoryNames,
     type HappyAgentPolicyObject,
     type HappyAgentPolicySchema,
@@ -31,15 +34,13 @@ import {
     happyAgentPolicyClauseEmpty,
     happyAgentPolicyDraftKindChange,
     happyAgentPolicyDraftRefusal,
-    happyAgentPolicyKindWhole,
+    happyAgentPolicyKindLabel,
     happyAgentPolicyPatterns,
     happyAgentPolicyRuleEmpty,
     happyAgentPolicyRulesJson,
     happyAgentPolicyRulesParse,
     happyAgentPolicyTargetsText,
     HAPPY_AGENT_POLICY_FORMAT_TEXT,
-    HAPPY_AGENT_POLICY_KIND_OPTIONS,
-    HAPPY_AGENT_POLICY_KIND_TEXT,
     HAPPY_AGENT_POLICY_MODE_TEXT,
     type HappyAgentPolicyDraft,
     type HappyAgentPolicyDraftRule,
@@ -82,46 +83,67 @@ const AGENT_OWNER_TEXT: Readonly<Record<HappyAgentPolicyAgentOwner, string>> = {
     none: "No one’s",
 };
 
-/**
- * The conditions whose values are fixed words rather than patterns, offered
- * as chips: an agent's types and whose it is, and the kinds of policies a
- * rule about changing policies covers.
- */
-const CONDITION_WORDS: Readonly<
-    Record<
-        string,
-        {
-            readonly label: string;
-            readonly hint: string;
-            readonly words: readonly { readonly value: string; readonly label: string }[];
-        }
-    >
-> = {
-    types: {
-        label: "Types",
-        hint: "None picked covers both",
-        words: HAPPY_AGENT_POLICY_AGENT_TYPES.map((type) => ({
-            value: type,
-            label: AGENT_TYPE_TEXT[type],
-        })),
-    },
-    owner: {
-        label: "Whose",
-        hint: "Whose the task or bot is to whoever acts; a shared bot is no one’s. None picked covers all",
-        words: HAPPY_AGENT_POLICY_AGENT_OWNERS.map((owner) => ({
-            value: owner,
-            label: AGENT_OWNER_TEXT[owner],
-        })),
-    },
-    kinds: {
-        label: "Kinds of policies",
-        hint: "None picked covers the policies of every kind",
-        words: HAPPY_AGENT_POLICY_KINDS.map((kind) => ({
-            value: kind,
-            label: HAPPY_AGENT_POLICY_KIND_TEXT[kind].many,
-        })),
-    },
+const CHANNEL_ROLE_TEXT: Readonly<Record<HappyAgentPolicyChannelRole, string>> = {
+    admin: "Admins",
+    member: "Members",
+    none: "Not in the channel",
 };
+
+/** A condition whose values are fixed words, offered as chips. */
+interface ConditionWords {
+    readonly label: string;
+    readonly hint: string;
+    readonly words: readonly { readonly value: string; readonly label: string }[];
+}
+
+/**
+ * The conditions whose values are fixed words rather than patterns: an
+ * agent's types and whose it is, whoever acts's role in a channel, and the
+ * kinds of policies a rule about changing policies covers. Any other
+ * condition is a list of patterns.
+ */
+function conditionWords(
+    condition: string,
+    kinds: readonly HappyAgentPolicyKindInfo[],
+): ConditionWords | undefined {
+    switch (condition) {
+        case "types":
+            return {
+                label: "Types",
+                hint: "None picked covers both",
+                words: HAPPY_AGENT_POLICY_AGENT_TYPES.map((type) => ({
+                    value: type,
+                    label: AGENT_TYPE_TEXT[type],
+                })),
+            };
+        case "owner":
+            return {
+                label: "Whose",
+                hint: "Whose the task or bot is to whoever acts; a shared bot is no one’s. None picked covers all",
+                words: HAPPY_AGENT_POLICY_AGENT_OWNERS.map((owner) => ({
+                    value: owner,
+                    label: AGENT_OWNER_TEXT[owner],
+                })),
+            };
+        case "roles":
+            return {
+                label: "Role in the channel",
+                hint: "Whoever acts’s role in the channel. None picked covers every role",
+                words: HAPPY_AGENT_POLICY_CHANNEL_ROLES.map((role) => ({
+                    value: role,
+                    label: CHANNEL_ROLE_TEXT[role],
+                })),
+            };
+        case "kinds":
+            return {
+                label: "Kinds of policies",
+                hint: "None picked covers the policies of every kind",
+                words: kinds.map((kind) => ({ value: kind.kind, label: kind.label })),
+            };
+        default:
+            return undefined;
+    }
+}
 
 /** The conditions whose names the reader may pick from memory, and what the picker says. */
 const MEMORY_PICKERS: Readonly<Record<string, { readonly add: string; readonly none: string }>> = {
@@ -157,7 +179,12 @@ function toggled(values: readonly string[], value: string): readonly string[] {
 /** Whom and where a rule, or one of its exceptions, is about: its actors, teams, people and conditions. */
 function ClauseFields(props: {
     readonly clause: HappyAgentPolicyClause;
-    readonly schema?: HappyAgentPolicySchema;
+    /** The conditions the kind's schema names, in its order. */
+    readonly conditions: readonly string[];
+    /** The teams a rule may name. */
+    readonly teams: readonly string[];
+    /** Every kind, for a condition naming kinds of policies. */
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     /** The names memory shows the reader, for a memory policy's pickers. */
     readonly memoryNames?: HappyAgentPolicyMemoryNames;
     readonly disabled: boolean;
@@ -165,78 +192,22 @@ function ClauseFields(props: {
     readonly exception: boolean;
     onChange: (part: Partial<HappyAgentPolicyClause>) => void;
 }) {
-    const { clause, schema } = props;
+    const { clause } = props;
     const change = props.onChange;
-    const conditionValue = (condition: string): readonly string[] => {
-        switch (condition) {
-            case "repos":
-                return clause.repos;
-            case "branches":
-                return clause.branches;
-            case "plugins":
-                return clause.plugins;
-            case "tools":
-                return clause.tools;
-            case "toolClasses":
-                return clause.toolClasses;
-            case "paths":
-                return clause.paths;
-            case "classes":
-                return clause.classes;
-            case "entities":
-                return clause.entities;
-            case "predicates":
-                return clause.predicates;
-            case "types":
-                return clause.types;
-            case "owner":
-                return clause.owner;
-            case "kinds":
-                return clause.kinds;
-            default:
-                return [];
-        }
+    const conditionValue = (condition: string): readonly string[] =>
+        clause.conditions.get(condition) ?? [];
+    const conditionChange = (condition: string, values: readonly string[]): void => {
+        const conditions = new Map(clause.conditions);
+        if (values.length === 0) conditions.delete(condition);
+        else conditions.set(condition, values);
+        change({ conditions });
     };
-    const conditionChange = (condition: string, patterns: readonly string[]): void => {
-        switch (condition) {
-            case "repos":
-                change({ repos: patterns });
-                return;
-            case "branches":
-                change({ branches: patterns });
-                return;
-            case "plugins":
-                change({ plugins: patterns });
-                return;
-            case "tools":
-                change({ tools: patterns });
-                return;
-            case "toolClasses":
-                change({ toolClasses: patterns });
-                return;
-            case "paths":
-                change({ paths: patterns });
-                return;
-            case "classes":
-                change({ classes: patterns });
-                return;
-            case "entities":
-                change({ entities: patterns });
-                return;
-            case "predicates":
-                change({ predicates: patterns });
-                return;
-            case "types":
-                change({ types: patterns });
-                return;
-            case "owner":
-                change({ owner: patterns });
-                return;
-            case "kinds":
-                change({ kinds: patterns });
-                return;
-        }
-    };
+    // A condition the clause fills that the schema does not name, or does not
+    // yet, stays shown so it can be read and changed.
+    const conditions = [
+        ...props.conditions,
+        ...[...clause.conditions.keys()].filter((name) => !props.conditions.includes(name)),
+    ];
     const memoryNames = props.memoryNames;
     /** The names memory offers for one condition, those already named left out. */
     const pickable = (condition: string): readonly string[] => {
@@ -288,11 +259,11 @@ function ClauseFields(props: {
                 size="small"
                 value={clause.actors}
             />
-            {(schema?.teams ?? []).length > 0 ? (
+            {props.teams.length > 0 ? (
                 <Box className="happy-agent-policies__field">
                     <span className="happy-agent-policies__label">Teams</span>
                     <Box className="happy-agent-policies__chips">
-                        {(schema?.teams ?? []).map((team) => (
+                        {props.teams.map((team) => (
                             <Chip
                                 disabled={props.disabled}
                                 key={team}
@@ -316,8 +287,8 @@ function ClauseFields(props: {
                 onValueChange={(value) => change({ users: happyAgentPolicyPatterns(value) })}
                 value={clause.users.join(", ")}
             />
-            {(schema?.conditions ?? []).map((condition) => {
-                const words = CONDITION_WORDS[condition];
+            {conditions.map((condition) => {
+                const words = conditionWords(condition, props.kinds);
                 if (words !== undefined) {
                     const chosen = conditionValue(condition);
                     // A word this client does not know stays shown, picked, so
@@ -402,21 +373,28 @@ function RuleEditor(props: {
     readonly rule: HappyAgentPolicyDraftRule;
     readonly index: number;
     readonly deny: boolean;
-    readonly schema?: HappyAgentPolicySchema;
+    /** What the kind's schema says a rule may name; absent while it is not read. */
+    readonly info?: HappyAgentPolicyKindInfo;
+    readonly teams: readonly string[];
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     readonly memoryNames?: HappyAgentPolicyMemoryNames;
     readonly disabled: boolean;
     onChange: (rule: HappyAgentPolicyDraftRule) => void;
     onRemove?: () => void;
 }) {
-    const { rule, schema } = props;
+    const { rule } = props;
+    const schemaActions = props.info?.actions ?? [];
+    const conditions = props.info?.conditions ?? [];
     const change = (part: Partial<HappyAgentPolicyDraftRule>): void =>
         props.onChange({ ...rule, ...part });
     // `*` is every action of the kind, those added later too; the schema
-    // names the kind's own actions, and the default policies name `*`.
+    // names the kind's own actions, and the default policies name `*`. An
+    // action the rule names that the schema does not stays shown, picked.
+    const named = ["*", ...schemaActions.filter((action) => action !== "*")];
     const actions =
-        (schema?.actions ?? []).length === 0
+        schemaActions.length === 0
             ? []
-            : ["*", ...(schema?.actions ?? []).filter((action) => action !== "*")];
+            : [...named, ...rule.actions.filter((action) => !named.includes(action))];
     const clauseChange = (key: string, part: Partial<HappyAgentPolicyClause>): void =>
         change({
             not: rule.not.map((clause) => (clause.key === key ? { ...clause, ...part } : clause)),
@@ -450,7 +428,7 @@ function RuleEditor(props: {
                             selected={rule.actions.includes(action)}
                         />
                     ))}
-                    {(schema?.actions ?? []).length === 0 ? (
+                    {schemaActions.length === 0 ? (
                         <TextField
                             disabled={props.disabled}
                             fullWidth
@@ -468,7 +446,9 @@ function RuleEditor(props: {
                 disabled={props.disabled}
                 exception={false}
                 onChange={change}
-                {...(schema ? { schema } : {})}
+                conditions={conditions}
+                kinds={props.kinds}
+                teams={props.teams}
                 {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
             />
             {rule.not.map((clause, at) => (
@@ -501,7 +481,9 @@ function RuleEditor(props: {
                         disabled={props.disabled}
                         exception
                         onChange={(part) => clauseChange(clause.key, part)}
-                        {...(schema ? { schema } : {})}
+                        conditions={conditions}
+                        kinds={props.kinds}
+                        teams={props.teams}
                         {...(props.memoryNames ? { memoryNames: props.memoryNames } : {})}
                     />
                 </Box>
@@ -534,24 +516,58 @@ function RuleEditor(props: {
 /** The objects a policy covers: every one of its kind, or the ones ticked. */
 function TargetsField(props: {
     readonly draft: HappyAgentPolicyDraft;
+    /** What the server says of the draft's kind; absent for a kind it does not list. */
+    readonly info?: HappyAgentPolicyKindInfo;
     readonly objects: readonly HappyAgentPolicyObject[];
     readonly names: ReadonlyMap<string, string>;
     readonly disabled: boolean;
     onChange: (part: Partial<HappyAgentPolicyDraft>) => void;
 }) {
     const { draft } = props;
-    const many = HAPPY_AGENT_POLICY_KIND_TEXT[draft.kind].many.toLowerCase();
-    // Memory is one object: a policy covers all of it, and its rules say
-    // which classes, records and fields inside it they are about.
-    if (happyAgentPolicyKindWhole(draft.kind))
+    const label = props.info?.label ?? draft.kind;
+    const many = label.toLowerCase();
+    // A kind of one object, such as memory: a policy covers all of it, and
+    // its rules say what inside it they are about.
+    if (props.info !== undefined && props.info.onlyId !== null)
         return (
             <Box className="happy-agent-policies__field">
                 <span className="happy-agent-policies__label">Covers</span>
                 <span className="happy-agent-policies__meta">
                     {draft.kind === "policy"
                         ? "All of the server’s policies. Owners in person can always change them."
-                        : "All of memory. Its rules name the classes, entities and predicates they are about."}
+                        : draft.kind === "memory"
+                          ? "All of memory. Its rules name the classes, entities and predicates they are about."
+                          : `All of ${many}. Its rules say what they are about.`}
                 </span>
+            </Box>
+        );
+    const all = (
+        <Switch
+            checked={draft.allTargets}
+            description={`Every one of the team's ${many}, those added later too.`}
+            disabled={props.disabled}
+            label={`All ${many}`}
+            onChange={(allTargets) => props.onChange({ allTargets })}
+        />
+    );
+    // A kind whose objects this page cannot list takes their IDs.
+    if (!happyAgentPolicyKindListable(draft.kind))
+        return (
+            <Box className="happy-agent-policies__field">
+                <span className="happy-agent-policies__label">Covers</span>
+                {all}
+                {draft.allTargets ? null : (
+                    <TextField
+                        disabled={props.disabled}
+                        fullWidth
+                        hint={`The IDs of the ${many} it covers, comma separated`}
+                        label="IDs"
+                        onValueChange={(value) =>
+                            props.onChange({ targetIds: happyAgentPolicyPatterns(value) })
+                        }
+                        value={draft.targetIds.join(", ")}
+                    />
+                )}
             </Box>
         );
     // An object the policy already covers that this reader cannot list stays ticked.
@@ -560,13 +576,7 @@ function TargetsField(props: {
     return (
         <Box className="happy-agent-policies__field">
             <span className="happy-agent-policies__label">Covers</span>
-            <Switch
-                checked={draft.allTargets}
-                description={`Every one of the team's ${many}, those added later too.`}
-                disabled={props.disabled}
-                label={`All ${many}`}
-                onChange={(allTargets) => props.onChange({ allTargets })}
-            />
+            {all}
             {draft.allTargets ? null : (
                 <Box className="happy-agent-policies__targets">
                     {[
@@ -600,6 +610,8 @@ export interface HappyAgentPolicyEditorDialogProps {
     /** The policy being changed; absent while one is being created. */
     readonly policy?: HappyAgentPolicy;
     readonly draft: HappyAgentPolicyDraft;
+    /** Every kind a policy may be on, as the server lists them, in its order. */
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
     readonly objects: ReadonlyMap<HappyAgentPolicyKind, readonly HappyAgentPolicyObject[]>;
     /** The names of targeted objects, by ID, for a target this reader cannot list. */
@@ -626,6 +638,9 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
     const { draft, policy } = props;
     const [rulesView, setRulesView] = useState<"editor" | "json">("editor");
     const schema = props.schemas.get(draft.kind);
+    const kindInfo = props.kinds.find((info) => info.kind === draft.kind);
+    // The kind's own schema once read; until then what the kinds list says of it.
+    const info = schema ?? kindInfo;
     const refusal = happyAgentPolicyDraftRefusal(draft);
     const existing = policy !== undefined;
     const readOnly = !props.canChange;
@@ -691,11 +706,15 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                             {policy ? <HappyAgentPolicyTags policy={policy} /> : null}
                             <Box className="happy-agent-policies__facts">
                                 <span>Kind</span>
-                                <span>{HAPPY_AGENT_POLICY_KIND_TEXT[draft.kind].one}</span>
+                                <span>{happyAgentPolicyKindLabel(props.kinds, draft.kind)}</span>
                                 <span>Covers</span>
                                 <span>
                                     {policy
-                                        ? happyAgentPolicyTargetsText(policy.targets, props.names)
+                                        ? happyAgentPolicyTargetsText(
+                                              policy.targets,
+                                              props.names,
+                                              props.kinds,
+                                          )
                                         : ""}
                                 </span>
                                 <span>State</span>
@@ -722,19 +741,28 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                     disabled={props.saving}
                                     fullWidth
                                     label="Kind"
+                                    {...(kindInfo && kindInfo.description !== ""
+                                        ? { hint: kindInfo.description }
+                                        : {})}
                                     onValueChange={(value) => {
-                                        const kind = HAPPY_AGENT_POLICY_KIND_OPTIONS.find(
-                                            (candidate) => candidate === value,
+                                        const kind = props.kinds.find(
+                                            (candidate) => candidate.kind === value,
                                         );
                                         if (kind)
                                             props.onDraftChange(
                                                 happyAgentPolicyDraftKindChange(draft, kind),
                                             );
                                     }}
-                                    options={HAPPY_AGENT_POLICY_KIND_OPTIONS.map((kind) => ({
-                                        value: kind,
-                                        label: HAPPY_AGENT_POLICY_KIND_TEXT[kind].many,
-                                    }))}
+                                    options={[
+                                        ...props.kinds.map((kind) => ({
+                                            value: kind.kind,
+                                            label: kind.label,
+                                        })),
+                                        // A draft's kind the server does not list stays named.
+                                        ...(kindInfo
+                                            ? []
+                                            : [{ value: draft.kind, label: draft.kind }]),
+                                    ]}
                                     value={draft.kind}
                                 />
                             )}
@@ -797,6 +825,7 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                             <TargetsField
                                 disabled={props.saving}
                                 draft={draft}
+                                {...(kindInfo ? { info: kindInfo } : {})}
                                 names={props.names}
                                 objects={props.objects.get(draft.kind) ?? []}
                                 onChange={props.onDraftChange}
@@ -883,7 +912,9 @@ export function HappyAgentPolicyEditorDialog(props: HappyAgentPolicyEditorDialog
                                                   }
                                                 : {})}
                                             rule={rule}
-                                            {...(schema ? { schema } : {})}
+                                            {...(info ? { info } : {})}
+                                            kinds={props.kinds}
+                                            teams={schema?.teams ?? []}
                                             {...(draft.kind === "memory" && props.memoryNames
                                                 ? { memoryNames: props.memoryNames }
                                                 : {})}

@@ -3,41 +3,39 @@
  * listings carry beside the objects a policy covers.
  *
  * A policy grants or refuses what people and agents may do with the team's
- * computers, repositories, vaults, plugin installations, secrets, tunnels,
- * memory, tasks and bots, and who may change the policies themselves. The cluster owns the whole contract: the kinds, the actions and
+ * computers, repositories, memory, agents, channels and every other kind the
+ * cluster names, and who may change the policies themselves. The cluster owns
+ * the whole contract: the kinds, the actions and
  * conditions of each kind, and the status of one object, so nothing here is
  * inferred from the shape of an answer.
  */
 
 /**
- * The object kinds a policy covers. `memory` is the server's memory: one
- * object, whose ID is always `memory`, so its policies cover all of it and
- * their rules name what inside it they are about. `agent` is a task or a bot,
- * by its ID. `policy` is the server's policies themselves, one object too:
- * its allow rules say who changes which kinds of policies.
+ * The kind of object a policy covers, as the cluster's schema names it, such
+ * as `compute` or `channel`. The cluster owns the list: read it with the
+ * policies store's `kinds`, and show a kind this client has never heard of
+ * like any other. `memory` is the server's memory, one object; `agent` is a
+ * task or a bot; `policy` is the server's policies themselves.
  */
-export type HappyAgentPolicyKind =
-    | "compute"
-    | "repository"
-    | "vault"
-    | "plugin"
-    | "secret"
-    | "tunnel"
-    | "memory"
-    | "agent"
-    | "policy";
+export type HappyAgentPolicyKind = string;
 
-export const HAPPY_AGENT_POLICY_KINDS: readonly HappyAgentPolicyKind[] = [
-    "compute",
-    "repository",
-    "vault",
-    "plugin",
-    "secret",
-    "tunnel",
-    "memory",
-    "agent",
-    "policy",
-];
+/** What one kind is, as the cluster's schema describes it, in display order. */
+export interface HappyAgentPolicyKindInfo {
+    readonly kind: HappyAgentPolicyKind;
+    /** What the kind is called, such as "Computers". */
+    readonly label: string;
+    /** One line on what a policy of this kind governs; empty where the server says none. */
+    readonly description: string;
+    /** The actions of this kind, such as `view` and `use`. */
+    readonly actions: readonly string[];
+    /** The conditions a rule of this kind may carry, such as `branches`. */
+    readonly conditions: readonly string[];
+    /**
+     * The single object of a kind that has only one, such as `memory`: its
+     * policies always cover all of it. Null for a kind of many objects.
+     */
+    readonly onlyId: string | null;
+}
 
 /** The one object of the `memory` kind. */
 export const HAPPY_AGENT_POLICY_MEMORY_ID = "memory";
@@ -56,6 +54,15 @@ export type HappyAgentPolicyAgentOwner = "self" | "others" | "none";
 export const HAPPY_AGENT_POLICY_AGENT_OWNERS: readonly HappyAgentPolicyAgentOwner[] = [
     "self",
     "others",
+    "none",
+];
+
+/** Whoever acts's role in a channel, as a `channel` rule's `roles` names it. */
+export type HappyAgentPolicyChannelRole = "admin" | "member" | "none";
+
+export const HAPPY_AGENT_POLICY_CHANNEL_ROLES: readonly HappyAgentPolicyChannelRole[] = [
+    "admin",
+    "member",
     "none",
 ];
 
@@ -107,25 +114,12 @@ export interface HappyAgentPolicyClause {
     readonly teams: readonly string[];
     readonly users: readonly string[];
     readonly actors: HappyAgentPolicyActors;
-    readonly branches: readonly string[];
-    readonly repos: readonly string[];
-    readonly plugins: readonly string[];
-    readonly tools: readonly string[];
-    /** Tool classes a plugin declares: `read`, `safe`, `destructive`, `paid`. */
-    readonly toolClasses: readonly string[];
-    readonly paths: readonly string[];
-    /** Memory's class names, such as `Person`: a record's classes, or the class a definition is. */
-    readonly classes: readonly string[];
-    /** Memory's entity IDs: a record, or a class's or predicate's own entity. */
-    readonly entities: readonly string[];
-    /** Memory's predicate names, such as `crm/salary`: a field, link or link field, or a definition. */
-    readonly predicates: readonly string[];
-    /** An agent's types, `task` or `bot`: words, not patterns. */
-    readonly types: readonly string[];
-    /** Whose an agent is to whoever acts, `self`, `others` or `none`: words, not patterns. */
-    readonly owner: readonly string[];
-    /** The kinds of object whose policies change, for who changes policies. */
-    readonly kinds: readonly string[];
+    /**
+     * The conditions it fills, by the names the kind's schema gives them, such
+     * as `branches`, `toolClasses` or `roles`: each a list of patterns or
+     * words, in the order they were written.
+     */
+    readonly conditions: ReadonlyMap<string, readonly string[]>;
 }
 
 /**
@@ -173,12 +167,7 @@ export interface HappyAgentPolicy {
 }
 
 /** What one kind lets a policy say, as the cluster's schema route answers it. */
-export interface HappyAgentPolicySchema {
-    readonly kind: HappyAgentPolicyKind;
-    /** The actions of this kind, such as `view` and `use`. */
-    readonly actions: readonly string[];
-    /** The conditions a rule of this kind may carry, such as `branches`. */
-    readonly conditions: readonly string[];
+export interface HappyAgentPolicySchema extends HappyAgentPolicyKindInfo {
     /** The teams a rule may name, by team ID. */
     readonly teams: readonly string[];
     /** The Python stub a `code` policy of this kind is written against. */
@@ -221,14 +210,10 @@ function textOrNull(value: unknown): string | null {
     return typeof value === "string" && value !== "" ? value : null;
 }
 
-export function happyAgentPolicyKindOf(value: unknown): HappyAgentPolicyKind | undefined {
-    return HAPPY_AGENT_POLICY_KINDS.find((kind) => kind === value);
-}
-
 function targetsRead(value: unknown): HappyAgentPolicyTargets | undefined {
     const targets = recordOf(value);
-    const kind = happyAgentPolicyKindOf(targets?.kind);
-    if (!targets || kind === undefined) return undefined;
+    const kind = textOrNull(targets?.kind);
+    if (!targets || kind === null) return undefined;
     if (targets.all === true) return { kind, all: true };
     const ids = textsOf(targets.ids);
     return ids.length === 0 ? undefined : { kind, ids };
@@ -238,23 +223,33 @@ function actorsOf(value: unknown): HappyAgentPolicyActors {
     return value === "people" || value === "agents" || value === "chief_of_staff" ? value : "any";
 }
 
+/** The keys of a rule that are not conditions: whom it is for, what it does, its exceptions. */
+const RULE_KEYS: ReadonlySet<string> = new Set([
+    "teams",
+    "users",
+    "actors",
+    "actions",
+    "not",
+    "message",
+]);
+
+/** Whether a rule's key names a condition rather than whom it is for or what it does. */
+export function happyAgentPolicyConditionIs(key: string): boolean {
+    return !RULE_KEYS.has(key);
+}
+
 function clauseRead(clause: Record<string, unknown>): HappyAgentPolicyClause {
+    const conditions = new Map<string, readonly string[]>();
+    for (const [name, value] of Object.entries(clause)) {
+        if (RULE_KEYS.has(name)) continue;
+        const values = textsOf(value);
+        if (values.length > 0) conditions.set(name, values);
+    }
     return {
         teams: textsOf(clause.teams),
         users: textsOf(clause.users),
         actors: actorsOf(clause.actors),
-        branches: textsOf(clause.branches),
-        repos: textsOf(clause.repos),
-        plugins: textsOf(clause.plugins),
-        tools: textsOf(clause.tools),
-        toolClasses: textsOf(clause.toolClasses),
-        paths: textsOf(clause.paths),
-        classes: textsOf(clause.classes),
-        entities: textsOf(clause.entities),
-        predicates: textsOf(clause.predicates),
-        types: textsOf(clause.types),
-        owner: textsOf(clause.owner),
-        kinds: textsOf(clause.kinds),
+        conditions,
     };
 }
 
@@ -273,35 +268,33 @@ function ruleRead(value: unknown): HappyAgentPolicyRule | undefined {
     };
 }
 
-function clauseJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
+/** Whom a rule or clause is for, as the cluster takes it: empty lists and defaults left out. */
+function whoJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
     return {
         ...(clause.teams.length > 0 ? { teams: clause.teams } : {}),
         ...(clause.users.length > 0 ? { users: clause.users } : {}),
         ...(clause.actors === "any" ? {} : { actors: clause.actors }),
-        ...(clause.branches.length > 0 ? { branches: clause.branches } : {}),
-        ...(clause.repos.length > 0 ? { repos: clause.repos } : {}),
-        ...(clause.plugins.length > 0 ? { plugins: clause.plugins } : {}),
-        ...(clause.tools.length > 0 ? { tools: clause.tools } : {}),
-        ...(clause.toolClasses.length > 0 ? { toolClasses: clause.toolClasses } : {}),
-        ...(clause.paths.length > 0 ? { paths: clause.paths } : {}),
-        ...(clause.classes.length > 0 ? { classes: clause.classes } : {}),
-        ...(clause.entities.length > 0 ? { entities: clause.entities } : {}),
-        ...(clause.predicates.length > 0 ? { predicates: clause.predicates } : {}),
-        ...(clause.types.length > 0 ? { types: clause.types } : {}),
-        ...(clause.owner.length > 0 ? { owner: clause.owner } : {}),
-        ...(clause.kinds.length > 0 ? { kinds: clause.kinds } : {}),
     };
+}
+
+/** The conditions a rule or clause fills, by name, empty ones left out. */
+function conditionsJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
+    const json: Record<string, unknown> = {};
+    for (const [name, values] of clause.conditions)
+        if (values.length > 0 && !RULE_KEYS.has(name)) json[name] = values;
+    return json;
+}
+
+function clauseJson(clause: HappyAgentPolicyClause): Record<string, unknown> {
+    return { ...whoJson(clause), ...conditionsJson(clause) };
 }
 
 /** One rule as the cluster takes it: empty lists and defaults left out. */
 export function happyAgentPolicyRuleJson(rule: HappyAgentPolicyRule): Record<string, unknown> {
-    const { teams, users, actors, ...conditions } = clauseJson(rule);
     return {
-        ...(teams === undefined ? {} : { teams }),
-        ...(users === undefined ? {} : { users }),
-        ...(actors === undefined ? {} : { actors }),
+        ...whoJson(rule),
         ...(rule.actions.length > 0 ? { actions: rule.actions } : {}),
-        ...conditions,
+        ...conditionsJson(rule),
         ...(rule.not.length > 0 ? { not: rule.not.map(clauseJson) } : {}),
         ...(rule.message === null ? {} : { message: rule.message }),
     };

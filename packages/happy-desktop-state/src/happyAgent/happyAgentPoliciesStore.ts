@@ -4,10 +4,10 @@ import { UserError } from "../types.js";
 import {
     happyAgentPolicyRead,
     happyAgentPolicyRuleJson,
-    HAPPY_AGENT_POLICY_KINDS,
     type HappyAgentPolicy,
     type HappyAgentPolicyBody,
     type HappyAgentPolicyKind,
+    type HappyAgentPolicyKindInfo,
     type HappyAgentPolicyMode,
     type HappyAgentPolicySchema,
     type HappyAgentPolicyTargets,
@@ -73,6 +73,11 @@ export interface HappyAgentPoliciesSnapshot {
      * A change they may not make is refused with the server's own words.
      */
     readonly canChange: boolean;
+    /**
+     * Every kind a policy may be on, in the order the cluster lists them. A
+     * cluster too old to list them is read for the kinds its policies are on.
+     */
+    readonly kinds: readonly HappyAgentPolicyKindInfo[];
     /** What each kind lets a policy say, for the kinds asked for with `schemaLoad`. */
     readonly schemas: ReadonlyMap<HappyAgentPolicyKind, HappyAgentPolicySchema>;
     /**
@@ -91,11 +96,10 @@ export interface HappyAgentPoliciesSnapshot {
 }
 
 /**
- * Settings › Policies on Happy Cloud: who may do what with the team's
- * computers, repositories, vaults, plugin installations, secrets, tunnels,
- * memory, tasks and bots, and who may change the policies themselves.
+ * Settings › Policies on Happy Cloud: who may do what with every kind of
+ * object the cluster names, and who may change the policies themselves.
  *
- * The list is read while the page is watched, again on every
+ * The kinds are read once while the page is watched. The list is read while the page is watched, again on every
  * `policies.changed`, and after each change this store makes.
  */
 export interface HappyAgentPoliciesStore {
@@ -150,6 +154,7 @@ const EMPTY: HappyAgentPoliciesSnapshot = {
     loading: true,
     policies: [],
     canChange: false,
+    kinds: [],
     schemas: new Map(),
     objects: new Map(),
     targetNames: new Map(),
@@ -161,8 +166,12 @@ interface NameRoute {
     readonly list: string;
 }
 
-/** Where each kind's objects are listed; a kind read from several routes lists them together. */
-const NAME_ROUTES: Readonly<Record<HappyAgentPolicyKind, readonly NameRoute[]>> = {
+/**
+ * Where the kinds whose objects this page can list are listed; a kind read
+ * from several routes lists them together. Any other kind's objects are
+ * named by their IDs.
+ */
+const NAME_ROUTES: Readonly<Partial<Record<HappyAgentPolicyKind, readonly NameRoute[]>>> = {
     compute: [{ path: "v0/computers", list: "computers" }],
     repository: [{ path: "v0/repositories", list: "repositories" }],
     plugin: [{ path: "v0/plugins/installations", list: "installations" }],
@@ -173,13 +182,12 @@ const NAME_ROUTES: Readonly<Record<HappyAgentPolicyKind, readonly NameRoute[]>> 
         { path: "v0/tasks", list: "tasks" },
         { path: "v0/bots", list: "bots" },
     ],
-    // A vault is a Surface, which this page does not read; its ID stands.
-    vault: [],
-    // Memory is one object, all of it, named by the kind alone.
-    memory: [],
-    // The policies are one object too, the server's policies.
-    policy: [],
 };
+
+/** Whether this page lists a kind's objects to pick from, rather than taking their IDs. */
+export function happyAgentPolicyKindListable(kind: HappyAgentPolicyKind): boolean {
+    return (NAME_ROUTES[kind] ?? []).length > 0;
+}
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
     return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -201,17 +209,56 @@ function definitionNames(value: unknown): readonly string[] {
     return [...names].sort((left, right) => left.localeCompare(right));
 }
 
-function schemaRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicySchema {
-    const schema = recordOf(value);
-    const texts = (field: unknown): readonly string[] =>
-        Array.isArray(field)
-            ? field.filter((item): item is string => typeof item === "string")
-            : [];
+function textsOf(value: unknown): readonly string[] {
+    return Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === "string")
+        : [];
+}
+
+function kindInfoRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicyKindInfo {
+    const info = recordOf(value);
     return {
         kind,
-        actions: texts(schema?.actions),
-        conditions: texts(schema?.conditions),
-        teams: texts(schema?.teams),
+        label: textOrNull(info?.label) ?? kind,
+        description: textOrNull(info?.description) ?? "",
+        actions: textsOf(info?.actions),
+        conditions: textsOf(info?.conditions),
+        onlyId: textOrNull(info?.onlyId),
+    };
+}
+
+/** The kinds the schema route lists, in its order; one without a name is left out. */
+function kindsRead(value: unknown): readonly HappyAgentPolicyKindInfo[] {
+    const listed = recordOf(value)?.kinds;
+    return (Array.isArray(listed) ? listed : []).flatMap((entry: unknown) => {
+        const kind = textOrNull(recordOf(entry)?.kind);
+        return kind === null ? [] : [kindInfoRead(kind, entry)];
+    });
+}
+
+/**
+ * The kinds a cluster too old to list them is read for: those its policies
+ * are on, in the order they first appear, each named by itself.
+ */
+function kindsListed(policies: readonly HappyAgentPolicy[]): readonly HappyAgentPolicyKindInfo[] {
+    const kinds = [...new Set(policies.map((policy) => policy.targets.kind))];
+    return kinds.map((kind) => kindInfoRead(kind, undefined));
+}
+
+/** The kinds listed policies are on, the same array while they are the same kinds. */
+function kindsKeep(
+    current: readonly HappyAgentPolicyKindInfo[],
+    policies: readonly HappyAgentPolicy[],
+): readonly HappyAgentPolicyKindInfo[] {
+    const kinds = kindsListed(policies);
+    return JSON.stringify(kinds) === JSON.stringify(current) ? current : kinds;
+}
+
+function schemaRead(kind: HappyAgentPolicyKind, value: unknown): HappyAgentPolicySchema {
+    const schema = recordOf(value);
+    return {
+        ...kindInfoRead(kind, schema),
+        teams: textsOf(schema?.teams),
         stub: typeof schema?.stub === "string" ? schema.stub : "",
     };
 }
@@ -251,6 +298,11 @@ export function happyAgentPoliciesStoreCreate(
     const schemasReading = new Set<HappyAgentPolicyKind>();
     /** The kinds whose objects have been read; each is read once per watch. */
     const objectsRead = new Set<HappyAgentPolicyKind>();
+    /**
+     * Where the kinds come from: not read yet this watch, being read, the
+     * cluster's list, or the listed policies for a cluster too old to list them.
+     */
+    let kindsSource: "unread" | "reading" | "cluster" | "policies" = "unread";
     /** Whether the memory names were asked for while the page is watched. */
     let memoryNamesAsked = false;
     /** The memory read in flight, so a newer read supersedes an older answer. */
@@ -275,7 +327,7 @@ export function happyAgentPoliciesStoreCreate(
      * them in the editor. A kind with no listing here keeps its IDs.
      */
     const objectsLoad = (kind: HappyAgentPolicyKind): void => {
-        const routes = NAME_ROUTES[kind];
+        const routes = NAME_ROUTES[kind] ?? [];
         if (disposed || routes.length === 0 || objectsRead.has(kind)) return;
         objectsRead.add(kind);
         void Promise.all(
@@ -368,8 +420,34 @@ export function happyAgentPoliciesStoreCreate(
 
     /** Names the targets of every listed policy, by reading each kind once. */
     const targetsName = (policies: readonly HappyAgentPolicy[]): void => {
-        for (const kind of HAPPY_AGENT_POLICY_KINDS)
-            if (policies.some((policy) => policy.targets.kind === kind)) objectsLoad(kind);
+        for (const kind of new Set(policies.map((policy) => policy.targets.kind)))
+            objectsLoad(kind);
+    };
+
+    /**
+     * Reads every kind a policy may be on, once per watch. A cluster too old
+     * to list them refuses the read; its kinds are then those its policies
+     * are on. Any other failure is tried again on the next list read.
+     */
+    const kindsLoad = (): void => {
+        if (disposed || kindsSource !== "unread") return;
+        kindsSource = "reading";
+        void deps.request("GET", "v0/policies/schema").then(
+            (answer) => {
+                if (disposed || kindsSource !== "reading") return;
+                kindsSource = "cluster";
+                store.setState({ kinds: kindsRead(answer) }, false);
+            },
+            (error: unknown) => {
+                if (disposed || kindsSource !== "reading") return;
+                if (!(error instanceof HappyCloudRequestRefusal && error.status === 400)) {
+                    kindsSource = "unread";
+                    return;
+                }
+                kindsSource = "policies";
+                store.setState({ kinds: kindsListed(store.getState().policies) }, false);
+            },
+        );
     };
 
     function load(): void {
@@ -380,6 +458,7 @@ export function happyAgentPoliciesStoreCreate(
         }
         timerCancel();
         reading = true;
+        kindsLoad();
         void deps.request("GET", "v0/policies").then(
             (answer) => {
                 reading = false;
@@ -396,6 +475,9 @@ export function happyAgentPoliciesStoreCreate(
                         ...rest,
                         loading: false,
                         canChange: recordOf(answer)?.canChange === true,
+                        ...(kindsSource === "policies"
+                            ? { kinds: kindsKeep(current.kinds, policies) }
+                            : {}),
                         policies: referencesPreserve(
                             current.policies,
                             policies.map((policy) => {
@@ -459,6 +541,7 @@ export function happyAgentPoliciesStoreCreate(
         follower = undefined;
         timerCancel();
         objectsRead.clear();
+        if (kindsSource === "reading") kindsSource = "unread";
         memoryNamesAsked = false;
         memoryNamesReading?.abort();
         memoryNamesReading = undefined;
@@ -595,6 +678,7 @@ const UNAVAILABLE: HappyAgentPoliciesSnapshot = {
     loading: false,
     policies: [],
     canChange: false,
+    kinds: [],
     schemas: new Map(),
     objects: new Map(),
     targetNames: new Map(),

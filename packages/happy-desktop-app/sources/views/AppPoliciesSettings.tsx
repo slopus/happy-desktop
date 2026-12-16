@@ -23,6 +23,7 @@ export function AppPoliciesSettings(props: {
     return (
         <HappyAgentPoliciesSettings
             canChange={snapshot.canChange}
+            kinds={snapshot.kinds}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             loading={snapshot.loading}
             {...(snapshot.memoryNames ? { memoryNames: snapshot.memoryNames } : {})}
