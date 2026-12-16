@@ -4623,7 +4623,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         messagingStore.get,
         messagingStore.get,
     );
-    // Voice calls in the server's channels and direct messages, where it has them.
+    // Voice calls in the server's channels and direct messages, where it has
+    // them and its `voice_calls` flag is on (`messaging.voiceCalls`). Turned
+    // off mid-call, the store stays until that call ends, while
+    // `callsHistory` gives none: no button, banner, calls in the transcript or
+    // player, and nothing rings.
     const callsStore = messagingStore.calls(callMediaOpen);
     // Hidden ones included: an open channel keeps its name and menu once hidden.
     const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];

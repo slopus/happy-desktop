@@ -2,6 +2,7 @@ import {
     happyCallsHistoryStoreCreate,
     type HappyCallsHistoryStore,
 } from "../calls/callsHistoryStore.js";
+import { callsFeatureFlagRead } from "../calls/callsRead.js";
 import { happyCallsStoreCreate, type HappyCallsStore } from "../calls/callsStore.js";
 import type { HappyCallMediaOpen, HappyCallRecordingPlayerOpen } from "../calls/callsTypes.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
@@ -96,6 +97,13 @@ export interface HappyMessagingSnapshot {
     readonly failure?: UserError;
     /** The last read of the list failed; what was held stays and the read is retried. */
     readonly error?: UserError;
+    /**
+     * Whether voice calls are offered here: the server says it has them
+     * (`calls`) and turns them on (`voice_calls` among `GET /v0/config`'s
+     * `featureFlags`). Off, nothing about calls is shown or started; a call
+     * already going on runs to its end.
+     */
+    readonly voiceCalls: boolean;
 }
 
 /**
@@ -274,6 +282,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
         people: NO_PEOPLE,
         channelCreate: false,
         owner: false,
+        voiceCalls: false,
     };
     const listeners = new Set<() => void>();
     /** Every joined channel as last read or answered, by ID. */
@@ -296,8 +305,47 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
     let rosterSeen: HappyAgentTeamRoster | undefined;
     let callsStore: HappyCallsStore | undefined;
     const callsHistoryStores = new Map<HappyMessagingChannelId, HappyCallsHistoryStore>();
+    /** Whether the server's flags turn voice calls on, as `GET /v0/config` last said. */
+    let voiceCallsFlag = false;
     const callsAvailable = (): boolean =>
-        !disposed && happyAgentHealthCapability(deps.sync.health(), "calls");
+        !disposed && voiceCallsFlag && happyAgentHealthCapability(deps.sync.health(), "calls");
+    /** Publishes whether calls are offered, and tells the calls store when that changes. */
+    const voiceCallsPublish = (): void => {
+        const available = callsAvailable();
+        callsStore?.availableUpdate(available);
+        if (!available && callsHistoryStores.size > 0) {
+            // Their pages are no longer shown, and a recording playing stops.
+            for (const history of callsHistoryStores.values()) history[Symbol.dispose]();
+            callsHistoryStores.clear();
+        }
+        if (snapshot.voiceCalls !== available) publish({ voiceCalls: available });
+    };
+    let voiceCallsReading = false;
+    let voiceCallsAgain = false;
+    /** Reads the server's feature flags again; a failed read keeps what was known. */
+    const voiceCallsRead = (): void => {
+        if (disposed || listeners.size === 0) return;
+        if (voiceCallsReading) {
+            voiceCallsAgain = true;
+            return;
+        }
+        voiceCallsReading = true;
+        voiceCallsAgain = false;
+        void deps
+            .request("GET", "v0/config")
+            .then(
+                (answer) => {
+                    if (disposed) return;
+                    voiceCallsFlag = callsFeatureFlagRead(answer);
+                    voiceCallsPublish();
+                },
+                () => undefined,
+            )
+            .finally(() => {
+                voiceCallsReading = false;
+                if (voiceCallsAgain) voiceCallsRead();
+            });
+    };
     let follow: AbortController | undefined;
     let reading = false;
     let readAgain = false;
@@ -454,7 +502,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             let greeted = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: [...HAPPY_MESSAGING_EVENT_TYPES],
+                events: [...HAPPY_MESSAGING_EVENT_TYPES, "config.updated"],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -463,7 +511,13 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 if (input.kind === "update") {
                     const kind = input.update.kind;
                     if (kind !== "event" && kind !== "connected" && kind !== "state_lost") continue;
+                    // The server's flags may have changed; the list has not.
+                    if (kind === "event" && input.update.event.type === "config.updated") {
+                        voiceCallsRead();
+                        continue;
+                    }
                 }
+                if (input.kind !== "update" || input.update.kind !== "event") voiceCallsRead();
                 load();
             }
         })().catch(() => undefined);
@@ -623,6 +677,7 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
                 followStart();
                 // Subscribing during React's commit never publishes synchronously.
                 queueMicrotask(load);
+                queueMicrotask(voiceCallsRead);
             }
             let released = false;
             return () => {
@@ -781,7 +836,9 @@ export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {
             publish({});
         },
         calls(mediaOpen) {
-            if (!callsAvailable()) return undefined;
+            if (disposed) return undefined;
+            // Once made, the store stays: with calls turned off it only lets a call going on end.
+            if (callsStore === undefined && !callsAvailable()) return undefined;
             return (callsStore ??= happyCallsStoreCreate({
                 request: deps.request,
                 sync: deps.sync,
@@ -872,6 +929,7 @@ const INERT_SNAPSHOT: HappyMessagingSnapshot = {
     people: NO_PEOPLE,
     channelCreate: false,
     owner: false,
+    voiceCalls: false,
 };
 
 /** Where there is no messaging: it never reads and never changes. */

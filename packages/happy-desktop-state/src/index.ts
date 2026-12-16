@@ -359,6 +359,7 @@ export {
     type HappyCallsHistoryStore,
     type HappyCallsHistoryStoreDeps,
 } from "./calls/callsHistoryStore.js";
+export { HAPPY_CALLS_FEATURE_FLAG } from "./calls/callsRead.js";
 export * from "./messaging/messagingTypes.js";
 export {
     happyMessagingStoreNoop,
