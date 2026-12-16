@@ -18,11 +18,25 @@ export interface HappyAgentAutomatonAuthorFace {
     readonly imageUrl?: string;
 }
 
+/** The automaton as its replies are authored: an agent, as any agent chat's replies are. */
+export function automatonConversationAuthor(
+    automaton: HappyAgentAutomatonAuthorFace,
+): ConversationAuthor {
+    return {
+        id: `automaton:${automaton.id}`,
+        username: automaton.id,
+        kind: "agent",
+        displayName: automaton.name,
+        ...(automaton.imageUrl ? { imageUrl: automaton.imageUrl } : {}),
+    };
+}
+
 /**
- * An automaton's visible messages as transcript rows: a person's message on
- * their name and face, the reader's own on the right, and the automaton's
- * replies on its name and face. The agent's transcript is never among them,
- * so there are no turns, tools, or traces to fold.
+ * An automaton's visible messages as transcript rows, read as an agent chat
+ * reads: the automaton's replies as the agent's prose, the reader's own
+ * messages in their bubble, and a teammate's in theirs on their name. The
+ * agent's transcript is never among them, so there are no turns, tools, or
+ * traces to fold.
  */
 export function automatonConversationEntries(
     chat: Pick<HappyAgentAutomatonChatSnapshot, "automatonId" | "messages" | "sending">,
@@ -30,15 +44,7 @@ export function automatonConversationEntries(
     people: ReadonlyMap<string, HappyAgentAutomatonPerson>,
     viewerId: string | undefined,
 ): readonly ConversationEntry[] {
-    const automatonAuthor: ConversationAuthor = {
-        id: `automaton:${automaton.id}`,
-        // The seed its own row's placeholder is picked by, so a reply wears the same face.
-        userId: automaton.id,
-        username: automaton.id,
-        kind: "human",
-        displayName: automaton.name,
-        ...(automaton.imageUrl ? { imageUrl: automaton.imageUrl } : {}),
-    };
+    const automatonAuthor = automatonConversationAuthor(automaton);
     const person = (userId: string | null): ConversationAuthor => {
         const known = userId === null ? undefined : people.get(userId);
         return {
