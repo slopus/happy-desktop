@@ -58,6 +58,8 @@ interface FakeRecording {
 export interface FakeCallsCluster {
     readonly request: HappyCloudRequest;
     readonly requests: FakeCallsCall[];
+    /** The call each heartbeat this window sent named, in order. */
+    readonly heartbeats: readonly string[];
     /** Adds a channel or direct message with its members, the reader included where they are. */
     channelAdd(input: {
         readonly id: string;
@@ -90,10 +92,10 @@ export interface FakeCallsCluster {
 export interface FakeCallsClusterOptions {
     /** The reader, whose requests these are. */
     readonly viewerId: string;
-    /** The relay sessions name. */
+    /** The relay endpoint each session's URL starts with. */
     readonly relayUrl?: string;
-    /** How long a session's credential lasts. */
-    readonly tokenTtlMs?: number;
+    /** How long each session's relay credential lasts. */
+    readonly relayTtlMs?: number;
     /** Each change, as the cluster publishes it. */
     readonly event?: (
         type: "calls.call.updated" | "calls.recording.updated",
@@ -107,13 +109,14 @@ const RING_MS = 45_000;
 export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCallsCluster {
     let clock = options.now ?? 1_800_000_000_000;
     let serial = 0;
-    const ttl = options.tokenTtlMs ?? 600_000;
-    const relayUrl = options.relayUrl ?? "https://relay.happy.test/";
+    const relayUrl = options.relayUrl ?? "https://relay.happy.test";
     const channels = new Map<string, { kind: "channel" | "dm"; members: Set<string> }>();
     const calls = new Map<string, FakeCall>();
     const recordings = new Map<string, FakeRecording>();
     const files = new Map<string, Blob>();
     const requests: FakeCallsCall[] = [];
+    /** The calls each heartbeat named, in order. */
+    const heartbeats: string[] = [];
     const refusals: { method: string; pathStart: string; status: number; body: unknown }[] = [];
     const failures: { method: string; pathStart: string }[] = [];
 
@@ -180,13 +183,29 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
         }
         return participant;
     };
+    /** Each call's media key, the same for everyone in it and across `/token`. */
+    const keys = new Map<string, string>();
+    const keyOf = (callId: string): string => {
+        let key = keys.get(callId);
+        if (key === undefined) {
+            const bytes = crypto.getRandomValues(new Uint8Array(32));
+            key = btoa(String.fromCharCode(...bytes));
+            keys.set(callId, key);
+        }
+        return key;
+    };
     const session = (callId: string, participant: FakeParticipant) => ({
-        relayUrl,
-        token: `token_${String(++serial)}`,
-        expiresAt: clock + ttl,
-        root: `calls/${callId}`,
+        relay: {
+            // A new credential in the URL's path with each session, as a shared relay's.
+            url: `${relayUrl}/relay_token_${String(++serial)}`,
+            protocols: ["moq-transport-18"],
+            expiresAt: clock + (options.relayTtlMs ?? 3_600_000),
+        },
+        namespace: `calls/${callId}`,
+        publish: `calls/${callId}/${participant.participantId}`,
         participantId: participant.participantId,
         codecs: { preferred: "mp4a.40.2", fallback: "opus" },
+        media: { scheme: "happy-calls-frame-v1", key: keyOf(callId) },
     });
     const start = (channelId: string, userId: string) => {
         const channel = channels.get(channelId);
@@ -312,6 +331,26 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                     throw new HappyCloudRequestRefusal("Not in this call.", "not_in_call", 409, {});
                 return { session: session(call.id, participant) };
             }
+            if (method === "POST" && action === "heartbeat") {
+                if (call.status === "ended")
+                    throw new HappyCloudRequestRefusal(
+                        "This call has ended.",
+                        "call_ended",
+                        409,
+                        {},
+                    );
+                const participant = call.participants.find(
+                    (entry) => entry.userId === viewer && entry.leftAt === null,
+                );
+                if (!participant)
+                    throw new HappyCloudRequestRefusal("Not in this call.", "not_in_call", 409, {});
+                heartbeats.push(call.id);
+                if (!participant.connected) {
+                    participant.connected = true;
+                    changed(call);
+                }
+                return {};
+            }
             if (method === "POST" && action === "leave") {
                 leave(call, viewer);
                 return { call: wire(call) };
@@ -364,6 +403,7 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
     return {
         request,
         requests,
+        heartbeats,
         channelAdd(input) {
             channels.set(input.id, { kind: input.kind, members: new Set(input.members) });
         },
