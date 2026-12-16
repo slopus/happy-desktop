@@ -1,6 +1,6 @@
 /** The HTML artifact sandbox on the server and on the embedding element. Never share an origin. */
 export const artifactViewerSandbox =
-    "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads";
+    "allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock";
 
 /**
  * The server's public, data-free artifact viewer can run scripts under the usual

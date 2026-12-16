@@ -81,6 +81,8 @@ export function HappyAgentSpaceFrame({
         );
     return (
         <iframe
+            // A game may take the screen; Escape gives it back.
+            allow="fullscreen"
             className="happy-agent-space-frame"
             data-happy-desktop-ui="happy-agent-space-frame"
             ref={frame}

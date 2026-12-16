@@ -11,8 +11,13 @@ const labels = {
     camera: "use the camera",
     midi: "use MIDI devices",
     notifications: "show notifications",
-    pointerLock: "capture the pointer",
 } as const;
+/**
+ * What a page may always do, as in Chrome: a game captures the mouse, takes
+ * the screen, and keeps Escape while it has it. The person leaves each with
+ * Escape, held when the page keeps it, so none needs asking.
+ */
+const granted: ReadonlySet<string> = new Set(["pointerLock", "fullscreen", "keyboardLock"]);
 type Permission = keyof typeof labels;
 type Scope = { origin: string; embeddingOrigin: string };
 type Decision = Scope & { permission: Permission; allowed: boolean };
@@ -158,6 +163,10 @@ export async function browserPermissionsInstall(
     // saved decisions after the first answer. Unrelated sites remain independent.
     const pending = new Map<string, Promise<void>>();
     const request: RequestHandler = (contents, permission, callback, details) => {
+        if (granted.has(permission)) {
+            callback(true);
+            return;
+        }
         const origin = originOf(details.requestingUrl);
         const embeddingOrigin = details.isMainFrame
             ? origin
@@ -207,6 +216,7 @@ export async function browserPermissionsInstall(
         });
     };
     const check: CheckHandler = (contents, permission, requestingOrigin, details) => {
+        if (granted.has(permission)) return true;
         const origin = originOf(
             permission === "media"
                 ? (details.securityOrigin ?? requestingOrigin)
