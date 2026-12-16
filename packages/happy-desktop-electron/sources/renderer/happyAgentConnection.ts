@@ -87,7 +87,12 @@ import { happyAgentProfileSourceCreate } from "./happyAgentProfileSource";
 import { happyAgentTranscriptConnectCreate } from "./happyAgentTranscriptSource";
 import { happyAgentUsageSourceCreate } from "./happyAgentUsageSource";
 import { cloudSignInListenerOf } from "./desktopCloudSignInListener";
-import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
+import type {
+    DesktopConfigStores,
+    HappyAgentCloudObserve,
+    HappyAgentConfigObserve,
+    HappyAgentMobilePairingObserve,
+} from "./desktopAnalytics";
 
 export interface HappyAgentProtocolMismatch {
     readonly message: string;
@@ -271,6 +276,8 @@ export interface HappyAgentSessionDeps {
     readonly mobilePairingObserve?: HappyAgentMobilePairingObserve;
     /** Observes a Happy Cloud server's setup and invites while they are shown. */
     readonly cloudObserve?: HappyAgentCloudObserve;
+    /** Observes this connection's Settings and configuration stores while they are used. */
+    readonly configObserve?: HappyAgentConfigObserve;
     /**
      * A top-level session on this connection finished a turn. Delegated
      * subagent runs never arrive here; whether the window says anything about
@@ -575,6 +582,22 @@ export function happyAgentConnectionOpen(input: {
     // Settings show the same pairing, and both count its codes down.
     const clock = happyAgentClockStoreCreate();
     const pairingObserve = input.deps.mobilePairingObserve;
+    /** A Settings or configuration store, observed for analytics where it listens. */
+    function configObserved<K extends keyof DesktopConfigStores>(
+        kind: K,
+        store: DesktopConfigStores[K],
+    ): DesktopConfigStores[K];
+    function configObserved<K extends keyof DesktopConfigStores>(
+        kind: K,
+        store: DesktopConfigStores[K] | undefined,
+    ): DesktopConfigStores[K] | undefined;
+    function configObserved<K extends keyof DesktopConfigStores>(
+        kind: K,
+        store: DesktopConfigStores[K] | undefined,
+    ): DesktopConfigStores[K] | undefined {
+        const observe = input.deps.configObserve;
+        return store && observe ? observe.store(kind, store) : store;
+    }
     const connectorStore = happyAgentMobileConnectorStoreCreate({
         client: directClient,
         sync: agentConnection.sync,
@@ -797,8 +820,8 @@ export function happyAgentConnectionOpen(input: {
     });
     // Keep account authentication subscribed for this connection's lifetime so
     // browser callbacks are handled even when Settings is closed or reloading.
-    const cloudStore = client.cloud();
-    const profileStore = client.profile();
+    const cloudStore = configObserved("cloud", client.cloud());
+    const profileStore = configObserved("profile", client.profile());
     const accountKeepWarm: (() => void)[] = [];
     const setup: AppHappyAgentSetup | undefined = profileStore
         ? {
@@ -809,10 +832,11 @@ export function happyAgentConnectionOpen(input: {
               retry: () => agentConnection.retry(),
               ...(cloudRequest
                   ? {
-                        cloudProviders: () => client.cloudProviders(),
-                        plugins: () => client.plugins(),
-                        payments: () => client.payments(),
-                        providers: () => client.providers(),
+                        cloudProviders: () =>
+                            configObserved("cloudProviders", client.cloudProviders()),
+                        plugins: () => configObserved("plugins", client.plugins()),
+                        payments: () => configObserved("payments", client.payments()),
+                        providers: () => configObserved("providers", client.providers()),
                     }
                   : {}),
           }
@@ -928,34 +952,39 @@ export function happyAgentConnectionOpen(input: {
                     debugLog,
                     host: input.host,
                     happyIntegration: () =>
-                        (happyIntegration ??= pairingObserve
-                            ? pairingObserve.integration(client.happyIntegration())
-                            : client.happyIntegration()),
-                    mobileConnector: () => client.mobileConnector(),
+                        (happyIntegration ??= configObserved(
+                            "happyIntegration",
+                            pairingObserve
+                                ? pairingObserve.integration(client.happyIntegration())
+                                : client.happyIntegration(),
+                        )),
+                    mobileConnector: () =>
+                        configObserved("mobileConnector", client.mobileConnector()),
                     models: client.models,
                     profile: () => profileStore,
                     providerUsage: client.providerUsage(),
                     modelUses,
-                    providers: client.providers(),
-                    providerSignIn: () => client.providerSignIn(),
+                    providers: configObserved("providers", client.providers()),
+                    providerSignIn: () => configObserved("providerSignIn", client.providerSignIn()),
                     thisComputer: () => client.thisComputer(),
-                    cloudProviders: () => client.cloudProviders(),
+                    cloudProviders: () => configObserved("cloudProviders", client.cloudProviders()),
                     cloudUsage: () => client.cloudUsage(),
-                    repositories: () => client.repositories(),
-                    compute: () => client.compute(),
-                    tunnels: () => client.tunnels(),
+                    repositories: () => configObserved("repositories", client.repositories()),
+                    compute: () => configObserved("compute", client.compute()),
+                    tunnels: () => configObserved("tunnels", client.tunnels()),
                     computerMonitor: (computerId) => client.computerMonitor(computerId),
                     featureAvailability: () => client.featureAvailability(),
-                    cloudTeams: () => client.cloudTeams(),
+                    cloudTeams: () => configObserved("cloudTeams", client.cloudTeams()),
                     pipelines: () => client.pipelines(),
                     handbook: () => client.handbook(),
                     pipeline: (pipelineId) => client.pipeline(pipelineId),
                     pipelineRun: (runId) => client.pipelineRun(runId),
                     pipelineNodeLog: (runId, nodeId) => client.pipelineNodeLog(runId, nodeId),
                     team: () => client.team(),
-                    onboardingSettings: () => client.onboardingSettings(),
-                    payments: () => client.payments(),
-                    plugins: () => client.plugins(),
+                    onboardingSettings: () =>
+                        configObserved("onboardingSettings", client.onboardingSettings()),
+                    payments: () => configObserved("payments", client.payments()),
+                    plugins: () => configObserved("plugins", client.plugins()),
                     genUiActions: () => client.genUiActions(),
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),
@@ -984,15 +1013,16 @@ export function happyAgentConnectionOpen(input: {
                     taskCheckouts: (agentIds) => client.taskCheckouts(agentIds),
                     cloudChatAccount: (agentId) => client.cloudChatAccount(agentId),
                     taskRepositories: () => client.taskRepositories(),
-                    voiceSettings: client.voiceSettings(),
-                    taskSettings: () => client.taskSettings(),
-                    surfaceSettings: () => client.surfaceSettings(),
+                    voiceSettings: configObserved("voiceSettings", client.voiceSettings()),
+                    taskSettings: () => configObserved("taskSettings", client.taskSettings()),
+                    surfaceSettings: () =>
+                        configObserved("surfaceSettings", client.surfaceSettings()),
                     workspace: preparedWorkspace,
                     instructions: client.instructions(),
                     securityPolicy: client.securityPolicy(),
-                    secrets: () => client.secrets(),
-                    clusterSecrets: () => client.clusterSecrets(),
-                    policies: () => client.policies(),
+                    secrets: () => configObserved("secrets", client.secrets()),
+                    clusterSecrets: () => configObserved("clusterSecrets", client.clusterSecrets()),
+                    policies: () => configObserved("policies", client.policies()),
                     artifacts: client.artifacts(),
                     spaces: () => client.spaces(),
                     feed: client.feed(),

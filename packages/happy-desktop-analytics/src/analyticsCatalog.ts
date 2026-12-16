@@ -89,6 +89,7 @@ export const ANALYTICS_EFFORTS = [
     "xhigh",
     "max",
     "ultra",
+    "persistent",
 ] as const;
 export type AnalyticsEffort = (typeof ANALYTICS_EFFORTS)[number];
 
@@ -243,6 +244,8 @@ export const ANALYTICS_GETTING_IN_STEPS = [
     "waitlist",
     "qr_sign_in",
     "invite",
+    /** A team server's own sign-in, shown again once its session ended. */
+    "server_sign_in",
 ] as const;
 export type AnalyticsGettingInStep = (typeof ANALYTICS_GETTING_IN_STEPS)[number];
 
@@ -458,23 +461,466 @@ export type AnalyticsLanding = (typeof ANALYTICS_LANDINGS)[number];
 export const ANALYTICS_INVITE_SURFACES = ["onboarding", "settings"] as const;
 export type AnalyticsInviteSurface = (typeof ANALYTICS_INVITE_SURFACES)[number];
 
-/** The screens `screen_viewed` names; any other sends nothing. */
-export const ANALYTICS_SCREENS = [
+/**
+ * The core screens: counted once per arrival, never again for the same one
+ * within 5 seconds, and with no tap tracking on them.
+ */
+export const ANALYTICS_CORE_SCREENS = [
     "home",
     "conversation",
     "activity",
     "artifacts",
     "artifact",
-    "account_add",
-    "settings",
-    "team_members",
-    "teams",
-    "computers",
-    "model_providers",
-    "plugins",
     "handbook",
+    "vault",
 ] as const;
-export type AnalyticsScreen = (typeof ANALYTICS_SCREENS)[number];
+export type AnalyticsCoreScreen = (typeof ANALYTICS_CORE_SCREENS)[number];
+
+/**
+ * Accounts, Settings and its pages, and every configuration sheet and dialog:
+ * counted on every arrival, and where controls are recorded. The desktop has
+ * no account switcher, its rail being always on screen, and its invites are
+ * part of Members, so neither of those screens is listed.
+ */
+export const ANALYTICS_CONFIG_SCREENS = [
+    "account_add",
+    "account_remove_confirm",
+    "sign_out_confirm",
+    "settings",
+    "settings_search",
+    "settings_general",
+    "settings_account",
+    "settings_profile",
+    "settings_appearance",
+    "settings_language",
+    "settings_agents",
+    "settings_voice",
+    "settings_data_storage",
+    "settings_connection",
+    "settings_privacy",
+    "settings_about",
+    "settings_changelog",
+    "settings_backup",
+    "settings_notifications",
+    "settings_usage",
+    "settings_system_monitor",
+    "settings_billing",
+    "settings_secrets",
+    "settings_secret",
+    "settings_instructions",
+    "settings_security_policy",
+    "settings_policies",
+    "settings_sharing",
+    "settings_tunnels",
+    "settings_repositories",
+    "settings_mobile_access",
+    "settings_browser",
+    "settings_terminal",
+    "settings_tools",
+    "settings_this_computer",
+    "settings_experimental",
+    "settings_developer",
+    "settings_support",
+    "team_members",
+    "member_profile",
+    "teams",
+    "team",
+    "computers",
+    "computer",
+    "machine",
+    "model_providers",
+    "provider_accounts",
+    "provider_account",
+    "plugins",
+    "plugin",
+    "plugin_installation",
+    "bot_settings",
+    "channel_settings",
+    "vault_settings",
+    "connection_diagnostics",
+    "troubleshoot",
+    "provider_add",
+    "provider_api_key",
+    "provider_custom",
+    "provider_subscription",
+    "provider_sign_in",
+    "provider_models",
+    "provider_remove_confirm",
+    "computer_add",
+    "computer_rename",
+    "computer_remove_confirm",
+    "plugin_install",
+    "plugin_configure",
+    "plugin_remove_confirm",
+    "invite_create",
+    "invite_qr",
+    "invite_revoke_confirm",
+    "member_role",
+    "member_remove_confirm",
+    "team_create",
+    "team_rename",
+    "team_add_member",
+    "team_delete_confirm",
+    "server_rename",
+    "secret_add",
+    "secret_remove_confirm",
+    "profile_photo",
+    "agent_name",
+    "agent_avatar",
+    "payment_method_add",
+    "credit_purchase",
+    "spend_cap",
+    "pair_phone",
+    "phone_unpair_confirm",
+    "backup_key",
+    "tunnel_add",
+    "repository_add",
+    "enter_link",
+    "pairing_confirm",
+    "sign_in_browser",
+    "unlock_account",
+    "desktop_migration",
+] as const;
+export type AnalyticsConfigScreen = (typeof ANALYTICS_CONFIG_SCREENS)[number];
+
+/** The screens `screen_viewed` names; any other sends nothing. */
+export const ANALYTICS_SCREENS = [...ANALYTICS_CORE_SCREENS, ...ANALYTICS_CONFIG_SCREENS] as const;
+export type AnalyticsScreen = AnalyticsCoreScreen | AnalyticsConfigScreen;
+
+/** Every onboarding step the desktop shows. */
+export type AnalyticsStep = (typeof ANALYTICS_LOCAL_SETUP_STEPS)[number] | AnalyticsGettingInStep;
+
+/** The places where controls are recorded: everything but the core screens. */
+export type AnalyticsTrackedPlace =
+    | AnalyticsConfigScreen
+    | `step_${AnalyticsStep}`
+    | `gate_${AnalyticsOnboardingGate}`;
+
+/**
+ * Where a person can be: a screen, an onboarding step or gate, `other` for a
+ * screen the catalog does not list, and `none` before the first arrival.
+ */
+export type AnalyticsPlace = AnalyticsCoreScreen | AnalyticsTrackedPlace | "other" | "none";
+
+export const ANALYTICS_TRACKED_PLACES: readonly AnalyticsTrackedPlace[] = [
+    ...ANALYTICS_CONFIG_SCREENS,
+    ...[...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS].map(
+        (step) => `step_${step}` as const,
+    ),
+    ...ANALYTICS_ONBOARDING_GATES.map((gate) => `gate_${gate}` as const),
+];
+export const ANALYTICS_PLACES: readonly AnalyticsPlace[] = [
+    ...ANALYTICS_CORE_SCREENS,
+    ...ANALYTICS_TRACKED_PLACES,
+    "other",
+    "none",
+];
+
+/** Whether a place is one where controls and configuration are recorded. */
+export function analyticsPlaceTracked(place: AnalyticsPlace): place is AnalyticsTrackedPlace {
+    return (ANALYTICS_TRACKED_PLACES as readonly string[]).includes(place);
+}
+
+/**
+ * The controls `control_used` names, one vocabulary on every client: a generic
+ * word wherever it means the same thing, else `<area>.<what>`.
+ */
+export const ANALYTICS_CONTROLS = [
+    "back",
+    "close",
+    "swipe_dismiss",
+    "cancel",
+    "confirm",
+    "continue",
+    "done",
+    "skip",
+    "retry",
+    "open",
+    "more",
+    "help",
+    "learn_more",
+    "copy",
+    "share",
+    "search",
+    "refresh",
+    "edit",
+    "save",
+    "remove",
+    "terms",
+    "privacy_policy",
+    "setup.install",
+    "setup.details",
+    "sandbox.enable",
+    "subscriptions.sign_in",
+    "subscriptions.install",
+    "subscriptions.check_again",
+    "get_app.ios",
+    "get_app.android",
+    "get_app.pair",
+    "welcome.happy_cloud",
+    "welcome.my_computer",
+    "welcome.team_server",
+    "welcome.self_hosted",
+    "welcome.scan_code",
+    "welcome.enter_link",
+    "welcome.restore_account",
+    "welcome.custom_server",
+    "welcome.toggle",
+    "sign_in.apple",
+    "sign_in.google",
+    "sign_in.github",
+    "sign_in.email",
+    "sign_in.test_account",
+    "sign_in.other_account",
+    "sign_in.open_browser",
+    "email.send_code",
+    "email_code.verify",
+    "email_code.resend",
+    "email_code.change_email",
+    "servers.open",
+    "servers.create",
+    "servers.join_code",
+    "servers.scan",
+    "servers.paste_link",
+    "servers.sign_out",
+    "create_server.create",
+    "waitlist.check_again",
+    "waitlist.switch_account",
+    "install_desktop.copy_link",
+    "install_desktop.share_link",
+    "install_desktop.scan",
+    "install_desktop.enter_link",
+    "install_desktop.continue_on_phone",
+    "pair.scan",
+    "pair.enter_link",
+    "pair.torch",
+    "pair.camera_settings",
+    "pair.emoji_match",
+    "pair.emoji_mismatch",
+    "server_sign_in.continue",
+    "server_sign_in.sign_in",
+    "qr_sign_in.approve",
+    "invite.accept",
+    "invite.decline",
+    "invite.switch_account",
+    "profile.save",
+    "profile.photo",
+    "restore_account.scan",
+    "restore_account.enter_key",
+    "custom_server.save",
+    "custom_server.reset",
+    "unlock.retry",
+    "unlock.remove",
+    "gate.continue",
+    "gate.profile.save",
+    "gate.profile.photo",
+    "gate.profile.skip",
+    "gate.computer.add",
+    "gate.computer.copy_command",
+    "gate.computer.skip",
+    "gate.mobile_app.download",
+    "gate.mobile_app.pair",
+    "gate.mobile_app.notifications",
+    "gate.mobile_app.skip",
+    "gate.inference.connect",
+    "gate.inference.skip",
+    "gate.plugins.install",
+    "gate.plugins.configure",
+    "gate.plugins.skip",
+    "gate.teammates.copy_link",
+    "gate.teammates.send_email",
+    "gate.teammates.skip",
+    "gate.payment_method.add",
+    "gate.payment_method.skip",
+    "gate.payment.buy",
+    "gate.payment.skip",
+    "gate.sign_out",
+    "account.switch",
+    "account.add",
+    "account.remove",
+    "account.sign_out",
+    "account.sign_in_again",
+    "profile.edit_name",
+    "profile.edit_photo",
+    "agent.edit_name",
+    "agent.edit_avatar",
+    "provider.add",
+    "provider.connect",
+    "provider.disconnect",
+    "provider.sign_in",
+    "provider.sign_out",
+    "provider.models",
+    "provider.set_default",
+    "computer.add",
+    "computer.copy_command",
+    "computer.rename",
+    "computer.remove",
+    "computer.restart",
+    "computer.monitor",
+    "plugin.install",
+    "plugin.uninstall",
+    "plugin.enable",
+    "plugin.disable",
+    "plugin.configure",
+    "plugin.add_installation",
+    "invite.create_link",
+    "invite.send_email",
+    "invite.copy_link",
+    "invite.show_qr",
+    "invite.revoke",
+    "member.open",
+    "member.change_role",
+    "member.remove",
+    "team.create",
+    "team.rename",
+    "team.delete",
+    "team.add_member",
+    "team.remove_member",
+    "server.rename",
+    "secret.add",
+    "secret.remove",
+    "policy.edit",
+    "policy.save",
+    "phone.pair",
+    "phone.unpair",
+    "notifications.system_settings",
+    "notifications.test",
+    "billing.add_payment_method",
+    "billing.buy_credit",
+    "billing.spend_cap",
+    "backup.show_key",
+    "backup.copy_key",
+    "data.clear_cache",
+    "connection.diagnose",
+    "tunnel.add",
+    "tunnel.remove",
+    "repository.add",
+    "repository.remove",
+    "about.whats_new",
+    "about.github",
+    "about.report_issue",
+    "about.terms",
+    "about.privacy",
+    "about.eula",
+    "setting.analytics",
+    "setting.notifications",
+    "setting.notification_kind",
+    "setting.theme",
+    "setting.language",
+    "setting.animated_avatars",
+    "setting.shimmer_low_power",
+    "setting.group_tool_calls",
+    "setting.show_thinking",
+    "setting.highlight_subtasks",
+    "setting.hide_projects",
+    "setting.dictation_opens_task",
+    "setting.multilingual_dictation",
+    "setting.chat_pages",
+    "setting.context_ring",
+    "setting.subtle_send",
+    "setting.voice",
+    "setting.default_model",
+    "setting.default_effort",
+    "setting.permission_mode",
+    "setting.default_computer",
+    "setting.sandbox",
+    "setting.launch_at_login",
+    "setting.auto_update",
+    "setting.mobile_access",
+    "setting.direct_connection",
+    "setting.experiment",
+] as const;
+export type AnalyticsControl = (typeof ANALYTICS_CONTROLS)[number];
+
+/** One change to configuration the person asked for. */
+export const ANALYTICS_CONFIG_ACTIONS = [
+    "provider_connect",
+    "provider_disconnect",
+    "provider_sign_in",
+    "provider_sign_out",
+    "provider_models_change",
+    "provider_default_change",
+    "computer_add",
+    "computer_rename",
+    "computer_remove",
+    "computer_restart",
+    "plugin_install",
+    "plugin_uninstall",
+    "plugin_enable",
+    "plugin_disable",
+    "plugin_configure",
+    "invite_link_create",
+    "invite_email_send",
+    "invite_revoke",
+    "member_role_change",
+    "member_remove",
+    "team_create",
+    "team_rename",
+    "team_delete",
+    "team_member_add",
+    "team_member_remove",
+    "account_remove",
+    "account_sign_out",
+    "phone_unpair",
+    "notification_enable",
+    "notification_disable",
+    "analytics_enable",
+    "profile_save",
+    "profile_photo_change",
+    "agent_name_change",
+    "agent_avatar_change",
+    "server_rename",
+    "secret_add",
+    "secret_remove",
+    "policy_save",
+    "payment_method_add",
+    "credit_purchase",
+    "spend_cap_change",
+    "setting_save",
+    "assistant_sign_in",
+    "tunnel_add",
+    "tunnel_remove",
+    "repository_add",
+    "repository_remove",
+    "backup_key_show",
+    "custom_server_save",
+] as const;
+export type AnalyticsConfigAction = (typeof ANALYTICS_CONFIG_ACTIONS)[number];
+
+/** Why a configuration change failed: the shared error codes, and the ones only a change meets. */
+export const ANALYTICS_CONFIG_ERROR_CODES = [
+    "offline",
+    "timeout",
+    "unauthorized",
+    "forbidden",
+    "not_found",
+    "conflict",
+    "too_large",
+    "rate_limited",
+    "server_error",
+    "refused",
+    "version_mismatch",
+    "invalid_response",
+    "unsupported",
+    "invalid_input",
+    "invalid_credential",
+    "already_exists",
+    "limit_reached",
+    "payment_required",
+    "system_denied",
+    "storage_failed",
+    "browser_failed",
+    "unknown",
+] as const;
+export type AnalyticsConfigErrorCode = (typeof ANALYTICS_CONFIG_ERROR_CODES)[number];
+
+/** Where a configuration change began: a step or gate, Settings or a configuration page, or elsewhere. */
+export const ANALYTICS_CONFIG_SURFACES = ["onboarding", "settings", "other"] as const;
+export type AnalyticsConfigSurface = (typeof ANALYTICS_CONFIG_SURFACES)[number];
+
+/** How a step or gate was left unfinished; a window has no sheet to swipe down. */
+export const ANALYTICS_LEAVINGS = ["back", "close", "signed_out", "account_switched"] as const;
+export type AnalyticsLeaving = (typeof ANALYTICS_LEAVINGS)[number];
 
 export const ANALYTICS_CONVERSATION_KINDS = ["chief_of_staff", "bot", "task", "session"] as const;
 export type AnalyticsConversationKind = (typeof ANALYTICS_CONVERSATION_KINDS)[number];
@@ -496,9 +942,13 @@ export interface AnalyticsEvents {
         readonly is_cold_start: true;
     };
     /** An onboarding step came on top, once per arrival. */
-    readonly onboarding_step_viewed:
+    readonly onboarding_step_viewed: (
         | { readonly step: (typeof ANALYTICS_LOCAL_SETUP_STEPS)[number] }
-        | { readonly step: AnalyticsGettingInStep; readonly surface: AnalyticsSignInSurface };
+        | { readonly step: AnalyticsGettingInStep; readonly surface: AnalyticsSignInSurface }
+    ) & {
+        /** The place on top just before this arrival. */
+        readonly previous_screen: AnalyticsPlace;
+    };
     readonly onboarding_setup_result: (
         | { readonly result: "ok" }
         | ({
@@ -591,6 +1041,8 @@ export interface AnalyticsEvents {
         readonly gate: AnalyticsOnboardingGate;
         readonly part: AnalyticsOnboardingPart;
         readonly requirement: "required" | "optional";
+        /** The place on top just before this arrival. */
+        readonly previous_screen: AnalyticsPlace;
     };
     /** The person finished or skipped a gate and the server took it. */
     readonly onboarding_gate_completed: {
@@ -616,6 +1068,8 @@ export interface AnalyticsEvents {
     /** A screen became the top one, once per arrival. */
     readonly screen_viewed: {
         readonly screen: AnalyticsScreen;
+        /** The place on top just before this arrival. */
+        readonly previous_screen: AnalyticsPlace;
         /** For `conversation` only. */
         readonly conversation_kind?: AnalyticsConversationKind;
         /** For `artifact` only, and only a type the catalog names. */
@@ -703,6 +1157,62 @@ export interface AnalyticsEvents {
         readonly area: AnalyticsErrorArea;
         readonly code: AnalyticsErrorCode;
     };
+    /** The person used a control on an onboarding, account, Settings or configuration place. */
+    readonly control_used: {
+        readonly screen: AnalyticsTrackedPlace;
+        readonly control: AnalyticsControl;
+        /** For `open`: where it leads. */
+        readonly target?: AnalyticsPlace;
+        /** For a `setting.*` switch: its new state. */
+        readonly is_on?: boolean;
+        /** For a control naming one vendor. */
+        readonly provider_kind?: AnalyticsProviderKind;
+        /** On a gate, or a sheet a gate opened. */
+        readonly gate?: AnalyticsOnboardingGate;
+        /** On a getting-in step, as its `onboarding_step_viewed` says. */
+        readonly surface?: AnalyticsSignInSurface;
+    };
+    /** The person began one change to configuration. */
+    readonly config_started: AnalyticsConfigChange;
+    /** That change ended, once: taken, refused, or left unfinished. */
+    readonly config_ended: AnalyticsConfigChange &
+        (
+            | { readonly result: "ok" | "cancelled" }
+            | { readonly result: "failed"; readonly error_code: AnalyticsConfigErrorCode }
+        ) & {
+            /** From its `config_started`. */
+            readonly duration: AnalyticsDuration;
+        };
+    /** An onboarding step or a server's gate was left unfinished. */
+    readonly onboarding_left: (
+        | {
+              readonly step: AnalyticsStep;
+              /** On a getting-in step, as its `onboarding_step_viewed` says. */
+              readonly surface?: AnalyticsSignInSurface;
+          }
+        | {
+              readonly gate: AnalyticsOnboardingGate;
+              readonly part: AnalyticsOnboardingPart;
+              /** Leaving ended the server's onboarding, rather than going back a gate. */
+              readonly is_walk_ended: boolean;
+          }
+    ) & {
+        readonly how: AnalyticsLeaving;
+        /** From the step's or gate's latest arrival. */
+        readonly duration: AnalyticsDuration;
+    };
+}
+
+/** What `config_started` and `config_ended` say about one change. */
+export interface AnalyticsConfigChange {
+    readonly action: AnalyticsConfigAction;
+    readonly surface: AnalyticsConfigSurface;
+    /** The place it was started from. */
+    readonly screen: AnalyticsTrackedPlace;
+    /** For a provider's change, or an assistant's sign-in. */
+    readonly provider_kind?: AnalyticsProviderKind;
+    /** On a gate, or a sheet a gate opened. */
+    readonly gate?: AnalyticsOnboardingGate;
 }
 
 export type AnalyticsEventName = keyof AnalyticsEvents;
@@ -736,6 +1246,15 @@ const MODEL_RULES = {
     model_provider_kind: nullable(oneOf(ANALYTICS_PROVIDER_KINDS)),
     effort: nullable(oneOf(ANALYTICS_EFFORTS)),
 } as const;
+/** Sent with every arrival, though the catalog lets an older client leave it out. */
+const PREVIOUS_SCREEN = optional(oneOf(ANALYTICS_PLACES));
+const CONFIG_RULES = {
+    action: oneOf(ANALYTICS_CONFIG_ACTIONS),
+    surface: oneOf(ANALYTICS_CONFIG_SURFACES),
+    screen: oneOf(ANALYTICS_TRACKED_PLACES),
+    provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
+    gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
+} as const;
 const OUTCOME_RULES = {
     result: oneOf(["ok", "failed"]),
     error_code: optional(oneOf(ANALYTICS_CREATE_ERROR_CODES)),
@@ -766,6 +1285,7 @@ export const ANALYTICS_EVENT_RULES: {
     onboarding_step_viewed: {
         step: oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS]),
         surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
+        previous_screen: PREVIOUS_SCREEN,
     },
     onboarding_setup_result: {
         result: oneOf(["ok", "failed"]),
@@ -824,6 +1344,7 @@ export const ANALYTICS_EVENT_RULES: {
         gate: oneOf(ANALYTICS_ONBOARDING_GATES),
         part: oneOf(ANALYTICS_ONBOARDING_PARTS),
         requirement: oneOf(["required", "optional"]),
+        previous_screen: PREVIOUS_SCREEN,
     },
     onboarding_gate_completed: {
         gate: oneOf(ANALYTICS_ONBOARDING_GATES),
@@ -843,6 +1364,7 @@ export const ANALYTICS_EVENT_RULES: {
     },
     screen_viewed: {
         screen: oneOf(ANALYTICS_SCREENS),
+        previous_screen: PREVIOUS_SCREEN,
         conversation_kind: optional(oneOf(ANALYTICS_CONVERSATION_KINDS)),
         artifact_type: optional(oneOf(ANALYTICS_ARTIFACT_TYPES)),
     },
@@ -902,6 +1424,31 @@ export const ANALYTICS_EVENT_RULES: {
     error_shown: {
         area: oneOf(ANALYTICS_ERROR_AREAS),
         code: oneOf(ANALYTICS_ERROR_CODES),
+    },
+    control_used: {
+        screen: oneOf(ANALYTICS_TRACKED_PLACES),
+        control: oneOf(ANALYTICS_CONTROLS),
+        target: optional(oneOf(ANALYTICS_PLACES)),
+        is_on: optional(BOOL),
+        provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
+        gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
+        surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
+    },
+    config_started: CONFIG_RULES,
+    config_ended: {
+        ...CONFIG_RULES,
+        result: oneOf(["ok", "failed", "cancelled"]),
+        error_code: optional(oneOf(ANALYTICS_CONFIG_ERROR_CODES)),
+        duration: oneOf(ANALYTICS_DURATIONS),
+    },
+    onboarding_left: {
+        step: optional(oneOf([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS])),
+        gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
+        how: oneOf(ANALYTICS_LEAVINGS),
+        duration: oneOf(ANALYTICS_DURATIONS),
+        is_walk_ended: optional(BOOL),
+        surface: optional(oneOf(ANALYTICS_SIGN_IN_SURFACES)),
+        part: optional(oneOf(ANALYTICS_ONBOARDING_PARTS)),
     },
 };
 
