@@ -2,7 +2,7 @@ import { loopbackAgentListen } from "../testing/loopbackAgent";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CreateLiveSessionRequest, LiveSession } from "happy-desktop-client";
+import type { CreateLiveSessionRequest, LiveSession } from "../main/happyAgentLiveProtocol";
 import { happyAgentRendererUtilityServerCreate } from "./happyAgentRendererUtilityServer";
 import { HAPPY_AGENT_LIVE_WINDOW_HEADER, happyAgentLiveRoute } from "../main/happyAgentLiveRoute";
 

@@ -1,11 +1,9 @@
-import type { Cuid2 } from "happy-desktop-client";
-
 /** Private Electron-main → transport header. Never accepted from a renderer or sent to a daemon. */
 export const HAPPY_AGENT_LIVE_WINDOW_HEADER = "x-happy-live-window-id";
 
 export interface HappyAgentLiveRoute {
     readonly connectionId?: string;
-    readonly id?: Cuid2;
+    readonly id?: string;
     readonly action: "create" | "status" | "close" | "control";
 }
 
@@ -21,7 +19,7 @@ export function happyAgentLiveRoute(path: string): HappyAgentLiveRoute | undefin
     );
     if (!resource) return undefined;
     return {
-        id: resource[1] as Cuid2,
+        id: resource[1],
         action:
             resource[2] === "close" ? "close" : resource[2] === "control" ? "control" : "status",
         ...(connectionId ? { connectionId } : {}),

@@ -1,12 +1,11 @@
 import { Value } from "@sinclair/typebox/value";
+import { HappyAgentApiError } from "./happyAgentApi";
 import {
-    HappyAgentApiError,
     createLiveSessionRequestSchema,
     closeLiveSessionRequestSchema,
     liveSessionSchema,
-    type Cuid2,
     type LiveSession,
-} from "happy-desktop-client";
+} from "./happyAgentLiveProtocol";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";
@@ -28,7 +27,7 @@ export type HappyAgentLiveClient = Pick<
 > & { readonly connection?: (id: string) => HappyAgentLiveClient };
 
 interface LiveAttempt {
-    readonly id: Cuid2;
+    readonly id: string;
     readonly windowId: string;
     readonly client: HappyAgentLiveClient;
     readonly creation: Promise<void>;
@@ -126,7 +125,7 @@ export function happyAgentLiveBridgeCreate(options: {
                         return true;
                     }
                     // Never replay creation, even after an ambiguous or unsuccessful response.
-                    if (attempts.has(key(route, body.id as Cuid2))) {
+                    if (attempts.has(key(route, body.id))) {
                         json(response, 409, {
                             error: "This GPT-Live creation was already attempted. Read or close its resource.",
                         });
@@ -145,7 +144,7 @@ export function happyAgentLiveBridgeCreate(options: {
                     expectedId = body.id;
                     // Reserve locally before the one provider call. A renderer disconnect never retries it.
                     const resource = {
-                        id: body.id as Cuid2,
+                        id: body.id,
                         windowId,
                         ...(route.connectionId ? { connectionId: route.connectionId } : {}),
                     };
@@ -158,7 +157,7 @@ export function happyAgentLiveBridgeCreate(options: {
                         return client.createLiveSession(body, AbortSignal.timeout(30_000));
                     });
                     const attempt: LiveAttempt = {
-                        id: body.id as Cuid2,
+                        id: body.id,
                         windowId,
                         client,
                         creation: creation.then(

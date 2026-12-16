@@ -1,4 +1,4 @@
-import { completeOAuthSignIn } from "happy-desktop-client";
+import { completeOAuthSignIn } from "./oauthSignIn";
 import { afterEach, expect, it, vi } from "vitest";
 import type { HappyCloudStoredSession, HappyCloudVault } from "./happyCloudVault";
 import { serverSessionsCreate, type ServerSessionsDeps } from "./serverSessions";

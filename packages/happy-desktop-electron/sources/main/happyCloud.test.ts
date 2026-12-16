@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beginOAuthSignIn } from "happy-desktop-client";
+import { beginOAuthSignIn } from "./oauthSignIn";
 import { expect, it, vi } from "vitest";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,

@@ -1,7 +1,7 @@
 import { access, constants, realpath, stat } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { isAbsolute, normalize, posix, resolve, win32 } from "node:path";
-import type { happyAgentProtocol } from "happy-desktop-state";
+import type { HealthResponse } from "./happyAgentApi";
 import type { LocalAssistantId } from "../shared/desktopContract";
 import { execFileHidden } from "./childProcess";
 import { environmentRead } from "./localApps";
@@ -13,8 +13,6 @@ import {
     happyAgentDaemonTokenRead,
     type HappyAgentDaemonPaths,
 } from "./happyAgentDaemonClient";
-
-type HealthResponse = happyAgentProtocol.HealthResponse;
 
 const nodePathMarker = "__HAPPY_NODE_PATH__=";
 const nodeVersionMarker = "__HAPPY_NODE_VERSION__=";
