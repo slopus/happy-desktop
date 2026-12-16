@@ -46,3 +46,15 @@
     font-size: 14px;
     line-height: 20px;
 }
+
+/* The Chief of Staff's rounded square, as its agent avatar draws it
+   elsewhere: a quarter of its side (as at sm and md), 24px at 96px. The
+   still and the clip sit 1px inside the scene's border, so 23px. */
+.happy-chief-intro__picture .happy-empty-state-video {
+    border-radius: 24px;
+}
+
+.happy-chief-intro__picture .happy-empty-state-video__poster,
+.happy-chief-intro__picture .happy-empty-state-video__clip {
+    border-radius: 23px;
+}
