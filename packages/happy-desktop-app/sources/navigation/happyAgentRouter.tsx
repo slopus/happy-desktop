@@ -710,6 +710,12 @@ const pipelineRunRoute = createRoute({
     path: "/pipeline-runs/$happyAgentId/$runId",
 });
 
+/** One automaton on the Happy Cloud server that keeps it: its canvas and its chat. */
+const automatonRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/automata/$happyAgentId/$automatonId",
+});
+
 /** One artifact open in the viewer, on the machine that keeps it. */
 const artifactRoute = createRoute({
     getParentRoute: () => workspaceRoute,
@@ -869,6 +875,7 @@ const routeTree = rootRoute.addChildren([
         pipelinesRoute,
         pipelineRoute,
         pipelineRunRoute,
+        automatonRoute,
         feedRoute,
         userProfileRoute,
         messagingChannelRoute,
@@ -994,6 +1001,7 @@ function HappyAgentWorkspaceLayout() {
             matched.has(pipelinesRoute.id) ||
             matched.has(pipelineRoute.id) ||
             matched.has(pipelineRunRoute.id),
+        automaton: matched.has(automatonRoute.id),
         messagingChannel: matched.has(messagingChannelRoute.id),
         surface: matched.has(surfaceRoute.id),
         taskCreate: matched.has(taskCreateRoute.id),
@@ -1092,6 +1100,15 @@ function HappyAgentWorkspaceLayout() {
                 void navigate({
                     params: { happyAgentId, pipelineId },
                     to: "/pipelines/$happyAgentId/$pipelineId",
+                })
+            }
+            {...(shows.automaton && params.automatonId !== undefined
+                ? { automatonId: params.automatonId }
+                : {})}
+            onAutomatonOpen={(happyAgentId, automatonId) =>
+                void navigate({
+                    params: { happyAgentId, automatonId },
+                    to: "/automata/$happyAgentId/$automatonId",
                 })
             }
             {...(shows.artifacts && params.artifactId !== undefined
