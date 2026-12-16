@@ -12,7 +12,7 @@ const KINDS = [
         tile: 2,
         title: "Private computers",
         description:
-            "Yours, like the one you connected Happy Desktop on. Only your own agents can use them. Each agent asks you once, and the agents it creates come with it.",
+            "Only your agents can use these. When one asks, approving it also covers the agents it creates.",
     },
     {
         id: "team",
@@ -20,7 +20,7 @@ const KINDS = [
         tile: 0,
         title: "Team computers",
         description:
-            "Shared by the server and set up by admins. Any teammate's agents use them without asking.",
+            "Shared by the team and set up by admins. Agents with access can join without asking each time.",
     },
 ] as const;
 

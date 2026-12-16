@@ -450,6 +450,15 @@ export function happyAgentGenUiActionResultsStoreCreate(deps: {
             if (disposed || !source.origin || !source.toolCall)
                 throw new UserError("This approval is unavailable.");
             const key = keyOf(source, element);
+            /* One answer stands on a card. A lost answer to the other button is not
+               retried later: its ID would replay what it said, not what was last asked. */
+            for (const [held, other] of unanswered)
+                if (
+                    other.kind === "compute_approval" &&
+                    other.element !== element &&
+                    happyAgentGenUiCardSame(other.source, source)
+                )
+                    unanswered.delete(held);
             const sub: Submission = unanswered.get(key) ?? {
                 source,
                 element,

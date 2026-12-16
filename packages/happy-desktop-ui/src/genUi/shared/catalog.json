@@ -710,7 +710,7 @@
                             "type": {
                                 "const": "team_computers"
                             },
-                            "description": "Opens the host's settings for the team's computers, where people who may manage them set them up and change who may use them. It takes no other fields.",
+                            "description": "Shows the host's explanation of private and team computers, and a way to ask for a team computer. It takes no other fields.",
                             "required": true
                         }
                     }

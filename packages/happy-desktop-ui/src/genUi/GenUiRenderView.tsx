@@ -207,6 +207,8 @@ const APPROVAL_REFUSED: Partial<Record<GenUiActionType, string>> = {
 };
 /** What a decided `compute_approval` button says in place of its label. */
 const COMPUTE_DECISION_LABEL = { approved: "Approved", denied: "Denied" } as const;
+/** The one group a join card's answers share, apart from any the document names. */
+const COMPUTE_ANSWER_GROUP = "\u0000compute_approval";
 const NONE_SETTLED: ReadonlySet<string> = new Set();
 const NO_RESULTS: ReadonlyMap<string, HappyAgentGenUiActionResult> = new Map();
 
@@ -227,9 +229,12 @@ const DONE_MS = 1_600;
 function useActivation(
     elementKey: string,
     action: GenUiAction | undefined,
-    group: string | undefined,
+    given: string | undefined,
 ) {
     const host = useContext(HostContext);
+    /* A join card's answers are one choice whatever the document says: while one is
+       on its way the others wait, and a refusal lets them all go again. */
+    const group = action?.type === "compute_approval" ? COMPUTE_ANSWER_GROUP : given;
     const form = useContext(GenUiFormContext);
     const [pressed, setPress] = useState<Press>("idle");
     const [refusal, setRefusal] = useState<string>();
@@ -249,14 +254,32 @@ function useActivation(
               (sent || (form.open && (form.sending === undefined || form.sending === elementKey)))
             : host.supported(action));
     const picked = group === undefined ? undefined : host.picked.get(group);
+    /* The server's newest answer settles a join card, decided or refused: only the
+       element it names shows it, and every answer rests. */
+    const answered =
+        action?.type === "compute_approval"
+            ? [...host.results.values()].reduce<HappyAgentGenUiActionResult | undefined>(
+                  (newest, told) =>
+                      told.kind === "compute_approval" && (!newest || told.at > newest.at)
+                          ? told
+                          : newest,
+                  undefined,
+              )
+            : undefined;
+    const decided = answered !== undefined;
+    const result =
+        action?.type === "compute_approval"
+            ? answered?.element === elementKey
+                ? answered.outcome
+                : undefined
+            : host.results.get(elementKey)?.outcome;
+    /* A join card's pick marks the answer only until the server says which stands. */
     const chosen =
-        (picked !== undefined && picked === elementKey) || host.settled.has(elementKey) || sent;
-    const result = host.results.get(elementKey)?.outcome;
-    /* One answer settles a join card: once any of its buttons has one, decided or
-       refused, they all rest. */
-    const decided =
-        action?.type === "compute_approval" &&
-        [...host.results.values()].some((told) => told.kind === "compute_approval");
+        answered !== undefined
+            ? answered.element === elementKey && answered.outcome.type === "success"
+            : (picked !== undefined && picked === elementKey) ||
+              host.settled.has(elementKey) ||
+              sent;
     const disabled =
         !supported ||
         (picked !== undefined && !chosen) ||

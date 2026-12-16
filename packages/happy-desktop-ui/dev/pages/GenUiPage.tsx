@@ -215,6 +215,9 @@ export function GenUiPage() {
                 const callId = source.toolCall?.callId;
                 if (!callId) return;
                 await new Promise((resolve) => setTimeout(resolve, 600));
+                // No answer came back: nothing is marked, and either answer may be pressed again.
+                if (callId === "join-offline")
+                    throw new Error("Happy Cloud can’t be reached. Check your connection.");
                 if (callId === "join-refused") {
                     const message = "Only the computer's owner can answer this request.";
                     setDecisions((current) =>
@@ -364,6 +367,14 @@ export function GenUiPage() {
                 label="Join card, refused"
                 name="inline-join-card-refused"
                 number="00i"
+            />
+            <InlineCard
+                detail="Press Approve: the answer was lost on the way, so a dialog says why and both answers can be pressed again."
+                entry={genUiComputeApprovalCardEntry("join-offline")}
+                host={joinHost(true)}
+                label="Join card, connection lost"
+                name="inline-join-card-offline"
+                number="00j"
             />
             <InlineCard
                 detail="A gen_ui card whose picture is the call's media/0, with its thumbhash as the placeholder."
