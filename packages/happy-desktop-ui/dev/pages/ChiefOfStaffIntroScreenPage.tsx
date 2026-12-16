@@ -20,32 +20,19 @@ type Specimen = {
 
 const specimens: readonly Specimen[] = [
     {
-        label: "Owner",
-        detail: "the server's owner: it can run the server for them",
-        props: { owner: true },
-    },
-    {
-        label: "Member",
-        detail: "a member: it helps them get their work done",
-        props: { owner: false },
-    },
-    {
-        label: "Unnamed",
-        detail: "a server that names no Chief of Staff, and a reader whose role is unknown",
-        props: { name: null },
+        label: "Ready",
+        detail: "onboarding is finished: Start sends the first prompt",
+        props: {},
     },
     {
         label: "Starting",
         detail: "Start pressed: the first prompt is sent, then the conversation opens",
-        props: { owner: true, starting: true },
+        props: { starting: true },
     },
     {
         label: "Error",
-        detail: "Start failed; the page stays and Start tries again",
-        props: {
-            owner: true,
-            error: "Happy couldn’t reach the server. Check your connection and try again.",
-        },
+        detail: "Start failed or timed out; the page stays and Start tries again",
+        props: { error: "Happy couldn’t reach the server in time. Try again." },
     },
 ];
 
@@ -92,10 +79,8 @@ export function ChiefOfStaffIntroScreenPage() {
                                 <ThemeScope mode={mode}>
                                     <ChiefOfStaffIntroScreen
                                         appearance={mode}
-                                        name="Ada"
                                         onStart={noop}
-                                        placeholderSeed="bot_chief"
-                                        serverLabel="Acme"
+                                        scenePlay="on-demand"
                                         starting={false}
                                         {...specimen.props}
                                     />

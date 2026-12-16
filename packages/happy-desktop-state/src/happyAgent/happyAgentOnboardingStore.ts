@@ -76,11 +76,6 @@ export interface HappyAgentOnboardingChiefOfStaff {
  * its one button does before opening the conversation.
  */
 export interface HappyAgentOnboardingChiefIntro {
-    readonly name: string | null;
-    /** Picks the picture it wears without one of its own, as everywhere else. */
-    readonly botId: string | null;
-    /** Whether the reader owns the server, when that is known. */
-    readonly owner?: boolean;
     /** Start was pressed: the prompt is being sent, then the conversation opened. */
     readonly starting: boolean;
     /** Why the last Start failed; pressing it again tries again. */
@@ -311,15 +306,18 @@ const PAIRED_POLL_LIMIT = 15;
 /** How soon an owed completion is asked again after a failure, doubling up to the longest wait. */
 const COMPLETE_OWED_RETRY_MIN_MS = 2_000;
 const COMPLETE_OWED_RETRY_MAX_MS = 5 * 60_000;
+/** How long the intro waits for the started conversation to open before giving the window back. */
+const CHIEF_OPEN_LIMIT_MS = 30_000;
 
 /** Release the read queue even if a disconnected transport ignores cancellation. */
 async function bounded<T>(
     parent: AbortSignal,
     request: (signal: AbortSignal) => Promise<T>,
+    limitMs = 10_000,
 ): Promise<T> {
     parent.throwIfAborted();
     const timeout = new AbortController();
-    const timer = setTimeout(() => timeout.abort(), 10_000);
+    const timer = setTimeout(() => timeout.abort(), limitMs);
     const signal = AbortSignal.any([parent, timeout.signal]);
     let rejectAbort!: () => void;
     const cancelled = new Promise<never>((_, reject) => {
@@ -552,17 +550,7 @@ export function happyAgentOnboardingStoreCreate(
             ? (happyAgentOnboardingSummaryRead(state).finished ?? state.completed)
             : false;
         if (!chiefWaiting && !(chief?.started === false && finished)) return undefined;
-        const computer = walk.answer?.gates?.find((gate) => gate.kind === "computer");
-        const owner =
-            computer?.kind === "computer" && computer.owner !== undefined
-                ? computer.owner
-                : options.creator?.()
-                  ? true
-                  : undefined;
         return {
-            name: chief?.name ?? null,
-            botId: chief?.botId ?? null,
-            ...(owner !== undefined ? { owner } : {}),
             starting: chiefStarting !== undefined,
             ...(chiefError ? { error: chiefError } : {}),
         };
@@ -969,12 +957,21 @@ export function happyAgentOnboardingStoreCreate(
             if (!agentId) throw new UserError("Happy couldn’t start your Chief of Staff.");
             started = true;
             chiefStartKey = undefined;
-            // The page stays, busy, until its conversation is open.
-            await options.onFinished?.({ agentId }, active.signal);
+            // The page stays, busy, until its conversation is open, but never
+            // longer than the catalog takes to load: then the workspace opens.
+            await bounded(
+                active.signal,
+                async (signal) => options.onFinished?.({ agentId }, signal),
+                CHIEF_OPEN_LIMIT_MS,
+            );
         })()
             .catch((error: unknown) => {
                 if (active.signal.aborted || started || refused(error)) return;
-                chiefError = happyAgentUserError(error).message;
+                // A request that ran out of time says so, not "aborted".
+                chiefError =
+                    error instanceof DOMException && error.name === "AbortError"
+                        ? "Happy couldn’t reach the server in time. Try again."
+                        : happyAgentUserError(error).message;
             })
             .finally(() => {
                 if (started) chiefStarted = true;

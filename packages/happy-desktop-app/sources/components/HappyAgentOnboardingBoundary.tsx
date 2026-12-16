@@ -94,12 +94,8 @@ export function HappyAgentOnboardingBoundary(props: {
             <SetupCover>
                 <ChiefOfStaffIntroScreen
                     appearance={appearance.mode}
-                    name={intro.name}
-                    placeholderSeed={intro.botId ?? props.placeholderSeed}
                     starting={intro.starting}
-                    {...(intro.owner !== undefined ? { owner: intro.owner } : {})}
                     {...(intro.error ? { error: intro.error } : {})}
-                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                     onExternalOpen={props.onExternalOpen}
                     onStart={props.store.chiefStart}
                 />

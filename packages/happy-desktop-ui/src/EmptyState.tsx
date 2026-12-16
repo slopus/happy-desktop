@@ -3,17 +3,7 @@ import { type CSSProperties } from "react";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import { LottieScene, type LottieSceneName, type LottieScenePlay } from "./LottieScene";
-import { EmptyStateVideo } from "./emptyState/EmptyStateVideo";
-import chiefOfStaffPicture from "./assets/animations/chief-of-staff.webp?url";
-import { thumbHashToDataURL } from "thumbhash";
-
-// Generated from the bundled chief-of-staff.webp at 100 × 100 RGBA.
-const chiefOfStaffPreview = thumbHashToDataURL(
-    new Uint8Array([
-        163, 200, 9, 103, 24, 231, 185, 152, 127, 120, 150, 124, 117, 167, 106, 135, 120, 103, 135,
-        64, 72, 8, 131, 3,
-    ]),
-);
+import { ChiefOfStaffScene } from "./emptyState/ChiefOfStaffScene";
 export type EmptyStateSize = "panel" | "inline";
 export type EmptyStateAction = {
     label: string;
@@ -103,10 +93,8 @@ export function EmptyState(props: EmptyStateProps) {
             style={local.style}
         >
             {local.animation === "chief-of-staff" ? (
-                <EmptyStateVideo
+                <ChiefOfStaffScene
                     play={local.animationPlay ?? "on-appear"}
-                    poster={chiefOfStaffPicture}
-                    preview={chiefOfStaffPreview}
                     size={sceneSize[size()]}
                 />
             ) : local.animation === undefined ? (

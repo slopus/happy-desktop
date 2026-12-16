@@ -1,34 +1,21 @@
 /* The Chief of Staff's intro, the last page of onboarding: its picture over
-   the title, then a few lines on what it does, in the onboarding ink. */
+   the title, then three short rows on what it does, in the onboarding ink. */
+/* Holds the Chief of Staff's scene in the art slot, at its own size. */
 .happy-chief-intro__picture {
-    position: relative;
     display: flex;
     flex: none;
-    width: 96px;
-    height: 96px;
-    overflow: hidden;
-    border-radius: 50%;
-    background: color-mix(in srgb, var(--onboarding-foreground) 14%, transparent);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--onboarding-foreground) 18%, transparent);
 }
 
-.happy-chief-intro__placeholder {
-    position: absolute;
-    inset: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
-}
-
-/* One column of short lines, left-aligned under the centred words so each
-   line starts at its mark. */
+/* A compact block of three short rows, centred as a block and left-aligned
+   inside it, so each line starts at its mark. */
 .happy-chief-intro__points {
     display: flex;
     flex-direction: column;
     gap: 12px;
     align-self: center;
     box-sizing: border-box;
-    width: min(440px, 100%);
+    width: max-content;
+    max-width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -37,10 +24,10 @@
 .happy-chief-intro__point {
     display: flex;
     gap: 12px;
-    align-items: flex-start;
+    align-items: center;
 }
 
-/* The mark's box is one line of the text beside it, so it sits on the first line. */
+/* The mark's box is one line of the text beside it. */
 .happy-chief-intro__point-icon {
     display: flex;
     flex: none;
