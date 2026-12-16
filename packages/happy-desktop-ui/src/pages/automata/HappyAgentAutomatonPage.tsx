@@ -24,7 +24,10 @@ export interface HappyAgentAutomatonPageProps {
     automaton: HappyAgentAutomatonView;
     /** The moment "Updated 2m ago" is told against. */
     now: number;
-    /** The chat panel beside the canvas: `HappyAgentAutomatonChatPanel`. */
+    /**
+     * The chat panel beside the canvas: its root agent's ordinary conversation
+     * in `HappyAgentSurfaceChatPanel`, as a Surface's chat is shown.
+     */
     chat: ReactNode;
     /** Whether the chat panel is open; it stays mounted while folded away. */
     chatOpen: boolean;
@@ -38,7 +41,8 @@ export interface HappyAgentAutomatonPageProps {
  * HappyAgentAutomatonPage — one automaton: a blank canvas with its face, its
  * name, and where it stands, and its chat in the collapsible panel beside it.
  * The canvas is otherwise empty on purpose; what an automaton draws there is
- * for later. Nothing of its agent's transcript is shown anywhere.
+ * for later. The chat is its agent's own conversation, which the app shows
+ * with people's messages and its replies alone.
  *
  * The panel's show and hide control is the split's own, at the canvas's
  * trailing top corner, so opening and closing the chat moves nothing on the

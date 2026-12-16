@@ -4189,9 +4189,6 @@ const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
 /** The automata of a connection without them. */
 const automataNone = () => AUTOMATA_NONE;
 
-/** The roster of a connection outside team mode: nobody to name. */
-const TEAM_NONE: import("happy-desktop-state").HappyAgentTeamRoster = { members: [] };
-
 /** The unread count of a connection without a feed: nothing to count. */
 const feedUnreadStoreNone: HappyAgentFeedUnreadStore = {
     get: () => FEED_UNREAD_NONE,
@@ -6140,9 +6137,51 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key={props.automatonId}
                     automata={serverAutomata}
                     automatonId={props.automatonId}
+                    chatConversation={(location, automatonName) => (
+                        <HappyAgentSurfaceChat
+                            instanceId={active.instanceId}
+                            webOrigin={active.webOrigin}
+                            {...(invalidMessageReport
+                                ? { onInvalidMessageReport: invalidMessageReport }
+                                : {})}
+                            platform={props.platform}
+                            {...(referenceSurfaces ? { referenceSurfaces } : {})}
+                            {...(referenceHandbook ? { referenceHandbook } : {})}
+                            {...(artifactsAvailable && session.artifacts
+                                ? { artifacts: session.artifacts }
+                                : {})}
+                            chatId={location.sessionId}
+                            clock={session.clock}
+                            emptyContent={
+                                <EmptyState
+                                    description={`Ask ${automatonName} anything. Its work stays out of the chat; only its replies show here.`}
+                                    icon="chat"
+                                    size="panel"
+                                    title="No messages yet"
+                                />
+                            }
+                            groupId={location.groupId}
+                            happyAgentOnline={activeHappyAgentOnline}
+                            onChatSelect={(groupId, chatId) =>
+                                props.onChatSelect(active.id, groupId, chatId)
+                            }
+                            onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                            {...(session.providerUsage
+                                ? { providerUsage: session.providerUsage }
+                                : {})}
+                            {...(session.modelUses ? { modelUses: session.modelUses } : {})}
+                            cloudUsage={session.cloudUsage?.()}
+                            cloudProviders={session.cloudProviders?.()}
+                            cloudChatAccountOf={session.cloudChatAccount}
+                            surfaceName={automatonName}
+                            {...(activeAvailability?.refusal === undefined
+                                ? {}
+                                : { unavailable: activeAvailability.refusal })}
+                            viewerId={viewerId}
+                            workspace={session.workspace}
+                        />
+                    )}
                     clock={session.clock}
-                    online={active.status === "connected"}
-                    team={session.team?.() ?? TEAM_NONE}
                 />
             );
         }
@@ -8210,6 +8249,8 @@ function HappyAgentSurfaceChat(props: {
     groupId: string;
     chatId: string;
     surfaceName: string;
+    /** What the chat says while it has no messages, in place of the Surface's own words. */
+    emptyContent?: ReactNode;
     artifacts?: HappyAgentArtifacts;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
@@ -8277,12 +8318,14 @@ function HappyAgentSurfaceChat(props: {
             cloudProviders={props.cloudProviders}
             conversation={conversation}
             emptyContent={
-                <EmptyState
-                    description={`Everyone in ${props.surfaceName} reads and writes this chat. Its agent can work on ${props.surfaceName} for whoever asks.`}
-                    icon="chat"
-                    size="panel"
-                    title="One chat for everyone here"
-                />
+                props.emptyContent ?? (
+                    <EmptyState
+                        description={`Everyone in ${props.surfaceName} reads and writes this chat. Its agent can work on ${props.surfaceName} for whoever asks.`}
+                        icon="chat"
+                        size="panel"
+                        title="One chat for everyone here"
+                    />
+                )
             }
             focusOnType
             groupId={props.groupId}

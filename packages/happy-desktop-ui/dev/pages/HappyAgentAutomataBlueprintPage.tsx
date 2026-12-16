@@ -1,21 +1,28 @@
-import type {
-    HappyAgentAutomatonChatSnapshot,
-    HappyAgentAutomatonId,
-    HappyAgentAutomatonMessage,
-    HappyAgentAutomatonMessageId,
-    HappyAgentAutomatonStatus,
+import { useState, type ReactNode } from "react";
+import {
+    happyAgentConversationProject,
+    type ChatElement,
+    type ComposerSnapshot,
+    type ConversationEntry,
+    type HappyAgentAutomatonId,
+    type HappyAgentAutomatonStatus,
+    type HappyAgentTranscriptDisplay,
 } from "happy-desktop-state";
-import { UserError } from "happy-desktop-state";
-import type { ReactNode } from "react";
-import type { HappyAgentAutomatonPerson } from "../../src/pages/automata/automatonConversation";
-import { HappyAgentAutomatonChatPanel } from "../../src/pages/automata/HappyAgentAutomatonChatPanel";
+import { ComposerModelControl } from "../../src/ComposerModelControl";
+import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
+import { ConversationView } from "../../src/ConversationView";
+import { EmptyState } from "../../src/EmptyState";
+import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
+import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import {
     HappyAgentAutomatonPage,
     type HappyAgentAutomatonView,
 } from "../../src/pages/automata/HappyAgentAutomatonPage";
 import { HappyAgentAutomatonStatusCard } from "../../src/pages/automata/HappyAgentAutomatonStatusCard";
+import { HappyAgentSurfaceChatPanel } from "../../src/pages/surfaces/HappyAgentSurfaceChatPanel";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
+import { happyAgentMenus } from "./happyAgentChatFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
 export const componentNumber = "P-069";
@@ -26,12 +33,7 @@ const NOW = Date.UTC(2026, 11, 16, 18, 0);
 const noop = () => undefined;
 
 const AUTOMATON_ID = "a1automatonreleasewatch1" as HappyAgentAutomatonId;
-const VIEWER = "u1steve";
-
-const people: ReadonlyMap<string, HappyAgentAutomatonPerson> = new Map([
-    [VIEWER, { name: "Steve" }],
-    ["u2ada", { name: "Ada Park" }],
-]);
+const ROOT_AGENT = "a1rootagent0000000000001";
 
 const status = (
     state: HappyAgentAutomatonStatus["state"],
@@ -120,87 +122,234 @@ const automaton = (
     ...rest,
 });
 
-const message = (
-    id: string,
-    author: HappyAgentAutomatonMessage["author"],
-    text: string,
+/*
+ * The automaton's root agent's transcript exactly as the agent routes serve
+ * it: the person's messages, and the agent's thinking, its own text, its tool
+ * calls and their results, and the `automaton_reply` calls it answers people
+ * with. The chat below is this transcript through the app's own projection.
+ */
+let elementAt = 0;
+const element = <T extends ChatElement["kind"]>(
+    groupId: string,
     minutesAgo: number,
-): HappyAgentAutomatonMessage => ({
-    id: id as HappyAgentAutomatonMessageId,
-    automatonId: AUTOMATON_ID,
-    author,
-    text,
-    createdAt: NOW - minutesAgo * MINUTE,
-});
+    rest: Omit<Extract<ChatElement, { kind: T }>, "id" | "groupId" | "runId" | "createdAt">,
+): Extract<ChatElement, { kind: T }> =>
+    ({
+        id: `e${String((elementAt += 1))}`,
+        groupId,
+        runId: `run-${groupId}`,
+        createdAt: NOW - minutesAgo * MINUTE,
+        ...rest,
+    }) as Extract<ChatElement, { kind: T }>;
 
-const MESSAGES: readonly HappyAgentAutomatonMessage[] = [
-    message(
-        "m1",
-        { kind: "person", userId: VIEWER },
-        "Watch the desktop preview release and tell me when it's live.",
-        42,
+const person = (groupId: string, minutesAgo: number, text: string, who: "steve" | "ada") =>
+    element<"user_message">(groupId, minutesAgo, {
+        kind: "user_message",
+        messageId: `m-${groupId}`,
+        authority: "server",
+        identity: who === "steve" ? null : "u2ada",
+        delivery: "sent",
+        text,
+        ...(who === "ada" ? { profile: { id: "u2ada", name: "Ada Park", avatar: null } } : {}),
+    } as never);
+
+const tool = (
+    groupId: string,
+    minutesAgo: number,
+    name: string,
+    args: Record<string, unknown>,
+    result = "ok",
+) =>
+    element<"tool_call">(groupId, minutesAgo, {
+        kind: "tool_call",
+        toolCallId: `call-${String(elementAt)}`,
+        name,
+        arguments: args,
+        argumentsComplete: true,
+        status: "succeeded",
+        result,
+    });
+
+const reply = (groupId: string, minutesAgo: number, text: string) =>
+    tool(groupId, minutesAgo, "automaton_reply", { text }, "Sent.");
+
+const runEnd = (groupId: string, minutesAgo: number) =>
+    element<"group_end">(groupId, minutesAgo, {
+        kind: "group_end",
+        outcome: "success",
+        reason: "completed",
+        startedAt: NOW - (minutesAgo + 2) * MINUTE,
+        endedAt: NOW - minutesAgo * MINUTE,
+        elapsedMs: 2 * MINUTE,
+        turnStartedAt: NOW - (minutesAgo + 2) * MINUTE,
+        turnElapsedMs: 2 * MINUTE,
+        modelTurn: true,
+    });
+
+const TRANSCRIPT: readonly ChatElement[] = [
+    person("g1", 52, "Watch the desktop preview release and tell me when it's live.", "steve"),
+    element<"thinking">("g1", 52, {
+        kind: "thinking",
+        text: "I should find the release workflow and follow its run.",
+        complete: true,
+    }),
+    tool("g1", 51, "exec_command", { cmd: "gh run list --workflow desktop-release.yml -L 1" }),
+    element<"agent_text">("g1", 51, {
+        kind: "agent_text",
+        messageId: "t1",
+        text: "Found run 4821, building now. I'll watch it.",
+        complete: true,
+    }),
+    reply(
+        "g1",
+        50,
+        "On it. The preview build started a few minutes ago; I'll tell you when it's on the update feed.",
     ),
-    message(
-        "m2",
-        { kind: "automaton", agentId: "a1rootagent0000000000001" },
-        "On it. The build started a few minutes ago; I'll follow it through notarization and the update feed.",
-        41,
+    runEnd("g1", 50),
+    person("g2", 31, "Does it include the sidebar fix?", "ada"),
+    tool("g2", 30, "exec_command", { cmd: "git log --oneline v2026.12.3..HEAD" }),
+    reply(
+        "g2",
+        30,
+        "Yes. **Sidebar rows no longer jump on drop** is in this build, along with 11 other changes.",
     ),
-    message(
-        "m3",
-        { kind: "person", userId: "u2ada" },
-        "Can you also check the Windows installer?",
-        20,
+    runEnd("g2", 30),
+    tool("g3", 4, "create_subtask", { title: "Verify the preview on macOS" }),
+    tool("g3", 3, "exec_command", { cmd: "xcrun notarytool info 7f1c" }),
+    reply(
+        "g3",
+        2,
+        "Signed and notarizing. A subtask is checking the build on macOS; I'll post once Apple accepts it.",
     ),
-    message(
-        "m4",
-        { kind: "automaton", agentId: "a1rootagent0000000000001" },
-        "Yes. Windows is built and signed; macOS is **notarizing** now.",
-        19,
-    ),
+    runEnd("g3", 2),
 ];
 
-const chat = (
-    rest: Partial<HappyAgentAutomatonChatSnapshot> = {},
-): HappyAgentAutomatonChatSnapshot => ({
-    automatonId: AUTOMATON_ID,
-    messages: MESSAGES,
-    sending: [],
-    older: "none",
-    loading: false,
-    draft: "",
-    panelOpen: true,
-    failure: null,
-    ...rest,
-});
+const conversation = (
+    elements: readonly ChatElement[],
+    display: HappyAgentTranscriptDisplay,
+): readonly ConversationEntry[] =>
+    happyAgentConversationProject({
+        elements,
+        sessionId: ROOT_AGENT,
+        display,
+        showReasoning: true,
+        ephemeral: [],
+        pendingUserInputs: [],
+        answeredUserInputs: [],
+        expandedGroupIds: new Set(["g1", "g2", "g3"]),
+        subagents: [],
+    });
 
-const FACE = { id: AUTOMATON_ID, name: "Release watcher" };
+const REPLIES = conversation(TRANSCRIPT, "automatonReplies");
+const FULL = conversation(TRANSCRIPT, "full");
 
-function chatPanel(snapshot: HappyAgentAutomatonChatSnapshot): ReactNode {
+function composerOf(text: string, sending: boolean): ComposerSnapshot {
+    return {
+        agentUserIds: [],
+        attachments: [],
+        capabilities: { commands: [], mentions: true, shellMode: false },
+        focused: false,
+        mentionCandidates: [],
+        revision: 0,
+        scopeId: ROOT_AGENT,
+        submission: sending ? { status: "pending", revision: 0 } : { status: "idle" },
+        text,
+    };
+}
+
+/**
+ * The conversation the app puts in the panel: the root agent's ordinary one,
+ * with the ordinary composer and its controls, the transcript through the
+ * projection's `automatonReplies` display.
+ */
+function AutomatonChat(props: {
+    readonly entries: readonly ConversationEntry[];
+    readonly draft?: string;
+}) {
+    const [text, setText] = useState(props.draft ?? "");
+    const [sending, setSending] = useState(false);
+    const send = () => {
+        setSending(true);
+        setTimeout(() => {
+            setText("");
+            setSending(false);
+        }, 1_200);
+    };
     return (
-        <HappyAgentAutomatonChatPanel
-            automaton={FACE}
-            chat={snapshot}
-            onDraftChange={noop}
-            onDraftSubmit={noop}
-            onFailureDismiss={noop}
-            onMessageRetry={noop}
-            onOlderLoad={noop}
-            people={people}
-            viewerId={VIEWER}
+        <ConversationView
+            agentAuthor={{
+                id: "happy-agent:agent",
+                displayName: "Happy",
+                username: "happy",
+                kind: "agent",
+                agentRole: "default",
+            }}
+            dock={
+                <ConversationDock
+                    composer={composerOf(text, sending)}
+                    composerControls={
+                        <ComposerModelControl
+                            {...happyAgentComposerModelControlProps(happyAgentMenus, {
+                                onEffortChange: noop,
+                                onModelChange: noop,
+                            })}
+                        />
+                    }
+                    composerFocusKey={ROOT_AGENT}
+                    composerFooterControl={
+                        <ComposerFooterBar
+                            leading={
+                                <HappyAgentSessionControls
+                                    fields={["permission", "tier"]}
+                                    menuPlacement="above"
+                                    variant="ghost"
+                                    menus={happyAgentMenus}
+                                    onEffortChange={noop}
+                                    onModelChange={noop}
+                                    onPermissionModeChange={noop}
+                                    onServiceTierChange={noop}
+                                />
+                            }
+                        />
+                    }
+                    composerPlaceholder="Message Release watcher…"
+                    onComposerSend={send}
+                    onComposerValueChange={setText}
+                />
+            }
+            emptyContent={
+                <EmptyState
+                    description="Ask Release watcher anything. Its work stays out of the chat; only its replies show here."
+                    icon="chat"
+                    size="panel"
+                    title="No messages yet"
+                />
+            }
+            entries={props.entries}
+            viewerId="happy-agent:owner"
         />
     );
 }
 
 function page(
     view: HappyAgentAutomatonView,
-    snapshot: HappyAgentAutomatonChatSnapshot,
+    entries: readonly ConversationEntry[],
     open: boolean,
+    draft?: string,
 ): ReactNode {
     return (
         <HappyAgentAutomatonPage
             automaton={view}
-            chat={chatPanel(snapshot)}
+            chat={
+                <HappyAgentSurfaceChatPanel
+                    onClose={noop}
+                    scope="Its replies and everyone's messages"
+                    state={{ phase: "open" }}
+                    surfaceName={view.name}
+                >
+                    <AutomatonChat entries={entries} {...(draft ? { draft } : {})} />
+                </HappyAgentSurfaceChatPanel>
+            }
             chatOpen={open}
             now={NOW}
             onChatOpenChange={noop}
@@ -286,18 +435,18 @@ export function HappyAgentAutomataBlueprintPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="One automaton: a blank canvas with its face, name, and live status, and its chat (messages and replies only) in a collapsible panel beside it."
+            summary="One automaton: a blank canvas with its face, name, and live status, and beside it, in the panel a Surface's chat takes, its root agent's ordinary conversation, shown with people's messages and its replies alone."
             title="Automata"
             width={WINDOW.width + 64}
         >
             <FullScreenSpecimen
-                detail="Ongoing, with the chat open: the reader's own messages on the right, a teammate's on their name, the automaton's replies on its name and face. Nothing of its transcript."
+                detail="Ongoing, with the chat open: the root agent's own conversation and composer. Its automaton_reply calls read as its messages; its thinking, text, and other tool calls are left out by the projection."
                 label="Ongoing, chat open"
                 number="01"
                 screen="01-ongoing-chat-open-1100x720"
                 window={WINDOW}
             >
-                {page(automaton(ongoing), chat(), true)}
+                {page(automaton(ongoing), REPLIES, true)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same automaton with the chat folded away: the canvas takes the whole width and the split's own control at its corner opens the chat again."
@@ -306,29 +455,16 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="02-ongoing-chat-collapsed-1100x720"
                 window={WINDOW}
             >
-                {page(automaton(ongoing), chat({ panelOpen: false }), false)}
+                {page(automaton(ongoing), REPLIES, false)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Blocked on a person, in the agent's own words: the amber rim and the warning pill. A message is on its way."
-                label="Blocked, sending"
+                detail="Blocked on a person, in the agent's own words: the amber rim and the warning pill, with a reply being written in the composer."
+                label="Blocked, replying"
                 number="03"
-                screen="03-blocked-sending-1100x720"
+                screen="03-blocked-replying-1100x720"
                 window={WINDOW}
             >
-                {page(
-                    automaton(blocked),
-                    chat({
-                        sending: [
-                            {
-                                id: "m5" as HappyAgentAutomatonMessageId,
-                                text: "Approved, go ahead.",
-                                createdAt: NOW,
-                                delivery: "sending",
-                            },
-                        ],
-                    }),
-                    true,
-                )}
+                {page(automaton(blocked), REPLIES, true, "Approved, go ahead.")}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Just created: paused, “Starting”, waiting for its first goal, with no subtasks and an empty chat."
@@ -337,34 +473,34 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="04-new-empty-chat-1100x720"
                 window={WINDOW}
             >
-                {page(
-                    automaton(created, { subtasks: 0 }),
-                    chat({ messages: [], draft: "Watch the desktop preview release" }),
-                    true,
-                )}
+                {page(automaton(created, { subtasks: 0 }), [], true)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Archived: the server refused a message, which stays marked as not sent with a retry."
-                label="Archived, send refused"
+                detail="The same transcript twice through the same projection: in full, as any agent's chat shows it, and with the automatonReplies display the automaton's panel uses."
+                label="One transcript, two displays"
                 number="05"
-                screen="05-archived-refused-1100x720"
+                screen="05-full-vs-replies-1100x720"
                 window={WINDOW}
             >
-                {page(
-                    automaton(STATUSES[5]!.status, { archived: true }),
-                    chat({
-                        sending: [
-                            {
-                                id: "m5" as HappyAgentAutomatonMessageId,
-                                text: "One more thing: post the release notes.",
-                                createdAt: NOW,
-                                delivery: "failed",
-                            },
-                        ],
-                        failure: new UserError("This automaton is archived."),
-                    }),
-                    true,
-                )}
+                <div style={{ display: "flex", height: "100%", width: "100%" }}>
+                    {(
+                        [
+                            ["Full", FULL],
+                            ["Its replies and everyone's messages", REPLIES],
+                        ] as const
+                    ).map(([scope, entries]) => (
+                        <div key={scope} style={{ display: "flex", flex: "1 1 0%", minWidth: 0 }}>
+                            <HappyAgentSurfaceChatPanel
+                                onClose={noop}
+                                scope={scope}
+                                state={{ phase: "open" }}
+                                surfaceName="Release watcher"
+                            >
+                                <AutomatonChat entries={entries} />
+                            </HappyAgentSurfaceChatPanel>
+                        </div>
+                    ))}
+                </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The Automata heading under the bots, with no + on it: only the Chief of Staff makes automata. Ongoing spins, blocked asks for the reader, anything else rests."

@@ -24,6 +24,7 @@ import {
     happyAgentConversationProject,
     happyAgentTurnStartedAt,
     messageImageNameOf,
+    type HappyAgentTranscriptDisplay,
 } from "./happyAgentConversationProject.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
 import {
@@ -907,6 +908,14 @@ export interface HappyAgentChatDeps {
     readonly agentIdentities?: HappyAgentAgentIdentitySource;
     /** The protocol the connection's daemon last reported in its health, once heard. */
     readonly daemonProtocol?: () => number | undefined;
+    /** How much of the transcript is shown, followed live; in full when absent. */
+    readonly transcriptDisplay?: HappyAgentTranscriptDisplaySource;
+}
+
+/** How much of one conversation's transcript is shown, and word of it changing. */
+export interface HappyAgentTranscriptDisplaySource {
+    get(): HappyAgentTranscriptDisplay;
+    subscribe(listener: () => void): () => void;
 }
 
 /** Protocol 32 validates a failure switch against the live catalog, not a stored list. */
@@ -1001,6 +1010,7 @@ export function happyAgentChatStoreCreate(
     let sentMessageIds: ReadonlySet<string> = new Set();
     let sentImageBytes = 0;
     const conversationCache = happyAgentConversationCacheCreate();
+    let transcriptDisplay: HappyAgentTranscriptDisplay = deps.transcriptDisplay?.get() ?? "full";
     /* The agents that sent messages into this transcript, as the window knows
        them. One map is kept while none of them changed, because the projection
        compares it by identity and a new one rebuilds every turn. */
@@ -1174,6 +1184,7 @@ export function happyAgentChatStoreCreate(
                       sentImages,
                       sentMessageIds,
                       sessionId,
+                      display: transcriptDisplay,
                       showReasoning,
                       ephemeral: NO_EPHEMERAL,
                       pendingUserInputs,
@@ -1442,6 +1453,12 @@ export function happyAgentChatStoreCreate(
     const unsubscribeCatalog = deps.catalogFollow?.((next) => {
         if (disposed || next === catalog) return;
         catalog = next;
+        commit();
+    });
+    const unsubscribeTranscriptDisplay = deps.transcriptDisplay?.subscribe(() => {
+        const next = deps.transcriptDisplay?.get() ?? "full";
+        if (disposed || next === transcriptDisplay) return;
+        transcriptDisplay = next;
         commit();
     });
 
@@ -1933,6 +1950,7 @@ export function happyAgentChatStoreCreate(
             stop();
             unsubscribeMutationRejections();
             unsubscribeCatalog?.();
+            unsubscribeTranscriptDisplay?.();
             unsubscribeSenders?.();
             storeUnsubscribe();
             listeners.clear();

@@ -1,18 +1,18 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentAutomatonIdRead,
+    happyAgentAutomatonLocation,
     type HappyAgentAutomata,
     type HappyAgentAutomataSnapshot,
     type HappyAgentAutomaton,
     type HappyAgentAutomatonId,
     type HappyAgentClockStore,
-    type HappyAgentTeamRoster,
+    type HappyAgentSessionLocation,
 } from "happy-desktop-state";
 import {
     EmptyState,
-    HappyAgentAutomatonChatPanel,
     HappyAgentAutomatonPage,
-    type HappyAgentAutomatonPerson,
+    HappyAgentSurfaceChatPanel,
     type SidebarItem,
     type SidebarSection,
 } from "happy-desktop-ui";
@@ -40,6 +40,7 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     automata: [],
     loading: false,
     error: null,
+    chatsClosed: new Set(),
 };
 
 /** An automaton's face: its picture, or the live placeholder its id picks, as a bot's. */
@@ -110,18 +111,26 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly automata: HappyAgentAutomata;
     readonly automatonId: string;
     readonly clock: HappyAgentClockStore;
-    readonly team: HappyAgentTeamRoster;
-    readonly online: boolean;
+    /**
+     * The automaton's chat as the window composes every chat: its root agent's
+     * ordinary conversation, transcript and composer, at `location`.
+     */
+    readonly chatConversation: (
+        location: HappyAgentSessionLocation,
+        automatonName: string,
+    ) => ReactNode;
 }
 
 /**
- * One automaton, from its server's list and its own chat store: the canvas
- * with its status, and its chat beside it. Its agent's transcript is never
- * read; the chat holds only messages and replies.
+ * One automaton, from its server's list: the canvas with its status, and
+ * beside it, in the panel a Surface's chat takes, its root agent's own
+ * conversation, which the conversation shows with people's messages and the
+ * automaton's replies alone.
  */
 export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProps) {
     const list = props.automata.list();
     const snapshot = useSyncExternalStore(list.subscribe, list.get, list.get);
+    const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
     const id = happyAgentAutomatonIdRead(props.automatonId);
     const automaton =
         id === undefined ? undefined : snapshot.automata.find((entry) => entry.id === id);
@@ -138,63 +147,29 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                 title={snapshot.loading ? "Opening…" : "This automaton isn't here"}
             />
         );
-    return <HappyAgentAutomatonOpen {...props} automaton={automaton} />;
-}
-
-function HappyAgentAutomatonOpen(
-    props: HappyAgentAutomatonSurfaceProps & { readonly automaton: HappyAgentAutomaton },
-) {
-    const { automaton } = props;
-    const store = props.automata.chat(automaton.id);
-    const chat = useSyncExternalStore(store.subscribe, store.get, store.get);
-    const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
-    const people = new Map<string, HappyAgentAutomatonPerson>(
-        props.team.members.map((member) => [
-            member.id,
-            { name: member.name, ...(member.imageUrl ? { imageUrl: member.imageUrl } : {}) },
-        ]),
-    );
-    const face = automatonFace(automaton);
+    const chatOpen = !snapshot.chatsClosed.has(automaton.id);
     return (
         <HappyAgentAutomatonPage
             automaton={{
                 name: automaton.name,
-                face,
+                face: automatonFace(automaton),
                 status: automaton.status,
                 subtasks: automaton.subtaskIds.length,
                 archived: automaton.archivedAt !== null,
             }}
             chat={
-                <HappyAgentAutomatonChatPanel
-                    automaton={{
-                        id: automaton.id,
-                        name: automaton.name,
-                        ...(automaton.avatar ? { imageUrl: automaton.avatar.url } : {}),
-                    }}
-                    chat={chat}
-                    focusOnType={chat.panelOpen}
-                    onDraftChange={store.draftUpdate}
-                    onDraftSubmit={store.draftSubmit}
-                    onFailureDismiss={store.failureDismiss}
-                    onMessageRetry={store.messageRetry}
-                    onOlderLoad={store.olderLoad}
-                    people={people}
-                    {...(props.team.viewerId === undefined
-                        ? {}
-                        : { viewerId: props.team.viewerId })}
-                    {...(!props.online
-                        ? {
-                              unavailable:
-                                  "The server is unreachable. Messages send once it's back.",
-                          }
-                        : automaton.archivedAt !== null
-                          ? { unavailable: "This automaton is archived." }
-                          : {})}
-                />
+                <HappyAgentSurfaceChatPanel
+                    onClose={() => list.chatOpenUpdate(automaton.id, false)}
+                    scope="Its replies and everyone's messages"
+                    state={{ phase: "open" }}
+                    surfaceName={automaton.name}
+                >
+                    {props.chatConversation(happyAgentAutomatonLocation(automaton), automaton.name)}
+                </HappyAgentSurfaceChatPanel>
             }
-            chatOpen={chat.panelOpen}
+            chatOpen={chatOpen}
             now={now}
-            onChatOpenChange={store.panelOpenUpdate}
+            onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}
         />
     );
 }

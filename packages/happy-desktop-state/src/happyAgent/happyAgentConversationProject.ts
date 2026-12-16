@@ -60,6 +60,19 @@ type HappyAgentProfile = NonNullable<Extract<ChatElement, { kind: "user_message"
  * the rows it already has, and the work of an update falls to the turn that
  * actually changed.
  */
+/** The tool an automaton's root agent replies to people with; its `text` argument is the reply. */
+export const HAPPY_AGENT_AUTOMATON_REPLY_TOOL = "automaton_reply";
+
+/**
+ * How much of a transcript a conversation shows. `full` is everything.
+ * `automatonReplies` is an automaton's root agent's conversation as people
+ * read it: their own messages, and each `automaton_reply` call as the agent's
+ * message in its words; its other text, thinking, tool calls, results, and
+ * run rows are left out. It is the same conversation either way, read and
+ * written through the same routes.
+ */
+export type HappyAgentTranscriptDisplay = "full" | "automatonReplies";
+
 interface ConversationGroupCache {
     /** Exactly the elements these rows were projected from, by reference. */
     readonly elements: readonly ChatElement[];
@@ -77,6 +90,7 @@ interface ConversationContext {
     readonly models?: readonly HappyAgentModel[];
     readonly providers?: readonly HappyAgentModelProvider[];
     readonly sessionId: string;
+    readonly display: HappyAgentTranscriptDisplay;
     readonly showReasoning: boolean;
     readonly ephemeral: readonly ConversationEntry[];
     readonly pendingUserInputs: readonly HappyAgentUserInputRequest[];
@@ -112,6 +126,8 @@ export interface HappyAgentConversationInput {
     readonly providers?: readonly HappyAgentModelProvider[];
     readonly elements: readonly ChatElement[];
     readonly sessionId: string;
+    /** How much of the transcript is shown; `full` when absent. */
+    readonly display?: HappyAgentTranscriptDisplay;
     readonly showReasoning: boolean;
     readonly ephemeral: readonly ConversationEntry[];
     readonly pendingUserInputs: readonly HappyAgentUserInputRequest[];
@@ -190,13 +206,27 @@ const profileAuthors = new WeakMap<HappyAgentProfile, ConversationAuthor>();
  * has no row yet is appended at the end until that row arrives.
  */
 export function happyAgentConversationProject(
-    input: HappyAgentConversationInput,
+    given: HappyAgentConversationInput,
 ): readonly ConversationEntry[] {
+    const display = given.display ?? "full";
+    // An automaton's replies are projected from the elements they keep: the
+    // person's messages and each reply as the agent's text. Questions are
+    // calls too, so none is shown.
+    const input: HappyAgentConversationInput =
+        display === "automatonReplies"
+            ? {
+                  ...given,
+                  elements: automatonReplyElements(given.elements),
+                  pendingUserInputs: NO_USER_INPUTS,
+                  answeredUserInputs: NO_ANSWERED_USER_INPUTS,
+              }
+            : given;
     const cache = input.cache;
     const context: ConversationContext = {
         ...(input.models === undefined ? {} : { models: input.models }),
         ...(input.providers === undefined ? {} : { providers: input.providers }),
         sessionId: input.sessionId,
+        display,
         showReasoning: input.showReasoning,
         ephemeral: input.ephemeral,
         pendingUserInputs: input.pendingUserInputs,
@@ -310,6 +340,61 @@ export function happyAgentConversationProject(
 }
 
 const NO_DELEGATED_CHILDREN: ReadonlyMap<string, PlaceableSubagent> = new Map();
+const NO_USER_INPUTS: readonly HappyAgentUserInputRequest[] = [];
+const NO_ANSWERED_USER_INPUTS: readonly HappyAgentAnsweredUserInput[] = [];
+
+/* Kept by identity, so an unchanged transcript projects from the same array
+   and the same reply elements, and its cached turns are reused. */
+const automatonReplyTranscripts = new WeakMap<readonly ChatElement[], readonly ChatElement[]>();
+const automatonReplies = new WeakMap<
+    Extract<ChatElement, { kind: "tool_call" }>,
+    Extract<ChatElement, { kind: "agent_text" }> | null
+>();
+
+/** One `automaton_reply` call as the agent's text, or `null` while it says nothing yet. */
+function automatonReplyOf(
+    call: Extract<ChatElement, { kind: "tool_call" }>,
+): Extract<ChatElement, { kind: "agent_text" }> | null {
+    const held = automatonReplies.get(call);
+    if (held !== undefined) return held;
+    const text =
+        typeof call.arguments === "object" && call.arguments !== null
+            ? (call.arguments as { readonly text?: unknown }).text
+            : undefined;
+    // A refused reply never reached anyone.
+    const reply =
+        typeof text === "string" && text.trim() !== "" && call.status !== "failed"
+            ? {
+                  kind: "agent_text" as const,
+                  id: call.id,
+                  groupId: call.groupId,
+                  runId: call.runId,
+                  createdAt: call.createdAt,
+                  messageId: call.toolCallId,
+                  text,
+                  complete: call.argumentsComplete,
+              }
+            : null;
+    automatonReplies.set(call, reply);
+    return reply;
+}
+
+/** The elements an automaton's replies are shown from; see `HappyAgentTranscriptDisplay`. */
+function automatonReplyElements(elements: readonly ChatElement[]): readonly ChatElement[] {
+    const held = automatonReplyTranscripts.get(elements);
+    if (held !== undefined) return held;
+    const kept = elements.flatMap((element): readonly ChatElement[] => {
+        // A message another agent put in the user slot is the agent's work, not a person's.
+        if (element.kind === "user_message")
+            return element.senderAgent === undefined ? [element] : [];
+        if (element.kind !== "tool_call" || element.name !== HAPPY_AGENT_AUTOMATON_REPLY_TOOL)
+            return [];
+        const reply = automatonReplyOf(element);
+        return reply === null ? [] : [reply];
+    });
+    automatonReplyTranscripts.set(elements, kept);
+    return kept;
+}
 
 /** Whether a cached turn's rows came from exactly these elements. */
 function sameElements(
@@ -352,6 +437,7 @@ const NO_GROUP_IDS: ReadonlySet<string> = new Set();
 function conversationContextEqual(left: ConversationContext, right: ConversationContext): boolean {
     return (
         left.sessionId === right.sessionId &&
+        left.display === right.display &&
         left.models === right.models &&
         left.providers === right.providers &&
         left.showReasoning === right.showReasoning &&
