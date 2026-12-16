@@ -6,6 +6,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./customTheme": "./src/appearance/customTheme.ts",
+        "./host": "./src/host.ts",
         "./testing": "./src/testing/index.ts"
     },
     "scripts": {

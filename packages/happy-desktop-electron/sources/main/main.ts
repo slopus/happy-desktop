@@ -145,7 +145,7 @@ import {
 import { HappyAgentBrowser } from "./happyAgentBrowser";
 import { guestFitHeight, guestFitScript } from "../shared/guestFitScript";
 import { desktopConfigPath, DesktopConfigStore } from "./desktopConfig";
-import { customThemeEmpty, happyCloudInviteTokenValid } from "happy-desktop-state";
+import { customThemeEmpty, happyCloudInviteTokenValid } from "happy-desktop-state/host";
 import { DesktopDebugController } from "./desktopDebugController";
 import { desktopMainInspectorStart } from "./desktopInspector";
 import { desktopDiagnosticsRequestValidate, desktopDiagnosticsWrite } from "./desktopDiagnostics";

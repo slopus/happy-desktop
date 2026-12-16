@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
-import {
-    HAPPY_SHARE_LINK_ORIGIN,
-    type HappyAgentPhonePairingHostState,
-    type HappyAgentPhonePairingHostUpdate,
+import type {
+    HappyAgentPhonePairingHostState,
+    HappyAgentPhonePairingHostUpdate,
 } from "happy-desktop-state";
+import { HAPPY_SHARE_LINK_ORIGIN } from "happy-desktop-state/host";
 import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud";
 
 /**

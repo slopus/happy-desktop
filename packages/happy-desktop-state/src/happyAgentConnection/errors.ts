@@ -1,15 +1,11 @@
 import { HappyAgentApiError } from "happy-desktop-client";
 
-export type ProjectRegistrationErrorCode =
-    | "invalid_request"
-    | "path_missing"
-    | "not_directory"
-    | "path_inaccessible"
-    | "not_git_repository"
-    | "not_git_top_level"
-    | "managed_workspace_unavailable"
-    | "project_id_conflict"
-    | (string & {});
+import { ProjectRegistrationError } from "./projectRegistrationError.js";
+
+export {
+    ProjectRegistrationError,
+    type ProjectRegistrationErrorCode,
+} from "./projectRegistrationError.js";
 
 /**
  * The host refused a send outright, so the message it carried was never
@@ -20,17 +16,6 @@ export class MessageRefusedError extends Error {
     constructor(message: string) {
         super(message);
         this.name = "MessageRefusedError";
-    }
-}
-
-export class ProjectRegistrationError extends Error {
-    constructor(
-        readonly code: ProjectRegistrationErrorCode,
-        readonly status: number,
-        message: string,
-    ) {
-        super(message);
-        this.name = "ProjectRegistrationError";
     }
 }
 

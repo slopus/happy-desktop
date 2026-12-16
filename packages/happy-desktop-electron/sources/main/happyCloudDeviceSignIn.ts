@@ -13,12 +13,11 @@ import {
 import { hostname } from "node:os";
 import { execFileHiddenAsync } from "./childProcess";
 import { happyCloudDevicePlatform } from "./happyCloudDevice";
-import {
-    HAPPY_SHARE_LINK_ORIGIN,
-    happyCloudDeviceSignInEmoji,
-    type HappyCloudDeviceSignInHostState,
-    type HappyCloudDeviceSignInHostUpdate,
+import type {
+    HappyCloudDeviceSignInHostState,
+    HappyCloudDeviceSignInHostUpdate,
 } from "happy-desktop-state";
+import { HAPPY_SHARE_LINK_ORIGIN, happyCloudDeviceSignInEmoji } from "happy-desktop-state/host";
 import type { DesktopServerSignInResult } from "../shared/desktopContract";
 import {
     HAPPY_CLOUD_API_URL,

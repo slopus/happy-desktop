@@ -2,7 +2,7 @@ import {
     HAPPY_SHARE_LINK_ORIGIN,
     happyCloudInviteLinkFormat,
     happyCloudInviteLinkParse,
-} from "happy-desktop-state";
+} from "happy-desktop-state/host";
 
 /** The longest Happy address a page may hand the app, as the shared grammar caps it. */
 const HAPPY_LINK_LENGTH_MAX = 4096;
