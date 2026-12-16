@@ -48,21 +48,24 @@ export const fileDownloadsStore: FileDownloadsStore = downloads.store;
  * Saves one workspace file to the reader's machine under its own name.
  *
  * An address is streamed straight into the file the reader picks, so a file
- * of any size passes through without being held here. Where the window cannot
- * ask where to save, the bytes are handed to the anchor as a same-document object URL rather than
- * as the address they are served from: a `download` attribute is ignored for a
- * cross-origin address, and the browser would then navigate the whole app to
- * the file instead of saving it. A text source is the copy already in hand; an
- * address is read once, the same way the preview itself reads it, and a read
- * that takes a while is shown in the downloads list with its progress until
- * the reader stops it or it ends. A download the reader stopped resolves
- * rather than rejects: nothing went wrong.
+ * of any size passes through without being held here. It may still be on its
+ * way: the reader is asked where to save at once, while their click still
+ * lets the window ask, and the address is awaited after. Where the window
+ * cannot ask, a same-origin address is handed to the browser's own download,
+ * which streams it to disk just as well; only a cross-origin address is read
+ * whole and saved as a same-document object URL, because a `download`
+ * attribute is ignored for a cross-origin address and the browser would then
+ * navigate the whole app to the file instead of saving it. A text source is
+ * the copy already in hand; an address is read once, the same way the preview
+ * itself reads it, and a read that takes a while is shown in the downloads
+ * list with its progress until the reader stops it or it ends. A download the
+ * reader stopped resolves rather than rejects: nothing went wrong.
  */
 export async function fileDownload(
     path: string,
     source:
         | { readonly type: "text"; readonly text: string }
-        | { readonly type: "url"; readonly url: string }
+        | { readonly type: "url"; readonly url: string | Promise<string> }
         | { readonly type: "blob"; readonly blob: Blob },
 ): Promise<void> {
     const name = path.slice(path.lastIndexOf("/") + 1);
@@ -85,7 +88,7 @@ type SaveFilePicker = (options: { readonly suggestedName: string }) => Promise<S
  * Where the reader wants the file, asked before any byte is read so the file
  * streams straight to disk and a file of any size is never held in the
  * window's memory. `"cancelled"` when they closed the dialog; `undefined`
- * where the window cannot ask, and the file is then read whole and saved.
+ * where the window cannot ask, and the browser's own download takes over.
  */
 async function saveTargetPick(name: string): Promise<SaveFileHandle | "cancelled" | undefined> {
     const picker = (globalThis as { showSaveFilePicker?: SaveFilePicker }).showSaveFilePicker;
@@ -103,13 +106,26 @@ async function saveTargetPick(name: string): Promise<SaveFileHandle | "cancelled
 
 /**
  * Streams an address to the file the reader picked, or, where the window
- * cannot ask, reads it whole and saves it. Once shown, the row follows the
- * read; a retry from the row reads the address again into the same row and
- * the same file.
+ * cannot ask, leaves a same-origin address to the browser's own download and
+ * reads only a cross-origin one whole. Once shown, the row follows the read;
+ * a retry from the row reads the address again into the same row and the same
+ * file.
  */
-async function urlDownload(name: string, url: string): Promise<void> {
+async function urlDownload(name: string, address: string | Promise<string>): Promise<void> {
+    // An address still on its way may fail while the dialog is open; its
+    // owner has already put that up, and it is answered once awaited below.
+    if (typeof address !== "string") address.catch(() => undefined);
+    // The dialog is asked for first: awaiting the address before it would
+    // spend the click that lets the window ask at all.
     const target = await saveTargetPick(name);
     if (target === "cancelled") return;
+    const url = await address;
+    if (target === undefined && urlSameOrigin(url)) {
+        // The browser streams it to disk and shows its own progress, so a
+        // file of any size is never held here.
+        anchorSave(name, url);
+        return;
+    }
     let id: FileDownloadId | undefined;
     const attempt = async (abort: AbortController): Promise<"saved" | "cancelled"> => {
         const writable = await target?.createWritable();
@@ -196,13 +212,26 @@ async function urlDownload(name: string, url: string): Promise<void> {
 
 function blobSave(name: string, blob: Blob): void {
     const url = URL.createObjectURL(blob);
+    anchorSave(name, url);
+    // The save may read the blob after the click returns, so the URL outlives
+    // the call by a margin instead of being revoked the moment it is used.
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+function anchorSave(name: string, url: string): void {
     const anchor = document.createElement("a");
     anchor.href = url;
     anchor.download = name;
     anchor.click();
-    // The save may read the blob after the click returns, so the URL outlives
-    // the call by a margin instead of being revoked the moment it is used.
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+/** Whether a `download` attribute is honoured for the address rather than ignored. */
+function urlSameOrigin(url: string): boolean {
+    try {
+        return new URL(url, location.href).origin === location.origin;
+    } catch {
+        return false;
+    }
 }
 
 /** What the server said when it refused the file, or the status where it said nothing readable. */
