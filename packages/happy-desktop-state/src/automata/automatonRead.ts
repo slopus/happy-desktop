@@ -238,8 +238,6 @@ export interface HappyAgentAutomataApi {
     list(signal?: AbortSignal): Promise<readonly HappyAgentAutomaton[] | null>;
     /** `GET /v0/automata/:id`: the automaton, or `null` when it is gone or not the reader's. */
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
-    /** `POST /v0/automata`, idempotent on `id`. */
-    create(id: HappyAgentAutomatonId, name: string): Promise<HappyAgentAutomaton>;
     /** `GET /v0/automata/:id/messages`: the newest page, or the one before `before`. */
     messages(
         id: HappyAgentAutomatonId,
@@ -296,8 +294,6 @@ export function happyAgentAutomataApiCreate(
                 throw error;
             }
         },
-        create: async (id, name) =>
-            automatonOf(await request("POST", "v0/automata", { id, name, mutationId: id })),
         async messages(id, options, signal) {
             const params = new URLSearchParams({ limit: String(options.limit) });
             if (options.before !== undefined) params.set("before", options.before);

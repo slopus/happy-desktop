@@ -590,7 +590,6 @@ import {
     automataSections,
     automatonRowId,
     automatonRowParse,
-    HappyAgentAutomatonCreateHost,
     HappyAgentAutomatonSurface,
 } from "./views/HappyAgentAutomataSurface";
 import { useFeatureAvailable } from "./featureAvailable";
@@ -4618,8 +4617,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         spaces?.get ?? spaceNavigationNone,
         spaces?.get ?? spaceNavigationNone,
     );
-    // The addressed server's automata, for the sidebar's Automata heading, its
-    // dialog, and an automaton's page.
+    // The addressed server's automata, for the sidebar's Automata heading and
+    // an automaton's page.
     const automataStore = active?.session?.automata?.()?.list();
     const automata = useSyncExternalStore(
         automataStore?.subscribe ?? SUBSCRIBE_NONE,
@@ -5232,7 +5231,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
-                if (sectionId === AUTOMATA_SECTION_ID) return automataStore?.createDialogOpen();
+                // Only the Chief of Staff makes automata: an empty list's row
+                // writes the request into that conversation's draft and opens it.
+                if (sectionId === AUTOMATA_SECTION_ID) {
+                    void active?.session?.workspace
+                        .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
+                        .catch(() => undefined);
+                    return;
+                }
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 // Folding the list is this window's own record, whatever the
@@ -6823,18 +6829,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                         store={messagingStore}
                                                         snapshot={messaging}
                                                         onOpen={messagingChannelOpen}
-                                                    />
-                                                ) : null}
-                                                {active && automataStore ? (
-                                                    <HappyAgentAutomatonCreateHost
-                                                        onCreated={(automatonId) =>
-                                                            props.onAutomatonOpen?.(
-                                                                active.id,
-                                                                automatonId,
-                                                            )
-                                                        }
-                                                        snapshot={automata}
-                                                        store={automataStore}
                                                     />
                                                 ) : null}
                                                 {active &&

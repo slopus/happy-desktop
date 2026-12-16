@@ -3,7 +3,6 @@ import {
     happyAgentAutomatonIdRead,
     type HappyAgentAutomata,
     type HappyAgentAutomataSnapshot,
-    type HappyAgentAutomataStore,
     type HappyAgentAutomaton,
     type HappyAgentAutomatonId,
     type HappyAgentClockStore,
@@ -12,7 +11,6 @@ import {
 import {
     EmptyState,
     HappyAgentAutomatonChatPanel,
-    HappyAgentAutomatonCreateDialog,
     HappyAgentAutomatonPage,
     type HappyAgentAutomatonPerson,
     type SidebarItem,
@@ -42,7 +40,6 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     automata: [],
     loading: false,
     error: null,
-    createDialog: { phase: "closed" },
 };
 
 /** An automaton's face: its picture, or the live placeholder its id picks, as a bot's. */
@@ -74,8 +71,8 @@ function automatonRowStatus(automaton: HappyAgentAutomaton): Pick<SidebarItem, "
 
 /**
  * The Automata heading and its rows, under the bots, on a server that has
- * automata. The heading stays with none, since its + is where the first one
- * is named; archived automata leave the list.
+ * automata. The heading stays with none, offering to ask the Chief of Staff
+ * for the first one; archived automata leave the list.
  */
 export function automataSections(
     snapshot: HappyAgentAutomataSnapshot,
@@ -98,36 +95,15 @@ export function automataSections(
                     ...automatonRowStatus(automaton),
                     ...automatonFace(automaton),
                 })),
-            action: {
+            // Only the Chief of Staff makes automata, so the heading has no +:
+            // an empty list asks it for the first one.
+            emptyAction: {
                 disabled: !online,
-                icon: "plus",
-                label: "New automaton",
-                reveal: "always",
+                icon: "spark",
+                label: "Ask the Chief of Staff for one",
             },
         },
     ];
-}
-
-/** The dialog a new automaton is named in, while the list's store holds it open. */
-export function HappyAgentAutomatonCreateHost(props: {
-    readonly store: HappyAgentAutomataStore;
-    readonly snapshot: HappyAgentAutomataSnapshot;
-    readonly onCreated: (automatonId: HappyAgentAutomatonId) => void;
-}) {
-    const dialog = props.snapshot.createDialog;
-    if (dialog.phase !== "open") return null;
-    return (
-        <HappyAgentAutomatonCreateDialog
-            dialog={dialog}
-            onClose={props.store.createDialogClose}
-            onNameChange={props.store.createNameUpdate}
-            onSubmit={() =>
-                void props.store.createSubmit().then((id) => {
-                    if (id !== undefined) props.onCreated(id);
-                })
-            }
-        />
-    );
 }
 
 export interface HappyAgentAutomatonSurfaceProps {

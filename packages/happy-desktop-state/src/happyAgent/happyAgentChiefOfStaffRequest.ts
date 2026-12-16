@@ -18,6 +18,8 @@ export type HappyAgentChiefOfStaffRequest =
       }
     | { readonly kind: "accountsManage" }
     | { readonly kind: "botCreate" }
+    /** Only the Chief of Staff makes automata. */
+    | { readonly kind: "automatonCreate" }
     /** The reader wants a team computer, so agents stop asking to use their private one. */
     | { readonly kind: "teamComputerSetup" }
     | { readonly kind: "spaceCreate" }
@@ -131,6 +133,8 @@ export function happyAgentChiefOfStaffRequestText(request: HappyAgentChiefOfStaf
             ].join("\n\n");
         case "botCreate":
             return "Help me create a new bot. Ask me what I need before you set it up. I’d like a bot that ";
+        case "automatonCreate":
+            return "Help me create a new automaton. Ask me what I need before you set it up. I’d like an automaton that ";
         case "teamComputerSetup":
             return "Help me set up a team computer so agents can work without asking to use my private computer.";
         case "spaceCreate":

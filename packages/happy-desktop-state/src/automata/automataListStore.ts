@@ -1,8 +1,6 @@
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
-import { UserError } from "../types.js";
-import { cuid2Create } from "../utils/cuid2Create.js";
 import { automatonFollow } from "./automatonFollow.js";
 import type { HappyAgentAutomataApi } from "./automatonRead.js";
 import type {
@@ -14,8 +12,6 @@ import type {
 
 const AUTOMATA_NONE: readonly HappyAgentAutomaton[] = [];
 const noop = () => undefined;
-/** The longest name the server takes, as a bot's. */
-const NAME_MAX = 64;
 
 /**
  * The same automata in the server's order, keeping the object of each one
@@ -44,22 +40,17 @@ function automataKept(
 export function automataListStoreCreate(deps: {
     readonly api: HappyAgentAutomataApi;
     readonly sync: HappyAgentSync;
-    readonly now?: () => number;
 }): HappyAgentAutomataStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
-    const idCreate = cuid2Create(deps.now ?? Date.now);
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentAutomataSnapshot = {
         availability: "unknown",
         automata: AUTOMATA_NONE,
         loading: true,
         error: null,
-        createDialog: { phase: "closed" },
     };
     let following: AbortController | undefined;
     let disposed = false;
-    /** The id the open dialog creates with, on every attempt. */
-    let createId: HappyAgentAutomatonId | undefined;
     /** Reads by id on their way, and whether another was asked for meanwhile. */
     const reading = new Map<HappyAgentAutomatonId, { again: boolean }>();
 
@@ -69,8 +60,7 @@ export function automataListStoreCreate(deps: {
             merged.availability === snapshot.availability &&
             merged.automata === snapshot.automata &&
             merged.loading === snapshot.loading &&
-            merged.error === snapshot.error &&
-            merged.createDialog === snapshot.createDialog
+            merged.error === snapshot.error
         )
             return;
         snapshot = merged;
@@ -175,59 +165,6 @@ export function automataListStoreCreate(deps: {
                 following = undefined;
                 reading.clear();
             };
-        },
-        createDialogOpen() {
-            if (disposed || snapshot.createDialog.phase === "open") return;
-            createId = idCreate() as HappyAgentAutomatonId;
-            publish({ createDialog: { phase: "open", name: "", busy: false, error: null } });
-        },
-        createDialogClose() {
-            const dialog = snapshot.createDialog;
-            if (disposed || dialog.phase !== "open" || dialog.busy) return;
-            createId = undefined;
-            publish({ createDialog: { phase: "closed" } });
-        },
-        createNameUpdate(name) {
-            const dialog = snapshot.createDialog;
-            if (disposed || dialog.phase !== "open" || dialog.busy || dialog.name === name) return;
-            publish({ createDialog: { ...dialog, name, error: null } });
-        },
-        async createSubmit() {
-            const dialog = snapshot.createDialog;
-            const id = createId;
-            if (disposed || dialog.phase !== "open" || dialog.busy || id === undefined)
-                return undefined;
-            const name = dialog.name.trim();
-            if (name === "") return undefined;
-            if (name.length > NAME_MAX) {
-                publish({
-                    createDialog: {
-                        ...dialog,
-                        error: new UserError(`A name is at most ${String(NAME_MAX)} characters.`),
-                    },
-                });
-                return undefined;
-            }
-            publish({ createDialog: { ...dialog, busy: true, error: null } });
-            try {
-                const automaton = await api.create(id, name);
-                if (disposed) return undefined;
-                adopt(automaton.id, automaton);
-                if (createId === id) createId = undefined;
-                publish({ createDialog: { phase: "closed" } });
-                return automaton.id;
-            } catch (error) {
-                const current = snapshot.createDialog;
-                if (!disposed && current.phase === "open")
-                    publish({
-                        createDialog: {
-                            ...current,
-                            busy: false,
-                            error: happyAgentUserError(error),
-                        },
-                    });
-                return undefined;
-            }
         },
         [Symbol.dispose]() {
             disposed = true;
