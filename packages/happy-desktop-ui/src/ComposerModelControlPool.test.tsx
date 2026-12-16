@@ -130,7 +130,8 @@ it("hangs a pool's accounts under the pool's account, named as the catalog names
         },
         { onModelChange: vi.fn(), onEffortChange: vi.fn() },
     );
-    expect(props.services.map((service) => [service.label, service.accounts[0]!.members])).toEqual([
+    expect(props.services.map((service) => service.label)).toEqual(["Codex"]);
+    expect(props.services[0]!.accounts.map((account) => [account.label, account.members])).toEqual([
         [
             "Pool",
             [

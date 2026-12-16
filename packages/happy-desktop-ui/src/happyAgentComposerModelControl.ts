@@ -3,6 +3,7 @@ import {
     happyAgentChiefOfStaffRequestText,
     happyAgentCloudOperatorProvider,
     happyAgentModelUsesTop,
+    happyAgentServiceName,
     type HappyAgentChiefOfStaffRequest,
     type HappyAgentCloudCredential,
     type HappyAgentCloudProvidersSnapshot,
@@ -42,9 +43,23 @@ import {
 import { localDayTime } from "./localTime";
 import { happyAgentCloudPoolDetail } from "./pages/settings/HappyAgentCloudAccounts";
 
-/** The picker section a provider's model is listed in: its server group, else its own. */
-function sectionOf(option: HappyAgentModelOption): string {
-    return option.group?.id ?? option.providerId;
+/**
+ * The picker section a provider's model is listed in. A server that groups its
+ * providers, as Happy Cloud does, decides every section, and a provider it puts
+ * in no group is a section of its own. Happy Agent groups none, so its accounts
+ * are listed by service: every `claude` account under Claude.
+ */
+function sectionOf(option: HappyAgentModelOption, grouped: boolean): string {
+    if (option.group) return option.group.id;
+    return grouped ? option.providerId : option.providerType;
+}
+
+/** What a section is titled: its server group's name, its provider's, or its service's. */
+function sectionLabelOf(option: HappyAgentModelOption, grouped: boolean): string {
+    if (option.group) return option.group.name;
+    return grouped
+        ? (option.providerName ?? option.providerId)
+        : happyAgentServiceName(option.providerType);
 }
 
 function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
@@ -125,10 +140,12 @@ export interface HappyAgentComposerModelCloudAccount {
  *
  * Each server group is a section titled as the server names it; its
  * providers are the section's accounts, and their models are named as the
- * server names them. A hidden provider is not listed, but a selection on it
- * stays, named beside a grey notice; one that is switched off or gone gets a
- * red notice that can ask the Chief of Staff for help. A pool lists the
- * accounts it routes through under it, hidden ones included.
+ * server names them. From a server that groups none, each service is a
+ * section and its providers are its accounts. A hidden provider is not
+ * listed, but a selection on it stays, named beside a grey notice; one that
+ * is switched off or gone gets a red notice that can ask the Chief of Staff
+ * for help. A pool lists the accounts it routes through under it, hidden ones
+ * included.
  */
 export function happyAgentComposerModelControlProps(
     menus: HappyAgentMenusSnapshot,
@@ -161,20 +178,26 @@ export function happyAgentComposerModelControlProps(
     // One section per server group: a vendor's subscriptions, pooled; a
     // vendor's keys; one endpoint; one plugin. Subscriptions come first, then
     // keys, then plugins, each kind in the server's order. A provider the
-    // server puts in no group is a section of its own, after them.
+    // server puts in no group is a section of its own, after them. Happy
+    // Cloud groups every provider but its retired operator ones; Happy Agent
+    // groups none, so there each service is a section, in catalog order.
+    const grouped = menus.modelOptions.some(
+        (option) =>
+            option.group !== undefined || happyAgentCloudOperatorProvider(option.providerId),
+    );
     const sections = new Map<
         string,
         ComposerModelService & { accounts: ComposerModelAccount[]; rank: number }
     >();
     const byProvider = new Map<string, ComposerModelAccount>();
     for (const option of menus.modelOptions) {
-        const sectionId = sectionOf(option);
+        const sectionId = sectionOf(option, grouped);
         let section = sections.get(sectionId);
         if (section === undefined) {
             const group = option.group;
             section = {
                 id: sectionId,
-                label: group?.name ?? option.providerName ?? option.providerId,
+                label: sectionLabelOf(option, grouped),
                 omitSoleAccountName: true,
                 account: option.providerId,
                 accounts: [],
@@ -212,9 +235,9 @@ export function happyAgentComposerModelControlProps(
      * of its accounts takes a single place. */
     const sectionModels = new Map<string, string[]>();
     for (const option of menus.modelOptions) {
-        const models = sectionModels.get(sectionOf(option)) ?? [];
+        const models = sectionModels.get(sectionOf(option, grouped)) ?? [];
         if (!models.includes(option.modelId)) models.push(option.modelId);
-        sectionModels.set(sectionOf(option), models);
+        sectionModels.set(sectionOf(option, grouped), models);
     }
     const listed = menus.modelOptions.some(
         (option) =>
@@ -222,6 +245,13 @@ export function happyAgentComposerModelControlProps(
             option.modelId === menus.currentModelId,
     );
     const current = menus.currentOption;
+    // On Happy Agent, a selection on a model its account no longer offers has
+    // no option of its own; it still sits in the service that lists its account.
+    const currentListing =
+        current ??
+        (grouped
+            ? undefined
+            : menus.modelOptions.find((option) => option.providerId === menus.currentProviderId));
     const accountNotice = accountNoticeOf(menus, handlers.sessionId, handlers.onChiefOfStaffAsk);
     const ask = handlers.onChiefOfStaffAsk;
     const optionOf = (providerId: string, modelId: string) =>
@@ -240,7 +270,7 @@ export function happyAgentComposerModelControlProps(
                   );
                   if (option.efforts.length === 0 ? use.effort !== undefined : effort < 0)
                       return undefined;
-                  const family = sectionOf(option);
+                  const family = sectionOf(option, grouped);
                   return {
                       family,
                       model: sectionModels.get(family)?.indexOf(option.modelId) ?? 0,
@@ -253,7 +283,7 @@ export function happyAgentComposerModelControlProps(
                       ? []
                       : [
                             {
-                                service: sectionOf(option),
+                                service: sectionOf(option, grouped),
                                 account: use.providerId,
                                 model: use.modelId,
                                 ...(use.effort === undefined ? {} : { effort: use.effort }),
@@ -271,7 +301,7 @@ export function happyAgentComposerModelControlProps(
             : { chiefOfStaffName: handlers.chiefOfStaffName }),
         ...accountsManageOf(handlers.onAccountsManage, ask),
         selection: {
-            service: current ? sectionOf(current) : menus.currentProviderId,
+            service: currentListing ? sectionOf(currentListing, grouped) : menus.currentProviderId,
             account: menus.currentProviderId,
             model: menus.currentModelId,
             effort: menus.currentEffort ?? current?.defaultEffort,
