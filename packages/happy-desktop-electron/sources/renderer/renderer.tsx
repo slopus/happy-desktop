@@ -51,6 +51,7 @@ import {
     type AppHappyAgentDebugStore,
     type AppHappyAgentProfilerStore,
     type HappyAgentRouter,
+    type CallMicrophoneAccess,
     viewersActivityCreate,
     appCloudServerCreateSteps,
 } from "happy-desktop-app";
@@ -344,6 +345,20 @@ function desktopExternalLinkOpen(bridge: HappyDesktopBridge): (url: string) => v
         void bridge.cloudAuthOpen(parsed.href).catch((error: unknown) => {
             console.error("Could not open the link in the browser.", error);
         });
+    };
+}
+
+/**
+ * A call's leave to use the microphone, from a shell that gives one; a shell
+ * that predates calls leaves `getUserMedia` to answer on its own.
+ */
+function desktopCallMicrophone(bridge: HappyDesktopBridge): CallMicrophoneAccess | undefined {
+    const { callMicrophoneStart, callMicrophoneRevoke, callMicrophoneSettingsOpen } = bridge;
+    if (!callMicrophoneStart || !callMicrophoneRevoke) return undefined;
+    return {
+        start: callMicrophoneStart,
+        revoke: callMicrophoneRevoke,
+        ...(callMicrophoneSettingsOpen ? { settingsOpen: callMicrophoneSettingsOpen } : {}),
     };
 }
 
@@ -667,6 +682,8 @@ function HappyAgentBoundary(props: {
     sidebarAnnouncement?: AppSidebarAnnouncementStore;
 }) {
     const update = props.update;
+    const callMicrophone =
+        props.platform === "desktop" ? desktopCallMicrophone(props.bridge) : undefined;
     return (
         <RouterProvider
             context={{
@@ -722,6 +739,7 @@ function HappyAgentBoundary(props: {
                 gptLive: props.gptLive,
                 usageAnalytics: props.usageAnalytics,
                 keepAwake: props.keepAwake,
+                ...(callMicrophone ? { callMicrophone } : {}),
                 navigationOrder: props.navigationOrder,
                 sidebarCollapse: props.sidebarCollapse,
                 sidebarVisibility: props.sidebarVisibility,

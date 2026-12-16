@@ -80,6 +80,14 @@ const bridge: HappyDesktopBridge = {
         ?.slice(liveWindowArgument.length),
     liveMicrophoneStart: (input) => ipcRenderer.invoke(desktopIpc.liveMicrophoneStart, input),
     liveMicrophoneRevoke: () => ipcRenderer.invoke(desktopIpc.liveMicrophoneRevoke),
+    callMicrophoneStart: () => ipcRenderer.invoke(desktopIpc.callMicrophoneStart),
+    callMicrophoneRevoke: () => ipcRenderer.invoke(desktopIpc.callMicrophoneRevoke),
+    ...(process.platform === "darwin"
+        ? {
+              callMicrophoneSettingsOpen: () =>
+                  ipcRenderer.invoke(desktopIpc.callMicrophoneSettingsOpen),
+          }
+        : {}),
     ...(identity ? { buildIdentity: identity } : {}),
     ...(appVersion ? { appVersion } : {}),
     ...(process.platform === "darwin"

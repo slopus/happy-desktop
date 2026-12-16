@@ -84,6 +84,7 @@ import {
     type AppHappyAgentUpdate,
 } from "../AppHappyAgentView";
 import type { AppBugReportHost } from "../bugReport";
+import type { CallMicrophoneAccess } from "../calls/callMedia";
 import {
     AppHappyAgentSettingsView,
     type AppCloudWebSession,
@@ -207,6 +208,8 @@ export interface HappyAgentRouterContext {
      * footer without the control rather than with one wired to nothing.
      */
     readonly keepAwake?: KeepAwakeStore;
+    /** The shell's leave for a voice call to use the microphone; absent in the browser. */
+    readonly callMicrophone?: CallMicrophoneAccess;
     /** Which optional controls the sidebar's status bar shows. */
     readonly statusBar?: StatusBarStore;
     /** The window's Dock badge and subtask dot switches. */
@@ -1036,6 +1039,7 @@ function HappyAgentWorkspaceLayout() {
                 : {})}
             {...(context.gptLive ? { gptLive: context.gptLive } : {})}
             {...(context.keepAwake ? { keepAwake: context.keepAwake } : {})}
+            {...(context.callMicrophone ? { callMicrophone: context.callMicrophone } : {})}
             {...(context.statusBar ? { statusBar: context.statusBar } : {})}
             {...(context.notifications ? { notifications: context.notifications } : {})}
             {...(context.titleShimmer ? { titleShimmer: context.titleShimmer } : {})}

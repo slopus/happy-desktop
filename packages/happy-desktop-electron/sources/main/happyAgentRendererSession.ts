@@ -27,6 +27,9 @@ export interface HappyAgentRendererSession {
     ): void;
     liveMicrophoneStart(contents: WebContents, frame: WebFrameMain | null, input: unknown): void;
     liveMicrophoneRevoke(contents: WebContents, frame: WebFrameMain | null): void;
+    /** A voice call's microphone, apart from GPT-Live: no live window is started. */
+    callMicrophoneStart(contents: WebContents, frame: WebFrameMain | null): void;
+    callMicrophoneRevoke(contents: WebContents, frame: WebFrameMain | null): void;
     close(): void;
 }
 
@@ -81,6 +84,8 @@ export async function happyAgentRendererSessionCreate(
             readonly mediaOnly: boolean;
             readonly liveWindowId?: string;
             microphoneFrame?: WebFrameMain;
+            /** The frame a voice call holds the microphone for; never opens GPT-Live's routes. */
+            callMicrophoneFrame?: WebFrameMain;
         }
     >();
     const liveWindowRequire = (contents: WebContents, frame: WebFrameMain | null) => {
@@ -98,6 +103,21 @@ export async function happyAgentRendererSessionCreate(
             throw new Error("This document cannot start GPT-Live audio.");
         return window;
     };
+    // A registered app document's main frame, as for a call's microphone.
+    const callWindowRequire = (contents: WebContents, frame: WebFrameMain | null) => {
+        const window = windows.get(contents.id);
+        if (
+            !window ||
+            window.mediaOnly ||
+            contents.isDestroyed() ||
+            frame === null ||
+            frame.detached ||
+            frame !== contents.mainFrame ||
+            !liveDocumentAllowed(frame.url, window.document)
+        )
+            throw new Error("This document cannot use the microphone for a call.");
+        return window;
+    };
     const microphoneAllowed = (
         contents: WebContents | null,
         details: { readonly isMainFrame: boolean; readonly requestingUrl?: string },
@@ -107,8 +127,8 @@ export async function happyAgentRendererSessionCreate(
         return (
             window !== undefined &&
             !window.mediaOnly &&
-            window.liveWindowId !== undefined &&
-            window.microphoneFrame === contents.mainFrame &&
+            ((window.liveWindowId !== undefined && window.microphoneFrame === contents.mainFrame) ||
+                window.callMicrophoneFrame === contents.mainFrame) &&
             !contents.mainFrame.detached &&
             details.requestingUrl !== undefined &&
             liveDocumentAllowed(details.requestingUrl, window.document) &&
@@ -119,7 +139,7 @@ export async function happyAgentRendererSessionCreate(
     // its main frame, may open the system's default camera, with the
     // microphone alongside it. macOS asks the person the first time; a guest,
     // a subframe or a media preview never may. The microphone alone stays
-    // GPT-Live's, behind its Start.
+    // behind GPT-Live's Start or a call's.
     const cameraAllowed = (
         contents: WebContents | null,
         details: { readonly isMainFrame: boolean; readonly requestingUrl?: string },
@@ -251,10 +271,12 @@ export async function happyAgentRendererSessionCreate(
                 mediaOnly,
                 ...(liveWindowId ? { liveWindowId } : {}),
                 microphoneFrame: undefined as WebFrameMain | undefined,
+                callMicrophoneFrame: undefined as WebFrameMain | undefined,
             };
             windows.set(id, window);
             const liveDispose = () => {
                 window.microphoneFrame = undefined;
+                window.callMicrophoneFrame = undefined;
                 if (window.liveWindowId) proxy.liveWindowClose?.(window.liveWindowId);
             };
             contents.on("did-start-navigation", (details) => {
@@ -295,6 +317,12 @@ export async function happyAgentRendererSessionCreate(
         liveMicrophoneRevoke(contents, frame) {
             liveWindowRequire(contents, frame).microphoneFrame = undefined;
         },
+        callMicrophoneStart(contents, frame) {
+            callWindowRequire(contents, frame).callMicrophoneFrame = contents.mainFrame;
+        },
+        callMicrophoneRevoke(contents, frame) {
+            callWindowRequire(contents, frame).callMicrophoneFrame = undefined;
+        },
         close() {
             closed = true;
             active = false;
@@ -302,6 +330,7 @@ export async function happyAgentRendererSessionCreate(
             eventLoop?.disable();
             for (const window of windows.values()) {
                 window.microphoneFrame = undefined;
+                window.callMicrophoneFrame = undefined;
                 if (window.liveWindowId) proxy.liveWindowClose?.(window.liveWindowId);
             }
             windows.clear();

@@ -13,6 +13,7 @@ export {
     type AppHappyAgentUpdate,
     type AppHappyAgentViewProps,
 } from "./AppHappyAgentView";
+export { type CallMicrophoneAccess } from "./calls/callMedia";
 export {
     appMobilePairingOptions,
     useAppMobilePairingOptions,

@@ -21,6 +21,7 @@ import {
     type HappyCallPerson,
     type HappyMessagingChannelCalls,
 } from "happy-desktop-ui";
+import { CALL_MICROPHONE_SYSTEM_DENIED } from "./callMedia";
 
 const SUBSCRIBE_NONE = () => () => undefined;
 const CALLS_NONE: HappyCallsSnapshot = { incoming: [] };
@@ -84,6 +85,8 @@ export function AppHappyCallStatus(props: {
     store: HappyCallsStore;
     messaging: HappyMessagingSnapshot;
     onChannelOpen: (channelId: HappyMessagingChannelId) => void;
+    /** Opens the system's microphone settings; absent where the host has none to open. */
+    onMicrophoneSettingsOpen?: () => Promise<void>;
 }) {
     const { store, messaging } = props;
     const state = useCalls(store);
@@ -149,6 +152,13 @@ export function AppHappyCallStatus(props: {
                 />
             ) : microphoneError ? (
                 <HappyCallMicrophoneNotice
+                    {...(microphoneError.code === CALL_MICROPHONE_SYSTEM_DENIED &&
+                    props.onMicrophoneSettingsOpen
+                        ? {
+                              onSettingsOpen: () =>
+                                  void props.onMicrophoneSettingsOpen?.().catch(() => undefined),
+                          }
+                        : {})}
                     onRetry={store.microphoneRetry}
                     reason={microphoneError.message}
                     retrying={microphone?.status === "opening"}
