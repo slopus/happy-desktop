@@ -13,7 +13,7 @@ it("sends to the origin conversation, never the current selection", async () => 
     });
     await host.onAction("button", { type: "message", text: "Review this release" });
     expect(messageSend).toHaveBeenCalledExactlyOnceWith("origin", "Review this release");
-    expect([...host.actionsSupported]).toEqual(["message", "open", "copy"]);
+    expect([...host.actionsSupported]).toEqual(["message", "open", "copy", "team_computers"]);
 });
 
 it("disables sends when read-only and rejects offline sends without losing the error", async () => {
