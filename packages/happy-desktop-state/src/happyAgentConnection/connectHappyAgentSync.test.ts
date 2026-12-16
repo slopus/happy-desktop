@@ -13,7 +13,7 @@ import {
     type Message,
     type MessageMode,
     type Question,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type {
     ChatDelta,
     ChatElement,

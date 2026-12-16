@@ -5,7 +5,7 @@ import type {
     SendMessageRequest,
     SendMessageResponse,
     TaskResponse,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { CreateTaskMode } from "./types.js";
 import { CLOUD_RETRY_MS, cloudRequest, cloudRetryable } from "./cloudRequest.js";
 

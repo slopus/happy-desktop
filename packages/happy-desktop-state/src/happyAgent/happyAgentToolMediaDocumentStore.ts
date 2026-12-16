@@ -1,4 +1,4 @@
-import type { HappyAgentClient } from "@slopus/happy-agent-client";
+import type { HappyAgentClient } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentUserError } from "./happyAgentSupport.js";
 

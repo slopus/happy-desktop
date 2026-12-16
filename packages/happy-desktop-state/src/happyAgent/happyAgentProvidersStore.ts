@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { DaemonConfig, HappyAgentClient } from "@slopus/happy-agent-client";
+import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
 import type { UserError } from "../types.js";
 import {
     happyAgentCustomProvidersProject,

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 import type {
     CloudIdentity,

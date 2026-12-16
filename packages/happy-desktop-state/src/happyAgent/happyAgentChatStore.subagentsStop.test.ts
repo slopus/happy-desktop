@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Agent } from "@slopus/happy-agent-client";
+import type { Agent } from "happy-desktop-client";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import {

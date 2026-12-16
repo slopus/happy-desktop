@@ -17,11 +17,11 @@ import {
     userInputPresentationQuestionSchema,
     userInputPresentationSchema,
     type Message,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 
 /*
  * The whole message as the protocol defines it. Every block, presentation,
- * failure and metadata schema is the one `@slopus/happy-agent-client`
+ * failure and metadata schema is the one `happy-desktop-client`
  * publishes; the package publishes the message envelope and the text, image,
  * reasoning and tool-call blocks only as TypeScript types, so those few are
  * spelled out here to the letter of those types, and `MessageSchemaMatches`
@@ -54,7 +54,7 @@ import {
  * The renderer's content security policy refuses the `new Function` a
  * `TypeCompiler` check is built with, so `messageCheck.generated.js` holds
  * this schema's check compiled ahead of time: run `pnpm message-check:generate`
- * after changing it or upgrading the client package, and `pnpm lint` fails
+ * after changing it or happy-desktop-client, and `pnpm lint` fails
  * while the two disagree.
  */
 

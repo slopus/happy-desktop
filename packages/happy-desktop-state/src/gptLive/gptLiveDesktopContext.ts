@@ -4,7 +4,7 @@ import type {
     LiveDesktopTarget,
     LivePublicText,
     LiveWorkspaceStatus,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { ConversationEntry } from "../conversation/conversationEntry.js";
 import type { HappyAgentChatSnapshot } from "../happyAgent/happyAgentChatStore.js";
 import type { HappyAgentWorktreeLifecycle } from "../happyAgent/happyAgentProjectGroupProject.js";

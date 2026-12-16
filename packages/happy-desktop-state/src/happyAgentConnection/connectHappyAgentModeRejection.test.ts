@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { HappyAgentApiError, type MessageMode } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type MessageMode } from "happy-desktop-client";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type { HappyAgentConnection, MutationRejectedDelta, SessionState } from "./types.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";

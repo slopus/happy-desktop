@@ -4,11 +4,7 @@ import type {
 } from "../messaging/messagingTypes.js";
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import {
-    searchResultSchema,
-    type HappyAgentClient,
-    type SearchResult,
-} from "@slopus/happy-agent-client";
+import { searchResultSchema, type HappyAgentClient, type SearchResult } from "happy-desktop-client";
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import { happyAgentSpaceIdValid } from "../spaces/spaceLink.js";

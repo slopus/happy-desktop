@@ -1,4 +1,4 @@
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 import { afterEach, expect, it, vi } from "vitest";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";

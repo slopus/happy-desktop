@@ -3,7 +3,7 @@ import {
     happyIntegrationSchema,
     type HappyAgentClient,
     type HappyIntegration,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { Value } from "@sinclair/typebox/value";
 import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";

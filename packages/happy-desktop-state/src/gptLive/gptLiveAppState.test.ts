@@ -1,4 +1,4 @@
-import { liveAppStateSchema } from "@slopus/happy-agent-client";
+import { liveAppStateSchema } from "happy-desktop-client";
 import { Value } from "@sinclair/typebox/value";
 import { describe, expect, it } from "vitest";
 import type { ConversationEntry } from "../conversation/conversationEntry.js";

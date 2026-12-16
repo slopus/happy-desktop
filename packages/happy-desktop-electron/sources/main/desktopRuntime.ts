@@ -29,7 +29,7 @@ import {
     type LocalHappyAgentConnector,
 } from "./localHappyAgent";
 import { HappyAgentDataNewerError } from "./happyAgentDataVersion";
-import { HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentClient } from "happy-desktop-client";
 import type { LocalHappyAgentOnboardingState } from "./localOnboarding";
 import {
     HappyAgentDaemonHttpError,

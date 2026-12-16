@@ -1,6 +1,6 @@
 import { Kind, type TSchema } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
-import type { Message } from "@slopus/happy-agent-client";
+import type { Message } from "happy-desktop-client";
 import { messageCheck } from "./messageCheck.generated.js";
 import {
     literalsAt,

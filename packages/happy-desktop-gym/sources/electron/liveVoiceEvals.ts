@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { access, copyFile, mkdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import type { Cuid2 } from "@slopus/happy-agent-client";
+import type { Cuid2 } from "happy-desktop-client";
 import { gymRunPathsCreate } from "./paths.js";
 import { happyAgentRuntimeCreate, type StartedHappyAgentRuntime } from "./happyAgentRuntime.js";
 import { happyAgentClientCreate } from "./happyAgentProtocol.js";

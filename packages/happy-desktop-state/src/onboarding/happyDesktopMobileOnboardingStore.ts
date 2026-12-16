@@ -1,4 +1,4 @@
-import type { HappyIntegration } from "@slopus/happy-agent-client";
+import type { HappyIntegration } from "happy-desktop-client";
 import { happyAgentMobileConnectorStoreNoop } from "../happyAgent/happyAgentMobileConnectorStore.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import {

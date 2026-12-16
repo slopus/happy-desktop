@@ -6,7 +6,7 @@ import {
     liveSessionSchema,
     type Cuid2,
     type LiveSession,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer } from "ws";

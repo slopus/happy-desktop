@@ -3,7 +3,7 @@
 // the main process's HTTP proxy), so what remains is the install terminal's
 // input and size, and the agent and network a browser tunnel is opened for.
 
-import { networkIdSchema } from "@slopus/happy-agent-client";
+import { networkIdSchema } from "happy-desktop-client";
 import { Value } from "@sinclair/typebox/value";
 import type {
     DesktopBrowserCommand,

@@ -1,4 +1,4 @@
-import { DEFAULT_VAULT_RETENTION } from "@slopus/happy-agent-client";
+import { DEFAULT_VAULT_RETENTION } from "happy-desktop-client";
 import type { HappyAgentVaultRetention } from "./surfaceVaultTypes.js";
 
 /** The named policies the settings offer, in order; any other policy is `custom`. */

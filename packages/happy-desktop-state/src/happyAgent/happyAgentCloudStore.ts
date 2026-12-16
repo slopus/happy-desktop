@@ -4,7 +4,7 @@ import {
     type Cloud,
     type CloudEnvironment,
     type HappyAgentClient,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";
 import type { HappyAgentCloudSignInFailure } from "./happyAgentChiefOfStaffRequest.js";

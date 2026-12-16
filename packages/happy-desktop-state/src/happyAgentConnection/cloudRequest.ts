@@ -1,6 +1,6 @@
 import { HappyCloudRequestRefusal } from "../happyAgent/happyAgentProviderCredentials.js";
 import { UserError } from "../types.js";
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 
 export const CLOUD_RESPONSE_MS = 15_000;
 export const CLOUD_RETRY_MS = 500;

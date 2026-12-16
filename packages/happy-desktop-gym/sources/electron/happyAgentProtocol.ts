@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { HappyAgentClient } from "@slopus/happy-agent-client";
-import type * as happyAgentProtocol from "@slopus/happy-agent-client";
+import { HappyAgentClient } from "happy-desktop-client";
+import type * as happyAgentProtocol from "happy-desktop-client";
 
 export const GYM_AGENT_PROVIDER_ID = "gym";
 export const GYM_AGENT_MODEL_ID = "openai/gym";

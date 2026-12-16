@@ -1,6 +1,6 @@
 declare const __HAPPY_ALLOW_SOURCE_AGENT__: boolean | undefined;
 
-import type { DaemonVersion } from "@slopus/happy-agent-client";
+import type { DaemonVersion } from "happy-desktop-client";
 import type { ServerCompatibility } from "./types.js";
 
 // Desktop requires runners (protocol 26). Keep this product minimum independent

@@ -1,4 +1,4 @@
-import type { DaemonConfig } from "@slopus/happy-agent-client";
+import type { DaemonConfig } from "happy-desktop-client";
 import { UserError } from "../types.js";
 import {
     HAPPY_AGENT_NETWORK_FAILED,

@@ -4,7 +4,7 @@ import {
     type AgentDraftSnapshot,
     type MessageMode,
     type MessageError,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";

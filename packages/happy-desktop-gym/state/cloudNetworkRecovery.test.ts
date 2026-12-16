@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
-import type { CreateTaskRequest, SendMessageRequest } from "@slopus/happy-agent-client";
+import type { CreateTaskRequest, SendMessageRequest } from "happy-desktop-client";
 import { connectHappyAgent, type CloudNetworkEvent } from "happy-desktop-state";
 import { fakeHappyAgentDaemonCreate } from "happy-desktop-state/testing";
 import { afterEach, expect, it, vi } from "vitest";

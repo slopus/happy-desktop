@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { HappyAgentClient, HealthResponse } from "@slopus/happy-agent-client";
+import type { HappyAgentClient, HealthResponse } from "happy-desktop-client";
 import { happyAgentSearchStoreCreate } from "./searchStore.js";
 
 it("gives a person found the photo the team already holds, and asks for nothing else", async () => {

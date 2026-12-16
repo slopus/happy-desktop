@@ -1,4 +1,4 @@
-import type { HappyAgentClient } from "@slopus/happy-agent-client";
+import type { HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 
 /** Whether a Happy Agent serves local bridges at all. */

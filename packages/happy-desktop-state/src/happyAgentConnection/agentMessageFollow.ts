@@ -3,7 +3,7 @@ import {
     type Message,
     type MessageStream,
     type MessageStreamEvent,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 
 /**
  * One agent message as a session holds it: the copy shown, and its stream as

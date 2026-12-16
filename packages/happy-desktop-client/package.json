@@ -1,0 +1,23 @@
+{
+    "name": "happy-desktop-client",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --project tsconfig.json",
+        "format": "oxfmt --write .",
+        "format:check": "oxfmt --check ."
+    },
+    "dependencies": {
+        "@noble/hashes": "1.8.0",
+        "@sinclair/typebox": "^0.34.49",
+        "parse5": "^8.0.1"
+    },
+    "devDependencies": {
+        "@types/node": "^24.0.10",
+        "typescript": "^7.0.2"
+    }
+}

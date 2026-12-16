@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { FeedItem } from "@slopus/happy-agent-client";
+import type { FeedItem } from "happy-desktop-client";
 import type { HappyAgentArtifactTitlesStore } from "../artifacts/artifactTitlesStore.js";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentFeedCreate } from "./feed.js";

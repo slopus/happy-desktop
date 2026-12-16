@@ -1,8 +1,4 @@
-import {
-    HappyAgentApiError,
-    type HappyAgentClient,
-    type VaultUpload,
-} from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient, type VaultUpload } from "happy-desktop-client";
 
 /** How many bytes one `PUT` carries: small enough to show progress and to resend cheaply. */
 const CHUNK_BYTES = 8 * 1024 * 1024;

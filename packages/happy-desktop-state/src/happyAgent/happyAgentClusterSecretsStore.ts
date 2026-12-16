@@ -13,7 +13,7 @@ import {
     type CreateClusterSecretRequest,
     type HappyAgentClient,
     type UpdateClusterSecretRequest,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";
@@ -55,7 +55,7 @@ export interface HappyAgentClusterSecretReach {
 
 /**
  * The secret fields scopes and expiry add to the cluster's wire contract,
- * which `@slopus/happy-agent-client` does not carry yet; checked here until it
+ * which `happy-desktop-client` does not carry yet; checked here until it
  * does. A cluster from before scopes sends none of them, and its secrets mean
  * what they meant then: the global catalog, no expiry, no reach it can name,
  * deleted by whoever manages.
@@ -188,7 +188,7 @@ export interface HappyAgentClusterEndpointVia {
 
 /**
  * An endpoint's public data. A tunnel route may add no credential at all
- * (`none`) and names its tunnel in `via`; `@slopus/happy-agent-client` does
+ * (`none`) and names its tunnel in `via`; `happy-desktop-client` does
  * not carry either yet, so they are read here until it does.
  */
 export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algorithm"> & {
@@ -198,7 +198,7 @@ export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algor
 
 /**
  * What a secret is for. `otp`, a 2FA secret's only use, is the cluster's but
- * not yet `@slopus/happy-agent-client`'s.
+ * not yet `happy-desktop-client`'s.
  */
 export type HappyAgentClusterSecretUse = ClusterSecretUse | "otp";
 
@@ -211,7 +211,7 @@ export type HappyAgentClusterTotpDigits = 6 | 7 | 8;
 /**
  * A 2FA (TOTP) secret's public data: the site and account it signs in to,
  * when the cluster knows them, and how its codes are made. The seed is never
- * part of it. `@slopus/happy-agent-client` does not carry the type yet, so it
+ * part of it. `happy-desktop-client` does not carry the type yet, so it
  * is read here until it does.
  */
 export interface HappyAgentClusterTotpPublic {
@@ -275,7 +275,7 @@ export type HappyAgentClusterSecretCreateInput = (
 };
 
 /**
- * A new 2FA secret, which `@slopus/happy-agent-client` cannot send yet. With
+ * A new 2FA secret, which `happy-desktop-client` cannot send yet. With
  * a link, what `public` leaves out is read from the link.
  */
 export interface HappyAgentClusterTotpCreateInput {
@@ -677,7 +677,7 @@ export function happyAgentClusterSecretsStoreCreate(
 
     /**
      * A change that names `public` or `uses`, or changes a 2FA secret, which
-     * `@slopus/happy-agent-client` does not carry yet, sent as the cluster's
+     * `happy-desktop-client` does not carry yet, sent as the cluster's
      * own `PATCH`, as an owner move is.
      */
     const metadataUpdate = async (
@@ -876,7 +876,7 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 }
 
-/** A 2FA secret as the cluster sends it; `@slopus/happy-agent-client` does not know the type yet. */
+/** A 2FA secret as the cluster sends it; `happy-desktop-client` does not know the type yet. */
 type ClusterTotpSecret = Omit<
     Extract<ClusterSecret, { readonly type: "environment" }>,
     "type" | "public" | "uses"

@@ -2,7 +2,7 @@
  * A link to one message (docs/sidebar-folders-mentions-presence.md, 9):
  * `happy://agents/<agentId>/messages/<messageId>` in an agent conversation, or
  * `happy://channels/<channelId>/messages/<messageId>` in a channel or direct
- * message. `@slopus/happy-agent-client` does not read either form yet, so they
+ * message. `happy-desktop-client` does not read either form yet, so they
  * are read here, strictly: anything else is not one.
  */
 export type HappyMessageLink =

@@ -7,7 +7,7 @@ import {
     type MessageDeltaPayload,
     type MessageStream,
     type MessageStreamEvent,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import {
     agentMessageFollow,
     agentMessageSettle,

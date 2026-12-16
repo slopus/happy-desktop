@@ -1,4 +1,4 @@
-import { parseHappyLinks } from "@slopus/happy-agent-client";
+import { parseHappyLinks } from "happy-desktop-client";
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
 import { happyCloudInviteLinkRedact } from "../happyLinks/happyCloudInviteLink.js";
 import type {

@@ -3,7 +3,7 @@ import {
     type GlobalSkill,
     type GlobalSkillFile,
     type HappyAgentClient,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { deepEqual, happyAgentUserError } from "./happyAgentSupport.js";

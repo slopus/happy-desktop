@@ -10,7 +10,7 @@ import {
     type LiveFailureReason,
     type LiveControlServerMessage,
     type LiveSessionResponse,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { gptLiveControllerCreate, GPT_LIVE_DESKTOP_CAPABILITIES } from "./gptLiveController.js";
 import type { GptLiveDesktopSource } from "./gptLiveDesktopSource.js";

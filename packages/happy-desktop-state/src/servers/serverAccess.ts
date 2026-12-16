@@ -1,4 +1,4 @@
-import { HappyAgentApiError } from "@slopus/happy-agent-client";
+import { HappyAgentApiError } from "happy-desktop-client";
 
 /**
  * Whether a Happy Cloud server lets its members in, by the server's own

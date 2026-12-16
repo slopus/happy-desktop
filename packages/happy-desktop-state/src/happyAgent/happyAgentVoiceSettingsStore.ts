@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import type { HappyAgentClient, VoiceSpeed } from "@slopus/happy-agent-client";
+import type { HappyAgentClient, VoiceSpeed } from "happy-desktop-client";
 import type { UserError } from "../types.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";

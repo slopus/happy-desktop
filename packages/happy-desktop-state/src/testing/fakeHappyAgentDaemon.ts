@@ -42,7 +42,7 @@ import {
     type User,
     type UserMessage,
     type Workspace,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { MINIMUM_HAPPY_AGENT_VERSION } from "../happyAgentConnection/compatibility.js";
 import { orderKeyDecimalBetween } from "../utils/orderKeyDecimal.js";
 

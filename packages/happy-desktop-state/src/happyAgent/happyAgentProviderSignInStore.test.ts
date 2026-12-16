@@ -1,4 +1,4 @@
-import type { DaemonConfig, HappyAgentClient } from "@slopus/happy-agent-client";
+import type { DaemonConfig, HappyAgentClient } from "happy-desktop-client";
 import { expect, it, vi } from "vitest";
 import type {
     HappyAgentHealth,

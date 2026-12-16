@@ -1,4 +1,4 @@
-import { formatHappyMarkdownLink, isKnownHappyReferenceKind } from "@slopus/happy-agent-client";
+import { formatHappyMarkdownLink, isKnownHappyReferenceKind } from "happy-desktop-client";
 import type { HappyAgentTeammate } from "../happyAgentConnection/types.js";
 import type { ComposerMention } from "../modules/composer/composerState.js";
 import type { HappyAgentSurfaceCatalogSnapshot } from "../surfaces/surfaceCatalogStore.js";

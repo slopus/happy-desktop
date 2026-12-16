@@ -1,4 +1,4 @@
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type HappyAgentClient } from "happy-desktop-client";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 
 /** The only user data copied into transcripts. Transport revisions stay private. */

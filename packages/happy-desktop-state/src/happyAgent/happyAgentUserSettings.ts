@@ -4,7 +4,7 @@ import {
     type StoredUserSetting,
     type UserSetting,
     type UserSettingValue,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { UserError } from "../types.js";

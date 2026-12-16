@@ -4,7 +4,7 @@ import {
     parseHappyUrl,
     type Agent,
     type HappyAgentClient,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { UserError } from "../types.js";
 import { happyAgentActionFailed, happyAgentUserError } from "./happyAgentSupport.js";
 import type { HappyAgentGroupId, HappyAgentSessionId } from "./happyAgentTypes.js";

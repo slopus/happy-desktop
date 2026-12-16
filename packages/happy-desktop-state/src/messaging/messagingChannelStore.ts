@@ -1,4 +1,4 @@
-import { formatHappyMarkdownLink, parseHappyLinks } from "@slopus/happy-agent-client";
+import { formatHappyMarkdownLink, parseHappyLinks } from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";

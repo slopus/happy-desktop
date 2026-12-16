@@ -1,4 +1,4 @@
-import type { HappyAgentClient } from "@slopus/happy-agent-client";
+import type { HappyAgentClient } from "happy-desktop-client";
 import type { HappyAgentSurfaceDocumentDeps } from "../surfaces/surfaceDocumentStore.js";
 import type { HappyAgentCalendarDeps } from "../surfaces/surfaceCalendarStore.js";
 import type { HappyAgentTodoListDeps } from "../surfaces/surfaceTodoListStore.js";

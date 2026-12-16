@@ -1,8 +1,4 @@
-import {
-    HappyAgentApiError,
-    type GlobalSkill,
-    type HappyAgentClient,
-} from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type GlobalSkill, type HappyAgentClient } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { deepEqual } from "./happyAgentSupport.js";

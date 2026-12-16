@@ -1,4 +1,4 @@
-import type { HappyAgentClient, Secret } from "@slopus/happy-agent-client";
+import type { HappyAgentClient, Secret } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { UserError } from "../types.js";

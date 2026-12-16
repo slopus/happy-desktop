@@ -4,7 +4,7 @@ import {
     type PutViewersResponse,
     type Viewer,
     type ViewerRequestTarget,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type {
     HappyAgentHealth,

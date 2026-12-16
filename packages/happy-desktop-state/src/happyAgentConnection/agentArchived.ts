@@ -1,4 +1,4 @@
-import type { Agent } from "@slopus/happy-agent-client";
+import type { Agent } from "happy-desktop-client";
 
 /**
  * Whether the agent is archived as a person sees it: archived, or on Happy

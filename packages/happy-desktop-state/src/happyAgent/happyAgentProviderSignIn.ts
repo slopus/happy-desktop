@@ -1,4 +1,4 @@
-import type { DaemonConfig } from "@slopus/happy-agent-client";
+import type { DaemonConfig } from "happy-desktop-client";
 import {
     HappyCloudRequestRefusal,
     happyCloudRequestCreate,
@@ -10,7 +10,7 @@ import {
  * or Grok account signs in to a credential this installation owns instead of
  * the machine's own vendor login.
  *
- * The published `@slopus/happy-agent-client` has no types or methods for these
+ * The published `happy-desktop-client` has no types or methods for these
  * routes yet (they arrive in 0.0.185). Until then this file is the one place
  * their wire shape is read, and `HappyAgentProviderSignInApi` names the calls
  * one for one with the client's `getProviderSignIn`, `startProviderSignIn`,

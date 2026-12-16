@@ -3,7 +3,7 @@ import {
     type Bot,
     type HappyAgentClient,
     type Profile,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { happyAgentSurfacePersonOf } from "../surfaces/surfacePeople.js";

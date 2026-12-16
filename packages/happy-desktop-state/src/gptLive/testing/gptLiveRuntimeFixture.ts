@@ -2,7 +2,7 @@ import type {
     CreateLiveSessionRequest,
     LiveControlClientMessage,
     LiveControlServerMessage,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { fakeHappyAgentDaemonCreate } from "../../testing/fakeHappyAgentDaemon.js";
 import {
     gptLiveRuntimeCreate,

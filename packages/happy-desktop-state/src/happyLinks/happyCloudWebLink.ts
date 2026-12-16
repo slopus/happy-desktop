@@ -1,4 +1,4 @@
-import { formatHappyUrl, parseHappyUrl, type HappyLink } from "@slopus/happy-agent-client";
+import { formatHappyUrl, parseHappyUrl, type HappyLink } from "happy-desktop-client";
 import { happyAgentSpaceLinkParse } from "../spaces/spaceLink.js";
 import { markdownOutsideCodeMap } from "./markdownOutsideCode.js";
 
@@ -11,7 +11,7 @@ import { markdownOutsideCodeMap } from "./markdownOutsideCode.js";
  *     https://<name>.happybases.com/artifacts/<id>?version=2
  *
  * No instance, no fragment payload: the server is the host, and the rest is
- * the Happy link grammar of `@slopus/happy-agent-client`, read strictly. A
+ * the Happy link grammar of `happy-desktop-client`, read strictly. A
  * link the grammar refuses, one not written canonically, or one with an
  * instance in it is not a Happy link at all; it stays an ordinary web address.
  *

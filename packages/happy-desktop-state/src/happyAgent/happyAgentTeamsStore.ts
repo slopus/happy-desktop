@@ -1,4 +1,4 @@
-import type { CloudOrganization, HappyAgentClient } from "@slopus/happy-agent-client";
+import type { CloudOrganization, HappyAgentClient } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import type { UserError } from "../types.js";
 import { happyAgentUserError, referencesPreserve } from "./happyAgentSupport.js";

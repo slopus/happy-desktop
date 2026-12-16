@@ -3,7 +3,7 @@ import type {
     MutationRejectedDelta,
     HappyAgentConnection,
 } from "../happyAgentConnection/index.js";
-import type { HappyAgentClient } from "@slopus/happy-agent-client";
+import type { HappyAgentClient } from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import { happyAgentBotSubtasks, type HappyAgentSubtaskRoot } from "./happyAgentBotSubtasks.js";
 import {

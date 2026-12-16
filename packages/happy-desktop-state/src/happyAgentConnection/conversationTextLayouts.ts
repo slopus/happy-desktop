@@ -1,4 +1,4 @@
-import { parseMediaLayoutHtml, splitMediaLayoutBlocks } from "@slopus/happy-agent-client";
+import { parseMediaLayoutHtml, splitMediaLayoutBlocks } from "happy-desktop-client";
 import type { ConversationMediaLayoutNode } from "../conversation/conversationEntry.js";
 import { mediaLayoutProject } from "./mediaLayoutProject.js";
 

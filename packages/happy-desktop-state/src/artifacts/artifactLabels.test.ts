@@ -10,7 +10,7 @@ import {
     happyAgentArtifactSourceProject,
     happyAgentArtifactTypeProject,
 } from "./artifactProject.js";
-import type { ArtifactAuthor, ArtifactSource } from "@slopus/happy-agent-client";
+import type { ArtifactAuthor, ArtifactSource } from "happy-desktop-client";
 
 const names: HappyAgentArtifactNames = {
     bot: (id) => (id === "bot_chief" ? "Chief of Staff" : undefined),

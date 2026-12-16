@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Artifact, HappyAgentEvent } from "@slopus/happy-agent-client";
+import type { Artifact, HappyAgentEvent } from "happy-desktop-client";
 import { happyAgentSyncCreate } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentArtifactTitlesStoreCreate } from "./artifactTitlesStore.js";
 import type { HappyAgentArtifactId } from "./artifactTypes.js";

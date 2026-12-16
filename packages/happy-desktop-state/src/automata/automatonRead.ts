@@ -19,7 +19,7 @@ import type {
 
 /*
  * Automata (happy-cluster, API.md "Automata"). The published
- * `@slopus/happy-agent-client` names neither the routes nor the
+ * `happy-desktop-client` names neither the routes nor the
  * `automaton.*` events yet, so this file is the one place their wire shape
  * is read. Everything past it is the typed `HappyAgentAutomaton`.
  *

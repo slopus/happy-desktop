@@ -4,7 +4,7 @@ import {
     type MessageFailure,
     type MessageFailureResolution,
     type PoolMemberFailure,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type {
     ConversationFailure,
     ConversationFailureKind,

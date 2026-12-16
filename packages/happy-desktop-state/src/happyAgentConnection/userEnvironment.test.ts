@@ -4,7 +4,7 @@ import { userEnvironmentReportRead, type UserEnvironmentReport } from "./userEnv
 import type { HappyAgentConnection, GroupsState } from "./types.js";
 import type { HappyAgentDebugLogInput } from "../happyAgent/happyAgentDebugLogStore.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
-import { HappyAgentApiError, type ReportEnvironmentResponse } from "@slopus/happy-agent-client";
+import { HappyAgentApiError, type ReportEnvironmentResponse } from "happy-desktop-client";
 
 const openConnections: HappyAgentConnection[] = [];
 const timeZone = process.env.TZ;

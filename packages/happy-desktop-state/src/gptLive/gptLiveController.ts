@@ -6,7 +6,7 @@ import type {
     LiveAgentTarget,
     LiveDesktopTarget,
     LiveSessionRef,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSessionId } from "../happyAgent/happyAgentTypes.js";
 import type {
     HappyAgentVoiceSession,

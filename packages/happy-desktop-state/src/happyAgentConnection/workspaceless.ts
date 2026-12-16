@@ -1,4 +1,4 @@
-import type { Agent, Bot, HappyAgentEvent, Task } from "@slopus/happy-agent-client";
+import type { Agent, Bot, HappyAgentEvent, Task } from "happy-desktop-client";
 
 /*
  * Happy Cloud has no workspaces (happy-cluster 879dff0ad): its desktop bootstrap carries no

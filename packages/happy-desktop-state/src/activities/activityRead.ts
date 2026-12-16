@@ -17,7 +17,7 @@ import type {
 
 /*
  * Activities (happy-cluster, "Activities"): a live Gen UI card an agent owns
- * and draws its progress on. The published `@slopus/happy-agent-client` names
+ * and draws its progress on. The published `happy-desktop-client` names
  * neither the routes nor the `activity.*` events yet, so this file is the one
  * place their wire shape is read. Everything past it is the typed
  * `HappyAgentLiveActivity`.

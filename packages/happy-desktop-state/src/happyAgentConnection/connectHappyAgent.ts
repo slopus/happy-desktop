@@ -66,7 +66,7 @@ import {
     type UsageBreakdown,
     type Workspace,
     type MessageMetadata,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import { createStore } from "zustand/vanilla";
 import {
     agentMessageFollow,

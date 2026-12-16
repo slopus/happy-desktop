@@ -8,7 +8,7 @@ import type {
     VaultItem,
     VaultRetention,
     VaultVersion,
-} from "@slopus/happy-agent-client";
+} from "happy-desktop-client";
 import type { HappyAgentSurfaceId } from "./surfaceTypes.js";
 import type {
     HappyAgentVaultActivity,

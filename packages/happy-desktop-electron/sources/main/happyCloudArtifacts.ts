@@ -1,7 +1,7 @@
 import type { IncomingHttpHeaders } from "node:http";
 import { Readable } from "node:stream";
 import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import { HappyAgentClient, type Cuid2 } from "@slopus/happy-agent-client";
+import { HappyAgentClient, type Cuid2 } from "happy-desktop-client";
 import { ArtifactSiteError, type ArtifactSiteClient } from "./artifactSite";
 import type {
     HappyAgentDaemonRawResponse,

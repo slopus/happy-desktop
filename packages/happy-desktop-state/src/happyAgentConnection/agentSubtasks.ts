@@ -1,5 +1,5 @@
 import { agentArchived } from "./agentArchived.js";
-import type { Agent } from "@slopus/happy-agent-client";
+import type { Agent } from "happy-desktop-client";
 
 /** The protocol carries this tree explicitly; hidden subagents never enter it. */
 export function agentTreeFind(root: Agent, id: string): Agent | undefined {

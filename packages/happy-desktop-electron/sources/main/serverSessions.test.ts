@@ -1,4 +1,4 @@
-import { completeOAuthSignIn } from "@slopus/happy-agent-client";
+import { completeOAuthSignIn } from "happy-desktop-client";
 import { afterEach, expect, it, vi } from "vitest";
 import type { HappyCloudStoredSession, HappyCloudVault } from "./happyCloudVault";
 import { serverSessionsCreate, type ServerSessionsDeps } from "./serverSessions";

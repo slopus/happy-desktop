@@ -1,4 +1,4 @@
-import type { Artifact, ArtifactVersion } from "@slopus/happy-agent-client";
+import type { Artifact, ArtifactVersion } from "happy-desktop-client";
 import { describe, expect, it } from "vitest";
 import { happyAgentArtifactProject, happyAgentArtifactVersionProject } from "./artifactProject.js";
 
