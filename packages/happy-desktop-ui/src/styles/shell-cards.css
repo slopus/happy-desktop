@@ -40,7 +40,9 @@
     top: var(--happy-window-controls-top);
 }
 
-.happy-desktop-app-shell__sidebar[data-travel] {
+/* Every sidebar's header comes down with the lights, settings' fixed column
+   as well as the workspace's, so its back control and title stay on their axis. */
+.happy-desktop-app-shell__sidebar {
     padding-top: var(--happy-window-controls-top);
 }
 

@@ -21,6 +21,7 @@ import {
     PluginInstallationStatus,
     PluginMark,
     PluginStorePill,
+    pluginConfigurable,
     pluginInstallationTitle,
     pluginPricingLabel,
     usePluginAct,
@@ -45,12 +46,7 @@ export function PluginStoreDetail(props: {
         installations.find((entry) => entry.id === plugin.install.installationId) ??
         installations[0];
     const configurable = (target: HappyAgentPluginInstallation | undefined) =>
-        target !== undefined &&
-        target.available &&
-        !feature &&
-        props.manage &&
-        (plugin.authMethods.length > 0 ||
-            (store.toolGroups.length > 0 && target.defaultTools !== null));
+        pluginConfigurable(plugin, target, props.manage);
     const state = plugin.install.state;
     const actor = props.manage || feature;
     const [configuring, setConfiguring] = useState(() =>
@@ -60,7 +56,14 @@ export function PluginStoreDetail(props: {
     const install = usePluginAct();
     const remove = usePluginAct();
     const toggle = usePluginAct();
-    const configuringInstallation = installations.find((entry) => entry.id === configuring);
+    // Set the moment an install answers, before the list has read it back: the
+    // dialog shows once the installation is there and has something to set up.
+    const configuringInstallation = installations.find(
+        (entry) => entry.id === configuring && configurable(entry),
+    );
+    // Installing goes straight on to setting it up, rather than waiting for Configure.
+    const installAndConfigure = () =>
+        void install.run(async () => setConfiguring(await page.onInstall(plugin.id)));
     const groupCount = store.toolGroups.length;
     const actionCount = store.toolGroups.reduce((sum, group) => sum + group.tools.length, 0);
     const installedFor = feature ? "Just for you" : "For the whole team";
@@ -76,7 +79,7 @@ export function PluginStoreDetail(props: {
                 action="install"
                 disabled={!actor || plugin.installRefusal !== null}
                 loading={install.pending}
-                onPress={() => void install.run(() => page.onInstall(plugin.id))}
+                onPress={installAndConfigure}
                 size="large"
                 {...(!actor
                     ? { title: "Only people who manage plugins can install it." }
@@ -131,7 +134,7 @@ export function PluginStoreDetail(props: {
                       : []),
               ];
     const menuSelect = (id: string) => {
-        if (id === "again") void install.run(() => page.onInstall(plugin.id));
+        if (id === "again") installAndConfigure();
         if (id === "remove") setConfirmingRemove(true);
         if (id === "enabled" && page.onEnabledChange)
             void toggle.run(() => page.onEnabledChange!(installation!.id, !installation!.enabled));

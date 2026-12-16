@@ -45,8 +45,8 @@ export interface HappyAgentPluginPageProps {
      * ID. An installation no policy covers is absent.
      */
     policies?: ReadonlyMap<string, HappyAgentPolicyNotice>;
-    /** Installs the plugin; rejects with the reason to show. */
-    onInstall: (pluginId: string) => Promise<unknown>;
+    /** Installs the plugin and answers the new installation's ID; rejects with the reason to show. */
+    onInstall: (pluginId: string) => Promise<string>;
     onRemove: (installationId: string) => Promise<unknown>;
     /**
      * Signs an installation in with a fields method. Resolves to the refusal

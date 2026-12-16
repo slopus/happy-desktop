@@ -375,6 +375,8 @@ const customOnly: HappyAgentPluginsSnapshot = {
 };
 
 const settle = (): Promise<void> => Promise.resolve();
+/** A blueprint's list never gains the installation, so no setup dialog follows. */
+const installSettle = (): Promise<string> => Promise.resolve("blueprint-installation");
 
 const detailHandlers = {
     onDefaultToolGroupsChange: settle,
@@ -390,7 +392,7 @@ const detailHandlers = {
     onDefaultToolsChange: settle,
     onDisconnect: settle,
     onEnabledChange: settle,
-    onInstall: settle,
+    onInstall: installSettle,
     onRemove: settle,
 };
 
@@ -472,7 +474,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={STORE_WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={storeSnapshot}
                 />
@@ -486,7 +488,7 @@ export function HappyAgentPluginsBlueprintPage() {
             >
                 <ThemeScope mode="dark">
                     <HappyAgentPluginsPage
-                        onPluginInstall={settle}
+                        onPluginInstall={installSettle}
                         onPluginOpen={() => undefined}
                         plugins={storeSnapshot}
                     />
@@ -500,7 +502,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={{
                         ...storeSnapshot,
@@ -610,7 +612,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={manager}
                 />
@@ -623,7 +625,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={member}
                 />
@@ -636,7 +638,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={loading}
                 />
@@ -676,7 +678,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={daemon}
                 />
@@ -711,7 +713,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={{ width: WINDOW.width, height: 1200 }}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={custom}
                 />
@@ -724,7 +726,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={customOnly}
                 />
@@ -737,7 +739,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={featureInstalled}
                 />
@@ -750,7 +752,7 @@ export function HappyAgentPluginsBlueprintPage() {
                 window={WINDOW}
             >
                 <HappyAgentPluginsPage
-                    onPluginInstall={settle}
+                    onPluginInstall={installSettle}
                     onPluginOpen={() => undefined}
                     plugins={featureUninstalled}
                 />

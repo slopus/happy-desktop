@@ -46,6 +46,30 @@ export function HappyAgentPluginsSurface(props: {
     const store = props.store;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
     const { pluginId, genUiActionResults: reports } = props;
+    // How an installation is set up, from the store's install and from a plugin's page alike.
+    const setup = {
+        onConfigure: async (
+            installationId: string,
+            methodId: string,
+            values: ReadonlyMap<string, string>,
+        ) => {
+            try {
+                await store.installationConfigure(installationId, methodId, values);
+                return undefined;
+            } catch (error) {
+                if (error instanceof HappyAgentPluginFieldsError)
+                    return { message: error.message, fields: error.fields };
+                throw error;
+            }
+        },
+        onConnect: (installationId: string, methodId: string) =>
+            store.installationConnect(installationId, methodId, {
+                open: props.onExternalLinkOpen,
+            }),
+        onDefaultToolGroupsChange: store.installationDefaultToolGroupsUpdate,
+        onDisconnect: store.installationDisconnect,
+        onLinkOpen: props.onExternalLinkOpen,
+    };
     if (pluginId === undefined)
         return (
             <HappyAgentPluginsPage
@@ -53,32 +77,16 @@ export function HappyAgentPluginsSurface(props: {
                 onPluginInstall={store.pluginInstall}
                 onPluginOpen={props.onPluginOpen}
                 plugins={snapshot}
+                setup={setup}
             />
         );
     return (
         <HappyAgentPluginPage
             {...(props.embedded ? { embedded: true } : {})}
-            onConfigure={async (installationId, methodId, values) => {
-                try {
-                    await store.installationConfigure(installationId, methodId, values);
-                    return undefined;
-                } catch (error) {
-                    if (error instanceof HappyAgentPluginFieldsError)
-                        return { message: error.message, fields: error.fields };
-                    throw error;
-                }
-            }}
-            onConnect={(installationId, methodId) =>
-                store.installationConnect(installationId, methodId, {
-                    open: props.onExternalLinkOpen,
-                })
-            }
-            onDefaultToolGroupsChange={store.installationDefaultToolGroupsUpdate}
+            {...setup}
             onDefaultToolsChange={store.installationDefaultToolsUpdate}
-            onDisconnect={store.installationDisconnect}
             onEnabledChange={store.installationEnabledUpdate}
             onInstall={store.pluginInstall}
-            onLinkOpen={props.onExternalLinkOpen}
             onRemove={store.installationRemove}
             pluginId={pluginId}
             policies={installationPolicies(snapshot.installations, props.policies)}

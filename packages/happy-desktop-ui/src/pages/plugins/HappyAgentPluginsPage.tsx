@@ -11,10 +11,13 @@ import { ScrollArea } from "../../Scrollbar";
 import { SegmentedControl } from "../../SegmentedControl";
 import { TextField } from "../../TextField";
 import { ArtifactHeader } from "../artifacts/ArtifactHeader";
+import type { HappyAgentPluginPageProps } from "./HappyAgentPluginPage";
+import { PluginConfigureDialog } from "./PluginConfigureDialog";
 import {
     PluginInstallationStatus,
     PluginMark,
     PluginStorePill,
+    pluginConfigurable,
     pluginInstallationTitle,
     pluginStoreAction,
     usePluginAct,
@@ -25,8 +28,16 @@ export interface HappyAgentPluginsPageProps {
     /** The plugins as their store holds them. */
     plugins: HappyAgentPluginsSnapshot;
     onPluginOpen: (pluginId: string) => void;
-    /** Installs one plugin; rejects with the reason to show. */
-    onPluginInstall: (pluginId: string) => Promise<unknown>;
+    /** Installs one plugin and answers the new installation's ID; rejects with the reason to show. */
+    onPluginInstall: (pluginId: string) => Promise<string>;
+    /**
+     * How the setup dialog that follows an install signs the installation in.
+     * Absent, installing leaves the setup to the plugin's page.
+     */
+    setup?: Pick<
+        HappyAgentPluginPageProps,
+        "onConfigure" | "onConnect" | "onDisconnect" | "onDefaultToolGroupsChange" | "onLinkOpen"
+    >;
     /**
      * Drawn inside a page that already has the header and the scrolling, such
      * as Settings: just the content, with no header or scrollport of its own.
@@ -43,19 +54,32 @@ type StoreTab = "discover" | "installed" | "team";
 const OTHER_SHELF = { id: "", title: "More plugins", order: Number.MAX_SAFE_INTEGER } as const;
 
 /**
- * HappyAgentPluginsPage — the plugin store. Discover offers what is not
- * installed yet: the featured plugins, then a shelf per category; Installed lists the
- * team's installations; Made by your team lists the custom plugins agents
- * made. Each row has one pill: Install, Open, or Configure while it waits for
- * setup. A row opens the plugin's page.
+ * HappyAgentPluginsPage — the plugin store. Discover offers every plugin the
+ * server has, installed or not, each holding its place: the featured plugins,
+ * then a shelf per category; Installed lists the team's installations; Made by
+ * your team lists the custom plugins agents made. Each row has one pill:
+ * Install, Open, or Configure while it waits for setup. Installing goes
+ * straight on to the setup dialog when there is anything to set up. A row
+ * opens the plugin's page.
  */
 export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
     const snapshot = props.plugins;
     const [tab, setTab] = useState<StoreTab>("discover");
     const [query, setQuery] = useState("");
-    // Discover offers what is not installed yet; the Installed tab has the rest.
-    const discoverable = snapshot.plugins.filter(
-        (plugin) => plugin.install.state === "notInstalled",
+    // The installation an install from this page just made, set the moment the
+    // install answers; its setup dialog shows once the list has read it back.
+    const [configuring, setConfiguring] = useState<string>();
+    const setup = props.setup;
+    const install = async (pluginId: string): Promise<string> => {
+        const installationId = await props.onPluginInstall(pluginId);
+        setConfiguring(installationId);
+        return installationId;
+    };
+    const configuringInstallation = snapshot.installations.find(
+        (installation) => installation.id === configuring,
+    );
+    const configuringPlugin = snapshot.plugins.find(
+        (plugin) => plugin.id === configuringInstallation?.pluginId,
     );
     const customCount = snapshot.customPlugins.length;
     const search = query.trim().toLowerCase();
@@ -67,7 +91,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         <PluginShelfRow
             key={plugin.id}
             manage={snapshot.manage}
-            onInstall={props.onPluginInstall}
+            onInstall={install}
             onOpen={props.onPluginOpen}
             plugin={plugin}
         />
@@ -76,7 +100,8 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         string,
         { title: string; order: number; plugins: HappyAgentPlugin[] }
     >();
-    for (const plugin of discoverable) {
+    // Discover keeps every plugin on its shelf: installing one changes its pill, never its place.
+    for (const plugin of snapshot.plugins) {
         const category = plugin.store?.category ?? OTHER_SHELF;
         const shelf = shelves.get(category.id) ?? {
             title: category.title,
@@ -86,7 +111,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
         shelf.plugins.push(plugin);
         shelves.set(category.id, shelf);
     }
-    const featured = discoverable.filter((plugin) => plugin.store?.featured);
+    const featured = snapshot.plugins.filter((plugin) => plugin.store?.featured);
     const empty = snapshot.plugins.length + snapshot.installations.length + customCount === 0;
     const body =
         snapshot.loading || empty ? (
@@ -111,7 +136,7 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                             {found.map(row)}
                         </div>
                     </section>
-                ))((tab === "discover" ? discoverable : snapshot.plugins).filter(matches))
+                ))(snapshot.plugins.filter(matches))
         ) : tab === "installed" ? (
             snapshot.installations.length === 0 ? (
                 <p className="happy-plugin-store__note">
@@ -158,21 +183,13 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                             <FeaturedCard
                                 key={plugin.id}
                                 manage={snapshot.manage}
-                                onInstall={props.onPluginInstall}
+                                onInstall={install}
                                 onOpen={props.onPluginOpen}
                                 plugin={plugin}
                             />
                         ))}
                     </div>
                 )}
-                {discoverable.length === 0 ? (
-                    <EmptyState
-                        description="Everything this server offers is in Installed."
-                        icon="plugin"
-                        size="panel"
-                        title="You’ve installed every plugin"
-                    />
-                ) : null}
                 {[...shelves.values()]
                     .sort((left, right) => left.order - right.order)
                     .map((shelf) => (
@@ -226,6 +243,24 @@ export function HappyAgentPluginsPage(props: HappyAgentPluginsPageProps) {
                 />
             </div>
             {body}
+            {setup &&
+            configuringPlugin &&
+            configuringInstallation &&
+            pluginConfigurable(configuringPlugin, configuringInstallation, snapshot.manage) ? (
+                <PluginConfigureDialog
+                    installation={configuringInstallation}
+                    manage={snapshot.manage}
+                    onClose={() => setConfiguring(undefined)}
+                    onConfigure={setup.onConfigure}
+                    onConnect={setup.onConnect}
+                    onDisconnect={setup.onDisconnect}
+                    plugin={configuringPlugin}
+                    {...(setup.onDefaultToolGroupsChange
+                        ? { onDefaultToolGroupsChange: setup.onDefaultToolGroupsChange }
+                        : {})}
+                    {...(setup.onLinkOpen ? { onLinkOpen: setup.onLinkOpen } : {})}
+                />
+            ) : null}
         </div>
     );
     const rootProps = {

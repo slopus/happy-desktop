@@ -127,6 +127,26 @@ export function pluginInstallationTitle(installation: HappyAgentPluginInstallati
 }
 
 /**
+ * Whether the setup dialog has anything to set on an installation: a way to
+ * sign in, or the tool groups agents get. A feature plugin has nothing to set
+ * up, and only people who manage plugins set up the team's.
+ */
+export function pluginConfigurable(
+    plugin: HappyAgentPlugin,
+    installation: HappyAgentPluginInstallation | undefined,
+    manage: boolean,
+): boolean {
+    return (
+        installation !== undefined &&
+        installation.available &&
+        plugin.kind !== "feature" &&
+        manage &&
+        (plugin.authMethods.length > 0 ||
+            ((plugin.store?.toolGroups.length ?? 0) > 0 && installation.defaultTools !== null))
+    );
+}
+
+/**
  * Runs one promise-returning act from a control, holding it pending until it
  * settles and keeping the reason it was refused. Local to the control: the
  * store owns what the act changes.
