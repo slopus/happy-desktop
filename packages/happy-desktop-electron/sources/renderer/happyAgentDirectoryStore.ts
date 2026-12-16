@@ -65,6 +65,7 @@ import { desktopCloudServerCreatedUpdate } from "./desktopCloudServerCreated";
 export const LOCAL_HAPPY_AGENT_ID = "local";
 const CONNECTIONS_KEY = "happy.happy-agent.connections.v1";
 const CLOUD_ORDER_KEY = "happy.happy-cloud.order.v1";
+const SELECTED_KEY = "happy.happy-agent.selected.v1";
 
 /**
  * The remote connections the local daemon last listed, kept in this window's storage so the
@@ -137,6 +138,26 @@ const cloudOrderPersistence = {
             localStorage.setItem(CLOUD_ORDER_KEY, JSON.stringify(ids));
         } catch {
             // Storage-denied windows keep the shell's order on the next start.
+        }
+    },
+};
+/**
+ * The connection the person last had on screen, so a restart or a reload opens
+ * that server again rather than this computer's own.
+ */
+const selectedPersistence = {
+    read(): string | undefined {
+        try {
+            return localStorage.getItem(SELECTED_KEY) ?? undefined;
+        } catch {
+            return undefined;
+        }
+    },
+    write(id: string): void {
+        try {
+            localStorage.setItem(SELECTED_KEY, id);
+        } catch {
+            // Storage-denied windows open on this computer on the next start.
         }
     },
 };
@@ -762,6 +783,14 @@ export function happyAgentDirectoryStoreCreate(
     };
 
     let joining: string | undefined;
+    /**
+     * The connection the last run had on screen, selected again once the
+     * roster lists it, unless the person picks another first. Until then the
+     * default selection is not remembered, so it cannot overwrite the choice.
+     */
+    let selectedRestore: string | undefined = selectedPersistence.read();
+    if (selectedRestore === LOCAL_HAPPY_AGENT_ID) selectedRestore = undefined;
+    let selectedWritten = selectedRestore;
     const publish = (): void => {
         const previous = snapshot.happyAgents.find(
             (entry) => entry.id === snapshot.activeHappyAgentId,
@@ -804,6 +833,14 @@ export function happyAgentDirectoryStoreCreate(
             const joined = joining === selected.id;
             if (joined) joining = undefined;
             current.onboardingShow(true, joined);
+        }
+        if (
+            selectedRestore === undefined &&
+            snapshot.activeHappyAgentId !== undefined &&
+            snapshot.activeHappyAgentId !== selectedWritten
+        ) {
+            selectedWritten = snapshot.activeHappyAgentId;
+            selectedPersistence.write(selectedWritten);
         }
         for (const listener of listeners) listener();
         for (const waiter of publishWaiters) waiter();
@@ -1812,6 +1849,15 @@ export function happyAgentDirectoryStoreCreate(
         roster = next;
         const rosterReconcile = (): void => {
             const membership = next.get();
+            const restore = selectedRestore;
+            if (restore !== undefined && membership.items.some((item) => item.id === restore)) {
+                selectedRestore = undefined;
+                // Selecting publishes again, and that reconciles the roster.
+                if (membership.selectedId !== restore) {
+                    next.connectionSelect(restore);
+                    return;
+                }
+            }
             // A local restart takes the daemon down and brings it back with an
             // empty registry for a beat. Pruning against that would collapse
             // the rail and unmount every remote workspace, so known remotes
@@ -1988,6 +2034,7 @@ export function happyAgentDirectoryStoreCreate(
                     current.onboardingShow(true, joined);
                 }
             }
+            selectedRestore = undefined;
             roster?.connectionSelect(id);
         },
         pictureFailureDismiss(id) {
@@ -2088,6 +2135,7 @@ export function happyAgentDirectoryStoreCreate(
                                 // the list, and the screen is left as it is.
                                 if (wanted && !wanted()) return { ok: true, selected: false };
                                 joining = item.id;
+                                selectedRestore = undefined;
                                 roster?.connectionSelect(item.id);
                                 if (created?.picture && remote) {
                                     remote.picturePending = created.picture;
