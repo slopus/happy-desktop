@@ -1023,24 +1023,37 @@ it("attributes each event to the account it happened in, else the one on screen,
 
     // The rail: said once the account picked is open, and it is the event's account.
     analytics.accountSelected("team");
-    expect(client.captured).toEqual([]);
+    expect(client.captured.map(({ event }) => event)).toEqual(["control_used", "config_started"]);
     publish({ ...snapshot, activeHappyAgentId: "team" });
     publish({ ...snapshot });
-    // Picking the open account, or one that never opens, says nothing.
+    // Picking the open account does nothing. A switch that never opens times out.
     analytics.accountSelected("team");
     analytics.accountSelected("local");
     vi.advanceTimersByTime(10_001);
     publish({ ...snapshot, activeHappyAgentId: "local" });
-    expect(client.captured).toHaveLength(1);
-    expect(client.captured[0]).toMatchObject({
+    expect(client.captured.map(({ event }) => event)).toEqual([
+        "control_used",
+        "config_started",
+        "config_ended",
+        "account_switched",
+        "control_used",
+        "config_started",
+        "config_ended",
+    ]);
+    expect(client.captured[6]?.properties).toMatchObject({
+        action: "account_switch",
+        result: "failed",
+        error_code: "timeout",
+    });
+    expect(client.captured[3]).toMatchObject({
         event: "account_switched",
         properties: { from_kind: "happy_cloud", to_kind: "team_server" },
     });
-    expect(identity(client.captured[0]!)).toEqual(install("team_server"));
+    expect(identity(client.captured[3]!)).toEqual(install("team_server"));
     // The install's own ID goes in as the event leaves.
     const installId = "0190e0d4-0000-4000-8000-000000000001";
     expect(
-        analyticsEnvelope("account_switched", client.captured[0]!.properties, {
+        analyticsEnvelope("account_switched", client.captured[3]!.properties, {
             distinctId: installId,
             insertId: "0190e0d4-0000-7000-8000-000000000000",
             timestamp: "2026-01-01T00:00:00.000Z",

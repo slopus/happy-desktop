@@ -105,6 +105,9 @@ export interface HappyAgentPaymentsSnapshot {
     readonly redirecting?: HappyAgentPaymentsRedirect;
     /** The last Stripe page the reader was sent to, while they may still be on it. */
     readonly opened?: HappyAgentPaymentsRedirect;
+    /** The checkout just opened, and the most recent top-up confirmed paid by the server. */
+    readonly openedTopUpId?: string;
+    readonly paidTopUpId?: string;
     readonly capSaving: boolean;
     readonly error?: UserError;
     /** Why the last action did not go through. */
@@ -369,12 +372,23 @@ export function happyAgentPaymentsStoreCreate(deps: {
         set({ names });
     };
 
+    // Only re-read a checkout we opened, once it leaves the pending list. The
+    // same request body and idempotency key return that purchase's current
+    // state. Never follow a URL or create a fresh key during confirmation.
+    const checkouts = new Map<string, () => Promise<unknown>>();
+    const confirm = async (id: string, lookup: () => Promise<unknown>): Promise<void> => {
+        const answer = recordOf(await lookup());
+        const topUp = recordOf(answer?.topUp);
+        if (topUp?.id === id && topUp.state === "paid") set({ paidTopUpId: id });
+    };
+
     const read = async (): Promise<void> => {
         const granted = recordOf(await deps.request("GET", "v0/permissions"))?.granted;
         if (!Array.isArray(granted) || !granted.includes(MANAGE_PERMISSION)) {
             set({ loading: false, available: false });
             return;
         }
+        const opened = [...checkouts];
         let answer: Record<string, unknown> | undefined;
         try {
             answer = recordOf(await deps.request("GET", "v0/payments"));
@@ -386,6 +400,13 @@ export function happyAgentPaymentsStoreCreate(deps: {
             return;
         }
         const account = accountOf(answer);
+        if (disposed) return;
+        for (const [id, lookup] of opened) {
+            if (account.pendingTopUps.some((item) => item.id === id)) continue;
+            checkouts.delete(id);
+            // An unavailable confirmation leaves the purchase unconfirmed.
+            void confirm(id, lookup).catch(() => undefined);
+        }
         const head = await ledgerRead(null, account.currency);
         await namesRead(head.entries);
         if (disposed) return;
@@ -458,19 +479,25 @@ export function happyAgentPaymentsStoreCreate(deps: {
         kind: HappyAgentPaymentsRedirect,
         target: HappyAgentPaymentsTarget,
         ask: (returnTo: "app" | "web") => Promise<unknown>,
-        done?: () => void,
+        done?: (answer: unknown) => void,
     ): void => {
         const snapshot = store.getState();
         if (disposed || !snapshot.available || snapshot.redirecting) return;
-        const { actionError: _cleared, opened: _left, ...rest } = snapshot;
+        const {
+            actionError: _cleared,
+            opened: _left,
+            openedTopUpId: _checkout,
+            ...rest
+        } = snapshot;
         store.setState({ ...rest, redirecting: kind }, true);
         void ask(target.opens === "here" ? "web" : "app")
             .then((answer) => {
                 const url = textOrNull(recordOf(answer)?.url);
                 if (!url || !url.startsWith("https://"))
                     throw new UserError("The server gave no Stripe address.");
-                done?.();
+                if (disposed) return;
                 target.open(url);
+                done?.(answer);
                 set({ opened: kind });
             })
             .catch((error: unknown) => set({ actionError: happyAgentUserError(error) }))
@@ -528,19 +555,19 @@ export function happyAgentPaymentsStoreCreate(deps: {
             }
             if (topUpKey?.amount !== amount) topUpKey = { amount, key: crypto.randomUUID() };
             const key = topUpKey.key;
-            redirect(
-                "topUp",
-                target,
-                (returnTo) =>
-                    deps.request("POST", "v0/payments/top-ups", {
-                        amount: { minor: amount, currency: currency() },
-                        idempotencyKey: key,
-                        returnTo,
-                    }),
-                () => {
-                    topUpKey = undefined;
-                },
-            );
+            const body = {
+                amount: { minor: amount, currency: currency() },
+                idempotencyKey: key,
+                returnTo: target.opens === "here" ? "web" : "app",
+            };
+            const lookup = () => deps.request("POST", "v0/payments/top-ups", body);
+            redirect("topUp", target, lookup, (answer) => {
+                topUpKey = undefined;
+                const id = textOrNull(recordOf(recordOf(answer)?.topUp)?.id);
+                if (!id) return;
+                checkouts.set(id, lookup);
+                set({ openedTopUpId: id });
+            });
         },
         methodSetup(target) {
             redirect("setup", target, (returnTo) =>

@@ -505,6 +505,9 @@ export const ANALYTICS_CONFIG_SCREENS = [
     "settings_usage",
     "settings_system_monitor",
     "settings_billing",
+    "settings_administration",
+    "settings_danger_zone",
+    "settings_file_tiers",
     "settings_secrets",
     "settings_secret",
     "settings_instructions",
@@ -787,6 +790,7 @@ export const ANALYTICS_CONTROLS = [
     "notifications.test",
     "billing.add_payment_method",
     "billing.buy_credit",
+    "billing.open_portal",
     "billing.spend_cap",
     "backup.show_key",
     "backup.copy_key",
@@ -880,6 +884,15 @@ export const ANALYTICS_CONFIG_ACTIONS = [
     "assistant_sign_in",
     "tunnel_add",
     "tunnel_remove",
+    "tunnel_rename",
+    "tunnel_route_add",
+    "tunnel_route_remove",
+    "repository_edit",
+    "server_delete",
+    "server_leave",
+    "team_permission_change",
+    "account_switch",
+    "billing_portal_open",
     "repository_add",
     "repository_remove",
     "backup_key_show",
@@ -1159,7 +1172,7 @@ export interface AnalyticsEvents {
     };
     /** The person used a control on an onboarding, account, Settings or configuration place. */
     readonly control_used: {
-        readonly screen: AnalyticsTrackedPlace;
+        readonly screen: AnalyticsTrackedPlace | "account_switcher";
         readonly control: AnalyticsControl;
         /** For `open`: where it leads. */
         readonly target?: AnalyticsPlace;
@@ -1208,7 +1221,7 @@ export interface AnalyticsConfigChange {
     readonly action: AnalyticsConfigAction;
     readonly surface: AnalyticsConfigSurface;
     /** The place it was started from. */
-    readonly screen: AnalyticsTrackedPlace;
+    readonly screen: AnalyticsTrackedPlace | "account_switcher";
     /** For a provider's change, or an assistant's sign-in. */
     readonly provider_kind?: AnalyticsProviderKind;
     /** On a gate, or a sheet a gate opened. */
@@ -1251,7 +1264,7 @@ const PREVIOUS_SCREEN = optional(oneOf(ANALYTICS_PLACES));
 const CONFIG_RULES = {
     action: oneOf(ANALYTICS_CONFIG_ACTIONS),
     surface: oneOf(ANALYTICS_CONFIG_SURFACES),
-    screen: oneOf(ANALYTICS_TRACKED_PLACES),
+    screen: oneOf([...ANALYTICS_TRACKED_PLACES, "account_switcher"]),
     provider_kind: optional(oneOf(ANALYTICS_PROVIDER_KINDS)),
     gate: optional(oneOf(ANALYTICS_ONBOARDING_GATES)),
 } as const;
@@ -1426,7 +1439,7 @@ export const ANALYTICS_EVENT_RULES: {
         code: oneOf(ANALYTICS_ERROR_CODES),
     },
     control_used: {
-        screen: oneOf(ANALYTICS_TRACKED_PLACES),
+        screen: oneOf([...ANALYTICS_TRACKED_PLACES, "account_switcher"]),
         control: oneOf(ANALYTICS_CONTROLS),
         target: optional(oneOf(ANALYTICS_PLACES)),
         is_on: optional(BOOL),

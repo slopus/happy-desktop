@@ -59,8 +59,8 @@ const OMITTED: Readonly<Record<string, string>> = {
  * invites are part of Members, and the phones' own steps (see
  * onboarding_step_viewed.step) are never taken here.
  */
-const PLACES_UNSENT = [
-    "account_switcher",
+// The rail is the source of explicit switches, but never a screen arrival.
+const RAIL_PLACES_UNSENT = [
     "team_invites",
     "step_pair",
     "step_install_desktop",
@@ -68,6 +68,7 @@ const PLACES_UNSENT = [
     "step_restore_account",
     "step_custom_server",
 ];
+const PLACES_UNSENT = ["account_switcher", ...RAIL_PLACES_UNSENT];
 const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "common.client": ["ios", "android"],
     "common.os": ["ios", "android"],
@@ -96,10 +97,27 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "screen_viewed.previous_screen": PLACES_UNSENT,
     "onboarding_step_viewed.previous_screen": PLACES_UNSENT,
     "onboarding_gate_viewed.previous_screen": PLACES_UNSENT,
-    "control_used.screen": PLACES_UNSENT,
+    // Phone preferences and controls with no corresponding desktop action.
+    "control_used.control": [
+        "secret.move",
+        "notifications.delete_token",
+        "setting.usage_limit",
+        "setting.monochrome_avatars",
+        "setting.compact_tool_calls",
+        "setting.diffs_sidebar",
+        "setting.line_numbers",
+        "setting.harness_icon",
+        "setting.message_sound",
+        "setting.auto_download",
+        "setting.grouping",
+    ],
+    "control_used.screen": RAIL_PLACES_UNSENT,
     "control_used.target": PLACES_UNSENT,
-    "config_started.screen": PLACES_UNSENT,
-    "config_ended.screen": PLACES_UNSENT,
+    // Desktop has neither secret moves nor a push token.
+    "config_started.action": ["secret_move", "push_token_delete"],
+    "config_ended.action": ["secret_move", "push_token_delete"],
+    "config_started.screen": RAIL_PLACES_UNSENT,
+    "config_ended.screen": RAIL_PLACES_UNSENT,
     // Of the phones' steps, those onboarding_left can name.
     "onboarding_left.step": [
         "pair",

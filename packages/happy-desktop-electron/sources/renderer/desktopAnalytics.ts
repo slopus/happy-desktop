@@ -924,10 +924,10 @@ const SETTINGS_SCREENS: Readonly<Record<string, AnalyticsScreen | null>> = {
     usage: "settings_usage",
     secrets: "settings_secrets",
     plugins: "plugins",
-    administration: null,
+    administration: "settings_administration",
     payments: "settings_billing",
-    danger: null,
-    "file-tiers": null,
+    danger: "settings_danger_zone",
+    "file-tiers": "settings_file_tiers",
     experimental: "settings_experimental",
     debug: "settings_developer",
 };
@@ -1155,7 +1155,7 @@ export interface HappyAgentConfigObserve {
     ): DesktopConfigStores[K];
 }
 
-/** How long a change to configuration may take to say how it ended before it goes unsaid. */
+/** How long a change to configuration may take to say how it ended before confirmation times out. */
 const CONFIG_WAIT_MS = 2 * 60_000;
 
 /** A store the facade can watch: a snapshot, and word when it changes. */
@@ -1202,6 +1202,7 @@ interface StoreSpec<S extends ObservedStore> {
     };
 }
 
+const CONFIG_TIMEOUT: DesktopConfigEnding = { result: "failed", error_code: "timeout" };
 const CONFIG_OK: DesktopConfigEnding = { result: "ok" };
 
 /** A change that failed with `error`, by its typed causes: never its message. */
@@ -1965,22 +1966,25 @@ export function desktopAnalyticsCreate(options: {
         action: AnalyticsConfigAction,
         providerKind?: AnalyticsProviderKind,
     ): ((ending: ConfigEnding) => void) | undefined => {
-        const screen = placeTop.place;
-        if (!reporting() || !analyticsPlaceTracked(screen)) return undefined;
-        const gate = placeGate();
+        const rail = action === "account_switch";
+        const screen = rail ? "account_switcher" : placeTop.place;
+        if (!reporting() || (screen !== "account_switcher" && !analyticsPlaceTracked(screen)))
+            return undefined;
+        const gate = rail ? undefined : placeGate();
         const change: AnalyticsConfigChange = {
             action,
-            surface:
-                placeStep() !== undefined || gate !== undefined
-                    ? "onboarding"
-                    : analyticsPlaceTracked(placeBase.place)
-                      ? "settings"
-                      : "other",
+            surface: rail
+                ? "other"
+                : placeStep() !== undefined || gate !== undefined
+                  ? "onboarding"
+                  : analyticsPlaceTracked(placeBase.place)
+                    ? "settings"
+                    : "other",
             screen,
             ...(providerKind ? { provider_kind: providerKind } : {}),
             ...(gate ? { gate } : {}),
         };
-        const subject = placeTop.subject;
+        const subject = rail ? onScreenId() : placeTop.subject;
         const startedAt = Date.now();
         const generation = consentGeneration;
         track(subject, "config_started", change);
@@ -1996,10 +2000,15 @@ export function desktopAnalyticsCreate(options: {
         };
     };
 
+    const pendingChanges = new Set<() => void>();
+    const changesStop = (): void => {
+        for (const stop of pendingChanges) stop();
+    };
+    offResets.add(changesStop);
+
     /**
      * Follows a store after an action began a change, until `ended` reads its
-     * end from a snapshot, or a while passes with none, when it is left
-     * unsaid. Its own subscription keeps the store answering meanwhile.
+     * end from a snapshot, or confirmation times out. Its own subscription keeps the store answering meanwhile.
      */
     const configFollow = <T>(
         store: { get(): T; subscribe(listener: () => void): () => void },
@@ -2011,6 +2020,7 @@ export function desktopAnalyticsCreate(options: {
         let unsubscribe = (): void => undefined;
         const stop = (): void => {
             stopped = true;
+            pendingChanges.delete(stop);
             clearTimeout(timer);
             unsubscribe();
         };
@@ -2021,7 +2031,11 @@ export function desktopAnalyticsCreate(options: {
             stop();
             end(ending);
         };
-        const timer = setTimeout(stop, limitMs);
+        pendingChanges.add(stop);
+        const timer = setTimeout(() => {
+            stop();
+            end(CONFIG_TIMEOUT);
+        }, limitMs);
         check();
         if (stopped) return;
         unsubscribe = store.subscribe(check);
@@ -2421,7 +2435,16 @@ export function desktopAnalyticsCreate(options: {
                 }),
                 tunnelRenameOpen: () => ({ control: "edit" }),
                 tunnelRenameClose: () => ({ control: "close" }),
-                tunnelRename: () => ({ control: "save" }),
+                tunnelRename: () => ({
+                    control: "save",
+                    config: "tunnel_rename",
+                    ended: (next) =>
+                        next.tunnelRename?.step === "failed"
+                            ? configFailed(next.tunnelRename.error)
+                            : next.tunnelRename?.step === "saving"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
                 tunnelRemoveOpen: () => ({ control: "tunnel.remove" }),
                 tunnelRemoveClose: () => ({ control: "cancel" }),
                 tunnelRemove: () => ({
@@ -2436,10 +2459,28 @@ export function desktopAnalyticsCreate(options: {
                 }),
                 routeAddOpen: () => ({ control: "tunnel.add" }),
                 routeAddClose: () => ({ control: "close" }),
-                routeCreate: () => ({ control: "save" }),
+                routeCreate: () => ({
+                    control: "save",
+                    config: "tunnel_route_add",
+                    ended: (next) =>
+                        next.routeAdd?.step === "failed"
+                            ? configFailed(next.routeAdd.error)
+                            : next.routeAdd?.step === "creating"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
                 routeRemoveOpen: () => ({ control: "remove" }),
                 routeRemoveClose: () => ({ control: "cancel" }),
-                routeRemove: () => ({ control: "confirm" }),
+                routeRemove: () => ({
+                    control: "confirm",
+                    config: "tunnel_route_remove",
+                    ended: (next) =>
+                        next.routeRemoval?.step === "failed"
+                            ? configFailed(next.routeRemoval.error)
+                            : next.routeRemoval?.step === "removing"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
             },
         },
         repositories: {
@@ -2455,7 +2496,9 @@ export function desktopAnalyticsCreate(options: {
                 }),
                 repositoryOpen: () => ({ control: "open" }),
                 repositoryClose: () => ({ control: "close" }),
-                repositoryNameSave: () => ({ control: "save" }),
+                repositoryNameSave: repositoryEdit,
+                repositoryDefaultBranchUpdate: repositoryEdit,
+                repositoryCredentialUpdate: repositoryEdit,
                 repositoryCheck: () => ({ control: "retry" }),
                 repositoryDelete: () => ({
                     control: "repository.remove",
@@ -2490,6 +2533,9 @@ export function desktopAnalyticsCreate(options: {
                 teamPermissionUpdate: (_snapshot, _permissionId, held) => ({
                     control: "policy.edit",
                     detail: { is_on: held },
+                    config: "team_permission_change",
+                    ended: (next) =>
+                        configSlotEnding(next.open, next.open?.permissionsSaving !== undefined),
                 }),
                 teamPeoplePickOpen: () => ({ control: "team.add_member" }),
                 teamTeamsPickOpen: () => ({ control: "team.add_member" }),
@@ -2587,7 +2633,11 @@ export function desktopAnalyticsCreate(options: {
                     limitMs: 30 * 60_000,
                     ended: paymentEnding("setup", snapshot),
                 }),
-                portalOpen: () => ({ control: "billing.add_payment_method" }),
+                portalOpen: (snapshot) => ({
+                    control: "billing.open_portal",
+                    config: "billing_portal_open",
+                    ended: paymentEnding("portal", snapshot),
+                }),
                 capSave: () => ({
                     control: "billing.spend_cap",
                     config: "spend_cap_change",
@@ -2752,8 +2802,8 @@ export function desktopAnalyticsCreate(options: {
                     },
                 }),
                 inviteNoticeDismiss: () => ({ control: "close" }),
-                serverLeave: () => ({ control: "account.remove", config: "account_remove" }),
-                serverDelete: () => ({ control: "remove" }),
+                serverLeave: () => ({ control: "account.remove", config: "server_leave" }),
+                serverDelete: () => ({ control: "remove", config: "server_delete" }),
             },
         },
         voiceSettings: {
@@ -2767,6 +2817,15 @@ export function desktopAnalyticsCreate(options: {
             },
         },
     };
+
+    function repositoryEdit(): StoreUse<DesktopConfigStores["repositories"]> {
+        return {
+            control: "save",
+            config: "repository_edit",
+            ended: (next) =>
+                next.open ? configSlotEnding(next.open, next.open.saving) : { result: "cancelled" },
+        };
+    }
 
     /** A voice setting the Happy Agent keeps, saved once it answered. */
     function voiceSave(control: AnalyticsControl): StoreUse<DesktopConfigStores["voiceSettings"]> {
@@ -2822,18 +2881,25 @@ export function desktopAnalyticsCreate(options: {
      * made, or the page could not be opened.
      */
     function paymentEnding(
-        redirect: "setup" | "topUp",
+        redirect: "setup" | "topUp" | "portal",
         before: HappyAgentPaymentsSnapshot,
     ): (snapshot: HappyAgentPaymentsSnapshot) => DesktopConfigEnding | undefined {
+        let opened = false;
+        let checkout: string | undefined;
         return (next) => {
-            if (next.actionError && next.actionError !== before.actionError)
-                return configFailed(next.actionError);
-            const made =
-                redirect === "setup"
-                    ? next.account?.paymentMethod && !before.account?.paymentMethod
-                    : next.account !== undefined &&
-                      next.account.balance.minor !== before.account?.balance.minor;
-            return made ? CONFIG_OK : undefined;
+            if (!opened) {
+                if (next.actionError && next.actionError !== before.actionError)
+                    return configFailed(next.actionError);
+                if (next.opened !== redirect) return undefined;
+                opened = true;
+                checkout = next.openedTopUpId;
+            }
+            if (redirect === "portal") return CONFIG_OK;
+            if (redirect === "topUp")
+                return checkout && next.paidTopUpId === checkout ? CONFIG_OK : undefined;
+            return next.account?.paymentMethod && !before.account?.paymentMethod
+                ? CONFIG_OK
+                : undefined;
         };
     }
 
@@ -3474,23 +3540,28 @@ export function desktopAnalyticsCreate(options: {
     offResets.add(() => {
         for (const pending of destinations) clearTimeout(pending.timer);
         destinations.clear();
-        switchAsked = undefined;
+        switchFinish();
     });
 
-    /** An account the rail asked to open, until the directory says it did. */
     let switchAsked:
-        | { readonly from: string | undefined; readonly to: string; readonly at: number }
+        | {
+              from: string | undefined;
+              to: string;
+              timer: ReturnType<typeof setTimeout>;
+              end: ((ending: ConfigEnding) => void) | undefined;
+          }
         | undefined;
-    /** Says a switch once the account asked for is the one on screen; a refused one expires. */
-    const switchCheck = (): void => {
+    function switchFinish(ending?: ConfigEnding): void {
         const asked = switchAsked;
         if (!asked) return;
-        if (Date.now() - asked.at > SWITCH_WAIT_MS) {
-            switchAsked = undefined;
-            return;
-        }
-        if (onScreenId() !== asked.to) return;
         switchAsked = undefined;
+        clearTimeout(asked.timer);
+        if (ending) asked.end?.(ending);
+    }
+    const switchCheck = (): void => {
+        const asked = switchAsked;
+        if (!asked || onScreenId() !== asked.to) return;
+        switchFinish(CONFIG_OK);
         // The event is the account switched to's.
         track(asked.to, "account_switched", {
             from_kind: accountKindOf(asked.from),
@@ -4078,8 +4149,19 @@ export function desktopAnalyticsCreate(options: {
         },
         accountSelected(happyAgentId) {
             const from = onScreenId();
+            if (!reporting()) return;
+            switchFinish({ result: "cancelled" });
             if (from === happyAgentId) return;
-            switchAsked = { from, to: happyAgentId, at: Date.now() };
+            track(from, "control_used", {
+                screen: "account_switcher",
+                control: "account.switch",
+            });
+            switchAsked = {
+                from,
+                to: happyAgentId,
+                end: configBegin("account_switch"),
+                timer: setTimeout(() => switchFinish(CONFIG_TIMEOUT), SWITCH_WAIT_MS),
+            };
         },
         screensFollow(source) {
             screensStop();
@@ -4300,6 +4382,8 @@ export function desktopAnalyticsCreate(options: {
             check();
         },
         dispose() {
+            switchFinish();
+            changesStop();
             screensStop();
             preferenceUnsubscribe();
             directoryUnsubscribe();
