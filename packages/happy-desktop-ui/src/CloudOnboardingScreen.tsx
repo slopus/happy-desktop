@@ -87,12 +87,18 @@ export interface CloudOnboardingPerk {
 
 /** Credit offered for putting a card on file, as the server words it. */
 export interface CloudOnboardingPromotion {
-    /** The page's title, such as "$10 to try everything". */
-    readonly headline: string;
-    /** The amount, formatted, such as "$10". */
-    readonly credit: string;
-    readonly expiresInDays: number;
-    /** What the credit buys, up to eight; none leaves the list out. */
+    /**
+     * The credit a card earns this reader now; absent once claimed or not
+     * theirs to claim, when the page keeps its calm words over the perks.
+     */
+    readonly offer?: {
+        /** The page's title, such as "$10 to try everything". */
+        readonly headline: string;
+        /** The amount, formatted, such as "$10". */
+        readonly credit: string;
+        readonly expiresInDays: number;
+    };
+    /** What credit buys, up to eight; none leaves the list out. */
     readonly perks: readonly CloudOnboardingPerk[];
 }
 
@@ -627,13 +633,17 @@ function cardOffer(
     view: Extract<CloudOnboardingView, { readonly kind: "payment" }>,
     promotion: CloudOnboardingPromotion,
 ): ReturnType<typeof page> {
+    const offer = promotion.offer;
+    const title = offer?.headline ?? "Add a card";
     return {
-        title: promotion.headline,
-        copy: `${promotion.credit} of credit, valid for ${String(promotion.expiresInDays)} days. You won’t be charged now.`,
+        title,
+        copy: offer
+            ? `${offer.credit} of credit, valid for ${String(offer.expiresInDays)} days. You won’t be charged now.`
+            : "With a card on file, adding credit later takes one step. You won’t be charged now.",
         art: (
             <LottieScene
                 name="mirror-ball"
-                replayLabel={`Play the ${promotion.headline} animation again`}
+                replayLabel={`Play the ${title} animation again`}
                 size={CLOUD_ONBOARDING_OFFER_ART_SIDE}
             />
         ),

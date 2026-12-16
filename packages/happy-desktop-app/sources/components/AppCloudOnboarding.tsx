@@ -543,12 +543,20 @@ export function AppCloudOnboarding(props: {
                 const target = { opens: "outside", open } as const;
                 const error = payments.actionError?.message ?? payments.error?.message ?? gateError;
                 const promotion =
-                    gate.kind === "paymentMethod" && cardBonus?.status === "available"
+                    // What credit buys shows whenever the server runs the bonus;
+                    // the bonus itself only while this reader can still claim it.
+                    gate.kind === "paymentMethod" && cardBonus
                         ? {
                               promotion: {
-                                  headline: cardBonus.headline,
-                                  credit: moneyText(cardBonus.reward.credit, true),
-                                  expiresInDays: cardBonus.reward.expiresInDays,
+                                  ...(cardBonus.status === "available"
+                                      ? {
+                                            offer: {
+                                                headline: cardBonus.headline,
+                                                credit: moneyText(cardBonus.reward.credit, true),
+                                                expiresInDays: cardBonus.reward.expiresInDays,
+                                            },
+                                        }
+                                      : {}),
                                   perks: cardBonus.perks,
                               },
                           }

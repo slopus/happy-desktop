@@ -328,9 +328,7 @@ const screens: readonly Screen[] = [
                 balance: null,
                 detail: "With it on file, adding credit later takes one step.",
                 promotion: {
-                    headline: "$10 to try everything",
-                    credit: "$10",
-                    expiresInDays: 30,
+                    offer: { headline: "$10 to try everything", credit: "$10", expiresInDays: 30 },
                     perks: [
                         {
                             emoji: "🎨",
@@ -349,6 +347,44 @@ const screens: readonly Screen[] = [
                             emoji: "🎙️",
                             title: "Voice and music",
                             detail: "Speech, sound and songs",
+                        },
+                    ],
+                },
+                testMode: false,
+                waiting: false,
+            },
+        },
+    },
+    {
+        id: "payment-method-perks",
+        label: "Card step, bonus already claimed",
+        props: {
+            currentStep: "paymentMethod",
+            serverLabel: "Acme",
+            action: { label: "Add card", onSelect: noop },
+            skip: { onSelect: noop },
+            view: {
+                kind: "payment",
+                ask: "method",
+                method: null,
+                balance: null,
+                detail: "With it on file, adding credit later takes one step.",
+                promotion: {
+                    perks: [
+                        {
+                            emoji: "🤖",
+                            title: "AI for your agents",
+                            detail: "Happy Inference: GPT, Gemini, Grok, DeepSeek and Kimi, no API key needed",
+                        },
+                        {
+                            emoji: "🎨",
+                            title: "Image generation",
+                            detail: "Nano Banana Pro, Seedream and more",
+                        },
+                        {
+                            emoji: "🎬",
+                            title: "Video generation",
+                            detail: "Veo, Kling, Seedance and Wan",
                         },
                     ],
                 },
