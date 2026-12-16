@@ -13,6 +13,9 @@ import type {
 } from "./activityTypes.js";
 
 const EVENT_TYPES: ReadonlySet<string> = new Set(HAPPY_AGENT_ACTIVITY_EVENTS);
+/** The reader's own joins and leaves, which change what their lists hold. */
+const MEMBERSHIP_EVENTS = ["task.joined", "task.left"] as const;
+const MEMBERSHIP_TYPES: ReadonlySet<string> = new Set(MEMBERSHIP_EVENTS);
 
 /** Whether the server keeps activities, as its health last said. */
 export function activitiesAvailability(sync: HappyAgentSync): HappyAgentActivitiesAvailability {
@@ -25,7 +28,8 @@ export function activitiesAvailability(sync: HappyAgentSync): HappyAgentActiviti
  * Follows the connection for one activity surface: `reconcile` whenever what
  * is held must be read again (the first sync, a dropped journal, a stream
  * that came back after losing its place), and `event` for each `activity.*`
- * hint. Runs until `signal` aborts.
+ * hint, and with `membership` each time the reader joins or leaves a task.
+ * Runs until `signal` aborts.
  */
 export async function activityFollow(
     sync: HappyAgentSync,
@@ -33,10 +37,14 @@ export async function activityFollow(
     handlers: {
         readonly reconcile: () => void;
         readonly event: (event: HappyAgentActivityEvent) => void;
+        readonly membership?: () => void;
     },
 ): Promise<void> {
     let dropped = false;
-    for await (const input of sync.follow({ signal, events: HAPPY_AGENT_ACTIVITY_EVENTS })) {
+    const events = handlers.membership
+        ? [...HAPPY_AGENT_ACTIVITY_EVENTS, ...MEMBERSHIP_EVENTS]
+        : HAPPY_AGENT_ACTIVITY_EVENTS;
+    for await (const input of sync.follow({ signal, events })) {
         if (input.kind === "bootstrap" || input.kind === "reconcile") {
             dropped = false;
             handlers.reconcile();
@@ -51,6 +59,10 @@ export async function activityFollow(
         } else if (update.kind === "event") {
             // The published client does not name these events yet; their payload is read here.
             const event = update.event as { readonly type: string; readonly payload: unknown };
+            if (MEMBERSHIP_TYPES.has(event.type)) {
+                handlers.membership?.();
+                continue;
+            }
             if (!EVENT_TYPES.has(event.type)) continue;
             const read = happyAgentActivityEventRead(
                 event.type as HappyAgentActivityEventType,

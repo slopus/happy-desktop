@@ -220,6 +220,14 @@ export interface HappyAgentActivitiesApi {
     ): Promise<HappyAgentActivityPage>;
     /** `GET /v0/activities/:id`: the activity, or `null` when it is gone or not the reader's to see. */
     read(id: HappyAgentActivityId, signal?: AbortSignal): Promise<HappyAgentLiveActivity | null>;
+    /**
+     * `GET /v0/activities/:id` as the reader's lists hold it: `null` as well when
+     * it is in neither view, such as one in a task they left or one archived.
+     */
+    listedRead(
+        id: HappyAgentActivityId,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentLiveActivity | null>;
     /** `GET /v0/agents/:agentId/activities`: one agent's activities, its descendants' with `tree`. */
     agentList(
         agentId: string,
@@ -234,6 +242,31 @@ export interface HappyAgentActivitiesApi {
 }
 
 export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): HappyAgentActivitiesApi {
+    /** One activity, and whether one of the reader's views lists it (`view`; a server without it lists all). */
+    const oneRead = async (
+        id: HappyAgentActivityId,
+        signal: AbortSignal | undefined,
+    ): Promise<{ readonly activity: HappyAgentLiveActivity; readonly listed: boolean } | null> => {
+        try {
+            const answer = await request(
+                "GET",
+                `v0/activities/${encodeURIComponent(id)}`,
+                undefined,
+                undefined,
+                signal,
+            );
+            const activity = happyAgentActivityRead(answer);
+            if (!activity) throw new Error("Happy Cloud answered without the activity.");
+            return { activity, listed: recordOf(answer)?.view !== null };
+        } catch (error) {
+            if (
+                error instanceof HappyCloudRequestRefusal &&
+                (error.status === 403 || error.status === 404 || error.status === 410)
+            )
+                return null;
+            throw error;
+        }
+    };
     return {
         list: async (options, signal) =>
             pageRead(
@@ -245,26 +278,10 @@ export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): Happy
                     signal,
                 ),
             ),
-        read: async (id, signal) => {
-            try {
-                const answer = await request(
-                    "GET",
-                    `v0/activities/${encodeURIComponent(id)}`,
-                    undefined,
-                    undefined,
-                    signal,
-                );
-                const activity = happyAgentActivityRead(answer);
-                if (!activity) throw new Error("Happy Cloud answered without the activity.");
-                return activity;
-            } catch (error) {
-                if (
-                    error instanceof HappyCloudRequestRefusal &&
-                    (error.status === 403 || error.status === 404 || error.status === 410)
-                )
-                    return null;
-                throw error;
-            }
+        read: async (id, signal) => (await oneRead(id, signal))?.activity ?? null,
+        listedRead: async (id, signal) => {
+            const one = await oneRead(id, signal);
+            return one?.listed ? one.activity : null;
         },
         agentList: async (agentId, options, signal) =>
             pageRead(

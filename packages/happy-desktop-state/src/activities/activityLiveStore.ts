@@ -81,7 +81,8 @@ export function activityLiveStoreCreate(deps: {
         publish({ items });
     };
     const byId = activityByIdReader({
-        read: (id, signal) => api.read(id, signal),
+        // Only one the reader's lists hold is live: a hint about any other leaves it out.
+        read: (id, signal) => api.listedRead(id, signal),
         answered,
         failed: (error) => publish({ error: happyAgentUserError(error) }),
     });
@@ -148,6 +149,10 @@ export function activityLiveStoreCreate(deps: {
                 publish({ availability });
                 if (availability === "available") void listRead(signal).catch(noop);
                 else publish({ items: ITEMS_NONE, loading: availability === "unknown" });
+            },
+            membership() {
+                // A task left takes its activities out of the lists, one joined brings them in.
+                if (snapshot.availability === "available") void listRead(signal).catch(noop);
             },
             event(event) {
                 if (snapshot.availability !== "available") return;
