@@ -6,15 +6,9 @@ import type {
 import type { UserError } from "../types.js";
 
 declare const happyAgentAutomatonIdBrand: unique symbol;
-declare const happyAgentAutomatonMessageIdBrand: unique symbol;
 
 /** An automaton's id, as the server minted it or this client named it: a CUID2. */
 export type HappyAgentAutomatonId = string & { readonly [happyAgentAutomatonIdBrand]: true };
-
-/** One visible message's id in an automaton's chat: a CUID2. */
-export type HappyAgentAutomatonMessageId = string & {
-    readonly [happyAgentAutomatonMessageIdBrand]: true;
-};
 
 /**
  * Where an automaton stands, as its agents last wrote it. It has the states,
@@ -36,9 +30,8 @@ export interface HappyAgentAutomatonStatus {
 }
 
 /**
- * An automaton: an agent with a bot's identity whose transcript nobody reads.
- * People see only its status and the messages that were sent to it or sent
- * as its replies.
+ * An automaton: an agent with a bot's identity. Its chat is its root agent's
+ * own conversation, shown with only people's messages and its replies.
  */
 export interface HappyAgentAutomaton {
     readonly id: HappyAgentAutomatonId;
@@ -46,7 +39,7 @@ export interface HappyAgentAutomaton {
     readonly username: string;
     /** Its picture, served from its own avatar route; `null` while it has none. */
     readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
-    /** Its root agent. Its transcript is never read. */
+    /** Its root agent, whose conversation is its chat. */
     readonly agentId: string;
     /** The ids of the subtasks its root agent delegated to, archived ones included. */
     readonly subtaskIds: readonly string[];
@@ -61,30 +54,6 @@ export interface HappyAgentAutomaton {
     readonly updatedAt: number;
     /** `null` while it is in use. */
     readonly archivedAt: number | null;
-}
-
-/** Who wrote a visible message: a person, or the automaton as its reply. */
-export type HappyAgentAutomatonMessageAuthor =
-    | { readonly kind: "person"; readonly userId: string | null }
-    | { readonly kind: "automaton"; readonly agentId: string | null };
-
-/** One message in an automaton's chat, as the server keeps it. */
-export interface HappyAgentAutomatonMessage {
-    readonly id: HappyAgentAutomatonMessageId;
-    readonly automatonId: HappyAgentAutomatonId;
-    readonly author: HappyAgentAutomatonMessageAuthor;
-    readonly text: string;
-    readonly createdAt: number;
-}
-
-/** A message the reader sent that the server has not confirmed yet. */
-export interface HappyAgentAutomatonOutgoingMessage {
-    /** The id it is sent with on every attempt, which the server answers once. */
-    readonly id: HappyAgentAutomatonMessageId;
-    readonly text: string;
-    readonly createdAt: number;
-    /** `sending` until it is confirmed; `failed` once the server refused it. */
-    readonly delivery: "sending" | "failed";
 }
 
 /**
@@ -104,6 +73,8 @@ export interface HappyAgentAutomataSnapshot {
     readonly loading: boolean;
     /** The last read that failed, until the next one succeeds. */
     readonly error: UserError | null;
+    /** The automata whose chat panel the reader folded away; every other one is open. */
+    readonly chatsClosed: ReadonlySet<HappyAgentAutomatonId>;
 }
 
 /**
@@ -113,37 +84,16 @@ export interface HappyAgentAutomataSnapshot {
 export interface HappyAgentAutomataStore {
     get(): HappyAgentAutomataSnapshot;
     subscribe(listener: () => void): () => void;
-}
-
-export interface HappyAgentAutomatonChatSnapshot {
-    readonly automatonId: HappyAgentAutomatonId;
-    /** The messages read so far, oldest first; each keeps its object. */
-    readonly messages: readonly HappyAgentAutomatonMessage[];
-    /** What the reader sent that the server has not confirmed yet, oldest first. */
-    readonly sending: readonly HappyAgentAutomatonOutgoingMessage[];
-    /** Whether older messages are there to read before the first one held. */
-    readonly older: "more" | "loading" | "none";
-    /** The first read has not answered yet. */
-    readonly loading: boolean;
-    readonly draft: string;
-    /** Whether the chat panel beside the canvas is open. */
-    readonly panelOpen: boolean;
-    /** The last read or send that failed, until it is dismissed or the next succeeds. */
-    readonly failure: UserError | null;
-}
-
-/** One automaton's chat: its visible messages, the reader's draft, and their sends. */
-export interface HappyAgentAutomatonChatStore {
-    get(): HappyAgentAutomatonChatSnapshot;
-    subscribe(listener: () => void): () => void;
-    draftUpdate(text: string): void;
-    /** Sends the draft; it shows at once and is confirmed in place. */
-    draftSubmit(): void;
-    /** Sends a failed message again, with the same id. */
-    messageRetry(messageId: HappyAgentAutomatonMessageId): void;
-    olderLoad(): void;
-    panelOpenUpdate(open: boolean): void;
-    failureDismiss(): void;
+    /** Opens or folds away one automaton's chat panel, for this window. */
+    chatOpenUpdate(automatonId: HappyAgentAutomatonId, open: boolean): void;
+    /**
+     * The automaton as held, or as read from the server when it is not held
+     * yet; `null` when it is gone or not the reader's.
+     */
+    automatonFind(
+        automatonId: HappyAgentAutomatonId,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentAutomaton | null>;
 }
 
 /**
@@ -152,7 +102,5 @@ export interface HappyAgentAutomatonChatStore {
  */
 export interface HappyAgentAutomata {
     list(): HappyAgentAutomataStore;
-    /** One automaton's chat; kept per automaton. */
-    chat(automatonId: HappyAgentAutomatonId): HappyAgentAutomatonChatStore;
     [Symbol.dispose](): void;
 }

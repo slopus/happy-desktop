@@ -1,4 +1,3 @@
-import type { MessageMode } from "@slopus/happy-agent-client";
 import type {
     HappyAgentActivityOutcome,
     HappyAgentActivityState,
@@ -12,9 +11,6 @@ import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type {
     HappyAgentAutomaton,
     HappyAgentAutomatonId,
-    HappyAgentAutomatonMessage,
-    HappyAgentAutomatonMessageAuthor,
-    HappyAgentAutomatonMessageId,
     HappyAgentAutomatonStatus,
 } from "./automatonTypes.js";
 
@@ -24,8 +20,8 @@ import type {
  * `automaton.*` events yet, so this file is the one place their wire shape
  * is read. Everything past it is the typed `HappyAgentAutomaton`.
  *
- * An automaton's root agent never streams its transcript to this window, and
- * `GET /v0/agents/{its agent}/messages` is refused: nothing here reads it.
+ * An automaton's chat is its root agent's own conversation, read and written
+ * through the ordinary agent routes like any other; nothing here reads it.
  */
 
 /** The SSE events about automata. Each is a hint: what it names is read again. */
@@ -35,21 +31,13 @@ export const HAPPY_AGENT_AUTOMATON_EVENTS = [
     "automaton.archived",
     "automaton.unarchived",
     "automaton.status",
-    "automaton.message",
 ] as const;
 
 export type HappyAgentAutomatonEventType = (typeof HAPPY_AGENT_AUTOMATON_EVENTS)[number];
 
 /** What an `automaton.*` event names, before what it names is read again. */
-export type HappyAgentAutomatonEvent =
-    | { readonly kind: "changed"; readonly automatonId: HappyAgentAutomatonId }
-    | { readonly kind: "message"; readonly automatonId: HappyAgentAutomatonId };
-
-/** One page of an automaton's visible messages, oldest first. */
-export interface HappyAgentAutomatonMessagePage {
-    readonly messages: readonly HappyAgentAutomatonMessage[];
-    /** The cursor of the page before this one; `null` at the first message. */
-    readonly before: string | null;
+export interface HappyAgentAutomatonEvent {
+    readonly automatonId: HappyAgentAutomatonId;
 }
 
 const STATES: ReadonlySet<string> = new Set<HappyAgentActivityState>([
@@ -80,12 +68,6 @@ const CUID2 = /^[a-z][a-z0-9]{1,31}$/;
 /** An automaton id, or undefined when the value is not one. */
 export function happyAgentAutomatonIdRead(value: unknown): HappyAgentAutomatonId | undefined {
     return isString(value) && CUID2.test(value) ? (value as HappyAgentAutomatonId) : undefined;
-}
-
-function messageIdRead(value: unknown): HappyAgentAutomatonMessageId | undefined {
-    return isString(value) && CUID2.test(value)
-        ? (value as HappyAgentAutomatonMessageId)
-        : undefined;
 }
 
 function pillRead(value: unknown): HappyAgentActivityStatus | null {
@@ -194,29 +176,6 @@ export function happyAgentAutomatonRead(
     };
 }
 
-function authorRead(
-    message: Record<string, unknown>,
-): HappyAgentAutomatonMessageAuthor | undefined {
-    if (message.author === "person")
-        return { kind: "person", userId: stringOrNull(message.userId) };
-    if (message.author === "automaton")
-        return { kind: "automaton", agentId: stringOrNull(message.agentId) };
-    return undefined;
-}
-
-/** A visible message, or undefined when the value is not one. */
-export function happyAgentAutomatonMessageRead(
-    value: unknown,
-): HappyAgentAutomatonMessage | undefined {
-    const message = recordOf(value);
-    const id = messageIdRead(message?.id);
-    const automatonId = happyAgentAutomatonIdRead(message?.automatonId);
-    const author = message ? authorRead(message) : undefined;
-    if (!message || !id || !automatonId || !author) return undefined;
-    if (!isString(message.text) || !isNumber(message.createdAt)) return undefined;
-    return { id, automatonId, author, text: message.text, createdAt: message.createdAt };
-}
-
 /** What an `automaton.*` event names, or undefined for one this window cannot read. */
 export function happyAgentAutomatonEventRead(
     type: HappyAgentAutomatonEventType,
@@ -227,9 +186,7 @@ export function happyAgentAutomatonEventRead(
         type === "automaton.created" ? recordOf(body?.automaton)?.id : body?.automatonId,
     );
     if (!automatonId) return undefined;
-    return type === "automaton.message"
-        ? { kind: "message", automatonId }
-        : { kind: "changed", automatonId };
+    return { automatonId };
 }
 
 /** The automaton routes over a connection's own, already authenticated transport. */
@@ -238,21 +195,6 @@ export interface HappyAgentAutomataApi {
     list(signal?: AbortSignal): Promise<readonly HappyAgentAutomaton[] | null>;
     /** `GET /v0/automata/:id`: the automaton, or `null` when it is gone or not the reader's. */
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
-    /** `GET /v0/automata/:id/messages`: the newest page, or the one before `before`. */
-    messages(
-        id: HappyAgentAutomatonId,
-        options: { readonly before?: string; readonly limit: number },
-        signal?: AbortSignal,
-    ): Promise<HappyAgentAutomatonMessagePage>;
-    /** `POST /v0/automata/:id/messages`, idempotent on the message's `id`. */
-    messageSend(
-        id: HappyAgentAutomatonId,
-        message: {
-            readonly id: HappyAgentAutomatonMessageId;
-            readonly text: string;
-            readonly mode: MessageMode;
-        },
-    ): Promise<HappyAgentAutomatonMessage>;
 }
 
 export function happyAgentAutomataApiCreate(
@@ -293,37 +235,6 @@ export function happyAgentAutomataApiCreate(
                     return null;
                 throw error;
             }
-        },
-        async messages(id, options, signal) {
-            const params = new URLSearchParams({ limit: String(options.limit) });
-            if (options.before !== undefined) params.set("before", options.before);
-            const answer = recordOf(
-                await request(
-                    "GET",
-                    `${path(id)}/messages?${params.toString()}`,
-                    undefined,
-                    undefined,
-                    signal,
-                ),
-            );
-            if (!answer || !Array.isArray(answer.messages))
-                throw new Error("Happy Cloud answered without the automaton's messages.");
-            return {
-                messages: answer.messages.flatMap(
-                    (entry) => happyAgentAutomatonMessageRead(entry) ?? [],
-                ),
-                before: stringOrNull(answer.before),
-            };
-        },
-        async messageSend(id, message) {
-            const answer = await request("POST", `${path(id)}/messages`, {
-                id: message.id,
-                text: message.text,
-                mode: message.mode,
-            });
-            const sent = happyAgentAutomatonMessageRead(recordOf(answer)?.message);
-            if (!sent) throw new Error("Happy Cloud answered without the message.");
-            return sent;
         },
     };
 }

@@ -18,6 +18,8 @@ import { happyAgentRoutePathParse } from "./happyAgentRoute";
 import { useSyncExternalStore } from "react";
 import { HappyAgentOnboardingBoundary } from "../components/HappyAgentOnboardingBoundary";
 import {
+    happyAgentAutomatonIdRead,
+    happyAgentAutomatonLocation,
     happyAgentBotAttention,
     happyAgentFileLinkParse,
     happyAgentProviderAddPageOf,
@@ -710,9 +712,31 @@ const pipelineRunRoute = createRoute({
     path: "/pipeline-runs/$happyAgentId/$runId",
 });
 
-/** One automaton on the Happy Cloud server that keeps it: its canvas and its chat. */
+/**
+ * One automaton on the Happy Cloud server that keeps it: its canvas, and its
+ * chat beside it. The chat is its root agent's ordinary conversation, opened
+ * as any other is, so arriving opens that conversation; a reader who has gone
+ * elsewhere by the time the automaton is found stays there.
+ */
 const automatonRoute = createRoute({
     getParentRoute: () => workspaceRoute,
+    loader: async ({ abortController, context, params }) => {
+        const workspace = happyAgentWorkspace(context, params.happyAgentId);
+        const automatonId = happyAgentAutomatonIdRead(params.automatonId);
+        const automata = context.happyAgents
+            .get()
+            .happyAgents.find((happyAgent) => happyAgent.id === params.happyAgentId)
+            ?.session?.automata?.();
+        if (!workspace || !automata || automatonId === undefined) return;
+        // One that is gone, or not the reader's, says so on its page.
+        const automaton = await automata
+            .list()
+            .automatonFind(automatonId, abortController.signal)
+            .catch(() => null);
+        if (automaton === null || abortController.signal.aborted) return;
+        const location = happyAgentAutomatonLocation(automaton);
+        workspace.conversationOpen(location.sessionId, location.groupId);
+    },
     path: "/automata/$happyAgentId/$automatonId",
 });
 

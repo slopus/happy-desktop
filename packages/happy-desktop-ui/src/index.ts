@@ -1128,15 +1128,6 @@ export {
     type HappyAgentAutomatonStatusCardProps,
 } from "./pages/automata/HappyAgentAutomatonStatusCard";
 export {
-    HappyAgentAutomatonChatPanel,
-    type HappyAgentAutomatonChatPanelProps,
-} from "./pages/automata/HappyAgentAutomatonChatPanel";
-export {
-    automatonConversationEntries,
-    type HappyAgentAutomatonAuthorFace,
-    type HappyAgentAutomatonPerson,
-} from "./pages/automata/automatonConversation";
-export {
     HappyAgentPipelinesPage,
     type HappyAgentPipelinesPageProps,
 } from "./pages/pipelines/HappyAgentPipelinesPage";

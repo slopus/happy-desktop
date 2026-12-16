@@ -2,6 +2,7 @@ import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { automatonFollow } from "./automatonFollow.js";
+import type { HappyAgentSessionLocation } from "../happyAgent/happyAgentSessionListStore.js";
 import type { HappyAgentAutomataApi } from "./automatonRead.js";
 import type {
     HappyAgentAutomataSnapshot,
@@ -11,6 +12,23 @@ import type {
 } from "./automatonTypes.js";
 
 const AUTOMATA_NONE: readonly HappyAgentAutomaton[] = [];
+const CHATS_CLOSED_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
+
+/**
+ * Where an automaton's chat is opened: its root agent's own conversation. On
+ * Happy Cloud the connection names an agent's group by the bot or task that
+ * owns its root agent, or by that root agent while none does
+ * (`happyAgentConnection/workspaceless.ts`); no bot or task owns an
+ * automaton's, so its group is its root agent's own id.
+ */
+export function happyAgentAutomatonLocation(
+    automaton: HappyAgentAutomaton,
+): HappyAgentSessionLocation {
+    return {
+        sessionId: automaton.agentId as HappyAgentSessionLocation["sessionId"],
+        groupId: automaton.agentId as HappyAgentSessionLocation["groupId"],
+    };
+}
 const noop = () => undefined;
 
 /**
@@ -40,6 +58,11 @@ function automataKept(
 export function automataListStoreCreate(deps: {
     readonly api: HappyAgentAutomataApi;
     readonly sync: HappyAgentSync;
+    /**
+     * Told where each automaton's chat is held, so the conversation list
+     * accepts its group, which no listing holds, for that one agent.
+     */
+    readonly chatFound?: (location: HappyAgentSessionLocation) => void;
 }): HappyAgentAutomataStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
@@ -48,6 +71,7 @@ export function automataListStoreCreate(deps: {
         automata: AUTOMATA_NONE,
         loading: true,
         error: null,
+        chatsClosed: CHATS_CLOSED_NONE,
     };
     let following: AbortController | undefined;
     let disposed = false;
@@ -60,9 +84,13 @@ export function automataListStoreCreate(deps: {
             merged.availability === snapshot.availability &&
             merged.automata === snapshot.automata &&
             merged.loading === snapshot.loading &&
-            merged.error === snapshot.error
+            merged.error === snapshot.error &&
+            merged.chatsClosed === snapshot.chatsClosed
         )
             return;
+        if (merged.automata !== snapshot.automata)
+            for (const automaton of merged.automata)
+                deps.chatFound?.(happyAgentAutomatonLocation(automaton));
         snapshot = merged;
         for (const listener of listeners) listener();
     };
@@ -134,7 +162,7 @@ export function automataListStoreCreate(deps: {
                 void listRead(signal).catch(noop);
             },
             event(event) {
-                if (snapshot.availability === "unsupported" || event.kind !== "changed") return;
+                if (snapshot.availability === "unsupported") return;
                 readOne(event.automatonId, signal);
             },
             agent(event) {
@@ -165,6 +193,20 @@ export function automataListStoreCreate(deps: {
                 following = undefined;
                 reading.clear();
             };
+        },
+        chatOpenUpdate(automatonId, open) {
+            if (disposed || snapshot.chatsClosed.has(automatonId) !== open) return;
+            const chatsClosed = new Set(snapshot.chatsClosed);
+            if (open) chatsClosed.delete(automatonId);
+            else chatsClosed.add(automatonId);
+            publish({ chatsClosed });
+        },
+        async automatonFind(automatonId, signal) {
+            const held = snapshot.automata.find((automaton) => automaton.id === automatonId);
+            if (held) return held;
+            const automaton = await api.read(automatonId, signal);
+            if (automaton && !disposed) adopt(automatonId, automaton);
+            return automaton;
         },
         [Symbol.dispose]() {
             disposed = true;

@@ -41,6 +41,7 @@ import {
     type HappyAgentChatOutput,
     type HappyAgentChatStore,
     type HappyAgentChatTranscriptConnect,
+    type HappyAgentTranscriptDisplaySource,
 } from "./happyAgentChatStore.js";
 import {
     happyAgentSessionListStoreCreate,
@@ -305,7 +306,6 @@ import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
-import { defaultMode } from "../happyAgentConnection/projection.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
@@ -611,7 +611,8 @@ export interface HappyAgentWorkspaceClient {
     activities(): HappyAgentActivities | undefined;
     /**
      * Automata on a Happy Cloud server: agents with a bot's identity whose
-     * status and visible chat people see, never their transcript. Undefined
+     * status people see, and whose chat is their root agent's ordinary
+     * conversation shown with its replies alone. Undefined
      * anywhere but Happy Cloud; a server without them says so through the
      * list's availability.
      */
@@ -1186,7 +1187,11 @@ export function happyAgentWorkspaceClientCreate(
         deps.cloudRequest,
     );
     let sessionListStore: HappyAgentSessionListStore | undefined;
-    /** Surface chat workspaces, which the Surfaces learn and the conversation list accepts. */
+    /**
+     * Groups made for one agent alone and listed nowhere, which their owners
+     * learn and the conversation list accepts: a Surface chat's workspace,
+     * and an automaton's root agent's.
+     */
     const surfaceChatGroups = happyAgentSurfaceChatGroupsCreate();
     let agentIdentities: HappyAgentAgentIdentitySource | undefined;
     let inboxStore: HappyAgentInboxStore | undefined;
@@ -1303,9 +1308,26 @@ export function happyAgentWorkspaceClientCreate(
             request,
             sync: deps.connection.sync,
             endpoint: deps.client.endpoint,
-            // A message runs on the server's own defaults: an automaton has no composer controls.
-            mode: async (signal) => defaultMode((await deps.client.getConfig({ signal })).config),
+            chatFound: surfaceChatGroups.add,
         }));
+    };
+    /**
+     * How a conversation's transcript is shown: an automaton's root agent's
+     * with only people's messages and its replies, as the server's automata
+     * list says which agents those are; every other one in full.
+     */
+    const automataTranscriptDisplay = (
+        sessionId: HappyAgentSessionId,
+    ): HappyAgentTranscriptDisplaySource | undefined => {
+        const list = automataOf()?.list();
+        if (!list) return undefined;
+        return {
+            get: () =>
+                list.get().automata.some((automaton) => automaton.agentId === sessionId)
+                    ? "automatonReplies"
+                    : "full",
+            subscribe: list.subscribe,
+        };
     };
     let feed: HappyAgentFeed | undefined;
     const feedOf = (): HappyAgentFeed =>
@@ -2367,6 +2389,7 @@ export function happyAgentWorkspaceClientCreate(
                         output: deps.chatOutput
                             ? (event) => deps.chatOutput?.(sessionId, event)
                             : undefined,
+                        transcriptDisplay: automataTranscriptDisplay(sessionId),
                     };
                     const store = happyAgentChatStoreCreate(sessionId, chatDeps);
                     const current = chats.get(sessionId);
