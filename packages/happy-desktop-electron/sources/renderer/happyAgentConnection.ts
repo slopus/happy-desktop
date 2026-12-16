@@ -689,7 +689,6 @@ export function happyAgentConnectionOpen(input: {
                 ...(typeof owner === "boolean" ? { owner } : {}),
             };
         });
-    const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
     /** Settings' Members store, observed once for the connection. */
     let membersObserved:
         | {
@@ -818,6 +817,8 @@ export function happyAgentConnectionOpen(input: {
         artifactDocumentInline: (mimeType) =>
             mimeType === "application/pdf" && navigator.pdfViewerEnabled,
     });
+    // Observing Cloud onboarding reads the computer store, which needs this client.
+    const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
     // Keep account authentication subscribed for this connection's lifetime so
     // browser callbacks are handled even when Settings is closed or reloading.
     const cloudStore = configObserved("cloud", client.cloud());
