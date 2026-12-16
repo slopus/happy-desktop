@@ -20,6 +20,7 @@ import {
     happyAgentOnboardingGateStance,
     happyAgentOnboardingGatesComputerFirst,
     happyAgentOnboardingGatesRead,
+    happyAgentOnboardingChiefStarted,
     happyAgentOnboardingCompletion,
     happyAgentOnboardingSummaryRead,
     type HappyAgentOnboardingDesktopHandoff,
@@ -62,6 +63,28 @@ export interface HappyAgentOnboardingChiefOfStaff {
     readonly done: boolean;
     readonly name: string | null;
     readonly botId: string | null;
+    /**
+     * Whether the reader's Chief of Staff has been sent its first prompt.
+     * Absent from a server that predates the intro page, which starts it itself.
+     */
+    readonly started?: boolean;
+}
+
+/**
+ * The last page of onboarding: who the reader's Chief of Staff is. It stands
+ * once their onboarding is finished and until its first prompt is sent, which
+ * its one button does before opening the conversation.
+ */
+export interface HappyAgentOnboardingChiefIntro {
+    readonly name: string | null;
+    /** Picks the picture it wears without one of its own, as everywhere else. */
+    readonly botId: string | null;
+    /** Whether the reader owns the server, when that is known. */
+    readonly owner?: boolean;
+    /** Start was pressed: the prompt is being sent, then the conversation opened. */
+    readonly starting: boolean;
+    /** Why the last Start failed; pressing it again tries again. */
+    readonly error?: string;
 }
 
 /**
@@ -176,6 +199,8 @@ export interface HappyAgentOnboardingSnapshot {
      * `current` gate.
      */
     readonly flow?: HappyAgentOnboardingFlow;
+    /** The Chief of Staff's intro, the page onboarding ends on. */
+    readonly chiefIntro?: HappyAgentOnboardingChiefIntro;
     readonly covered?: boolean;
     readonly pending: boolean;
     /** Authenticated setup endpoints are ready even before protected sync starts. */
@@ -189,7 +214,7 @@ export interface HappyAgentOnboardingSnapshot {
  * a member still has to do. Nothing is decided before the first read.
  */
 export function happyAgentOnboardingCovers(snapshot: HappyAgentOnboardingSnapshot): boolean {
-    if (snapshot.covered) return true;
+    if (snapshot.covered || snapshot.chiefIntro) return true;
     if (snapshot.flow) return snapshot.flow.screen !== "away";
     return (
         snapshot.state !== undefined &&
@@ -263,6 +288,11 @@ export interface HappyAgentOnboardingStore {
     pluginSignInOpen(pluginId: string, target: HappyAgentPluginConnectTarget): void;
     /** Reads the gates again, as when the window comes back to the front. */
     onboardingRead(): void;
+    /**
+     * Sends the Chief of Staff its first prompt from the intro page, then
+     * opens its conversation. Refused, the page stays and says why.
+     */
+    chiefStart(): void;
     [Symbol.dispose](): void;
 }
 
@@ -413,12 +443,24 @@ export function happyAgentOnboardingStoreCreate(
     let landing: AbortController | undefined;
     let handoffRetry: ReturnType<typeof setTimeout> | "ready" | undefined;
     let handoffDelay = COMPLETE_OWED_RETRY_MIN_MS;
+    /** This window's completion left the Chief of Staff waiting for its intro. */
+    let chiefWaiting = false;
+    /** The intro's Start went through: no answer read before it brings the page back. */
+    let chiefStarted = false;
+    let chiefStarting: AbortController | undefined;
+    let chiefError: string | undefined;
+    /** One key for every attempt of Start until one goes through. */
+    let chiefStartKey: string | undefined;
 
     function sessionChanged() {
         if (disposed || replaced) return;
         replaced = true;
         stop();
         walk = initialFlow;
+        chiefWaiting = false;
+        chiefStarted = false;
+        chiefError = undefined;
+        chiefStartKey = undefined;
         snapshot = { available: false, pending: false, invites: { email: "", sent: [] } };
         options.onSessionChanged?.();
     }
@@ -493,17 +535,55 @@ export function happyAgentOnboardingStoreCreate(
             error: gateError?.gate === gate?.id ? gateError?.message : undefined,
         };
     }
+    /**
+     * The intro while the reader's Chief of Staff waits for its first prompt:
+     * after this window's completion said so, or whenever a read finds the
+     * reader's onboarding finished and the prompt unsent, as after a restart
+     * between finishing and Start. A server that predates the intro never
+     * says `started: false`, so it never shows.
+     */
+    function chiefIntroOf(
+        state: HappyAgentOnboardingState | undefined,
+    ): HappyAgentOnboardingChiefIntro | undefined {
+        if (!options.cloudRequest || chiefStarted) return undefined;
+        const chief = state?.steps.chiefOfStaff;
+        if (chief?.started === true) return undefined;
+        const finished = state
+            ? (happyAgentOnboardingSummaryRead(state).finished ?? state.completed)
+            : false;
+        if (!chiefWaiting && !(chief?.started === false && finished)) return undefined;
+        const computer = walk.answer?.gates?.find((gate) => gate.kind === "computer");
+        const owner =
+            computer?.kind === "computer" && computer.owner !== undefined
+                ? computer.owner
+                : options.creator?.()
+                  ? true
+                  : undefined;
+        return {
+            name: chief?.name ?? null,
+            botId: chief?.botId ?? null,
+            ...(owner !== undefined ? { owner } : {}),
+            starting: chiefStarting !== undefined,
+            ...(chiefError ? { error: chiefError } : {}),
+        };
+    }
     // The kept onboarding draws the first frame; the server's answer replaces it.
     if (snapshot.state) {
         read(snapshot.state, true);
         const flow = flowOf();
-        if (flow) snapshot = { ...snapshot, flow };
+        const chiefIntro = chiefIntroOf(snapshot.state);
+        snapshot = {
+            ...snapshot,
+            ...(flow ? { flow } : {}),
+            ...(chiefIntro ? { chiefIntro } : {}),
+        };
     }
     const publish = (next: HappyAgentOnboardingSnapshot): void => {
         if (walk.covered && walk.answer && walk.screen.kind !== "landing")
             send({ type: "settled" });
         const flow = flowOf();
-        const { flow: _previous, pluginDialog, ...rest } = next;
+        const { flow: _previous, chiefIntro: _intro, pluginDialog, ...rest } = next;
+        const chiefIntro = chiefIntroOf(next.state);
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
         const connected =
@@ -515,6 +595,7 @@ export function happyAgentOnboardingStoreCreate(
             ...rest,
             covered: walk.covered,
             ...(flow ? { flow } : {}),
+            ...(chiefIntro ? { chiefIntro } : {}),
             ...(pluginDialog && !connected ? { pluginDialog } : {}),
         };
         poll();
@@ -798,11 +879,13 @@ export function happyAgentOnboardingStoreCreate(
                 active &&
                 !signInRequired &&
                 (await bounded(AbortSignal.any([active.signal, authorized]), (signal) =>
-                    sessionBinding
-                        ? cloud()(
+                    // Happy Cloud opens the Chief of Staff's conversation
+                    // without its first turn: the intro page sends it.
+                    options.cloudRequest
+                        ? options.cloudRequest(
                               "POST",
                               "v0/onboarding/complete",
-                              { sessionBinding },
+                              { ...(sessionBinding ? { sessionBinding } : {}), chiefIntro: true },
                               undefined,
                               signal,
                           )
@@ -818,8 +901,11 @@ export function happyAgentOnboardingStoreCreate(
                 !authorized.aborted
             ) {
                 completed = true;
-                const { landing, first } = happyAgentOnboardingCompletion(answer);
-                agent = landing?.agentId;
+                const completion = happyAgentOnboardingCompletion(answer);
+                const { landing, first } = completion;
+                // A waiting Chief of Staff is opened by the intro's Start, not here.
+                if (completion.chiefWaiting && !chiefStarted) chiefWaiting = true;
+                else agent = landing?.agentId;
                 options.onCompleted?.({ landing, first: first ?? unfinished });
             }
         } catch (error) {
@@ -857,6 +943,48 @@ export function happyAgentOnboardingStoreCreate(
         send({ type: "landed" });
         send({ type: "settled" });
         publish(snapshot);
+    }
+    function chiefStart(): void {
+        const request = options.cloudRequest;
+        if (!request || !snapshot.chiefIntro || chiefStarting || disposed || replaced) return;
+        const active = new AbortController();
+        chiefStarting = active;
+        chiefError = undefined;
+        chiefStartKey ??= crypto.randomUUID();
+        const key = chiefStartKey;
+        publish(snapshot);
+        let started = false;
+        void (async () => {
+            // The server sends the prompt once however often it is asked.
+            const answer = await bounded(active.signal, (signal) =>
+                request(
+                    "POST",
+                    "v0/onboarding/chief/start",
+                    sessionBinding ? { sessionBinding } : {},
+                    { "Idempotency-Key": key },
+                    signal,
+                ),
+            );
+            const agentId = happyAgentOnboardingChiefStarted(answer);
+            if (!agentId) throw new UserError("Happy couldn’t start your Chief of Staff.");
+            started = true;
+            chiefStartKey = undefined;
+            // The page stays, busy, until its conversation is open.
+            await options.onFinished?.({ agentId }, active.signal);
+        })()
+            .catch((error: unknown) => {
+                if (active.signal.aborted || started || refused(error)) return;
+                chiefError = happyAgentUserError(error).message;
+            })
+            .finally(() => {
+                if (started) chiefStarted = true;
+                if (chiefStarting !== active) return;
+                chiefStarting = undefined;
+                if (disposed || replaced) return;
+                publish(snapshot);
+                // Refused while onboarding is unfinished, the gates say what is left.
+                refresh();
+            });
     }
     function gateContinue(gateId: string) {
         if (
@@ -1129,6 +1257,8 @@ export function happyAgentOnboardingStoreCreate(
         discoveryUnsubscribe = undefined;
         landing?.abort();
         landing = undefined;
+        chiefStarting?.abort();
+        chiefStarting = undefined;
         clearTimeout(coverTimer);
         pollStop();
         pairedPolls = 0;
@@ -1379,6 +1509,7 @@ export function happyAgentOnboardingStoreCreate(
         onboardingRead() {
             refresh();
         },
+        chiefStart,
         subscribe(listener) {
             listeners.add(listener);
             start();

@@ -264,6 +264,9 @@ function Hint(props: {
     );
 }
 
+/** The reserved line under a body where a refusal is said, for pages drawn like these steps. */
+export const CloudOnboardingHint = Hint;
+
 /** Said on the steps that name the server and the reader: nothing chosen there is final. */
 export const CLOUD_ONBOARDING_CHANGE_LATER = "You can always change this later.";
 

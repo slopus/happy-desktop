@@ -13,6 +13,7 @@ import {
     type WelcomeStore,
 } from "happy-desktop-state";
 import {
+    ChiefOfStaffIntroScreen,
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
@@ -86,6 +87,24 @@ export function HappyAgentOnboardingBoundary(props: {
     // Cloud member is in once their profile is saved; the server's own setup,
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
+    // Onboarding ends on the Chief of Staff's intro, unless a step came back.
+    const intro = snapshot.chiefIntro;
+    if (intro && !snapshot.flow?.current)
+        return (
+            <SetupCover>
+                <ChiefOfStaffIntroScreen
+                    appearance={appearance.mode}
+                    name={intro.name}
+                    placeholderSeed={intro.botId ?? props.placeholderSeed}
+                    starting={intro.starting}
+                    {...(intro.owner !== undefined ? { owner: intro.owner } : {})}
+                    {...(intro.error ? { error: intro.error } : {})}
+                    {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
+                    onExternalOpen={props.onExternalOpen}
+                    onStart={props.store.chiefStart}
+                />
+            </SetupCover>
+        );
     if (!snapshot.flow?.current && (snapshot.covered || snapshot.flow))
         return (
             <SetupCover>

@@ -59,7 +59,10 @@ function windowCreate(initialState?: HappyAgentOnboardingState, cloudRequest?: H
         onFinished: opened,
         cloudRequest:
             cloudRequest ??
-            (async () => {
+            (async (_method, path, _body, _headers, signal) => {
+                // Happy Cloud's completion goes over its own route, as the daemon's would.
+                if (path === "v0/onboarding/complete")
+                    return daemon.client.completeOnboarding({ signal });
                 throw new Error("A desktop target must never skip a gate");
             }),
     });
@@ -351,7 +354,7 @@ it("preserves Continue through token refresh and sends the session precondition 
     expect(request).toHaveBeenCalledExactlyOnceWith(
         "POST",
         "v0/onboarding/complete",
-        { sessionBinding: original },
+        { sessionBinding: original, chiefIntro: true },
         undefined,
         expect.any(AbortSignal),
     );
@@ -377,7 +380,9 @@ it.each(["skip", "complete"])(
         expect(request).toHaveBeenCalledExactlyOnceWith(
             "POST",
             write === "skip" ? "v0/onboarding/gates/mobileApp/skip" : "v0/onboarding/complete",
-            { sessionBinding: original },
+            write === "skip"
+                ? { sessionBinding: original }
+                : { sessionBinding: original, chiefIntro: true },
             undefined,
             expect.any(AbortSignal),
         );

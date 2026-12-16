@@ -341,6 +341,12 @@ export interface HappyAgentOnboardingCompletion {
      */
     readonly first: boolean | undefined;
     readonly landing?: HappyAgentOnboardingLanding;
+    /**
+     * The server finished onboarding without sending the Chief of Staff its
+     * first prompt (`chiefStarted: false`): the intro page sends it. A server
+     * that predates the intro starts it itself and says nothing.
+     */
+    readonly chiefWaiting: boolean;
 }
 
 /**
@@ -352,14 +358,24 @@ export interface HappyAgentOnboardingCompletion {
 export function happyAgentOnboardingCompletion(answer: unknown): HappyAgentOnboardingCompletion {
     const body = recordOf(answer);
     const first = typeof body?.firstCompletion === "boolean" ? body.firstCompletion : undefined;
+    const chiefWaiting = body?.completed === true && body.chiefStarted === false;
     if (
         body?.completed !== true ||
         body.landOn !== "chief" ||
         typeof body.landingAgentId !== "string" ||
         body.landingAgentId === ""
     )
-        return { first };
-    return { first, landing: { agentId: body.landingAgentId } };
+        return { first, chiefWaiting };
+    return { first, chiefWaiting, landing: { agentId: body.landingAgentId } };
+}
+
+/**
+ * The conversation `POST /v0/onboarding/chief/start` sent the first prompt
+ * to, or `undefined` from an answer that names none.
+ */
+export function happyAgentOnboardingChiefStarted(answer: unknown): string | undefined {
+    const agentId = recordOf(answer)?.agentId;
+    return typeof agentId === "string" && agentId !== "" ? agentId : undefined;
 }
 
 /**

@@ -50,6 +50,15 @@ cache can draw a step but cannot start pairing or submit completion.
   after three seconds offline.
 - **Landing** waits for selection and opens the addressed conversation under the
   cover. Landed releases it. A failed handoff returns to the workspace.
+- **Intro** is the last page for every reader. Complete carries
+  `chiefIntro: true`, so the server opens the Chief of Staff's conversation
+  without its first turn and answers `chiefStarted: false`; Desktop then shows
+  the intro instead of landing. It also shows whenever a read finds the
+  reader finished and `steps.chiefOfStaff.started` false, as after a restart.
+  Start posts `v0/onboarding/chief/start` (one `Idempotency-Key` across
+  retries), then opens the conversation it names. A failure keeps the page
+  and says why. A server that predates the intro starts the Chief of Staff
+  itself and lands as before.
 - **Exit** (✕) closes the walk and keeps the reader on this server, blocked or
   not; it never leaves the server or returns to the start screen. A blocked
   walk comes back when the server is opened again, by selecting it (even when

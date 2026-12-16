@@ -56,6 +56,9 @@ function storeCreate(
         setupActive: true,
         ...(onFinished ? { onFinished } : {}),
         cloudRequest: async (method, path) => {
+            // Happy Cloud's completion goes over its own route, as the daemon's would.
+            if (path === "v0/onboarding/complete")
+                return (client as { completeOnboarding(): Promise<unknown> }).completeOnboarding();
             calls.push(`${method} ${path}`);
             // A skip answers with the onboarding, that gate now skipped.
             const skipped = /^v0\/onboarding\/gates\/(.+)\/skip$/u.exec(path)?.[1];

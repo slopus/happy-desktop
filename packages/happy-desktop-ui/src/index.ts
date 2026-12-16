@@ -793,6 +793,10 @@ export {
     type CloudOnboardingView,
 } from "./CloudOnboardingScreen";
 export {
+    ChiefOfStaffIntroScreen,
+    type ChiefOfStaffIntroScreenProps,
+} from "./ChiefOfStaffIntroScreen";
+export {
     CloudOnboardingDiscoverControl,
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
