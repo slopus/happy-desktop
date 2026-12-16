@@ -30,11 +30,11 @@ import {
     type AppHappyAgentEntry,
 } from "../../sources/AppHappyAgentView";
 
-/* Happy Cloud has an untitled bot section led by the reader's own Chief of
- * Staff; every bot there is personal, and none is a row of the first group.
- * Nobody makes a bot from the sidebar there, and only a bot the host reports
- * editable offers its settings. A Happy Agent daemon sends no kind, and its
- * bots are listed and offered exactly as before. */
+/* Happy Cloud's Bots section is led by the reader's own Chief of Staff; every
+ * bot there is personal, and none is a row of the first group. Its New bot asks
+ * the Chief of Staff, and only a bot the host reports editable offers its
+ * settings. A Happy Agent daemon sends no kind, and its bots are listed and
+ * offered exactly as before. */
 
 const CONNECTED = { connection: "connected", daemon: "ready", attempt: 0 } as const;
 const PANEL_CLOSED = { open: false, tabs: [] } as const;
@@ -280,12 +280,12 @@ const menuLabels = () =>
 const menuClose = () =>
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
-it("puts Chief of Staff first in the untitled bot section", () => {
+it("puts Chief of Staff first in the Bots section", () => {
     const { container, onChatSelect } = view([WRITER, READER, CHIEF], { happyCloud: true });
     const [first, bots] = sections(container);
     expect(first!.rows).toEqual(["feed", "artifacts"]);
     expect(bots).toEqual({
-        label: null,
+        label: "Bots",
         rows: ["local/ws_chief", "local/ws_writer", "local/ws_reader"],
     });
 
@@ -300,15 +300,17 @@ it("closes the main group with Pipelines and no bot; a joined Surface has no row
     expect(sections(container)[0]!.rows).toEqual(["feed", "artifacts", "pipelines"]);
 });
 
-it("offers no new bot on Happy Cloud and omits an empty bot section", () => {
+it("offers a new bot on Happy Cloud's Bots heading and omits an empty bot section", () => {
     const { container, unmount } = view([CHIEF, WRITER], { happyCloud: true });
-    expect(container.querySelector('[aria-label="New bot"]')).toBeNull();
+    expect(container.querySelector('[aria-label="New bot"]')).not.toBeNull();
     unmount();
 
     const empty = view([], { happyCloud: true });
-    expect(sections(empty.container).filter((section) => section.label === null)).toEqual([
+    const emptySections = sections(empty.container);
+    expect(emptySections.filter((section) => section.label === null)).toEqual([
         { label: null, rows: ["feed", "artifacts"] },
     ]);
+    expect(emptySections.find((section) => section.label === "Bots")).toBeUndefined();
 });
 
 it("offers an admin bot no edits and an editable personal bot its settings", () => {
