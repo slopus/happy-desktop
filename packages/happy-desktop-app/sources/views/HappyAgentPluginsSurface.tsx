@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import {
     HappyAgentPluginFieldsError,
+    HappyAgentPluginSignInRequiredError,
     type HappyAgentGenUiActionResultsStore,
     type HappyAgentPluginsStore,
     type HappyAgentPoliciesSnapshot,
@@ -59,6 +60,8 @@ export function HappyAgentPluginsSurface(props: {
             } catch (error) {
                 if (error instanceof HappyAgentPluginFieldsError)
                     return { message: error.message, fields: error.fields };
+                if (error instanceof HappyAgentPluginSignInRequiredError)
+                    return { signInMethodId: error.methodId };
                 throw error;
             }
         },

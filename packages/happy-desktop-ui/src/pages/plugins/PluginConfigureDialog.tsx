@@ -13,7 +13,11 @@ import { ModalOverlay } from "../../ModalOverlay";
 import { SecretValueField } from "../../SecretValueField";
 import { Switch } from "../../Switch";
 import { TextField } from "../../TextField";
-import type { HappyAgentPluginSetupRefusal } from "./HappyAgentPluginPage";
+import {
+    pluginPickableMethods,
+    type HappyAgentPluginSetupOutcome,
+    type HappyAgentPluginSetupRefusal,
+} from "./HappyAgentPluginPage";
 import { PluginMark, usePluginAct } from "./pluginPresentation";
 import { PluginToolGroupGlyph } from "./PluginToolGroupGlyph";
 
@@ -27,7 +31,7 @@ export interface PluginConfigureDialogProps {
         installationId: string,
         methodId: string,
         values: ReadonlyMap<string, string>,
-    ) => Promise<HappyAgentPluginSetupRefusal | undefined>;
+    ) => Promise<HappyAgentPluginSetupOutcome>;
     readonly onConnect: (installationId: string, methodId: string) => Promise<unknown>;
     readonly onDisconnect: (installationId: string) => Promise<unknown>;
     readonly onDefaultToolGroupsChange?: (
@@ -51,17 +55,23 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const { plugin, installation } = props;
     const store = plugin.store;
     const methods = plugin.authMethods;
+    const pickable = pluginPickableMethods(methods);
     const methodStore = (id: string) => store?.methods.find((entry) => entry.id === id);
     const [methodId, setMethodId] = useState(
         () =>
-            (methods.some((method) => method.id === installation.authMethod)
+            // A sign-in that continues a form is shown first only once it is signed in.
+            ((installation.status === "active" ? methods : pickable).some(
+                (method) => method.id === installation.authMethod,
+            )
                 ? installation.authMethod
                 : undefined) ??
-            methods.find((method) => methodStore(method.id)?.recommended)?.id ??
-            methods[0]?.id ??
+            pickable.find((method) => methodStore(method.id)?.recommended)?.id ??
+            pickable[0]?.id ??
             "",
     );
     const method = methods.find((entry) => entry.id === methodId);
+    /** The form this sign-in continues, once saving it asked for the sign-in. */
+    const continues = method?.type === "oauth" ? method.after : undefined;
     const [values, setValues] = useState<ReadonlyMap<string, string>>(new Map());
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
     const act = usePluginAct();
@@ -84,9 +94,14 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const save = () =>
         void act.run(async () => {
             if (method?.type !== "fields") return;
-            const refused = await props.onConfigure(installation.id, method.id, values);
-            setRefusal(refused);
-            if (!refused) setValues(new Map());
+            const outcome = await props.onConfigure(installation.id, method.id, values);
+            if (outcome && "signInMethodId" in outcome) {
+                setRefusal(undefined);
+                setMethodId(outcome.signInMethodId);
+                return;
+            }
+            setRefusal(outcome);
+            if (!outcome) setValues(new Map());
         });
     let step = 0;
     const heading = (words: string) => (
@@ -97,7 +112,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
     const groupsOn = installation.defaultToolGroups.filter((group) => group.state !== "off");
     const form = (
         <div className="happy-plugin-configure__form">
-            {methods.length > 1 ? (
+            {pickable.length > 1 && continues === undefined ? (
                 <section className="happy-plugin-configure__step">
                     {heading("How it signs in")}
                     <div
@@ -106,7 +121,7 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                         data-stacked={guide ? "" : undefined}
                         role="radiogroup"
                     >
-                        {methods.map((entry) => {
+                        {pickable.map((entry) => {
                             const about = methodStore(entry.id);
                             return (
                                 <button
@@ -151,11 +166,13 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                     {heading(
                         signedIn
                             ? "Connected"
-                            : method.type === "oauth"
-                              ? "Connect"
-                              : method.fields.length === 1
-                                ? `Paste your ${method.fields[0]!.label.toLowerCase()}`
-                                : "Fill in",
+                            : continues !== undefined
+                              ? "Sign in"
+                              : method.type === "oauth"
+                                ? "Connect"
+                                : method.fields.length === 1
+                                  ? `Paste your ${method.fields[0]!.label.toLowerCase()}`
+                                  : "Fill in",
                     )}
                     {signedIn ? (
                         <ConnectBox
@@ -176,6 +193,40 @@ export function PluginConfigureDialog(props: PluginConfigureDialogProps) {
                             detail="Agents use this connection. Sign out to connect another."
                             plugin={plugin}
                             title={`Signed in with ${method.label}`}
+                        />
+                    ) : continues !== undefined ? (
+                        <ConnectBox
+                            action={
+                                <span className="happy-plugin-configure__connect-actions">
+                                    <Button
+                                        disabled={act.pending}
+                                        onClick={() => {
+                                            setMethodId(continues);
+                                            act.errorClear();
+                                        }}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        Back
+                                    </Button>
+                                    <Button
+                                        loading={act.pending}
+                                        onClick={() =>
+                                            void act.run(() =>
+                                                props.onConnect(installation.id, method.id),
+                                            )
+                                        }
+                                        size="small"
+                                        trailingIcon="open-external"
+                                        variant="primary"
+                                    >
+                                        Sign in
+                                    </Button>
+                                </span>
+                            }
+                            detail="Saved. It asks you to sign in: its sign-in opens in your browser. Come back here when you're done."
+                            plugin={plugin}
+                            title={method.label}
                         />
                     ) : method.type === "oauth" ? (
                         <ConnectBox

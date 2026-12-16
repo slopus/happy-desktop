@@ -396,6 +396,65 @@ const detailHandlers = {
     onRemove: settle,
 };
 
+/** Remote MCP: a form naming the server, and the sign-in that continues it. */
+const remoteMcp: HappyAgentPlugin = {
+    id: "mcp",
+    kind: "integration",
+    name: "Remote MCP",
+    description: "Connects one remote MCP server over Streamable HTTP and offers agents its tools.",
+    version: "0.1.0",
+    image: null,
+    tools: [],
+    authRequired: true,
+    authMethods: [
+        {
+            type: "fields",
+            id: "server",
+            label: "Remote MCP server",
+            fields: [
+                {
+                    key: "url",
+                    label: "Server URL",
+                    help: "The server's Streamable HTTP endpoint, such as https://mcp.example.com/mcp.",
+                    required: true,
+                    secret: false,
+                    multiline: false,
+                },
+                {
+                    key: "token",
+                    label: "Bearer token",
+                    help: "Sent as `Authorization: Bearer <token>`, if the server asks for one.",
+                    required: false,
+                    secret: true,
+                    multiline: false,
+                },
+            ],
+        },
+        {
+            type: "oauth",
+            id: "sign_in",
+            label: "Sign in to the server",
+            scopes: [],
+            after: "server",
+        },
+    ],
+    multiInstance: true,
+    installRefusal: null,
+    catalog: null,
+    install: { state: "needsSetup", installationId: "mcp-1" },
+    store: null,
+};
+
+const remoteMcpInstallation: HappyAgentPluginInstallation = {
+    ...githubInstallation,
+    id: "mcp-1",
+    pluginId: "mcp",
+    name: "Remote MCP",
+    toolPrefix: "plugin__mcp__",
+    image: null,
+    defaultToolGroups: [],
+};
+
 const STORE_WINDOW = { width: 1100, height: 1500 } as const;
 const PAGE_WINDOW = { width: 1100, height: 1700 } as const;
 const DIALOG_WINDOW = { width: 1100, height: 900 } as const;
@@ -603,6 +662,23 @@ export function HappyAgentPluginsBlueprintPage() {
                         />
                     </DialogStage>
                 </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A form whose server signs people in: Save checks the server, then step 2 turns into its sign-in, with Back to the form. The sign-in is never a method to pick on its own."
+                label="Configure dialog, a server that signs people in"
+                number="S9"
+                screen="s9-configure-sign-in-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <DialogStage>
+                    <PluginConfigureDialog
+                        {...dialogHandlers}
+                        installation={remoteMcpInstallation}
+                        manage
+                        onConfigure={() => Promise.resolve({ signInMethodId: "sign_in" })}
+                        plugin={remoteMcp}
+                    />
+                </DialogStage>
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A manager sees what is installed, then every plugin the server offers with Install on its row. An installation of a plugin the server stopped offering reads Unavailable."

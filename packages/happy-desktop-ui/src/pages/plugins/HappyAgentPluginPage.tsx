@@ -37,6 +37,27 @@ export interface HappyAgentPluginSetupRefusal {
     readonly fields: ReadonlyMap<string, string>;
 }
 
+/** A saved form whose provider signs people in: the sign-in method to go on with. */
+export interface HappyAgentPluginSignInRequired {
+    readonly signInMethodId: string;
+}
+
+/** How saving a form ended short of setting it up, if it did. */
+export type HappyAgentPluginSetupOutcome =
+    | HappyAgentPluginSetupRefusal
+    | HappyAgentPluginSignInRequired
+    | undefined;
+
+/**
+ * The methods a person picks from: every one but a sign-in that continues a
+ * form, offered only once saving that form asks for it.
+ */
+export function pluginPickableMethods(
+    methods: readonly HappyAgentPluginAuthMethod[],
+): readonly HappyAgentPluginAuthMethod[] {
+    return methods.filter((method) => method.type !== "oauth" || method.after === undefined);
+}
+
 export interface HappyAgentPluginPageProps {
     pluginId: string;
     plugins: HappyAgentPluginsSnapshot;
@@ -50,13 +71,14 @@ export interface HappyAgentPluginPageProps {
     onRemove: (installationId: string) => Promise<unknown>;
     /**
      * Signs an installation in with a fields method. Resolves to the refusal
-     * when the server refused some fields, so each is shown under its field.
+     * when the server refused some fields, so each is shown under its field,
+     * or to the sign-in to go on with when the provider signs people in.
      */
     onConfigure: (
         installationId: string,
         methodId: string,
         values: ReadonlyMap<string, string>,
-    ) => Promise<HappyAgentPluginSetupRefusal | undefined>;
+    ) => Promise<HappyAgentPluginSetupOutcome>;
     /** Starts an OAuth sign-in in the person's browser. */
     onConnect: (installationId: string, methodId: string) => Promise<unknown>;
     onDisconnect: (installationId: string) => Promise<unknown>;
@@ -504,8 +526,10 @@ export function HappyAgentPluginSetup(props: {
     readonly onConfigure: HappyAgentPluginPageProps["onConfigure"];
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
 }) {
-    const [methodId, setMethodId] = useState(props.methods[0]!.id);
+    const pickable = pluginPickableMethods(props.methods);
+    const [methodId, setMethodId] = useState((pickable[0] ?? props.methods[0]!).id);
     const method = props.methods.find((entry) => entry.id === methodId) ?? props.methods[0]!;
+    const continues = method.type === "oauth" ? method.after : undefined;
     const [values, setValues] = useState<ReadonlyMap<string, string>>(new Map());
     const [refusal, setRefusal] = useState<HappyAgentPluginSetupRefusal>();
     const act = usePluginAct();
@@ -514,7 +538,7 @@ export function HappyAgentPluginSetup(props: {
         method.fields.some((field) => field.required && !(values.get(field.key) ?? "").trim());
     return (
         <div className="happy-agent-plugin-setup" data-happy-desktop-ui="happy-agent-plugin-setup">
-            {props.methods.length > 1 ? (
+            {pickable.length > 1 && continues === undefined ? (
                 <SegmentedControl
                     aria-label="How to sign in"
                     onChange={(value) => {
@@ -522,7 +546,7 @@ export function HappyAgentPluginSetup(props: {
                         setRefusal(undefined);
                         act.errorClear();
                     }}
-                    segments={props.methods.map((entry) => ({
+                    segments={pickable.map((entry) => ({
                         value: entry.id,
                         label: entry.label,
                     }))}
@@ -550,6 +574,11 @@ export function HappyAgentPluginSetup(props: {
                         <TextField key={field.key} {...common} />
                     );
                 })
+            ) : continues !== undefined ? (
+                <p className="happy-agent-plugins__note">
+                    It asks you to sign in. Its sign-in opens in your browser; you come back here
+                    once it is done.
+                </p>
             ) : (
                 <p className="happy-agent-plugins__note">
                     Opens {method.label} in your browser. You come back here once it is done.
@@ -559,6 +588,19 @@ export function HappyAgentPluginSetup(props: {
                 <p className="happy-agent-plugin__error">{act.error ?? refusal?.message}</p>
             ) : null}
             <div className="happy-agent-plugin-setup__actions">
+                {continues !== undefined ? (
+                    <Button
+                        disabled={act.pending}
+                        onClick={() => {
+                            setMethodId(continues);
+                            act.errorClear();
+                        }}
+                        size="small"
+                        variant="ghost"
+                    >
+                        Back
+                    </Button>
+                ) : null}
                 <Button
                     disabled={missing}
                     loading={act.pending}
@@ -568,19 +610,28 @@ export function HappyAgentPluginSetup(props: {
                                 await props.onConnect(props.installation.id, method.id);
                                 return;
                             }
-                            const refused = await props.onConfigure(
+                            const outcome = await props.onConfigure(
                                 props.installation.id,
                                 method.id,
                                 values,
                             );
-                            setRefusal(refused);
-                            if (!refused) setValues(new Map());
+                            if (outcome && "signInMethodId" in outcome) {
+                                setRefusal(undefined);
+                                setMethodId(outcome.signInMethodId);
+                                return;
+                            }
+                            setRefusal(outcome);
+                            if (!outcome) setValues(new Map());
                         })
                     }
                     size="small"
                     variant="primary"
                 >
-                    {method.type === "oauth" ? `Continue with ${method.label}` : "Save"}
+                    {continues !== undefined
+                        ? "Sign in"
+                        : method.type === "oauth"
+                          ? `Continue with ${method.label}`
+                          : "Save"}
                 </Button>
             </div>
         </div>

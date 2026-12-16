@@ -39,6 +39,12 @@ export type HappyAgentPluginAuthMethod =
           readonly id: string;
           readonly label: string;
           readonly scopes: readonly string[];
+          /**
+           * The fields method this sign-in continues: not one to pick on its
+           * own, but offered once saving that form answered that the
+           * provider signs people in.
+           */
+          readonly after?: string;
       }
     | {
           readonly type: "fields";
@@ -315,6 +321,20 @@ export class HappyAgentPluginFieldsError extends UserError {
 }
 
 /**
+ * A setup the server accepted, whose provider signs people in: it goes on
+ * with the sign-in method `methodId`.
+ */
+export class HappyAgentPluginSignInRequiredError extends UserError {
+    constructor(
+        message: string,
+        readonly methodId: string,
+    ) {
+        super(message, "sign_in_required");
+        this.name = "HappyAgentPluginSignInRequiredError";
+    }
+}
+
+/**
  * The plugins one server offers and the team's installations of them. Every
  * action is a promise that rejects with the reason to show, and the list is
  * read again after it settles.
@@ -326,7 +346,12 @@ export interface HappyAgentPluginsStore {
     pluginInstall(pluginId: string): Promise<string>;
     /** Removes an installation with its secrets; one already gone counts as removed. */
     installationRemove(installationId: string): Promise<void>;
-    /** Signs an installation in with a fields method. Refused fields reject with `HappyAgentPluginFieldsError`. */
+    /**
+     * Signs an installation in with a fields method. Refused fields reject
+     * with `HappyAgentPluginFieldsError`; a provider that signs people in
+     * rejects with `HappyAgentPluginSignInRequiredError`, naming the sign-in
+     * to start next.
+     */
     installationConfigure(
         installationId: string,
         methodId: string,
@@ -403,7 +428,8 @@ function methodRead(value: unknown): HappyAgentPluginAuthMethod | undefined {
     if (!method || id === null) return undefined;
     const label = textOrNull(method.label) ?? id;
     switch (method.type) {
-        case "oauth":
+        case "oauth": {
+            const after = textOrNull(method.after);
             return {
                 type: "oauth",
                 id,
@@ -411,7 +437,9 @@ function methodRead(value: unknown): HappyAgentPluginAuthMethod | undefined {
                 scopes: listOf(method.scopes).filter(
                     (scope): scope is string => typeof scope === "string",
                 ),
+                ...(after === null ? {} : { after }),
             };
+        }
         case "fields":
             return {
                 type: "fields",
@@ -896,6 +924,14 @@ export function happyAgentPluginsStoreCreate(deps: {
                         values: Object.fromEntries(values),
                     });
                 } catch (error) {
+                    if (
+                        error instanceof HappyCloudRequestRefusal &&
+                        error.code === "sign_in_required"
+                    ) {
+                        const next = textOrNull(recordOf(error.body)?.method);
+                        if (next !== null)
+                            throw new HappyAgentPluginSignInRequiredError(error.message, next);
+                    }
                     const fields =
                         error instanceof HappyCloudRequestRefusal && error.code === "invalid_fields"
                             ? recordOf(recordOf(error.body)?.fields)

@@ -1120,7 +1120,9 @@ export {
     HappyAgentPluginPage,
     HappyAgentPluginSetup,
     type HappyAgentPluginPageProps,
+    type HappyAgentPluginSetupOutcome,
     type HappyAgentPluginSetupRefusal,
+    type HappyAgentPluginSignInRequired,
 } from "./pages/plugins/HappyAgentPluginPage";
 export {
     HappyAgentAutomatonPage,
