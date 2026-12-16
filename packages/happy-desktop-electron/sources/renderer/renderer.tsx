@@ -2653,6 +2653,7 @@ if (cloudWebJoinOpened) {
             mobilePairingObserve: (happyAgentId) =>
                 analytics.mobilePairingObserve(happyAgentId, mobilePairingMethod),
             cloudObserve: (happyAgentId) => analytics.cloudObserve(happyAgentId),
+            configObserve: () => analytics.configObserve,
             signInEnded: (happyAgentId, result) => analytics.signInEnded(happyAgentId, result),
             subtasksForget: (happyAgentId, removed, open) =>
                 happyAgentRouterSubtasksForget(
@@ -2908,6 +2909,23 @@ if (cloudWebJoinOpened) {
         appDisposers.push(gptLiveExperimentsConnect(gptLive, experiments));
         // A dropped call says so out loud, as the phones do.
         appDisposers.push(gptLiveDropSoundConnect(gptLive));
+        // What the person sets for the window, as the screens hand it to them:
+        // the window's own writes go to the stores underneath, unreported.
+        const settingsShown = analytics.windowObserve("settings", settings);
+        const appearanceShown = analytics.windowObserve("appearance", appearance);
+        const experimentsShown = analytics.windowObserve("experiments", experiments);
+        const projectsVisibilityShown = analytics.windowObserve(
+            "projectsVisibility",
+            projectsVisibility,
+        );
+        const notificationsShown = analytics.windowObserve("notifications", notifications);
+        const attentionShown = analytics.windowObserve("attention", attention);
+        const gptLiveShown = analytics.windowObserve("gptLive", gptLive);
+        // The Cloud's screens and an invitation, likewise as the person uses them.
+        const cloudConnectShown = cloudConnect
+            ? analytics.cloudConnectObserve(cloudConnect)
+            : undefined;
+        const cloudInviteShown = cloudInvite ? analytics.inviteObserve(cloudInvite) : undefined;
         appDisposers.push(() => gptLive[Symbol.dispose]());
         // What the surfaces lay out against: the window itself, or the
         // closed-inset arrangement while the rail owns the window's left edge.
@@ -3036,7 +3054,7 @@ if (cloudWebJoinOpened) {
                             ? {
                                   main: {
                                       router: happyAgentRouter,
-                                      settings,
+                                      settings: settingsShown,
                                       modelPreferencesChanged,
                                       commandPalette,
                                       navigationOrder,
@@ -3056,6 +3074,7 @@ if (cloudWebJoinOpened) {
         appDisposers.push(happyAgents.subscribe(uisReconcile));
         uisReconcile();
         const ways = desktopWaysStoreCreate();
+        const waysShown = analytics.waysObserve(ways);
         // The welcome covers the app on first launch and whenever nothing
         // is left to work in, as `DesktopRenderer` decides it.
         const welcomeShown = (): boolean =>
@@ -3375,7 +3394,7 @@ if (cloudWebJoinOpened) {
                                         setupRestartFor={setupRestartFor}
                                         analytics={analytics}
                                         connectionUis={connectionUis}
-                                        appearance={appearance}
+                                        appearance={appearanceShown}
                                         commandPalette={commandPalette}
                                         {...(daemon ? { daemon } : {})}
                                         debug={debug}
@@ -3385,7 +3404,7 @@ if (cloudWebJoinOpened) {
                                         {...(consoleWatch ? { consoleWatch } : {})}
                                         profiler={profiler}
                                         onboarding={onboarding}
-                                        ways={ways}
+                                        ways={waysShown}
                                         localHappy={localHappy}
                                         browserContent={
                                             browserLocal ? undefined : desktopBrowserContentRender
@@ -3402,18 +3421,20 @@ if (cloudWebJoinOpened) {
                                                 ? undefined
                                                 : desktopMediaWindowOpen(desktopBridge)
                                         }
-                                        experiments={experiments}
-                                        projectsVisibility={projectsVisibility}
+                                        experiments={experimentsShown}
+                                        projectsVisibility={projectsVisibilityShown}
                                         statusBar={statusBar}
-                                        notifications={notifications}
-                                        gptLive={gptLive}
+                                        notifications={notificationsShown}
+                                        gptLive={gptLiveShown}
                                         usageAnalytics={analytics.preference}
-                                        {...(cloudConnect ? { cloudConnect } : {})}
+                                        {...(cloudConnectShown
+                                            ? { cloudConnect: cloudConnectShown }
+                                            : {})}
                                         keepAwake={keepAwake}
                                         navigationOrder={navigationOrder}
                                         sidebarCollapse={sidebarCollapse}
                                         sidebarVisibility={sidebarVisibility}
-                                        attention={attention}
+                                        attention={attentionShown}
                                         messagingUnread={messagingUnread}
                                         // Only the Electron window hides its title bar; the browser
                                         // development server renders the same tree with web chrome.
@@ -3421,7 +3442,7 @@ if (cloudWebJoinOpened) {
                                         happyAgentRouter={happyAgentRouter}
                                         happyAgents={happyAgents}
                                         localWebUpdate={localWebUpdateStoreCreate(localWebBuild)}
-                                        settings={settings}
+                                        settings={settingsShown}
                                         titleShimmer={titleShimmer}
                                         startupValues={startupValuesStoreCreate()}
                                         store={runtimeStore}
@@ -3440,14 +3461,14 @@ if (cloudWebJoinOpened) {
                         {/* After the app, not before it: the window folds drag regions in
                     tree order and later ones win, so the app's title-bar band would
                     otherwise re-cover the sheet's close button and leave it dead. */}
-                        {cloudConnect ? (
+                        {cloudConnectShown ? (
                             <DesktopCloudConnect
                                 appearance={appearance}
                                 happyAgents={happyAgents}
                                 localHappy={localHappy}
                                 runtime={runtimeStore}
-                                store={cloudConnect}
-                                ways={ways}
+                                store={cloudConnectShown}
+                                ways={waysShown}
                                 {...(browserLocal
                                     ? {}
                                     : { externalOpen: desktopExternalLinkOpen(desktopBridge) })}
@@ -3455,8 +3476,8 @@ if (cloudWebJoinOpened) {
                         ) : null}
                     </SetupRestartContext>
                     {/* Last, so an invitation stands over the Cloud's own screen. */}
-                    {cloudInvite ? (
-                        <DesktopCloudInvite appearance={appearance} store={cloudInvite} />
+                    {cloudInviteShown ? (
+                        <DesktopCloudInvite appearance={appearance} store={cloudInviteShown} />
                     ) : null}
                 </DesktopAppearance>
             </RenderErrorBoundary>,

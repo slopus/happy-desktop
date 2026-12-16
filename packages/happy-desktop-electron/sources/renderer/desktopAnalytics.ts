@@ -1,6 +1,11 @@
 import {
+    ANALYTICS_CORE_SCREENS,
     ANALYTICS_EFFORTS,
+    ANALYTICS_GETTING_IN_STEPS,
     ANALYTICS_INSTALL_ID_PATTERN,
+    ANALYTICS_LOCAL_SETUP_STEPS,
+    ANALYTICS_ONBOARDING_GATES,
+    analyticsPlaceTracked,
     analyticsAccountProperties,
     analyticsClientCreate,
     analyticsErrorCodeOfStatus,
@@ -19,6 +24,15 @@ import {
     type AnalyticsArtifactType,
     type AnalyticsAssistantStatus,
     type AnalyticsClient,
+    type AnalyticsConfigAction,
+    type AnalyticsConfigChange,
+    type AnalyticsConfigErrorCode,
+    type AnalyticsConfigScreen,
+    type AnalyticsControl,
+    type AnalyticsLeaving,
+    type AnalyticsPlace,
+    type AnalyticsProviderKind,
+    type AnalyticsStep,
     type AnalyticsCommonProperties,
     type AnalyticsCreateErrorCode,
     type AnalyticsDesktopOs,
@@ -47,6 +61,8 @@ import {
 import {
     entryKey,
     HappyAgentApiError,
+    HappyCloudRequestRefusal,
+    UserError,
     happyAgentOnboardingCovers,
     happyAgentOnboardingGateStance,
     usageAnalyticsStoreCreate,
@@ -55,6 +71,38 @@ import {
     type ConversationEntry,
     type ConversationFailure,
     type HappyAgentActionResult,
+    type HappyAgentCloudProviderAddFlow,
+    type HappyAgentCloudProvidersSnapshot,
+    type HappyAgentCloudProvidersStore,
+    type HappyAgentCloudStore,
+    type HappyAgentClusterSecretsStore,
+    type HappyAgentComputeStore,
+    type HappyAgentOnboardingSettingsStore,
+    type HappyAgentPaymentsSnapshot,
+    type HappyAgentPaymentsStore,
+    type HappyAgentPluginsStore,
+    type HappyAgentPoliciesStore,
+    type HappyAgentProfileStore,
+    type HappyAgentProviderSignInSnapshot,
+    type HappyAgentProviderSignInStore,
+    type HappyAgentProvidersSnapshot,
+    type HappyAgentProvidersStore,
+    type HappyAgentRepositoriesStore,
+    type HappyAgentSecretsStore,
+    type HappyAgentSurfaceSettingsStore,
+    type HappyAgentTaskSettingsStore,
+    type HappyAgentTunnelsStore,
+    type HappyAgentVoiceSettingsStore,
+    type HappyCloudTeamsStore,
+    type AppearanceStore,
+    type DesktopNotificationsStore,
+    type ExperimentsStore,
+    type GptLiveStore,
+    type HappyAgentAttentionStore,
+    type HappyAgentOnboardingComputerStore,
+    type HappyAgentSettingsStore,
+    type HappyCloudInviteStore,
+    type ProjectsVisibilityStore,
     type HappyAgentActivity,
     type HappyAgentActivityModel,
     type HappyAgentIntegrationSnapshot,
@@ -62,6 +110,7 @@ import {
     type HappyAgentMobileConnectorSnapshot,
     type HappyAgentMobileConnectorStore,
     type HappyAgentMembersStore,
+    type HappyAgentMembersSnapshot,
     type HappyAgentModelStore,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -100,11 +149,13 @@ import {
 } from "./happyAgentDirectoryStore";
 import type { DesktopSystem } from "../shared/desktopContract";
 import type { AppHappyAgentUpdateStore, HappyAgentRoute } from "happy-desktop-app";
-import type { CloudConnectView } from "happy-desktop-ui";
+import type { CloudConnectSignInMethod, CloudConnectView } from "happy-desktop-ui";
 import type {
     DesktopCloudConnectReport,
+    DesktopCloudConnectStore,
     DesktopCloudConnectSurface,
 } from "./desktopCloudConnectStore";
+import type { DesktopWaysStore } from "./desktopWaysStore";
 import type {
     DesktopCloudInviteJoinFailure,
     DesktopCloudInviteReport,
@@ -189,6 +240,19 @@ export interface DesktopAnalytics {
     accountSelected(happyAgentId: string): void;
     /** Follows which screen is on top, from now until `dispose`. */
     screensFollow(source: DesktopScreensSource): void;
+    /** Wraps a connection's Settings and configuration stores so their use is told. */
+    readonly configObserve: HappyAgentConfigObserve;
+    /** Wraps one of the window's own preferences so what Settings changes on it is told. */
+    windowObserve<K extends keyof DesktopWindowStores>(
+        kind: K,
+        store: DesktopWindowStores[K],
+    ): DesktopWindowStores[K];
+    /** Wraps Happy Cloud's screens so their controls, and leaving them, are told. */
+    cloudConnectObserve(store: DesktopCloudConnectStore): DesktopCloudConnectStore;
+    /** Wraps the "+"'s ways over the app so closing them is told. */
+    waysObserve(store: DesktopWaysStore): DesktopWaysStore;
+    /** Wraps an invitation's screen so its controls, and leaving it, are told. */
+    inviteObserve(store: HappyCloudInviteStore): HappyCloudInviteStore;
     /** Stops following the directory and the window's closing. */
     dispose(): void;
 }
@@ -224,12 +288,18 @@ export interface HappyAgentCloudViewer {
     readonly owner?: boolean;
 }
 
+/** How the router's history moved, as it tells its subscribers. */
+export interface DesktopHistoryChange {
+    readonly action: { readonly type: string; readonly index?: number };
+}
+
 /** What decides the screen on top of the window. */
 export interface DesktopScreensSource {
     /** The router on screen: the active account's. */
     readonly history: () => {
         readonly location: { readonly pathname: string };
-        subscribe(listener: () => void): () => void;
+        /** Each change says how it moved: a step back is `GO` by a negative index, or `BACK`. */
+        subscribe(listener: (change: DesktopHistoryChange) => void): () => void;
     };
     /** Parses a path into the place it names. */
     readonly routeOf: (pathname: string) => HappyAgentRoute | undefined;
@@ -829,19 +899,48 @@ export function desktopAnalyticsAccountOf(
     return { kind: "none" };
 }
 
-/** Settings sections that are screens of their own in the catalog; any other is `settings`. */
-const SETTINGS_SCREENS: Readonly<Record<string, AnalyticsScreen>> = {
+/**
+ * Each Settings category as the catalog names it, by its address. Null is a
+ * category the catalog has no screen for yet, which counts as `other`.
+ */
+const SETTINGS_SCREENS: Readonly<Record<string, AnalyticsScreen | null>> = {
+    general: "settings_general",
+    account: "settings_account",
+    // Listed as Notifications: which of other people's things come to you.
+    sharing: "settings_notifications",
+    "mobile-access": "settings_mobile_access",
+    voice: "settings_voice",
+    browser: "settings_browser",
     members: "team_members",
     teams: "teams",
-    compute: "computers",
-    "system-monitor": "computers",
-    providers: "model_providers",
-    plugins: "plugins",
     handbook: "handbook",
+    policies: "settings_policies",
+    "system-monitor": "settings_system_monitor",
+    instructions: "settings_instructions",
+    providers: "model_providers",
+    compute: "computers",
+    tunnels: "settings_tunnels",
+    repositories: "settings_repositories",
+    usage: "settings_usage",
+    secrets: "settings_secrets",
+    plugins: "plugins",
+    administration: null,
+    payments: "settings_billing",
+    danger: null,
+    "file-tiers": null,
+    experimental: "settings_experimental",
+    debug: "settings_developer",
 };
 
-/** The catalog's screen a place is, if it is one. */
-export function desktopScreenOf(route: HappyAgentRoute): AnalyticsScreen | undefined {
+/**
+ * The catalog's screen a place is: undefined for one it does not list, which
+ * is `other`. A Surface's screen depends on its type, which `surfaceKind`
+ * reads from the catalog the window already holds.
+ */
+export function desktopScreenOf(
+    route: HappyAgentRoute,
+    surfaceKind?: (surfaceId: string) => string | undefined,
+): AnalyticsScreen | undefined {
     switch (route.kind) {
         case "home":
         case "happyAgent":
@@ -857,16 +956,26 @@ export function desktopScreenOf(route: HappyAgentRoute): AnalyticsScreen | undef
         case "settings":
             return "settings";
         case "settingsSection":
-            return SETTINGS_SCREENS[route.section] ?? "settings";
+            // An address naming no category opens General.
+            return SETTINGS_SCREENS[route.section] === undefined
+                ? "settings_general"
+                : (SETTINGS_SCREENS[route.section] ?? undefined);
         case "plugins":
+            return "plugins";
         case "plugin":
         case "settingsPlugin":
-            return "plugins";
+            return "plugin";
         case "handbook":
         case "settingsHandbookItem":
             return "handbook";
         case "settingsComputerMonitor":
-            return "computers";
+            return "computer";
+        case "settingsClusterSecret":
+            return "settings_secret";
+        case "userProfile":
+            return "member_profile";
+        case "surface":
+            return surfaceKind?.(route.surfaceId) === "vault" ? "vault" : undefined;
         default:
             return undefined;
     }
@@ -980,6 +1089,194 @@ function createErrorCode(code: string): AnalyticsCreateErrorCode {
         default:
             return "refused";
     }
+}
+
+/** The Settings and configuration stores the facade follows, by kind. */
+export interface DesktopConfigStores {
+    readonly providers: HappyAgentProvidersStore;
+    readonly providerSignIn: HappyAgentProviderSignInStore;
+    readonly cloudProviders: HappyAgentCloudProvidersStore;
+    readonly compute: HappyAgentComputeStore;
+    readonly tunnels: HappyAgentTunnelsStore;
+    readonly repositories: HappyAgentRepositoriesStore;
+    readonly cloudTeams: HappyCloudTeamsStore;
+    readonly plugins: HappyAgentPluginsStore;
+    readonly secrets: HappyAgentSecretsStore;
+    readonly clusterSecrets: HappyAgentClusterSecretsStore;
+    readonly policies: HappyAgentPoliciesStore;
+    readonly payments: HappyAgentPaymentsStore;
+    readonly profile: HappyAgentProfileStore;
+    readonly cloud: HappyAgentCloudStore;
+    readonly onboardingSettings: HappyAgentOnboardingSettingsStore;
+    readonly mobileConnector: HappyAgentMobileConnectorStore;
+    readonly happyIntegration: HappyAgentIntegrationStore;
+    readonly taskSettings: HappyAgentTaskSettingsStore;
+    readonly surfaceSettings: HappyAgentSurfaceSettingsStore;
+    readonly voiceSettings: HappyAgentVoiceSettingsStore;
+    readonly members: HappyAgentMembersStore;
+}
+
+/** The window's own preference stores the facade follows, by kind. */
+export interface DesktopWindowStores {
+    readonly settings: HappyAgentSettingsStore;
+    readonly appearance: AppearanceStore;
+    readonly experiments: ExperimentsStore;
+    readonly projectsVisibility: ProjectsVisibilityStore;
+    readonly notifications: DesktopNotificationsStore;
+    readonly attention: HappyAgentAttentionStore;
+    readonly gptLive: GptLiveStore;
+}
+
+/** Each gate's own skip. */
+const GATE_SKIPS = {
+    profile: "gate.profile.skip",
+    computer: "gate.computer.skip",
+    mobile_app: "gate.mobile_app.skip",
+    inference: "gate.inference.skip",
+    plugins: "gate.plugins.skip",
+    teammates: "gate.teammates.skip",
+    payment_method: "gate.payment_method.skip",
+    payment: "gate.payment.skip",
+    unknown: "skip",
+} as const satisfies Record<AnalyticsOnboardingGate, AnalyticsControl>;
+
+/** Happy Cloud's sign-in buttons. */
+const CLOUD_SIGN_INS = {
+    apple: "sign_in.apple",
+    google: "sign_in.google",
+    github: "sign_in.github",
+} as const satisfies Record<Exclude<CloudConnectSignInMethod, "email">, AnalyticsControl>;
+
+/** Wraps one connection's Settings and configuration stores so their use is told. */
+export interface HappyAgentConfigObserve {
+    store<K extends keyof DesktopConfigStores>(
+        kind: K,
+        store: DesktopConfigStores[K],
+    ): DesktopConfigStores[K];
+}
+
+/** How long a change to configuration may take to say how it ended before it goes unsaid. */
+const CONFIG_WAIT_MS = 2 * 60_000;
+
+/** A store the facade can watch: a snapshot, and word when it changes. */
+interface ObservedStore<T = unknown> {
+    get(): T;
+    subscribe(listener: () => void): () => void;
+}
+type StoreSnapshot<S extends ObservedStore> = ReturnType<S["get"]>;
+
+/** What one call of a store's action says about the person's use of it. */
+interface StoreUse<S extends ObservedStore> {
+    readonly control?: AnalyticsControl;
+    readonly detail?: {
+        readonly target?: AnalyticsPlace;
+        readonly is_on?: boolean;
+        readonly provider_kind?: AnalyticsProviderKind;
+    };
+    /** The change to configuration it begins. */
+    readonly config?: AnalyticsConfigAction;
+    readonly provider?: AnalyticsProviderKind;
+    /**
+     * How the change ends, read from each snapshot after the call; undefined
+     * while it goes on. A change whose action returns a promise ends with it,
+     * and one with neither ends as soon as it is asked.
+     */
+    readonly ended?: (snapshot: StoreSnapshot<S>) => DesktopConfigEnding | undefined;
+    /** How long `ended` is waited for; `CONFIG_WAIT_MS` by default. */
+    readonly limitMs?: number;
+    /** It leaves the onboarding step on top unfinished. */
+    readonly leave?: AnalyticsLeaving;
+}
+
+type DesktopConfigEnding =
+    | { readonly result: "ok" | "cancelled" }
+    | { readonly result: "failed"; readonly error_code: AnalyticsConfigErrorCode };
+
+/** Which of a store's actions say what, and the sheet it holds open, if any. */
+interface StoreSpec<S extends ObservedStore> {
+    readonly sheet?: (snapshot: StoreSnapshot<S>) => AnalyticsConfigScreen | undefined;
+    readonly uses: {
+        readonly [K in keyof S]?: NonNullable<S[K]> extends (...args: infer A) => unknown
+            ? (snapshot: StoreSnapshot<S>, ...args: A) => StoreUse<S> | undefined
+            : never;
+    };
+}
+
+const CONFIG_OK: DesktopConfigEnding = { result: "ok" };
+
+/** A change that failed with `error`, by its typed causes: never its message. */
+function configFailed(error: unknown): DesktopConfigEnding {
+    return desktopCancelled(error)
+        ? { result: "cancelled" }
+        : { result: "failed", error_code: configErrorCodeOf(error) };
+}
+
+/** Whether a thrown value says the person stopped what failed. */
+function desktopCancelled(error: unknown): boolean {
+    for (let current = error; current instanceof Error; current = current.cause) {
+        if (current.name === "AbortError") return true;
+        if (current instanceof UserError && current.code === "cancelled") return true;
+    }
+    return false;
+}
+
+/** What a refused change's HTTP status says. */
+function configErrorCodeOfStatus(status: number): AnalyticsConfigErrorCode {
+    switch (status) {
+        case 400:
+        case 422:
+            return "invalid_input";
+        case 402:
+            return "payment_required";
+        default:
+            return analyticsErrorCodeOfStatus(status);
+    }
+}
+
+/** The typed codes a change's refusal may carry, as the catalog names them. */
+const CONFIG_USER_ERROR_CODES: Readonly<Record<string, AnalyticsConfigErrorCode>> = {
+    not_found: "not_found",
+    forbidden: "forbidden",
+    conflict: "conflict",
+    unsupported: "unsupported",
+    invalid: "invalid_input",
+    invalid_credential: "invalid_credential",
+    invalid_credentials: "invalid_credential",
+    name_taken: "already_exists",
+    offline: "offline",
+    network: "offline",
+    connection: "offline",
+    rate_limited: "rate_limited",
+};
+
+/**
+ * Why a change to configuration failed, from its cause chain: a server's
+ * refusal by its status, a typed code, a request that never arrived, or a
+ * timeout. Never its message.
+ */
+export function configErrorCodeOf(error: unknown): AnalyticsConfigErrorCode {
+    for (let current = error; current instanceof Error; current = current.cause) {
+        if (current instanceof HappyAgentApiError) return configErrorCodeOfStatus(current.status);
+        if (current instanceof HappyCloudRequestRefusal)
+            return configErrorCodeOfStatus(current.status);
+        if (current instanceof UserError && current.code !== undefined) {
+            const code = CONFIG_USER_ERROR_CODES[current.code];
+            if (code) return code;
+        }
+        if (current instanceof TypeError) return "offline";
+        if (current.name === "TimeoutError") return "timeout";
+    }
+    return "unknown";
+}
+
+/** A change whose state says it failed with `error` once it has one, and ended well once it is gone. */
+function configSlotEnding(
+    slot: { readonly error?: unknown } | undefined,
+    busy: boolean,
+): DesktopConfigEnding | undefined {
+    if (slot?.error !== undefined) return configFailed(slot.error);
+    if (busy) return undefined;
+    return CONFIG_OK;
 }
 
 /** How long after a failed read of who the reader is on a server it is asked again. */
@@ -1197,6 +1494,11 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         wayChosen: () => undefined,
         accountSelected: () => undefined,
         screensFollow: () => undefined,
+        configObserve: { store: (_kind, store) => store },
+        windowObserve: (_kind, store) => store,
+        cloudConnectObserve: (store) => store,
+        waysObserve: (store) => store,
+        inviteObserve: (store) => store,
         dispose: () => undefined,
     };
 }
@@ -1526,6 +1828,1279 @@ export function desktopAnalyticsCreate(options: {
             undefined,
         ).kind;
 
+    /** A team server's sign-in holds the account on screen: its session ended. */
+    const serverSignInShown = (): boolean => {
+        const id = onScreenId();
+        if (id === undefined) return false;
+        const entry = options.happyAgents.get().happyAgents.find((item) => item.id === id);
+        return entry?.signIn !== undefined && accountKindOf(id) === "team_server";
+    };
+
+    /**
+     * Where the person is, in memory only: the place last arrived at, which
+     * the next arrival says as its `previous_screen`, and the step, gate or
+     * screen under any sheet or dialog, where a change made on a sheet began.
+     * `none` until the first arrival since launch, or since analytics was
+     * turned on again.
+     */
+    interface PlaceShown {
+        readonly place: AnalyticsPlace;
+        /** The account its events go to. */
+        readonly subject: AnalyticsSubject;
+        /** On a getting-in step, whose sign-in it is. */
+        readonly surface?: AnalyticsSignInSurface;
+        readonly at: number;
+    }
+    const PLACE_NONE: PlaceShown = { place: "none", subject: undefined, at: 0 };
+    let placeTop = PLACE_NONE;
+    let placeBase = PLACE_NONE;
+    /** Says `next` is on top, and hands back what was. */
+    const placeArrive = (
+        next: AnalyticsPlace,
+        subject: AnalyticsSubject,
+        options: { readonly surface?: AnalyticsSignInSurface; readonly sheet?: true } = {},
+    ): AnalyticsPlace => {
+        const previous = placeTop.place;
+        placeTop = {
+            place: next,
+            subject,
+            ...(options.surface ? { surface: options.surface } : {}),
+            at: Date.now(),
+        };
+        if (!options.sheet) placeBase = placeTop;
+        return previous;
+    };
+    /** The gate a place under any sheet is, if it is one. */
+    const placeGate = (): AnalyticsOnboardingGate | undefined =>
+        ANALYTICS_ONBOARDING_GATES.find((gate) => placeBase.place === `gate_${gate}`);
+    const placeStep = (): AnalyticsStep | undefined =>
+        ([...ANALYTICS_LOCAL_SETUP_STEPS, ...ANALYTICS_GETTING_IN_STEPS] as const).find(
+            (step) => placeBase.place === `step_${step}`,
+        );
+
+    /**
+     * The sheets and dialogs open over the place under them, in the order
+     * they opened: the last is on top. Each is keyed by the store that holds it.
+     */
+    const sheets: { readonly key: object; readonly screen: AnalyticsConfigScreen }[] = [];
+    /** What says the place under the sheets again, once the last of them closes. */
+    const baseForgets = new Set<() => void>();
+    const sheetSay = (screen: AnalyticsConfigScreen): void =>
+        track(placeBase.subject, "screen_viewed", {
+            screen,
+            previous_screen: placeArrive(screen, placeBase.subject, { sheet: true }),
+        });
+    /** A store's sheet opened, changed, or closed: undefined is none open. */
+    const sheetUpdate = (key: object, screen: AnalyticsConfigScreen | undefined): void => {
+        const index = sheets.findIndex((sheet) => sheet.key === key);
+        if (sheets[index]?.screen === screen || (index === -1 && screen === undefined)) return;
+        const wasTop = index !== -1 && index === sheets.length - 1;
+        if (index !== -1) sheets.splice(index, 1);
+        if (!reporting()) return;
+        if (screen !== undefined) {
+            sheets.push({ key, screen });
+            sheetSay(screen);
+            return;
+        }
+        if (!wasTop) return;
+        const top = sheets.at(-1);
+        if (top) sheetSay(top.screen);
+        else {
+            // The place under them arrives again.
+            for (const forget of baseForgets) forget();
+            walksCheck();
+            screenCheck();
+        }
+    };
+    offResets.add(() => {
+        placeTop = PLACE_NONE;
+        placeBase = PLACE_NONE;
+        sheets.length = 0;
+    });
+
+    /** What a control adds about itself. */
+    interface ControlDetail {
+        readonly target?: AnalyticsPlace;
+        readonly is_on?: boolean;
+        readonly provider_kind?: AnalyticsProviderKind;
+    }
+    /** A control was used on the place on top; nothing on a core screen. */
+    const controlUse = (control: AnalyticsControl, detail: ControlDetail = {}): void => {
+        const screen = placeTop.place;
+        if (!reporting() || !analyticsPlaceTracked(screen)) return;
+        const gate = placeGate();
+        track(placeTop.subject, "control_used", {
+            screen,
+            control,
+            ...detail,
+            ...(gate ? { gate } : {}),
+            ...(placeTop.surface ? { surface: placeTop.surface } : {}),
+        });
+    };
+    /** The step on top was left unfinished. A gate's leaving is its walk's to say. */
+    const stepLeave = (how: AnalyticsLeaving): void => {
+        const step = placeStep();
+        if (!reporting() || step === undefined) return;
+        track(placeBase.subject, "onboarding_left", {
+            step,
+            how,
+            duration: analyticsDuration(Date.now() - placeBase.at),
+            ...(placeBase.surface ? { surface: placeBase.surface } : {}),
+        });
+        // Said once: what comes next is a new arrival.
+        placeBase = { ...placeBase, at: Date.now() };
+    };
+
+    /** How one change to configuration ended. */
+    type ConfigEnding =
+        | { readonly result: "ok" | "cancelled" }
+        | { readonly result: "failed"; readonly error_code: AnalyticsConfigErrorCode };
+    /**
+     * A change to configuration began on the place on top: `config_started`
+     * now, and the ending it hands back says `config_ended` once. Nothing
+     * starts on a core screen, nor while analytics is off; an ending after
+     * analytics was turned off and on again is dropped.
+     */
+    const configBegin = (
+        action: AnalyticsConfigAction,
+        providerKind?: AnalyticsProviderKind,
+    ): ((ending: ConfigEnding) => void) | undefined => {
+        const screen = placeTop.place;
+        if (!reporting() || !analyticsPlaceTracked(screen)) return undefined;
+        const gate = placeGate();
+        const change: AnalyticsConfigChange = {
+            action,
+            surface:
+                placeStep() !== undefined || gate !== undefined
+                    ? "onboarding"
+                    : analyticsPlaceTracked(placeBase.place)
+                      ? "settings"
+                      : "other",
+            screen,
+            ...(providerKind ? { provider_kind: providerKind } : {}),
+            ...(gate ? { gate } : {}),
+        };
+        const subject = placeTop.subject;
+        const startedAt = Date.now();
+        const generation = consentGeneration;
+        track(subject, "config_started", change);
+        let ended = false;
+        return (ending) => {
+            if (ended || generation !== consentGeneration) return;
+            ended = true;
+            track(subject, "config_ended", {
+                ...change,
+                ...ending,
+                duration: analyticsDuration(Date.now() - startedAt),
+            });
+        };
+    };
+
+    /**
+     * Follows a store after an action began a change, until `ended` reads its
+     * end from a snapshot, or a while passes with none, when it is left
+     * unsaid. Its own subscription keeps the store answering meanwhile.
+     */
+    const configFollow = <T>(
+        store: { get(): T; subscribe(listener: () => void): () => void },
+        ended: (snapshot: T) => ConfigEnding | undefined,
+        end: (ending: ConfigEnding) => void,
+        limitMs = CONFIG_WAIT_MS,
+    ): void => {
+        let stopped = false;
+        let unsubscribe = (): void => undefined;
+        const stop = (): void => {
+            stopped = true;
+            clearTimeout(timer);
+            unsubscribe();
+        };
+        const check = (): void => {
+            if (stopped) return;
+            const ending = ended(store.get());
+            if (ending === undefined) return;
+            stop();
+            end(ending);
+        };
+        const timer = setTimeout(stop, limitMs);
+        check();
+        if (stopped) return;
+        unsubscribe = store.subscribe(check);
+        if (stopped) unsubscribe();
+        else check();
+    };
+
+    /**
+     * Wraps a store so the person's use of it is told: each action `uses`
+     * names says its control, begins its change and leaves its step, and the
+     * sheet `sheet` reads from it is on screen while anything shows the store.
+     * The store handed back behaves exactly as the one given.
+     */
+    const storeObserve = <S extends ObservedStore>(store: S, spec: StoreSpec<S>): S => {
+        const key = {};
+        let subscribers = 0;
+        const sheetCheck = (): void => {
+            if (spec.sheet)
+                sheetUpdate(
+                    key,
+                    subscribers > 0 ? spec.sheet(store.get() as StoreSnapshot<S>) : undefined,
+                );
+        };
+        const wrapped = {
+            ...store,
+            subscribe(listener: () => void) {
+                subscribers += 1;
+                const unsubscribe = store.subscribe(() => {
+                    sheetCheck();
+                    listener();
+                });
+                sheetCheck();
+                let released = false;
+                return () => {
+                    if (released) return;
+                    released = true;
+                    unsubscribe();
+                    subscribers -= 1;
+                    sheetCheck();
+                };
+            },
+        } as unknown as Record<PropertyKey, unknown>;
+        const actions = store as unknown as Record<string, unknown>;
+        const uses = spec.uses as Record<
+            string,
+            ((snapshot: StoreSnapshot<S>, ...args: never[]) => StoreUse<S> | undefined) | undefined
+        >;
+        for (const [name, useOf] of Object.entries(uses)) {
+            const action = actions[name];
+            if (typeof action !== "function" || useOf === undefined) continue;
+            wrapped[name] = (...args: never[]) => {
+                const use = reporting()
+                    ? useOf(store.get() as StoreSnapshot<S>, ...args)
+                    : undefined;
+                if (use?.control) controlUse(use.control, use.detail);
+                const end = use?.config ? configBegin(use.config, use.provider) : undefined;
+                if (use?.leave) stepLeave(use.leave);
+                const result: unknown = (action as (...args: never[]) => unknown)(...args);
+                if (end) {
+                    if (result instanceof Promise)
+                        result.then(
+                            () => end({ result: "ok" }),
+                            (error: unknown) =>
+                                end(
+                                    desktopCancelled(error)
+                                        ? { result: "cancelled" }
+                                        : {
+                                              result: "failed",
+                                              error_code: configErrorCodeOf(error),
+                                          },
+                                ),
+                        );
+                    else if (use?.ended)
+                        configFollow(
+                            store as ObservedStore<StoreSnapshot<S>>,
+                            use.ended,
+                            end,
+                            use.limitMs,
+                        );
+                    else end({ result: "ok" });
+                }
+                return result;
+            };
+        }
+        return wrapped as S;
+    };
+
+    /** A credential's vendor on Happy Cloud, as the catalog names it. */
+    const cloudFlowKind = (flow: HappyAgentCloudProviderAddFlow): AnalyticsProviderKind =>
+        flow.kind === "apiKey"
+            ? (analyticsProviderKind(flow.vendor) ?? "other")
+            : flow.kind === "chatgpt"
+              ? "codex"
+              : "claude";
+    /** A Happy Agent provider's vendor, by its configured type. */
+    const providerKindOf = (
+        snapshot: HappyAgentProvidersSnapshot,
+        providerId: string,
+    ): AnalyticsProviderKind | undefined =>
+        analyticsProviderKind(snapshot.providers.find((entry) => entry.id === providerId)?.type) ??
+        undefined;
+    const signInKindOf = (
+        snapshot: HappyAgentProviderSignInSnapshot,
+        providerId: string,
+    ): AnalyticsProviderKind | undefined =>
+        analyticsProviderKind(snapshot.accounts.get(providerId)?.cli) ?? undefined;
+    const provider = (kind: AnalyticsProviderKind | undefined) =>
+        kind ? { detail: { provider_kind: kind }, provider: kind } : {};
+    const setting = (control: AnalyticsControl, isOn?: boolean): StoreUse<ObservedStore> => ({
+        control,
+        ...(isOn === undefined ? {} : { detail: { is_on: isOn } }),
+    });
+    /** On a server's profile gate its own words, elsewhere the account's. */
+    const profileControl = (gate: AnalyticsControl, account: AnalyticsControl): AnalyticsControl =>
+        placeGate() === "profile" ? gate : account;
+
+    /** What each Settings and configuration store says, by its kind. */
+    const CONFIG_SPECS: {
+        readonly [K in keyof DesktopConfigStores]: StoreSpec<DesktopConfigStores[K]>;
+    } = {
+        providers: {
+            sheet: (snapshot) =>
+                snapshot.customProviderEditor
+                    ? "provider_custom"
+                    : snapshot.providerDetail
+                      ? "provider_account"
+                      : undefined,
+            uses: {
+                providerEnabledUpdate: (snapshot, providerId, enabled) => ({
+                    control: enabled ? "provider.connect" : "provider.disconnect",
+                    ...provider(providerKindOf(snapshot, providerId)),
+                    config: enabled ? "provider_connect" : "provider_disconnect",
+                    ended: (next) => {
+                        const entry = next.providers.find((item) => item.id === providerId);
+                        if (entry?.saving) return undefined;
+                        return next.saveError ? configFailed(next.saveError) : CONFIG_OK;
+                    },
+                }),
+                providerDetailOpen: (snapshot, providerId) => ({
+                    control: "open",
+                    detail: {
+                        target: "provider_account",
+                        ...((kind) => (kind ? { provider_kind: kind } : {}))(
+                            providerKindOf(snapshot, providerId),
+                        ),
+                    },
+                }),
+                providerDetailClose: () => ({ control: "close" }),
+                credentialAdd: (snapshot, providerId) => ({
+                    control: "provider.connect",
+                    ...provider(providerKindOf(snapshot, providerId)),
+                    config: "provider_connect",
+                }),
+                credentialEnabledUpdate: (snapshot, providerId, _credentialId, enabled) => ({
+                    control: enabled ? "provider.connect" : "provider.disconnect",
+                    ...provider(providerKindOf(snapshot, providerId)),
+                }),
+                credentialRemove: (snapshot, providerId, credentialId) => ({
+                    control: "provider.disconnect",
+                    ...provider(providerKindOf(snapshot, providerId)),
+                    config: "provider_disconnect",
+                    ended: (next) => {
+                        const entry = next.providers.find((item) => item.id === providerId);
+                        if (entry?.credentials?.saving.has(credentialId)) return undefined;
+                        return next.saveError ? configFailed(next.saveError) : CONFIG_OK;
+                    },
+                }),
+                customProviderCreateOpen: () => ({
+                    control: "provider.add",
+                    detail: { provider_kind: "other" },
+                }),
+                customProviderEditOpen: () => ({ control: "edit" }),
+                customProviderEditorClose: () => ({ control: "close" }),
+                customProviderSave: () => ({
+                    control: "save",
+                    config: "provider_connect",
+                    provider: "other",
+                    ended: (next) =>
+                        configSlotEnding(
+                            next.customProviderEditor,
+                            next.customProviderEditor?.saving === true,
+                        ),
+                }),
+                customProviderRemove: () => ({
+                    control: "provider.disconnect",
+                    detail: { provider_kind: "other" },
+                    config: "provider_disconnect",
+                    provider: "other",
+                    ended: (next) =>
+                        configSlotEnding(
+                            next.customProviderEditor,
+                            next.customProviderEditor?.removing === true,
+                        ),
+                }),
+            },
+        },
+        providerSignIn: {
+            sheet: (snapshot) =>
+                snapshot.tokenEditor
+                    ? "provider_api_key"
+                    : snapshot.signInDialog
+                      ? "provider_sign_in"
+                      : undefined,
+            uses: {
+                signInStart: (snapshot, providerId) => ({
+                    control: "provider.sign_in",
+                    ...provider(signInKindOf(snapshot, providerId)),
+                    config: "provider_sign_in",
+                    limitMs: 10 * 60_000,
+                    ended: (next) => {
+                        const account = next.accounts.get(providerId);
+                        if (account === undefined) return CONFIG_OK;
+                        if (account.error) return configFailed(account.error);
+                        return account.operation === null ? CONFIG_OK : undefined;
+                    },
+                }),
+                signInDialogOpen: (snapshot, providerId) => ({
+                    control: "provider.sign_in",
+                    ...provider(signInKindOf(snapshot, providerId)),
+                }),
+                signInDialogClose: () => ({ control: "close" }),
+                signInCodeSubmit: () => ({ control: "continue" }),
+                signInCancel: () => ({ control: "cancel" }),
+                tokenEditorOpen: (snapshot, providerId) => ({
+                    control: "provider.connect",
+                    ...provider(signInKindOf(snapshot, providerId)),
+                }),
+                tokenEditorClose: () => ({ control: "close" }),
+                tokenSave: (snapshot) => ({
+                    control: "save",
+                    config: "provider_connect",
+                    ...(snapshot.tokenEditor
+                        ? provider(signInKindOf(snapshot, snapshot.tokenEditor.providerId))
+                        : {}),
+                    ended: (next) =>
+                        configSlotEnding(next.tokenEditor, next.tokenEditor?.saving === true),
+                }),
+            },
+        },
+        cloudProviders: {
+            sheet: (snapshot) => {
+                if (snapshot.add) return snapshot.add.signIn ? "provider_sign_in" : "provider_add";
+                if (snapshot.pluginEditor) return "provider_models";
+                switch (snapshot.detail?.action?.kind) {
+                    case undefined:
+                        return snapshot.detail ? "provider_account" : undefined;
+                    case "remove":
+                        return "provider_remove_confirm";
+                    case "secret":
+                        return "provider_api_key";
+                    default:
+                        return "provider_account";
+                }
+            },
+            uses: {
+                addOpen: (_snapshot, options) => ({
+                    control: "provider.add",
+                    ...(options?.flow
+                        ? { detail: { provider_kind: cloudFlowKind(options.flow) } }
+                        : {}),
+                }),
+                credentialAddOpen: () => ({ control: "provider.add" }),
+                credentialReauthStart: () => ({
+                    control: "provider.sign_in",
+                    config: "provider_sign_in",
+                }),
+                addFlowSelect: (_snapshot, flow) => ({
+                    control: "provider.add",
+                    detail: { provider_kind: cloudFlowKind(flow) },
+                }),
+                addClose: () => ({ control: "close" }),
+                apiKeySubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
+                awsKeysSubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
+                setupTokenSubmit: (snapshot) => cloudAddUse(snapshot, "provider.connect"),
+                signInStart: (snapshot) => cloudAddUse(snapshot, "provider.sign_in"),
+                signInCodeSubmit: () => ({ control: "continue" }),
+                signInCallbackSubmit: () => ({ control: "continue" }),
+                credentialRemove: (_snapshot, _connectionId, credentialId) => ({
+                    control: "confirm",
+                    config: "provider_disconnect",
+                    ended: (next) =>
+                        next.credentialsSaving.has(credentialId)
+                            ? undefined
+                            : next.saveError
+                              ? configFailed(next.saveError)
+                              : CONFIG_OK,
+                }),
+                credentialRemoveOpen: () => ({ control: "provider.disconnect" }),
+                detailOpen: () => ({ control: "open", detail: { target: "provider_account" } }),
+                detailClose: () => ({ control: "close" }),
+                detailActionCancel: () => ({ control: "cancel" }),
+                connectionRenameOpen: () => ({ control: "edit" }),
+                credentialRenameOpen: () => ({ control: "edit" }),
+                credentialReplaceOpen: () => ({ control: "edit" }),
+                credentialSecretSave: () => ({
+                    control: "save",
+                    config: "provider_connect",
+                    ended: (next) =>
+                        next.detail?.phase === "busy"
+                            ? undefined
+                            : next.detail?.error
+                              ? { result: "failed", error_code: "unknown" }
+                              : CONFIG_OK,
+                }),
+                connectionNameSave: () => ({ control: "save" }),
+                credentialLabelSave: () => ({ control: "save" }),
+                pluginProviderOpen: () => ({ control: "provider.models" }),
+                pluginProviderClose: () => ({ control: "close" }),
+                pluginModelUpdate: (_snapshot, _modelId, selected) => ({
+                    control: "provider.models",
+                    detail: { is_on: selected },
+                }),
+                pluginProviderSave: () => ({
+                    control: "save",
+                    config: "provider_models_change",
+                    ended: (next) =>
+                        next.pluginEditor === undefined
+                            ? CONFIG_OK
+                            : next.saveError
+                              ? configFailed(next.saveError)
+                              : undefined,
+                }),
+                pluginProviderRemove: () => ({
+                    control: "provider.disconnect",
+                    config: "provider_disconnect",
+                    ended: (next) =>
+                        next.pluginEditor === undefined
+                            ? CONFIG_OK
+                            : next.saveError
+                              ? configFailed(next.saveError)
+                              : undefined,
+                }),
+            },
+        },
+        compute: {
+            sheet: (snapshot) =>
+                snapshot.machineDeletion
+                    ? "computer_remove_confirm"
+                    : snapshot.machineAdd
+                      ? "computer_add"
+                      : snapshot.machineDetail
+                        ? "computer"
+                        : undefined,
+            uses: {
+                machineAddOpen: () => ({ control: "computer.add" }),
+                machineAddClose: () => ({ control: "close" }),
+                machineAddCreate: () => ({
+                    control: "continue",
+                    config: "computer_add",
+                    ended: (next) =>
+                        next.machineAdd?.step === "failed"
+                            ? configFailed(next.machineAdd.error)
+                            : next.machineAdd?.step === "creating"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
+                machineDetailOpen: () => ({ control: "open", detail: { target: "computer" } }),
+                machineDetailClose: () => ({ control: "close" }),
+                machineSave: () => ({
+                    control: "save",
+                    config: "computer_rename",
+                    ended: (next) =>
+                        next.machineDetail?.step === "failed"
+                            ? configFailed(next.machineDetail.error)
+                            : next.machineDetail?.step === "saving"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
+                machineDeleteOpen: () => ({ control: "computer.remove" }),
+                machineDeleteClose: () => ({ control: "cancel" }),
+                machineDelete: () => ({
+                    control: "confirm",
+                    config: "computer_remove",
+                    ended: (next) =>
+                        next.machineDeletion?.step === "failed"
+                            ? configFailed(next.machineDeletion.error)
+                            : next.machineDeletion?.step === "deleting"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
+            },
+        },
+        tunnels: {
+            sheet: (snapshot) => (snapshot.tunnelAdd ? "tunnel_add" : undefined),
+            uses: {
+                tunnelAddOpen: () => ({ control: "tunnel.add" }),
+                tunnelAddClose: () => ({ control: "close" }),
+                joinTokenCreate: () => ({
+                    control: "continue",
+                    config: "tunnel_add",
+                    ended: (next) =>
+                        next.tunnelAdd?.step === "failed"
+                            ? configFailed(next.tunnelAdd.error)
+                            : next.tunnelAdd?.step === "creating"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
+                tunnelRenameOpen: () => ({ control: "edit" }),
+                tunnelRenameClose: () => ({ control: "close" }),
+                tunnelRename: () => ({ control: "save" }),
+                tunnelRemoveOpen: () => ({ control: "tunnel.remove" }),
+                tunnelRemoveClose: () => ({ control: "cancel" }),
+                tunnelRemove: () => ({
+                    control: "confirm",
+                    config: "tunnel_remove",
+                    ended: (next) =>
+                        next.tunnelRemoval?.step === "failed"
+                            ? configFailed(next.tunnelRemoval.error)
+                            : next.tunnelRemoval?.step === "removing"
+                              ? undefined
+                              : CONFIG_OK,
+                }),
+                routeAddOpen: () => ({ control: "tunnel.add" }),
+                routeAddClose: () => ({ control: "close" }),
+                routeCreate: () => ({ control: "save" }),
+                routeRemoveOpen: () => ({ control: "remove" }),
+                routeRemoveClose: () => ({ control: "cancel" }),
+                routeRemove: () => ({ control: "confirm" }),
+            },
+        },
+        repositories: {
+            sheet: (snapshot) => (snapshot.add ? "repository_add" : undefined),
+            uses: {
+                addOpen: () => ({ control: "repository.add" }),
+                addClose: () => ({ control: "close" }),
+                addCheck: () => ({ control: "retry" }),
+                addSubmit: () => ({
+                    control: "save",
+                    config: "repository_add",
+                    ended: (next) => configSlotEnding(next.add, next.add?.submitting === true),
+                }),
+                repositoryOpen: () => ({ control: "open" }),
+                repositoryClose: () => ({ control: "close" }),
+                repositoryNameSave: () => ({ control: "save" }),
+                repositoryCheck: () => ({ control: "retry" }),
+                repositoryDelete: () => ({
+                    control: "repository.remove",
+                    config: "repository_remove",
+                }),
+            },
+        },
+        cloudTeams: {
+            sheet: (snapshot) =>
+                snapshot.deletion
+                    ? "team_delete_confirm"
+                    : snapshot.details
+                      ? snapshot.details.teamId === undefined
+                          ? "team_create"
+                          : "team_rename"
+                      : snapshot.open?.pick
+                        ? "team_add_member"
+                        : snapshot.open
+                          ? "team"
+                          : undefined,
+            uses: {
+                teamOpen: () => ({ control: "open", detail: { target: "team" } }),
+                teamClose: () => ({ control: "back" }),
+                teamDetailsOpen: () => ({ control: "team.rename" }),
+                teamCreateOpen: () => ({ control: "team.create" }),
+                teamDetailsClose: () => ({ control: "close" }),
+                teamDetailsSave: (snapshot) => ({
+                    control: "save",
+                    config: snapshot.details?.teamId === undefined ? "team_create" : "team_rename",
+                    ended: (next) => configSlotEnding(next.details, next.details?.saving === true),
+                }),
+                teamPermissionUpdate: (_snapshot, _permissionId, held) => ({
+                    control: "policy.edit",
+                    detail: { is_on: held },
+                }),
+                teamPeoplePickOpen: () => ({ control: "team.add_member" }),
+                teamTeamsPickOpen: () => ({ control: "team.add_member" }),
+                teamPickToggle: () => ({ control: "member.open" }),
+                teamPickAdd: () => ({
+                    control: "confirm",
+                    config: "team_member_add",
+                    ended: (next) =>
+                        configSlotEnding(next.open?.pick, next.open?.pick?.saving === true),
+                }),
+                teamPickClose: () => ({ control: "close" }),
+                teamPersonRemove: () => ({
+                    control: "team.remove_member",
+                    config: "team_member_remove",
+                    ended: (next) => configSlotEnding(next.open, next.open?.removing !== undefined),
+                }),
+                teamTeamRemove: () => ({
+                    control: "team.remove_member",
+                    config: "team_member_remove",
+                    ended: (next) => configSlotEnding(next.open, next.open?.removing !== undefined),
+                }),
+                teamDeleteOpen: () => ({ control: "team.delete" }),
+                teamDeleteClose: () => ({ control: "cancel" }),
+                teamDelete: () => ({
+                    control: "confirm",
+                    config: "team_delete",
+                    ended: (next) =>
+                        configSlotEnding(next.deletion, next.deletion?.deleting === true),
+                }),
+            },
+        },
+        plugins: {
+            uses: {
+                pluginInstall: () => ({ control: "plugin.install", config: "plugin_install" }),
+                installationRemove: () => ({
+                    control: "plugin.uninstall",
+                    config: "plugin_uninstall",
+                }),
+                installationConfigure: () => ({
+                    control: "plugin.configure",
+                    config: "plugin_configure",
+                }),
+                installationConnect: () => ({
+                    control: "plugin.configure",
+                    config: "plugin_configure",
+                }),
+                installationDisconnect: () => ({
+                    control: "plugin.disable",
+                    config: "plugin_disable",
+                }),
+                installationEnabledUpdate: (_snapshot, _installationId, enabled) => ({
+                    control: enabled ? "plugin.enable" : "plugin.disable",
+                    config: enabled ? "plugin_enable" : "plugin_disable",
+                }),
+            },
+        },
+        secrets: {
+            uses: { secretCreate: () => ({ control: "secret.add", config: "secret_add" }) },
+        },
+        clusterSecrets: {
+            uses: {
+                secretCreate: () => ({ control: "secret.add", config: "secret_add" }),
+                secretUpdate: () => ({ control: "save", config: "secret_add" }),
+                secretDelete: () => ({ control: "secret.remove", config: "secret_remove" }),
+            },
+        },
+        policies: {
+            uses: {
+                policyCreate: () => ({ control: "policy.save", config: "policy_save" }),
+                policyUpdate: () => ({ control: "policy.save", config: "policy_save" }),
+                policyEnabledUpdate: (_snapshot, _policyId, _version, enabled) => ({
+                    control: "policy.edit",
+                    detail: { is_on: enabled },
+                    config: "policy_save",
+                }),
+                policyDelete: () => ({ control: "remove", config: "policy_save" }),
+            },
+        },
+        payments: {
+            uses: {
+                topUpPresetSelect: () => ({ control: "billing.buy_credit" }),
+                topUpCustomSelect: () => ({ control: "billing.buy_credit" }),
+                topUpSubmit: (snapshot) => ({
+                    control: placeGate() === "payment" ? "gate.payment.buy" : "billing.buy_credit",
+                    config: "credit_purchase",
+                    limitMs: 30 * 60_000,
+                    ended: paymentEnding("topUp", snapshot),
+                }),
+                methodSetup: (snapshot) => ({
+                    control:
+                        placeGate() === "payment_method"
+                            ? "gate.payment_method.add"
+                            : "billing.add_payment_method",
+                    config: "payment_method_add",
+                    limitMs: 30 * 60_000,
+                    ended: paymentEnding("setup", snapshot),
+                }),
+                portalOpen: () => ({ control: "billing.add_payment_method" }),
+                capSave: () => ({
+                    control: "billing.spend_cap",
+                    config: "spend_cap_change",
+                    ended: (next) =>
+                        next.capSaving
+                            ? undefined
+                            : next.actionError
+                              ? configFailed(next.actionError)
+                              : CONFIG_OK,
+                }),
+            },
+        },
+        profile: {
+            sheet: (snapshot) => (snapshot.photoCrop ? "profile_photo" : undefined),
+            uses: {
+                profileSave: () => ({
+                    control: profileControl("gate.profile.save", "save"),
+                    config: "profile_save",
+                }),
+                profileCreate: () => ({ control: "gate.profile.save" }),
+                photoChoose: () => ({
+                    control: profileControl("gate.profile.photo", "profile.edit_photo"),
+                }),
+                photoStageChoose: () => ({
+                    control: profileControl("gate.profile.photo", "profile.edit_photo"),
+                }),
+                photoCropConfirm: () => ({
+                    control: "confirm",
+                    ...(placeGate() === "profile"
+                        ? {}
+                        : { config: "profile_photo_change" as const }),
+                }),
+                photoCropCancel: () => ({ control: "cancel" }),
+                photoRemove: () => ({
+                    control: "remove",
+                    config: "profile_photo_change",
+                }),
+                profileRevert: () => ({ control: "cancel" }),
+            },
+        },
+        cloud: {
+            uses: {
+                cloudAccountConnect: () => ({
+                    control: "account.sign_in_again",
+                    config: "assistant_sign_in",
+                    limitMs: 10 * 60_000,
+                    ended: (next) =>
+                        next.error
+                            ? configFailed(next.error)
+                            : next.status === "connected"
+                              ? CONFIG_OK
+                              : undefined,
+                }),
+                cloudAccountDisconnect: () => ({
+                    control: "account.sign_out",
+                    config: "account_sign_out",
+                    ended: (next) =>
+                        next.disconnecting
+                            ? undefined
+                            : next.error
+                              ? configFailed(next.error)
+                              : CONFIG_OK,
+                }),
+            },
+        },
+        onboardingSettings: {
+            uses: {
+                gateRequirementUpdate: () => ({ control: "edit", config: "setting_save" }),
+                taskAutoArchiveMinutesUpdate: () => ({ control: "edit", config: "setting_save" }),
+            },
+        },
+        mobileConnector: {
+            sheet: (snapshot) =>
+                snapshot.removal
+                    ? "phone_unpair_confirm"
+                    : snapshot.pairingOpen
+                      ? "pair_phone"
+                      : undefined,
+            uses: {
+                pairingOpen: () => ({ control: "phone.pair" }),
+                pairingClose: () => ({ control: "close" }),
+                pairingConfirm: () => ({ control: "pair.emoji_match" }),
+                pairingReject: () => ({ control: "pair.emoji_mismatch" }),
+                deviceRemoveRequest: () => ({ control: "phone.unpair" }),
+                deviceRemoveCancel: () => ({ control: "cancel" }),
+                deviceRemoveConfirm: () => ({
+                    control: "confirm",
+                    config: "phone_unpair",
+                    ended: (next) =>
+                        next.removal?.pending
+                            ? undefined
+                            : next.removal?.error !== undefined
+                              ? { result: "failed", error_code: "unknown" }
+                              : CONFIG_OK,
+                }),
+            },
+        },
+        happyIntegration: {
+            sheet: (snapshot) => (snapshot.setup ? "pair_phone" : undefined),
+            uses: {
+                happyIntegrationDisconnectRequest: () => ({ control: "phone.unpair" }),
+                happyIntegrationDisconnect: () => ({
+                    control: "confirm",
+                    config: "phone_unpair",
+                    ended: (next) =>
+                        next.disconnecting
+                            ? undefined
+                            : next.disconnectError
+                              ? configFailed(next.disconnectError)
+                              : CONFIG_OK,
+                }),
+                happyIntegrationReconnect: () => ({ control: "phone.pair" }),
+                mobileManagementCancel: () => ({ control: "cancel" }),
+                mobileManagementConfirm: () => ({ control: "confirm" }),
+            },
+        },
+        taskSettings: {
+            uses: {
+                taskAutoJoinUpdate: (_snapshot, enabled) =>
+                    setting("setting.notification_kind", enabled),
+            },
+        },
+        surfaceSettings: {
+            uses: {
+                surfaceAutoJoinUpdate: (_snapshot, enabled) =>
+                    setting("setting.notification_kind", enabled),
+            },
+        },
+        members: {
+            uses: {
+                memberUpdate: (_snapshot, memberId) => ({
+                    control: "member.change_role",
+                    config: "member_role_change",
+                    ended: (next) => memberEnding(next, memberId),
+                }),
+                memberRemove: (_snapshot, memberId) => ({
+                    control: "member.remove",
+                    config: "member_remove",
+                    ended: (next) => memberEnding(next, memberId),
+                }),
+                externalUserRemove: () => ({ control: "member.remove" }),
+                inviteEmailCreate: () => ({
+                    control: "invite.send_email",
+                    config: "invite_email_send",
+                    ended: (next) => inviteEnding(next, "email"),
+                }),
+                inviteLinkCreate: () => ({
+                    control: "invite.create_link",
+                    config: "invite_link_create",
+                    ended: (next) => inviteEnding(next, "link"),
+                }),
+                inviteResend: () => ({ control: "invite.send_email" }),
+                inviteRevoke: (_snapshot, inviteId) => ({
+                    control: "invite.revoke",
+                    config: "invite_revoke",
+                    ended: (next) => {
+                        const invite = next.invites.find((item) => item.id === inviteId);
+                        if (invite?.saving) return undefined;
+                        return next.inviteNotice?.type === "refused"
+                            ? configFailed(next.inviteNotice.error)
+                            : CONFIG_OK;
+                    },
+                }),
+                inviteNoticeDismiss: () => ({ control: "close" }),
+                serverLeave: () => ({ control: "account.remove", config: "account_remove" }),
+                serverDelete: () => ({ control: "remove" }),
+            },
+        },
+        voiceSettings: {
+            uses: {
+                controllerModelUpdate: () => voiceSave("setting.default_model"),
+                controllerEffortUpdate: () => voiceSave("setting.default_effort"),
+                controllerSpeedUpdate: () => voiceSave("edit"),
+                promptSave: () => voiceSave("save"),
+                promptReset: () => voiceSave("remove"),
+                promptDraftCancel: () => ({ control: "cancel" }),
+            },
+        },
+    };
+
+    /** A voice setting the Happy Agent keeps, saved once it answered. */
+    function voiceSave(control: AnalyticsControl): StoreUse<DesktopConfigStores["voiceSettings"]> {
+        return {
+            control,
+            config: "setting_save",
+            ended: (next) =>
+                next.saving ? undefined : next.error ? configFailed(next.error) : CONFIG_OK,
+        };
+    }
+    /** A member's change or removal, once the server answered it. */
+    function memberEnding(
+        snapshot: HappyAgentMembersSnapshot,
+        memberId: string,
+    ): DesktopConfigEnding | undefined {
+        const member = snapshot.members.find((item) => item.id === memberId);
+        if (member?.saving) return undefined;
+        return member?.refusal ? configFailed(member.refusal) : CONFIG_OK;
+    }
+    /** An invite asked for, once the server made it or refused it. */
+    function inviteEnding(
+        snapshot: HappyAgentMembersSnapshot,
+        kind: "link" | "email",
+    ): DesktopConfigEnding | undefined {
+        if (snapshot.inviteCreating === kind) return undefined;
+        return snapshot.inviteNotice?.type === "refused"
+            ? configFailed(snapshot.inviteNotice.error)
+            : CONFIG_OK;
+    }
+
+    /** A provider's add sheet submitted: its vendor's connect or sign-in, and how the sheet ends. */
+    function cloudAddUse(
+        snapshot: HappyAgentCloudProvidersSnapshot,
+        control: "provider.connect" | "provider.sign_in",
+    ): StoreUse<HappyAgentCloudProvidersStore> {
+        const kind = snapshot.add ? cloudFlowKind(snapshot.add.flow) : undefined;
+        return {
+            control,
+            ...provider(kind),
+            config: control === "provider.sign_in" ? "provider_sign_in" : "provider_connect",
+            ...(control === "provider.sign_in" ? { limitMs: 10 * 60_000 } : {}),
+            ended: (next) => {
+                const add = next.add;
+                if (add === undefined) return { result: "cancelled" };
+                if (add.error) return { result: "failed", error_code: "unknown" };
+                return add.phase === "done" ? CONFIG_OK : undefined;
+            },
+        };
+    }
+
+    /**
+     * A payment page opened: the change ends once the server shows what it
+     * made, or the page could not be opened.
+     */
+    function paymentEnding(
+        redirect: "setup" | "topUp",
+        before: HappyAgentPaymentsSnapshot,
+    ): (snapshot: HappyAgentPaymentsSnapshot) => DesktopConfigEnding | undefined {
+        return (next) => {
+            if (next.actionError && next.actionError !== before.actionError)
+                return configFailed(next.actionError);
+            const made =
+                redirect === "setup"
+                    ? next.account?.paymentMethod && !before.account?.paymentMethod
+                    : next.account !== undefined &&
+                      next.account.balance.minor !== before.account?.balance.minor;
+            return made ? CONFIG_OK : undefined;
+        };
+    }
+
+    /** The window's own preferences, which Settings › General and Notifications change. */
+    const WINDOW_SPECS: {
+        readonly [K in keyof DesktopWindowStores]: StoreSpec<DesktopWindowStores[K]>;
+    } = {
+        settings: {
+            uses: {
+                defaultModelUpdate: () => setting("setting.default_model"),
+                defaultEffortUpdate: () => setting("setting.default_effort"),
+                defaultPermissionModeUpdate: () => setting("setting.permission_mode"),
+                previewUpdatesUpdate: (_snapshot, enabled) =>
+                    setting("setting.auto_update", enabled),
+                modelEnabledUpdate: (_snapshot, _key, enabled) =>
+                    setting("provider.models", enabled),
+            },
+        },
+        appearance: {
+            uses: {
+                appearanceSelect: () => setting("setting.theme"),
+                appearanceToggle: () => setting("setting.theme"),
+                avatarsAnimatedUpdate: (_snapshot, animated) =>
+                    setting("setting.animated_avatars", animated),
+                toolCallsGroupedUpdate: (_snapshot, grouped) =>
+                    setting("setting.group_tool_calls", grouped),
+            },
+        },
+        experiments: {
+            uses: {
+                featureUpdate: (_snapshot, _feature, enabled) =>
+                    setting("setting.experiment", enabled),
+            },
+        },
+        projectsVisibility: {
+            uses: {
+                projectsHiddenUpdate: (_snapshot, _connectionId, hidden) =>
+                    setting("setting.hide_projects", hidden),
+            },
+        },
+        notifications: {
+            uses: {
+                dockBadgeShownUpdate: (_snapshot, shown) =>
+                    setting("setting.notification_kind", shown),
+                subtaskUnreadShownUpdate: (_snapshot, shown) =>
+                    setting("setting.highlight_subtasks", shown),
+            },
+        },
+        attention: {
+            uses: {
+                completionSoundUpdate: () => setting("setting.notification_kind"),
+                messageSoundUpdate: () => setting("setting.notification_kind"),
+                botMutedUpdate: (_snapshot, _connectionId, _botId, muted) =>
+                    setting("setting.notifications", !muted),
+            },
+        },
+        gptLive: {
+            uses: {
+                gptLiveEnabledUpdate: (_snapshot, enabled) => setting("setting.voice", enabled),
+            },
+        },
+    };
+
+    /** A server's onboarding: its gates' own controls, invites and tools. */
+    const GATE_SPEC: StoreSpec<HappyAgentOnboardingStore> = {
+        sheet: (snapshot) =>
+            snapshot.pluginDialog === undefined
+                ? undefined
+                : snapshot.pluginDialog.form
+                  ? "plugin_configure"
+                  : "plugin_install",
+        uses: {
+            gateContinue: (snapshot, gateId) => {
+                const gate = snapshot.flow?.gates.find((entry) => entry.id === gateId);
+                if (!gate || gate.status === "done" || gate.status === "skipped")
+                    return { control: "gate.continue" };
+                return { control: GATE_SKIPS[ONBOARDING_GATES[gate.kind]] };
+            },
+            inviteEmailSend: () => ({
+                control: "gate.teammates.send_email",
+                config: "invite_email_send",
+                ended: (next) =>
+                    next.invites.creating === "email"
+                        ? undefined
+                        : next.invites.error !== undefined
+                          ? { result: "failed", error_code: "unknown" }
+                          : CONFIG_OK,
+            }),
+            inviteLinkCreate: () => ({
+                control: "gate.teammates.copy_link",
+                config: "invite_link_create",
+                ended: (next) =>
+                    next.invites.creating === "link"
+                        ? undefined
+                        : next.invites.error !== undefined
+                          ? { result: "failed", error_code: "unknown" }
+                          : CONFIG_OK,
+            }),
+            pluginDialogOpen: () => ({ control: "gate.plugins.install" }),
+            pluginDialogClose: () => ({ control: "close" }),
+            pluginDialogBack: () => ({ control: "back" }),
+            pluginFormOpen: () => ({ control: "gate.plugins.configure" }),
+            pluginToolOpen: () => ({ control: "gate.plugins.install" }),
+            pluginFormSubmit: (snapshot) => {
+                const pluginId = snapshot.pluginDialog?.form?.pluginId;
+                return {
+                    control: "gate.plugins.configure",
+                    config: "plugin_configure",
+                    ended: (next) => {
+                        const form = next.pluginDialog?.form;
+                        if (form?.pluginId !== pluginId) return CONFIG_OK;
+                        return form?.refusal
+                            ? { result: "failed", error_code: "invalid_input" }
+                            : undefined;
+                    },
+                };
+            },
+            pluginSignInOpen: () => ({ control: "gate.plugins.install" }),
+        },
+    };
+    const GATE_COMPUTER_SPEC: StoreSpec<HappyAgentOnboardingComputerStore> = {
+        uses: { thisComputerUse: () => ({ control: "gate.computer.add" }) },
+    };
+    /** Local setup's phone step, or a server's mobile app gate. */
+    const MOBILE_STEP_SPEC: StoreSpec<HappyMobileOnboardingStore> = {
+        uses: {
+            happyMobileConnect: () => ({
+                control: placeGate() === "mobile_app" ? "gate.mobile_app.pair" : "get_app.pair",
+            }),
+            happyMobileSkip: () => ({
+                control: placeGate() === "mobile_app" ? "gate.mobile_app.skip" : "skip",
+            }),
+        },
+    };
+
+    /** This computer's own setup: Setup, the Windows sandbox, Subscriptions and the phone. */
+    const LOCAL_SETUP_SPEC: StoreSpec<LocalOnboardingStore> = {
+        sheet: (snapshot) =>
+            snapshot.accountAdd === undefined
+                ? undefined
+                : snapshot.accountAdd.signIn
+                  ? "provider_sign_in"
+                  : "provider_add",
+        uses: {
+            connectRetry: () => ({ control: "retry" }),
+            chiefOfStaffSetup: () => ({ control: "retry" }),
+            agentUpdate: () => ({ control: "setup.install" }),
+            assistantsContinue: () => ({ control: "continue" }),
+            assistantSignIn: (_snapshot, id) => ({
+                control: "subscriptions.sign_in",
+                ...provider(analyticsProviderKind(id) ?? undefined),
+                config: "assistant_sign_in",
+                limitMs: 10 * 60_000,
+                ended: (next) => {
+                    const cli = next.providerClis?.get(id);
+                    if (cli?.signedIn === "signed_in") return CONFIG_OK;
+                    if (cli?.operation?.status === "failed")
+                        return { result: "failed", error_code: "unknown" };
+                    return cli?.operation === undefined ? { result: "cancelled" } : undefined;
+                },
+            }),
+            assistantInstall: (_snapshot, id) => ({
+                control: "subscriptions.install",
+                ...provider(analyticsProviderKind(id) ?? undefined),
+            }),
+            assistantConnectCancel: () => ({ control: "cancel" }),
+            claudeSetupTokenSave: () => ({
+                control: "save",
+                ...provider("claude"),
+                config: "provider_connect",
+                ended: (next) =>
+                    next.claudeToken?.phase === "saved"
+                        ? CONFIG_OK
+                        : next.claudeToken?.phase === "failed"
+                          ? { result: "failed", error_code: "invalid_credential" }
+                          : undefined,
+            }),
+            accountKeyAdd: (_snapshot, type) => localAccountUse(type, "provider.connect"),
+            accountBedrockAdd: () => localAccountUse("bedrock", "provider.connect"),
+            accountSignInAdd: (_snapshot, type) => localAccountUse(type, "provider.sign_in"),
+            accountTokenAdd: () => localAccountUse("claude", "provider.connect"),
+            accountAddClose: () => ({ control: "close" }),
+            sandboxSetup: () => ({ control: "sandbox.enable" }),
+            sandboxSkip: () => ({ control: "skip" }),
+            happyMobileConnect: () => ({ control: "get_app.pair" }),
+            happyMobileSkip: () => ({ control: "skip" }),
+        },
+    };
+    /** An account added on Subscriptions: its vendor, and how its dialog ends. */
+    function localAccountUse(
+        type: string,
+        control: "provider.connect" | "provider.sign_in",
+    ): StoreUse<LocalOnboardingStore> {
+        const kind = analyticsProviderKind(type) ?? undefined;
+        return {
+            control,
+            ...provider(kind),
+            config: control === "provider.sign_in" ? "provider_sign_in" : "provider_connect",
+            limitMs: 10 * 60_000,
+            ended: (next) => {
+                const add = next.accountAdd;
+                if (add === undefined) return { result: "cancelled" };
+                if (add.phase === "failed") return { result: "failed", error_code: "unknown" };
+                return add.phase === "done" ? CONFIG_OK : undefined;
+            },
+        };
+    }
+
+    /** Happy Cloud's screens: signing in, the account's servers, and making one. */
+    const CLOUD_CONNECT_SPEC: StoreSpec<DesktopCloudConnectStore> = {
+        uses: {
+            connectCancel: () => ({ control: "close", leave: "close" }),
+            connectConfirm: () => ({ control: "retry" }),
+            signInStart: (_snapshot, method) => ({ control: CLOUD_SIGN_INS[method] }),
+            serverPick: () => ({ control: "servers.open" }),
+            replacementAnswer: (_snapshot, replace) => ({
+                control: replace ? "confirm" : "cancel",
+            }),
+            serversRetry: () => ({ control: "retry" }),
+            createOpen: () => ({ control: "servers.create" }),
+            serverCreate: () => ({ control: "create_server.create" }),
+            testSignIn: () => ({ control: "sign_in.test_account" }),
+            emailOpen: () => ({ control: "sign_in.email" }),
+            emailCodeSend: () => ({ control: "email.send_code" }),
+            emailCodeVerify: () => ({ control: "email_code.verify" }),
+            emailCodeResend: () => ({ control: "email_code.resend" }),
+            emailChangeOpen: () => ({ control: "email_code.change_email" }),
+            deviceSignInOpen: () => ({ control: "open", detail: { target: "step_qr_sign_in" } }),
+            deviceCodeRenew: () => ({ control: "retry" }),
+        },
+    };
+    /** An invitation's own screen. */
+    const INVITE_SPEC: StoreSpec<HappyCloudInviteStore> = {
+        uses: {
+            inviteJoin: () => ({ control: "invite.accept" }),
+            inviteSignIn: () => ({ control: "sign_in.open_browser" }),
+            inviteSignInCancel: () => ({ control: "cancel" }),
+            inviteAccountSwitch: () => ({ control: "invite.switch_account" }),
+            inviteRetry: () => ({ control: "retry" }),
+            inviteServerOpen: () => ({ control: "open" }),
+            inviteClose: () => ({ control: "close", leave: "close" }),
+        },
+    };
+    /** A way on the welcome was just chosen, which closes the "+"'s ways: no leaving. */
+    let wayJustChosen = false;
+    const WAYS_SPEC: StoreSpec<DesktopWaysStore> = {
+        uses: {
+            waysClose: (snapshot) => {
+                if (!snapshot.open || wayJustChosen) return undefined;
+                return { control: "close", leave: "close" };
+            },
+        },
+    };
+
+    /** Each store wrapped once, so every surface shares one. */
+    const configObserved = new WeakMap<object, object>();
+    const configStoreObserve = <K extends keyof DesktopConfigStores>(
+        kind: K,
+        store: DesktopConfigStores[K],
+    ): DesktopConfigStores[K] => {
+        const known = configObserved.get(store);
+        if (known) return known as DesktopConfigStores[K];
+        const wrapped = storeObserve(store, CONFIG_SPECS[kind] as StoreSpec<typeof store>);
+        configObserved.set(store, wrapped);
+        return wrapped;
+    };
+
     /**
      * One walk through a Happy Cloud server's setup on this device, in memory
      * only (the catalog's `definitions.walk`): it begins when this window
@@ -1537,6 +3112,8 @@ export function desktopAnalyticsCreate(options: {
         startedAt?: number;
         /** The gate on screen, and whether it was blocked when last seen. */
         shown?: { gate: HappyAgentOnboardingGate; blocked: boolean };
+        /** The gate whose arrival was said; a sheet closing over it says it again. */
+        said?: string;
         /** Each gate's latest arrival on screen. */
         arrivals: Map<string, number>;
         /** Gates finished before the walk began, and those completed since. */
@@ -1554,6 +3131,7 @@ export function desktopAnalyticsCreate(options: {
     const walkReset = (walk: CloudWalk): void => {
         delete walk.startedAt;
         delete walk.shown;
+        delete walk.said;
         walk.arrivals = new Map();
         walk.settled = new Set();
         walk.organization = false;
@@ -1583,11 +3161,37 @@ export function desktopAnalyticsCreate(options: {
     /** Whether a server's setup gate covers the window for this account. */
     const gateCovers = (happyAgentId: string): boolean =>
         walks.get(happyAgentId)?.shown !== undefined;
+    baseForgets.add(() => {
+        for (const walk of walks.values()) delete walk.said;
+    });
+    /** A gate on screen was left unfinished: `how`, and whether its walk ended with it. */
+    const gateLeave = (
+        happyAgentId: string,
+        walk: CloudWalk,
+        gate: HappyAgentOnboardingGate,
+        how: AnalyticsLeaving,
+        walkEnded: boolean,
+    ): void => {
+        const arrived = walk.arrivals.get(gate.id);
+        if (arrived === undefined || walk.said !== gate.id) return;
+        track(happyAgentId, "onboarding_left", {
+            gate: ONBOARDING_GATES[gate.kind],
+            part: gatePart(gate),
+            how,
+            duration: analyticsDuration(Date.now() - arrived),
+            is_walk_ended: walkEnded,
+        });
+    };
     /** Rechecks every walk as the account on screen changes; a connection gone ends its walk. */
     const walksCheck = (): void => {
         const ids = new Set(options.happyAgents.get().happyAgents.map((item) => item.id));
         for (const [id, walk] of walks) {
-            if (!ids.has(id)) walkReset(walk);
+            if (!ids.has(id)) {
+                // Its account was signed out of or removed while a gate showed.
+                if (walk.shown && reporting())
+                    gateLeave(id, walk, walk.shown.gate, "signed_out", true);
+                walkReset(walk);
+            }
             walk.check?.();
         }
     };
@@ -1668,17 +3272,37 @@ export function desktopAnalyticsCreate(options: {
                         viewerRead(happyAgentId);
                     }
                 }
-            if (gate?.id !== walk.shown?.gate.id) {
-                walk.shown = gate ? { gate, blocked: false } : undefined;
-                if (gate) {
-                    walk.arrivals.set(gate.id, now);
-                    if (gate.scope === "server") walk.organization = true;
-                    track(happyAgentId, "onboarding_gate_viewed", {
-                        gate: ONBOARDING_GATES[gate.kind],
-                        part: gatePart(gate),
-                        requirement: gate.requirement,
-                    });
+            const left = walk.shown?.gate;
+            if (gate?.id !== left?.id) {
+                if (left) {
+                    // Passed, done or skipped, is going on; anything else is leaving.
+                    const status = flow?.gates.find((entry) => entry.id === left.id)?.status;
+                    const order = flow?.gates.map((entry) => entry.id) ?? [];
+                    if (status !== "done" && status !== "skipped") {
+                        if (activeId() !== happyAgentId)
+                            gateLeave(happyAgentId, walk, left, "account_switched", false);
+                        else if (
+                            gate &&
+                            order.indexOf(gate.id) !== -1 &&
+                            order.indexOf(gate.id) < order.indexOf(left.id)
+                        )
+                            gateLeave(happyAgentId, walk, left, "back", false);
+                    }
                 }
+                walk.shown = gate ? { gate, blocked: false } : undefined;
+                delete walk.said;
+            }
+            if (gate && walk.said !== gate.id && sheets.length === 0) {
+                walk.said = gate.id;
+                walk.arrivals.set(gate.id, now);
+                if (gate.scope === "server") walk.organization = true;
+                const kind = ONBOARDING_GATES[gate.kind];
+                track(happyAgentId, "onboarding_gate_viewed", {
+                    gate: kind,
+                    part: gatePart(gate),
+                    requirement: gate.requirement,
+                    previous_screen: placeArrive(`gate_${kind}`, happyAgentId),
+                });
             }
             const shown = walk.shown;
             if (gate && shown) {
@@ -1704,7 +3328,7 @@ export function desktopAnalyticsCreate(options: {
                     gateObserve(walk, snapshot);
                 };
                 let subscribers = 0;
-                return {
+                const observed: HappyAgentOnboardingStore = {
                     ...store,
                     subscribe(listener) {
                         subscribers += 1;
@@ -1724,6 +3348,14 @@ export function desktopAnalyticsCreate(options: {
                         };
                     },
                 };
+                return storeObserve(
+                    {
+                        ...observed,
+                        computer: storeObserve(store.computer, GATE_COMPUTER_SPEC),
+                        mobile: storeObserve(store.mobile, MOBILE_STEP_SPEC),
+                    },
+                    GATE_SPEC,
+                );
             },
             onboardingCompleted({ landing, first }) {
                 if (!reporting()) return;
@@ -1759,7 +3391,7 @@ export function desktopAnalyticsCreate(options: {
                         });
                     noticeId = created?.id;
                 };
-                return {
+                return configStoreObserve("members", {
                     ...store,
                     subscribe(listener) {
                         return store.subscribe(() => {
@@ -1767,7 +3399,7 @@ export function desktopAnalyticsCreate(options: {
                             listener();
                         });
                     },
-                };
+                });
             },
             viewerSource(read) {
                 viewerSources.set(happyAgentId, { read });
@@ -1897,8 +3529,42 @@ export function desktopAnalyticsCreate(options: {
         (event, properties) =>
             track(happyAgentId, event, properties);
 
+    /**
+     * The Settings switch, as Settings uses it. Turning analytics on is told
+     * once it is on, from the page arrived at again; turning it off says
+     * nothing, since it deletes everything at once.
+     */
+    const preferenceObserved: UsageAnalyticsStore = {
+        ...preference,
+        usageAnalyticsUpdate(enabled) {
+            const before = preference.get().usageAnalyticsEnabled;
+            preference.usageAnalyticsUpdate(enabled);
+            if (!enabled || before || !reporting()) return;
+            for (const forget of baseForgets) forget();
+            walksCheck();
+            screenCheck();
+            controlUse("setting.analytics", { is_on: true });
+            configBegin("analytics_enable")?.(
+                preference.get().usageAnalyticsSaveFailed
+                    ? { result: "failed", error_code: "storage_failed" }
+                    : CONFIG_OK,
+            );
+        },
+    };
+
     return {
-        preference,
+        preference: preferenceObserved,
+        configObserve: { store: configStoreObserve },
+        windowObserve: (kind, store) => {
+            const known = configObserved.get(store);
+            if (known) return known as typeof store;
+            const wrapped = storeObserve(store, WINDOW_SPECS[kind] as StoreSpec<typeof store>);
+            configObserved.set(store, wrapped);
+            return wrapped;
+        },
+        cloudConnectObserve: (store) => storeObserve(store, CLOUD_CONNECT_SPEC),
+        waysObserve: (store) => storeObserve(store, WAYS_SPEC),
+        inviteObserve: (store) => storeObserve(store, INVITE_SPEC),
         agentBrokenObserve(store) {
             return {
                 ...store,
@@ -2100,6 +3766,11 @@ export function desktopAnalyticsCreate(options: {
                 );
             closers.add(setupClose);
             let step: ReturnType<typeof stepOf> | undefined;
+            /** The step on top was said for this arrival; a sheet closing over it says it again. */
+            let stepSaid = false;
+            baseForgets.add(() => {
+                stepSaid = false;
+            });
             // Each assistant's status as last sent in this pass through
             // Subscriptions: a check that settles, then each change after it.
             const assistantsSent = new Map<
@@ -2113,6 +3784,7 @@ export function desktopAnalyticsCreate(options: {
             offResets.add(() => {
                 setup = undefined;
                 step = undefined;
+                stepSaid = false;
                 assistantsSent.clear();
                 mobile = undefined;
                 stage = undefined;
@@ -2145,14 +3817,22 @@ export function desktopAnalyticsCreate(options: {
                     !localSetupOnTop()
                 ) {
                     step = undefined;
+                    stepSaid = false;
                     assistantsSent.clear();
                     return;
                 }
                 const next = stepOf(localOnboardingStage(view));
                 if (next !== step) {
                     step = next;
+                    stepSaid = false;
                     assistantsSent.clear();
-                    track(LOCAL_HAPPY_AGENT_ID, "onboarding_step_viewed", { step: next });
+                }
+                if (!stepSaid && sheets.length === 0) {
+                    stepSaid = true;
+                    track(LOCAL_HAPPY_AGENT_ID, "onboarding_step_viewed", {
+                        step: next,
+                        previous_screen: placeArrive(`step_${next}`, LOCAL_HAPPY_AGENT_ID),
+                    });
                 }
                 if (view.kind === "provider-authentication") {
                     const found = snapshot.onboarding?.assistants ?? [];
@@ -2225,19 +3905,22 @@ export function desktopAnalyticsCreate(options: {
                     stage = nextStage;
                 }
             };
-            return {
-                ...store,
-                subscribe(listener) {
-                    const unsubscribe = store.subscribe(() => {
+            return storeObserve(
+                {
+                    ...store,
+                    subscribe(listener: () => void) {
+                        const unsubscribe = store.subscribe(() => {
+                            observe(store.get());
+                            // Setup holding the window or leaving it changes the screen on top.
+                            screenCheck();
+                            listener();
+                        });
                         observe(store.get());
-                        // Setup holding the window or leaving it changes the screen on top.
-                        screenCheck();
-                        listener();
-                    });
-                    observe(store.get());
-                    return unsubscribe;
+                        return unsubscribe;
+                    },
                 },
-            };
+                LOCAL_SETUP_SPEC,
+            );
         },
         cloudObserve: cloudObserveOf,
         cloudConnectReport(report) {
@@ -2380,6 +4063,12 @@ export function desktopAnalyticsCreate(options: {
                 track(happyAgentId, "sign_in_failed", { method: "team_server", error_code: code });
         },
         wayChosen(way, from) {
+            controlUse(way === "happy_cloud" ? "welcome.happy_cloud" : "welcome.my_computer");
+            // Choosing closes the "+"'s ways, which is going on rather than leaving.
+            wayJustChosen = true;
+            queueMicrotask(() => {
+                wayJustChosen = false;
+            });
             // The "+" stands over the account on screen; the window's own
             // welcome hides every account.
             track(from === "add" ? onScreenId() : undefined, "onboarding_way_chosen", {
@@ -2407,6 +4096,12 @@ export function desktopAnalyticsCreate(options: {
                 sentAt.clear();
                 gettingIn = undefined;
             };
+            /** Says the place under the sheets again once the last of them closes. */
+            const rearrive = (): void => {
+                arrival = undefined;
+                gettingIn = undefined;
+            };
+            baseForgets.add(rearrive);
             /**
              * The way in, in the order it stands over the window: Happy Cloud's
              * screens, then the "+"'s welcome over the app, then the window's
@@ -2419,9 +4114,13 @@ export function desktopAnalyticsCreate(options: {
                 if (invite !== undefined) {
                     if (invite.kind === "leaving" || gettingIn === "invite") return;
                     gettingIn = "invite";
+                    const surface = onScreenId() === undefined ? "first_launch" : "add_account";
                     track(HAPPY_CLOUD_SERVERLESS, "onboarding_step_viewed", {
                         step: "invite",
-                        surface: onScreenId() === undefined ? "first_launch" : "add_account",
+                        surface,
+                        previous_screen: placeArrive("step_invite", HAPPY_CLOUD_SERVERLESS, {
+                            surface,
+                        }),
                     });
                     return;
                 }
@@ -2448,32 +4147,56 @@ export function desktopAnalyticsCreate(options: {
                 // The window's own welcome hides every account.
                 else if (source.welcomeShown())
                     next = { step: "welcome", surface: welcomeSurface(), subject: undefined };
+                // A team server whose session ended shows only its sign-in.
+                else if (serverSignInShown())
+                    next = {
+                        step: "server_sign_in",
+                        surface: "sign_in_again",
+                        subject: activeId(),
+                    };
                 if (next?.step === gettingIn) return;
                 gettingIn = next?.step;
                 if (next)
                     track(next.subject, "onboarding_step_viewed", {
                         step: next.step,
                         surface: next.surface,
+                        previous_screen: placeArrive(`step_${next.step}`, next.subject, {
+                            surface: next.surface,
+                        }),
                     });
             };
             offResets.add(forget);
+            /** The last move was a step back through history. */
+            let historyBack = false;
             const check = (): void => {
                 const history = source.history();
                 if (followed?.history !== history) {
                     followed?.stop();
-                    followed = { history, stop: history.subscribe(check) };
+                    followed = {
+                        history,
+                        stop: history.subscribe(({ action }) => {
+                            historyBack =
+                                action.type === "BACK" ||
+                                (action.type === "GO" && (action.index ?? 0) < 0);
+                            check();
+                        }),
+                    };
                 }
                 if (!reporting()) return;
+                // A sheet stands over whatever is under it, which arrives
+                // again once the last sheet closes.
+                if (sheets.length > 0) return;
                 gettingInCheck();
                 localStepCheck();
                 const happyAgentId = activeId();
                 const cloud = source.cloudConnect?.get();
                 // The welcome, local setup, Happy Cloud's sign-in in the
-                // welcome's place, and a server's setup are no screen of the
-                // catalog's; their own events say what shows.
+                // welcome's place, a team server's sign-in and a server's
+                // setup are steps and gates; their own events say what shows.
                 if (
                     source.covered() ||
                     gateCovers(happyAgentId) ||
+                    serverSignInShown() ||
                     (cloud !== undefined && cloud.start === true)
                 ) {
                     arrival = undefined;
@@ -2482,15 +4205,27 @@ export function desktopAnalyticsCreate(options: {
                 const pathname = history.location.pathname;
                 const key = cloud !== undefined ? "account_add" : `${happyAgentId}\n${pathname}`;
                 if (key === arrival) return;
+                const from = arrival;
                 arrival = key;
-                let viewed: AnalyticsEvents["screen_viewed"] | undefined;
+                const placeBefore = placeTop.place;
+                let viewed: Omit<AnalyticsEvents["screen_viewed"], "previous_screen"> | undefined;
                 if (cloud !== undefined) viewed = { screen: "account_add" };
                 else {
                     const route = source.routeOf(pathname);
-                    const screen = route && desktopScreenOf(route);
                     const entry = options.happyAgents
                         .get()
                         .happyAgents.find((item) => item.id === happyAgentId);
+                    const screen =
+                        route &&
+                        desktopScreenOf(
+                            route,
+                            (surfaceId) =>
+                                entry?.session?.surfaces
+                                    .catalog()
+                                    .get()
+                                    .surfaces.find((surface) => surface.id === surfaceId)?.type
+                                    .kind,
+                        );
                     if (screen === "conversation" && route?.kind === "chat") {
                         const kind = conversationKindOf(entry, route.chatId);
                         viewed = { screen, ...(kind ? { conversation_kind: kind } : {}) };
@@ -2507,12 +4242,38 @@ export function desktopAnalyticsCreate(options: {
                         };
                     } else if (screen) viewed = { screen };
                 }
-                if (!viewed) return;
+                // Leaving one tracked place for another is that place's
+                // control: a step back in history is `back`, leaving Settings
+                // for the app is `close`, and anything else opened it.
+                const next = viewed?.screen ?? "other";
+                if (
+                    from !== undefined &&
+                    placeBefore !== next &&
+                    analyticsPlaceTracked(placeBefore)
+                )
+                    controlUse(
+                        !analyticsPlaceTracked(next) ? "close" : historyBack ? "back" : "open",
+                        !analyticsPlaceTracked(next) || historyBack ? {} : { target: next },
+                    );
+                historyBack = false;
+                if (!viewed) {
+                    // A screen the catalog does not list says nothing of itself.
+                    if (placeTop.place !== "other") placeArrive("other", happyAgentId);
+                    return;
+                }
                 const now = Date.now();
                 const last = sentAt.get(viewed.screen);
-                if (last !== undefined && now - last < SCREEN_REPEAT_MS) return;
+                const core = (ANALYTICS_CORE_SCREENS as readonly string[]).includes(viewed.screen);
+                // A core screen counts once in a while; every other on each arrival.
+                if (core && last !== undefined && now - last < SCREEN_REPEAT_MS) {
+                    placeArrive(viewed.screen, happyAgentId);
+                    return;
+                }
                 sentAt.set(viewed.screen, now);
-                track(happyAgentId, "screen_viewed", viewed);
+                track(happyAgentId, "screen_viewed", {
+                    ...viewed,
+                    previous_screen: placeArrive(viewed.screen, happyAgentId),
+                });
             };
             const cloudUnsubscribe = source.cloudConnect?.subscribe(check);
             const waysUnsubscribe = source.ways?.subscribe(check);

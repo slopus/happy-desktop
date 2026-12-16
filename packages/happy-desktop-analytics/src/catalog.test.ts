@@ -54,6 +54,20 @@ const OMITTED: Readonly<Record<string, string>> = {
 };
 
 /** Catalog values the desktop never sends, by property. */
+/**
+ * The places the desktop never is: its rail is always on screen and its
+ * invites are part of Members, and the phones' own steps (see
+ * onboarding_step_viewed.step) are never taken here.
+ */
+const PLACES_UNSENT = [
+    "account_switcher",
+    "team_invites",
+    "step_pair",
+    "step_install_desktop",
+    "step_profile",
+    "step_restore_account",
+    "step_custom_server",
+];
 const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "common.client": ["ios", "android"],
     "common.os": ["ios", "android"],
@@ -77,21 +91,39 @@ const NARROWED: Readonly<Record<string, readonly string[]>> = {
     "cloud_server_joined.via": ["invite_code"],
     // A bot making a task in its chat is the agent's act, which the window does not see.
     "task_created.source": ["chat", "chief_of_staff", "home"],
-    // The desktop's rail is always on screen, its invites are part of Members,
-    // and a vault is a Surface whose kind its address does not carry.
-    "screen_viewed.screen": ["account_switcher", "team_invites", "vault"],
-    // Getting Happy for the computer, pairing by scanning, and a team server's
-    // own sign-in are the phones' steps; the desktop's phone page is get_app,
-    // and connect_phone, notifications, and done are sent by no client.
+    // The desktop's rail is always on screen and its invites are part of Members.
+    "screen_viewed.screen": ["account_switcher", "team_invites"],
+    "screen_viewed.previous_screen": PLACES_UNSENT,
+    "onboarding_step_viewed.previous_screen": PLACES_UNSENT,
+    "onboarding_gate_viewed.previous_screen": PLACES_UNSENT,
+    "control_used.screen": PLACES_UNSENT,
+    "control_used.target": PLACES_UNSENT,
+    "config_started.screen": PLACES_UNSENT,
+    "config_ended.screen": PLACES_UNSENT,
+    // Of the phones' steps, those onboarding_left can name.
+    "onboarding_left.step": [
+        "pair",
+        "install_desktop",
+        "profile",
+        "restore_account",
+        "custom_server",
+    ],
+    // No sheet on the desktop is dismissed by a swipe.
+    "onboarding_left.how": ["swipe_dismiss"],
+    // Getting Happy for the computer, pairing by scanning, restoring a relay
+    // account and typing a server's address are the phones' steps; the
+    // desktop's phone page is get_app, and connect_phone, notifications, and
+    // done are sent by no client.
     "onboarding_step_viewed.step": [
         "connect_phone",
         "pair",
         "notifications",
         "done",
         "install_desktop",
-        "server_sign_in",
         // The desktop's profile is a server's gate, onboarding_gate_viewed's.
         "profile",
+        "restore_account",
+        "custom_server",
     ],
     "mobile_pairing_failed.error_code": [
         "invalid_code",

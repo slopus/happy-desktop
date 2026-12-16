@@ -47,7 +47,11 @@ import type {
 } from "happy-desktop-state";
 import type { HappyDesktopBridge } from "../shared/desktopContract";
 import { happyCloudServerNameOf, happyCloudServerUrl } from "../shared/happyCloud";
-import type { HappyAgentCloudObserve, HappyAgentMobilePairingObserve } from "./desktopAnalytics";
+import type {
+    HappyAgentCloudObserve,
+    HappyAgentConfigObserve,
+    HappyAgentMobilePairingObserve,
+} from "./desktopAnalytics";
 import {
     happyAgentConnectionOpen,
     type HappyAgentConnectionHandle,
@@ -427,6 +431,8 @@ export interface HappyAgentDirectoryDeps {
     readonly mobilePairingObserve?: (happyAgentId: string) => HappyAgentMobilePairingObserve;
     /** Observes one Happy Cloud server's setup and invites while they are shown. */
     readonly cloudObserve?: (happyAgentId: string) => HappyAgentCloudObserve;
+    /** Observes each connection's Settings and configuration stores while they are used. */
+    readonly configObserve?: () => HappyAgentConfigObserve;
     /**
      * A remote's sign-in again ended: it finished, or failed with the shell's
      * code. One the reader stopped is not told.
@@ -1444,6 +1450,7 @@ export function happyAgentDirectoryStoreCreate(
                 ...(deps.cloudObserve
                     ? { cloudObserve: deps.cloudObserve(happyAgent.entry.id) }
                     : {}),
+                ...(deps.configObserve ? { configObserve: deps.configObserve() } : {}),
                 ...(deps.mobilePairingObserve
                     ? { mobilePairingObserve: deps.mobilePairingObserve(happyAgent.entry.id) }
                     : {}),

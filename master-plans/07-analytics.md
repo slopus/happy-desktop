@@ -4,17 +4,29 @@
 
 A small set of PostHog events, shared by the desktop and the phones, that
 first shows which failures people hit and whether they recover, and then how
-they use Happy. Fewer events and more privacy win every tie: an event earns its
-place only if it answers a question no other event answers, and anything
-`message_sent` already says is not its own event. Opening a screen is sent
-only as `screen_viewed`, once per arrival, for the catalog's fixed list of
-screens; no other event is about opening, viewing, or navigating, except the
-onboarding steps' own `onboarding_step_viewed` (local setup, and getting in:
-the welcome, Happy Cloud's sign-in steps, servers, create, and waitlist) and
-`onboarding_gate_viewed` (a server's gates). An event
+they use Happy. Core usage stays minimal: chats, home, Activity, Artifacts and
+the other core screens keep the few events they have, an event there earns
+its place only if it answers a question no other event answers, anything
+`message_sent` already says is not its own event, and no tap on them is
+tracked. Onboarding, accounts, Settings and configuration are where we want
+to know what people try, what fails and what succeeds, so there every
+screen, control, attempt and outcome is recorded: each arrival at a screen,
+sheet or dialog (`screen_viewed`, `onboarding_step_viewed`,
+`onboarding_gate_viewed`, each with `previous_screen`), each control used
+(`control_used`), each configuration change begun and how it ended
+(`config_started`, `config_ended`), and each step or gate left unfinished
+(`onboarding_left`). The privacy rules below hold for all of it. An event
 describes one action by one person and never carries an aggregate of state
 (how many accounts, agents, members, or tasks there are): those are counted
 in PostHog, never on the device.
+
+Screen views: `screen_viewed` names the catalog's fixed list of screens, and
+an unlisted one is `other`. A core screen counts once per arrival, a return
+within 5 seconds not counted again; every onboarding, accounts, Settings and
+configuration screen counts on every arrival. A sheet or dialog arrives when
+it opens, and the place under it arrives again when it closes. Every view
+carries `previous_screen`, the place the person came from (`none` for the
+first).
 
 ## Source of truth
 
@@ -243,8 +255,8 @@ stay or go with it:
   it as a sign-in), a team server's
   `is_new_account` (its authentication is not read), `cloud_server_joined`
   by `invite_code` (no code is typed anywhere), the `account_switcher`
-  screen (the desktop has a rail, no switcher menu), the `team_invites` and
-  `vault` screens, and
+  screen (the desktop has a rail, no switcher menu), the `team_invites`
+  screen (invites are part of Members), and
   `artifact_type` for an artifact opened from anywhere but a loaded
   Artifacts list.
 - Not yet: `app_crashed` (only `process`, `reason`, and `crashed_version`),
