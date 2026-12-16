@@ -1,18 +1,13 @@
-import "./test-scratch.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { happyDaemonPaths } from "../packages/happy-desktop-electron/sources/main/happyAgentBinaryPaths.js";
 import { happyAgentBinarySelected } from "../packages/happy-desktop-electron/sources/main/happyAgentBinaryConfig.js";
-import {
-    gymAgentStart,
-    type GymAgent,
-} from "../packages/happy-desktop-gym/sources/electron/gymAgent.js";
-import { happyAgentClientCreate } from "../packages/happy-desktop-gym/sources/electron/happyAgentProtocol.js";
+import { HappyAgentDaemonClient } from "../packages/happy-desktop-electron/sources/main/happyAgentDaemonClient.js";
 import {
     happyAgentReleaseInstall,
     happyAgentReleaseLatest,
@@ -123,8 +118,11 @@ async function releasedAgentExitAwait(pid: number): Promise<void> {
     }
 }
 
+// The published Agent is started the way an installed Desktop starts it, with
+// `start` and its authenticated named pipe: the released build is checked on the
+// path people take, not on a test-only loopback launch it may not support.
 let executable: string | undefined;
-let daemon: GymAgent | undefined;
+let client: HappyAgentDaemonClient | undefined;
 try {
     const release = await happyAgentReleaseLatest({ channel, fetch: releaseLookupFetch });
     console.log(`Verifying Happy Agent ${release.version}, the newest on the ${channel} channel.`);
@@ -138,28 +136,16 @@ try {
         timeout: 30_000,
     });
     assert.ok(version.stdout.includes(release.version), version.stdout);
-    daemon = await gymAgentStart({
-        command: executable,
-        cwd: root,
-        environment: {
-            HOME: root,
-            USERPROFILE: root,
-            HAPPY_HOME_DIR: join(root, ".happy"),
-            HAPPY_WINDOWS_SANDBOX_NO_PROVISION: "1",
-            APPDATA: join(root, "AppData", "Roaming"),
-            LOCALAPPDATA: join(root, "AppData", "Local"),
-            SystemRoot: process.env.SystemRoot!,
-            PATH: process.env.PATH!,
-            TMP: root,
-            TEMP: root,
-            TMPDIR: root,
-        },
-        configPath: join(root, "happy", "config", "happy.toml"),
-        configuration:
-            "[settings]\nhappy_integration = false\nmenu_bar = false\n[feature.mobile_connector]\nenabled = false\n",
+    await run(executable, ["start"], {
+        env: environment,
+        windowsHide: true,
+        timeout: 75_000,
+        maxBuffer: 2 * 1024 * 1024,
     });
-    const client = happyAgentClientCreate(daemon.endpoint, daemon.token);
-    const health = await client.getHealth({ signal: AbortSignal.timeout(30_000) });
+    const token = (await readFile(paths.tokenPath, "utf8")).trim();
+    assert.ok(token);
+    client = new HappyAgentDaemonClient({ socketPath: paths.socketPath, token });
+    const health = await client.health(AbortSignal.timeout(30_000));
     assert.equal(health.healthy, true);
     assert.equal(health.version.daemon, release.version);
     console.log(
@@ -169,13 +155,16 @@ try {
             downloadedFromGitHub: true,
             selected: true,
             signed: true,
-            authenticatedLoopbackHealth: true,
+            authenticatedNamedPipeHealth: true,
         }),
     );
-    const { pid } = await client.shutdown({ signal: AbortSignal.timeout(10_000) });
-    await releasedAgentExitAwait(pid);
 } finally {
-    await daemon?.stop();
+    if (client) {
+        const { pid } = await client.shutdown(AbortSignal.timeout(10_000));
+        await releasedAgentExitAwait(pid);
+    } else if (executable) {
+        await run(executable, ["stop"], { env: environment, windowsHide: true, timeout: 75_000 });
+    }
     // Defender and child-process handles can briefly retain files after the daemon exits.
     // Node retries only transient removal errors, and still fails when this budget expires.
     await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 });
