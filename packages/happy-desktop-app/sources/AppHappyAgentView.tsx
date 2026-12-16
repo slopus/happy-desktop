@@ -9386,17 +9386,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // Any file a workspace reads can be saved, wherever it is named: the whole
     // file, read as bytes the way its preview reads it. A failure to read it is
     // put up by the store under the file's name.
+    // The address is handed over still on its way, so the save dialog opens
+    // while the click still allows it.
     const fileSave = (groupId: HappyAgentGroupId, path: string): void => {
-        void props.workspace
-            .fileDownloadUrl(groupId, path)
-            .then((url) => fileDownload(path, { type: "url", url }))
-            .catch(() => undefined);
+        void fileDownload(path, {
+            type: "url",
+            url: props.workspace.fileDownloadUrl(groupId, path),
+        }).catch(() => undefined);
     };
     const fileLinkSave = (link: HappyAgentFileLink): void => {
-        void props.workspace
-            .fileLinkDownloadUrl(link)
-            .then((url) => fileDownload(link.path, { type: "url", url }))
-            .catch(() => undefined);
+        void fileDownload(link.path, {
+            type: "url",
+            url: props.workspace.fileLinkDownloadUrl(link),
+        }).catch(() => undefined);
     };
     const fileSaveHost: FileDownload | undefined = openGroup && {
         path: (path) => fileSave(openGroup.id, path),
