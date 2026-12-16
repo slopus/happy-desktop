@@ -9,7 +9,6 @@ import { UserError } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import type { HappyAgentAutomatonPerson } from "../../src/pages/automata/automatonConversation";
 import { HappyAgentAutomatonChatPanel } from "../../src/pages/automata/HappyAgentAutomatonChatPanel";
-import { HappyAgentAutomatonCreateDialog } from "../../src/pages/automata/HappyAgentAutomatonCreateDialog";
 import {
     HappyAgentAutomatonPage,
     type HappyAgentAutomatonView,
@@ -211,7 +210,7 @@ function page(
 
 /**
  * The sidebar as the app lists a Cloud server's automata: their own heading
- * under the bots, with its + always showing, each row wearing its face and,
+ * under the bots, with no + since only the Chief of Staff makes them, each row wearing its face and,
  * in its activity lane, a spinner while ongoing and the question mark while
  * blocked on a person.
  */
@@ -228,7 +227,6 @@ const SIDEBAR: readonly SidebarSection[] = [
         id: "automata",
         label: "Automata",
         acceptsDrops: false,
-        action: { icon: "plus", label: "New automaton", reveal: "always" },
         items: [
             {
                 id: "automaton:watch",
@@ -269,23 +267,16 @@ const SIDEBAR: readonly SidebarSection[] = [
     },
 ];
 
-/** Gives a fixed overlay a desktop-sized, clipping-safe specimen window. */
-function frame(children: ReactNode) {
-    return (
-        <div
-            style={{
-                background: "var(--groupped-background)",
-                height: "420px",
-                overflow: "hidden",
-                position: "relative",
-                transform: "translateZ(0)",
-                width: "760px",
-            }}
-        >
-            {children}
-        </div>
-    );
-}
+/** The same sidebar on a server with no automata yet: one quiet row asks the Chief of Staff. */
+const SIDEBAR_EMPTY: readonly SidebarSection[] = SIDEBAR.map((section) =>
+    section.id === "automata"
+        ? {
+              ...section,
+              items: [],
+              emptyAction: { icon: "spark", label: "Ask the Chief of Staff for one" },
+          }
+        : section,
+);
 
 export function HappyAgentAutomataBlueprintPage() {
     const ongoing = STATUSES[1]!.status;
@@ -376,7 +367,7 @@ export function HappyAgentAutomataBlueprintPage() {
                 )}
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="The Automata heading under the bots, its + naming a new one. Ongoing spins, blocked asks for the reader, anything else rests."
+                detail="The Automata heading under the bots, with no + on it: only the Chief of Staff makes automata. Ongoing spins, blocked asks for the reader, anything else rests."
                 label="Sidebar"
                 number="00"
                 screen="00-sidebar-360x420"
@@ -395,6 +386,29 @@ export function HappyAgentAutomataBlueprintPage() {
                         onItemSelect={noop}
                         onSectionAction={noop}
                         sections={[...SIDEBAR]}
+                    />
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="No automata yet: the heading stays, and its one row writes the request into the Chief of Staff's draft and opens it."
+                label="Sidebar, none yet"
+                number="00b"
+                screen="00b-sidebar-empty-360x320"
+                window={{ width: 360, height: 320 }}
+            >
+                <div
+                    style={{
+                        background: "var(--groupped-background)",
+                        display: "flex",
+                        height: "100%",
+                        width: "100%",
+                    }}
+                >
+                    <Sidebar
+                        activeItemId="chief"
+                        onItemSelect={noop}
+                        onSectionAction={noop}
+                        sections={[...SIDEBAR_EMPTY]}
                     />
                 </div>
             </FullScreenSpecimen>
@@ -421,50 +435,6 @@ export function HappyAgentAutomataBlueprintPage() {
                             status={entry.status}
                         />
                     ))}
-                </div>
-            </Specimen>
-            <Specimen
-                detail="Small modal: a name is all it takes. Busy holds the dialog still; a refusal stays under the field."
-                label="Create dialog"
-                number="07"
-                stage="app"
-            >
-                <div data-screen="07-create-dialog" style={{ display: "flex", gap: "16px" }}>
-                    {frame(
-                        <HappyAgentAutomatonCreateDialog
-                            dialog={{
-                                phase: "open",
-                                name: "Release watcher",
-                                busy: false,
-                                error: null,
-                            }}
-                            onClose={noop}
-                            onNameChange={noop}
-                            onSubmit={noop}
-                        />,
-                    )}
-                </div>
-            </Specimen>
-            <Specimen
-                detail="Refused by the server."
-                label="Create dialog, refused"
-                number="07b"
-                stage="app"
-            >
-                <div data-screen="07b-create-dialog-refused">
-                    {frame(
-                        <HappyAgentAutomatonCreateDialog
-                            dialog={{
-                                phase: "open",
-                                name: "Release watcher",
-                                busy: false,
-                                error: new UserError("An automaton with this name already exists."),
-                            }}
-                            onClose={noop}
-                            onNameChange={noop}
-                            onSubmit={noop}
-                        />,
-                    )}
                 </div>
             </Specimen>
         </ComponentPage>

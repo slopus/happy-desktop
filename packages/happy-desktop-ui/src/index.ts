@@ -1117,10 +1117,6 @@ export {
     type HappyAgentAutomatonChatPanelProps,
 } from "./pages/automata/HappyAgentAutomatonChatPanel";
 export {
-    HappyAgentAutomatonCreateDialog,
-    type HappyAgentAutomatonCreateDialogProps,
-} from "./pages/automata/HappyAgentAutomatonCreateDialog";
-export {
     automatonConversationEntries,
     type HappyAgentAutomatonAuthorFace,
     type HappyAgentAutomatonPerson,

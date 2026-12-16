@@ -93,17 +93,6 @@ export interface HappyAgentAutomatonOutgoingMessage {
  */
 export type HappyAgentAutomataAvailability = "unknown" | "available" | "unsupported";
 
-/** The dialog an automaton is named in. */
-export type HappyAgentAutomatonCreateDialog =
-    | { readonly phase: "closed" }
-    | {
-          readonly phase: "open";
-          readonly name: string;
-          /** True while the server is making it. */
-          readonly busy: boolean;
-          readonly error: UserError | null;
-      };
-
 export interface HappyAgentAutomataSnapshot {
     readonly availability: HappyAgentAutomataAvailability;
     /**
@@ -115,26 +104,15 @@ export interface HappyAgentAutomataSnapshot {
     readonly loading: boolean;
     /** The last read that failed, until the next one succeeds. */
     readonly error: UserError | null;
-    readonly createDialog: HappyAgentAutomatonCreateDialog;
 }
 
 /**
- * One server's automata, followed live while anything subscribes, with the
- * dialog a new one is named in.
+ * One server's automata, followed live while anything subscribes. Only the
+ * Chief of Staff makes them; a new one arrives as `automaton.created`.
  */
 export interface HappyAgentAutomataStore {
     get(): HappyAgentAutomataSnapshot;
     subscribe(listener: () => void): () => void;
-    createDialogOpen(): void;
-    createDialogClose(): void;
-    createNameUpdate(name: string): void;
-    /**
-     * Makes the automaton the dialog names, with one id for every attempt the
-     * dialog makes. It answers the new automaton's id once the server has it
-     * and the dialog has closed; a refusal stays in the dialog, and answers
-     * `undefined`.
-     */
-    createSubmit(): Promise<HappyAgentAutomatonId | undefined>;
 }
 
 export interface HappyAgentAutomatonChatSnapshot {
