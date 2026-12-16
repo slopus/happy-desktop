@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { InlinePageFit } from "./inlinePageFit";
+import type { PageCapture } from "./pageCapture";
 
 /**
  * Why a page is not on screen, in the terms the host actually observed.
@@ -84,6 +85,11 @@ export interface HtmlPreviewProps {
      * artifact's page that declared itself an app, the one guest given it.
      */
     closeRequested?(): void;
+    /**
+     * The host can take screenshots and recordings of this page; `undefined`
+     * once it no longer can. Asked for only by an owner that offers them.
+     */
+    captureReady?(capture: PageCapture | undefined): void;
 }
 
 /**

@@ -1045,6 +1045,8 @@ export {
     type BrowserStartRefusal,
     type BrowserStartTool,
 } from "./BrowserPanel";
+export { PageCaptureButtons, type PageCaptureButtonsProps } from "./PageCaptureButtons";
+export { type PageCapture, type PageRecording } from "./pageCapture";
 export { WindowCover } from "./WindowOverlay";
 export { SetupCover } from "./SetupCover";
 export { ZoomIndicator } from "./ZoomIndicator";

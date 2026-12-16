@@ -7,6 +7,7 @@ import {
     type BrowserFailure,
 } from "../../BrowserPanel";
 import { EmptyState } from "../../EmptyState";
+import type { PageCapture } from "../../pageCapture";
 
 /**
  * What the viewer hands the host's browser for a live artifact's page. Where
@@ -42,6 +43,8 @@ export interface ArtifactLivePageProps {
      * tab, in which case the page names the address instead of showing it.
      */
     renderContent?: ArtifactLiveRenderer;
+    /** The host can take screenshots and recordings of the page; `undefined` once it cannot. */
+    captureReady?: (capture: PageCapture | undefined) => void;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -74,6 +77,7 @@ export function ArtifactLivePage(props: ArtifactLivePageProps) {
                     key={`${live.networkId}\n${live.url}`}
                     live={live}
                     renderContent={props.renderContent}
+                    {...(props.captureReady ? { captureReady: props.captureReady } : {})}
                 />
             ) : (
                 <>
@@ -104,6 +108,7 @@ function ArtifactLiveGuest(props: {
     artifactId: HappyAgentArtifactId;
     live: HappyAgentArtifactLive;
     renderContent: ArtifactLiveRenderer;
+    captureReady?: (capture: PageCapture | undefined) => void;
 }) {
     const [failure, failureSet] = useState<BrowserFailure | undefined>(undefined);
     const [controller, controllerSet] = useState<BrowserController | undefined>(undefined);
@@ -112,7 +117,10 @@ function ArtifactLiveGuest(props: {
         <>
             {props.renderContent(props.artifactId, props.live, {
                 source: props.live.url,
-                browserControllerReady: (next) => controllerSet(next),
+                browserControllerReady: (next) => {
+                    controllerSet(next);
+                    props.captureReady?.(next?.browserCapture);
+                },
                 // The failure is reported before loading stops, so only a new
                 // load retires it.
                 browserLoadingChanged: (loading) => {

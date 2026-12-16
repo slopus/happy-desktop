@@ -35,6 +35,8 @@ import { GenUiArtifact } from "../../genUi/GenUiArtifact";
 import { HtmlPreviewFrame } from "../../HtmlPreviewFrame";
 import { Icon } from "../../Icon";
 import type { HtmlPreviewRenderer } from "../../htmlPreview";
+import type { PageCapture } from "../../pageCapture";
+import { PageCaptureButtons } from "../../PageCaptureButtons";
 import { ImageViewer } from "../../ImageViewer";
 import {
     FileHeaderActions,
@@ -157,6 +159,15 @@ export interface HappyAgentArtifactViewerProps {
     /** Who else is looking at the artifact, as a `ViewerStack`. */
     viewers?: ReactNode;
     /**
+     * Where a screenshot or recording of a page or live page goes, such as
+     * the draft of the conversation beside it. Absent, neither is offered.
+     */
+    capture?: {
+        onCaptured(file: File): void;
+        /** Where that is, said after "Take a screenshot", such as "for the chat". */
+        readonly destination?: string;
+    };
+    /**
      * Renames a document, todo list, or calendar; how that stands is the
      * viewer snapshot's `rename`. Absent, none is offered.
      */
@@ -233,6 +244,13 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     // state, and its place; the window only reports when it went and came back.
     const stage = useRef<HTMLDivElement | null>(null);
     const [fullScreen, setFullScreen] = useState(false);
+    // The host's capture of the page on screen, while there is one.
+    const [pageCapture, pageCaptureSet] = useState<PageCapture | undefined>(undefined);
+    const captureOffered =
+        props.capture !== undefined &&
+        artifact?.status === "active" &&
+        ((viewer.content.type === "html" && viewer.content.page.kind === "site") ||
+            viewer.content.type === "live");
     const stageAttach = (node: HTMLDivElement | null) => {
         stage.current = node;
         if (!node) return;
@@ -320,6 +338,15 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
     const artifactTools = artifact ? (
         <>
             {props.viewers}
+            {captureOffered && props.capture ? (
+                <PageCaptureButtons
+                    {...(pageCapture ? { capture: pageCapture } : {})}
+                    {...(props.capture.destination
+                        ? { destination: props.capture.destination }
+                        : {})}
+                    onCaptured={props.capture.onCaptured}
+                />
+            ) : null}
             {/* The one control of the artifact's own kind,
                                     before the link and `…`, which every
                                     artifact has and which never move. */}
@@ -545,6 +572,7 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     {...(props.renderPage ? { renderPage: props.renderPage } : {})}
                                     {...(props.renderLive ? { renderLive: props.renderLive } : {})}
                                     {...(props.genUi ? { genUi: props.genUi } : {})}
+                                    {...(props.capture ? { captureReady: pageCaptureSet } : {})}
                                     title={artifact.title}
                                 />
                             )}
@@ -983,6 +1011,8 @@ function ArtifactContent(props: {
     renderPage?: HtmlPreviewRenderer;
     renderLive?: ArtifactLiveRenderer;
     genUi?: GenUiInlineHost;
+    /** The host can take screenshots and recordings of the page shown; `undefined` once it cannot. */
+    captureReady?: (capture: PageCapture | undefined) => void;
     title: string;
 }): ReactNode {
     const content = props.content;
@@ -1080,6 +1110,7 @@ function ArtifactContent(props: {
                     data-testid="happy-agent-artifact-page"
                     {...(props.escapePressed ? { escapePressed: props.escapePressed } : {})}
                     {...(props.closeRequested ? { closeRequested: props.closeRequested } : {})}
+                    {...(props.captureReady ? { captureReady: props.captureReady } : {})}
                     {...(props.renderPage ? { renderContent: props.renderPage } : {})}
                     source={content.page.url}
                 />
@@ -1099,6 +1130,7 @@ function ArtifactContent(props: {
                     artifactId={props.artifactId}
                     data-testid="happy-agent-artifact-live"
                     live={content.live}
+                    {...(props.captureReady ? { captureReady: props.captureReady } : {})}
                     {...(props.renderLive ? { renderContent: props.renderLive } : {})}
                 />
             );

@@ -7778,6 +7778,8 @@ function HappyAgentArtifactCatalogSurface(props: {
 
 function HappyAgentArtifactViewerSurface(props: {
     artifacts: HappyAgentArtifacts;
+    /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
+    capture?: BrowserPanelProps["capture"];
     artifactPage?: HtmlPreviewRenderer;
     artifactLive?: ArtifactLiveRenderer;
     onLiveOpen?: ArtifactLiveTabOpen;
@@ -7818,6 +7820,7 @@ function HappyAgentArtifactViewerSurface(props: {
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, true);
     return (
         <HappyAgentArtifactViewer
+            capture={props.capture ?? PAGE_CAPTURE_SAVE}
             genUi={genUiViewerHost}
             {...editing}
             entities={entities}
@@ -8592,6 +8595,8 @@ function useGenUiViewerHost() {
 
 function HappyAgentArtifactPanelViewerSurface(props: {
     artifacts: HappyAgentArtifacts;
+    /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
+    capture?: BrowserPanelProps["capture"];
     entities?: MessageReferences;
     /** Follows a file link a Markdown version carries; absent, each reads as its label. */
     onFileLinkOpen?: FileLinkOpenHandler;
@@ -8619,6 +8624,7 @@ function HappyAgentArtifactPanelViewerSurface(props: {
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
         <HappyAgentArtifactViewer
+            capture={props.capture ?? PAGE_CAPTURE_SAVE}
             genUi={genUiViewerHost}
             {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
@@ -8787,6 +8793,7 @@ function HappyMessagingSidePane(props: {
                 tab.kind === "page" ? (
                     <BrowserPanel
                         active={tab.id === side.activeId}
+                        capture={PAGE_CAPTURE_SAVE}
                         context={BROWSER_LOCAL_CONTEXT}
                         initialUrl={tab.url}
                         key={tab.id}
@@ -8921,6 +8928,8 @@ function HappyMessagingSidePane(props: {
  */
 function HappyAgentArtifactTabSurface(props: {
     artifacts: HappyAgentArtifacts;
+    /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
+    capture?: BrowserPanelProps["capture"];
     entities?: MessageReferences;
     /** Follows a file link a Markdown version carries; absent, each reads as its label. */
     onFileLinkOpen?: FileLinkOpenHandler;
@@ -8945,6 +8954,7 @@ function HappyAgentArtifactTabSurface(props: {
     const editing = artifactEditorOf(use(ArtifactEditorContext), props.artifacts, shown, false);
     return (
         <HappyAgentArtifactViewer
+            capture={props.capture ?? PAGE_CAPTURE_SAVE}
             genUi={genUiViewerHost}
             {...editing}
             {...(props.entities ? { entities: props.entities } : {})}
@@ -10989,6 +10999,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         store: props.workspace.panel,
         browsersLive: props.workspace.browsersLive,
         browserConnectionId: props.browserConnectionId,
+        pageCapture: conversationPageCapture(props.workspace),
         ...(props.browserContent ? { browserContent: props.browserContent } : {}),
         ...(browserComputer === undefined ? {} : { browserComputer }),
         ...(props.onBrowserSettingsOpen
@@ -11016,6 +11027,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                       content: (
                           <HappyAgentArtifactTabSurface
                               artifacts={props.artifacts}
+                              capture={conversationPageCapture(props.workspace)}
                               onLiveOpen={(artifactId, live, title) => {
                                   // The page takes this tab's place, beside the chat.
                                   if (
@@ -16577,6 +16589,7 @@ function HappyAgentPanelBody(
                                       content: (
                                           <HappyAgentArtifactPanelViewerSurface
                                               artifacts={props.artifacts.artifacts}
+                                              capture={conversationPageCapture(props.workspace)}
                                               onLiveOpen={(artifactId, live, title) => {
                                                   // The page takes the artifact tab's place.
                                                   if (
@@ -16627,6 +16640,7 @@ function HappyAgentPanelBody(
                             store: props.store,
                             browsersLive: props.workspace.browsersLive,
                             browserConnectionId: props.browserConnectionId,
+                            pageCapture: conversationPageCapture(props.workspace),
                             ...(props.browserContent
                                 ? { browserContent: props.browserContent }
                                 : {}),
@@ -17102,6 +17116,7 @@ function HappyAgentTaskBrowserView(props: {
     return (
         <BrowserPanel
             active
+            capture={PAGE_CAPTURE_SAVE}
             {...(props.context === undefined ? {} : { context: props.context })}
             initialUrl={props.url}
             onExternalOpen={props.onExternalOpen}
@@ -17140,10 +17155,32 @@ type HappyAgentToolBodyContext = {
     readonly browserComputer?: BrowserContext;
     /** Opens Settings › Browser, from the gear on a browser tab. */
     readonly browserSettingsOpen?: () => void;
+    /** Where a screenshot or recording of a page goes; absent, it is saved to disk. */
+    readonly pageCapture?: BrowserPanelProps["capture"];
     /** The header a page's tab stands under when it is its pane's one row. */
     /** Owning Happy Agent availability applied to retained terminal tabs. */
     readonly happyAgentAvailability?: "reconnecting" | "unavailable";
     readonly happyAgentAvailabilityReason?: string;
+};
+
+/**
+ * Screenshots and recordings of a page beside a conversation are attached to
+ * that conversation's draft, the way a picked file is.
+ */
+function conversationPageCapture(
+    workspace: Pick<HappyAgentWorkspaceStore, "composerAttachmentsAdd">,
+): NonNullable<BrowserPanelProps["capture"]> {
+    return {
+        destination: "for the chat",
+        onCaptured: (file) => workspace.composerAttachmentsAdd([file], "captured"),
+    };
+}
+
+/** Away from a conversation, a screenshot or recording is saved to the reader's machine. */
+const PAGE_CAPTURE_SAVE: NonNullable<BrowserPanelProps["capture"]> = {
+    onCaptured: (file) => {
+        void fileDownload(file.name, { type: "blob", blob: file }).catch(() => undefined);
+    },
 };
 
 /** What a local tab's bar says about where its pages are browsed from. */
@@ -17176,6 +17213,7 @@ function happyAgentToolTabBody(
                       ? {}
                       : { context: context.browserComputer })}
                 onExternalOpen={context.previewContext.externalOpen}
+                capture={context.pageCapture ?? PAGE_CAPTURE_SAVE}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
                 onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
                 onTitleChange={(title) => context.store.browserUpdate(tab.id, { title })}

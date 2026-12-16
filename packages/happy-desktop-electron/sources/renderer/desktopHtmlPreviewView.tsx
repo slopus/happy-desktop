@@ -10,11 +10,13 @@ import {
     type HtmlPreviewProps,
 } from "happy-desktop-ui";
 import type { DesktopPreviewNavigation } from "../shared/desktopContract";
+import { guestCaptureOf, type CaptureGuestElement } from "./guestCapture";
 import { GUEST_ESCAPE_SCRIPT } from "./guestEscape";
 import { GuestPageFit, type FitGuestElement } from "./guestPageFit";
 import { GuestPageStyle, type StyleGuestElement } from "./guestPageStyle";
 
-interface HtmlPreviewWebViewElement extends FitGuestElement, StyleGuestElement {
+interface HtmlPreviewWebViewElement
+    extends FitGuestElement, StyleGuestElement, CaptureGuestElement {
     getWebContentsId(): number;
     reload(): void;
 }
@@ -366,6 +368,10 @@ export class DesktopHtmlPreviewView extends Component<
         this.element?.addEventListener("did-attach", this.attached);
         this.element?.addEventListener("did-navigate", this.documentCommitted);
         this.element?.addEventListener("dom-ready", this.documentReady);
+        // The owner may screenshot or record the page once it has a guest.
+        this.props.captureReady?.(
+            this.element ? guestCaptureOf(() => view ?? undefined) : undefined,
+        );
         // A different element is a different guest, and everything this view
         // believed about a page belongs to the one it no longer holds.
         this.guestId = undefined;

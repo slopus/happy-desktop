@@ -7,6 +7,8 @@ import { PaneHeader, type PaneHeaderChrome } from "./PaneControls";
 import { Tooltip } from "./Tooltip";
 import { Ionicon } from "./vectorIcons/VectorIcon";
 import type { InlinePageFit } from "./inlinePageFit";
+import type { PageCapture } from "./pageCapture";
+import { PageCaptureButtons } from "./PageCaptureButtons";
 import { TextField } from "./TextField";
 
 export interface BrowserController {
@@ -25,6 +27,8 @@ export interface BrowserController {
      * address never reaches the page, its history or a search engine.
      */
     browserAddressTake?(address: string): boolean;
+    /** Screenshots and recordings of the page, where the host's engine can take them. */
+    readonly browserCapture?: PageCapture;
 }
 
 /**
@@ -211,6 +215,15 @@ export interface BrowserPanelProps {
     context?: BrowserContext;
     /** Opens the page's address in the system's browser. Absent, nothing offers it. */
     onExternalOpen?(url: string): void;
+    /**
+     * Where a screenshot or recording of the page goes, such as the draft of
+     * the conversation beside it. Absent, the bar offers neither.
+     */
+    capture?: {
+        onCaptured(file: File): void;
+        /** Where that is, said after "Take a screenshot", such as "for the chat". */
+        readonly destination?: string;
+    };
     /** Opens the browser's settings. Absent, the bar has no gear. */
     onSettingsOpen?(): void;
     /**
@@ -466,6 +479,16 @@ export function BrowserPanel(props: BrowserPanelProps) {
     );
     const tools = (
         <>
+            {props.capture && !framed ? (
+                <PageCaptureButtons
+                    {...(controller?.browserCapture ? { capture: controller.browserCapture } : {})}
+                    {...(props.capture.destination
+                        ? { destination: props.capture.destination }
+                        : {})}
+                    disabled={paused || view.fresh || view.failure !== undefined}
+                    onCaptured={props.capture.onCaptured}
+                />
+            ) : null}
             {props.inspectable ? (
                 <Tooltip label="Developer tools" placement="bottom">
                     <Button

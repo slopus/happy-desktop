@@ -9,6 +9,7 @@ import type {
     DesktopBrowserStatus,
     DesktopBrowserTunnelFailure,
 } from "../shared/desktopContract";
+import { guestCaptureOf, type CaptureGuestElement } from "./guestCapture";
 import { GuestPageFit, type FitGuestElement } from "./guestPageFit";
 import { BrowserGuestSlot } from "happy-desktop-ui";
 import { desktopBrowserGuests } from "./desktopBrowserGuests";
@@ -25,7 +26,7 @@ interface BrowserWebViewEvent extends Event {
     readonly validatedURL?: string;
 }
 
-interface BrowserWebViewElement extends FitGuestElement {
+interface BrowserWebViewElement extends FitGuestElement, CaptureGuestElement {
     canGoBack(): boolean;
     canGoForward(): boolean;
     getTitle(): string;
@@ -152,6 +153,7 @@ export class DesktopBrowserGuest extends Component<
             this.props.browserLoadingChanged(false);
         },
         browserAddressTake: (address) => this.props.appLinkTake?.(address, "address") ?? false,
+        browserCapture: guestCaptureOf(() => (this.initialized ? this.element : undefined)),
         // Only a live artifact's page is offered developer tools.
         ...(this.props.target?.artifactId !== undefined &&
         window.happyDesktop?.browserNetworkDevToolsOpen

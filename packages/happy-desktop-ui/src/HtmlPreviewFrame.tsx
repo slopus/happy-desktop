@@ -3,6 +3,7 @@ import { partitionComponentProps } from "./componentProps";
 import { EmptyState } from "./EmptyState";
 import { HtmlPreviewError } from "./HtmlPreviewError";
 import type { HtmlPreviewFailure, HtmlPreviewRenderer } from "./htmlPreview";
+import type { PageCapture } from "./pageCapture";
 
 export type HtmlPreviewFrameProps = {
     className?: string;
@@ -45,6 +46,8 @@ export type HtmlPreviewFrameProps = {
     escapePressed?: () => void;
     /** Handed to the host's engine; see `HtmlPreviewProps.closeRequested`. */
     closeRequested?: () => void;
+    /** Handed to the host's engine; see `HtmlPreviewProps.captureReady`. */
+    captureReady?: (capture: PageCapture | undefined) => void;
 };
 
 /**
@@ -74,6 +77,7 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
         "canvas",
         "escapePressed",
         "closeRequested",
+        "captureReady",
     ]);
     return (
         <div
@@ -103,6 +107,7 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
                     key={local.source}
                     {...(local.escapePressed ? { escapePressed: local.escapePressed } : {})}
                     {...(local.closeRequested ? { closeRequested: local.closeRequested } : {})}
+                    {...(local.captureReady ? { captureReady: local.captureReady } : {})}
                     renderContent={local.renderContent}
                     {...(local.revision === undefined ? {} : { revision: local.revision })}
                     source={local.source}
@@ -121,6 +126,7 @@ export function HtmlPreviewFrame(props: HtmlPreviewFrameProps) {
  * beside the guest is what lets the guest stay mounted through a failure.
  */
 function HtmlPreviewGuest(props: {
+    captureReady?: (capture: PageCapture | undefined) => void;
     closeRequested?: () => void;
     escapePressed?: () => void;
     renderContent: HtmlPreviewRenderer;
@@ -135,6 +141,7 @@ function HtmlPreviewGuest(props: {
                 ...(props.revision === undefined ? {} : { revision: props.revision }),
                 ...(props.escapePressed ? { escapePressed: props.escapePressed } : {}),
                 ...(props.closeRequested ? { closeRequested: props.closeRequested } : {}),
+                ...(props.captureReady ? { captureReady: props.captureReady } : {}),
                 previewFailed: (next) => failureSet(next),
                 previewLoaded: () => failureSet(undefined),
             })}

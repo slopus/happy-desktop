@@ -1,0 +1,7 @@
+/*
+ * A recording under way: its stop button takes the error colour, so the
+ * toolbar says the page is being recorded for as long as it is.
+ */
+.happy-page-capture__record[data-recording] {
+    color: var(--box-error-text);
+}

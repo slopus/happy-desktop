@@ -1082,8 +1082,11 @@ export interface HappyAgentTaskCreateSnapshot {
 }
 
 /** What a task being made is for; each purpose keeps its own draft. */
-/** How files reached a composer: picked from disk, pasted, or dropped on it. */
-export type HappyAgentAttachmentsOrigin = "picked" | "pasted" | "dropped";
+/**
+ * How files reached a composer: picked from disk, pasted, dropped on it, or
+ * captured from a page beside it as a screenshot or recording.
+ */
+export type HappyAgentAttachmentsOrigin = "picked" | "pasted" | "dropped" | "captured";
 
 export type HappyAgentTaskCreatePurpose = "task" | "bugReport";
 
