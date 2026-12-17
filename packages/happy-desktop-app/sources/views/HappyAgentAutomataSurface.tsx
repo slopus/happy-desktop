@@ -12,7 +12,6 @@ import {
 import {
     EmptyState,
     HappyAgentAutomatonPage,
-    HappyAgentSurfaceChatPanel,
     type SidebarItem,
     type SidebarSection,
 } from "happy-desktop-ui";
@@ -123,9 +122,8 @@ export interface HappyAgentAutomatonSurfaceProps {
 
 /**
  * One automaton, from its server's list: the canvas with its status, and
- * beside it, in the panel a Surface's chat takes, its root agent's own
- * conversation, which the conversation shows with people's messages and the
- * automaton's replies alone.
+ * beside it its root agent's own conversation, which shows people's messages
+ * and the automaton's replies alone.
  */
 export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProps) {
     const list = props.automata.list();
@@ -157,16 +155,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                 subtasks: automaton.subtaskIds.length,
                 archived: automaton.archivedAt !== null,
             }}
-            chat={
-                <HappyAgentSurfaceChatPanel
-                    onClose={() => list.chatOpenUpdate(automaton.id, false)}
-                    scope="Its replies and everyone's messages"
-                    state={{ phase: "open" }}
-                    surfaceName={automaton.name}
-                >
-                    {props.chatConversation(happyAgentAutomatonLocation(automaton), automaton.name)}
-                </HappyAgentSurfaceChatPanel>
-            }
+            chat={props.chatConversation(happyAgentAutomatonLocation(automaton), automaton.name)}
             chatOpen={chatOpen}
             now={now}
             onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}

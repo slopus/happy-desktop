@@ -60,6 +60,32 @@ type HappyAgentProfile = NonNullable<Extract<ChatElement, { kind: "user_message"
  * the rows it already has, and the work of an update falls to the turn that
  * actually changed.
  */
+const agentAuthors = new WeakMap<ConversationAgentIdentity, ConversationAuthor>();
+
+/**
+ * The conversation's own agent as its messages are signed: Happy, or the
+ * agent as its row names it. It keeps the one agent identity id either way,
+ * which a turn's trace and grouping key on.
+ */
+export function happyAgentConversationAgentAuthor(
+    identity: ConversationAgentIdentity | undefined,
+): ConversationAuthor {
+    if (identity === undefined) return agentAuthor;
+    const held = agentAuthors.get(identity);
+    if (held) return held;
+    const author: ConversationAuthor = {
+        id: agentAuthor.id,
+        displayName: identity.name,
+        username: identity.name,
+        kind: "agent",
+        ...(identity.face.kind === "image"
+            ? { imageUrl: identity.face.url }
+            : { placeholderSeed: identity.face.seed }),
+    };
+    agentAuthors.set(identity, author);
+    return author;
+}
+
 /** The tool an automaton's root agent replies to people with; its `text` argument is the reply. */
 export const HAPPY_AGENT_AUTOMATON_REPLY_TOOL = "automaton_reply";
 
@@ -91,6 +117,7 @@ interface ConversationContext {
     readonly providers?: readonly HappyAgentModelProvider[];
     readonly sessionId: string;
     readonly display: HappyAgentTranscriptDisplay;
+    readonly agent?: ConversationAgentIdentity;
     readonly showReasoning: boolean;
     readonly ephemeral: readonly ConversationEntry[];
     readonly pendingUserInputs: readonly HappyAgentUserInputRequest[];
@@ -128,6 +155,12 @@ export interface HappyAgentConversationInput {
     readonly sessionId: string;
     /** How much of the transcript is shown; `full` when absent. */
     readonly display?: HappyAgentTranscriptDisplay;
+    /**
+     * Who the conversation's own agent is, as its row names it, when it is
+     * named for itself: an automaton's root agent by the automaton's name and
+     * face. Absent, it is Happy. Compared by identity.
+     */
+    readonly agent?: ConversationAgentIdentity;
     readonly showReasoning: boolean;
     readonly ephemeral: readonly ConversationEntry[];
     readonly pendingUserInputs: readonly HappyAgentUserInputRequest[];
@@ -227,6 +260,7 @@ export function happyAgentConversationProject(
         ...(input.providers === undefined ? {} : { providers: input.providers }),
         sessionId: input.sessionId,
         display,
+        ...(input.agent === undefined ? {} : { agent: input.agent }),
         showReasoning: input.showReasoning,
         ephemeral: input.ephemeral,
         pendingUserInputs: input.pendingUserInputs,
@@ -438,6 +472,7 @@ function conversationContextEqual(left: ConversationContext, right: Conversation
     return (
         left.sessionId === right.sessionId &&
         left.display === right.display &&
+        left.agent === right.agent &&
         left.models === right.models &&
         left.providers === right.providers &&
         left.showReasoning === right.showReasoning &&
@@ -1025,7 +1060,7 @@ function happyAgentConnectGroupProject(
                         sequence,
                         text,
                         createdAt: element.createdAt,
-                        author: agentAuthor,
+                        author: happyAgentConversationAgentAuthor(input.agent),
                         generationStatus: element.complete ? "complete" : "streaming",
                     }),
                     messageId: element.messageId,
@@ -1120,7 +1155,7 @@ function happyAgentConnectGroupProject(
                             sequence,
                             text: "",
                             createdAt: element.createdAt,
-                            author: agentAuthor,
+                            author: happyAgentConversationAgentAuthor(input.agent),
                             attachments,
                             generationStatus: "complete",
                         }),

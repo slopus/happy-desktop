@@ -19,7 +19,8 @@ const CHATS_CLOSED_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
  * Happy Cloud the connection names an agent's group by the bot or task that
  * owns its root agent, or by that root agent while none does
  * (`happyAgentConnection/workspaceless.ts`); no bot or task owns an
- * automaton's, so its group is its root agent's own id.
+ * automaton's, so its group, and every subtask's in its tree, is its root
+ * agent's own id.
  */
 export function happyAgentAutomatonLocation(
     automaton: HappyAgentAutomaton,
@@ -58,11 +59,6 @@ function automataKept(
 export function automataListStoreCreate(deps: {
     readonly api: HappyAgentAutomataApi;
     readonly sync: HappyAgentSync;
-    /**
-     * Told where each automaton's chat is held, so the conversation list
-     * accepts its group, which no listing holds, for that one agent.
-     */
-    readonly chatFound?: (location: HappyAgentSessionLocation) => void;
 }): HappyAgentAutomataStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
@@ -88,9 +84,6 @@ export function automataListStoreCreate(deps: {
             merged.chatsClosed === snapshot.chatsClosed
         )
             return;
-        if (merged.automata !== snapshot.automata)
-            for (const automaton of merged.automata)
-                deps.chatFound?.(happyAgentAutomatonLocation(automaton));
         snapshot = merged;
         for (const listener of listeners) listener();
     };

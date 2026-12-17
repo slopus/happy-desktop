@@ -25,8 +25,8 @@ export interface HappyAgentAutomatonPageProps {
     /** The moment "Updated 2m ago" is told against. */
     now: number;
     /**
-     * The chat panel beside the canvas: its root agent's ordinary conversation
-     * in `HappyAgentSurfaceChatPanel`, as a Surface's chat is shown.
+     * The chat beside the canvas: its root agent's ordinary conversation,
+     * transcript and composer, filling the panel with no header of its own.
      */
     chat: ReactNode;
     /** Whether the chat panel is open; it stays mounted while folded away. */
@@ -46,7 +46,7 @@ export interface HappyAgentAutomatonPageProps {
  *
  * The panel's show and hide control is the split's own, at the canvas's
  * trailing top corner, so opening and closing the chat moves nothing on the
- * canvas but its width.
+ * canvas but its width. The chat has no header or close control of its own.
  */
 export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
     const { automaton } = props;
@@ -66,10 +66,8 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             data-happy-desktop-ui="happy-automaton"
             data-testid={props["data-testid"]}
         >
-            <PanelHeader
-                className="happy-automaton__header"
-                title={<h1 className="happy-automaton__header-title">{automaton.name}</h1>}
-            />
+            {/* The window's band, untitled: the canvas is the automaton's alone. */}
+            <PanelHeader className="happy-automaton__header" />
             <div className="happy-automaton__canvas" data-happy-desktop-ui="happy-automaton-canvas">
                 <div className="happy-automaton__column">
                     <div className="happy-automaton__identity">
@@ -95,7 +93,11 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             defaultSize={{ kind: "fixed", side: CHAT_PANEL_WIDTH }}
             main={canvas}
             onSideCollapsedChange={(collapsed) => props.onChatOpenChange(!collapsed)}
-            side={props.chat}
+            side={
+                <div className="happy-automaton-chat" data-happy-desktop-ui="happy-automaton-chat">
+                    {props.chat}
+                </div>
+            }
             sideCollapsed={!props.chatOpen}
             {...(props.style ? { style: props.style } : {})}
         />

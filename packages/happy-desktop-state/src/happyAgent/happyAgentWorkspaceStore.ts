@@ -1,3 +1,4 @@
+import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import {
     HAPPY_CLOUD_ATTACHMENT_MAX_BYTES,
     HAPPY_CLOUD_MESSAGE_MAX_FILES,
@@ -338,6 +339,8 @@ export interface HappyAgentConversationSnapshot {
     readonly title?: string;
     readonly subtitle?: string;
     readonly entries: readonly ConversationEntry[];
+    /** Who signs the agent's messages, when not Happy; see `HappyAgentChatSnapshot`. */
+    readonly agentAuthor?: ConversationAuthor;
     readonly errorAssistance: readonly ConversationErrorAssistanceEntry[];
     /**
      * The conversation's composer. A source rather than the draft itself: a
@@ -3543,6 +3546,7 @@ export function happyAgentWorkspaceStoreCreate(
             backgroundProcesses: chat.backgroundProcesses,
             detachedBackgroundProcessIds: chat.detachedBackgroundProcessIds,
             showReasoning: chat.showReasoning,
+            ...(chat.agentAuthor === undefined ? {} : { agentAuthor: chat.agentAuthor }),
             expandedTurnIds: chat.expandedTurnIds,
             expandedMessageIds: chat.expandedMessageIds,
             ...(chat.usage ? { usage: chat.usage } : {}),

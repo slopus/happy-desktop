@@ -14870,7 +14870,7 @@ function HappyAgentConversationSurface(props: {
                 })}
                 inlinePages={inlinePages}
                 emptyContent={props.emptyContent}
-                agentAuthor={agentAuthor}
+                agentAuthor={conversation.agentAuthor ?? agentAuthor}
                 dock={
                     <HappyAgentComposerDock
                         attachmentCompressions={props.workspace.attachmentCompressions}

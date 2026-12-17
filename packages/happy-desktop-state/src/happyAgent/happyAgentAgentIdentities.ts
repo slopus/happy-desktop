@@ -7,6 +7,7 @@ import type { ChatElement } from "../happyAgentConnection/index.js";
 import { happyAgentBotSubtasks } from "./happyAgentBotSubtasks.js";
 import type { HappyAgentSessionListSnapshot } from "./happyAgentSessionListStore.js";
 import type { HappyAgentTask } from "./happyAgentTypes.js";
+import type { HappyAgentAutomataSnapshot } from "../automata/automatonTypes.js";
 
 /**
  * Who an agent is, for a transcript that received a message from it. Happy
@@ -42,10 +43,13 @@ function taskFace(task: HappyAgentTask): ConversationAgentFace {
  * Every agent the session list names, by agent id: each bot and task by its
  * own name and face, and every other conversation — a subtask, a project's
  * session — by its title and the placeholder its id picks. Bots and tasks
- * come last so they win over a conversation listed under a project too.
+ * come last so they win over a conversation listed under a project too. An
+ * automaton's root agent is named as a bot is, by the automaton's name and
+ * face.
  */
 export function happyAgentAgentIdentitiesIndex(
     list: HappyAgentSessionListSnapshot,
+    automata?: HappyAgentAutomataSnapshot,
 ): ReadonlyMap<string, ConversationAgentIdentity> {
     const index = new Map<string, ConversationAgentIdentity>();
     const titled = (conversation: { readonly id: string; readonly title: string }): void => {
@@ -72,6 +76,14 @@ export function happyAgentAgentIdentitiesIndex(
                     ? { kind: "placeholder", seed: bot.id }
                     : { kind: "image", url: bot.avatar.url },
         });
+    for (const automaton of automata?.automata ?? [])
+        index.set(automaton.agentId, {
+            name: automaton.name,
+            face:
+                automaton.avatar === null
+                    ? { kind: "placeholder", seed: automaton.id }
+                    : { kind: "image", url: automaton.avatar.url },
+        });
     return index;
 }
 
@@ -87,16 +99,24 @@ export function happyAgentAgentIdentitySourceCreate(deps: {
         get(): HappyAgentSessionListSnapshot;
         subscribe(listener: () => void): () => void;
     };
+    /** The server's automata, on Happy Cloud: their root agents are named by them. */
+    readonly automata?: {
+        get(): HappyAgentAutomataSnapshot;
+        subscribe(listener: () => void): () => void;
+    };
 }): HappyAgentAgentIdentitySource {
     let indexedFrom: HappyAgentSessionListSnapshot | undefined;
+    let indexedAutomata: HappyAgentAutomataSnapshot | undefined;
     let index: ReadonlyMap<string, ConversationAgentIdentity> = new Map();
     const fetched = new Map<string, ConversationAgentIdentity | null>();
     const listeners = new Set<() => void>();
     const indexed = (): ReadonlyMap<string, ConversationAgentIdentity> => {
         const list = deps.list.get();
-        if (list !== indexedFrom) {
+        const automata = deps.automata?.get();
+        if (list !== indexedFrom || automata !== indexedAutomata) {
             indexedFrom = list;
-            index = happyAgentAgentIdentitiesIndex(list);
+            indexedAutomata = automata;
+            index = happyAgentAgentIdentitiesIndex(list, automata);
         }
         return index;
     };
@@ -138,9 +158,11 @@ export function happyAgentAgentIdentitySourceCreate(deps: {
         subscribe(listener) {
             listeners.add(listener);
             const unsubscribeList = deps.list.subscribe(listener);
+            const unsubscribeAutomata = deps.automata?.subscribe(listener);
             return () => {
                 listeners.delete(listener);
                 unsubscribeList();
+                unsubscribeAutomata?.();
             };
         },
     };

@@ -1,7 +1,7 @@
 /*
  * Automata: one automaton's page (HappyAgentAutomatonPage) and its status card
  * (HappyAgentAutomatonStatusCard). Its chat is the app's ordinary conversation,
- * in the same side panel a Surface's chat takes (HappyAgentSurfaceChatPanel).
+ * filling the side panel with no header of its own.
  *
  *   page        the surface header band, then a blank canvas; its identity and
  *               status stand at the top of the content column, 32px under the band
@@ -13,7 +13,8 @@
 .happy-automaton,
 .happy-automaton *,
 .happy-automaton-status,
-.happy-automaton-status * {
+.happy-automaton-status *,
+.happy-automaton-chat {
     box-sizing: border-box;
 }
 
@@ -31,19 +32,6 @@
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
-}
-
-.happy-automaton__header-title {
-    flex: 0 1 auto;
-    min-width: 0;
-    margin: 0;
-    overflow: hidden;
-    color: var(--text);
-    font-size: 15px;
-    font-weight: 600;
-    line-height: 20px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
 }
 
 /* The canvas: blank but for what stands at the top of its column. */
@@ -150,4 +138,21 @@
     font-size: 13px;
     line-height: 20px;
     overflow-wrap: anywhere;
+}
+
+/* ---- Chat ---------------------------------------------------------------- */
+
+/* The conversation fills the panel, as a Surface's open chat fills its body. */
+.happy-automaton-chat {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
 }

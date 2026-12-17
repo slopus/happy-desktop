@@ -1,5 +1,4 @@
 import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredentials.js";
-import type { HappyAgentSessionLocation } from "../happyAgent/happyAgentSessionListStore.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { automataListStoreCreate } from "./automataListStore.js";
 import { happyAgentAutomataApiCreate } from "./automatonRead.js";
@@ -21,19 +20,12 @@ export function happyAgentAutomataCreate(deps: {
     readonly sync: HappyAgentSync;
     /** The server's public address, which pictures are read from. */
     readonly endpoint: string;
-    /** Told where each automaton's chat is held; see `automataListStoreCreate`. */
-    readonly chatFound?: (location: HappyAgentSessionLocation) => void;
 }): HappyAgentAutomata {
     const api = happyAgentAutomataApiCreate(deps.request, deps.endpoint);
     let list: ReturnType<typeof automataListStoreCreate> | undefined;
     let disposed = false;
     return {
-        list: () =>
-            (list ??= automataListStoreCreate({
-                api,
-                sync: deps.sync,
-                ...(deps.chatFound ? { chatFound: deps.chatFound } : {}),
-            })),
+        list: () => (list ??= automataListStoreCreate({ api, sync: deps.sync })),
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;

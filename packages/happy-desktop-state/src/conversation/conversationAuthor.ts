@@ -16,6 +16,8 @@ export interface ConversationAuthor {
     readonly photoFileId?: string;
     /** Already-safe display URL for an inline profile photo. */
     readonly imageUrl?: string;
+    /** The seed of the live placeholder an author with no photo wears, as its own row picks it. */
+    readonly placeholderSeed?: string;
     /**
      * The session this author speaks for, when the author is another session
      * rather than a person or this session's own agent. A surface renders it as

@@ -65,6 +65,17 @@ import {
 } from "./happyAgentProject.js";
 import { happyAgentWorkspaceGeneratedName } from "./happyAgentWorkspaceNames.js";
 import type { HappyAgentSurfaceChatGroups } from "../surfaces/surfaceChatGroups.js";
+
+/**
+ * The groups Happy Cloud holds automata in: an automaton's root agent and
+ * every subtask under it, named by that root agent's id, as the connection
+ * names an agent tree no bot or task owns (`happyAgentConnection/workspaceless.ts`).
+ */
+export interface HappyAgentAutomatonGroups {
+    has(groupId: HappyAgentGroupId): boolean;
+    /** Told whenever the automata change. */
+    subscribe(listener: () => void): () => void;
+}
 import type { HappyAgentWorkspaceMemoryStore } from "./happyAgentWorkspaceMemory.js";
 import type {
     HappyAgentBot,
@@ -805,6 +816,11 @@ export interface HappyAgentSessionListDeps {
      */
     readonly surfaceChatGroups?: HappyAgentSurfaceChatGroups;
     /**
+     * The groups automata are held in. No listing names them, so each is
+     * accepted from here for its whole tree, as a task's workspace is.
+     */
+    readonly automatonGroups?: HappyAgentAutomatonGroups;
+    /**
      * The agents read by id that no listing holds, such as an archived subtask
      * a message links to. Each one's workspace is readable, and takes nothing
      * new once the agent is archived.
@@ -1095,6 +1111,7 @@ export function happyAgentSessionListStoreCreate(
     let unsubscribeGlobal: (() => void) | undefined;
     let unsubscribeMutationRejections: (() => void) | undefined;
     let unsubscribeSurfaceChatGroups: (() => void) | undefined;
+    let unsubscribeAutomatonGroups: (() => void) | undefined;
     // Mutations issued through `connectActions` and not yet refused, newest last.
     // The bound keeps a long-lived list from remembering every mutation it ever
     // made; a refusal that arrives after this many later ones is not worth the
@@ -2820,6 +2837,8 @@ export function happyAgentSessionListStoreCreate(
         unsubscribeMutationRejections = deps.connectMutationSubscribe(mutationRejected);
         // A Surface chat's workspace learned is somewhere a reader may now write.
         unsubscribeSurfaceChatGroups = deps.surfaceChatGroups?.subscribe(() => notify());
+        // So is an automaton's group, from the moment the automaton is known.
+        unsubscribeAutomatonGroups = deps.automatonGroups?.subscribe(() => notify());
         void reconcile();
     };
 
@@ -2838,6 +2857,8 @@ export function happyAgentSessionListStoreCreate(
         unsubscribeMutationRejections = undefined;
         unsubscribeSurfaceChatGroups?.();
         unsubscribeSurfaceChatGroups = undefined;
+        unsubscribeAutomatonGroups?.();
+        unsubscribeAutomatonGroups = undefined;
     };
 
     const notify = (): void => {
@@ -2903,6 +2924,9 @@ export function happyAgentSessionListStoreCreate(
         );
     };
 
+    const automatonGroup = (groupId: HappyAgentGroupId): boolean =>
+        deps.automatonGroups?.has(groupId) === true;
+
     /** Whether a group id still names something this list would show a reader. */
     const groupListed = (groupId: HappyAgentGroupId): boolean => {
         const { catalog } = internal.getState();
@@ -2913,6 +2937,9 @@ export function happyAgentSessionListStoreCreate(
             // project and so appears in neither list above. It is listed for as
             // long as the bot is.
             catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+            // An automaton's tree is held in its own group, for as long as
+            // the server lists the automaton.
+            automatonGroup(groupId) ||
             // A task is addressed the same way, through a workspace of its own,
             // and is listed for as long as it is in the reader's list.
             taskWorkspaceListed(groupId) ||
@@ -3164,6 +3191,7 @@ export function happyAgentSessionListStoreCreate(
             if (botDisabled(catalog, groupId)) return HAPPY_AGENT_BOT_DISABLED_REFUSAL;
             if (
                 catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                automatonGroup(groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
                     (task) => task.workspaceId === groupId,
@@ -3219,6 +3247,7 @@ export function happyAgentSessionListStoreCreate(
             // stays for as long as it is listed.
             if (
                 catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                automatonGroup(groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
                     (task) => task.workspaceId === groupId,
@@ -3250,6 +3279,7 @@ export function happyAgentSessionListStoreCreate(
             // way for the same reason a project does.
             if (
                 catalog.bots.some((bot) => bot.workspaceId === groupId) ||
+                automatonGroup(groupId) ||
                 taskWorkspaceListed(groupId) ||
                 happyAgentBotSubtasks(subtaskRoots(catalog)).some(
                     (task) => task.workspaceId === groupId,

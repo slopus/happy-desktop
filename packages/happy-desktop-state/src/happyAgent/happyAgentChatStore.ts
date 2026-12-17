@@ -23,9 +23,11 @@ import {
     happyAgentConversationCacheCreate,
     happyAgentConversationProject,
     happyAgentTurnStartedAt,
+    happyAgentConversationAgentAuthor,
     messageImageNameOf,
     type HappyAgentTranscriptDisplay,
 } from "./happyAgentConversationProject.js";
+import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import { happyAgentMenusDerive } from "./happyAgentMenusStore.js";
 import {
     happyAgentSelectionEffortUpdate,
@@ -681,6 +683,11 @@ function chatDraftless(
 
 export interface HappyAgentChatSnapshot {
     readonly sessionId: HappyAgentSessionId;
+    /**
+     * Who signs the agent's messages: an automaton's root agent as the
+     * automaton is named, absent for any other conversation, which is Happy's.
+     */
+    readonly agentAuthor?: ConversationAuthor;
     readonly connection: SessionState["connection"];
     readonly ready: boolean;
     readonly archived: boolean;
@@ -1035,6 +1042,27 @@ export function happyAgentChatStoreCreate(
         senders = next;
         return true;
     };
+    /* The conversation's own agent as it is named for itself: only an
+       automaton's root agent is, by the automaton. Kept while unchanged,
+       because the projection compares it by identity. */
+    let ownAgent: ConversationAgentIdentity | undefined;
+    const ownAgentResolve = (): boolean => {
+        const next =
+            transcriptDisplay === "automatonReplies"
+                ? deps.agentIdentities?.lookup(sessionId)
+                : undefined;
+        if (deepEqual(next, ownAgent)) return false;
+        ownAgent = next;
+        return true;
+    };
+    const identitiesFollow = (): void => {
+        if (deps.agentIdentities === undefined) return;
+        unsubscribeSenders ??= deps.agentIdentities.subscribe(() => {
+            if (disposed) return;
+            const senders = sendersResolve();
+            if (ownAgentResolve() || senders) commit();
+        });
+    };
     const sendersFollow = (elements: readonly ChatElement[]): void => {
         if (elements === senderIdsFrom) return;
         senderIdsFrom = elements;
@@ -1045,10 +1073,7 @@ export function happyAgentChatStoreCreate(
         sendersResolve();
         // Followed only once someone has written in: a transcript nobody else
         // speaks in has nothing to name, and needs no word of the list moving.
-        if (senderIds.size > 0 && deps.agentIdentities !== undefined)
-            unsubscribeSenders ??= deps.agentIdentities.subscribe(() => {
-                if (!disposed && sendersResolve()) commit();
-            });
+        if (senderIds.size > 0) identitiesFollow();
     };
     /* Nothing is projected into this conversation from outside it, and the
        projection compares what it was given last time, so the empty list is one
@@ -1169,6 +1194,9 @@ export function happyAgentChatStoreCreate(
         }
         const subagents = connected === undefined ? [] : transcriptSubagentsProject(connected);
         sendersFollow(elements);
+        // An automaton's chat is signed by the automaton, followed as it is renamed.
+        ownAgentResolve();
+        if (transcriptDisplay === "automatonReplies") identitiesFollow();
         const tasks = connected === undefined ? [] : transcriptTasksProject(connected);
         const goal = connected === undefined ? undefined : transcriptGoalProject(connected);
         const backgroundProcesses =
@@ -1185,6 +1213,7 @@ export function happyAgentChatStoreCreate(
                       sentMessageIds,
                       sessionId,
                       display: transcriptDisplay,
+                      ...(ownAgent === undefined ? {} : { agent: ownAgent }),
                       showReasoning,
                       ephemeral: NO_EPHEMERAL,
                       pendingUserInputs,
@@ -1290,6 +1319,9 @@ export function happyAgentChatStoreCreate(
             fileEdits,
             detachedBackgroundProcessIds,
             modelLocked: connected?.modelLocked ?? false,
+            ...(ownAgent === undefined
+                ? {}
+                : { agentAuthor: happyAgentConversationAgentAuthor(ownAgent) }),
             showReasoning,
             expandedTurnIds,
             expandedMessageIds,
