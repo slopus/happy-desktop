@@ -10,7 +10,7 @@ import {
     type HappyAgentCanvasWidgetFile,
     type HappyAgentCanvasWidgetHtml,
 } from "happy-desktop-state";
-import { useId, useState, type CSSProperties, type PointerEvent } from "react";
+import { memo, useId, useState, type CSSProperties, type PointerEvent } from "react";
 import { Button } from "../../Button";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
 import type { GenUiFormHost } from "../../genUi/genUiFormContext";
@@ -423,7 +423,17 @@ function fileKind(name: string, mediaType: string): FilePreviewKind {
     return filePreviewKind(name);
 }
 
-function WidgetBody(props: { body: HappyAgentAutomatonCanvasWidgetBody; title: string | null }) {
+/**
+ * What a card shows, drawn again only when its host hands it a new `body` or
+ * title. The layer draws again on every move of a held card and the host on
+ * every tick of its clock and frame of its chat; a dense canvas re-rendered
+ * every card's Gen UI, table and activity each time, 1,640 bodies for one
+ * drag of 20 cards. A host keeps `body` the same object while it is unchanged.
+ */
+const WidgetBody = memo(function WidgetBody(props: {
+    body: HappyAgentAutomatonCanvasWidgetBody;
+    title: string | null;
+}) {
     const body = props.body;
     if (body.kind === "file") {
         const file = body.file;
@@ -496,4 +506,4 @@ function WidgetBody(props: { body: HappyAgentAutomatonCanvasWidgetBody; title: s
             ) : null}
         </ScrollArea>
     );
-}
+});

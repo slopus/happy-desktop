@@ -418,6 +418,10 @@
         transform 240ms ease,
         width 240ms ease,
         height 240ms ease;
+    /* Its size is its own and what it shows stays inside, so the browser
+       skips styling, laying out and painting a card off the frame. */
+    content-visibility: auto;
+    contain-intrinsic-size: none;
 }
 
 /* A card the automaton waits on wears the accent rim: the border's colour
@@ -489,9 +493,7 @@
 /* A table in a card keeps each cell to one line, its columns as wide as
    they need, and scrolls across inside the card rather than breaking words. */
 .happy-automaton-canvas__widget .gen-ui-grid[data-density="table"] {
-    grid-auto-columns: max-content;
-    grid-template-columns: none !important;
-    grid-auto-flow: row;
+    grid-template-columns: repeat(var(--gen-ui-grid-columns, 1), max-content) !important;
 }
 
 .happy-automaton-canvas__widget .gen-ui-grid[data-density="table"] > .gen-ui-grid__cell {

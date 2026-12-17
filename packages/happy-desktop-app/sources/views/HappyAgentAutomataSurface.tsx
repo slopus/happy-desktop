@@ -15,6 +15,7 @@ import {
     type HappyAgentAutomatonLogLine,
     type HappyAgentAutomatonModel,
     type HappyAgentCanvasSnapshot,
+    type HappyAgentCanvasWidgetContent,
     type HappyAgentCanvasWidgetId,
     type HappyAgentLiveActivity,
     type HappyAgentClockStore,
@@ -27,7 +28,9 @@ import {
     HappyAgentAutomatonPage,
     HappyAgentBotSettingsDialog,
     type GenUiFormHost,
+    type HappyAgentAutomatonCanvasWidgetBody,
     type HappyAgentAutomatonCanvasWidgetView,
+    happyAgentActivityUpdatedText,
     happyAgentComposerModelControlProps,
     type SidebarItem,
     type SidebarSection,
@@ -35,6 +38,36 @@ import {
 import { activityCardOf } from "../activityPresentation";
 import { ownerInitials } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
+
+/**
+ * Each canvas widget's body as last drawn, by its content, with what else it
+ * was drawn from. The surface draws again on every clock tick and every frame
+ * of its chat, and a body that comes back as the same object is one the
+ * canvas does not draw again (`HappyAgentAutomatonCanvasLayer` memoises it);
+ * rebuilt each time, every card on the canvas re-rendered on every frame.
+ */
+const canvasBodiesDrawn = new WeakMap<
+    HappyAgentCanvasWidgetContent,
+    { readonly from: readonly unknown[]; readonly body: HappyAgentAutomatonCanvasWidgetBody }
+>();
+
+/** The body drawn from `content` and `from` before, else `draw()`'s, kept for next time. */
+function canvasBodyKept(
+    content: HappyAgentCanvasWidgetContent,
+    from: readonly unknown[],
+    draw: () => HappyAgentAutomatonCanvasWidgetBody,
+): HappyAgentAutomatonCanvasWidgetBody {
+    const kept = canvasBodiesDrawn.get(content);
+    if (
+        kept &&
+        kept.from.length === from.length &&
+        kept.from.every((value, index) => Object.is(value, from[index]))
+    )
+        return kept.body;
+    const body = draw();
+    canvasBodiesDrawn.set(content, { from, body });
+    return body;
+}
 
 /** The sidebar's Automata heading, one per window: it lists the addressed server's. */
 export const AUTOMATA_SECTION_ID = "automata";
@@ -296,25 +329,71 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     const canvasForms = props.automata.canvas(automaton.id);
     const canvasWidgets = canvas.widgets.map((widget): HappyAgentAutomatonCanvasWidgetView => {
         const content = widget.content;
-        const form: GenUiFormHost | undefined =
-            content.kind === "genui" && content.form
-                ? {
-                      state: content.form.state,
-                      writable: true,
-                      submission: content.form.submission,
-                      local: canvas.forms.get(widget.id) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY,
-                      draftUpdate: (name, draft) =>
-                          canvasForms.formDraftUpdate(widget.id, name, draft),
-                      errorsUpdate: (errors) => canvasForms.formErrorsUpdate(widget.id, errors),
-                      // An answer waits for its reply, as a message does.
-                      submit: (element, answers) =>
-                          canvasForms
-                              .formSubmit(widget.id, element, answers)
-                              .then(() => list.replyAwait(automaton.id)),
-                  }
-                : undefined;
-        const activity =
-            content.kind === "activity" ? activityById.get(content.activityId) : undefined;
+        const body = ((): HappyAgentAutomatonCanvasWidgetBody => {
+            if (content.kind === "genui") {
+                const local = canvas.forms.get(widget.id) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY;
+                return canvasBodyKept(content, [local, canvasForms, list, automaton.id], () => {
+                    const form: GenUiFormHost | undefined = content.form
+                        ? {
+                              state: content.form.state,
+                              writable: true,
+                              submission: content.form.submission,
+                              local,
+                              draftUpdate: (name, draft) =>
+                                  canvasForms.formDraftUpdate(widget.id, name, draft),
+                              errorsUpdate: (errors) =>
+                                  canvasForms.formErrorsUpdate(widget.id, errors),
+                              // An answer waits for its reply, as a message does.
+                              submit: (element, answers) =>
+                                  canvasForms
+                                      .formSubmit(widget.id, element, answers)
+                                      .then(() => list.replyAwait(automaton.id)),
+                          }
+                        : undefined;
+                    return {
+                        kind: "genui",
+                        render: content.render,
+                        images: content.images,
+                        ...(form ? { form } : {}),
+                    };
+                });
+            }
+            if (content.kind === "activity") {
+                const activity = activityById.get(content.activityId);
+                // A card is drawn again when what it says changes, not on
+                // every tick: its footer's "Updated …" is the only clock it shows.
+                // Opening its agent goes to the same place whichever draw made it.
+                return canvasBodyKept(
+                    content,
+                    [
+                        activity,
+                        activity ? happyAgentActivityUpdatedText(activity.updatedAt, now) : null,
+                        automaton,
+                        workspace.list.bots,
+                        workspace.list.taskDirectory,
+                        workspace.list.tasksArchived,
+                    ],
+                    () => ({ kind: "activity", card: activity ? activityCard(activity) : null }),
+                );
+            }
+            if (content.kind === "markdown")
+                return canvasBodyKept(content, [], () => ({
+                    kind: "markdown",
+                    text: content.text,
+                }));
+            if (content.kind === "file") {
+                const file = canvas.files.get(widget.id);
+                return canvasBodyKept(content, [file], () => ({
+                    kind: "file",
+                    name: content.name,
+                    mediaType: content.mediaType,
+                    size: content.size,
+                    file,
+                }));
+            }
+            const html = canvas.html.get(widget.id);
+            return canvasBodyKept(content, [html], () => ({ kind: "html", html }));
+        })();
         return {
             id: widget.id,
             x: widget.x,
@@ -326,27 +405,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             // An answered form can be put away; nothing else on the canvas can.
             dismissible: content.kind === "genui" && content.form?.state === "submitted",
             dismissing: canvas.dismissing.has(widget.id),
-            body:
-                content.kind === "genui"
-                    ? {
-                          kind: "genui",
-                          render: content.render,
-                          images: content.images,
-                          ...(form ? { form } : {}),
-                      }
-                    : content.kind === "activity"
-                      ? { kind: "activity", card: activity ? activityCard(activity) : null }
-                      : content.kind === "markdown"
-                        ? { kind: "markdown", text: content.text }
-                        : content.kind === "file"
-                          ? {
-                                kind: "file",
-                                name: content.name,
-                                mediaType: content.mediaType,
-                                size: content.size,
-                                file: canvas.files.get(widget.id),
-                            }
-                          : { kind: "html", html: canvas.html.get(widget.id) },
+            body,
         };
     });
     const modelError = snapshot.modelErrors.get(automaton.id);

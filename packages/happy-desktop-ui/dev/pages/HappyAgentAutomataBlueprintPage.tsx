@@ -36,6 +36,7 @@ import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDial
 import type { HappyAgentAutomatonCanvasLayerProps } from "../../src/pages/automata/HappyAgentAutomatonCanvasLayer";
 import type { GenUiFormHost } from "../../src/genUi/genUiFormContext";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
+import { denseCanvas, denseUpdate } from "./automataDenseFixtures";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
 
 /** The component plan this page documents. The selector and the page header read the same value. */
@@ -811,13 +812,14 @@ function LivePage(props: {
     const [dismissing, setDismissing] = useState<ReadonlySet<string>>(new Set());
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
     const [error, setError] = useState<string>();
+    // A widget nothing happened to keeps its object, as the app's do.
     const widgets = props.canvas.widgets
         .filter((widget) => !gone.has(widget.id))
-        .map((widget) => ({
-            ...widget,
-            ...moved.get(widget.id),
-            dismissing: dismissing.has(widget.id),
-        }));
+        .map((widget) =>
+            moved.has(widget.id) || dismissing.has(widget.id)
+                ? { ...widget, ...moved.get(widget.id), dismissing: dismissing.has(widget.id) }
+                : widget,
+        );
     return (
         <HappyAgentAutomatonPage
             automaton={props.view}
@@ -845,6 +847,95 @@ function LivePage(props: {
             now={NOW}
             onChatOpenChange={noop}
         />
+    );
+}
+
+/**
+ * A busy automaton's canvas for profiling: `count` dense widgets, with one
+ * widget's render replaced and a log line added every second, and the page
+ * drawn again four times a second as a streaming chat draws it, while
+ * the page's address says `?dense=<count>`.
+ */
+function DenseSpecimen(props: { readonly count: number }) {
+    const [state, setState] = useState(() => ({
+        canvas: denseCanvas(props.count, NOW),
+        log: LOG,
+        tick: 0,
+        delta: 0,
+    }));
+    // Live only when asked for by size, so the Blueprint itself stays still.
+    const params = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
+    const live = params.get("dense") === String(props.count);
+    // `?dense-host=fresh` builds every widget's view and body anew on each
+    // draw, as a host that keeps nothing does; `kept` builds the views anew
+    // around the bodies it kept, as the app does; otherwise all are kept.
+    const host = params.get("dense-host");
+    const widgets =
+        host === "kept"
+            ? state.canvas.widgets.map((widget) => ({ ...widget }))
+            : host === "fresh"
+              ? state.canvas.widgets.map((widget) => ({
+                    ...widget,
+                    body:
+                        widget.body.kind === "activity" && widget.body.card
+                            ? {
+                                  kind: "activity" as const,
+                                  card: { ...widget.body.card, now: NOW + state.delta * 250 },
+                              }
+                            : { ...widget.body },
+                }))
+              : state.canvas.widgets;
+    // A new canvas on every draw, as a host drawing a streaming chat hands over.
+    const canvas = { widgets, arrows: state.delta >= 0 ? state.canvas.arrows : [] };
+    return (
+        <div
+            ref={(node) => {
+                if (!node || !live) return;
+                const updates = setInterval(
+                    () =>
+                        setState((current) => {
+                            const tick = current.tick + 1;
+                            const index = tick % current.canvas.widgets.length;
+                            return {
+                                ...current,
+                                tick,
+                                canvas: {
+                                    ...current.canvas,
+                                    widgets: current.canvas.widgets.map((widget, at) =>
+                                        at === index ? denseUpdate(widget, tick, NOW) : widget,
+                                    ),
+                                },
+                                log: [
+                                    ...current.log.slice(-40),
+                                    {
+                                        id: `dense-${String(tick)}`,
+                                        text: `Rechecked suite ${String(index)}: ${String(tick % 7)} failures.`,
+                                        at: NOW,
+                                    },
+                                ],
+                            };
+                        }),
+                    1_000,
+                );
+                const deltas = setInterval(
+                    () => setState((current) => ({ ...current, delta: current.delta + 1 })),
+                    250,
+                );
+                return () => {
+                    clearInterval(updates);
+                    clearInterval(deltas);
+                };
+            }}
+            style={{ display: "flex", height: "100%", width: "100%" }}
+        >
+            {page(
+                { ...automaton(STATUSES[1]!.status), name: "Test Doctor", log: state.log },
+                REPLIES,
+                true,
+                undefined,
+                canvas,
+            )}
+        </div>
     );
 }
 
@@ -1172,6 +1263,24 @@ export function HappyAgentAutomataBlueprintPage() {
                 window={WINDOW}
             >
                 <AskingSpecimen delayMs={4_000} draft="Also let Ada know" />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="For profiling: a busy automaton's canvas of 20 dense widgets (stat rows, progress bars, 30-row tables, notes) and arrows, with a live update and log line every second and the page drawn again four times a second, as a streaming chat draws it."
+                label="Dense canvas"
+                number="11"
+                screen="11-dense-1280x720"
+                window={WINDOW}
+            >
+                <DenseSpecimen count={20} />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="The same at three times the size: 60 widgets."
+                label="Dense canvas, ×3"
+                number="12"
+                screen="12-dense-x3-1280x720"
+                window={WINDOW}
+            >
+                <DenseSpecimen count={60} />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Instructions open in the editor a bot's settings use, said for an automaton: no picture control, and a hint that it can rewrite them itself."

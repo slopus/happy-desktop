@@ -5,6 +5,7 @@ import {
     useId,
     useRef,
     useState,
+    type CSSProperties,
     type ReactNode,
 } from "react";
 import { Button } from "../Button";
@@ -614,6 +615,8 @@ function GridView(props: { node: GenUiGrid }) {
                 };
             }}
             role="table"
+            // How many columns it has, for a host that lays them out its own way.
+            style={{ "--gen-ui-grid-columns": String(count) } as CSSProperties}
         >
             {node.children.map((child, index) => {
                 const row = Math.floor(index / count);

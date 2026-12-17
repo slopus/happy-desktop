@@ -22,9 +22,6 @@
     min-height: 0;
     overflow: hidden;
     background-color: var(--surface);
-    background-image: radial-gradient(circle, var(--happy-canvas-dot) 0.75px, transparent 1.25px);
-    background-position: var(--happy-canvas-x, 0) var(--happy-canvas-y, 0);
-    background-size: var(--happy-canvas-grid, 24px) var(--happy-canvas-grid, 24px);
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -32,6 +29,23 @@
 
 .happy-infinite-canvas[data-dragging] {
     cursor: grabbing;
+}
+
+/*
+ * The dots: their own layer, one grid unit at most (48px at 200%) larger than
+ * the frame, moved by less than a unit as the view pans, so a pan composites
+ * them and only a new magnification repaints them.
+ */
+.happy-infinite-canvas__dots {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% + 48px);
+    height: calc(100% + 48px);
+    background-image: radial-gradient(circle, var(--happy-canvas-dot) 0.75px, transparent 1.25px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    will-change: transform;
 }
 
 /* The world: laid out from the base at 100%, then moved and magnified whole. */
@@ -81,25 +95,4 @@
     height: 16px;
     margin: 0 4px;
     background: var(--divider);
-}
-
-/*
- * A glide the host asked for, such as to a card that needs an answer: the
- * world and its dots move together, then the view is the person's again.
- */
-.happy-infinite-canvas[data-gliding] {
-    transition:
-        background-position 360ms cubic-bezier(0.2, 0, 0, 1),
-        background-size 360ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.happy-infinite-canvas[data-gliding] > .happy-infinite-canvas__world {
-    transition: transform 360ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .happy-infinite-canvas[data-gliding],
-    .happy-infinite-canvas[data-gliding] > .happy-infinite-canvas__world {
-        transition: none;
-    }
 }

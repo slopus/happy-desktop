@@ -103,6 +103,142 @@ export interface InfiniteCanvasProps {
     style?: CSSProperties;
 }
 
+/** How long a glide the host asks for takes; a reader who prefers less motion is taken there at once. */
+const GLIDE_MS = 360;
+/** How long after the last move the world stops being its own layer and is drawn crisp at its scale. */
+const SETTLE_MS = 200;
+
+/** The view drawn straight onto the canvas's nodes, as the reader moves it. */
+interface CanvasViewDriver {
+    readonly worldAttach: (node: HTMLDivElement | null) => void;
+    readonly dotsAttach: (node: HTMLDivElement | null) => void;
+    readonly get: () => CanvasView;
+    /** Shows `next` at once, ending any glide. */
+    readonly show: (next: CanvasView) => void;
+    /** Moves to `next` over a moment. */
+    readonly glide: (next: CanvasView) => void;
+    /** Whether the reader holds the canvas, which keeps the world its own layer. */
+    readonly hold: (held: boolean) => void;
+    readonly dispose: () => void;
+}
+
+/**
+ * Drives the view imperatively. A pan or a zoom writes one transform on the
+ * world and one on the dots layer, and nothing the world's descendants
+ * inherit, so a move restyles no card and draws no React render; only a new
+ * magnification is told to React, for the bar. While the view moves the
+ * world is its own composited layer, moved and scaled as it was drawn; at
+ * rest it is drawn again, crisp, at its scale.
+ */
+function canvasViewDriverCreate(
+    initial: CanvasView,
+    scaleShow: (scale: number) => void,
+): CanvasViewDriver {
+    let view = initial;
+    let world: HTMLDivElement | null = null;
+    let dots: HTMLDivElement | null = null;
+    let glideFrame: number | null = null;
+    let settleTimer: ReturnType<typeof setTimeout> | null = null;
+    let held = false;
+    let grid = 0;
+
+    const paint = (): void => {
+        if (world)
+            world.style.transform = `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`;
+        if (!dots) return;
+        // The dots repeat every grid unit, so their layer only ever moves by
+        // less than one, and a pan composites without repainting them.
+        const unit = CANVAS_GRID_UNIT * view.scale;
+        const offset = (value: number) => (((value % unit) + unit) % unit) - unit;
+        if (unit !== grid) {
+            grid = unit;
+            dots.style.backgroundSize = `${String(unit)}px ${String(unit)}px`;
+        }
+        dots.style.transform = `translate(${String(offset(view.x))}px, ${String(offset(view.y))}px)`;
+    };
+    const settle = (): void => {
+        if (settleTimer !== null) clearTimeout(settleTimer);
+        settleTimer = null;
+        if (world && !held && glideFrame === null) world.style.willChange = "";
+    };
+    const moving = (): void => {
+        if (world) world.style.willChange = "transform";
+        if (settleTimer !== null) clearTimeout(settleTimer);
+        settleTimer = setTimeout(settle, SETTLE_MS);
+    };
+    const glideStop = (): void => {
+        if (glideFrame !== null) cancelAnimationFrame(glideFrame);
+        glideFrame = null;
+    };
+    const set = (next: CanvasView, tell: boolean): void => {
+        const scaled = next.scale !== view.scale;
+        view = next;
+        paint();
+        if (scaled && tell) scaleShow(next.scale);
+    };
+    return {
+        worldAttach(node) {
+            world = node;
+            paint();
+        },
+        dotsAttach(node) {
+            dots = node;
+            grid = 0;
+            paint();
+        },
+        get: () => view,
+        show(next) {
+            glideStop();
+            moving();
+            set(next, true);
+        },
+        glide(next) {
+            glideStop();
+            if (
+                typeof window.matchMedia === "function" &&
+                window.matchMedia("(prefers-reduced-motion: reduce)").matches
+            ) {
+                set(next, true);
+                return;
+            }
+            const from = view;
+            const started = performance.now();
+            const step = (now: number): void => {
+                const t = Math.min(1, (now - started) / GLIDE_MS);
+                // Ease out: quick to leave, gentle to arrive.
+                const k = 1 - Math.pow(1 - t, 3);
+                set(
+                    {
+                        x: from.x + (next.x - from.x) * k,
+                        y: from.y + (next.y - from.y) * k,
+                        scale: from.scale + (next.scale - from.scale) * k,
+                    },
+                    false,
+                );
+                moving();
+                if (t < 1) {
+                    glideFrame = requestAnimationFrame(step);
+                    return;
+                }
+                glideFrame = null;
+                scaleShow(next.scale);
+            };
+            glideFrame = requestAnimationFrame(step);
+        },
+        hold(next) {
+            held = next;
+            if (next) {
+                glideStop();
+                moving();
+            } else moving();
+        },
+        dispose() {
+            glideStop();
+            if (settleTimer !== null) clearTimeout(settleTimer);
+        },
+    };
+}
+
 /**
  * InfiniteCanvas — a dotted grid that goes on in every direction. Dragging
  * anywhere moves it, scrolling moves it too, and a pinch or a held ⌘/Ctrl
@@ -110,15 +246,15 @@ export interface InfiniteCanvasProps {
  * shows everything on it, and brings the base back.
  *
  * The view is the canvas's own local state: where someone is looking is
- * theirs, not the product's, and starts at the base each time it mounts.
+ * theirs, not the product's, and starts at the base each time it mounts. It
+ * is drawn imperatively (`canvasViewDriverCreate`), never through a render.
  */
 export function InfiniteCanvas(props: InfiniteCanvasProps) {
     const insetTop = props.insetTop ?? 0;
-    const [view, setView] = useState<CanvasView>(() => baseView(insetTop));
-    // A glide the host asked for animates the view; any move of the person's own ends it.
-    const [gliding, setGliding] = useState(false);
+    // The magnification as the bar shows it: the one part of the view React draws.
+    const [scale, setScale] = useState(1);
+    const [driver] = useState(() => canvasViewDriverCreate(baseView(insetTop), setScale));
     const frame = useRef<HTMLDivElement>(null);
-    const world = useRef<HTMLDivElement>(null);
     const drag = useRef<{
         pointerId: number;
         x: number;
@@ -127,7 +263,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         moving: boolean;
     } | null>(null);
 
-    // eslint-disable-next-line happy-react/no-layout-effect -- a pinch and a modified wheel must cancel the page's own zoom, which a React wheel handler cannot do because React attaches wheel passively at the root
+    // eslint-disable-next-line happy-react/no-layout-effect -- a pinch and a modified wheel must cancel the page's own zoom, which a React wheel handler cannot do because React attaches wheel passively at the root; the cleanup also ends a glide still running
     useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
@@ -141,18 +277,18 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             )
                 return;
             event.preventDefault();
-            setGliding(false);
+            const current = driver.get();
             if (!zooming) {
-                setView((current) => ({
+                driver.show({
                     ...current,
                     x: current.x - event.deltaX,
                     y: current.y - event.deltaY,
-                }));
+                });
                 return;
             }
             const rect = element.getBoundingClientRect();
             const factor = Math.pow(2, -event.deltaY / WHEEL_ZOOM_DIVISOR);
-            setView((current) =>
+            driver.show(
                 viewZoomed(
                     current,
                     current.scale * factor,
@@ -162,8 +298,11 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             );
         };
         element.addEventListener("wheel", wheel, { passive: false });
-        return () => element.removeEventListener("wheel", wheel);
-    }, []);
+        return () => {
+            element.removeEventListener("wheel", wheel);
+            driver.dispose();
+        };
+    }, [driver]);
 
     const frameSize = () => {
         const rect = frame.current?.getBoundingClientRect();
@@ -173,40 +312,40 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         glideTo(rect) {
             const size = frameSize();
             const room = { width: size.width, height: size.height - insetTop };
-            setView((current) => {
-                const scale =
-                    current.scale < USABLE_SCALE ? scaleClamped(USABLE_SCALE) : current.scale;
-                const width = rect.width * scale;
-                const height = rect.height * scale;
-                // Centred where it fits; its top left in from the frame's where it does not.
-                const left =
-                    width <= room.width - FIT_INSET * 2 ? (room.width - width) / 2 : FIT_INSET;
-                const top =
-                    height <= room.height - FIT_INSET * 2
-                        ? insetTop + (room.height - height) / 2
-                        : insetTop + FIT_INSET;
-                return { x: left - rect.x * scale, y: top - rect.y * scale, scale };
-            });
-            setGliding(true);
+            const current = driver.get();
+            const next = current.scale < USABLE_SCALE ? scaleClamped(USABLE_SCALE) : current.scale;
+            const width = rect.width * next;
+            const height = rect.height * next;
+            // Centred where it fits; its top left in from the frame's where it does not.
+            const left = width <= room.width - FIT_INSET * 2 ? (room.width - width) / 2 : FIT_INSET;
+            const top =
+                height <= room.height - FIT_INSET * 2
+                    ? insetTop + (room.height - height) / 2
+                    : insetTop + FIT_INSET;
+            driver.glide({ x: left - rect.x * next, y: top - rect.y * next, scale: next });
         },
     }));
 
     const zoomBy = (direction: 1 | -1): void => {
         const size = frameSize();
-        setView(
+        const current = driver.get();
+        driver.show(
             viewZoomed(
-                view,
-                zoomStep(view.scale, direction),
+                current,
+                zoomStep(current.scale, direction),
                 size.width / 2,
                 insetTop + (size.height - insetTop) / 2,
             ),
         );
     };
     /** Everything on the canvas, centred in the frame, no larger than 100%. */
-    const showEverything = (): void => {
-        const content = world.current;
+    const showEverything = (event: { currentTarget: HTMLElement }): void => {
+        const content = event.currentTarget
+            .closest(".happy-infinite-canvas")
+            ?.querySelector<HTMLElement>(".happy-infinite-canvas__world");
         if (!content) return;
         const size = frameSize();
+        const current = driver.get();
         // Everything marked as standing on the canvas, else the world's own
         // children, measured as drawn and taken back to canvas units at 100%.
         const marked = content.querySelectorAll<HTMLElement>("[data-canvas-item]");
@@ -221,42 +360,40 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         let bottom = 0;
         for (const item of items) {
             const box = item.getBoundingClientRect();
-            left = Math.min(left, (box.left - origin.left) / view.scale);
-            top = Math.min(top, (box.top - origin.top) / view.scale);
-            right = Math.max(right, (box.right - origin.left) / view.scale);
-            bottom = Math.max(bottom, (box.bottom - origin.top) / view.scale);
+            left = Math.min(left, (box.left - origin.left) / current.scale);
+            top = Math.min(top, (box.top - origin.top) / current.scale);
+            right = Math.max(right, (box.right - origin.left) / current.scale);
+            bottom = Math.max(bottom, (box.bottom - origin.top) / current.scale);
         }
         const width = Math.max(1, right - left);
         const height = Math.max(1, bottom - top);
-        const scale = scaleClamped(
+        const fit = scaleClamped(
             Math.min(
                 1,
                 (size.width - FIT_INSET * 2) / width,
                 (size.height - insetTop - FIT_INSET * 2) / height,
             ),
         );
-        setView({
-            x: (size.width - width * scale) / 2 - left * scale,
-            y: insetTop + (size.height - insetTop - height * scale) / 2 - top * scale,
-            scale,
+        driver.show({
+            x: (size.width - width * fit) / 2 - left * fit,
+            y: insetTop + (size.height - insetTop - height * fit) / 2 - top * fit,
+            scale: fit,
         });
     };
 
-    const grid = CANVAS_GRID_UNIT * view.scale;
     return (
         <div
             className={["happy-infinite-canvas", props.className].filter(Boolean).join(" ")}
-            data-gliding={gliding ? "" : undefined}
             data-happy-desktop-ui="infinite-canvas"
             data-testid={props["data-testid"]}
             onPointerCancel={(event) => {
                 if (drag.current?.pointerId !== event.pointerId) return;
                 drag.current = null;
+                driver.hold(false);
                 event.currentTarget.removeAttribute("data-dragging");
             }}
             onPointerDown={(event) => {
                 if (event.button !== 0) return;
-                setGliding(false);
                 // The bar's own controls press as buttons, never as a drag, and
                 // what drags something of its own on the canvas never pans it.
                 const target = event.target as HTMLElement;
@@ -281,36 +418,30 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                     if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
                     event.currentTarget.setPointerCapture(event.pointerId);
                     event.currentTarget.setAttribute("data-dragging", "");
+                    driver.hold(true);
                 }
                 drag.current = { ...held, x: event.clientX, y: event.clientY, moving: true };
-                setView((previous) => ({ ...previous, x: previous.x + dx, y: previous.y + dy }));
+                const current = driver.get();
+                driver.show({ ...current, x: current.x + dx, y: current.y + dy });
             }}
             onPointerUp={(event) => {
                 if (drag.current?.pointerId !== event.pointerId) return;
+                if (drag.current.moving) driver.hold(false);
                 drag.current = null;
                 event.currentTarget.removeAttribute("data-dragging");
             }}
             ref={frame}
-            style={
-                {
-                    ...props.style,
-                    "--happy-canvas-grid": `${String(grid)}px`,
-                    "--happy-canvas-x": `${String(view.x)}px`,
-                    "--happy-canvas-y": `${String(view.y)}px`,
-                } as CSSProperties
-            }
+            style={props.style}
         >
+            <div
+                aria-hidden
+                className="happy-infinite-canvas__dots"
+                ref={(node) => driver.dotsAttach(node)}
+            />
             <div
                 className="happy-infinite-canvas__world"
                 data-happy-desktop-ui="infinite-canvas-world"
-                onTransitionEnd={(event) => {
-                    // The world's own glide, not a card's on it.
-                    if (event.target === event.currentTarget) setGliding(false);
-                }}
-                ref={world}
-                style={{
-                    transform: `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`,
-                }}
+                ref={(node) => driver.worldAttach(node)}
             >
                 {props.children}
             </div>
@@ -320,7 +451,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             >
                 <Button
                     aria-label="Zoom out"
-                    disabled={view.scale <= ZOOM_MIN + SCALE_EPSILON}
+                    disabled={scale <= ZOOM_MIN + SCALE_EPSILON}
                     iconOnly
                     onClick={() => zoomBy(-1)}
                     size="small"
@@ -332,11 +463,11 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                     className="happy-infinite-canvas__zoom"
                     data-happy-desktop-ui="infinite-canvas-zoom"
                 >
-                    {`${String(Math.round(view.scale * 100))}%`}
+                    {`${String(Math.round(scale * 100))}%`}
                 </span>
                 <Button
                     aria-label="Zoom in"
-                    disabled={view.scale >= ZOOM_MAX - SCALE_EPSILON}
+                    disabled={scale >= ZOOM_MAX - SCALE_EPSILON}
                     iconOnly
                     onClick={() => zoomBy(1)}
                     size="small"
@@ -358,7 +489,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
                 <Button
                     aria-label="Focus on base"
                     iconOnly
-                    onClick={() => setView(baseView(insetTop))}
+                    onClick={() => driver.show(baseView(insetTop))}
                     size="small"
                     title="Focus on base"
                     variant="ghost"
