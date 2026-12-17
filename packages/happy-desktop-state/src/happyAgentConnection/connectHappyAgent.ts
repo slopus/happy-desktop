@@ -43,6 +43,7 @@ import {
     type Message,
     type MessageBlock,
     type MessageMode,
+    type MutationOnlyRequest,
     type MessageStream,
     type MessageStreamEvent,
     type Profile,
@@ -340,6 +341,17 @@ interface SessionEntry {
     /** Context measurement preserved at each observed terminal run boundary. */
     runFinalContextTokens: Map<string, number>;
     hasMore: boolean;
+    /**
+     * A window read around one message (docs/sidebar-folders-mentions-presence.md, 3.5) left a
+     * hole between its newest run and the history held after it: `runId` and `messageId` are the
+     * window's newest, `tailRunId` the oldest run held after the hole.
+     */
+    gap?: { readonly runId: string; readonly messageId: string; readonly tailRunId: string };
+    gapFilling: boolean;
+    /** Counts window reads, so a window that lands after a newer one was asked for is let go. */
+    windowReads: number;
+    /** Counts history reloads, so a window read across one is read again. */
+    historyReloads: number;
     loading: Promise<void> | undefined;
     loadRequestedRevision: number;
     loadCompletedRevision: number;
@@ -608,7 +620,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      */
     const heldDraftSaves = new Map<string, DraftSave>();
     const draftRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
-    const heldReads = new Set<string>();
+    /** Reads held while writes are, by session, with the newest message each reaches. */
+    const heldReads = new Map<string, string | undefined>();
     // Whether the daemon answering admits mutations. A daemon's drain is
     // sticky, so this only becomes true again for a replacement process.
     let admitting = true;
@@ -1258,6 +1271,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             mediaUrl: toolCallMediaUrl,
             attachmentUrl: (agentId, attachment) => client.attachmentUrl(agentId, attachment),
             hasMore: entry.hasMore,
+            ...(entry.gap === undefined ? {} : { gapAfterRunId: entry.gap.runId }),
             messages: [...entry.messages.values()],
             invalidMessages: [...entry.invalidMessages.values()],
             userProfiles: users.profiles,
@@ -2217,13 +2231,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * hole between it and them, so then nothing older is kept and the reader pages back again.
      * A run whose stream skipped text is not trusted, nor anything older than it.
      */
-    const olderRunsKept = (
-        entry: SessionEntry,
-        page: readonly Run[],
-    ): { runs: (Run & { messages: Message[] })[]; hasMore: boolean } | undefined => {
-        const oldest = [...page].sort(runCompare)[0];
-        if (oldest === undefined || !entry.runs.has(oldest.id)) return undefined;
-        const held = runsOrderedOf(entry);
+    /** The messages held for each run of a session. */
+    const heldMessagesByRun = (entry: SessionEntry): Map<string, Message[]> => {
         const messagesByRun = new Map<string, Message[]>();
         for (const { message, runId } of entry.messages.values()) {
             if (runId === null) continue;
@@ -2231,6 +2240,32 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (messages === undefined) messagesByRun.set(runId, [message]);
             else messages.push(message);
         }
+        return messagesByRun;
+    };
+
+    /**
+     * The window read around a message that a reader is parked in, before its hole, kept across a
+     * reload of the session's newest history so the reader stays where they are.
+     */
+    const anchoredRunsKept = (entry: SessionEntry): (Run & { messages: Message[] })[] => {
+        const gap = entry.gap;
+        if (gap === undefined || entry.subscribers.size === 0) return [];
+        const tailStart = entry.runs.get(gap.tailRunId)?.startedAt;
+        if (tailStart === undefined) return [];
+        const messagesByRun = heldMessagesByRun(entry);
+        return runsOrderedOf(entry)
+            .filter((run) => run.startedAt < tailStart)
+            .map((run) => ({ ...run, messages: messagesByRun.get(run.id) ?? [] }));
+    };
+
+    const olderRunsKept = (
+        entry: SessionEntry,
+        page: readonly Run[],
+    ): { runs: (Run & { messages: Message[] })[]; hasMore: boolean } | undefined => {
+        const oldest = [...page].sort(runCompare)[0];
+        if (oldest === undefined || !entry.runs.has(oldest.id)) return undefined;
+        const held = runsOrderedOf(entry);
+        const messagesByRun = heldMessagesByRun(entry);
         const runs: (Run & { messages: Message[] })[] = [];
         for (let index = held.findIndex((run) => run.id === oldest.id) - 1; index >= 0; index--) {
             const run = held[index]!;
@@ -2313,7 +2348,18 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const pendingSends = [...entry.messages.values()].filter(
                     (message) => message.pendingSend,
                 );
-                const kept = history.hasMore ? olderRunsKept(entry, history.runs) : undefined;
+                // A window read around an older message that a reader is parked in stays,
+                // with the hole between it and the newest history read now.
+                const anchored = anchoredRunsKept(entry);
+                const kept =
+                    anchored.length > 0
+                        ? undefined
+                        : history.hasMore && entry.gap === undefined
+                          ? olderRunsKept(entry, history.runs)
+                          : undefined;
+                const hasMoreBeforeAnchored = entry.hasMore;
+                entry.gap = undefined;
+                entry.historyReloads += 1;
                 entry.messages.clear();
                 // A placeholder in an older run kept stays; the read places every other again.
                 const keptRunIds = new Set(kept?.runs.map((run) => run.id));
@@ -2324,6 +2370,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 entry.runs.clear();
                 entry.runsOrdered = undefined;
                 if (kept !== undefined) ingestSessionHistory(entry, kept.runs, []);
+                if (anchored.length > 0) ingestSessionHistory(entry, anchored, []);
                 ingestSessionHistory(entry, history.runs, bootstrap.pending);
                 entry.messageStreams = agentMessageStreamsAfterRead(
                     entry.messageStreams,
@@ -2342,6 +2389,24 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 }
                 entry.hasMore = kept?.hasMore ?? history.hasMore;
+                if (anchored.length > 0) {
+                    const newestRead = [...history.runs].sort(runCompare);
+                    const anchoredIds = new Set(anchored.map((run) => run.id));
+                    const joined =
+                        !history.hasMore || newestRead.some((run) => anchoredIds.has(run.id));
+                    const head = anchored.at(-1)!;
+                    const headMessage = head.messages.at(-1);
+                    const tail = newestRead.find((run) => !anchoredIds.has(run.id));
+                    const readOldest = newestRead[0]?.startedAt ?? Number.POSITIVE_INFINITY;
+                    if (!joined || readOldest > anchored[0]!.startedAt)
+                        entry.hasMore = hasMoreBeforeAnchored;
+                    if (!joined && headMessage !== undefined && tail !== undefined)
+                        entry.gap = {
+                            runId: head.id,
+                            messageId: headMessage.id,
+                            tailRunId: tail.id,
+                        };
+                }
                 if (activity !== undefined) setActivity(entry, activity);
                 if (question !== undefined) entry.question = question.question;
                 entry.historyLoaded = true;
@@ -2556,6 +2621,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             runs: new Map(),
             runFinalContextTokens: new Map(),
             hasMore: false,
+            gapFilling: false,
+            windowReads: 0,
+            historyReloads: 0,
             loading: undefined,
             historyLoaded: false,
             snapshotReads: 0,
@@ -3687,6 +3755,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
         entry.runsOrdered = undefined;
         entry.hasMore = true;
+        if (entry.gap !== undefined && !entry.runs.has(entry.gap.runId)) entry.gap = undefined;
         clearUserIndex(entry);
         for (const { message } of entry.messages.values()) indexMessageUser(entry, message);
         if (watched) publishSession(entry);
@@ -5584,26 +5653,28 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         );
     };
 
-    const sessionReadMark = (sessionId: string): string => {
+    const sessionReadMark = (sessionId: string, messageId?: string): string => {
         const mutationId = nextId();
         if (writesHeld()) {
-            heldReads.add(sessionId);
+            heldReads.set(sessionId, messageId);
             return mutationId;
         }
+        const request: MutationOnlyRequest & { messageId?: string } = {
+            mutationId,
+            ...(messageId === undefined ? {} : { messageId }),
+        };
         return mutation(
             "mark_session_read",
             mutationId,
             async () => {
                 try {
-                    return await client.markAgentRead(
-                        sessionId,
-                        { mutationId },
-                        { signal: deadlineSignal() },
-                    );
+                    return await client.markAgentRead(sessionId, request, {
+                        signal: deadlineSignal(),
+                    });
                 } catch (error) {
                     if (!drainingRefusal(error)) throw error;
                     admittingSet(false);
-                    heldReads.add(sessionId);
+                    heldReads.set(sessionId, messageId);
                     return undefined;
                 }
             },
@@ -5626,9 +5697,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (pendingDraftSaves.has(sessionId)) continue;
             draftSave(sessionId, save);
         }
-        for (const sessionId of [...heldReads]) {
+        for (const [sessionId, messageId] of [...heldReads]) {
             heldReads.delete(sessionId);
-            sessionReadMark(sessionId);
+            sessionReadMark(sessionId, messageId);
         }
     };
 
@@ -6461,6 +6532,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 loadMore: (token) => {
                     void loadEarlier(connectedEntry, token);
                 },
+                messageWindowRead: (messageId) => messageWindowRead(connectedEntry, messageId),
+                gapFill: () => {
+                    void gapFill(connectedEntry);
+                },
                 followingSet: (following) => {
                     subscriber.following = following;
                 },
@@ -6820,8 +6895,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `agent:${sessionId}`,
             );
         },
-        markSessionRead(sessionId) {
-            return sessionReadMark(sessionId);
+        markSessionRead(sessionId, messageId) {
+            return sessionReadMark(sessionId, messageId);
         },
         sendMessage(sessionId, message, prepared) {
             const mutationId = nextId();
@@ -8068,6 +8143,139 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             publishSession(entry);
             // A page that lands after its reader left is let go again with the rest.
             if (entry.subscribers.size === 0) trimHistory(entry.id);
+        }
+    }
+
+    /**
+     * Makes sure one message of a session is held, reading the window around it when it is not
+     * (docs/sidebar-folders-mentions-presence.md, 3.5): `missing` when the conversation does not
+     * hold it, or the reader may not see it. A window that does not reach the history already
+     * held leaves a hole after it, which `gapFill` closes a page at a time.
+     */
+    async function messageWindowRead(
+        entry: SessionEntry,
+        messageId: string,
+        reread = false,
+    ): Promise<"held" | "missing"> {
+        await ensureSessionLoaded(entry).catch(() => undefined);
+        if (entry.messages.has(messageId)) return "held";
+        const read = ++entry.windowReads;
+        const reloads = entry.historyReloads;
+        let page: Awaited<ReturnType<typeof client.getMessages>>;
+        try {
+            page = await client.getMessages(
+                entry.id,
+                { around: messageId, limit: DEFAULT_HISTORY_LIMIT / 2, omitToolData: false },
+                { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) },
+            );
+        } catch (error) {
+            if (
+                (error instanceof HappyAgentApiError ||
+                    error instanceof HappyCloudRequestRefusal) &&
+                (error.status === 404 || error.status === 403)
+            )
+                return "missing";
+            throw error;
+        }
+        await ensureMessageUsers(page.runs.flatMap((run) => run.messages));
+        // A newer window read wins; its reveal supersedes this one.
+        if (closed || entry.windowReads !== read) return "missing";
+        // The history this window was to join was read again meanwhile: read it once more.
+        if (entry.historyReloads !== reloads)
+            return reread ? "missing" : messageWindowRead(entry, messageId, true);
+        // Still pending, the message is the agent's newest, held with the session.
+        if (page.anchorPending === true || entry.messages.has(messageId))
+            return entry.messages.has(messageId) ? "held" : "missing";
+        const held = runsOrderedOf(entry);
+        const window = [...page.runs].sort(runCompare);
+        // The history held is the newest history, and before it any earlier window with its hole.
+        const tailStart =
+            entry.gap === undefined
+                ? held[0]?.startedAt
+                : entry.runs.get(entry.gap.tailRunId)?.startedAt;
+        const tailIds = new Set(
+            held
+                .filter((run) => tailStart !== undefined && run.startedAt >= tailStart)
+                .map((run) => run.id),
+        );
+        const tailJoined =
+            page.hasMoreAfter === false ||
+            tailStart === undefined ||
+            window.some((run) => tailIds.has(run.id));
+        const headJoined = window.some((run) => entry.runs.has(run.id) && !tailIds.has(run.id));
+        if (!headJoined && tailIds.size < held.length) {
+            // An earlier window this one does not touch goes with its hole.
+            for (const run of held) if (!tailIds.has(run.id)) entry.runs.delete(run.id);
+            for (const [id, message] of entry.messages)
+                if (message.runId !== null && !tailIds.has(message.runId))
+                    entry.messages.delete(id);
+            entry.runsOrdered = undefined;
+        }
+        const oldestHeld = runsOrderedOf(entry)[0];
+        ingestSessionHistory(entry, window, []);
+        entry.runsOrdered = undefined;
+        // What lies before the window is known only where it reaches past what was held.
+        if (
+            oldestHeld === undefined ||
+            (window[0] !== undefined && window[0].startedAt <= oldestHeld.startedAt)
+        )
+            entry.hasMore = page.hasMoreBefore ?? page.hasMore;
+        // The hole left is the one between the newest run before the newest history and it.
+        const ordered = runsOrderedOf(entry);
+        const tailRun =
+            tailJoined || tailStart === undefined
+                ? undefined
+                : ordered.find((run) => run.startedAt >= tailStart);
+        const head =
+            tailRun === undefined
+                ? undefined
+                : ordered.filter((run) => run.startedAt < tailRun.startedAt).at(-1);
+        const headMessage = head === undefined ? undefined : heldMessagesByRun(entry).get(head.id);
+        const lastMessage = headMessage
+            ?.slice()
+            .sort((left, right) => left.createdAt - right.createdAt)
+            .at(-1);
+        entry.gap =
+            tailRun === undefined || head === undefined || lastMessage === undefined
+                ? undefined
+                : { runId: head.id, messageId: lastMessage.id, tailRunId: tailRun.id };
+        publishSession(entry, true);
+        return entry.messages.has(messageId) ? "held" : "missing";
+    }
+
+    /** Reads the page after a window read around a message, closing its hole when it reaches. */
+    async function gapFill(entry: SessionEntry): Promise<void> {
+        const gap = entry.gap;
+        if (gap === undefined || entry.gapFilling) return;
+        entry.gapFilling = true;
+        try {
+            const page = await client.getMessages(
+                entry.id,
+                { after: gap.messageId, limit: DEFAULT_HISTORY_LIMIT, omitToolData: false },
+                { signal: deadlineSignal(SNAPSHOT_RESPONSE_TIMEOUT_MS) },
+            );
+            await ensureMessageUsers(page.runs.flatMap((run) => run.messages));
+            if (closed || entry.gap !== gap) return;
+            const tailStart = entry.runs.get(gap.tailRunId)?.startedAt;
+            const runs = [...page.runs].sort(runCompare);
+            ingestSessionHistory(entry, runs, []);
+            entry.runsOrdered = undefined;
+            const newest = runs.at(-1);
+            const lastMessage = newest?.messages.at(-1);
+            const reached =
+                !page.hasMore ||
+                tailStart === undefined ||
+                newest === undefined ||
+                lastMessage === undefined ||
+                newest.startedAt >= tailStart;
+            entry.gap = reached
+                ? undefined
+                : { runId: newest.id, messageId: lastMessage.id, tailRunId: gap.tailRunId };
+        } catch {
+            // The hole stays; the reader reaching it again asks again.
+        } finally {
+            entry.gapFilling = false;
+            publishSession(entry, true);
         }
     }
 

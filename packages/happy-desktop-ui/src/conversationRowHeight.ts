@@ -2113,6 +2113,7 @@ export function conversationRowHeight(
                   MEDIA_MARGIN_BARE +
                   card;
     }
+    if (entry.kind === "historyGap") return UNREAD_DIVIDER_HEIGHT;
     if (entry.kind === "unreadDivider")
         return context.people === undefined || context.people === "agent"
             ? UNREAD_DIVIDER_HEIGHT

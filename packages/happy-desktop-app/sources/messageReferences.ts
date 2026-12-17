@@ -364,6 +364,8 @@ export function messageReferencesCreate(input: {
     readonly onArtifactOpen?: (artifactId: HappyAgentArtifactId, version?: number) => void;
     /** Opens a Space live or in draft preview on the current server. */
     readonly onSpaceOpen?: (spaceId: string, preview: boolean) => void;
+    /** Opens a link to one message; absent, such a link reads as its words. */
+    readonly onMessageLinkOpen?: (url: string) => void;
     /** Opens a group on one of its conversations, or where it was left. */
     readonly onGroupOpen?: (groupId: HappyAgentGroupId, agentId?: string) => void;
     /** The Surfaces a reference can name; absent, every one stays inert. */
@@ -387,6 +389,7 @@ export function messageReferencesCreate(input: {
         ...(input.webOrigin === undefined ? {} : { webOrigin: input.webOrigin }),
         ...(input.handbook === undefined ? {} : { handbook: input.handbook }),
         ...(input.onSpaceOpen ? { spaceOpen: input.onSpaceOpen } : {}),
+        ...(input.onMessageLinkOpen ? { messageLinkOpen: input.onMessageLinkOpen } : {}),
         ...(input.onArtifactOpen === undefined
             ? {}
             : {

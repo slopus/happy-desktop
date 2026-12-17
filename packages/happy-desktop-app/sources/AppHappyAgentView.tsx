@@ -20,6 +20,7 @@ import {
     type HappyAgentFolderEditor,
     type HappyAgentFolderItemRef,
     type HappyAgentFoldersSnapshot,
+    type HappyAgentConversationReadsSnapshot,
     type HappyAgentFoldersStore,
     type HappyAgentTeamRoster,
     type SpaceNavigation,
@@ -109,6 +110,8 @@ import {
     happyExternalLinkFormat,
     happyShareLinkFormat,
     happyCloudWebLinkFormat,
+    happyMessageLinkFormat,
+    type ConversationMessageEntry,
     isHappyUrl,
     happyAgentComputerMonitorLinkParse,
     happyAgentClockStoreCreate,
@@ -1229,6 +1232,9 @@ export interface AppHappyAgentSession {
      * through its availability whether the server has them.
      */
     readonly folders?: () => import("happy-desktop-state").HappyAgentFoldersStore | undefined;
+    readonly conversationReads?: () =>
+        | import("happy-desktop-state").HappyAgentConversationReadsStore
+        | undefined;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -3649,6 +3655,70 @@ const FOLDERS_NONE: HappyAgentFoldersSnapshot = {
     editor: undefined,
 };
 const foldersNone = () => FOLDERS_NONE;
+const CONVERSATION_READS_NONE: HappyAgentConversationReadsSnapshot = {
+    availability: "unknown",
+    reads: new Map(),
+};
+const conversationReadsNone = () => CONVERSATION_READS_NONE;
+
+/**
+ * How many unread mentions of the reader a folder item's conversations hold:
+ * a task's across its own conversation and every subtask of it, a bot's and an
+ * automaton's in their one conversation.
+ */
+function folderItemMentions(
+    happyAgent: AppHappyAgentEntry,
+    automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
+    reads: HappyAgentConversationReadsSnapshot,
+    taskMentions: ReadonlyMap<string, number>,
+    ref: HappyAgentFolderItemRef,
+): number {
+    if (reads.availability !== "available") return 0;
+    switch (ref.kind) {
+        case "task":
+            return taskMentions.get(ref.id) ?? 0;
+        case "bot": {
+            const bot = happyAgent.bots.find((entry) => entry.id === ref.id);
+            return bot === undefined ? 0 : (reads.reads.get(bot.conversation.id)?.mentions ?? 0);
+        }
+        case "automaton": {
+            const automaton = automata.automata.find((entry) => entry.id === ref.id);
+            return automaton === undefined
+                ? 0
+                : (reads.reads.get(automaton.agentId)?.mentions ?? 0);
+        }
+        case "channel":
+        case "space":
+            return 0;
+    }
+}
+
+/** The unread mentions of the reader in each task, its own conversation's and its subtasks'. */
+function taskMentionsOf(reads: HappyAgentConversationReadsSnapshot): ReadonlyMap<string, number> {
+    const totals = new Map<string, number>();
+    for (const read of reads.reads.values())
+        if (read.taskId !== null && read.mentions > 0)
+            totals.set(read.taskId, (totals.get(read.taskId) ?? 0) + read.mentions);
+    return totals;
+}
+
+/** The rows of a section with the mentions of the reader each one holds counted on it. */
+function sidebarMentionsCount(
+    sections: readonly SidebarSection[],
+    mentionsOf: (rowId: string) => number,
+): SidebarSection[] {
+    return sections.map((section) => {
+        let changed = false;
+        const items = section.items.map((item) => {
+            if (item.kind === "section") return item;
+            const mentions = mentionsOf(item.id);
+            if (mentions === 0) return item;
+            changed = true;
+            return { ...item, badge: mentions, badgeTone: "accent" as const, badgeMention: true };
+        });
+        return changed ? { ...section, items } : section;
+    });
+}
 
 /** The row id an item's own section draws it under on this server. */
 function folderItemRowId(
@@ -3970,6 +4040,47 @@ function activityAgentDestination(
  * Where selecting one of a Happy Agent's sidebar rows goes: the group it addresses and the
  * conversation that opens there, if any. Nothing for a bot still being made.
  */
+/**
+ * Where a row's oldest unread mention of the reader is, to open the row at it
+ * rather than at its newest message: a task's may be in any conversation of
+ * it, its membership naming the one to go to first.
+ */
+function rowMentionTarget(
+    happyAgent: AppHappyAgentEntry,
+    rowId: string,
+    reads: HappyAgentConversationReadsSnapshot,
+): { readonly groupId: string; readonly chatId: string; readonly messageId: string } | undefined {
+    if (reads.availability !== "available") return undefined;
+    const destination = rowDestination(happyAgent, rowId);
+    if (destination?.chatId === undefined) return undefined;
+    const task = tasksShown(happyAgent).find((entry) => entry.workspaceId === rowId);
+    const candidates =
+        task === undefined
+            ? [destination.chatId]
+            : [
+                  task.conversation.unreadMentionAgentId,
+                  task.conversation.id,
+                  ...[...reads.reads.values()]
+                      .filter((read) => read.taskId === task.id)
+                      .map((read) => read.agentId),
+              ];
+    for (const agentId of candidates) {
+        if (agentId === undefined) continue;
+        const read = reads.reads.get(agentId);
+        if (read === undefined || read.mentions === 0 || read.firstMentionId === null) continue;
+        // A subtask's conversation opens in its own group, as its row does.
+        const subtask = happyAgentBotSubtasks([...happyAgent.bots, ...tasksShown(happyAgent)]).find(
+            (entry) => entry.conversation.id === agentId,
+        );
+        return {
+            groupId: subtask?.workspaceId ?? destination.groupId,
+            chatId: agentId,
+            messageId: read.firstMentionId,
+        };
+    }
+    return undefined;
+}
+
 function rowDestination(
     happyAgent: AppHappyAgentEntry,
     rowId: string,
@@ -4789,6 +4900,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         foldersStore?.get ?? foldersNone,
     );
     const foldersShown = active !== undefined && folders.availability === "available";
+    // The reader's mentions in agent conversations, counted on their rows.
+    const conversationReadsStore = active?.session?.conversationReads?.();
+    const conversationReads = useSyncExternalStore(
+        conversationReadsStore?.subscribe ?? SUBSCRIBE_NONE,
+        conversationReadsStore?.get ?? conversationReadsNone,
+        conversationReadsStore?.get ?? conversationReadsNone,
+    );
     const spaceSurface: SpacesProps | undefined =
         spaces && active?.session && props.onSpaceOpen
             ? {
@@ -5298,12 +5416,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             directory,
         ),
     ];
+    const taskMentions = taskMentionsOf(conversationReads);
+    const sidebarSectionsCounted =
+        active && conversationReads.availability === "available"
+            ? sidebarMentionsCount(sidebarSectionsBase, (rowId) => {
+                  const ref = folderItemRefOf(active, rowId);
+                  if (ref !== undefined)
+                      return folderItemMentions(
+                          active,
+                          automata,
+                          conversationReads,
+                          taskMentions,
+                          ref,
+                      );
+                  // A subtask's row is its own conversation's.
+                  const row = happyAgentItemParse(rowId);
+                  return row.happyAgentId === active.id
+                      ? (conversationReads.reads.get(row.id)?.mentions ?? 0)
+                      : 0;
+              })
+            : sidebarSectionsBase;
     const foldersLaid =
         foldersShown && active
             ? foldersArrange(
                   // Pin groups are the server's projection of private folders:
                   // the folders themselves stand in their place.
-                  sidebarSectionsBase.filter(
+                  sidebarSectionsCounted.filter(
                       (section) => section.id !== happyAgentPinsSectionId(active.id),
                   ),
                   folders.folders,
@@ -5323,7 +5461,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               ? ([...messaging.channels, ...messaging.dms].find(
                                     (entry) => entry.channel.id === ref.id,
                                 )?.read.mentions ?? 0)
-                              : 0,
+                              : folderItemMentions(
+                                    active,
+                                    automata,
+                                    conversationReads,
+                                    taskMentions,
+                                    ref,
+                                ),
                   },
               )
             : undefined;
@@ -5334,7 +5478,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 section.items.length > 0 ||
                 !active ||
                 section.id !== happyAgentTasksSectionId(active.id),
-        ) ?? sidebarSectionsBase;
+        ) ?? sidebarSectionsCounted;
     /** The folder item a row (in a folder or in its own section) is. */
     const folderRefOf = (rowId: string): HappyAgentFolderItemRef | undefined =>
         active ? folderItemRefOf(active, folderOccurrenceBase(rowId)) : undefined;
@@ -5836,6 +5980,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
+                // A row holding a mention of the reader opens at the oldest one.
+                const mention =
+                    happyAgent.id === active?.id
+                        ? rowMentionTarget(happyAgent, row.id, conversationReads)
+                        : undefined;
+                if (mention) {
+                    props.onChatSelect(happyAgent.id, mention.groupId, mention.chatId);
+                    void happyAgent.session?.workspace
+                        .messageReveal(mention.chatId as HappyAgentSessionId, mention.messageId)
+                        .catch(() => undefined);
+                    return;
+                }
                 const destination = rowDestination(happyAgent, row.id);
                 workspaceChangesShowOnOpen(
                     happyAgent.session?.workspace,
@@ -11460,7 +11616,20 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
                 {...(workspace.fileOpenFailure === undefined
-                    ? {}
+                    ? conversation.type === "ready" && conversation.value.messageUnavailable
+                        ? {
+                              notice: (
+                                  <Banner
+                                      data-testid="message-link-unavailable"
+                                      onDismiss={() => props.workspace.messageUnavailableDismiss()}
+                                      title="This message isn't available"
+                                      tone="warning"
+                                  >
+                                      It may have been deleted, or you may not have access to it.
+                                  </Banner>
+                              ),
+                          }
+                        : {}
                     : {
                           notice: (
                               <Banner
@@ -15177,6 +15346,7 @@ function HappyAgentConversationSurface(props: {
     const spaceOpen = use(SpaceOpenContext)?.openInChat;
     const references = messageReferencesCreate({
         onSpaceOpen: spaceOpen,
+        ...(genUiMachine.happyLinkOpen ? { onMessageLinkOpen: genUiMachine.happyLinkOpen } : {}),
         instanceId: props.instanceId,
         webOrigin: props.webOrigin,
         titles,
@@ -15518,6 +15688,25 @@ function HappyAgentConversationSurface(props: {
                 loading={!conversation.ready}
                 {...(props.notice === undefined ? {} : { notice: props.notice })}
                 scrollPosition={conversation.scrollPosition}
+                {...(conversation.revealKey === undefined
+                    ? {}
+                    : { revealKey: conversation.revealKey })}
+                {...(conversation.revealEntryKey === undefined
+                    ? {}
+                    : { revealEntryKey: conversation.revealEntryKey })}
+                {...(conversation.messageLinks
+                    ? {
+                          onMessageLinkCopy: (entry: ConversationMessageEntry) => {
+                              void navigator.clipboard?.writeText(
+                                  happyMessageLinkFormat({
+                                      kind: "agent",
+                                      agentId: conversation.conversationId,
+                                      messageId: entry.messageId ?? entry.message.id,
+                                  }),
+                              );
+                          },
+                      }
+                    : {})}
                 onScrollPositionChange={(position) => {
                     workspace.conversationScrollUpdate(
                         conversation.conversationId as HappyAgentSessionId,

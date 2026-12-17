@@ -273,6 +273,13 @@ export type ConversationViewProps = {
      * means the newest content, which is where a conversation opens.
      */
     scrollPosition?: MessageListScrollPosition | MessageListLegacyScrollPosition;
+    /**
+     * Counts the times the reader was taken to a message here: a new count
+     * lays the transcript out again at `scrollPosition`.
+     */
+    revealKey?: number;
+    /** The row the reader was just taken to, which glows a moment. */
+    revealEntryKey?: string;
     /** Reports the reading position, including the final one before unmount. */
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
     /**
@@ -352,6 +359,7 @@ export type ConversationViewProps = {
     /** Opens or downloads one linked transcript attachment. */
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
+    onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
     /** Opens a person's profile from their name, face, or service line, by user ID. */
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
@@ -508,6 +516,17 @@ function conversationEntriesOnScreen(
             .slice(first, last + 1)
             .flatMap((entry) => conversationToolSectionEntryKeys(entry, sections)),
     );
+}
+
+/** A row's classes, with the glow of the message the reader was taken to. */
+function conversationRowClassNameRevealed(
+    className: string | undefined,
+    revealed: boolean,
+): string | undefined {
+    if (!revealed) return className;
+    return className === undefined
+        ? "happy-conversation__revealed"
+        : `${className} happy-conversation__revealed`;
 }
 
 /** Whether the turn this row carries the trace control for is currently open. */
@@ -1305,7 +1324,8 @@ export function ConversationView(props: ConversationViewProps) {
                         // The conversation is this list's lifetime: switching to
                         // another one mounts its own list, which is what lets each
                         // restore its own position instead of inheriting one.
-                        key={props.conversationId}
+                        // Being taken to a message lays it out again there.
+                        key={`${props.conversationId ?? ""}:${String(props.revealKey ?? 0)}`}
                         onScrollPositionChange={props.onScrollPositionChange}
                         onStartReached={props.onStartReached}
                         {...(props.onTracesSeen ||
@@ -1416,14 +1436,18 @@ export function ConversationView(props: ConversationViewProps) {
                                             ? props.agentAuthor
                                             : undefined
                                     }
-                                    className={conversationRowClassNameQueued(
-                                        conversationRowClassName(
-                                            source,
-                                            index,
-                                            index < transcript.length && statusVisible,
-                                            props.viewerId,
+                                    className={conversationRowClassNameRevealed(
+                                        conversationRowClassNameQueued(
+                                            conversationRowClassName(
+                                                source,
+                                                index,
+                                                index < transcript.length && statusVisible,
+                                                props.viewerId,
+                                            ),
+                                            index >= transcript.length,
                                         ),
-                                        index >= transcript.length,
+                                        props.revealEntryKey !== undefined &&
+                                            entryKey(entry) === props.revealEntryKey,
                                     )}
                                     {...((people) => (people ? { people } : {}))(
                                         conversationMessagePeople(source, index, {
@@ -1473,6 +1497,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
+                                    {...(props.onMessageLinkCopy
+                                        ? { onMessageLinkCopy: props.onMessageLinkCopy }
+                                        : {})}
                                     onPersonOpen={props.onPersonOpen}
                                     onRequestAnswer={props.onRequestAnswer}
                                     onRequestSelectionChange={props.onRequestSelectionChange}

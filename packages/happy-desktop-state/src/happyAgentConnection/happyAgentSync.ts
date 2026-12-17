@@ -89,6 +89,7 @@ export type HappyCloudEventType =
     | "automaton.hidden"
     | "automaton.canvas"
     | "bot.access.changed"
+    | "conversation.read.updated"
     | "folder.updated"
     | "folder.hidden"
     | "folders.place.updated";

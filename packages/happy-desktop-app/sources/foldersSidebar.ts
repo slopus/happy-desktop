@@ -194,7 +194,12 @@ function folderHeading(folder: HappyAgentFolder, attention: FolderAttention): Si
                             GLYPH_FALLBACK),
               }),
         ...(waiting.mentions > 0
-            ? { badge: waiting.mentions, badgeTone: "accent", unreadMentioned: true }
+            ? {
+                  badge: waiting.mentions,
+                  badgeTone: "accent",
+                  badgeMention: true,
+                  unreadMentioned: true,
+              }
             : waiting.unread > 0
               ? { badge: waiting.unread, badgeTone: "unread" }
               : {}),

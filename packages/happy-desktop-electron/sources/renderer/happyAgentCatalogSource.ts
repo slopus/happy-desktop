@@ -809,6 +809,9 @@ function conversationProject(session: GroupSession): HappyAgentConversationSumma
         ...(session.unread === undefined ? {} : { unreadReason: session.unread.reason }),
         ...(session.unread?.count === undefined ? {} : { unreadCount: session.unread.count }),
         ...(session.unread?.mentioned === true ? { unreadMentioned: true as const } : {}),
+        ...(session.unread?.mentionAgentId === undefined
+            ? {}
+            : { unreadMentionAgentId: session.unread.mentionAgentId }),
         ...(session.title === undefined ? {} : { title: session.title }),
         ...(session.statusLine === undefined ? {} : { statusLine: session.statusLine }),
         ...(session.draftPreview === undefined ? {} : { draftPreview: session.draftPreview }),

@@ -313,6 +313,8 @@ import { happyAgentAutomataCreate } from "../automata/automata.js";
 import { happyAgentFoldersApiCreate } from "../folders/folderRead.js";
 import { foldersStoreCreate } from "../folders/foldersStore.js";
 import type { HappyAgentFoldersStore } from "../folders/folderTypes.js";
+import { conversationReadsStoreCreate } from "../conversationReads/conversationReadsStore.js";
+import type { HappyAgentConversationReadsStore } from "../conversationReads/conversationReadTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
@@ -444,6 +446,11 @@ export interface HappyAgentWorkspaceClient {
      * unstarted tasks that a new thread is, until its first message.
      */
     taskDraftsSupported(): boolean;
+    /**
+     * Whether the server's health says it reads the messages around one
+     * message, which taking the reader to a message and links to one need.
+     */
+    messageWindowSupported(): boolean;
     /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
@@ -640,6 +647,12 @@ export interface HappyAgentWorkspaceClient {
      * but Happy Cloud; a server without them says so through availability.
      */
     folders(): HappyAgentFoldersStore | undefined;
+    /**
+     * The reader's own reads and mentions of agent conversations on a Happy
+     * Cloud server. Undefined anywhere but Happy Cloud; a server without them
+     * says so through availability.
+     */
+    conversationReads(): HappyAgentConversationReadsStore | undefined;
     /**
      * This Happy Agent's Surfaces: the catalog, the reader's sidebar of it, and
      * each todo list. Materialized on first access; a daemon too old to have
@@ -1323,6 +1336,9 @@ export function happyAgentWorkspaceClientCreate(
     };
     let automata: HappyAgentAutomata | undefined;
     let folders: (HappyAgentFoldersStore & { [Symbol.dispose](): void }) | undefined;
+    let conversationReads:
+        | (HappyAgentConversationReadsStore & { [Symbol.dispose](): void })
+        | undefined;
     const automataOf = (): HappyAgentAutomata | undefined => {
         const request = deps.cloudRequest;
         if (!request) return undefined;
@@ -1711,6 +1727,15 @@ export function happyAgentWorkspaceClientCreate(
                 viewerId: () => deps.connection.team().viewerId,
             }));
         },
+        conversationReads() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            return (conversationReads ??= conversationReadsStoreCreate({
+                request,
+                sync: deps.connection.sync,
+            }));
+        },
         viewers() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return (viewers ??= happyAgentViewersCreate({
@@ -1959,6 +1984,8 @@ export function happyAgentWorkspaceClientCreate(
         },
         taskDraftsSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
+        messageWindowSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "messageWindow"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))
@@ -2542,6 +2569,8 @@ export function happyAgentWorkspaceClientCreate(
             models[Symbol.dispose]();
             folders?.[Symbol.dispose]();
             folders = undefined;
+            conversationReads?.[Symbol.dispose]();
+            conversationReads = undefined;
             sessionListStore?.[Symbol.dispose]();
             sessionListStore = undefined;
             inboxStore?.[Symbol.dispose]();

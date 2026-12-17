@@ -43,6 +43,7 @@ export * from "./happyLinks/happyCloudWebLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";
 export * from "./happyLinks/happyLinkInboxStore.js";
 export * from "./spaces/spaceLink.js";
+export * from "./happyLinks/happyMessageLink.js";
 export * from "./servers/serverAccess.js";
 export * from "./servers/serverSource.js";
 export * from "./servers/serverSourceHost.js";
@@ -139,6 +140,7 @@ export * from "./feed/feed.js";
 export * from "./activities/activities.js";
 export * from "./automata/automata.js";
 export * from "./folders/folderTypes.js";
+export * from "./conversationReads/conversationReadTypes.js";
 export type {
     HappyAgentInlineArtifact,
     HappyAgentInlineArtifactsSnapshot,

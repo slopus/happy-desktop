@@ -2173,6 +2173,38 @@
     white-space: nowrap;
 }
 
+/* Newer messages not read yet, below a message the reader was taken to:
+   nothing is unread about them, so the rule is quiet. */
+.happy-unread-divider--gap .happy-unread-divider__rule {
+    background: var(--divider);
+}
+
+.happy-unread-divider--gap .happy-unread-divider__label {
+    color: var(--text-secondary);
+}
+
+/* The message the reader was taken to: it glows a moment, then settles. */
+.happy-conversation__revealed {
+    animation: happy-conversation-reveal 2.4s ease-out;
+}
+
+@keyframes happy-conversation-reveal {
+    0%,
+    40% {
+        background: var(--surface-selected);
+    }
+    100% {
+        background: transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-conversation__revealed {
+        animation: none;
+        background: var(--surface-selected);
+    }
+}
+
 /* ---- SystemNotice ----------------------------------------------------- */
 /*
  * A centered service line in the stream (membership announcements). Full-bleed

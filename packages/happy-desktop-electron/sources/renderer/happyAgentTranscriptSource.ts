@@ -19,6 +19,8 @@ export function happyAgentTranscriptConnectCreate(
         return {
             close: () => session.close(),
             loadMore: (token) => session.loadMore(token),
+            messageWindowRead: (messageId) => session.messageWindowRead(messageId),
+            gapFill: () => session.gapFill(),
             followingSet: (following) => session.followingSet?.(following),
         };
     };

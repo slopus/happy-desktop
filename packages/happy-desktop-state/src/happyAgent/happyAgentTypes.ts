@@ -973,6 +973,8 @@ export interface HappyAgentSessionSummary {
     readonly unreadCount?: number;
     /** A teammate's message named the reader in what is unread. */
     readonly unreadMentioned?: true;
+    /** The conversation, of this one's task, holding the oldest mention of the reader left unread. */
+    readonly unreadMentionAgentId?: string;
     /** The line the agent last wrote about where its work stands, with `set_status`. */
     readonly statusLine?: HappyAgentStatusLine;
     /** The start of an unsent composer draft, on one line; absent while there is none. */

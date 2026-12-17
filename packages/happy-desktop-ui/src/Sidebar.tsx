@@ -65,6 +65,8 @@ export type SidebarItem = {
      * reader; `neutral` for a quiet count; `unread` to match the plain unread dot.
      */
     badgeTone?: CountBadgeProps["tone"];
+    /** `badge` counts mentions of the reader, and reads `@2`. */
+    badgeMention?: boolean;
     /** Git line totals painted as a compact green/red diff pair. */
     changeStats?: {
         added: number;
@@ -2219,6 +2221,7 @@ function SidebarRow({
                         className="happy-sidebar__section-item-badge"
                         count={item().badge!}
                         max={99}
+                        mention={item().badgeMention === true}
                         tone={item().badgeTone ?? "accent"}
                     />
                 ) : null}
@@ -2612,6 +2615,7 @@ function SidebarRow({
                                 className="happy-sidebar__item-badge"
                                 count={item().badge!}
                                 max={99}
+                                mention={item().badgeMention === true}
                                 tone={item().badgeTone ?? "accent"}
                             />
                         ) : null}

@@ -40,6 +40,7 @@ import {
     type HappyAgentSubtaskRoot,
 } from "./happyAgentBotSubtasks.js";
 import {
+    entryKey,
     entryTrace,
     entryTraceWith,
     type ConversationEntry,
@@ -422,6 +423,17 @@ export interface HappyAgentConversationSnapshot {
      * Absent opens at the newest message.
      */
     readonly scrollPosition?: HappyAgentScrollPosition;
+    /**
+     * Counts the times the reader was taken to a message of this conversation;
+     * a new count lays the transcript out again at its scroll position.
+     */
+    readonly revealKey?: number;
+    /** The transcript row the reader was just taken to, marked for a moment. */
+    readonly revealEntryKey?: string;
+    /** Its messages can be linked to, and a link to one opens the conversation there. */
+    readonly messageLinks?: true;
+    /** A link to one of its messages was followed, and the reader may not see that message. */
+    readonly messageUnavailable?: true;
     /**
      * Published as the conversation was left, standing in until it is read
      * back. Whatever it received while out of sight is not in it yet, so a
@@ -2553,6 +2565,17 @@ export interface HappyAgentWorkspaceStore {
      */
     conversationEntriesSeen(viewer: HappyAgentTraceViewer, entryIds: ReadonlySet<string>): void;
     /**
+     * Takes the reader to one message of a conversation they open: reads the
+     * messages around it when they are not held, lays the transcript out at it,
+     * and marks it. `missing` when the conversation does not hold it for them.
+     */
+    messageReveal(
+        conversationId: HappyAgentSessionId,
+        messageId: string,
+    ): Promise<"shown" | "missing" | "superseded">;
+    /** Puts away the notice that a message linked to is not available. */
+    messageUnavailableDismiss(): void;
+    /**
      * Records where one conversation is being read, so returning to it resumes
      * there rather than at the newest message. Kept for the workspace's lifetime
      * and never persisted: a reading position is worth restoring while switching
@@ -2858,6 +2881,7 @@ export function happyAgentWorkspaceStoreCreate(
     /** True while a view is being moved between the strips, which sizes nothing. */
     let viewPlacing = false;
     let unsubscribeList: (() => void) | undefined;
+    let unsubscribeConversationReads: (() => void) | undefined;
     let unsubscribeWorkspaceFiles: (() => void) | undefined;
     let unsubscribeComputeRunners: (() => void) | undefined;
     let unsubscribeModels: (() => void) | undefined;
@@ -2879,6 +2903,31 @@ export function happyAgentWorkspaceStoreCreate(
     // The chat store of the open conversation once it is acquired. Composer
     // output that lands before then waits on this rather than being dropped.
     let chatArrival: Promise<HappyAgentChatStore> | undefined;
+    /** A message the reader is being taken to, until it is laid out on screen. */
+    let revealPending: { readonly conversationId: string; readonly nonce: number } | undefined;
+    let revealNonce = 0;
+    /** The last message the reader was taken to: its count keys the transcript, its row glows. */
+    let revealShown:
+        | { readonly conversationId: string; readonly nonce: number; readonly entryKey?: string }
+        | undefined;
+    let revealGlowTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The conversation whose linked message could not be shown, until dismissed or left. */
+    let revealMissing: string | undefined;
+    /**
+     * A message just laid out for the reader: until a view reports it on
+     * screen, what views report is from before it moved them, and reads none.
+     */
+    let revealSighting:
+        | { readonly conversationId: string; readonly entryKey: string; readonly until: number }
+        | undefined;
+    /**
+     * Per conversation, the newest committed message its main view has shown,
+     * and when a read through it was last sent; see `conversationRead`.
+     */
+    const readThrough = new Map<
+        string,
+        { seen: string; sentAt: number; sent?: string; timer?: ReturnType<typeof setTimeout> }
+    >();
     let acquisitionGeneration = 0;
     let mentionGeneration = 0;
     // Names one attached file within its draft; the daemon never sees this id.
@@ -3585,8 +3634,134 @@ export function happyAgentWorkspaceStoreCreate(
             ...(scrollPositions.has(chat.sessionId)
                 ? { scrollPosition: scrollPositions.get(chat.sessionId)! }
                 : {}),
+            ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
+            ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
+            ...(revealShown?.conversationId === chat.sessionId
+                ? {
+                      revealKey: revealShown.nonce,
+                      ...(revealShown.entryKey === undefined
+                          ? {}
+                          : { revealEntryKey: revealShown.entryKey }),
+                  }
+                : {}),
         };
     };
+
+    /**
+     * Whether this server keeps the reader's place and mentions in agent
+     * conversations: `undefined` until the reads listing has said, so nothing
+     * is read in either way before then.
+     */
+    const conversationReadsKept = (): boolean | undefined => {
+        const availability = client.conversationReads()?.get().availability ?? "unsupported";
+        return availability === "unknown" ? undefined : availability === "available";
+    };
+
+    /**
+     * Reports a conversation read. Where the server keeps the reader's place,
+     * the read goes only as far as the newest message the reader has had on
+     * screen, so a mention above it stays unread; and not at all while the
+     * reader is being taken to a message, until it is laid out. A mention not
+     * yet read is reported as soon as the reader has seen past it, whether or
+     * not the conversation counts as unread.
+     */
+    const conversationRead = (conversationId: HappyAgentSessionId, knownUnread?: boolean): void => {
+        if (revealPending?.conversationId === conversationId) return;
+        if (revealSighting?.conversationId === conversationId) return;
+        const kept = conversationReadsKept();
+        if (kept === undefined) return;
+        if (!kept) {
+            list.sessionRead(conversationId, knownUnread);
+            return;
+        }
+        const through = readThrough.get(conversationId);
+        if (through === undefined) return;
+        const read = client.conversationReads()?.get().reads.get(conversationId);
+        // A read through a message already sent is waited on, not sent again.
+        const mentioned =
+            read !== undefined &&
+            read.mentions > 0 &&
+            read.readMessageId !== through.seen &&
+            through.sent !== through.seen;
+        if (mentioned) {
+            through.sentAt = Date.now();
+            through.sent = through.seen;
+        }
+        list.sessionRead(conversationId, knownUnread === true || mentioned, through.seen);
+    };
+
+    /** At most one read every two seconds for a reader scrolling through (5). */
+    const READ_THROUGH_SPACING_MS = 2_000;
+    const conversationReadSchedule = (conversationId: HappyAgentSessionId): void => {
+        const through = readThrough.get(conversationId);
+        if (through === undefined || through.timer !== undefined) return;
+        const wait = through.sentAt + READ_THROUGH_SPACING_MS - Date.now();
+        if (wait <= 0) {
+            conversationRead(conversationId);
+            return;
+        }
+        through.timer = setTimeout(() => {
+            through.timer = undefined;
+            if (disposed || openId !== conversationId) return;
+            conversationRead(conversationId);
+        }, wait);
+    };
+
+    /** The newest message among these entries that the server has committed, if any. */
+    const committedNewestOf = (
+        entries: readonly ConversationEntry[],
+        shown: ReadonlySet<string>,
+    ): string | undefined => {
+        for (let index = entries.length - 1; index >= 0; index -= 1) {
+            const entry = entries[index]!;
+            if (entry.kind !== "message" || !shown.has(entryKey(entry))) continue;
+            if (entry.source !== "server" || entry.pendingSend === true) continue;
+            if (entry.delivery !== "sent" || entry.message.generationStatus === "streaming")
+                continue;
+            return entry.messageId ?? entry.message.id;
+        }
+        return undefined;
+    };
+
+    /** The transcript row that shows a message, its first when it takes several. */
+    const messageEntryKeyOf = (
+        entries: readonly ConversationEntry[],
+        messageId: string,
+    ): string | undefined => {
+        const entry = entries.find(
+            (candidate) =>
+                candidate.kind === "message" &&
+                (candidate.messageId ?? candidate.message.id) === messageId,
+        );
+        return entry === undefined ? undefined : entryKey(entry);
+    };
+
+    /** Waits until the open chat's snapshot satisfies `found`, while it stays open. */
+    const chatAwait = <T>(
+        store: HappyAgentChatStore,
+        found: (chat: HappyAgentChatSnapshot) => T | undefined,
+        stillWanted: () => boolean,
+    ): Promise<T | undefined> =>
+        new Promise((resolve) => {
+            const now = found(store.get());
+            if (now !== undefined || !stillWanted()) {
+                resolve(now);
+                return;
+            }
+            const timer = setTimeout(() => finish(undefined), 15_000);
+            const unsubscribe = store.subscribe(() => {
+                if (!stillWanted()) finish(undefined);
+                else {
+                    const value = found(store.get());
+                    if (value !== undefined) finish(value);
+                }
+            });
+            function finish(value: T | undefined): void {
+                clearTimeout(timer);
+                unsubscribe();
+                resolve(value);
+            }
+        });
 
     /** The sessions a group holds right now, in list order, or none while it is not ready. */
     const groupConversationIdList = (groupId: HappyAgentGroupId): readonly string[] => {
@@ -6732,6 +6907,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (openId !== undefined) retainedAdd(openId);
         if (conversationId !== undefined && addressedGroupId !== undefined)
             conversationGroups.set(conversationId, addressedGroupId);
+        if (revealMissing !== conversationId) revealMissing = undefined;
         openId = conversationId;
         releaseConversation();
         if (!conversationId) {
@@ -8517,8 +8693,17 @@ export function happyAgentWorkspaceStoreCreate(
         }
         workspaceFilesDirectoryLoadPump();
         filePreprocessLoadPump();
+        // A read held back until the server said whether it keeps the
+        // reader's place goes once it has.
+        let readsAvailability = client.conversationReads()?.get().availability;
+        unsubscribeConversationReads = client.conversationReads()?.subscribe(() => {
+            const availability = client.conversationReads()?.get().availability;
+            if (availability === readsAvailability) return;
+            readsAvailability = availability;
+            if (openId) conversationRead(openId, conversationSummaryFind(openId)?.unread);
+        });
         unsubscribeList = list.subscribe(() => {
-            if (openId) list.sessionRead(openId);
+            if (openId) conversationRead(openId);
             // A group addressed before its sessions arrived could not have its
             // remembered files reopened yet; the list saying which sessions it
             // has is what makes that possible.
@@ -8577,6 +8762,8 @@ export function happyAgentWorkspaceStoreCreate(
         acquiringId = undefined;
         unsubscribeList?.();
         unsubscribeList = undefined;
+        unsubscribeConversationReads?.();
+        unsubscribeConversationReads = undefined;
         unsubscribeWorkspaceFiles?.();
         unsubscribeWorkspaceFiles = undefined;
         unsubscribeComputeRunners?.();
@@ -9149,7 +9336,7 @@ export function happyAgentWorkspaceStoreCreate(
                 // shows what was over it then: every tab keeps its state.
                 if (groupChanged) mainViewResume(groupId, conversationId);
             }
-            list.sessionRead(conversationId, conversationSummaryFind(conversationId)?.unread);
+            conversationRead(conversationId, conversationSummaryFind(conversationId)?.unread);
             openConversation(conversationId);
         },
         groupOpen: (groupId) => {
@@ -11265,12 +11452,132 @@ export function happyAgentWorkspaceStoreCreate(
         turnTracesSeen: (viewer, turnIds) => chatStore?.turnTracesSeen(viewer, turnIds),
         conversationEntriesSeen(viewer, entryIds) {
             if (conversation.type !== "ready") return;
+            const shown = conversation.value;
+            if (
+                revealSighting?.conversationId === shown.conversationId &&
+                (entryIds.has(revealSighting.entryKey) || Date.now() > revealSighting.until)
+            )
+                revealSighting = undefined;
+            if (
+                viewer.live() &&
+                shown.conversationId === openId &&
+                revealSighting?.conversationId !== shown.conversationId
+            ) {
+                const conversationId = shown.conversationId as HappyAgentSessionId;
+                // Reaching the newer messages a reveal left unread reads them.
+                if (
+                    shown.entries.some(
+                        (entry) => entry.kind === "historyGap" && entryIds.has(entry.id),
+                    )
+                )
+                    chatStore?.historyGapFill();
+                const newest = committedNewestOf(shown.entries, entryIds);
+                const through = readThrough.get(conversationId);
+                if (
+                    newest !== undefined &&
+                    through?.seen !== newest &&
+                    revealPending?.conversationId !== conversationId
+                ) {
+                    if (through === undefined)
+                        readThrough.set(conversationId, { seen: newest, sentAt: 0 });
+                    else through.seen = newest;
+                    conversationReadSchedule(conversationId);
+                }
+            }
             activityRecord({
                 kind: "conversationEntriesSeen",
                 conversationId: conversation.value.conversationId,
                 viewer,
                 entryIds,
             });
+        },
+        async messageReveal(conversationId, messageId) {
+            const nonce = ++revealNonce;
+            revealPending = { conversationId, nonce };
+            if (revealMissing !== undefined) {
+                revealMissing = undefined;
+                recompute();
+            }
+            // What was on screen before is not what the reader is taken to.
+            clearTimeout(readThrough.get(conversationId)?.timer);
+            readThrough.delete(conversationId);
+            const wanted = () =>
+                !disposed && revealPending?.nonce === nonce && openId === conversationId;
+            const settle = (outcome: "shown" | "missing" | "superseded") => {
+                const current = wanted();
+                if (revealPending?.nonce === nonce) revealPending = undefined;
+                if (outcome === "missing" && current) {
+                    revealMissing = conversationId;
+                    recompute();
+                }
+                return outcome;
+            };
+            try {
+                // The reader is usually taken there in the same act; wait for the open.
+                if (openId !== conversationId)
+                    await new Promise<void>((resolve) => {
+                        const timer = setTimeout(finish, 15_000);
+                        const listener = (): void => {
+                            if (openId === conversationId || revealPending?.nonce !== nonce)
+                                finish();
+                        };
+                        listeners.add(listener);
+                        function finish(): void {
+                            clearTimeout(timer);
+                            listeners.delete(listener);
+                            resolve();
+                        }
+                    });
+                if (!wanted()) return settle("superseded");
+                const store = chatStore ?? (await chatArrival?.catch(() => undefined));
+                if (store === undefined || !wanted()) return settle("superseded");
+                // The transcript is connected once the chat has read its history.
+                await chatAwait(store, (chat) => (chat.ready ? true : undefined), wanted);
+                if (!wanted()) return settle("superseded");
+                // A server that cannot read around a message shows only one held.
+                const held = client.messageWindowSupported()
+                    ? await store.historyMessageReveal(messageId)
+                    : "held";
+                if (!wanted()) return settle("superseded");
+                if (held === "missing") return settle("missing");
+                const rowKey = await chatAwait(
+                    store,
+                    (chat) => messageEntryKeyOf(chat.entries, messageId),
+                    wanted,
+                );
+                if (rowKey === undefined || !wanted())
+                    return settle(wanted() ? "missing" : "superseded");
+                // The row's top a little below the viewport's: the list keeps
+                // the point 48px above the row a whole viewport above its
+                // lower edge, which it clamps to the viewport's height.
+                const position: HappyAgentScrollPosition = {
+                    type: "row",
+                    rowKey,
+                    offset: -48,
+                    viewportInset: 100_000,
+                };
+                scrollPositions = new Map(scrollPositions).set(conversationId, position);
+                store.historyFollowingSet(false);
+                revealShown = { conversationId, nonce, entryKey: rowKey };
+                revealSighting = { conversationId, entryKey: rowKey, until: Date.now() + 5_000 };
+                clearTimeout(revealGlowTimer);
+                revealGlowTimer = setTimeout(() => {
+                    revealGlowTimer = undefined;
+                    if (revealShown?.nonce !== nonce) return;
+                    revealShown = { conversationId, nonce };
+                    recompute();
+                }, 2_400);
+                settle("shown");
+                recompute();
+                return "shown";
+            } catch {
+                return settle("missing");
+            }
+        },
+        messageUnavailableDismiss() {
+            if (disposed || revealMissing === undefined) return;
+            revealMissing = undefined;
+            recompute();
         },
         conversationScrollUpdate(conversationId, position) {
             // Deliberately no `recompute()`. The transcript is the one thing
@@ -11298,6 +11605,9 @@ export function happyAgentWorkspaceStoreCreate(
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            clearTimeout(revealGlowTimer);
+            for (const through of readThrough.values()) clearTimeout(through.timer);
+            readThrough.clear();
             const mark = taskPinGroupEditor?.mark;
             if (mark?.kind === "image" && mark.blob !== undefined) URL.revokeObjectURL(mark.url);
             taskPinGroupEditor = undefined;

@@ -1301,6 +1301,11 @@ export type ConversationEntry = (
     | ConversationServiceMessageEntry
     | ConversationCallEntry
     | { readonly kind: "unreadDivider"; readonly id: string; readonly sequence: string }
+    /**
+     * Newer messages not read yet, between the messages around one the reader
+     * was taken to and the newest; reaching it reads them.
+     */
+    | { readonly kind: "historyGap"; readonly id: string; readonly sequence: string }
 ) & {
     /** Stable turn identity used to find the summary if this row folds away. */
     readonly traceFoldTargetId?: string;
@@ -1343,7 +1348,8 @@ export function entryTrace(entry: ConversationEntry): AgentTurnTraceSummary | un
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
         entry.kind === "call" ||
-        entry.kind === "unreadDivider"
+        entry.kind === "unreadDivider" ||
+        entry.kind === "historyGap"
     )
         return undefined;
     return entry.agentTrace;
@@ -1365,7 +1371,8 @@ export function entryTraceWith(
         entry.kind === "invalidMessage" ||
         entry.kind === "serviceMessage" ||
         entry.kind === "call" ||
-        entry.kind === "unreadDivider"
+        entry.kind === "unreadDivider" ||
+        entry.kind === "historyGap"
     )
         return entry;
     return { ...entry, agentTrace: trace };

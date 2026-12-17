@@ -1122,6 +1122,9 @@ function happyAgentConnectGroupProject(
                 );
                 break;
             }
+            case "history_gap":
+                entries.push({ kind: "historyGap", id: element.id, sequence });
+                break;
             case "inference":
                 // This is an empty live protocol placeholder, not transcript
                 // content. The conversation footer owns the one live status
@@ -1523,6 +1526,8 @@ function happyAgentConnectGroupProject(
     const visibleCollapsed = entries.filter(
         (entry, index) =>
             entry.kind === "turnStatus" ||
+            // Newer messages not read yet are not a step of this turn's work.
+            entry.kind === "historyGap" ||
             entry.kind === "delegation" ||
             index === actualAnchorIndex ||
             (entry.kind === "message" && entry.message.sender?.kind !== "agent") ||

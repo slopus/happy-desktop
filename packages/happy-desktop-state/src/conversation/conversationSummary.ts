@@ -31,6 +31,8 @@ export interface ConversationSummary {
     readonly unreadCount?: number;
     /** A teammate's message named the reader in what is unread. */
     readonly unreadMentioned?: true;
+    /** The conversation, of this one's task, holding the oldest mention of the reader left unread. */
+    readonly unreadMentionAgentId?: string;
     readonly mentions?: number;
     readonly avatarFileId?: string;
     readonly participants: readonly ConversationAuthor[];

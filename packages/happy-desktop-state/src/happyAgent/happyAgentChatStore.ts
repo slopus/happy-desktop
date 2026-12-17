@@ -802,6 +802,13 @@ export interface HappyAgentChatStore {
     deliveryAction?(id: string, action: "retry" | "discard"): void;
     sessionRetry(): void;
     historyLoadMore(): void;
+    /**
+     * Makes sure one message is held, reading the messages around it when it
+     * is not: `missing` when the conversation does not hold it for the reader.
+     */
+    historyMessageReveal(messageId: string): Promise<"held" | "missing">;
+    /** Reads on into the newer messages a reveal left unread. */
+    historyGapFill(): void;
     /** Whether the reader follows the newest content, which lets a growing transcript shed its oldest. */
     historyFollowingSet(following: boolean): void;
     /**
@@ -958,6 +965,9 @@ export const HAPPY_AGENT_FAILURE_SWITCH_PROTOCOL_VERSION = 32;
 export interface HappyAgentChatTranscriptConnection {
     close(): void;
     loadMore(token: string): void;
+    /** See `HappyAgentSessionConnection.messageWindowRead`; absent where history has no windows. */
+    messageWindowRead?(messageId: string): Promise<"held" | "missing">;
+    gapFill?(): void;
     /** Whether the reader follows the newest content; see `HappyAgentSessionConnection`. */
     followingSet?(following: boolean): void;
 }
@@ -1708,6 +1718,15 @@ export function happyAgentChatStoreCreate(
             const token = transcriptSession?.loadMoreToken;
             if (token === undefined || transcriptSession?.loadingMore === true) return;
             transcriptConnection?.loadMore(token);
+        },
+        historyMessageReveal(messageId) {
+            const read = transcriptConnection?.messageWindowRead;
+            return read === undefined
+                ? Promise.resolve("missing" as const)
+                : read.call(transcriptConnection, messageId);
+        },
+        historyGapFill() {
+            transcriptConnection?.gapFill?.();
         },
         voiceMessageSendConfirmed: (text, permissionMode) =>
             rejecting(async () => {

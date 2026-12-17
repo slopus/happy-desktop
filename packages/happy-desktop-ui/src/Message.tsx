@@ -3266,6 +3266,15 @@ export function MessageList(props: MessageListProps) {
                 let index = items.findIndex(
                     (_item, candidate) => String(itemKeyAt(candidate)) === rowKey,
                 );
+                /* A position the list did not save itself, such as a message the
+                   reader is taken to, names the row by the caller's own key. */
+                if (index < 0 && rowKey !== undefined) {
+                    const [keyed] = Children.toArray([<Fragment key={rowKey} />]);
+                    const childKey = isValidElement(keyed) ? keyed.key : undefined;
+                    index = items.findIndex(
+                        (_item, candidate) => itemKeyAt(candidate) === childKey,
+                    );
+                }
                 let folded = false;
                 if (index < 0 && opening.type === "row" && opening.fallbackRowKey !== undefined) {
                     index = fallbackIndexOf(opening.fallbackRowKey) ?? -1;

@@ -97,6 +97,9 @@ export function happyAgentConversationSummaryProject(
         ...(session.unreadReason === undefined || session.unreadMentioned === undefined
             ? {}
             : { unreadMentioned: true }),
+        ...(session.unreadReason === undefined || session.unreadMentionAgentId === undefined
+            ? {}
+            : { unreadMentionAgentId: session.unreadMentionAgentId }),
         ...(session.statusLine === undefined ? {} : { statusLine: session.statusLine }),
         ...(session.draftPreview === undefined ? {} : { draftPreview: session.draftPreview }),
         participants: [happyAgentOwnerAuthor, agentAuthor],

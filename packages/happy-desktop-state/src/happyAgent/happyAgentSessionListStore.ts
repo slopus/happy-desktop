@@ -390,7 +390,11 @@ export interface HappyAgentSessionListStore {
      * `knownUnread` carries the folder view's observation for a chat that is not
      * part of this code-session list.
      */
-    sessionRead(sessionId: HappyAgentSessionId, knownUnread?: boolean): void;
+    /**
+     * `readThrough` names the newest message the reader has had on screen, on
+     * a server that keeps their place: the read goes no further.
+     */
+    sessionRead(sessionId: HappyAgentSessionId, knownUnread?: boolean, readThrough?: string): void;
     /**
      * Marks every unread conversation this list holds as seen at once: the
      * sessions, the bots, the joined tasks, and their subtasks at any depth.
@@ -1785,8 +1789,14 @@ export function happyAgentSessionListStoreCreate(
         return changed ? next : roots;
     };
     /** Marks a chat read on the host, holding it read here until the host agrees. */
-    const sessionReadSend = (sessionId: string, unreadCount: number | undefined): void => {
-        const mutationId = connectMutationTrack(deps.connectActions.markSessionRead(sessionId));
+    const sessionReadSend = (
+        sessionId: string,
+        unreadCount: number | undefined,
+        readThrough?: string,
+    ): void => {
+        const mutationId = connectMutationTrack(
+            deps.connectActions.markSessionRead(sessionId, readThrough),
+        );
         const previous = sessionReadIntents.get(sessionId);
         if (previous !== undefined) sessionReadMutationIds.delete(previous.mutationId);
         sessionReadIntents.set(sessionId, { mutationId, unreadCount });
@@ -3388,7 +3398,7 @@ export function happyAgentSessionListStoreCreate(
             };
             return locationListed(location) ? location : undefined;
         },
-        sessionRead(sessionId, knownUnread) {
+        sessionRead(sessionId, knownUnread, readThrough) {
             const { catalog } = internal.getState();
             const session = sessionFind(sessionId);
             // A bot's one conversation is carried on the bot itself and never
@@ -3473,7 +3483,7 @@ export function happyAgentSessionListStoreCreate(
                 }));
                 publish();
             }
-            sessionReadSend(sessionId, unreadCount);
+            sessionReadSend(sessionId, unreadCount, readThrough);
         },
         sessionReadAll() {
             const { catalog } = internal.getState();
@@ -4461,6 +4471,7 @@ function sessionReadLocally(session: HappyAgentSessionSummary): HappyAgentSessio
         unreadReason: _reason,
         unreadCount: _count,
         unreadMentioned: _mentioned,
+        unreadMentionAgentId: _mentionAgentId,
         ...read
     } = session;
     return read;
@@ -4468,6 +4479,11 @@ function sessionReadLocally(session: HappyAgentSessionSummary): HappyAgentSessio
 
 /** A bot's or task's chat the reader just opened: nothing in it is unread any more. */
 function conversationReadLocally(conversation: ConversationSummary): ConversationSummary {
-    const { unreadCount: _count, unreadMentioned: _mentioned, ...read } = conversation;
+    const {
+        unreadCount: _count,
+        unreadMentioned: _mentioned,
+        unreadMentionAgentId: _mentionAgentId,
+        ...read
+    } = conversation;
     return { ...read, unread: false };
 }

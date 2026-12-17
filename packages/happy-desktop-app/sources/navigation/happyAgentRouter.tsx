@@ -27,6 +27,7 @@ import {
     happyAgentComputerMonitorPageOf,
     happyAgentHandbookLinkParse,
     happyAgentSpaceLinkParse,
+    happyMessageLinkParse,
     happyAgentSpaceIdValid,
     happyAgentSurfaceCatalogStoreNoop,
     formatHappyReferenceUrl,
@@ -1620,6 +1621,25 @@ export function happyAgentRouterHappyLinkOpen(
     const space = happyAgentSpaceLinkParse(url);
     if (space) {
         happyAgentRouterSpaceOpen(router, happyAgentId, space.spaceId, space.preview);
+        return;
+    }
+    // A link to one message, a kind happy-agent-client doesn't read yet, opens
+    // its conversation as a link to it does, at that message.
+    const message = happyMessageLinkParse(url);
+    if (message?.kind === "agent") {
+        happyAgentRouterHappyLinkOpen(router, `happy://agents/${message.agentId}`, happyAgentId);
+        void session.workspace
+            .messageReveal(message.agentId as HappyAgentSessionId, message.messageId)
+            .catch(() => undefined);
+        return;
+    }
+    if (message?.kind === "channel") {
+        // Only the channel opens for now: taking the reader to the message in
+        // it waits on the channel transcript reading around one.
+        void router.navigate({
+            params: { channelId: message.channelId, happyAgentId },
+            to: "/messaging/$happyAgentId/$channelId",
+        });
         return;
     }
     // A handbook page link is a kind happy-agent-client doesn't read yet. It

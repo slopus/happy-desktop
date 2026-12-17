@@ -52,6 +52,7 @@ import type {
     BotSubtaskGroup,
     ChatElement,
     GroupSession,
+    HistoryGapElement,
     InvalidMessageElement,
     ProjectGroup,
     SessionState,
@@ -103,6 +104,8 @@ export interface SessionProjectionInput {
     /** Where this connection serves the bytes of a file sent to an agent, on the same origin. */
     attachmentUrl: (agentId: string, attachment: string) => string;
     hasMore: boolean;
+    /** The run after which a window read around an older message left a hole. */
+    gapAfterRunId?: string;
     messages: readonly TranscriptMessage[];
     invalidMessages?: readonly TranscriptInvalidMessage[];
     userProfiles?: ReadonlyMap<string, UserProfile>;
@@ -448,6 +451,22 @@ export function elementsReuse<T>(previous: readonly T[], next: readonly T[]): re
  * edited, so it is projected once per run.
  */
 const inferenceElements = new WeakMap<Run, Extract<ChatElement, { kind: "inference" }>>();
+const historyGapElements = new WeakMap<Run, HistoryGapElement>();
+
+function projectHistoryGap(run: Run): HistoryGapElement {
+    const cached = historyGapElements.get(run);
+    if (cached !== undefined) return cached;
+    const element: HistoryGapElement = {
+        id: `gap:${run.id}`,
+        groupId: run.id,
+        runId: run.id,
+        createdAt: run.startedAt,
+        kind: "history_gap",
+    };
+    historyGapElements.set(run, element);
+    return element;
+}
+
 function projectInference(run: Run): Extract<ChatElement, { kind: "inference" }> {
     const cached = inferenceElements.get(run);
     if (cached !== undefined) return cached;
@@ -557,6 +576,7 @@ export function projectElements(input: SessionProjectionInput): readonly ChatEle
         }
         const end = projectRunEnd(run, input.runFinalContextTokens?.get(run.id));
         if (end !== undefined) elements.push(end);
+        if (run.id === input.gapAfterRunId) elements.push(projectHistoryGap(run));
     }
     for (const entry of transcriptOrdered(pending, invalidByRun.get(null))) {
         if ("message" in entry)
@@ -647,7 +667,9 @@ export function chatElementRequest(element: ChatElement): boolean {
 /** A locally seeded greeting is ready to read, but doesn't count as live run output. */
 export function chatElementRunOutput(element: ChatElement): boolean {
     return (
-        !chatElementRequest(element) && !(element.kind === "agent_text" && element.greetingStarter)
+        !chatElementRequest(element) &&
+        element.kind !== "history_gap" &&
+        !(element.kind === "agent_text" && element.greetingStarter)
     );
 }
 
@@ -1326,7 +1348,12 @@ function taskSessionUnread(
             reason: "turn_finished",
             since: unread.since,
             ...(unread.count === undefined ? {} : { count: unread.count }),
-            ...(unread.reason === "mentioned" ? { mentioned: true as const } : {}),
+            ...(unread.reason === "mention"
+                ? {
+                      mentioned: true as const,
+                      ...(unread.agentId === undefined ? {} : { mentionAgentId: unread.agentId }),
+                  }
+                : {}),
         },
     };
     taskSessionCache.set(session, { unread, session: value });

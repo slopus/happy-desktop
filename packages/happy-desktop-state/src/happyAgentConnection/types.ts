@@ -294,6 +294,11 @@ export interface SystemNoticeElement extends BaseChatElement {
           };
 }
 
+/** Messages left unread between a window read around an older message and the newer history. */
+export interface HistoryGapElement extends BaseChatElement {
+    kind: "history_gap";
+}
+
 export interface InferenceElement extends BaseChatElement {
     kind: "inference";
     state: "waiting";
@@ -509,6 +514,7 @@ export type ChatElement =
     | InboundAgentMessageElement
     | SystemNoticeElement
     | InferenceElement
+    | HistoryGapElement
     | AgentTextElement
     | AgentAttachmentsElement
     | ThinkingElement
@@ -785,13 +791,15 @@ export interface GroupSession {
     /**
      * What the reader has not looked at. `count` is how many messages, as the
      * daemon derives it and stops at 100; absent on a daemon too old to count.
-     * `mentioned` when a teammate's message named the reader.
+     * `mentioned` when a teammate's message named the reader, with the
+     * conversation of the oldest mention left unread in `mentionAgentId`.
      */
     unread?: {
         reason: "attention_needed" | "turn_finished";
         since: number;
         count?: number;
         mentioned?: true;
+        mentionAgentId?: string;
     };
     wait?: { startedAt: number; dueAt: number };
     updatedAt: number;
@@ -1053,6 +1061,13 @@ export interface HappyAgentSessionConnection {
     elements: () => readonly ChatElement[];
     session: () => SessionState;
     loadMore: (token: string) => void;
+    /**
+     * Makes sure one message is held, reading the messages around it when it is not; `missing`
+     * when this conversation does not hold it for the reader.
+     */
+    messageWindowRead: (messageId: string) => Promise<"held" | "missing">;
+    /** Reads on into the hole a window read around an older message left. */
+    gapFill: () => void;
     /**
      * Whether this reader follows the newest content. While every reader of a session does, a
      * session that keeps growing lets go of all but its latest page; one that has not said so is
@@ -1475,7 +1490,8 @@ export interface HappyAgentConnection {
     renameWait(mutationId: MutationId): Promise<void>;
     /** Waits for the host to take a bot's new or removed picture, rejecting when it refuses. */
     botAvatarWait(mutationId: MutationId): Promise<void>;
-    markSessionRead(sessionId: string): MutationId;
+    /** `messageId` is the newest message the reader has on screen; the read goes no further. */
+    markSessionRead(sessionId: string, messageId?: string): MutationId;
     sendMessage(
         sessionId: string,
         message: string | SendMessageInput,

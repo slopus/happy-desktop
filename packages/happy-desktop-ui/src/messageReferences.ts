@@ -16,6 +16,7 @@ import {
     happyAgentHandbookLinkFormat,
     happyAgentHandbookLinkParse,
     happyAgentSpaceLinkParse,
+    happyMessageLinkParse,
     happyExternalLinkFormat,
     happyShareLinkFormat,
     happyCloudWebLinkFormat,
@@ -141,11 +142,19 @@ export interface MessageReferences {
     /** Opens a Space on this server. Without a destination its label stays plain text. */
     spaceOpen?(spaceId: string, preview: boolean): void;
     /**
+     * Opens a link to one message, `happy://agents/…/messages/…` or
+     * `happy://channels/…/messages/…`. Without it such a link reads as its words.
+     */
+    messageLinkOpen?(url: string): void;
+    /**
      * What an artifact a message links to shows as its preview card, once it
      * has been read and while the reader may open it. Absent, no card is drawn.
      */
     artifactPreview?(reference: HappyReference): MessageArtifactPreview | undefined;
 }
+
+/** What a link to one message reads as when its writer gave it no words. */
+const MESSAGE_LINK_WORDS = "a message";
 
 /** A Space link has no live title lookup. Keep the writer's words, including in plain messages. */
 function spaceLink(href: string | undefined, written: string) {
@@ -568,6 +577,15 @@ export function messageReferencesResolve(
             if (link === undefined) {
                 const space = match.image ? undefined : spaceLink(linkHref(match), match.label);
                 if (space) return `[${labelEscape(space.label)}](${space.href})`;
+                const messageHref = linkHref(match);
+                if (
+                    !match.image &&
+                    messageHref !== undefined &&
+                    happyMessageLinkParse(messageHref) !== undefined
+                ) {
+                    const label = labelEscape(labelPlain(match.label) || MESSAGE_LINK_WORDS);
+                    return references?.messageLinkOpen ? `[${label}](${messageHref})` : label;
+                }
                 return (
                     unlistedSettingsLink(match) ??
                     handbookLink(match, references) ??
@@ -637,7 +655,9 @@ export function messageReferencesPlainText(
 /** A link in the body, including Spaces which the published client does not parse yet. */
 export type MessageLinkReference =
     | HappyReference
-    | ({ readonly kind: "space" } & HappyAgentSpaceLink);
+    | ({ readonly kind: "space" } & HappyAgentSpaceLink)
+    /** One message, opened through `MessageReferences.messageLinkOpen`. */
+    | { readonly kind: "message" };
 
 /** One run of a plain body: its own words, or a reference read as a link. */
 export type MessagePlainTextSegment =
@@ -683,6 +703,13 @@ export function messagePlainTextSegments(
         words: string | undefined,
         written: string,
     ) => {
+        if (href !== undefined && happyMessageLinkParse(href) !== undefined) {
+            const label = labelPlain(written) || MESSAGE_LINK_WORDS;
+            if (references?.messageLinkOpen)
+                segments.push({ type: "reference", href, label, reference: { kind: "message" } });
+            else wordsAdd(label);
+            return;
+        }
         const space = spaceLink(href, written);
         if (space) {
             if (references?.spaceOpen)

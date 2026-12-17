@@ -22,6 +22,7 @@ import type {
     ConversationAuthor,
     ConversationEntry,
     ConversationMessageAction,
+    ConversationMessageEntry,
     ConversationErrorAssistance,
     ConversationToolCall,
     LinkPreview,
@@ -191,6 +192,8 @@ export type ConversationEntryViewProps = {
     /** Opens or downloads one linked attachment through the owning product surface. */
     onAttachmentOpen?: (attachment: ConversationLinkedAttachment) => void;
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
+    /** Copies the link to one message the server holds, offered on its menu. */
+    onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -336,6 +339,8 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     // (Copy image, Save as…) rather than the message's.
     const fileActions = useContext(ConversationFileActionsContext);
     const fileMenu = useFileMenu();
+    if (entry.kind === "historyGap")
+        return <UnreadDivider className="happy-unread-divider--gap" label="Newer messages" />;
     if (entry.kind === "unreadDivider")
         return props.separators === "pill" ? (
             <UnreadDivider label="Unread messages" pill />
@@ -803,6 +808,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const message = entry.message;
     const references = conversationMessageReferences(message, props.references);
     const actions = props.onMessageAction ? entry.actions : undefined;
+    const linkCopy = props.onMessageLinkCopy;
+    const menuItems: readonly MenuItem[] = [
+        ...(actions ?? []).map((action) => MESSAGE_ACTIONS[action]),
+        ...(linkCopy !== undefined &&
+        entry.source === "server" &&
+        entry.pendingSend !== true &&
+        entry.delivery === "sent"
+            ? [MESSAGE_LINK_COPY]
+            : []),
+    ];
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
     const images = imagesOf(message.attachments);
@@ -1024,7 +1039,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 {...(props.onLinkOpen ? { onLinkOpen: props.onLinkOpen } : {})}
                 {...(props.linkOpenDefault ? { linkOpenDefault: props.linkOpenDefault } : {})}
                 {...(references ? { references } : {})}
-                {...(actions?.length
+                {...(menuItems.length
                     ? {
                           tabIndex: 0,
                           onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
@@ -1096,15 +1111,19 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 )}
             </Message>
             {fileMenu.menu}
-            {menu && actions?.length ? (
+            {menu && menuItems.length ? (
                 <ContextMenu
                     x={menu.x}
                     y={menu.y}
-                    items={actions.map((action) => MESSAGE_ACTIONS[action])}
+                    items={menuItems}
                     onClose={() => setMenu(undefined)}
                     onSelect={(id) => {
                         setMenu(undefined);
-                        const action = actions.find((candidate) => candidate === id);
+                        if (id === MESSAGE_LINK_COPY.id) {
+                            linkCopy?.(entry);
+                            return;
+                        }
+                        const action = actions?.find((candidate) => candidate === id);
                         if (action) props.onMessageAction?.(message.id, action);
                     }}
                 />
@@ -1118,6 +1137,13 @@ const MESSAGE_ACTIONS = {
     edit: { kind: "item", id: "edit", icon: "edit", label: "Edit message" },
     delete: { kind: "item", id: "delete", icon: "trash", label: "Delete message", danger: true },
 } as const satisfies Record<ConversationMessageAction, MenuItem>;
+
+const MESSAGE_LINK_COPY = {
+    kind: "item",
+    id: "messageLinkCopy",
+    icon: "link",
+    label: "Copy link",
+} as const satisfies MenuItem;
 
 /**
  * Projects message attachments into the renderable image list. Inline images

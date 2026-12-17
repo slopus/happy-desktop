@@ -39,6 +39,8 @@ export type CountBadgeProps = {
     count: number;
     /** The largest count spelled out; a larger one reads as this and a plus, "99+". */
     max?: number;
+    /** It counts mentions of the reader, and says so with an `@` before the number. */
+    mention?: boolean;
     tone?: "accent" | "neutral" | "unread";
 };
 /** Unread-count pill: 18px round with mono lining/tabular figures. */
@@ -48,14 +50,16 @@ export function CountBadge(props: CountBadgeProps) {
      * right-aligned boxes off the device-pixel grid, visibly shifting the
      * rasterized digits. */
     const label = () =>
-        props.max !== undefined && props.count > props.max
+        (props.mention === true ? "@" : "") +
+        (props.max !== undefined && props.count > props.max
             ? `${String(props.max)}+`
-            : String(props.count);
+            : String(props.count));
     const width = () => 18 + (label().length - 1) * 7;
     return (
         <span
             className={["happy-count-badge", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="count-badge"
+            data-mention={props.mention === true ? "" : undefined}
             data-tone={props.tone ?? "accent"}
             style={{ width: `${width()}px` }}
         >

@@ -9,7 +9,12 @@ import {
     type MouseEvent,
     type ReactNode,
 } from "react";
-import { happyAgentSpaceLinkParse, happyShareLinkParse, isHappyUrl } from "happy-desktop-state";
+import {
+    happyAgentSpaceLinkParse,
+    happyMessageLinkParse,
+    happyShareLinkParse,
+    isHappyUrl,
+} from "happy-desktop-state";
 import Markdown, { type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import type { Processor } from "unified";
 import { FileDownloadContext, FileRevealContext, LinkContextMenu } from "./LinkContextMenu";
@@ -179,11 +184,16 @@ export const MessageReferenceLink = ({
     references: MessageReferences;
     reference: MessageLinkReference;
 }) => {
-    const view = reference.kind === "space" ? undefined : references.view(reference);
+    const view =
+        reference.kind === "space" || reference.kind === "message"
+            ? undefined
+            : references.view(reference);
     const open = () =>
         reference.kind === "space"
             ? references.spaceOpen?.(reference.spaceId, reference.preview)
-            : references.open(reference);
+            : reference.kind === "message"
+              ? references.messageLinkOpen?.(href)
+              : references.open(reference);
     // An artifact or an agent's chat this reader can open peeks, where the
     // surface peeks; anything else opens as it always did.
     const peek = usePeekLink(
@@ -397,6 +407,29 @@ const MarkdownLink = ({
             >
                 {children}
             </MessageReferenceLink>
+        );
+    // A link to one message opens its conversation there. Without a way to,
+    // it was already put as its words when the body was resolved.
+    const messageLinkOpen = references?.messageLinkOpen;
+    if (href !== undefined && messageLinkOpen && happyMessageLinkParse(href) !== undefined)
+        return (
+            <a
+                className="happy-message__md-link"
+                data-happy-desktop-ui="message-md-message-link"
+                href={href}
+                // `happy://` belongs to Happy: no click may hand it to the browser or the OS.
+                onClick={(event) => {
+                    event.preventDefault();
+                    messageLinkOpen.call(references, href);
+                }}
+                onAuxClick={(event) => {
+                    event.preventDefault();
+                    if (event.button === 1) messageLinkOpen.call(references, href);
+                }}
+                onDragStart={(event) => event.preventDefault()}
+            >
+                <MarkdownLinkContext.Provider value={true}>{children}</MarkdownLinkContext.Provider>
+            </a>
         );
     // A handbook page the reader may open opens in the handbook. One they may
     // not was already put as its words when the body was resolved.
