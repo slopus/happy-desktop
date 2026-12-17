@@ -373,6 +373,13 @@ export type SidebarSection = {
     /** All rows belong to heading items; do not let a row land above the first. */
     itemsRequireHeading?: boolean;
     /**
+     * The section keeps its own order, as an alphabetical list does: its
+     * rows that are `reorderable` may be carried out to another section that
+     * takes them (`itemDragAcrossSections`), but never rearranged here, by
+     * hand or by key.
+     */
+    carryOnly?: boolean;
+    /**
      * The rows here form a tree that the reader arranges by hand, as folders
      * are: any row may be carried into a row that `nests`, beside any row at
      * its own level, or out to the top level (unless `itemsRequireHeading`),
@@ -3904,7 +3911,7 @@ export function Sidebar(props: SidebarProps) {
                     home = { sectionId: section.id, afterId, y: block.top };
                     continue;
                 }
-                if (headed && afterId === null) {
+                if ((headed && afterId === null) || section.carryOnly) {
                     afterId = block.id;
                     previousBottom = block.bottom;
                     continue;
@@ -3929,7 +3936,8 @@ export function Sidebar(props: SidebarProps) {
                     : head
                       ? head.getBoundingClientRect().bottom - origin + 2
                       : undefined;
-            if (end !== undefined) slots.push({ sectionId: section.id, afterId, y: end });
+            if (end !== undefined && !section.carryOnly)
+                slots.push({ sectionId: section.id, afterId, y: end });
         }
         return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
     };
@@ -4101,7 +4109,9 @@ export function Sidebar(props: SidebarProps) {
                     ),
             );
             let to = current.drag.to;
-            if (target?.sectionId === current.listId && target.tree === undefined) {
+            const ownOrder =
+                sections.find((section) => section.id === current.listId)?.carryOnly === true;
+            if (target?.sectionId === current.listId && target.tree === undefined && !ownOrder) {
                 to = dragTargetIndex(
                     current.drag,
                     dragDeltaWithinPeers(current.drag, pointerDeltaY),
@@ -4449,6 +4459,7 @@ export function Sidebar(props: SidebarProps) {
         if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const reorder = reorderOf(listId);
         if (!reorder) return;
+        if (sections.find((section) => section.id === listId)?.carryOnly) return;
         // The row says it takes this shortcut, so it takes it: a list with
         // nowhere to move to, or a row already at the end of one, is not an
         // error and not a scroll either — it simply does nothing.

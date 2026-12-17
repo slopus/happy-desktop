@@ -5455,7 +5455,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             activitiesLive,
             pipelinesAvailable,
         ),
-        ...messagingSections(messaging),
+        // Channels and direct messages keep their own order, but each can be
+        // carried into a folder.
+        ...messagingSections(messaging).map((section) =>
+            foldersShown
+                ? {
+                      ...section,
+                      carryOnly: true,
+                      items: section.items.map((item) => ({ ...item, reorderable: true })),
+                  }
+                : section,
+        ),
         ...sectionsVoiceFocused(
             happyAgentSections(
                 directory,
