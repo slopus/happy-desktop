@@ -29,6 +29,26 @@
     animation: happy-cloud-connect-dissolve 180ms ease both;
 }
 
+/* Measure the space the window leaves the welcome. When it still needs to
+   scroll, leave room for the focused button's outline at either edge. */
+.happy-cloud-connect--welcome .happy-welcome-screen__view-viewport {
+    container-type: size;
+    scroll-padding-block: 8px;
+}
+
+/* With all five sign-in options the welcome needs 724px. Share any shortfall
+   between the two gutters, the two deck gaps and the gap above the buttons.
+   Keep the art and controls full size and let longer copy scroll naturally. */
+.happy-welcome-screen__body:has(.happy-cloud-connect__mobile):has([data-method="email"]) {
+    --happy-cloud-welcome-space: clamp(12px, 32px + (100cqh - 724px) / 5, 32px);
+    gap: calc(var(--happy-cloud-welcome-space) + 8px);
+    padding-block: var(--happy-cloud-welcome-space);
+}
+
+.happy-cloud-connect--welcome .happy-welcome-deck {
+    gap: var(--happy-cloud-welcome-space, 32px);
+}
+
 @keyframes happy-cloud-connect-dissolve {
     from {
         opacity: 0;
@@ -418,7 +438,12 @@
     position: relative;
     justify-content: center;
     width: 280px;
+    height: auto;
+    min-height: 44px;
+    padding-block: 8px;
     overflow: hidden;
+    white-space: normal;
+    overflow-wrap: anywhere;
     border-color: transparent;
     background: linear-gradient(
             100deg,
@@ -435,6 +460,11 @@
     color: var(--onboarding-rainbow-label);
     font-weight: 700;
     text-shadow: 0 1px 2px var(--onboarding-rainbow-shade);
+}
+
+.happy-cloud-connect__mobile .happy-button__content,
+.happy-cloud-connect__mobile .happy-button__label {
+    max-width: 100%;
 }
 
 .happy-welcome-screen[data-backdrop="sky"] .happy-cloud-connect__mobile::after {
