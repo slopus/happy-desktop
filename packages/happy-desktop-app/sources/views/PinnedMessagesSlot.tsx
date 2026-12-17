@@ -3,6 +3,7 @@ import type {
     HappyAgentArtifactPeopleStore,
     HappyMessagePin,
     HappyMessagePinsStore,
+    HappyMessagingChannelStore,
 } from "happy-desktop-state";
 import { PinnedMessages, type PinnedMessage } from "happy-desktop-ui";
 
@@ -79,4 +80,19 @@ export function PinnedMessagesSlot(props: {
             {...(props.editable ? { onMove: store.pinMove, onUnpin: store.messageUnpin } : {})}
         />
     );
+}
+
+/** A channel's pinned messages, changeable by its members. */
+export function ChannelPinnedMessagesSlot(
+    props: Omit<Parameters<typeof PinnedMessagesSlot>[0], "editable"> & {
+        readonly channel: HappyMessagingChannelStore;
+    },
+) {
+    const { channel, ...rest } = props;
+    const membership = useSyncExternalStore(
+        channel.subscribe,
+        () => channel.get().membership,
+        () => channel.get().membership,
+    );
+    return <PinnedMessagesSlot {...rest} editable={membership !== null} />;
 }

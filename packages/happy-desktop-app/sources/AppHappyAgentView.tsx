@@ -610,7 +610,7 @@ import {
     type HappyAgentPreviewMedia,
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
-import { PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
+import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
 import {
     HappyAgentSpacesSurface,
     openedSpaceSections,
@@ -6386,9 +6386,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(channelPins && store
                         ? {
                               pins: (
-                                  <PinnedMessagesSlot
+                                  <ChannelPinnedMessagesSlot
                                       agentName={() => "Happy"}
-                                      editable={entry !== undefined}
+                                      channel={store}
                                       onOpen={(messageId) =>
                                           void store
                                               .messageReveal(

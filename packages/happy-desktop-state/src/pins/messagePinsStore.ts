@@ -155,13 +155,16 @@ export function happyMessagePinsStoreCreate(deps: {
             : `v0/messaging/channels/${encodeURIComponent(conversation.channelId)}`;
     const listeners = new Set<() => void>();
     let confirmed: { pins: readonly HappyMessagePin[]; revision: number } | undefined;
-    /** Revisions announced; a read goes on until it holds the newest. */
+    /** The newest revision the server announced; a read goes on until it holds it. */
     let announced = 0;
+    /** One more read was asked for, without a revision to wait for. */
+    let refresh = false;
     /** Messages seen deleted, whose pins went without an event. */
     const gone = new Set<string>();
     let queue: Queued[] = [];
     let writing = false;
-    let reading = false;
+    /** The read under way, by the subscription it serves. */
+    let reading: AbortSignal | undefined;
     let following: AbortController | undefined;
     const life = new AbortController();
     let snapshot: HappyMessagePinsSnapshot = {
@@ -229,13 +232,17 @@ export function happyMessagePinsStoreCreate(deps: {
         publish({ status: "missing" });
     };
 
-    /** Reads the pins until they hold the newest revision announced. */
+    /** Reads the pins once more, and on until they hold the newest revision announced. */
     const reread = (signal: AbortSignal): void => {
-        if (reading) return;
-        reading = true;
+        refresh = true;
+        if (reading === signal) return;
+        // A read left from an earlier subscription ends on its own abort.
+        reading = signal;
         void (async () => {
+            let wait = 1_000;
             try {
                 do {
+                    refresh = false;
                     const before = confirmed?.revision ?? -1;
                     const held = await happyAgentSyncRead(
                         signal,
@@ -269,13 +276,29 @@ export function happyMessagePinsStoreCreate(deps: {
                     if (
                         (confirmed?.revision ?? -1) <= before &&
                         (confirmed?.revision ?? 0) < announced
-                    )
-                        await pause(1_000, signal);
-                } while (!signal.aborted && (confirmed?.revision ?? 0) < announced);
+                    ) {
+                        await pause(wait, signal);
+                        wait = Math.min(wait * 2, 30_000);
+                    }
+                } while (!signal.aborted && (refresh || (confirmed?.revision ?? 0) < announced));
             } finally {
-                reading = false;
+                if (reading === signal) reading = undefined;
             }
         })().catch(noop);
+    };
+
+    /**
+     * A change about a deleted message, or a move whose pin or anchor is no
+     * longer pinned: sent, a move would pin again what someone unpinned.
+     */
+    const stale = (op: PinOp): boolean => {
+        if (gone.has(op.messageId)) return true;
+        if (op.kind !== "move") return false;
+        const held = new Set((confirmed?.pins ?? PINS_NONE).map((pin) => pin.messageId));
+        return (
+            !held.has(op.messageId) ||
+            (op.after !== null && (!held.has(op.after) || gone.has(op.after)))
+        );
     };
 
     const pathOf = (op: PinOp): string =>
@@ -291,6 +314,11 @@ export function happyMessagePinsStoreCreate(deps: {
         try {
             while (queue.length > 0 && !life.signal.aborted) {
                 const head = queue[0]!;
+                if (stale(head.op)) {
+                    queue = queue.slice(1);
+                    publish();
+                    continue;
+                }
                 let answer: unknown;
                 let failure: unknown;
                 for (let attempt = 0; ; attempt += 1) {
@@ -317,10 +345,8 @@ export function happyMessagePinsStoreCreate(deps: {
                 if (failure !== undefined) {
                     publish({ failure: happyAgentUserError(failure) });
                     // What the server holds after a change it did not answer is read again.
-                    if (!(failure instanceof HappyCloudRequestRefusal) && following !== undefined) {
-                        announced = Math.max(announced, (confirmed?.revision ?? 0) + 1);
+                    if (!(failure instanceof HappyCloudRequestRefusal) && following !== undefined)
                         reread(following.signal);
-                    }
                 } else publish();
             }
         } finally {
@@ -342,7 +368,6 @@ export function happyMessagePinsStoreCreate(deps: {
         for await (const input of sync.follow({ signal, events: [...EVENTS] })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
-                announced = Math.max(announced, (confirmed?.revision ?? 0) + 1);
                 reread(signal);
                 continue;
             }
@@ -350,10 +375,7 @@ export function happyMessagePinsStoreCreate(deps: {
             const update = input.update;
             if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
             else if (update.kind === "connected") {
-                if (dropped) {
-                    announced = Math.max(announced, (confirmed?.revision ?? 0) + 1);
-                    reread(signal);
-                }
+                if (dropped) reread(signal);
                 dropped = false;
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
@@ -366,7 +388,16 @@ export function happyMessagePinsStoreCreate(deps: {
                 if (event.type === "message.deleted") {
                     if (typeof payload?.messageId !== "string") continue;
                     gone.add(payload.messageId);
-                    if (snapshot.pinned.has(payload.messageId)) publish();
+                    const before = queue.length;
+                    // Changes still queued about it are let go; the one being sent settles itself.
+                    const id = payload.messageId;
+                    queue = queue.filter(
+                        ({ op }, index) =>
+                            (index === 0 && writing) ||
+                            (op.messageId !== id && (op.kind !== "move" || op.after !== id)),
+                    );
+                    if (snapshot.pinned.has(payload.messageId) || queue.length !== before)
+                        publish();
                     continue;
                 }
                 if (typeof payload?.revision !== "number") continue;
@@ -385,7 +416,6 @@ export function happyMessagePinsStoreCreate(deps: {
             if (following === undefined) {
                 following = new AbortController();
                 const signal = AbortSignal.any([following.signal, life.signal]);
-                announced = Math.max(announced, (confirmed?.revision ?? 0) + 1);
                 reread(signal);
                 void followLoop(signal).catch(noop);
             }
