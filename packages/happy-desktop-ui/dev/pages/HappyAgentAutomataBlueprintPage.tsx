@@ -11,10 +11,10 @@ import {
     type HappyAgentTranscriptDisplay,
 } from "happy-desktop-state";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
-import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
+import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import { EmptyState } from "../../src/EmptyState";
-import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
+import type { HappyAgentActivityCardProps } from "../../src/HappyAgentActivityCard";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import {
     HappyAgentAutomatonPage,
@@ -23,6 +23,7 @@ import {
 import { HappyAgentAutomatonStatusCard } from "../../src/pages/automata/HappyAgentAutomatonStatusCard";
 import { AppShell } from "../../src/AppShell";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
+import { releaseDocument, screenshotsDocument } from "../activityFixtures";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
 
@@ -272,6 +273,52 @@ const REPLIES = conversation(TRANSCRIPT, "automatonReplies");
 const LOG = happyAgentAutomatonLog(TRANSCRIPT, []);
 const FULL = conversation(TRANSCRIPT, "full");
 
+/** Its tree's open activities, as the Activity page draws each: its own, then a subtask's. */
+const ACTIVITIES: readonly (HappyAgentActivityCardProps & { readonly id: string })[] = [
+    {
+        id: "a-release",
+        title: "Desktop 2026.12.4 preview",
+        agent: {
+            name: "Release watcher",
+            place: "Automaton",
+            face: { type: "agent", initials: "RW", placeholderSeed: AUTOMATON_ID },
+        },
+        render: releaseDocument,
+        state: "ongoing",
+        outcome: null,
+        status: { label: "Notarizing", icon: "lock" },
+        updatedAt: NOW - 2 * MINUTE,
+        now: NOW,
+        still: true,
+    },
+    {
+        id: "a-mac",
+        title: "Verify the preview on macOS",
+        agent: {
+            name: "Verify the preview on macOS",
+            place: "Subtask of Release watcher",
+            face: { type: "agent", initials: "VP", placeholderSeed: "verify-macos" },
+        },
+        render: screenshotsDocument,
+        state: "ongoing",
+        outcome: null,
+        status: null,
+        updatedAt: NOW - 3 * MINUTE,
+        now: NOW,
+        still: true,
+    },
+];
+
+/** The model it runs on, chosen on its card with the picker every composer has. */
+const MODEL = (
+    <ComposerModelControl
+        {...happyAgentComposerModelControlProps(happyAgentMenus, {
+            onEffortChange: noop,
+            onModelChange: noop,
+        })}
+    />
+);
+
 function composerOf(text: string, sending: boolean): ComposerSnapshot {
     return {
         agentUserIds: [],
@@ -288,7 +335,7 @@ function composerOf(text: string, sending: boolean): ComposerSnapshot {
 
 /**
  * The conversation the app puts in the panel: the root agent's ordinary one,
- * with the ordinary composer and its controls, the transcript through the
+ * the ordinary composer at its compact density, the transcript through the
  * projection's `automatonReplies` display.
  */
 function AutomatonChat(props: {
@@ -313,31 +360,9 @@ function AutomatonChat(props: {
             dock={
                 <ConversationDock
                     composer={composerOf(text, sending)}
-                    composerControls={
-                        <ComposerModelControl
-                            {...happyAgentComposerModelControlProps(happyAgentMenus, {
-                                onEffortChange: noop,
-                                onModelChange: noop,
-                            })}
-                        />
-                    }
+                    // One line that grows, with no pickers: the model is the card's.
+                    composerDensity="compact"
                     composerFocusKey={ROOT_AGENT}
-                    composerFooterControl={
-                        <ComposerFooterBar
-                            leading={
-                                <HappyAgentSessionControls
-                                    fields={["permission", "tier"]}
-                                    menuPlacement="above"
-                                    variant="ghost"
-                                    menus={happyAgentMenus}
-                                    onEffortChange={noop}
-                                    onModelChange={noop}
-                                    onPermissionModeChange={noop}
-                                    onServiceTierChange={noop}
-                                />
-                            }
-                        />
-                    }
                     composerPlaceholder="Message Release watcher…"
                     onComposerSend={send}
                     onComposerValueChange={setText}
@@ -362,6 +387,7 @@ function page(
     entries: readonly ConversationEntry[],
     open: boolean,
     draft?: string,
+    activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[] = ACTIVITIES,
 ): ReactNode {
     // In the window as the app composes it, so the canvas and the chat are
     // the cards they are there, beside the sidebar.
@@ -380,7 +406,9 @@ function page(
                 windowControls
             >
                 <HappyAgentAutomatonPage
+                    activities={activities}
                     automaton={view}
+                    model={MODEL}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
                     chatOpen={open}
                     now={NOW}
@@ -507,7 +535,7 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="04-new-empty-chat-1280x720"
                 window={WINDOW}
             >
-                {page(automaton(created, { subtasks: 0, log: [] }), [], true)}
+                {page(automaton(created, { subtasks: 0, log: [] }), [], true, undefined, [])}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same transcript twice through the same projection: in full on the left, as any agent's chat shows it, and on the right with the automatonReplies display the automaton's panel uses."

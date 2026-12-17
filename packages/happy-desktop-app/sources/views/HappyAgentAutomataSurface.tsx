@@ -2,21 +2,28 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import {
     happyAgentAutomatonIdRead,
     happyAgentAutomatonLocation,
+    happyAgentAutomatonMenus,
+    type HappyAgentActivities,
+    type HappyAgentActivitiesAgentSnapshot,
     type HappyAgentAutomata,
     type HappyAgentAutomataSnapshot,
     type HappyAgentAutomaton,
     type HappyAgentAutomatonId,
     type HappyAgentAutomatonLogLine,
+    type HappyAgentAutomatonModel,
     type HappyAgentClockStore,
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
+    ComposerModelControl,
     EmptyState,
     HappyAgentAutomatonPage,
+    happyAgentComposerModelControlProps,
     type SidebarItem,
     type SidebarSection,
 } from "happy-desktop-ui";
+import { activityCardOf } from "../activityPresentation";
 import { ownerInitials } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
@@ -43,6 +50,24 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     loading: false,
     error: null,
     chatsClosed: new Set(),
+    modelsPending: new Map(),
+    modelErrors: new Map(),
+};
+
+/** The activities of a server that keeps none, or before the automaton is known. */
+const ACTIVITIES_NONE: HappyAgentActivitiesAgentSnapshot = {
+    availability: "unsupported",
+    own: [],
+    subagents: [],
+    history: [],
+    loading: false,
+    historyHasMore: false,
+    historyLoadingMore: false,
+    error: null,
+};
+const ACTIVITIES_NONE_STORE = {
+    get: () => ACTIVITIES_NONE,
+    subscribe: () => () => undefined,
 };
 
 /** The log while the automaton's conversation is still opening. */
@@ -118,6 +143,12 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly clock: HappyAgentClockStore;
     /** The window's workspace, whose open conversation is the automaton's chat. */
     readonly workspace: HappyAgentWorkspaceStore;
+    /** The server's activities, whose agent listing names the automaton's tree's. */
+    readonly activities?: HappyAgentActivities | undefined;
+    /** Whether the server can take a change now. */
+    readonly online: () => boolean;
+    /** Opens one of its agents' conversations, from an activity card's header. */
+    readonly onAgentOpen?: (location: HappyAgentSessionLocation) => void;
     /**
      * The automaton's chat as the window composes every chat: its root agent's
      * ordinary conversation, transcript and composer, at `location`.
@@ -145,6 +176,16 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     const id = happyAgentAutomatonIdRead(props.automatonId);
     const automaton =
         id === undefined ? undefined : snapshot.automata.find((entry) => entry.id === id);
+    // Its tree's open activities: its root agent's, and its subtasks' and helpers'.
+    const activityStore =
+        automaton !== undefined && props.activities?.availability() === "available"
+            ? props.activities.agent(automaton.agentId)
+            : ACTIVITIES_NONE_STORE;
+    const activities = useSyncExternalStore(
+        activityStore.subscribe,
+        activityStore.get,
+        activityStore.get,
+    );
     if (id === undefined || automaton === undefined)
         return (
             <EmptyState
@@ -165,17 +206,87 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         workspace.conversation.value.conversationId === automaton.agentId
             ? workspace.conversation.value
             : undefined;
+    const location = happyAgentAutomatonLocation(automaton);
+    const model = snapshot.modelsPending.get(automaton.id) ?? automaton.model;
+    const modelUpdate = (next: Partial<HappyAgentAutomatonModel>): void => {
+        if (props.online()) list.modelUpdate(automaton.id, { ...model, ...next });
+    };
+    const menus = conversation?.menus;
+    const world = {
+        bots: workspace.list.bots,
+        tasks: [...workspace.list.taskDirectory, ...workspace.list.tasksArchived],
+    };
+    const face = automatonFace(automaton);
+    const onAgentOpen = props.onAgentOpen;
+    const activityCards = [...activities.own, ...activities.subagents]
+        // Oldest first, so a new card arrives under the ones already there.
+        .sort((left, right) => left.createdAt - right.createdAt)
+        .map((activity) => {
+            const card = activityCardOf(activity, world, now, {
+                ...(onAgentOpen
+                    ? {
+                          onAgentOpen: (agentId: string) =>
+                              onAgentOpen({
+                                  ...location,
+                                  sessionId: agentId as HappyAgentSessionLocation["sessionId"],
+                              }),
+                      }
+                    : {}),
+            });
+            // No bot or task owns an automaton's tree, so it names its own agents.
+            const own = activity.agentId === automaton.agentId;
+            return {
+                id: activity.id,
+                ...card,
+                agent: own
+                    ? {
+                          name: automaton.name,
+                          place: "Automaton",
+                          face: { type: "agent" as const, ...face },
+                      }
+                    : { ...card.agent, place: `Subtask of ${automaton.name}` },
+            };
+        });
+    const modelError = snapshot.modelErrors.get(automaton.id);
     return (
         <HappyAgentAutomatonPage
+            activities={activityCards}
+            {...(menus
+                ? {
+                      model: (
+                          <ComposerModelControl
+                              {...happyAgentComposerModelControlProps(
+                                  happyAgentAutomatonMenus(menus, model),
+                                  {
+                                      onModelChange: (selection) =>
+                                          modelUpdate({
+                                              ...(selection.providerId === undefined
+                                                  ? {}
+                                                  : { providerId: selection.providerId }),
+                                              modelId: selection.modelId,
+                                              ...(selection.effort === undefined
+                                                  ? {}
+                                                  : { effort: selection.effort }),
+                                          }),
+                                      onEffortChange: (effort) => {
+                                          if (effort !== undefined) modelUpdate({ effort });
+                                      },
+                                  },
+                              )}
+                          />
+                      ),
+                  }
+                : {})}
+            {...(modelError ? { modelError: modelError.message } : {})}
             automaton={{
                 name: automaton.name,
-                face: automatonFace(automaton),
+                face,
                 status: automaton.status,
                 log: conversation?.automatonLog ?? AUTOMATON_LOG_NONE,
                 subtasks: automaton.subtaskIds.length,
                 archived: automaton.archivedAt !== null,
             }}
-            chat={props.chatConversation(happyAgentAutomatonLocation(automaton), automaton.name)}
+            chat={props.chatConversation(location, automaton.name)}
             chatOpen={chatOpen}
             now={now}
             onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}

@@ -7,7 +7,12 @@ import type {
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { commandPickerItems } from "./CommandPicker";
-import { Composer, type ComposerAttachmentsOrigin, type Mentionable } from "./Composer";
+import {
+    Composer,
+    type ComposerAttachmentsOrigin,
+    type ComposerDensity,
+    type Mentionable,
+} from "./Composer";
 import type { IconName } from "./Icon";
 import type { ComposerAttachmentPreview } from "./ComposerAttachmentPreviews";
 import { Lightbox } from "./Lightbox";
@@ -35,6 +40,8 @@ export type ConversationDockProps = {
     submitDisabled?: boolean;
     /** Controls rendered inside the composer toolbar, beside the send control. */
     composerControls?: ReactNode;
+    /** How much room the composer takes; see `ComposerDensity`. */
+    composerDensity?: ComposerDensity;
     /** Agent-authored contribution bar immediately above the composer card. */
     composerAboveControl?: ReactNode;
     /**
@@ -405,6 +412,9 @@ export function ConversationDock(props: ConversationDockProps) {
                                   : { mentionQuery: composer.mentionQuery }),
                           }
                         : {})}
+                    {...(props.composerDensity === undefined
+                        ? {}
+                        : { density: props.composerDensity })}
                     footerControl={props.composerFooterControl}
                     modelControl={props.composerControls}
                     onAttachmentPreviewOpen={(id, loadedImage) => setPreview({ id, loadedImage })}

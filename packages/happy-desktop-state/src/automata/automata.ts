@@ -2,7 +2,8 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { automataListStoreCreate } from "./automataListStore.js";
 import { happyAgentAutomataApiCreate } from "./automatonRead.js";
-import type { HappyAgentAutomata } from "./automatonTypes.js";
+import type { HappyAgentMenusSnapshot } from "../happyAgent/happyAgentTypes.js";
+import type { HappyAgentAutomata, HappyAgentAutomatonModel } from "./automatonTypes.js";
 
 export * from "./automatonTypes.js";
 export { happyAgentAutomatonIdRead } from "./automatonRead.js";
@@ -31,5 +32,31 @@ export function happyAgentAutomataCreate(deps: {
             disposed = true;
             list?.[Symbol.dispose]();
         },
+    };
+}
+
+/**
+ * The model pickers as they stand for an automaton: its conversation's
+ * catalog, with the automaton's own model as the one chosen, since that model
+ * wins over whatever its agent's session last ran on.
+ */
+export function happyAgentAutomatonMenus(
+    menus: HappyAgentMenusSnapshot,
+    model: HappyAgentAutomatonModel,
+): HappyAgentMenusSnapshot {
+    const modelOptions = menus.modelOptions.map((option) => {
+        const current = option.providerId === model.providerId && option.modelId === model.modelId;
+        return option.current === current ? option : { ...option, current };
+    });
+    const currentOption = modelOptions.find((option) => option.current);
+    const { currentOption: _held, currentServiceTier: _tier, ...rest } = menus;
+    return {
+        ...rest,
+        modelOptions,
+        currentProviderId: model.providerId,
+        currentModelId: model.modelId,
+        currentEffort: model.effort,
+        ...(currentOption === undefined ? {} : { currentOption }),
+        ...(model.serviceTier === null ? {} : { currentServiceTier: model.serviceTier }),
     };
 }

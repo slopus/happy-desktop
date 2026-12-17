@@ -6194,6 +6194,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     )}
                     clock={session.clock}
                     workspace={session.workspace}
+                    activities={session.activities?.()}
+                    online={activeHappyAgentOnline}
+                    onAgentOpen={(location) =>
+                        props.onChatSelect(active.id, location.groupId, location.sessionId)
+                    }
                 />
             );
         }
@@ -14928,16 +14933,26 @@ function HappyAgentConversationSurface(props: {
                                 : // The tab already names the chat.
                                   composerPlaceholder(undefined)
                         }
-                        composerControls={
-                            <>{modelControl ? <ComposerModelControl {...modelControl} /> : null}</>
-                        }
-                        composerFooterControl={sessionFooterBar(
-                            workspace,
-                            conversation.menus,
-                            !configurable,
-                            props.happyAgentOnline,
-                            conversation.contextGauge,
-                        )}
+                        // An automaton's chat is one line that grows: its model is chosen
+                        // on its card, so the chat has no pickers or meters of its own.
+                        {...(conversation.transcriptDisplay === "automatonReplies"
+                            ? { composerDensity: "compact" as const }
+                            : {
+                                  composerControls: (
+                                      <>
+                                          {modelControl ? (
+                                              <ComposerModelControl {...modelControl} />
+                                          ) : null}
+                                      </>
+                                  ),
+                                  composerFooterControl: sessionFooterBar(
+                                      workspace,
+                                      conversation.menus,
+                                      !configurable,
+                                      props.happyAgentOnline,
+                                      conversation.contextGauge,
+                                  ),
+                              })}
                         onAbort={
                             props.canAbort
                                 ? () => {

@@ -270,7 +270,18 @@ export function MentionPicker(props: MentionPickerProps) {
  * host can go back and ask the system for the rest.
  */
 export type ComposerAttachmentsOrigin = "picked" | "pasted" | "dropped";
+/**
+ * How much room the composer takes. `regular` is the full card: the draft
+ * over a toolbar of its own. `compact` is one row, the attachment control,
+ * the draft and Send side by side, growing upward as the draft wraps or
+ * breaks a line; it leaves out the model picker, the mention and emoji
+ * controls and the footer.
+ */
+export type ComposerDensity = "regular" | "compact";
+
 export type ComposerProps = {
+    /** See `ComposerDensity`; `regular` when absent, unless a chat card holds it compact. */
+    density?: ComposerDensity;
     /** Native file-picker accept filter, used with `onAttachmentsSelect`. */
     attachmentAccept?: string;
     /** Allows more than one file in the native picker. */
@@ -561,7 +572,7 @@ export const ComposerAttachmentContext = createContext<ComposerAttachment | unde
 export function Composer(props: ComposerProps) {
     const attachment = use(ComposerAttachmentContext);
     const attached = attachment !== undefined;
-    const compact = attachment?.compact === true;
+    const compact = props.density === "compact" || attachment?.compact === true;
     const composerEl = useRef<HTMLDivElement>(null);
     const fileInputEl = useRef<HTMLInputElement>(null);
     const inputEl = useRef<HTMLDivElement>(null);
@@ -1702,7 +1713,7 @@ export function Composer(props: ComposerProps) {
                     />
                 ) : null}
             </div>
-            {(audienceEnabled() || props.footerControl) && !attached ? (
+            {(audienceEnabled() || props.footerControl) && !attached && !compact ? (
                 <div
                     className="happy-composer__footer"
                     data-happy-desktop-ui={
