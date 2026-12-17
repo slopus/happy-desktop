@@ -283,7 +283,8 @@
     min-height: 0;
 }
 
-.happy-conversation__dock-inner[data-disabled-note] {
+/* Positioned for what is said over its top edge: the disabled note and who is typing. */
+.happy-conversation__dock-inner {
     position: relative;
 }
 
@@ -305,6 +306,42 @@
     font-size: 13px;
     line-height: 18px;
     pointer-events: none;
+}
+
+/* Who else is writing here: one small muted pill resting on the dock's top
+   edge, in the room the transcript keeps after its last row, out of the flow,
+   so its coming and going moves no message and not the input. It starts on
+   the draft's own text column, as the notice lines do, and keeps its own
+   face, so it reads the same over a channel's pattern or over a transcript
+   scrolled up beneath it. */
+.happy-conversation__typing {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 2px);
+    left: 0;
+    display: flex;
+    padding-right: inherit;
+    padding-left: inherit;
+    pointer-events: none;
+}
+
+/* Its words start where the draft's do: the card's 1px border and the
+   input's 19px inset, less the pill's own 8px. */
+.happy-conversation__typing-text {
+    max-width: 100%;
+    margin-left: 12px;
+    padding: 2px 8px;
+    overflow: hidden;
+    background: var(--surface);
+    border-radius: 999px;
+    box-shadow: 0 1px 3px var(--shadow-color);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-synthesis: none;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /*

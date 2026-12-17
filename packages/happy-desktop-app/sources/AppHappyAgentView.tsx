@@ -629,6 +629,7 @@ import {
 import { BlueprintView } from "./views/BlueprintView";
 import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
 import { seenReadMarks } from "./views/seenBy";
+import { typingSentence } from "./views/typingSentence";
 import {
     HappyAgentSpacesSurface,
     openedSpaceSections,
@@ -1218,6 +1219,10 @@ export interface AppHappyAgentSession {
     readonly seenBy?: (
         conversation: import("happy-desktop-state").HappySeenConversation,
     ) => import("happy-desktop-state").HappySeenStore | undefined;
+    /** Who is typing in a channel, and the reader's own typing, where the server relays it. */
+    readonly typing?: (
+        conversation: import("happy-desktop-state").HappyTypingConversation,
+    ) => import("happy-desktop-state").HappyTypingStore | undefined;
     /** The server's pages, the tree of artifacts at the top of the sidebar, where it keeps one. */
     readonly pages?: () => import("happy-desktop-state").HappyPagesStore | undefined;
     /** This connection's authenticated person's Surface membership preference. */
@@ -3707,6 +3712,8 @@ const PAGES_NONE: import("happy-desktop-state").HappyPagesSnapshot = {
 const pagesNone = () => PAGES_NONE;
 const SEEN_NONE: import("happy-desktop-state").HappySeenSnapshot = { status: "loading", reads: [] };
 const seenNone = () => SEEN_NONE;
+const TYPING_NONE: import("happy-desktop-state").HappyTypingSnapshot = { typists: [] };
+const typingNone = () => TYPING_NONE;
 const SIDEBAR_SETTINGS_NONE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
 const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinned: new Set() };
 const pinsNone = () => PINS_NONE;
@@ -6526,6 +6533,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const channelPins = active?.session?.messagePins?.({ kind: "channel", channelId: id });
             const channelViewers = active?.session?.viewers;
             const channelSeen = active?.session?.seenBy?.({ kind: "channel", channelId: id });
+            const channelTyping = active?.session?.typing?.({ kind: "channel", channelId: id });
             const frame = (content: ReactNode) => (
                 <HappyMessagingPane
                     {...(channelViewers && store
@@ -6620,6 +6628,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     {...(channelPins ? { pins: channelPins } : {})}
                     {...(channelSeen ? { seen: channelSeen } : {})}
+                    {...(channelTyping ? { typing: channelTyping } : {})}
                     {...(active?.session?.clock ? { clock: active.session.clock } : {})}
                     key={id}
                     store={store}
@@ -15606,6 +15615,28 @@ function HappyAgentConversationSurface(props: {
         peopleStore?.get ?? peopleNoop,
         peopleStore?.get ?? peopleNoop,
     );
+    // Who else is writing here now; the reader's own draft is told to them.
+    const typingStore = props.readOnly
+        ? undefined
+        : workspace.typing(conversation.conversationId as HappyAgentSessionId);
+    const typing = useSyncExternalStore(
+        typingStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        typingStore?.get ?? typingNone,
+        typingStore?.get ?? typingNone,
+    );
+    const typingLine =
+        typing.typists.length === 0
+            ? undefined
+            : typingSentence(
+                  typing.typists,
+                  undefined,
+                  (userId) => peopleStore?.person(userId),
+                  (userId) => {
+                      const name = peopleStore?.get().get(userId);
+                      if (name === undefined) peopleStore?.userNameRequest(userId);
+                      return name;
+                  },
+              );
     /* The agents a transcript names that the list does not hold, such as an
        archived subtask, read by id; a title read is a new snapshot. */
     const agentTitlesStore = workspace.agentTitles();
@@ -15960,12 +15991,18 @@ function HappyAgentConversationSurface(props: {
                                     conversation.composer,
                                 );
                                 workspace.composerTextSubmit();
+                                typingStore?.typingUpdate(false);
                                 props.onAutomatonSend?.();
                             }
                         }}
-                        onComposerValueChange={(value) =>
-                            workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
-                        }
+                        onComposerValueChange={(value) => {
+                            workspace.composerTextUpdate(
+                                conversation.composer.get().scopeId,
+                                value,
+                            );
+                            typingStore?.typingUpdate(value.trim().length > 0);
+                        }}
+                        {...(typingLine === undefined ? {} : { typing: typingLine })}
                         // Its agent is always at work; the composer always offers Send.
                         running={!automatonChat && conversation.running}
                         subagentsRunning={!automatonChat && conversation.subagentsRunning}

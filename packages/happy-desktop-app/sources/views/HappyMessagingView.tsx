@@ -32,8 +32,11 @@ import {
     type HappyAgentClockStore,
     type HappySeenSnapshot,
     type HappySeenStore,
+    type HappyTypingSnapshot,
+    type HappyTypingStore,
 } from "happy-desktop-state";
 import { seenReadMarks } from "./seenBy";
+import { typingSentence } from "./typingSentence";
 import {
     Banner,
     HappyMessagingBrowseDialog,
@@ -379,6 +382,8 @@ const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinne
 const pinsNone = () => PINS_NONE;
 const SEEN_NONE: HappySeenSnapshot = { status: "loading", reads: [] };
 const seenNone = () => SEEN_NONE;
+const TYPING_NONE: HappyTypingSnapshot = { typists: [] };
+const typingNone = () => TYPING_NONE;
 const PINS_SUBSCRIBE_NONE = () => () => undefined;
 
 /** What a view without a side pane reads in its place: one that never changes. */
@@ -439,6 +444,8 @@ export function HappyMessagingView(props: {
     pins?: HappyMessagePinsStore;
     /** Who has read the channel and how far, on a server that keeps reads. */
     seen?: HappySeenStore;
+    /** Who is typing in the channel, and the reader's own typing, where the server relays it. */
+    typing?: HappyTypingStore;
     /** The connection's clock, which says how long ago each reader was here. */
     clock?: HappyAgentClockStore;
     /** The window's calls and this channel's own, on a server that has calls. */
@@ -458,6 +465,32 @@ export function HappyMessagingView(props: {
         seenStore?.get ?? seenNone,
         seenStore?.get ?? seenNone,
     );
+    const typingStore = props.typing;
+    const typing = useSyncExternalStore(
+        typingStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        typingStore?.get ?? typingNone,
+        typingStore?.get ?? typingNone,
+    );
+    const typingLine =
+        typing.typists.length === 0
+            ? undefined
+            : typingSentence(
+                  typing.typists,
+                  snapshot.viewerId,
+                  (userId) => {
+                      const person = snapshot.people.get(userId);
+                      return person === undefined
+                          ? undefined
+                          : {
+                                name: person.name,
+                                ...(person.imageUrl === undefined
+                                    ? {}
+                                    : { imageUrl: person.imageUrl }),
+                                self: false,
+                            };
+                  },
+                  () => undefined,
+              );
     // "5 min ago" moves by the minute, so only the minute is taken from the clock.
     const clock = props.clock;
     const minute = () => (clock ? Math.floor(clock.get() / 60_000) * 60_000 : 0);
@@ -537,8 +570,15 @@ export function HappyMessagingView(props: {
                 channel={snapshot}
                 focusOnType={!settings}
                 {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
-                onDraftChange={store.draftUpdate}
-                onDraftSubmit={store.draftSubmit}
+                onDraftChange={(text) => {
+                    store.draftUpdate(text);
+                    typingStore?.typingUpdate(text.trim().length > 0);
+                }}
+                onDraftSubmit={() => {
+                    store.draftSubmit();
+                    typingStore?.typingUpdate(false);
+                }}
+                {...(typingLine === undefined ? {} : { typing: typingLine })}
                 onAttachmentsAdd={store.attachmentAdd}
                 onAttachmentRemove={store.attachmentRemove}
                 onAttachmentRetry={store.attachmentRetry}

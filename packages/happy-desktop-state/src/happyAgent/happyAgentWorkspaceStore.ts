@@ -1,5 +1,6 @@
 import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
 import type { HappySeenStore } from "../seen/seenStore.js";
+import type { HappyTypingStore } from "../typing/typingStore.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import type {
     HappyAgentAutomatonLogLine,
@@ -2587,6 +2588,8 @@ export interface HappyAgentWorkspaceStore {
     messagePins(conversationId: HappyAgentSessionId): HappyMessagePinsStore | undefined;
     /** Who has seen a conversation and how far each read, where the server keeps reads. */
     seenBy(conversationId: HappyAgentSessionId): HappySeenStore | undefined;
+    /** Who is typing in a conversation, and the reader's own typing, where the server relays it. */
+    typing(conversationId: HappyAgentSessionId): HappyTypingStore | undefined;
     /** Puts the reader's own reaction with this emoji on a message of the open conversation, or takes it off. */
     messageReactionSet(
         conversationId: HappyAgentSessionId,
@@ -11667,6 +11670,10 @@ export function happyAgentWorkspaceStoreCreate(
         seenBy(conversationId) {
             if (disposed) return undefined;
             return client.seenBy({ kind: "agent", agentId: conversationId });
+        },
+        typing(conversationId) {
+            if (disposed) return undefined;
+            return client.typing({ kind: "agent", agentId: conversationId });
         },
         reactionFailureDismiss(conversationId) {
             if (disposed || openId !== conversationId) return;

@@ -425,6 +425,7 @@ export * from "./happyAgent/happyAgentSidebarSettingsStore.js";
 export * from "./pins/messagePinsStore.js";
 export * from "./pages/pagesStore.js";
 export * from "./seen/seenStore.js";
+export * from "./typing/typingStore.js";
 export type {
     HappyReaction,
     HappyReactionShown,

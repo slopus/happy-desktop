@@ -26,7 +26,7 @@ export function seenAgo(at: number, now: number): string {
 }
 
 /** "Alex", "Alex and Mia", "Alex, Mia and 2 others". */
-function namesOf(names: readonly string[]): string {
+export function namesOf(names: readonly string[]): string {
     if (names.length <= 1) return names[0] ?? "";
     if (names.length === 2) return `${names[0]!} and ${names[1]!}`;
     if (names.length === 3) return `${names[0]!}, ${names[1]!} and ${names[2]!}`;

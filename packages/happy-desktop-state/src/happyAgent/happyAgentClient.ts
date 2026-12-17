@@ -93,6 +93,11 @@ import {
     type HappySeenStore,
 } from "../seen/seenStore.js";
 import {
+    happyTypingStoreCreate,
+    type HappyTypingConversation,
+    type HappyTypingStore,
+} from "../typing/typingStore.js";
+import {
     happyAgentSidebarSettingsStoreCreate,
     type HappyAgentSidebarSettingsStore,
 } from "./happyAgentSidebarSettingsStore.js";
@@ -616,6 +621,8 @@ export interface HappyAgentWorkspaceClient {
      * says `capabilities.conversationReads`.
      */
     seenBy(conversation: HappySeenConversation): HappySeenStore | undefined;
+    /** Who is typing in one conversation, on a server that says `capabilities.typing`. */
+    typing(conversation: HappyTypingConversation): HappyTypingStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
     surfaceSettings(): HappyAgentSurfaceSettingsStore;
     /**
@@ -1353,6 +1360,7 @@ export function happyAgentWorkspaceClientCreate(
     const messagePinsId = cuid2Create(Date.now);
     let pagesStore: HappyPagesStore | undefined;
     const seenStores = new Map<string, HappySeenStore>();
+    const typingStores = new Map<string, HappyTypingStore>();
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -2462,6 +2470,26 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
+        typing(conversation) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request || !happyAgentHealthCapability(deps.connection.sync.health(), "typing"))
+                return undefined;
+            const key =
+                conversation.kind === "agent"
+                    ? `agent:${conversation.agentId}`
+                    : `channel:${conversation.channelId}`;
+            let store = typingStores.get(key);
+            if (store === undefined) {
+                store = happyTypingStoreCreate({
+                    conversation,
+                    request,
+                    sync: deps.connection.sync,
+                });
+                typingStores.set(key, store);
+            }
+            return store;
+        },
         sidebarSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             sidebarSettingsStore ??= happyAgentSidebarSettingsStoreCreate({
@@ -2779,6 +2807,8 @@ export function happyAgentWorkspaceClientCreate(
             pagesStore?.[Symbol.dispose]();
             for (const store of seenStores.values()) store[Symbol.dispose]();
             seenStores.clear();
+            for (const store of typingStores.values()) store[Symbol.dispose]();
+            typingStores.clear();
             pagesStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;

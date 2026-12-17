@@ -53,6 +53,11 @@ export type ConversationDockProps = {
     notice?: readonly string[];
     /** Accessory rendered below the composer card. */
     composerFooterControl?: ReactNode;
+    /**
+     * Who else is writing here, as one short sentence ("Mia is typing…"),
+     * said just above the dock and out of its flow, so it moves nothing.
+     */
+    typing?: string;
     composerPlaceholder?: string;
     /** Makes this composer the last resort for typing; see `Composer.focusOnType`. */
     composerFocusOnType?: boolean;
@@ -377,6 +382,16 @@ export function ConversationDock(props: ConversationDockProps) {
                         {disabledNote}
                     </span>
                 ) : null}
+                {props.typing === undefined ? null : (
+                    <div
+                        aria-live="polite"
+                        className="happy-conversation__typing"
+                        data-happy-desktop-ui="conversation-dock-typing"
+                        role="status"
+                    >
+                        <span className="happy-conversation__typing-text">{props.typing}</span>
+                    </div>
+                )}
                 {props.composerAboveControl}
                 {props.notice === undefined || props.notice.length === 0 ? null : (
                     <div

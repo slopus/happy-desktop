@@ -96,6 +96,8 @@ export interface HappyMessagingChannelPageProps {
     pinnedMessageIds?: ReadonlySet<string>;
     /** Who read how far, by message; see `ConversationViewProps.readMarks`. */
     readMarks?: ConversationViewProps["readMarks"];
+    /** Who else is writing here, as one sentence over the composer; see `ConversationDock`. */
+    typing?: string;
     /** Lets the reader pin a message for the channel, or unpin it. */
     onPinSet?: (messageId: HappyMessagingMessageId, pinned: boolean) => void;
     /** Something said over the composer besides the channel's own, such as a pin that failed. */
@@ -540,6 +542,9 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                               : `Message #${channel.name ?? ""}`
                                     }
                                     data-testid="happy-messaging-dock"
+                                    {...(props.typing === undefined
+                                        ? {}
+                                        : { typing: props.typing })}
                                     composerHasAttachments={draftAttachments.length > 0}
                                     composerAttachmentPreviews={happyMessagingDraftPreviews(
                                         draftAttachments,
