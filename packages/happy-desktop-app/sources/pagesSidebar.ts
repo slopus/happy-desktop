@@ -1,7 +1,8 @@
-import type {
-    HappyAgentArtifactId,
-    HappyAgentArtifactTitlesSnapshot,
-    HappyPageNode,
+import {
+    happyPagesDepthAllows,
+    type HappyAgentArtifactId,
+    type HappyAgentArtifactTitlesSnapshot,
+    type HappyPageNode,
 } from "happy-desktop-state";
 import type { MenuItem, SidebarItem, SidebarReorder, SidebarSection } from "happy-desktop-ui";
 import { artifactGlyph } from "./commandPaletteResults";
@@ -32,14 +33,32 @@ export function pageRowParse(rowId: string): string | undefined {
     return rowId.startsWith(PAGE_ROW_PREFIX) ? rowId.slice(PAGE_ROW_PREFIX.length) : undefined;
 }
 
+/** The pages a reader sees: every one but those inside a page folded shut. */
+export function pagesVisible(
+    nodes: readonly HappyPageNode[],
+    collapsed: ReadonlySet<string>,
+): readonly HappyPageNode[] {
+    const hidden = new Set<string>();
+    return nodes.filter((node) => {
+        if (node.parentId !== null && hidden.has(node.parentId)) {
+            hidden.add(node.artifactId);
+            return false;
+        }
+        if (collapsed.has(pageRowId(node.artifactId))) hidden.add(node.artifactId);
+        return true;
+    });
+}
+
 /**
  * The pages' section: every page under the one it sits in, a page with pages
- * of its own folding by this window's record, `collapsed`.
+ * of its own folding by this window's record, `collapsed`. A reader who may
+ * not arrange them (`editable` false) reads and folds them only.
  */
 export function pagesSection(
     nodes: readonly HappyPageNode[],
     titles: HappyAgentArtifactTitlesSnapshot,
     collapsed: ReadonlySet<string>,
+    editable: boolean,
 ): SidebarSection {
     const depth = new Map<string, number>();
     const parents = new Set<string>();
@@ -55,12 +74,20 @@ export function pagesSection(
             label: (title?.type === "ready" ? title.title : "") || "Untitled",
             icon: title?.type === "ready" ? artifactGlyph(title.artifactType) : "doc",
             depth: level,
-            reorderable: true,
+            reorderable: editable,
             ...(parents.has(node.artifactId) ? { collapsed: collapsed.has(id) } : {}),
             ...(title?.type === "missing"
                 ? { lifecycle: "unavailable" as const, lifecycleLabel: "Missing" }
                 : {}),
-            action: { icon: "plus", label: "Add a page inside", reveal: "hover" },
+            ...(editable && happyPagesDepthAllows(nodes, null, node.artifactId)
+                ? {
+                      action: {
+                          icon: "plus" as const,
+                          label: "Add a page inside",
+                          reveal: "hover" as const,
+                      },
+                  }
+                : {}),
         };
     });
     return {
@@ -68,8 +95,12 @@ export function pagesSection(
         label: "Pages",
         acceptsDrops: false,
         items,
-        action: { icon: "plus", label: "New page" },
-        emptyAction: { label: "New page" },
+        ...(editable
+            ? {
+                  action: { icon: "plus" as const, label: "New page" },
+                  emptyAction: { label: "New page" },
+              }
+            : {}),
     };
 }
 
@@ -107,7 +138,9 @@ export function pageIndentPlace(
     const node = nodes.find((entry) => entry.artifactId === artifactId);
     if (node === undefined) return undefined;
     const parentId = pagePreviousSibling(nodes, node);
-    return parentId === null ? undefined : { parentId, afterId: pageLastChild(nodes, parentId) };
+    return parentId === null || !happyPagesDepthAllows(nodes, artifactId, parentId)
+        ? undefined
+        : { parentId, afterId: pageLastChild(nodes, parentId) };
 }
 
 /** Out of the page it is in, right after it. */
@@ -130,12 +163,21 @@ export function pageMoveResolve(move: SidebarReorder): PagePlace | undefined {
     return { parentId, afterId };
 }
 
-/** What a page's row offers. */
+/** What a page's row offers a reader who may arrange the pages. */
 export function pageMenuItems(nodes: readonly HappyPageNode[], artifactId: string): MenuItem[] {
     const indent = pageIndentPlace(nodes, artifactId);
     const outdent = pageOutdentPlace(nodes, artifactId);
     return [
-        { kind: "item", id: PAGE_MENU_ADD_INSIDE, label: "Add a page inside", icon: "plus" },
+        ...(happyPagesDepthAllows(nodes, null, artifactId)
+            ? ([
+                  {
+                      kind: "item",
+                      id: PAGE_MENU_ADD_INSIDE,
+                      label: "Add a page inside",
+                      icon: "plus",
+                  },
+              ] as const)
+            : []),
         ...(indent
             ? ([
                   {

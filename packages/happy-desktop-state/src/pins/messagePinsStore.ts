@@ -307,6 +307,18 @@ export function happyMessagePinsStoreCreate(deps: {
     const bodyOf = (op: PinOp, mutationId: string): Record<string, unknown> =>
         op.kind === "move" ? { afterMessageId: op.after, mutationId } : { mutationId };
 
+    /** One read of the pins, held as any read is; nothing when it fails. */
+    const readOnce = async (signal: AbortSignal): Promise<void> => {
+        try {
+            const held = happyMessagePinsRead(
+                await request("GET", `${base}/pins`, undefined, undefined, signal),
+            );
+            if (held !== undefined) adopt(held);
+        } catch {
+            // The attempt goes ahead against the pins already held.
+        }
+    };
+
     /** Sends the queued changes one at a time, in the order they were made. */
     const write = async (): Promise<void> => {
         if (writing) return;
@@ -314,14 +326,21 @@ export function happyMessagePinsStoreCreate(deps: {
         try {
             while (queue.length > 0 && !life.signal.aborted) {
                 const head = queue[0]!;
-                if (stale(head.op)) {
-                    queue = queue.slice(1);
-                    publish();
-                    continue;
-                }
                 let answer: unknown;
                 let failure: unknown;
+                let skipped = false;
                 for (let attempt = 0; ; attempt += 1) {
+                    // Each attempt is sent against the pins as they are now: after
+                    // a failure they are read first, and a move whose pin or
+                    // anchor went meanwhile is let go rather than sent again.
+                    if (attempt > 0) {
+                        await readOnce(life.signal);
+                        if (life.signal.aborted) return;
+                    }
+                    if (stale(head.op)) {
+                        skipped = true;
+                        break;
+                    }
                     try {
                         answer = await request(
                             "POST",
@@ -339,6 +358,11 @@ export function happyMessagePinsStoreCreate(deps: {
                     }
                 }
                 if (life.signal.aborted) return;
+                if (skipped) {
+                    queue = queue.filter((entry) => entry !== head);
+                    publish();
+                    continue;
+                }
                 const held = happyMessagePinsRead(answer);
                 if (held !== undefined) adopt(held);
                 queue = queue.filter((entry) => entry !== head);

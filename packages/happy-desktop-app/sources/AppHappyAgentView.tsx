@@ -61,6 +61,7 @@ import {
     pageRowId,
     pageRowParse,
     pagesSection,
+    pagesVisible,
 } from "./pagesSidebar";
 import {
     HappyMessagingDialogs,
@@ -3694,6 +3695,8 @@ const PAGES_NONE: import("happy-desktop-state").HappyPagesSnapshot = {
     status: "loading",
     nodes: [],
     placed: new Set(),
+    editable: false,
+    making: new Set(),
 };
 const pagesNone = () => PAGES_NONE;
 const SIDEBAR_SETTINGS_NONE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
@@ -4958,8 +4961,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         pageTitlesStore.get,
         pageTitlesStore.get,
     );
-    const pageTitlesUnread = pages.nodes.flatMap((node) =>
-        pageTitles.has(node.artifactId as HappyAgentArtifactId)
+    // Only the titles of pages a fold leaves on screen are read.
+    const pageTitlesUnread = pagesVisible(pages.nodes, sidebarCollapse.collapsed).flatMap((node) =>
+        pageTitles.has(node.artifactId as HappyAgentArtifactId) || pages.making.has(node.artifactId)
             ? []
             : [node.artifactId as HappyAgentArtifactId],
     );
@@ -5579,7 +5583,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         pagesStore && pages.status === "ready"
             ? [
                   ...sidebarSectionsFiled.slice(0, 1),
-                  pagesSection(pages.nodes, pageTitles, sidebarCollapse.collapsed),
+                  pagesSection(pages.nodes, pageTitles, sidebarCollapse.collapsed, pages.editable),
                   ...sidebarSectionsFiled.slice(1),
               ]
             : sidebarSectionsFiled;
@@ -5676,7 +5680,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }
             itemMenuItems={(shown) => {
                 const page = pageRowParse(shown.id);
-                if (page !== undefined) return pagesStore ? pageMenuItems(pages.nodes, page) : [];
+                if (page !== undefined)
+                    return pagesStore && pages.editable ? pageMenuItems(pages.nodes, page) : [];
                 // A folder's heading offers what is done to the folder.
                 const headingOf = folderRowParse(shown.id);
                 if (headingOf !== undefined) {
@@ -8745,7 +8750,7 @@ function HappyAgentArtifactViewerSurface(props: {
                 onCancel: store.renameCancel,
                 onSubmit: store.renameSubmit,
             }}
-            {...(pagesStore && pages.status === "ready"
+            {...(pagesStore && pages.status === "ready" && pages.editable
                 ? {
                       page: {
                           placed: pages.placed.has(props.artifactId),

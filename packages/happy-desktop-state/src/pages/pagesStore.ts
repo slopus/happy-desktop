@@ -33,6 +33,10 @@ export interface HappyPagesSnapshot {
     readonly nodes: readonly HappyPageNode[];
     /** The pages by artifact, for a quick "is it a page". */
     readonly placed: ReadonlySet<string>;
+    /** Whether the reader may arrange the pages (`content.write`); every member reads them. */
+    readonly editable: boolean;
+    /** New pages whose document the server does not have yet, so nothing reads them. */
+    readonly making: ReadonlySet<string>;
     /** The last change the server refused or could not be reached for, until dismissed. */
     readonly failure?: UserError;
 }
@@ -90,7 +94,7 @@ export const HAPPY_PAGES_DEPTH = 8;
 const NODES_NONE: readonly HappyPageNode[] = [];
 const PLACED_NONE: ReadonlySet<string> = new Set();
 const RETRIES = 3;
-const EVENTS = ["pages.updated", "artifact.deleted"] as const;
+const EVENTS = ["pages.updated", "artifact.deleted", "policies.changed"] as const;
 const noop = () => undefined;
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -169,6 +173,42 @@ function nodesWithout(
     return flatten(children);
 }
 
+/** How deep a page sits, 0 at the top level; -1 for one not in the tree. */
+function depthOf(nodes: readonly HappyPageNode[], artifactId: string): number {
+    let depth = -1;
+    let at: string | null = artifactId;
+    while (at !== null) {
+        const node = nodes.find((entry) => entry.artifactId === at);
+        if (node === undefined) break;
+        depth += 1;
+        at = node.parentId;
+    }
+    return depth;
+}
+
+/** How many levels a page's pages go under it, 0 for none. */
+function heightOf(nodes: readonly HappyPageNode[], artifactId: string): number {
+    let height = 0;
+    for (const node of nodes)
+        if (node.parentId === artifactId)
+            height = Math.max(height, heightOf(nodes, node.artifactId) + 1);
+    return height;
+}
+
+/**
+ * Whether the page, with its pages, fits under `parentId` within
+ * `HAPPY_PAGES_DEPTH` levels; a page not in the tree yet counts as one level.
+ */
+export function happyPagesDepthAllows(
+    nodes: readonly HappyPageNode[],
+    artifactId: string | null,
+    parentId: string | null,
+): boolean {
+    const under = parentId === null ? 0 : depthOf(nodes, parentId) + 1;
+    const height = artifactId === null ? 0 : heightOf(nodes, artifactId);
+    return under + height < HAPPY_PAGES_DEPTH;
+}
+
 /** The tree with a change laid over it; one it cannot hold changes nothing. */
 function opApply(
     nodes: readonly HappyPageNode[],
@@ -226,6 +266,10 @@ function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
     });
 }
 
+function tooDeep(): HappyCloudRequestRefusal {
+    return new HappyCloudRequestRefusal("Too deep", "too_deep", 409, undefined);
+}
+
 function pagesErrorOf(error: unknown): UserError {
     if (error instanceof HappyCloudRequestRefusal) {
         if (error.code === "too_deep")
@@ -270,7 +314,15 @@ export function happyPagesStoreCreate(deps: {
     /** Artifacts seen deleted: their pages are left out, as every read leaves them out. */
     const deleted = new Set<string>();
     let queue: Queued[] = [];
+    /**
+     * Changes the server made whose answer lost to a read sent before they
+     * landed: still laid over the tree until a read sent after `after` is held.
+     */
+    let settling: { readonly op: PageOp; readonly after: number }[] = [];
     let writing = false;
+    /** Whether the reader may arrange the pages, read with the first read and on policy changes. */
+    let editable: boolean | undefined;
+    let permissionsStale = true;
     /** One more read was asked for. */
     let refresh = false;
     /** The read under way, by the subscription it serves. */
@@ -281,13 +333,16 @@ export function happyPagesStoreCreate(deps: {
         status: "loading",
         nodes: NODES_NONE,
         placed: PLACED_NONE,
+        editable: false,
+        making: PLACED_NONE,
     };
 
     const shownOf = (): Pick<HappyPagesSnapshot, "nodes" | "placed"> => {
         let nodes = confirmed?.nodes ?? NODES_NONE;
         for (const artifactId of deleted) nodes = nodesWithout(nodes, artifactId);
         const at = now();
-        for (const { op } of queue) nodes = opApply(nodes, op, at);
+        for (const { op } of [...settling, ...queue])
+            if (!deleted.has(op.artifactId)) nodes = opApply(nodes, op, at);
         // A page unchanged keeps its identity, and an unchanged tree its lists.
         const before = new Map(snapshot.nodes.map((node) => [node.artifactId, node]));
         nodes = nodes.map((node) => {
@@ -315,10 +370,37 @@ export function happyPagesStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
 
-    const adopt = (held: Held, sent: number): void => {
-        if (sent <= adoptedStamp) return;
+    /** Holds what a request sent after everything held answered; false when it came too late. */
+    const adopt = (held: Held, sent: number, read: boolean): boolean => {
+        if (sent <= adoptedStamp) return false;
         adoptedStamp = sent;
         confirmed = held;
+        if (read) settling = settling.filter((entry) => entry.after >= sent);
+        return true;
+    };
+
+    const permissionsRead = async (signal: AbortSignal): Promise<void> => {
+        if (!permissionsStale) return;
+        try {
+            const granted = recordOf(
+                await request("GET", "v0/permissions", undefined, undefined, signal),
+            )?.granted;
+            permissionsStale = false;
+            editable = Array.isArray(granted) && granted.includes("content.write");
+        } catch {
+            // Arranged as before until the next read says otherwise.
+        }
+    };
+
+    /** One read of the tree, held when nothing sent later is; undefined when it failed. */
+    const readOnce = async (signal: AbortSignal): Promise<boolean | undefined> => {
+        const sent = (stamp += 1);
+        try {
+            const held = pagesRead(await request("GET", "v0/pages", undefined, undefined, signal));
+            return held !== undefined && adopt(held, sent, true);
+        } catch {
+            return undefined;
+        }
     };
 
     /** Reads the tree, and again for every read asked for while one was under way. */
@@ -331,6 +413,7 @@ export function happyPagesStoreCreate(deps: {
             try {
                 while (!signal.aborted && refresh) {
                     refresh = false;
+                    await permissionsRead(signal);
                     const sent = (stamp += 1);
                     const held = await happyAgentSyncRead(
                         signal,
@@ -341,8 +424,8 @@ export function happyPagesStoreCreate(deps: {
                         noop,
                     );
                     if (signal.aborted) return;
-                    if (held !== undefined) adopt(held, sent);
-                    publish({ status: "ready" });
+                    if (held !== undefined) adopt(held, sent, true);
+                    publish({ status: "ready", editable: editable === true });
                 }
             } finally {
                 if (reading === signal) reading = undefined;
@@ -350,14 +433,15 @@ export function happyPagesStoreCreate(deps: {
         })().catch(noop);
     };
 
-    /** A move of a page someone else took out of the tree: sent, it would put it back. */
+    /**
+     * A change the tree no longer has room for: about a deleted artifact, or
+     * a move of a page someone else took out, which sent would put it back.
+     */
     const stale = (op: PageOp): boolean =>
-        op.kind === "put" &&
-        (deleted.has(op.artifactId) ||
-            (op.move &&
-                !(confirmed?.nodes ?? NODES_NONE).some(
-                    (node) => node.artifactId === op.artifactId,
-                )));
+        deleted.has(op.artifactId) ||
+        (op.kind === "put" &&
+            op.move &&
+            !(confirmed?.nodes ?? NODES_NONE).some((node) => node.artifactId === op.artifactId));
 
     /** Sends the queued changes one at a time, in the order they were made. */
     const write = async (): Promise<void> => {
@@ -366,28 +450,38 @@ export function happyPagesStoreCreate(deps: {
         try {
             while (queue.length > 0 && !life.signal.aborted) {
                 const head = queue[0]!;
-                if (stale(head.op)) {
-                    queue = queue.slice(1);
-                    publish();
-                    continue;
-                }
                 const { op, mutationId } = head;
+                const drop = (failure?: unknown): void => {
+                    queue = queue.filter((entry) => entry !== head);
+                    publish(failure === undefined ? {} : { failure: pagesErrorOf(failure) });
+                };
                 if (op.kind === "put" && op.created !== undefined) {
                     const made = await op.created.then(
                         () => undefined,
-                        (error: unknown) => error,
+                        (error: unknown) => error ?? new Error("The page was not made."),
                     );
                     if (life.signal.aborted) return;
                     if (made !== undefined) {
-                        queue = queue.filter((entry) => entry !== head);
-                        publish({ failure: pagesErrorOf(made) });
+                        drop(made);
                         continue;
                     }
                 }
                 let answer: unknown;
                 let failure: unknown;
                 let sent = 0;
+                let skipped = false;
                 for (let attempt = 0; ; attempt += 1) {
+                    // Each attempt is sent against the tree as it is now: after a
+                    // failure the tree is read first, and a change it no longer
+                    // has room for is let go rather than sent again.
+                    if (attempt > 0) {
+                        await readOnce(life.signal);
+                        if (life.signal.aborted) return;
+                    }
+                    if (stale(op)) {
+                        skipped = true;
+                        break;
+                    }
                     try {
                         sent = stamp += 1;
                         answer =
@@ -420,14 +514,22 @@ export function happyPagesStoreCreate(deps: {
                     }
                 }
                 if (life.signal.aborted) return;
+                if (skipped) {
+                    drop();
+                    continue;
+                }
                 const held = pagesRead(answer);
-                if (held !== undefined) adopt(held, sent);
-                queue = queue.filter((entry) => entry !== head);
+                // An answer that lost to a read sent before the change landed
+                // stays laid over the tree until a read sent from now on holds it.
+                if (held !== undefined && !adopt(held, sent, false)) {
+                    settling = [...settling, { op, after: stamp }];
+                    if (following !== undefined) reread(following.signal);
+                }
                 if (failure !== undefined) {
-                    publish({ failure: pagesErrorOf(failure) });
+                    drop(failure);
                     // What the server holds after a change it refused or did not answer is read again.
                     if (following !== undefined) reread(following.signal);
-                } else publish();
+                } else drop();
             }
         } finally {
             writing = false;
@@ -460,16 +562,25 @@ export function happyPagesStoreCreate(deps: {
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
                 const payload = recordOf(event.payload);
+                if (event.type === "policies.changed") {
+                    permissionsStale = true;
+                    reread(signal);
+                    continue;
+                }
                 if (event.type === "artifact.deleted") {
                     if (typeof payload?.artifactId !== "string") continue;
-                    deleted.add(payload.artifactId);
-                    if (snapshot.placed.has(payload.artifactId)) publish();
+                    const id = payload.artifactId;
+                    deleted.add(id);
+                    // Changes still queued about it are let go; the one being sent settles itself.
+                    const before = queue.length;
+                    queue = queue.filter(
+                        (entry, index) => (index === 0 && writing) || entry.op.artifactId !== id,
+                    );
+                    if (snapshot.placed.has(id) || queue.length !== before) publish();
                     continue;
                 }
                 if (typeof payload?.revision !== "number") continue;
                 if (payload.revision === confirmed?.revision) continue;
-                // The reader's own change, whose answer is on its way.
-                if (queue.some((entry) => entry.mutationId === payload.mutationId)) continue;
                 reread(signal);
             }
         }
@@ -495,6 +606,10 @@ export function happyPagesStoreCreate(deps: {
         },
         pagePut(artifactId, parentId, afterId) {
             if (artifactId === parentId || artifactId === afterId) return;
+            if (!happyPagesDepthAllows(snapshot.nodes, artifactId, parentId)) {
+                publish({ failure: pagesErrorOf(tooDeep()) });
+                return;
+            }
             enqueue({
                 kind: "put",
                 artifactId,
@@ -505,8 +620,20 @@ export function happyPagesStoreCreate(deps: {
         },
         pageCreate(parentId, afterId) {
             if (life.signal.aborted) return undefined;
+            // Refused before a document is made that would have nowhere to go.
+            if (!happyPagesDepthAllows(snapshot.nodes, null, parentId)) {
+                publish({ failure: pagesErrorOf(tooDeep()) });
+                return undefined;
+            }
             const made = deps.documentCreate();
             if (made === undefined) return undefined;
+            snapshot = { ...snapshot, making: new Set([...snapshot.making, made.artifactId]) };
+            const settle = (): void => {
+                const making = new Set(snapshot.making);
+                making.delete(made.artifactId);
+                publish({ making: making.size === 0 ? PLACED_NONE : making });
+            };
+            made.created.then(settle, settle);
             enqueue({
                 kind: "put",
                 artifactId: made.artifactId,
