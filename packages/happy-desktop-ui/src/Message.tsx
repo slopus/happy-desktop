@@ -2126,6 +2126,9 @@ export function MessageList(props: MessageListProps) {
             if (exact[footerIndex]) pending += 1;
             exact[footerIndex] = false;
             layout(footerIndex);
+            // The commit check also reads the row above the footer. Keeping its
+            // placeholder offscreen would trigger the same reflow on every commit.
+            if (footerIndex > 0) layout(footerIndex - 1);
         }
         if (headerLeads) {
             if (exact[0]) pending += 1;
