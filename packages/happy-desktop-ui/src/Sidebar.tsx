@@ -1099,6 +1099,12 @@ interface SidebarDrag {
         readonly target?: SidebarDropSlot;
         /** The slot the row already stands in; landing there moves nothing. */
         readonly home?: SidebarDropSlot;
+        /**
+         * For a row of a `carryOnly` section, the section's own extent: while
+         * the pointer is inside it the row is going home, wherever the
+         * nearest slot elsewhere is.
+         */
+        readonly homeBounds?: { readonly top: number; readonly bottom: number };
         /** Where the pointer took hold, in the body content's coordinates. */
         readonly startY: number;
     };
@@ -3826,6 +3832,7 @@ export function Sidebar(props: SidebarProps) {
         const origin = content.getBoundingClientRect().top;
         const slots: SidebarDropSlot[] = [];
         let home: SidebarDropSlot | undefined;
+        let homeBounds: { top: number; bottom: number } | undefined;
         const heldItems = local.sections.find((candidate) => candidate.id === listId)?.items ?? [];
         const heldIndex = heldItems.findIndex((candidate) => candidate.id === heldId);
         const heldItem = heldItems[heldIndex];
@@ -3844,6 +3851,10 @@ export function Sidebar(props: SidebarProps) {
                 ),
             ].find((candidate) => candidate.dataset.sectionId === section.id);
             if (!element) continue;
+            if (section.id === listId && section.carryOnly) {
+                const bounds = element.getBoundingClientRect();
+                homeBounds = { top: bounds.top - origin, bottom: bounds.bottom - origin };
+            }
             const tree = element.querySelector<HTMLElement>(
                 '[data-happy-desktop-ui="sidebar-tree"]',
             );
@@ -3939,7 +3950,12 @@ export function Sidebar(props: SidebarProps) {
             if (end !== undefined && !section.carryOnly)
                 slots.push({ sectionId: section.id, afterId, y: end });
         }
-        return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
+        return {
+            slots,
+            ...(home ? { home } : {}),
+            ...(homeBounds ? { homeBounds } : {}),
+            startY: pointerY - origin,
+        };
     };
 
     const dragStart = (
@@ -3959,6 +3975,14 @@ export function Sidebar(props: SidebarProps) {
             !reorderOf(listId) ||
             event.button !== 0 ||
             blocks.length < (local.itemDragAcrossSections || tree ? 1 : 2)
+        )
+            return;
+        // A list that keeps its own order is only carried out of, and only
+        // while there is somewhere else to carry it.
+        if (
+            listId !== ACTIONS_LIST &&
+            !local.itemDragAcrossSections &&
+            sections.find((section) => section.id === listId)?.carryOnly === true
         )
             return;
         // A pointer-down on the row's own control is that control's, not a drag.
@@ -4099,15 +4123,22 @@ export function Sidebar(props: SidebarProps) {
         if (across) {
             // The row follows the hand wherever it goes; the line says where it
             // lands, and in a tree the hand's sideways travel says how deep.
-            let target = dropSlotNearest(
-                [...across.slots, ...(across.home ? [across.home] : [])],
-                across.startY + pointerDeltaY,
-                (current.drag.heldDepth ?? 0) +
-                    Math.round(
-                        (dragPointer.current.clientX - (current.drag.startX ?? 0)) /
-                            SIDEBAR_ROW_INDENT,
-                    ),
-            );
+            const pointerY = across.startY + pointerDeltaY;
+            const atHome =
+                across.homeBounds !== undefined &&
+                pointerY >= across.homeBounds.top &&
+                pointerY <= across.homeBounds.bottom;
+            let target = atHome
+                ? across.home
+                : dropSlotNearest(
+                      [...across.slots, ...(across.home ? [across.home] : [])],
+                      across.startY + pointerDeltaY,
+                      (current.drag.heldDepth ?? 0) +
+                          Math.round(
+                              (dragPointer.current.clientX - (current.drag.startX ?? 0)) /
+                                  SIDEBAR_ROW_INDENT,
+                          ),
+                  );
             let to = current.drag.to;
             const ownOrder =
                 sections.find((section) => section.id === current.listId)?.carryOnly === true;
