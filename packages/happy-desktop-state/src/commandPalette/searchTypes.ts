@@ -17,6 +17,10 @@ import type {
     HappyAgentSurfaceId,
     HappyAgentSurfaceTodoId,
 } from "../surfaces/surfaceTypes.js";
+import type {
+    HappyMessagingChannelId,
+    HappyMessagingMessageId,
+} from "../messaging/messagingTypes.js";
 import type { HappyAgentVaultItemId } from "../surfaces/surfaceVaultTypes.js";
 
 interface HappyAgentSearchHitFields {
@@ -207,6 +211,16 @@ export type HappyAgentSearchHit =
           readonly name: string;
           readonly joined: boolean;
           readonly archived: boolean;
+      })
+    | (HappyAgentSearchHitFields & {
+          /** What someone said in a channel or direct message (4.2). */
+          readonly type: "channel_message";
+          readonly channelId: HappyMessagingChannelId;
+          readonly messageId: HappyMessagingMessageId;
+          /** Who said it; null once they left the server. */
+          readonly authorUserId: string | null;
+          readonly snippet: string;
+          readonly createdAt: number;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "folder";

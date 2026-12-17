@@ -1,3 +1,7 @@
+import type {
+    HappyMessagingChannelId,
+    HappyMessagingMessageId,
+} from "../messaging/messagingTypes.js";
 import { Type, type Static } from "@sinclair/typebox";
 import { Value } from "@sinclair/typebox/value";
 import {
@@ -139,6 +143,17 @@ const v2Hit = Type.Union([
         name: Type.String(),
         joined: Type.Boolean(),
         archived: Type.Boolean(),
+    }),
+    // 4.2: what people said in a channel or direct message; an agent's carries channelId null.
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("message"),
+        agentId: Type.Null(),
+        channelId: Type.String(),
+        messageId: Type.String(),
+        authorUserId: Type.Union([Type.String(), Type.Null()]),
+        snippet: Type.String(),
+        createdAt: Type.Number(),
     }),
     Type.Object({
         ...hitFields,
@@ -299,6 +314,16 @@ function hitProject(
                 snippet: result.snippet,
             };
         case "message":
+            if (result.agentId === null)
+                return {
+                    ...base,
+                    type: "channel_message",
+                    channelId: result.channelId as HappyMessagingChannelId,
+                    messageId: result.messageId as HappyMessagingMessageId,
+                    authorUserId: result.authorUserId,
+                    snippet: result.snippet,
+                    createdAt: result.createdAt,
+                };
             return {
                 ...base,
                 type: "message",

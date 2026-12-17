@@ -21,6 +21,7 @@ import {
     happyMessageLinkFormat,
     happyMessagingChannelTitle,
     type HappyMessagingChannelId,
+    type HappyMessagingMessageId,
     type HappyMessagingSnapshot,
 } from "happy-desktop-state";
 import {
@@ -105,7 +106,12 @@ export type CommandPaletteCommand =
       }
     | { readonly kind: "workspaceOpen"; readonly happyAgentId: string; readonly groupId: string }
     | { readonly kind: "surfaceOpen"; readonly happyAgentId: string; readonly surfaceId: string }
-    | { readonly kind: "messagingChannelOpen"; readonly channelId: HappyMessagingChannelId }
+    | {
+          readonly kind: "messagingChannelOpen";
+          readonly channelId: HappyMessagingChannelId;
+          /** The message to open it at, highlighted. */
+          readonly messageId?: HappyMessagingMessageId;
+      }
     | {
           readonly kind: "spaceOpen";
           readonly happyAgentId: string;
@@ -1938,6 +1944,21 @@ function remoteRow(
                 },
             };
         // An archived channel has no page to open on, so none is offered.
+        case "channel_message":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.snippet,
+                    meta: "Message",
+                    glyph: { kind: "icon", name: "hash" },
+                    command: {
+                        kind: "messagingChannelOpen",
+                        channelId: hit.channelId,
+                        messageId: hit.messageId,
+                    },
+                },
+            };
         case "channel":
             if (hit.archived) return undefined;
             return {

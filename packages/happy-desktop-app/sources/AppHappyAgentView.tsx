@@ -6389,7 +6389,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(active?.session?.clock ? { clock: active.session.clock } : {}),
         surfaceCatalog: surfaceCatalogStore,
         messaging,
-        onMessagingChannelOpen: messagingChannelOpen,
+        onMessagingChannelOpen: (channelId, messageId) => {
+            messagingChannelOpen(channelId);
+            // A message found in it opens the channel at that message.
+            if (messageId !== undefined && active?.session?.messageWindowSupported?.())
+                void active.session
+                    .messagingChannel?.(channelId)
+                    ?.messageReveal(messageId)
+                    .catch(() => undefined);
+        },
         ...(active?.session?.artifacts ? { artifacts: active.session.artifacts.search() } : {}),
         ...(active?.session?.artifacts
             ? { artifactTitles: active.session.artifacts.titles() }
@@ -7817,7 +7825,10 @@ interface HappyAgentPaletteSubject {
     /** The machine's Surfaces, which a typed query searches by name and by open todo. */
     surfaceCatalog?: HappyAgentSurfaceCatalogStore;
     messaging?: HappyMessagingSnapshot;
-    onMessagingChannelOpen?(channelId: HappyMessagingChannelId): void;
+    onMessagingChannelOpen?(
+        channelId: HappyMessagingChannelId,
+        messageId?: import("happy-desktop-state").HappyMessagingMessageId,
+    ): void;
     /**
      * The palette's own reading of the machine's artifacts. It reads only while
      * the palette is open, so a closed palette costs the connection nothing.
@@ -8507,7 +8518,7 @@ function paletteCommandRun(
             props.sidebarVisibility.sidebarHiddenUpdate(command.hidden);
             return;
         case "messagingChannelOpen":
-            props.onMessagingChannelOpen?.(command.channelId);
+            props.onMessagingChannelOpen?.(command.channelId, command.messageId);
             return;
         case "surfaceOpen":
             props.onSurfaceOpen?.(command.happyAgentId, command.surfaceId);
