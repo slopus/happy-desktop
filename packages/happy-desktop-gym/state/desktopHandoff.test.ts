@@ -173,7 +173,7 @@ it("recovers a lost provider event across an SSE gap and confirms a dropped comp
     first.close();
     const restarted = windowOpen();
     await wait(() => expect(restarted.store.get().state?.desktopHandoff?.state).toBe("complete"));
-    expect(server.submissions).toEqual([{ sessionBinding: server.binding }]);
+    expect(server.submissions).toEqual([{ sessionBinding: server.binding, chiefIntro: true }]);
     expect(restarted.current()).toBeUndefined();
 });
 
@@ -188,8 +188,8 @@ it("resumes a write lost before commit and rejects an old login after server cre
     const resumed = windowOpen();
     await wait(() => expect(resumed.store.get().state?.desktopHandoff?.state).toBe("complete"));
     expect(server.submissions).toEqual([
-        { sessionBinding: server.binding },
-        { sessionBinding: server.binding },
+        { sessionBinding: server.binding, chiefIntro: true },
+        { sessionBinding: server.binding, chiefIntro: true },
     ]);
     server.binding = "b".repeat(43);
     server.required = true;
@@ -211,7 +211,7 @@ it("rejects the previous binding if a different sign-in replaces it just before 
     server.binding = "c".repeat(43);
     window.store.gateContinue("inference");
     await wait(() => expect(window.replaced).toHaveBeenCalledOnce());
-    expect(server.submissions).toEqual([{ sessionBinding: first }]);
+    expect(server.submissions).toEqual([{ sessionBinding: first, chiefIntro: true }]);
     expect(server.complete).toBe(false);
 });
 
@@ -242,7 +242,7 @@ it("resumes on a new connection after disposing a window during a stalled comple
     const next = windowOpen();
     await wait(() => expect(next.store.get().state?.desktopHandoff?.state).toBe("complete"));
     expect(server.submissions).toEqual([
-        { sessionBinding: server.binding },
-        { sessionBinding: server.binding },
+        { sessionBinding: server.binding, chiefIntro: true },
+        { sessionBinding: server.binding, chiefIntro: true },
     ]);
 });
