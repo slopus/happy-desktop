@@ -7,6 +7,7 @@ import {
     type HappyAgentCanvasApi,
     type HappyAgentCanvasEvent,
     type HappyAgentCanvasRead,
+    type HappyAgentCanvasWidgetHead,
 } from "./canvasRead.js";
 import type {
     HappyAgentCanvasArrow,
@@ -79,9 +80,10 @@ function merged<Entry extends { readonly id: string }>(
 
 /**
  * One automaton's canvas. Subscribing reads it, then follows
- * `automaton.canvas`: an event that carries whole widgets and arrows is
- * applied as it is, and one that names only ids, or arrives after the stream
- * lost its place, reads the canvas again. Each page widget's markup is read
+ * `automaton.canvas`: what an event carries whole is applied as it is; a Gen
+ * UI or Markdown widget it names by head alone moves at once with what it
+ * showed and is read from its own route; and an event this window cannot
+ * read, or one after the stream lost its place, reads the canvas again. Each page widget's markup is read
  * from its route whenever its digest changes, and each file widget's bytes
  * likewise, as an object URL.
  */
@@ -91,6 +93,7 @@ export function canvasStoreCreate(deps: {
     readonly automatonId: HappyAgentAutomatonId;
 }): HappyAgentCanvasStore & { [Symbol.dispose](): void } {
     const { api, sync, automatonId } = deps;
+    const mediaUrl = api.mediaUrl(automatonId);
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentCanvasSnapshot = {
         availability: "unknown",
@@ -106,6 +109,10 @@ export function canvasStoreCreate(deps: {
     let disposed = false;
     let reading = false;
     let readAgain = false;
+    // Whether the canvas was read whole; its version stays `null` until it first changes.
+    let read = false;
+    // Each widget read from its own route, by the version its event named.
+    const widgetsPending = new Map<HappyAgentCanvasWidgetId, string>();
 
     const publish = (next: Partial<HappyAgentCanvasSnapshot>): void => {
         const candidate = { ...snapshot, ...next };
@@ -224,13 +231,13 @@ export function canvasStoreCreate(deps: {
         }
         reading = true;
         try {
-            const read = await happyAgentSyncRead(
+            const canvas = await happyAgentSyncRead(
                 signal,
                 () => api.read(automatonId, signal),
                 (error) => publish({ error: happyAgentUserError(error), loading: false }),
             );
             if (signal.aborted) return;
-            if (read === null) {
+            if (canvas === null) {
                 publish({
                     availability: "unsupported",
                     widgets: WIDGETS_NONE,
@@ -239,7 +246,10 @@ export function canvasStoreCreate(deps: {
                 });
                 return;
             }
-            adopt(read, signal);
+            read = true;
+            // The canvas read whole supersedes every widget read before it.
+            widgetsPending.clear();
+            adopt(canvas, signal);
         } finally {
             reading = false;
             if (readAgain && !signal.aborted) {
@@ -249,16 +259,59 @@ export function canvasStoreCreate(deps: {
         }
     };
 
+    /** Reads one widget an event named by head, and puts it in its place. */
+    const widgetRead = (head: HappyAgentCanvasWidgetHead, signal: AbortSignal): void => {
+        widgetsPending.set(head.id, head.version);
+        const current = () => !signal.aborted && widgetsPending.get(head.id) === head.version;
+        void api.widget(automatonId, head.id, signal).then(
+            (widget) => {
+                if (!current()) return;
+                widgetsPending.delete(head.id);
+                // One gone since is named by the event that removed it.
+                if (widget === null) return;
+                adopt(
+                    {
+                        widgets: merged(snapshot.widgets, [widget], []),
+                        arrows: snapshot.arrows,
+                        version: snapshot.version,
+                    },
+                    signal,
+                );
+            },
+            () => {
+                if (!current()) return;
+                widgetsPending.delete(head.id);
+                void canvasRead(signal).catch(noop);
+            },
+        );
+    };
+
     const eventApply = (event: HappyAgentCanvasEvent, signal: AbortSignal): void => {
         if (event.automatonId !== automatonId || event.version === snapshot.version) return;
-        // Only ids, or a change to a canvas never read: read it whole.
-        if (event.upserted === null || snapshot.version === null || reading) {
+        // An event this window cannot read, or a change to a canvas never read: read it whole.
+        if (event.upserted === null || !read || reading) {
             void canvasRead(signal).catch(noop);
             return;
         }
+        for (const id of event.removed.widgets) widgetsPending.delete(id);
+        const held = new Map(snapshot.widgets.map((widget) => [widget.id, widget]));
+        // A widget named by head keeps what it showed, in its new place, until it is read.
+        // One that changed kind stays as it was until then.
+        const moved = event.upserted.partial.flatMap((head) => {
+            const known = held.get(head.id);
+            if (known?.version === head.version) return [];
+            widgetRead(head, signal);
+            if (!known || known.content.kind !== head.kind) return [];
+            const { kind: _kind, version: _version, ...place } = head;
+            return [{ ...known, ...place }];
+        });
         adopt(
             {
-                widgets: merged(snapshot.widgets, event.upserted.widgets, event.removed.widgets),
+                widgets: merged(
+                    snapshot.widgets,
+                    [...event.upserted.widgets, ...moved],
+                    event.removed.widgets,
+                ),
                 arrows: merged(snapshot.arrows, event.upserted.arrows, event.removed.arrows),
                 version: event.version,
             },
@@ -283,8 +336,8 @@ export function canvasStoreCreate(deps: {
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
                 if (event.type !== "automaton.canvas") continue;
-                const read = happyAgentCanvasEventRead(event.payload);
-                if (read) eventApply(read, signal);
+                const canvasEvent = happyAgentCanvasEventRead(event.payload, mediaUrl);
+                if (canvasEvent) eventApply(canvasEvent, signal);
             }
         }
     };
@@ -306,6 +359,7 @@ export function canvasStoreCreate(deps: {
                 following = undefined;
                 reading = false;
                 readAgain = false;
+                widgetsPending.clear();
                 // Markup read for a digest stays; a read cut short reads again.
                 publish({
                     html: new Map(

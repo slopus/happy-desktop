@@ -1294,6 +1294,7 @@ export function happyAgentWorkspaceClientCreate(
         return (activities ??= happyAgentActivitiesCreate({
             request,
             sync: deps.connection.sync,
+            endpoint: deps.client.endpoint,
         }));
     };
     let automata: HappyAgentAutomata | undefined;

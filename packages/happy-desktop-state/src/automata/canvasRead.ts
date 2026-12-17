@@ -1,4 +1,8 @@
-import { happyAgentActivityIdRead, happyAgentGenUiRenderRead } from "../activities/activityRead.js";
+import {
+    happyAgentActivityIdRead,
+    happyAgentGenUiImagesRead,
+    happyAgentGenUiRenderRead,
+} from "../activities/activityRead.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -61,12 +65,26 @@ const COLORS: readonly HappyAgentCanvasArrowColor[] = [
 ];
 const HEADS: readonly HappyAgentCanvasArrowHeads[] = ["end", "start", "both", "none"];
 
-function contentRead(value: unknown): HappyAgentCanvasWidgetContent | undefined {
+/** Where the `n`th picture of a Gen UI widget's render is served from. */
+export type HappyAgentCanvasMediaUrl = (
+    widgetId: HappyAgentCanvasWidgetId,
+    index: number,
+) => string;
+
+function contentRead(
+    value: unknown,
+    widgetId: HappyAgentCanvasWidgetId,
+    mediaUrl: HappyAgentCanvasMediaUrl,
+): HappyAgentCanvasWidgetContent | undefined {
     const content = recordOf(value);
     switch (content?.kind) {
         case "genui": {
             const render = happyAgentGenUiRenderRead(content.render);
-            return render ? { kind: "genui", render } : undefined;
+            if (!render) return undefined;
+            const images = happyAgentGenUiImagesRead(content.images, (index) =>
+                mediaUrl(widgetId, index),
+            );
+            return { kind: "genui", render, images };
         }
         case "activity": {
             const activityId = happyAgentActivityIdRead(content.activityId);
@@ -96,13 +114,26 @@ function contentRead(value: unknown): HappyAgentCanvasWidgetContent | undefined 
     }
 }
 
-/** A widget, or undefined when the value is not a whole one. */
-export function happyAgentCanvasWidgetRead(value: unknown): HappyAgentCanvasWidget | undefined {
+/** A widget's place and version, without what it shows. */
+export interface HappyAgentCanvasWidgetHead extends Omit<HappyAgentCanvasWidget, "content"> {
+    readonly kind: HappyAgentCanvasWidgetContent["kind"];
+}
+
+const KINDS: readonly HappyAgentCanvasWidgetContent["kind"][] = [
+    "genui",
+    "activity",
+    "html",
+    "markdown",
+    "file",
+];
+
+/** A widget's head, or undefined when the value has none. */
+function widgetHeadRead(value: unknown): HappyAgentCanvasWidgetHead | undefined {
     const widget = recordOf(value);
-    const content = contentRead(widget?.content);
+    const kind = oneOf(KINDS, recordOf(widget?.content)?.kind);
     if (
         !widget ||
-        !content ||
+        !kind ||
         !isString(widget.id) ||
         !isInteger(widget.x) ||
         !isInteger(widget.y) ||
@@ -122,11 +153,24 @@ export function happyAgentCanvasWidgetRead(value: unknown): HappyAgentCanvasWidg
         w: widget.w,
         h: widget.h,
         title: isString(widget.title) && widget.title !== "" ? widget.title : null,
-        content,
+        kind,
         version: widget.version,
         createdAt: widget.createdAt,
         updatedAt: widget.updatedAt,
     };
+}
+
+/** A widget, or undefined when the value is not a whole one. */
+export function happyAgentCanvasWidgetRead(
+    value: unknown,
+    mediaUrl: HappyAgentCanvasMediaUrl,
+): HappyAgentCanvasWidget | undefined {
+    const head = widgetHeadRead(value);
+    if (!head) return undefined;
+    const content = contentRead(recordOf(value)?.content, head.id, mediaUrl);
+    if (!content) return undefined;
+    const { kind: _kind, ...rest } = head;
+    return { ...rest, content };
 }
 
 function anchorRead(value: unknown): HappyAgentCanvasAnchor | undefined {
@@ -160,18 +204,22 @@ export function happyAgentCanvasArrowRead(value: unknown): HappyAgentCanvasArrow
 export interface HappyAgentCanvasRead {
     readonly widgets: readonly HappyAgentCanvasWidget[];
     readonly arrows: readonly HappyAgentCanvasArrow[];
-    readonly version: string;
+    /** `null` until the canvas first changes. */
+    readonly version: string | null;
 }
 
 /**
- * What one `automaton.canvas` names. `upserted` is `null` when the event
- * carried only ids for its widgets or arrows, and the canvas must be read again.
+ * What one `automaton.canvas` names. Arrows and most widgets come whole; a
+ * Gen UI or Markdown widget comes as its head alone, in `partial`, and is
+ * read from its own route. `upserted` is `null` when an entry could not be
+ * read at all, and the canvas must be read again.
  */
 export interface HappyAgentCanvasEvent {
     readonly automatonId: string;
     readonly version: string;
     readonly upserted: {
         readonly widgets: readonly HappyAgentCanvasWidget[];
+        readonly partial: readonly HappyAgentCanvasWidgetHead[];
         readonly arrows: readonly HappyAgentCanvasArrow[];
     } | null;
     readonly removed: {
@@ -204,17 +252,41 @@ function idsOf<Id extends string>(values: unknown): Id[] {
     });
 }
 
-export function happyAgentCanvasEventRead(payload: unknown): HappyAgentCanvasEvent | undefined {
+/** The event's widgets, whole or as heads to read; undefined when one is neither. */
+function eventWidgetsRead(
+    values: unknown,
+    mediaUrl: HappyAgentCanvasMediaUrl,
+): { widgets: HappyAgentCanvasWidget[]; partial: HappyAgentCanvasWidgetHead[] } | undefined {
+    const widgets: HappyAgentCanvasWidget[] = [];
+    const partial: HappyAgentCanvasWidgetHead[] = [];
+    if (!Array.isArray(values)) return { widgets, partial };
+    for (const value of values) {
+        const whole = happyAgentCanvasWidgetRead(value, mediaUrl);
+        if (whole) {
+            widgets.push(whole);
+            continue;
+        }
+        const head = widgetHeadRead(value);
+        if (!head || (head.kind !== "genui" && head.kind !== "markdown")) return undefined;
+        partial.push(head);
+    }
+    return { widgets, partial };
+}
+
+export function happyAgentCanvasEventRead(
+    payload: unknown,
+    mediaUrl: HappyAgentCanvasMediaUrl,
+): HappyAgentCanvasEvent | undefined {
     const body = recordOf(payload);
     if (!body || !isString(body.automatonId) || !isString(body.version)) return undefined;
     const upserted = recordOf(body.upserted);
     const removed = recordOf(body.removed);
-    const widgets = wholeAll(upserted?.widgets, happyAgentCanvasWidgetRead);
+    const widgets = eventWidgetsRead(upserted?.widgets, mediaUrl);
     const arrows = wholeAll(upserted?.arrows, happyAgentCanvasArrowRead);
     return {
         automatonId: body.automatonId,
         version: body.version,
-        upserted: widgets && arrows ? { widgets, arrows } : null,
+        upserted: widgets && arrows ? { ...widgets, arrows } : null,
         removed: {
             widgets: idsOf<HappyAgentCanvasWidgetId>(removed?.widgets),
             arrows: idsOf<HappyAgentCanvasArrowId>(removed?.arrows),
@@ -229,6 +301,14 @@ export interface HappyAgentCanvasApi {
         automatonId: HappyAgentAutomatonId,
         signal?: AbortSignal,
     ): Promise<HappyAgentCanvasRead | null>;
+    /** One widget whole; `null` when it is gone. */
+    widget(
+        automatonId: HappyAgentAutomatonId,
+        widgetId: HappyAgentCanvasWidgetId,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentCanvasWidget | null>;
+    /** Where a Gen UI widget's pictures are read from. */
+    readonly mediaUrl: (automatonId: HappyAgentAutomatonId) => HappyAgentCanvasMediaUrl;
     /** A page widget's markup. */
     html(
         automatonId: HappyAgentAutomatonId,
@@ -244,19 +324,33 @@ export interface HappyAgentCanvasApi {
     ): Promise<Blob>;
 }
 
-export function happyAgentCanvasApiCreate(request: HappyCloudRequest): HappyAgentCanvasApi {
+export function happyAgentCanvasApiCreate(
+    request: HappyCloudRequest,
+    endpoint: string,
+): HappyAgentCanvasApi {
     const path = (id: HappyAgentAutomatonId) => `v0/automata/${encodeURIComponent(id)}/canvas`;
+    const widgetPath = (id: HappyAgentAutomatonId, widgetId: HappyAgentCanvasWidgetId) =>
+        `${path(id)}/widgets/${encodeURIComponent(widgetId)}`;
+    const origin = endpoint.replace(/\/$/u, "");
+    const mediaUrl =
+        (automatonId: HappyAgentAutomatonId): HappyAgentCanvasMediaUrl =>
+        (widgetId, index) =>
+            `${origin}/${widgetPath(automatonId, widgetId)}/media/${String(index)}`;
     return {
+        mediaUrl,
         async read(automatonId, signal) {
             try {
                 const answer = recordOf(
                     await request("GET", path(automatonId), undefined, undefined, signal),
                 );
-                if (!answer || !isString(answer.version))
+                if (!answer || (answer.version !== null && !isString(answer.version)))
                     throw new Error("Happy Cloud answered without the canvas.");
+                const media = mediaUrl(automatonId);
                 // One this window cannot read is left out rather than failing the canvas.
                 const widgets = Array.isArray(answer.widgets)
-                    ? answer.widgets.flatMap((entry) => happyAgentCanvasWidgetRead(entry) ?? [])
+                    ? answer.widgets.flatMap(
+                          (entry) => happyAgentCanvasWidgetRead(entry, media) ?? [],
+                      )
                     : [];
                 const arrows = Array.isArray(answer.arrows)
                     ? answer.arrows.flatMap((entry) => happyAgentCanvasArrowRead(entry) ?? [])
@@ -267,10 +361,29 @@ export function happyAgentCanvasApiCreate(request: HappyCloudRequest): HappyAgen
                 throw error;
             }
         },
+        async widget(automatonId, widgetId, signal) {
+            try {
+                const answer = recordOf(
+                    await request(
+                        "GET",
+                        widgetPath(automatonId, widgetId),
+                        undefined,
+                        undefined,
+                        signal,
+                    ),
+                );
+                const widget = happyAgentCanvasWidgetRead(answer?.widget, mediaUrl(automatonId));
+                if (!widget) throw new Error("Happy Cloud answered without the widget.");
+                return widget;
+            } catch (error) {
+                if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
+                throw error;
+            }
+        },
         async html(automatonId, widgetId, signal) {
             const answer = await request(
                 "GET",
-                `${path(automatonId)}/widgets/${encodeURIComponent(widgetId)}/html`,
+                `${widgetPath(automatonId, widgetId)}/html`,
                 undefined,
                 { accept: "text/html" },
                 signal,
@@ -282,7 +395,7 @@ export function happyAgentCanvasApiCreate(request: HappyCloudRequest): HappyAgen
         async file(automatonId, widgetId, mediaType, signal) {
             const answer = await request(
                 "GET",
-                `${path(automatonId)}/widgets/${encodeURIComponent(widgetId)}/file`,
+                `${widgetPath(automatonId, widgetId)}/file`,
                 undefined,
                 // Any type but JSON answers with the bytes.
                 { accept: mediaType === "application/json" ? "*/*" : mediaType },

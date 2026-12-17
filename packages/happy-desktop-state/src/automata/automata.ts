@@ -30,7 +30,7 @@ export function happyAgentAutomataCreate(deps: {
     readonly endpoint: string;
 }): HappyAgentAutomata {
     const api = happyAgentAutomataApiCreate(deps.request, deps.endpoint);
-    const canvasApi = happyAgentCanvasApiCreate(deps.request);
+    const canvasApi = happyAgentCanvasApiCreate(deps.request, deps.endpoint);
     let list: ReturnType<typeof automataListStoreCreate> | undefined;
     const canvases = new Map<HappyAgentAutomatonId, ReturnType<typeof canvasStoreCreate>>();
     let disposed = false;
