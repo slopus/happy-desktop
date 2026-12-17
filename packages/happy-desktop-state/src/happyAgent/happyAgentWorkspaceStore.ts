@@ -432,6 +432,8 @@ export interface HappyAgentConversationSnapshot {
     readonly revealEntryKey?: string;
     /** Its messages can be linked to, and a link to one opens the conversation there. */
     readonly messageLinks?: true;
+    /** Its messages take emoji reactions. */
+    readonly reactions?: true;
     /** A link to one of its messages was followed, and the reader may not see that message. */
     readonly messageUnavailable?: true;
     /**
@@ -2575,6 +2577,12 @@ export interface HappyAgentWorkspaceStore {
     ): Promise<"shown" | "missing" | "superseded">;
     /** Puts away the notice that a message linked to is not available. */
     messageUnavailableDismiss(): void;
+    /** Turns the reader's own reaction with this emoji on a message of the open conversation on or off. */
+    messageReactionToggle(
+        conversationId: HappyAgentSessionId,
+        messageId: string,
+        emoji: string,
+    ): void;
     /**
      * Records where one conversation is being read, so returning to it resumes
      * there rather than at the newest message. Kept for the workspace's lifetime
@@ -3635,6 +3643,7 @@ export function happyAgentWorkspaceStoreCreate(
                 ? { scrollPosition: scrollPositions.get(chat.sessionId)! }
                 : {}),
             ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
+            ...(client.reactionsSupported() ? { reactions: true as const } : {}),
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
             ...(revealShown?.conversationId === chat.sessionId
                 ? {
@@ -11573,6 +11582,10 @@ export function happyAgentWorkspaceStoreCreate(
             } catch {
                 return settle("missing");
             }
+        },
+        messageReactionToggle(conversationId, messageId, emoji) {
+            if (disposed || openId !== conversationId) return;
+            chatStore?.messageReactionToggle(messageId, emoji);
         },
         messageUnavailableDismiss() {
             if (disposed || revealMissing === undefined) return;

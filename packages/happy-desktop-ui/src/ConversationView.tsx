@@ -360,6 +360,8 @@ export type ConversationViewProps = {
     onAttachmentOpen?: ConversationEntryViewProps["onAttachmentOpen"];
     onMessageAction?: ConversationEntryViewProps["onMessageAction"];
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
+    /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionToggle`. */
+    onReactionToggle?: ConversationEntryViewProps["onReactionToggle"];
     /** Opens a person's profile from their name, face, or service line, by user ID. */
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
@@ -1122,6 +1124,7 @@ export function ConversationView(props: ConversationViewProps) {
             people: props.people ?? "agent",
             ...(index === transcript.length && index > 0 ? { underStatus: true } : {}),
             viewerId: props.viewerId,
+            ...(props.onReactionToggle ? { reactionAdd: true } : {}),
             width,
         };
     };
@@ -1497,6 +1500,9 @@ export function ConversationView(props: ConversationViewProps) {
                                             : {})(linkPreviewOf(entry))}
                                     onAttachmentOpen={props.onAttachmentOpen}
                                     onMessageAction={props.onMessageAction}
+                                    {...(props.onReactionToggle
+                                        ? { onReactionToggle: props.onReactionToggle }
+                                        : {})}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }
                                         : {})}

@@ -74,6 +74,7 @@ export type HappyCloudEventType =
     | "messaging.message.created"
     | "messaging.message.updated"
     | "messaging.read.updated"
+    | "messaging.reactions.updated"
     | "calls.call.updated"
     | "calls.recording.updated"
     | "activity.created"

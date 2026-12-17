@@ -210,6 +210,18 @@
     color: var(--text-link);
 }
 
+/* The "+" after a message's reactions: a chip's height and pill, holding a face. */
+.happy-reaction-chip--add {
+    justify-content: center;
+    width: 32px;
+    padding: 0;
+    color: var(--text-secondary);
+}
+
+.happy-reaction-chip--add:hover {
+    color: var(--text);
+}
+
 /* ---- KeyCap ---------------------------------------------------------- */
 
 .happy-key-cap {

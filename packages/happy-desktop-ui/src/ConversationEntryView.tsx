@@ -1,3 +1,4 @@
+import { ReactionPicker } from "./ReactionPicker";
 import type { ConversationAgentMessages } from "./ConversationView";
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { HappyCallRow } from "./HappyCallRow";
@@ -23,6 +24,7 @@ import type {
     ConversationEntry,
     ConversationMessageAction,
     ConversationMessageEntry,
+    ConversationReaction,
     ConversationErrorAssistance,
     ConversationToolCall,
     LinkPreview,
@@ -194,6 +196,11 @@ export type ConversationEntryViewProps = {
     onMessageAction?: (id: string, action: ConversationMessageAction) => void;
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
+    /**
+     * Lets the reader react to a sent message: a chip toggles their own
+     * reaction with its emoji, and "Add reaction" picks another.
+     */
+    onReactionToggle?: (entry: ConversationMessageEntry, emoji: string) => void;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -335,6 +342,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const textCache = useContext(MarkdownLayoutCacheContext);
     const entry = props.entry;
     const [menu, setMenu] = useState<{ x: number; y: number }>();
+    const [reactionPicker, setReactionPicker] = useState<{ x: number; y: number }>();
     // A file the message carries answers a right-click with its own menu
     // (Copy image, Save as…) rather than the message's.
     const fileActions = useContext(ConversationFileActionsContext);
@@ -809,14 +817,13 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const references = conversationMessageReferences(message, props.references);
     const actions = props.onMessageAction ? entry.actions : undefined;
     const linkCopy = props.onMessageLinkCopy;
+    const sent =
+        entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
+    const reactionToggle = sent && !message.deleted ? props.onReactionToggle : undefined;
     const menuItems: readonly MenuItem[] = [
+        ...(reactionToggle ? [MESSAGE_REACTION_ADD] : []),
         ...(actions ?? []).map((action) => MESSAGE_ACTIONS[action]),
-        ...(linkCopy !== undefined &&
-        entry.source === "server" &&
-        entry.pendingSend !== true &&
-        entry.delivery === "sent"
-            ? [MESSAGE_LINK_COPY]
-            : []),
+        ...(linkCopy !== undefined && sent ? [MESSAGE_LINK_COPY] : []),
     ];
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
@@ -1055,6 +1062,25 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     : {})}
                 own={own}
                 {...(peer ? { peer } : {})}
+                {...(message.reactions.length > 0
+                    ? {
+                          reactions: message.reactions.map((reaction) => ({
+                              emoji: reaction.emoji ?? reaction.key,
+                              count: reaction.count,
+                              active: reaction.reacted,
+                              ...((label) => (label ? { label } : {}))(
+                                  reactionReactorsLabel(reaction),
+                              ),
+                          })),
+                      }
+                    : {})}
+                {...(reactionToggle
+                    ? {
+                          onReactionSelect: (emoji: string) => reactionToggle(entry, emoji),
+                          onReactionAdd: (point: { readonly x: number; readonly y: number }) =>
+                              setReactionPicker({ x: point.x, y: point.y }),
+                      }
+                    : {})}
                 ownActions={
                     own && props.ownRunText !== undefined ? (
                         <CopyButton
@@ -1111,6 +1137,24 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 )}
             </Message>
             {fileMenu.menu}
+            {reactionPicker && reactionToggle ? (
+                <ReactionPicker
+                    x={reactionPicker.x}
+                    y={reactionPicker.y}
+                    onClose={() => setReactionPicker(undefined)}
+                    onSelect={(emoji) => {
+                        setReactionPicker(undefined);
+                        // A reaction the reader already has stays; picking it again is no change.
+                        if (
+                            message.reactions.some(
+                                (held) => held.reacted && (held.emoji ?? held.key) === emoji,
+                            )
+                        )
+                            return;
+                        reactionToggle(entry, emoji);
+                    }}
+                />
+            ) : null}
             {menu && menuItems.length ? (
                 <ContextMenu
                     x={menu.x}
@@ -1121,6 +1165,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         setMenu(undefined);
                         if (id === MESSAGE_LINK_COPY.id) {
                             linkCopy?.(entry);
+                            return;
+                        }
+                        if (id === MESSAGE_REACTION_ADD.id) {
+                            setReactionPicker(menu);
                             return;
                         }
                         const action = actions?.find((candidate) => candidate === id);
@@ -1137,6 +1185,26 @@ const MESSAGE_ACTIONS = {
     edit: { kind: "item", id: "edit", icon: "edit", label: "Edit message" },
     delete: { kind: "item", id: "delete", icon: "trash", label: "Delete message", danger: true },
 } as const satisfies Record<ConversationMessageAction, MenuItem>;
+
+/**
+ * Who reacted, for the chip's tooltip: "You, Alex and Mia", or with more than
+ * are named, "You, Alex, Mia and 4 others".
+ */
+function reactionReactorsLabel(reaction: ConversationReaction): string | undefined {
+    const names = reaction.reactorNames ?? [];
+    if (names.length === 0) return undefined;
+    const others = Math.max(0, reaction.count - names.length);
+    const parts =
+        others > 0 ? [...names, `${String(others)} ${others === 1 ? "other" : "others"}`] : names;
+    return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)!}`;
+}
+
+const MESSAGE_REACTION_ADD = {
+    kind: "item",
+    id: "messageReactionAdd",
+    icon: "smile",
+    label: "Add reaction",
+} as const satisfies MenuItem;
 
 const MESSAGE_LINK_COPY = {
     kind: "item",

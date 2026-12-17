@@ -576,8 +576,26 @@ export interface SessionUsage {
     }[];
 }
 
+/** One emoji on a message as a session shows it, people among its reactors named where known. */
+export interface SessionReaction {
+    readonly emoji: string;
+    readonly count: number;
+    /** Whether the reader is among those who reacted with it. */
+    readonly mine: boolean;
+    /** The first 20 who reacted. */
+    readonly reactors: readonly {
+        readonly kind: "user" | "agent";
+        readonly id: string;
+        readonly name?: string;
+        /** The reader themselves. */
+        readonly self?: true;
+    }[];
+}
+
 export interface SessionState {
     readonly delivery?: CloudDelivery;
+    /** The reactions on the messages held, by message ID; only messages that have some. */
+    readonly reactions?: ReadonlyMap<string, readonly SessionReaction[]>;
     /** True until the first durable history snapshot arrives, even if selection is already known. */
     historyLoading?: boolean;
     /**
@@ -1068,6 +1086,8 @@ export interface HappyAgentSessionConnection {
     messageWindowRead: (messageId: string) => Promise<"held" | "missing">;
     /** Reads on into the hole a window read around an older message left. */
     gapFill: () => void;
+    /** Turns the reader's own reaction with this emoji on one held message on or off. */
+    reactionToggle: (messageId: string, emoji: string) => void;
     /**
      * Whether this reader follows the newest content. While every reader of a session does, a
      * session that keeps growing lets go of all but its latest page; one that has not said so is

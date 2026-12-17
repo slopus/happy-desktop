@@ -1,3 +1,4 @@
+import { happyAgentConversationReactionsApply } from "./happyAgentConversationReactions.js";
 import type { HappyCloudAttachmentFile } from "./happyAgentAttachmentPlacement.js";
 import { createStore } from "zustand/vanilla";
 import { cuid2Create } from "../utils/cuid2Create.js";
@@ -809,6 +810,8 @@ export interface HappyAgentChatStore {
     historyMessageReveal(messageId: string): Promise<"held" | "missing">;
     /** Reads on into the newer messages a reveal left unread. */
     historyGapFill(): void;
+    /** Turns the reader's own reaction with this emoji on one message on or off. */
+    messageReactionToggle(messageId: string, emoji: string): void;
     /** Whether the reader follows the newest content, which lets a growing transcript shed its oldest. */
     historyFollowingSet(following: boolean): void;
     /**
@@ -968,6 +971,8 @@ export interface HappyAgentChatTranscriptConnection {
     /** See `HappyAgentSessionConnection.messageWindowRead`; absent where history has no windows. */
     messageWindowRead?(messageId: string): Promise<"held" | "missing">;
     gapFill?(): void;
+    /** See `HappyAgentSessionConnection.reactionToggle`; absent where messages take no reactions. */
+    reactionToggle?(messageId: string, emoji: string): void;
     /** Whether the reader follows the newest content; see `HappyAgentSessionConnection`. */
     followingSet?(following: boolean): void;
 }
@@ -1217,6 +1222,37 @@ export function happyAgentChatStoreCreate(
               ? { type: "error", error }
               : { type: "loading" };
 
+    /** The last rows given their reactions, kept while what they were made from is the same. */
+    let reactionsHeld:
+        | {
+              readonly built: readonly ConversationEntry[];
+              readonly reactions: SessionState["reactions"];
+              readonly agent: ConversationAgentIdentity | undefined;
+              readonly senders: typeof senders;
+              readonly entries: readonly ConversationEntry[];
+          }
+        | undefined;
+    const reactionsApplied = (
+        built: readonly ConversationEntry[],
+        reactions: SessionState["reactions"],
+    ): readonly ConversationEntry[] => {
+        const held = reactionsHeld;
+        if (
+            held !== undefined &&
+            held.built === built &&
+            held.reactions === reactions &&
+            held.agent === ownAgent &&
+            held.senders === senders
+        )
+            return held.entries;
+        const entries = happyAgentConversationReactionsApply(built, reactions, {
+            sessionId,
+            ...(ownAgent === undefined ? {} : { agent: ownAgent }),
+            agentIdentities: senders,
+        });
+        reactionsHeld = { built, reactions, agent: ownAgent, senders, entries };
+        return entries;
+    };
     const arrivalsFollowed = conversationArrivalsCreate();
     let arrivalsSnapshotReads = 0;
     const commit = (): void => {
@@ -1265,6 +1301,7 @@ export function happyAgentChatStoreCreate(
                       subagents,
                       agentIdentities: senders,
                   });
+        const reacted = reactionsApplied(built, connected?.reactions);
         const withHistory: readonly ConversationEntry[] =
             connected?.loadingMore === true
                 ? [
@@ -1276,7 +1313,7 @@ export function happyAgentChatStoreCreate(
                           text: "Loading earlier messages…",
                           sequence: "",
                       },
-                      ...built,
+                      ...reacted,
                   ]
                 : connected?.loadMoreError
                   ? [
@@ -1289,9 +1326,9 @@ export function happyAgentChatStoreCreate(
                             text: connected.loadMoreError,
                             sequence: "",
                         },
-                        ...built,
+                        ...reacted,
                     ]
-                  : built;
+                  : reacted;
         const withMutation: readonly ConversationEntry[] =
             mutationRejection === undefined
                 ? withHistory
@@ -1727,6 +1764,9 @@ export function happyAgentChatStoreCreate(
         },
         historyGapFill() {
             transcriptConnection?.gapFill?.();
+        },
+        messageReactionToggle(messageId, emoji) {
+            transcriptConnection?.reactionToggle?.(messageId, emoji);
         },
         voiceMessageSendConfirmed: (text, permissionMode) =>
             rejecting(async () => {

@@ -414,6 +414,8 @@ export function HappyMessagingView(props: {
     onHappyLinkOpen?: (url: string) => void;
     /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
     onMessageLinkCopy?: (messageId: string) => void;
+    /** The server takes reactions; a member of the channel may react. */
+    reactions?: boolean;
     /** The window's calls and this channel's own, on a server that has calls. */
     calls?: { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore };
 }) {
@@ -493,6 +495,9 @@ export function HappyMessagingView(props: {
                 onMessageDelete={store.messageDelete}
                 onMessageUnreadMark={store.messageUnreadMark}
                 {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
+                {...(props.reactions && snapshot.membership !== null
+                    ? { onReactionToggle: store.messageReactionToggle }
+                    : {})}
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}

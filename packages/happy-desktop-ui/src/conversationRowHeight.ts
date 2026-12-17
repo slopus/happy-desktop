@@ -157,6 +157,8 @@ export type ConversationSurface = "conversation" | "chat";
 export type ConversationRowContext = {
     /** The scroll port's content width in px. */
     readonly width: number;
+    /** Messages with reactions end in a "+" that adds another. */
+    readonly reactionAdd?: boolean;
     /** Which surface's row padding applies; the two chrome scales differ. */
     readonly surface: ConversationSurface;
     /** Identity of the reader, so their own messages take the own geometry. */
@@ -2183,6 +2185,9 @@ export function conversationRowHeight(
             : `people:${people.opens ? "o" : ""}${people.closes ? "c" : ""}${people.named ? "n" : ""}${people.lane ? "l" : ""}${people.leads ? "L" : ""}`,
         contextNoted ? "note" : "",
         linkPreviewSignature(context.linkPreview),
+        message.reactions
+            .map((reaction) => `${reaction.emoji ?? reaction.key}${String(reaction.count)}`)
+            .join(",") + (context.reactionAdd ? "+" : ""),
     ].join(":");
     return rowHeightCached(cache, entry, cacheKey, () => {
         let height = messageRowHeight(
@@ -2266,6 +2271,43 @@ export function conversationRowHeight(
                 (cards - 1) * ATTACHMENT_CARD_GAP +
                 videos;
         if (contextNoted) height += 21;
+        if (message.reactions.length > 0)
+            height += messageReactionsHeight(
+                message.reactions.map((reaction) => reaction.count),
+                context.reactionAdd === true,
+                messageContentMeasure(context.width, treatment, people !== undefined),
+            );
         return height;
     });
+}
+
+/** `.happy-message__reactions`: its top margin, and the gap between chips and between lines. */
+const REACTIONS_MARGIN_TOP = 6;
+const REACTIONS_GAP = 6;
+/** `.happy-reaction-chip`: its height, and its width besides its count's digits. */
+const REACTION_CHIP_HEIGHT = 24;
+const REACTION_CHIP_CHROME = 41;
+const REACTION_COUNT_DIGIT = 7;
+const REACTION_ADD_WIDTH = 32;
+
+/** Height of a message's reaction chips, wrapped at the message's measure. */
+export function messageReactionsHeight(
+    counts: readonly number[],
+    add: boolean,
+    measure: number,
+): number {
+    const widths = counts.map(
+        (count) => REACTION_CHIP_CHROME + String(count).length * REACTION_COUNT_DIGIT,
+    );
+    if (add) widths.push(REACTION_ADD_WIDTH);
+    let lines = 1;
+    let used = 0;
+    for (const width of widths) {
+        const next = used === 0 ? width : used + REACTIONS_GAP + width;
+        if (used > 0 && next > measure) {
+            lines += 1;
+            used = width;
+        } else used = next;
+    }
+    return REACTIONS_MARGIN_TOP + lines * REACTION_CHIP_HEIGHT + (lines - 1) * REACTIONS_GAP;
 }

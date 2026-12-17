@@ -451,6 +451,8 @@ export interface HappyAgentWorkspaceClient {
      * message, which taking the reader to a message and links to one need.
      */
     messageWindowSupported(): boolean;
+    /** Whether messages take emoji reactions on this server (`capabilities.reactions`). */
+    reactionsSupported(): boolean;
     /**
      * What this connection's server does for Gen UI actions it runs itself,
      * such as secret forms. Undefined while its health does not say it serves them.
@@ -1986,6 +1988,8 @@ export function happyAgentWorkspaceClientCreate(
             happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
         messageWindowSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "messageWindow"),
+        reactionsSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "reactions"),
         plugins() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "plugins"))

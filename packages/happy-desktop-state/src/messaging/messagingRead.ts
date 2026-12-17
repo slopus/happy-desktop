@@ -11,6 +11,10 @@ import type {
     HappyMessagingRole,
     HappyMessagingService,
 } from "./messagingTypes.js";
+import {
+    happyMessageReactionsRead,
+    type HappyMessageReactions,
+} from "../reactions/messageReactions.js";
 
 /**
  * The boundary where `/v0/messaging` answers become messaging's own types. A
@@ -289,6 +293,8 @@ export function messagingMessageRead(value: unknown): HappyMessagingMessage | un
 /** One page of messages, oldest first, and where the pages before and after it start. */
 export interface MessagingPage {
     readonly messages: readonly HappyMessagingMessage[];
+    /** The reactions of the page's messages that were ever reacted to. */
+    readonly reactions: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>;
     readonly nextBeforeSeq: number | null;
     readonly nextAfterSeq: number | null;
 }
@@ -297,11 +303,16 @@ export function messagingPageRead(value: unknown): MessagingPage {
     const page = messagingRecordOf(value);
     const seqOf = (entry: unknown): number | null =>
         typeof entry === "number" && Number.isFinite(entry) ? entry : null;
+    const reactions = new Map<HappyMessagingMessageId, HappyMessageReactions>();
     return {
         messages: messagingListOf(page?.messages).flatMap((entry) => {
             const message = messagingMessageRead(entry);
-            return message ? [message] : [];
+            if (message === undefined) return [];
+            const held = happyMessageReactionsRead(entry);
+            if (held !== undefined) reactions.set(message.id, held);
+            return [message];
         }),
+        reactions,
         nextBeforeSeq: seqOf(page?.nextBeforeSeq),
         nextAfterSeq: seqOf(page?.nextAfterSeq),
     };

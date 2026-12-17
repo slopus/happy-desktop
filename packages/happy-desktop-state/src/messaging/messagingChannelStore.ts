@@ -12,6 +12,12 @@ import type { ComposerMention } from "../modules/composer/composerState.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
+    happyMessageReactionsKeeperCreate,
+    happyReactionsChangeRead,
+    type HappyMessageReactions,
+    type HappyReactionShown,
+} from "../reactions/messageReactions.js";
+import {
     conversationArrivalsCreate,
     type ConversationArrival,
 } from "../conversation/conversationArrivals.js";
@@ -82,6 +88,7 @@ const NO_OUTGOING: readonly HappyMessagingOutgoingMessage[] = [];
 const NO_MEMBERS: readonly HappyMessagingMember[] = [];
 const NO_MENTIONS: readonly ComposerMention[] = [];
 const NO_PEOPLE: ReadonlyMap<string, HappyMessagingPerson> = new Map();
+const NO_REACTIONS: ReadonlyMap<HappyMessagingMessageId, readonly HappyReactionShown[]> = new Map();
 
 /** A message posted here that the server has not taken yet. */
 export interface HappyMessagingOutgoingMessage {
@@ -172,6 +179,8 @@ export interface HappyMessagingChannelSnapshot {
         readonly position: HappyAgentScrollPosition;
         readonly marked: boolean;
     };
+    /** The reactions of the held messages that have any, with the reader's own not yet answered. */
+    readonly reactions?: ReadonlyMap<HappyMessagingMessageId, readonly HappyReactionShown[]>;
 }
 
 /**
@@ -237,6 +246,8 @@ export interface HappyMessagingChannelStore {
      * another took its place first.
      */
     messageReveal(messageId: HappyMessagingMessageId): Promise<"shown" | "missing" | "superseded">;
+    /** Turns the reader's own reaction with this emoji on the message on or off. */
+    messageReactionToggle(messageId: HappyMessagingMessageId, emoji: string): void;
     [Symbol.dispose](): void;
 }
 
@@ -396,6 +407,7 @@ export function happyMessagingChannelStoreCreate(
         draft: "",
         draftAttachments: [],
         mentionCandidates: NO_MENTIONS,
+        reactions: NO_REACTIONS,
     };
     let rosterSeen: HappyAgentTeamRoster | undefined;
     let queue: QueuedOp[] = [];
@@ -476,6 +488,38 @@ export function happyMessagingChannelStoreCreate(
         }
         for (const listener of listeners) listener();
         for (const waiter of published) waiter();
+    };
+
+    /** Reactions taken with messages publish with them, not one by one. */
+    let reactionsAdopting = false;
+    let reactionsChanged = false;
+    const reactionsKeeper = happyMessageReactionsKeeperCreate({
+        request: deps.request,
+        path: (messageId) => `${path}/messages/${encodeURIComponent(messageId)}/reactions`,
+        viewer: () =>
+            snapshot.viewerId === undefined ? undefined : { kind: "user", id: snapshot.viewerId },
+        idCreate,
+        onChange: () => {
+            if (reactionsAdopting) reactionsChanged = true;
+            else if (!disposed) publish({ reactions: reactionsOf() });
+        },
+        onRefusal: (failure) => {
+            if (!disposed) publish({ failure });
+        },
+    });
+    /** The held messages' reactions; the same map while none of them changed. */
+    const reactionsOf = (): ReadonlyMap<HappyMessagingMessageId, readonly HappyReactionShown[]> => {
+        const next = new Map<HappyMessagingMessageId, readonly HappyReactionShown[]>();
+        let same = true;
+        for (const message of ordered) {
+            const shown = reactionsKeeper.shown(message.id);
+            if (shown === undefined) continue;
+            next.set(message.id, shown);
+            if (snapshot.reactions?.get(message.id) !== shown) same = false;
+        }
+        if (same && snapshot.reactions !== undefined && next.size === snapshot.reactions.size)
+            return snapshot.reactions;
+        return next.size === 0 ? NO_REACTIONS : next;
     };
 
     const attachmentPath = (digest: HappyMessagingFileDigest) =>
@@ -696,11 +740,24 @@ export function happyMessagingChannelStoreCreate(
             messages: same(messages, snapshot.messages) ? snapshot.messages : messages,
             sending: sameOutgoing ? snapshot.sending : sending.length === 0 ? NO_OUTGOING : sending,
             older: olderOf(),
+            reactions: reactionsOf(),
         });
     };
 
-    /** Takes messages the server gave; answers whether anything changed. */
-    const messagesAdopt = (messages: readonly HappyMessagingMessage[]): boolean => {
+    /**
+     * Takes messages the server gave, and the reactions it gave with them;
+     * answers whether anything changed. A reaction does not change its
+     * message's version, so they are taken on their own revisions.
+     */
+    const messagesAdopt = (
+        messages: readonly HappyMessagingMessage[],
+        held?: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>,
+    ): boolean => {
+        reactionsAdopting = true;
+        reactionsChanged = false;
+        for (const [messageId, reactions] of held ?? [])
+            reactionsKeeper.adopt(messageId, reactions);
+        reactionsAdopting = false;
         let next: Map<HappyMessagingMessageId, HappyMessagingMessage> | undefined;
         for (const message of messages) {
             if (message.channelId !== channelId) continue;
@@ -709,7 +766,7 @@ export function happyMessagingChannelStoreCreate(
             next ??= new Map(authoritative);
             next.set(message.id, message);
         }
-        if (next === undefined) return false;
+        if (next === undefined) return reactionsChanged;
         authoritative = next;
         ordered = [...next.values()].sort((left, right) => left.seq - right.seq);
         return true;
@@ -911,7 +968,7 @@ export function happyMessagingChannelStoreCreate(
                 if (signal.aborted) return;
                 readSucceeded();
                 if (page === undefined) return missing();
-                messagesAdopt(page.messages);
+                messagesAdopt(page.messages, page.reactions);
                 visitPageRead = true;
                 unreadFromDecide();
                 readCatchUp();
@@ -926,7 +983,7 @@ export function happyMessagingChannelStoreCreate(
                 // Past the visit's first read, what lies beyond the newest held
                 // message is news; the list decides whether it is heard.
                 const newest = visitPageRead && !again ? ordered.at(-1)?.seq : undefined;
-                messagesAdopt(page.messages);
+                messagesAdopt(page.messages, page.reactions);
                 if (newest !== undefined) {
                     const arrived = page.messages.filter(
                         (message) => message.seq > newest && message.status === "active",
@@ -960,7 +1017,7 @@ export function happyMessagingChannelStoreCreate(
         void pageRead(signal, { afterSeq: seq - 1, limit: 1 })
             .then((page) => {
                 if (signal.aborted || page === undefined) return;
-                if (messagesAdopt(page.messages)) republish();
+                if (messagesAdopt(page.messages, page.reactions)) republish();
             })
             .catch(() => undefined);
     };
@@ -979,7 +1036,7 @@ export function happyMessagingChannelStoreCreate(
             let greeted = false;
             for await (const input of deps.sync.follow({
                 signal: active.signal,
-                events: [...HAPPY_MESSAGING_EVENT_TYPES],
+                events: [...HAPPY_MESSAGING_EVENT_TYPES, "messaging.reactions.updated"],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -1016,6 +1073,15 @@ export function happyMessagingChannelStoreCreate(
                         if (named.message && authoritative.has(named.message.id))
                             messageReread(named.message.seq);
                         break;
+                    case "messaging.reactions.updated": {
+                        const change = happyReactionsChangeRead(event.payload);
+                        if (
+                            change &&
+                            authoritative.has(change.messageId as HappyMessagingMessageId)
+                        )
+                            reactionsKeeper.changed(change);
+                        break;
+                    }
                     default:
                         channelRead();
                 }
@@ -1495,7 +1561,7 @@ export function happyMessagingChannelStoreCreate(
                     readSucceeded();
                     olderReading = false;
                     if (page === undefined) return missing();
-                    messagesAdopt(page.messages);
+                    messagesAdopt(page.messages, page.reactions);
                     republish();
                 })
                 .catch(() => undefined);
@@ -1708,7 +1774,7 @@ export function happyMessagingChannelStoreCreate(
                     return unavailable();
                 // The window stands before what is held; reading forward from
                 // its end closes the run between them.
-                if (messagesAdopt(page.messages)) republish();
+                if (messagesAdopt(page.messages, page.reactions)) republish();
                 forwardRead(false);
             }
             const position: HappyAgentScrollPosition = {
@@ -1730,9 +1796,14 @@ export function happyMessagingChannelStoreCreate(
             }, 2_400);
             return "shown";
         },
+        messageReactionToggle(messageId, emoji) {
+            if (disposed || !authoritative.has(messageId)) return;
+            reactionsKeeper.toggle(messageId, emoji);
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            reactionsKeeper.dispose();
             clearTimeout(revealMarkTimer);
             stop();
             life.abort();

@@ -1237,6 +1237,7 @@ export interface AppHappyAgentSession {
         | undefined;
     /** Whether a conversation or channel opens around one message (`capabilities.messageWindow`). */
     readonly messageWindowSupported?: () => boolean;
+    readonly reactionsSupported?: () => boolean;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -6410,6 +6411,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                   ),
                           }
                         : {})}
+                    {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     key={id}
                     store={store}
                     owner={messaging.owner}
@@ -15719,6 +15721,16 @@ function HappyAgentConversationSurface(props: {
                 {...(conversation.revealEntryKey === undefined
                     ? {}
                     : { revealEntryKey: conversation.revealEntryKey })}
+                {...(conversation.reactions
+                    ? {
+                          onReactionToggle: (entry: ConversationMessageEntry, emoji: string) =>
+                              workspace.messageReactionToggle(
+                                  conversation.conversationId as HappyAgentSessionId,
+                                  entry.messageId ?? entry.message.id,
+                                  emoji,
+                              ),
+                      }
+                    : {})}
                 {...(conversation.messageLinks
                     ? {
                           onMessageLinkCopy: (entry: ConversationMessageEntry) => {

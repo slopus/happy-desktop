@@ -36,7 +36,8 @@ export type HappyAgentHealthCapabilityName =
     | "calls"
     | "folders"
     | "conversationMentions"
-    | "messageWindow";
+    | "messageWindow"
+    | "reactions";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

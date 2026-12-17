@@ -197,3 +197,25 @@
         --happy-emoji-x: -0.5px;
     }
 }
+
+/* ---- Reacting to a message ------------------------------------------- */
+
+/* Opened at a point, as a context menu is; ReactionPicker keeps it in the window. */
+.happy-reaction-picker {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* The whole Unicode set is long: the card stops at a reasonable height and
+ * its full grid scrolls under the search field and the quick reactions. */
+.happy-reaction-picker .happy-emoji-picker {
+    max-height: min(400px, calc(100vh - 16px));
+}
+
+.happy-reaction-picker [data-happy-desktop-ui="emoji-picker-all-section"] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}

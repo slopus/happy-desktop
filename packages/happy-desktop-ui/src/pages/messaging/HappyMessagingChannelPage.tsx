@@ -90,6 +90,8 @@ export interface HappyMessagingChannelPageProps {
     initialScrollPosition?: MessageListScrollPosition;
     /** Offers "Copy link" on each message, putting a link to it on the clipboard. */
     onMessageLinkCopy?: (messageId: string) => void;
+    /** Lets the reader react to messages, turning their own reaction with an emoji on or off. */
+    onReactionToggle?: (messageId: HappyMessagingMessageId, emoji: string) => void;
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
     onMessageEditStart: (messageId: HappyMessagingMessageId) => void;
     onMessageEditTextChange: (text: string) => void;
@@ -161,7 +163,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             ? props.linkPreviewImageSource(openedLink.image.digest)
             : undefined;
     const viewerId = snapshot.viewerId;
-    const { channelId, messages, sending, people, unreadFromSeq, membership } = snapshot;
+    const { channelId, messages, sending, people, unreadFromSeq, membership, reactions } = snapshot;
     const mediaSource = props.attachmentMediaSource;
     const callsHeld = props.calls?.calls;
     const recordings = props.calls?.recordings;
@@ -185,6 +187,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     viewerId,
                     unreadFromSeq,
                     membership,
+                    reactions,
                     ...(callEntries
                         ? { calls: callEntries, callsAll: callsAll && snapshot.older === "none" }
                         : {}),
@@ -198,6 +201,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
             viewerId,
             unreadFromSeq,
             membership,
+            reactions,
             mediaSource,
             callEntries,
             callsAll,
@@ -394,6 +398,19 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             ? {
                                   onMessageLinkCopy: (entry: ConversationMessageEntry) =>
                                       props.onMessageLinkCopy?.(entry.message.id),
+                              }
+                            : {})}
+                        {...(props.onReactionToggle
+                            ? {
+                                  onReactionToggle: (
+                                      entry: ConversationMessageEntry,
+                                      emoji: string,
+                                  ) => {
+                                      const message = messages.find(
+                                          (held) => held.id === entry.message.id,
+                                      );
+                                      if (message) props.onReactionToggle?.(message.id, emoji);
+                                  },
                               }
                             : {})}
                         onScrollPositionChange={props.onScrollPositionChange}

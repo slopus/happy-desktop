@@ -55,6 +55,7 @@ import type {
     HistoryGapElement,
     InvalidMessageElement,
     ProjectGroup,
+    SessionReaction,
     SessionState,
     SessionUsage,
     SystemNoticeElement,
@@ -107,6 +108,8 @@ export interface SessionProjectionInput {
     /** The run after which a window read around an older message left a hole. */
     gapAfterRunId?: string;
     messages: readonly TranscriptMessage[];
+    /** The reactions on them, by message ID. */
+    reactions?: ReadonlyMap<string, readonly SessionReaction[]>;
     invalidMessages?: readonly TranscriptInvalidMessage[];
     userProfiles?: ReadonlyMap<string, UserProfile>;
     currentUserId?: string;
@@ -318,6 +321,9 @@ export function projectSession(input: SessionProjectionInput): SessionState {
         input.question?.status === "pending" ? [projectQuestion(input.question)] : [];
 
     return {
+        ...(input.reactions === undefined || input.reactions.size === 0
+            ? {}
+            : { reactions: input.reactions }),
         activity: activityOf(agent),
         ...(activeRun === undefined
             ? {}

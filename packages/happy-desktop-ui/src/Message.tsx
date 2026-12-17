@@ -25,6 +25,7 @@ import { Avatar, type AvatarSize, type ToneName } from "./Avatar";
 import { happyLogoBlackUrl } from "./assets";
 import { AutomatedTag } from "./AutomatedTag";
 import { ReactionChip } from "./Badge";
+import { Tooltip } from "./Tooltip";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import {
@@ -83,6 +84,8 @@ export type MessageReaction = {
     active?: boolean;
     count: number;
     emoji: string;
+    /** Who reacted, shown on hover or focus. */
+    label?: string;
 };
 export type MessageImage = {
     id: string;
@@ -359,6 +362,11 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Selects one of the existing reaction chips rendered below the message. */
     onReactionSelect?: (emoji: string) => void;
     /**
+     * Offers a trailing "+" after the reactions, which asks for another at the
+     * point it was pressed; absent, only the existing ones can be toggled.
+     */
+    onReactionAdd?: (point: { readonly x: number; readonly y: number }) => void;
+    /**
      * The viewer's own outgoing message. Renders as a right-aligned accent
      * bubble with no avatar and no author name — only humans send, so an `own`
      * message is never also an `agent`. Incoming human messages (neither flag)
@@ -534,6 +542,7 @@ export function Message(props: MessageProps) {
         "metaAccessory",
         "onAuthorSelect",
         "onReactionSelect",
+        "onReactionAdd",
         "own",
         "ownActions",
         "peer",
@@ -1092,15 +1101,31 @@ export function Message(props: MessageProps) {
                         className="happy-message__reactions"
                         data-happy-desktop-ui="message-reactions"
                     >
-                        {local.reactions.map((reaction, index) => (
-                            <ReactionChip
-                                active={reaction.active}
-                                count={reaction.count}
-                                emoji={reaction.emoji}
-                                onSelect={() => local.onReactionSelect?.(reaction.emoji)}
-                                key={`${reaction.emoji}-${index}`}
-                            />
+                        {local.reactions.map((reaction) => (
+                            // Keyed by emoji alone, so one going leaves the others' nodes.
+                            <Tooltip key={reaction.emoji} label={reaction.label}>
+                                <ReactionChip
+                                    active={reaction.active}
+                                    count={reaction.count}
+                                    emoji={reaction.emoji}
+                                    onSelect={() => local.onReactionSelect?.(reaction.emoji)}
+                                />
+                            </Tooltip>
                         ))}
+                        {local.onReactionAdd ? (
+                            <button
+                                aria-label="Add reaction"
+                                className="happy-reaction-chip happy-reaction-chip--add"
+                                data-happy-desktop-ui="reaction-chip-add"
+                                onClick={(event) => {
+                                    const bounds = event.currentTarget.getBoundingClientRect();
+                                    local.onReactionAdd?.({ x: bounds.left, y: bounds.bottom + 4 });
+                                }}
+                                type="button"
+                            >
+                                <Icon name="smile" size={14} />
+                            </button>
+                        ) : null}
                     </div>
                 ) : null}
                 {ownActions ? (

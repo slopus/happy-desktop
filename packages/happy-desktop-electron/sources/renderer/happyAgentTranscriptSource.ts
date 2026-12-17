@@ -21,6 +21,7 @@ export function happyAgentTranscriptConnectCreate(
             loadMore: (token) => session.loadMore(token),
             messageWindowRead: (messageId) => session.messageWindowRead(messageId),
             gapFill: () => session.gapFill(),
+            reactionToggle: (messageId, emoji) => session.reactionToggle(messageId, emoji),
             followingSet: (following) => session.followingSet?.(following),
         };
     };

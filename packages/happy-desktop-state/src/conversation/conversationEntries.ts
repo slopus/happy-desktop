@@ -834,8 +834,22 @@ function reactionsEqual(
             (reaction, index) =>
                 reaction.key === right[index]?.key &&
                 reaction.count === right[index]?.count &&
-                reaction.reacted === right[index]?.reacted,
+                reaction.reacted === right[index]?.reacted &&
+                namesEqual(reaction.reactorNames, right[index]?.reactorNames),
         )
+    );
+}
+
+function namesEqual(
+    left: readonly string[] | undefined,
+    right: readonly string[] | undefined,
+): boolean {
+    return (
+        left === right ||
+        (left !== undefined &&
+            right !== undefined &&
+            left.length === right.length &&
+            left.every((name, index) => name === right[index]))
     );
 }
 

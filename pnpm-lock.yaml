@@ -380,6 +380,9 @@ importers:
       '@codemirror/view':
         specifier: ^6.43.7
         version: 6.43.7
+      '@emoji-mart/data':
+        specifier: 1.2.1
+        version: 1.2.1
       '@fontsource-variable/figtree':
         specifier: ^5.2.10
         version: 5.2.10

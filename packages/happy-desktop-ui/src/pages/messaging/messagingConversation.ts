@@ -10,8 +10,10 @@ import {
     type HappyCallId,
     type HappyCallRecordingState,
     type ConversationMessageAction,
+    type ConversationReaction,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
+    type HappyMessagingMessageId,
     type HappyMessagingService,
 } from "happy-desktop-state";
 import type { MessageReferences } from "../../messageReferences";
@@ -141,7 +143,7 @@ type ChannelTranscript = Pick<
     HappyMessagingChannelSnapshot,
     "channelId" | "messages" | "sending" | "viewerId" | "people" | "unreadFromSeq"
 > &
-    Partial<Pick<HappyMessagingChannelSnapshot, "membership">> & {
+    Partial<Pick<HappyMessagingChannelSnapshot, "membership" | "reactions">> & {
         /**
          * The channel's calls, the oldest first, each set among the messages
          * by when it started. Those before the oldest message held wait until
@@ -272,6 +274,32 @@ function dayLabel(day: number, now: number): string {
 }
 
 /**
+ * One message's reactions as its row shows them: the reader first as "You",
+ * then the others the channel knows, in the order they reacted.
+ */
+function reactionsOf(
+    snapshot: ChannelTranscript,
+    messageId: HappyMessagingMessageId,
+): readonly ConversationReaction[] {
+    const shown = snapshot.reactions?.get(messageId);
+    if (shown === undefined) return [];
+    return shown.map((reaction) => {
+        const named = reaction.reactors.flatMap((reactor) => {
+            if (reactor.kind !== "user" || reactor.id === snapshot.viewerId) return [];
+            const person = snapshot.people.get(reactor.id);
+            return person === undefined ? [] : [person.name];
+        });
+        return {
+            key: reaction.emoji,
+            emoji: reaction.emoji,
+            count: reaction.count,
+            reacted: reaction.mine,
+            reactorNames: reaction.mine ? ["You", ...named] : named,
+        };
+    });
+}
+
+/**
  * Project authoritative or optimistic messages without making any of them
  * agent turns. A divider names each day before its first message, in the
  * reader's own time zone as of `now`; `after` is the time of the message these
@@ -377,7 +405,7 @@ export function messagingConversationEntries(
                 text: deleted ? "" : message.text,
                 bodyFormat: "markdown",
                 mentionUserIds: message.mentions,
-                reactions: [],
+                reactions: deleted ? [] : reactionsOf(snapshot, message.id),
                 attachments: deleted
                     ? []
                     : message.attachments.map((file, index) => attachmentOf(file, index, source)),

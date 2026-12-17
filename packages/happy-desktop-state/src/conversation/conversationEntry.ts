@@ -70,6 +70,11 @@ export interface ConversationReaction {
     readonly customEmojiId?: string;
     readonly count: number;
     readonly reacted: boolean;
+    /**
+     * Who reacted, as far as known: "You" first when the reader did, then
+     * the rest of the first 20 by name. `count` says how many more there are.
+     */
+    readonly reactorNames?: readonly string[];
 }
 
 /**
