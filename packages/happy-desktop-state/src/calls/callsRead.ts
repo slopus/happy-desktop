@@ -171,7 +171,6 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
     const mime = textOf(fields?.mime);
     const startOffsetMs = countOf(fields?.startOffsetMs);
     const durationMs = countOf(fields?.durationMs);
-    const digest = textOf(fields?.digest);
     const size = countOf(fields?.size);
     if (
         participantId === undefined ||
@@ -181,7 +180,6 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
         mime === undefined ||
         startOffsetMs === undefined ||
         durationMs === undefined ||
-        digest === undefined ||
         size === undefined
     )
         return undefined;
@@ -193,7 +191,6 @@ function recordingTrackRead(value: unknown): HappyCallRecordingTrack | undefined
         mime,
         startOffsetMs,
         durationMs,
-        digest,
         size,
     };
 }

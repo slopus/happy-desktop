@@ -45,8 +45,8 @@ interface FakeRecordingTrack {
     readonly mime: string;
     readonly startOffsetMs: number;
     readonly durationMs: number;
-    readonly digest: string;
     readonly size: number;
+    readonly finished: boolean;
 }
 
 interface FakeRecording {
@@ -78,8 +78,8 @@ export interface FakeCallsCluster {
         status: FakeRecording["status"],
         tracks?: readonly FakeRecordingTrack[],
     ): void;
-    /** A recorded voice's bytes, served by its digest. */
-    fileAdd(digest: string, bytes: Blob): void;
+    /** A recorded voice's bytes, served by its participant and track, as the server does. */
+    trackAdd(callId: string, participantId: string, track: string, bytes: Blob): void;
     /** The call as the server holds it. */
     call(callId: string): unknown;
     /** The next request to the route is refused, or never answered. */
@@ -117,7 +117,8 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
     const channels = new Map<string, { kind: "channel" | "dm"; members: Set<string> }>();
     const calls = new Map<string, FakeCall>();
     const recordings = new Map<string, FakeRecording>();
-    const files = new Map<string, Blob>();
+    /** Recorded tracks' bytes, by `<call>/<participant>/<track>`. */
+    const trackBytes = new Map<string, Blob>();
     const requests: FakeCallsCall[] = [];
     /** The calls each heartbeat named, in order. */
     const heartbeats: string[] = [];
@@ -393,12 +394,15 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
                 const recording = recordings.get(call.id);
                 if (!recording)
                     throw new HappyCloudRequestRefusal("No recording.", "not_found", 404, {});
-                if (parts[4] === "files" && parts[5] !== undefined) {
-                    // A digest with or without its `sha256:` prefix.
-                    const digest = parts[5].startsWith("sha256:") ? parts[5] : `sha256:${parts[5]}`;
-                    const bytes = files.get(digest);
+                if (parts[4] === "tracks" && parts[5] !== undefined && parts[6] !== undefined) {
+                    const bytes = trackBytes.get(`${call.id}/${parts[5]}/${parts[6]}`);
                     if (!bytes)
-                        throw new HappyCloudRequestRefusal("No file.", "not_found", 404, {});
+                        throw new HappyCloudRequestRefusal(
+                            "No such track in this call's recording.",
+                            "not_found",
+                            404,
+                            {},
+                        );
                     return bytes;
                 }
                 return { recording: recordingWire(call.id, recording) };
@@ -449,8 +453,8 @@ export function fakeCallsClusterCreate(options: FakeCallsClusterOptions): FakeCa
             voiceCalls = on;
             options.event?.("config.updated", {});
         },
-        fileAdd(digest, bytes) {
-            files.set(digest, bytes);
+        trackAdd(callId, participantId, track, bytes) {
+            trackBytes.set(`${callId}/${participantId}/${track}`, bytes);
         },
         call(callId) {
             return wire(callOf(callId));

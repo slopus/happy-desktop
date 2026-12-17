@@ -117,7 +117,7 @@ export interface HappyCallRecordingTrack {
     /** Where the track starts, measured from the start of the call. */
     readonly startOffsetMs: number;
     readonly durationMs: number;
-    readonly digest: string;
+    /** The bytes recorded so far; the server serves the track by its participant and name. */
     readonly size: number;
 }
 
@@ -230,13 +230,13 @@ export interface HappyCallRecordingPlayer {
 }
 
 /**
- * Loads a ready recording's voices through `fileRead`, each placed at its
+ * Loads a ready recording's voices through `trackRead`, each placed at its
  * track's start offset. Aborting `signal` while it loads releases whatever it
  * took.
  */
 export type HappyCallRecordingPlayerOpen = (
     recording: HappyCallRecording,
-    fileRead: (digest: string, signal: AbortSignal) => Promise<Blob>,
+    trackRead: (track: HappyCallRecordingTrack, signal: AbortSignal) => Promise<Blob>,
     handlers: HappyCallRecordingPlayerHandlers,
     signal: AbortSignal,
 ) => Promise<HappyCallRecordingPlayer>;
