@@ -501,6 +501,9 @@ it(
             ),
             { width: 360, height: 260 },
         );
+        // WebKit can start fetching Mono during the first layout. Load it before
+        // comparing the modifier and letter across separate pixel captures.
+        expect(await document.fonts.load('500 10.8px "happy Mono"', "K")).not.toHaveLength(0);
         await view.ready();
         const glyph = (cls: string, k: number) =>
             view.$(`.${cls} [data-happy-desktop-ui="key-cap-key"]:nth-child(${k + 1}) > span`);
