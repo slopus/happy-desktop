@@ -2665,9 +2665,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     /**
      * Reads ahead, one at a time, the newest page of the sessions a reader most likely opens,
      * once nothing else is loading: an open or a prefetch always goes first. A session read this
-     * way is an ordinary cached one, which the update feed keeps current; one that drops out of
-     * the recent set and is not open is let go. Nothing is read until the sidebar has said what
-     * it shows, and a new report during a pass starts it over after the load in flight.
+     * way is an ordinary cached one, which the update feed keeps current, so it is read once;
+     * under a finite limit, one that drops out of the recent set and is not open is let go.
+     * Nothing is read until the sidebar has said what it shows, and a new report during a pass
+     * starts it over after the load in flight.
      */
     const preloadRecentSessions = async (): Promise<void> => {
         const limit = options.preloadedSessions ?? 0;
@@ -2681,7 +2682,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         try {
             const recent = recentAgents(limit);
             const wanted = new Set(recent.map((agent) => agent.id));
-            for (const id of preloadedSessions) {
+            // With no limit every conversation the sidebar draws is read ahead, and letting one
+            // go only means reading it again when its row is drawn again: a folded group, a row
+            // between two reports. Each is read once and the feed keeps it current.
+            for (const id of Number.isFinite(limit) ? preloadedSessions : []) {
                 if (wanted.has(id)) continue;
                 const stale = sessions.get(id);
                 // One still loading stays tracked, and goes on a later sweep.
@@ -2701,8 +2705,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     await wait(PRELOAD_BUSY_WAIT_MS, rootController.signal);
                 }
                 const known = sessions.get(agent.id);
-                if (known !== undefined && known.historyLoaded && !known.reconcileRequired)
-                    continue;
+                // One already read is never read again from here: a cache a lost cursor or a
+                // skipped delta made stale is read again when it is opened, not on every pass.
+                if (known?.historyLoaded === true) continue;
                 const entry = known ?? sessionEntryCreate(agent.id);
                 if (known === undefined) preloadedSessions.add(agent.id);
                 await ensureSessionLoaded(entry);
