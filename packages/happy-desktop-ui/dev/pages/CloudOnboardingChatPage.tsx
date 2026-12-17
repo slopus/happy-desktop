@@ -148,8 +148,18 @@ const SPECIMENS: readonly {
         },
     },
     {
+        label: "Text typed",
+        detail: "the account's only server · Send filled once there is text, no Back",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO],
+            working: false,
+            input: { kind: "text", value: "Acme Robotics" },
+        },
+    },
+    {
         label: "Back",
-        detail: "an account with other servers · Back to the list",
+        detail: "a chat opened from a list with other servers · Back to the list; never on the only server",
         chat: {
             ...HANDLERS,
             messages: [HELLO],
