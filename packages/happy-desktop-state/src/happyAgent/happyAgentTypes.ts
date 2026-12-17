@@ -202,7 +202,15 @@ export interface HappyAgentTask {
      */
     readonly draft?: true;
     /** The reader's place in it; absent until they join. */
-    readonly membership?: { readonly orderKey: string };
+    readonly membership?: {
+        readonly orderKey: string;
+        /** Explicit requests to this reader since the task was last read. */
+        readonly agentMention?: {
+            readonly since: number;
+            readonly count: number;
+            readonly preview?: string;
+        };
+    };
     /**
      * What the reader's window on the task shows beyond its plain chat, kept
      * on this machine; `null` is the plain chat. Absent where tasks keep no

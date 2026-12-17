@@ -39,11 +39,11 @@ export function sidebarNewMessages() {
             return true;
         },
         /** Called in display order by the sidebar's existing row visibility pass. */
-        unseenAbove(id: string, above: boolean): boolean {
+        unseen(id: string, visible: boolean): boolean {
             if (!messages) return false;
             const row = messages.rows.get(id);
             if (!row) return false;
-            if (!above) {
+            if (visible) {
                 seen.set(id, row);
                 return false;
             }

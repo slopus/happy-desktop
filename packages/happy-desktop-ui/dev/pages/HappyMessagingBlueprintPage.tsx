@@ -1389,45 +1389,115 @@ function DialogWindow(props: { children: ReactNode }) {
 
 function restoreSidebar(node: HTMLDivElement | null) {
     const list = node?.querySelector(".happy-sidebar__body-viewport");
-    if (list) list.scrollTop = 317;
+    if (list) list.scrollTop = 435;
 }
 
-function NewMessagesWindow() {
-    const [count, setCount] = useState(2);
-    const [muted, setMuted] = useState(false);
+function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
     const sections = [
         ...sidebarSections.map((section) => ({
             ...section,
             items: section.items.map((row) =>
-                row.id === "design" ? { ...row, badge: count } : row,
+                row.id === "design"
+                    ? {
+                          ...row,
+                          unreadMentioned: true,
+                          messagePreview: "Can you review the launch?",
+                          imageUrl: new URL(
+                              "../../src/assets/people/kirill-founder.jpg",
+                              import.meta.url,
+                          ).href,
+                      }
+                    : row,
             ),
         })),
         {
+            id: "requests",
+            label: "Pinned",
+            items: [
+                {
+                    id: "ship",
+                    label: "Release coordinator",
+                    kind: "project" as const,
+                    imageUrl: new URL(
+                        "../../src/assets/animations/stills/robot.webp",
+                        import.meta.url,
+                    ).href,
+                    unread: true,
+                    agentMention: { count: 1, since: 1, preview: "Ship the iOS build today?" },
+                },
+            ],
+        },
+        {
             id: "bots",
             label: "Bots",
-            items: ["Talk", "Chief of Staff", "Design", "Release notes"].map((label) => ({
+            items: [
+                "Chief of Staff",
+                "Talk",
+                "Design",
+                "Release notes",
+                "Research",
+                "Code review",
+            ].map((label) => ({
                 id: label,
                 label,
-                kind: "agent" as const,
+                kind: "project" as const,
                 placeholderSeed: label,
             })),
         },
         {
             id: "tasks",
-            label: "Tasks",
-            items: Array.from({ length: 32 }, (_, i) => ({
-                id: `task-${i}`,
-                label: [
-                    "Review message layout",
-                    "Plan desktop release",
-                    "Update channel settings",
-                    "Fix window resizing",
-                ][i % 4]!,
+            label: "Recent",
+            items: [
+                "Channel notifications",
+                "Desktop navigation",
+                "Sign-in on a new phone",
+                "App Store screenshots",
+                "Workspace search",
+                "Message composer",
+                "Calendar sync",
+                "Improve file previews",
+                "Team onboarding",
+                "Release checklist",
+                "Review the launch brief",
+                "Triage feedback",
+                "Build status",
+                "Voice notes",
+                "Check desktop shortcuts",
+                "Mention badges",
+                "Markdown export",
+                "Settings layout",
+                "Dark theme",
+                "Invite teammates",
+                "Fix onboarding copy",
+                "Update profile cards",
+                "Search in conversations",
+                "Rename a workspace",
+                "Account switching",
+                "File uploads",
+                "Notifications and sounds",
+                "Thread navigation",
+                "Shortcut guide",
+                "Weekly summary",
+                "Windows polish",
+                "Draft recovery",
+                "Chat attachments",
+                "Cloud sync",
+                "Keyboard focus",
+                "Link previews",
+                "Activity timeline",
+                "Draft release notes",
+                "Connection badges",
+                "Sidebar pin groups",
+            ].map((label) => ({
+                id: label,
+                label,
                 kind: "project" as const,
-                placeholderSeed: String(i),
+                placeholderSeed: label,
             })),
         },
     ];
+    if (edge !== "top") sections.push(...sections.splice(3, 1));
+    if (edge === "bottom") sections.push(...sections.splice(0, 1));
     return (
         <div ref={restoreSidebar} style={{ display: "flex", flex: 1, transform: "translateZ(0)" }}>
             <ConnectionShell
@@ -1456,7 +1526,7 @@ function NewMessagesWindow() {
                         sidebar={
                             <Sidebar
                                 brand={false}
-                                activeItemId="Talk"
+                                activeItemId="Channel notifications"
                                 onItemSelect={noop}
                                 sections={sections}
                                 newMessages={{
@@ -1466,28 +1536,10 @@ function NewMessagesWindow() {
                                         [
                                             "design",
                                             {
-                                                unread: count,
-                                                mentions: 0,
-                                                lastSeq: count,
-                                                counter: muted ? null : "unread",
-                                            },
-                                        ],
-                                        [
-                                            "general",
-                                            {
-                                                unread: 100,
-                                                mentions: 0,
-                                                lastSeq: 100,
-                                                counter: "mentions",
-                                            },
-                                        ],
-                                        [
-                                            "u-remy",
-                                            {
-                                                unread: 4,
+                                                unread: 2,
                                                 mentions: 1,
-                                                lastSeq: 4,
-                                                counter: "mentions",
+                                                lastSeq: 8,
+                                                counter: "unread",
                                             },
                                         ],
                                     ]),
@@ -1495,23 +1547,44 @@ function NewMessagesWindow() {
                             />
                         }
                     >
-                        <div
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                flex: 1,
-                                flexDirection: "column",
-                                gap: 8,
+                        <Channel
+                            channel={{
+                                ...read,
+                                messages: messagesOf([
+                                    ...manyMessages
+                                        .slice(0, 9)
+                                        .map(({ authorUserId, text }) => ({ authorUserId, text })),
+                                    {
+                                        authorUserId: "u-jamie",
+                                        text: "I pushed the latest iOS build to TestFlight.",
+                                    },
+                                    {
+                                        authorUserId: "u-ada",
+                                        text: "Did the changes to the profile page make it in?",
+                                    },
+                                    {
+                                        authorUserId: "u-jamie",
+                                        text: "Yes, including the new photo picker.",
+                                    },
+                                    {
+                                        authorUserId: "u-remy",
+                                        text: "I’ll update the screenshots this afternoon.",
+                                    },
+                                    {
+                                        authorUserId: "u-noor",
+                                        text: "The last Android recording is ready too.",
+                                    },
+                                    {
+                                        authorUserId: "u-ada",
+                                        text: "Thank you! I’ll take a look before we send the notes.",
+                                    },
+                                    {
+                                        authorUserId: "u-jamie",
+                                        text: "Great. I left a few comments on the launch brief.",
+                                    },
+                                ]),
                             }}
-                        >
-                            <Button onClick={() => setMuted(!muted)}>
-                                {muted ? "Unmute #design" : "Mute #design"}
-                            </Button>
-                            <Button onClick={() => setCount(count + 1)}>
-                                Receive a message in #design
-                            </Button>
-                        </div>
+                        />
                     </AppShell>
                 </ConnectionSurface>
             </ConnectionShell>
@@ -1525,7 +1598,7 @@ export function HappyMessagingBlueprintPage() {
             contract="Props only"
             number={componentNumber}
             title="Happy Messaging"
-            width={1368}
+            width={2120}
             summary="Channels and direct messages, unread messages, and the dialogs that find and manage conversations."
         >
             <FullScreenSpecimen
@@ -1547,15 +1620,18 @@ export function HappyMessagingBlueprintPage() {
                     <Channel channel={snapshot} />
                 </AppShell>
             </FullScreenSpecimen>
-            <FullScreenSpecimen
-                detail="24px pill across the list edge. Scroll to the first unread, then back down and receive another message to show it again."
-                label="New messages above the sidebar viewport"
-                number="01b"
-                screen="new-messages"
-                window={{ width: 1080, height: 1016 }}
-            >
-                <NewMessagesWindow />
-            </FullScreenSpecimen>
+            {(["top", "bottom", "both"] as const).map((edge) => (
+                <FullScreenSpecimen
+                    key={edge}
+                    detail="One human message and a personal agent request beyond the viewport."
+                    label={`Requests at the ${edge}`}
+                    number={edge === "top" ? "01b" : edge === "bottom" ? "01c" : "01d"}
+                    screen={`asks-${edge}`}
+                    window={{ width: 2018, height: 1152 }}
+                >
+                    <NewMessagesWindow edge={edge} />
+                </FullScreenSpecimen>
+            ))}
             <FullScreenSpecimen
                 detail="The same pane, column, and composer in a channel and an agent's conversation. Both rest on the composer; neither draws a header."
                 label="Channel and agent chat"

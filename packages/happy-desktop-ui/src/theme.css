@@ -416,6 +416,8 @@
     --terminal-error: #ff5555;
     --terminal-empty-output: #6272a4;
 
+    --happy-attention-people: #0665d9;
+    --happy-attention-agent: #7141cf;
     --happy-font-inter: "Inter", var(--happy-font-ui);
     --happy-font-ui: "happy Figtree", system-ui, sans-serif;
     --happy-font-mono: "happy Mono", ui-monospace, monospace;
@@ -753,6 +755,8 @@
             var(--status-error) 55%,
             var(--text-secondary)
         );
+        --happy-attention-people: #71b5ff;
+        --happy-attention-agent: #bb9aff;
         --happy-tile-blue: #0a84ff;
         --happy-tile-blue-fill: rgb(10 132 255 / 0.2);
         --happy-tile-green: #30d158;
@@ -1018,6 +1022,8 @@
     --happy-sidebar-archive-wash: color-mix(in srgb, var(--status-error) 7%, transparent);
     --happy-sidebar-archive-wash-strong: color-mix(in srgb, var(--status-error) 13%, transparent);
     --happy-sidebar-archive-ink: color-mix(in srgb, var(--status-error) 55%, var(--text-secondary));
+    --happy-attention-people: #71b5ff;
+    --happy-attention-agent: #bb9aff;
     --happy-tile-blue: #0a84ff;
     --happy-tile-blue-fill: rgb(10 132 255 / 0.2);
     --happy-tile-green: #30d158;

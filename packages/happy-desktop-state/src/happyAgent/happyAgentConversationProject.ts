@@ -1062,7 +1062,34 @@ function happyAgentConnectGroupProject(
                 {
                     const userInput = userInputs.get(element.toolCallId);
                     const child = delegatedChildByRow.get(element.id);
-                    if (userInput) {
+                    // A delivered personal request stays in the transcript with the
+                    // agent's replies, including when the turn's traces are folded.
+                    const result = element.resultValue;
+                    if (
+                        element.name === "mention_person" &&
+                        element.status === "succeeded" &&
+                        typeof result === "object" &&
+                        result !== null &&
+                        "userId" in result &&
+                        typeof result.userId === "string" &&
+                        "text" in result &&
+                        typeof result.text === "string"
+                    ) {
+                        entries.push({
+                            kind: "message",
+                            source: "server",
+                            delivery: "sent",
+                            message: messageProject({
+                                id: element.id,
+                                sessionId: input.sessionId,
+                                sequence,
+                                text: `[Mention](happy://users/${encodeURIComponent(result.userId)}) ${result.text}`,
+                                createdAt: element.createdAt,
+                                author: agentAuthor,
+                                generationStatus: "complete",
+                            }),
+                        });
+                    } else if (userInput) {
                         // Pending and answered questions keep the call's own
                         // chronological position instead of moving on resolution.
                         entries.push(userInputRequestProject(userInput, sequence));

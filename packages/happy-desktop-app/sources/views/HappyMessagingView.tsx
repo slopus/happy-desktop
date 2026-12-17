@@ -64,7 +64,6 @@ export function messagingNewMessages(
     snapshot: HappyMessagingSnapshot,
     agentId: string,
 ): SidebarProps["newMessages"] {
-    if (snapshot.status !== "ready") return undefined;
     return {
         scope: JSON.stringify([agentId, snapshot.viewerId]),
         cap: HAPPY_MESSAGING_COUNT_CAP,
@@ -126,6 +125,7 @@ export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSect
                     : { icon: channel.visibility === "private" ? "lock" : "hash" }),
                 reorderable: false,
                 unread: happyMessagingUnread(read),
+                ...(read.mentions > 0 ? { unreadMentioned: true } : {}),
                 ...(read.unread > 0 ? { badge: read.unread, badgeTone: "unread" } : {}),
             };
         });

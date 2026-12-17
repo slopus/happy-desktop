@@ -1725,6 +1725,9 @@ function taskSidebarItem(
               }),
         ...sidebarActivity(task.conversation.activity),
         ...sidebarUnread([task.conversation]),
+        ...(task.conversation.unread && task.membership?.agentMention
+            ? { agentMention: task.membership.agentMention }
+            : {}),
     };
 }
 

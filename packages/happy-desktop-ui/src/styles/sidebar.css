@@ -252,65 +252,69 @@
 
 /* ---- Body ------------------------------------------------------------- */
 
-/* A zero-height anchor lets the pill cross the clipped scrollport's top
-   edge and the integrated toolbar (layer 4) without moving either. */
+/* The asks overlay the native viewport without moving the list or the rail. */
 .happy-sidebar__messages-anchor {
-    position: relative;
-    display: flex;
-    flex: none;
-    justify-content: center;
-    height: 0;
-    container-type: inline-size;
-    z-index: 5;
-}
-
-.happy-sidebar__new-messages {
     position: absolute;
-    top: -12px;
+    left: 0;
+    right: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 10px 12px 14px;
+    pointer-events: none;
+    top: 1px;
+}
+.happy-sidebar__messages-anchor[data-edge="bottom"] {
+    top: auto;
+    bottom: 0;
+    padding: 14px 12px 10px;
+}
+.happy-sidebar__new-messages {
     display: flex;
     align-items: center;
-    justify-content: center;
-    gap: 4px;
-    height: 24px;
-    padding: 0 7px;
-    border: 0;
+    gap: 7px;
+    max-width: 100%;
+    height: 28px;
+    padding: 0 12px 0 8px;
+    border: 1px solid var(--divider);
     border-radius: 999px;
-    background: var(--happy-tile-blue);
-    color: var(--happy-unread-mention-text);
-    box-shadow:
-        0 2px 6px var(--shadow-color),
-        0 1px 2px var(--shadow-color);
-    font: 600 12.5px/16px var(--happy-font-inter);
-    white-space: nowrap;
+    background: var(--surface-high);
+    color: var(--happy-attention-people);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    font: 600 12px/16px var(--happy-font-inter);
     cursor: pointer;
+    pointer-events: auto;
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
-
-/* Leave the full 28px hit boxes of the history buttons and the window
-   toggle usable when their lanes reach into the middle of the column. */
-@container (width < 280px) {
-    .happy-sidebar__new-messages {
-        top: -5px;
-    }
+.happy-sidebar__new-messages[data-group="agents"] {
+    color: var(--happy-attention-agent);
 }
-
-.happy-desktop-app-shell[data-window-traffic-lights]:not([data-connection-rail])
-    .happy-sidebar__new-messages {
-    top: -5px;
-}
-
-.happy-sidebar__new-messages[hidden] {
-    display: none;
-}
-
 .happy-sidebar__new-messages:hover {
-    filter: brightness(0.95);
+    filter: brightness(0.92);
+}
+.happy-sidebar__new-messages:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+}
+.happy-sidebar__jump-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.happy-sidebar__new-messages .happy-avatar {
+    border-radius: 50%;
+    background: var(--surface);
+}
+.happy-sidebar__messages-anchor[data-edge="top"] ~ .happy-sidebar__active-arrow[data-edge="top"] {
+    top: 88px;
 }
 
-.happy-sidebar__new-messages:focus-visible {
-    outline: 2px solid var(--happy-tile-blue);
-    outline-offset: 2px;
+.happy-sidebar__messages-anchor[data-edge="bottom"]
+    ~ .happy-sidebar__active-arrow[data-edge="bottom"] {
+    bottom: 88px;
 }
 
 /* Scrollport: edge-to-edge, no padding of its own. */
@@ -1812,7 +1816,40 @@
 }
 
 .happy-sidebar__item-unread[data-mentioned] {
-    background: var(--happy-unread-mention-background);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--happy-attention-people);
+    color: var(--happy-unread-mention-text);
+    width: 15px;
+    height: 15px;
+}
+.happy-sidebar__item-unread[data-mentioned="agent"] {
+    background: var(--happy-attention-agent);
+}
+.happy-sidebar__item-leading > .happy-sidebar__item-unread[data-mentioned] {
+    --happy-sidebar-corner-dot: 15px;
+}
+.happy-sidebar__item[data-ask] .happy-sidebar__item-label {
+    display: flex;
+    flex-direction: column;
+    line-height: 15px;
+    mask-image: none;
+}
+.happy-sidebar__ask {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font: 500 11.5px/14px var(--happy-font-ui);
+    color: var(--text-secondary);
+}
+.happy-sidebar__ask .happy-icon {
+    color: var(--happy-attention-agent);
+}
+.happy-sidebar__ask-title,
+.happy-sidebar__ask > span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /*

@@ -1253,6 +1253,19 @@ export function projectTasks(
                           membership: {
                               orderKey: membership.orderKey,
                               joinedAt: membership.joinedAt,
+                              // Only this member's explicit agent mentions, independent of
+                              // finished turns and the task's shared unread mark.
+                              ...(membership.unread?.mentions && membership.unread.mentions > 0
+                                  ? {
+                                        agentMention: {
+                                            since: membership.unread.since,
+                                            count: membership.unread.mentions,
+                                            ...(membership.unread.mentionPreview
+                                                ? { preview: membership.unread.mentionPreview }
+                                                : {}),
+                                        },
+                                    }
+                                  : {}),
                           },
                       }),
                 owner: ownerOf(task),

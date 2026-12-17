@@ -43,6 +43,7 @@ import { RepositoryStack, type RepositoryStackEntry } from "./RepositoryStack";
 import { ScrollArea } from "./Scrollbar";
 import { useDevicePixelRatio } from "./devicePixelRatio";
 import { SidebarSectionContext, SidebarSectionTail } from "./SidebarSectionDetails";
+import { SidebarAttention, type SidebarTargets } from "./SidebarAttention";
 import { sidebarNewMessages, type SidebarNewMessages } from "./sidebarNewMessages";
 import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
 /** One control on a row: its glyph, what it does, and when it shows. */
@@ -239,6 +240,9 @@ export type SidebarItem = {
      * takes the mention's own colour.
      */
     unreadMentioned?: boolean;
+    messagePreview?: string;
+    /** The latest personal request made by an agent in this row. */
+    agentMention?: { readonly count: number; readonly since: number; readonly preview?: string };
     /**
      * The reader silenced this row's news. An unread row keeps its heavier,
      * darker name, so it still reads as unread where it stands, but draws no
@@ -1812,11 +1816,13 @@ function SidebarRow({
      * with a count badge already says it there.
      */
     const unreadMark = (): "mentioned" | "unread" | undefined =>
-        !unread() || item().muted === true || mentioned()
+        !unread() || item().muted === true
             ? undefined
-            : item().unreadMentioned === true
+            : item().agentMention || item().unreadMentioned
               ? "mentioned"
-              : "unread";
+              : mentioned()
+                ? undefined
+                : "unread";
     const leading = () =>
         item().imageMark !== undefined || showsLeadingSlot(item()) || activityLeading();
     /* The unread mark sits on the corner of the row's own mark, where the eye
@@ -1827,12 +1833,26 @@ function SidebarRow({
         ((mark) =>
             mark === undefined ? null : (
                 <span
-                    aria-label={mark === "mentioned" ? "Unread, you were mentioned" : "Unread"}
+                    aria-label={
+                        item().agentMention
+                            ? "An agent mentioned you"
+                            : mark === "mentioned"
+                              ? "Unread, you were mentioned"
+                              : "Unread"
+                    }
                     className="happy-sidebar__item-unread"
                     data-happy-desktop-ui="sidebar-item-unread"
-                    data-mentioned={mark === "mentioned" ? "" : undefined}
+                    data-mentioned={
+                        mark === "mentioned"
+                            ? item().agentMention
+                                ? "agent"
+                                : "person"
+                            : undefined
+                    }
                     role="img"
-                />
+                >
+                    {mark === "mentioned" ? <Icon name="at" size={12} /> : null}
+                </span>
             ))(unreadMark());
     const hasChangeStats = () =>
         (item().changeStats?.added ?? 0) > 0 || (item().changeStats?.deleted ?? 0) > 0;
@@ -2261,6 +2281,7 @@ function SidebarRow({
             title={props.tooltip}
             data-unread={unread() ? "" : undefined}
             data-muted={item().muted ? "" : undefined}
+            data-ask={!props.rename && item().agentMention?.preview ? "" : undefined}
             data-voice-focus={item().voiceFocus ? "" : undefined}
             data-dragging={props.dragging ? "" : undefined}
             data-grabbed={props.grabbed ? "" : undefined}
@@ -2549,6 +2570,17 @@ function SidebarRow({
                         Only the travelling band is new. */}
                             {props.rename ? (
                                 props.rename.initialValue
+                            ) : item().agentMention?.preview ? (
+                                <>
+                                    <span className="happy-sidebar__ask-title">{item().label}</span>
+                                    <span
+                                        className="happy-sidebar__ask"
+                                        title={item().agentMention?.preview}
+                                    >
+                                        <Icon name="at" size={12} />
+                                        <span>{item().agentMention?.preview}</span>
+                                    </span>
+                                </>
                             ) : shimmerLabel() ? (
                                 <ShimmerText sweep="sheen" tone="inherit">
                                     {item().label}
@@ -3450,8 +3482,12 @@ export function Sidebar(props: SidebarProps) {
      * Imperative because the scroll offset is DOM state; the identity is
      * stable so the scrollport's ref is set once.
      */
+    const [targets, setTargets] = useState<{ top: SidebarTargets; bottom: SidebarTargets }>({
+        top: { people: undefined, agent: undefined },
+        bottom: { people: undefined, agent: undefined },
+    });
     const [
-        { rowsReportSet, buttonMount, revealMessages, ref: viewportMount, scroll: floorScroll },
+        { rowsReportSet, revealMessages: messagesReveal, ref: viewportMount, scroll: floorScroll },
     ] = useState(() => {
         let observer: ResizeObserver | undefined;
         let mutations: MutationObserver | undefined;
@@ -3467,8 +3503,13 @@ export function Sidebar(props: SidebarProps) {
         };
         // Which rows are on screen, reported once per frame and only when it changed.
         const messages = sidebarNewMessages();
-        let button: HTMLButtonElement | null = null;
-        let destination: HTMLElement | undefined;
+        // Agent row IDs are scoped to the connection. Remember only the
+        // unread interval and count, never the text of a previous request.
+        const seenAgents = new Map<string, { since: number; count: number }>();
+        const destinations = new Map<string, HTMLElement>();
+        let rows: readonly SidebarSection[] | undefined;
+        const attentionRows = new Map<string, SidebarItem>();
+        let enabled = false;
         let stop: (() => void) | undefined;
         let sightFrame = 0;
         let sighted = "";
@@ -3479,9 +3520,11 @@ export function Sidebar(props: SidebarProps) {
             sightFrame = requestAnimationFrame(() => {
                 sightFrame = 0;
                 const report = sightReport;
-                if (!report && !button) return;
-                let firstUnread: HTMLElement | undefined;
-                const shown = button && viewport.checkVisibility({ visibilityProperty: true });
+                if (!report && !enabled) return;
+                const top: SidebarTargets = { people: undefined, agent: undefined };
+                const bottom: SidebarTargets = { people: undefined, agent: undefined };
+                destinations.clear();
+                const shown = enabled && viewport.checkVisibility({ visibilityProperty: true });
                 const view = viewport.getBoundingClientRect();
                 const itemIds: string[] = [];
                 let firstVisible = -1;
@@ -3494,19 +3537,44 @@ export function Sidebar(props: SidebarProps) {
                     if (box.height === 0) continue;
                     const id = row.dataset.itemId ?? "";
                     const index = itemIds.push(id) - 1;
-                    if (
-                        shown &&
-                        box.top < view.bottom &&
-                        messages.unseenAbove(id, box.bottom <= view.top)
-                    )
-                        firstUnread ??= row;
+                    const item = attentionRows.get(id);
+                    if (shown && item) {
+                        const edge =
+                            box.bottom <= view.top
+                                ? top
+                                : box.top >= view.bottom
+                                  ? bottom
+                                  : undefined;
+                        if (messages.unseen(id, !edge) && edge && !edge.people) {
+                            edge.people = item;
+                            destinations.set(id, row);
+                        }
+                        if (item.agentMention) {
+                            const prior = seenAgents.get(id);
+                            const { since, count } = item.agentMention;
+                            if (!edge) seenAgents.set(id, { since, count });
+                            else if (
+                                !edge.agent &&
+                                (prior?.since !== since || count > prior.count)
+                            ) {
+                                edge.agent = item;
+                                destinations.set(id, row);
+                            }
+                        }
+                    }
                     if (box.bottom > view.top && box.top < view.bottom) {
                         if (firstVisible < 0) firstVisible = index;
                         lastVisible = index;
                     }
                 }
-                destination = firstUnread;
-                if (button && button.hidden !== !destination) button.hidden = !destination;
+                setTargets((previous) =>
+                    previous.top.people === top.people &&
+                    previous.top.agent === top.agent &&
+                    previous.bottom.people === bottom.people &&
+                    previous.bottom.agent === bottom.agent
+                        ? previous
+                        : { top, bottom },
+                );
                 if (!report) return;
                 const key = `${String(firstVisible)}:${String(lastVisible)}:${itemIds.join(" ")}`;
                 if (key === sighted) return;
@@ -3515,11 +3583,8 @@ export function Sidebar(props: SidebarProps) {
             });
         };
         return {
-            hold,
-            buttonMount: (node: HTMLButtonElement | null) => {
-                button = node;
-            },
-            revealMessages: () => {
+            revealMessages: (id: string) => {
+                const destination = destinations.get(id);
                 if (!sightViewport || !destination || !sightViewport.contains(destination)) return;
                 const box = destination.getBoundingClientRect();
                 if (!box.height) return;
@@ -3531,8 +3596,17 @@ export function Sidebar(props: SidebarProps) {
             rowsReportSet: (
                 report: SidebarProps["onRowsVisibleChange"],
                 news: SidebarProps["newMessages"],
+                sections: readonly SidebarSection[],
             ) => {
-                const changed = messages.update(news);
+                enabled = !!news;
+                const changed = messages.update(news) || rows !== sections;
+                if (rows !== sections) {
+                    attentionRows.clear();
+                    for (const section of sections)
+                        for (const item of section.items)
+                            if (item.agentMention || item.unread) attentionRows.set(item.id, item);
+                    rows = sections;
+                }
                 const first = sightReport === undefined && report !== undefined;
                 sightReport = report;
                 if ((!first && !changed) || !sightViewport) return;
@@ -3546,7 +3620,7 @@ export function Sidebar(props: SidebarProps) {
             },
             ref: (viewport: HTMLDivElement | null) => {
                 stop?.();
-                destination = undefined;
+                destinations.clear();
                 bodyViewport.current = viewport;
                 spinnerSight.root(viewport);
                 activeArrowViewportSet(viewport);
@@ -4509,7 +4583,7 @@ export function Sidebar(props: SidebarProps) {
             openItemMenu,
             renameStart,
         };
-        rowsReportSet(local.onRowsVisibleChange, local.newMessages);
+        rowsReportSet(local.onRowsVisibleChange, local.newMessages, stableSections);
     });
     const [rowHandlers] = useState((): SidebarRowHandlers => {
         const latest = () => rowLatest.current!;
@@ -4710,22 +4784,6 @@ export function Sidebar(props: SidebarProps) {
                     {local.headerAccessory}
                 </div>
             ) : null}
-            {local.newMessages ? (
-                <div className="happy-sidebar__messages-anchor">
-                    <button
-                        className="happy-sidebar__new-messages"
-                        data-happy-desktop-ui="sidebar-new-messages"
-                        hidden
-                        ref={buttonMount}
-                        type="button"
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={revealMessages}
-                    >
-                        <Icon name="arrow-up" size={16} />
-                        New messages
-                    </button>
-                </div>
-            ) : null}
             <ScrollArea
                 className="happy-sidebar__body"
                 data-happy-desktop-ui="sidebar-body"
@@ -4734,6 +4792,20 @@ export function Sidebar(props: SidebarProps) {
                 viewportRef={viewportMount}
                 overlay={
                     <>
+                        {local.newMessages ? (
+                            <>
+                                <SidebarAttention
+                                    targets={targets.top}
+                                    reveal={messagesReveal}
+                                    edge="top"
+                                />
+                                <SidebarAttention
+                                    targets={targets.bottom}
+                                    reveal={messagesReveal}
+                                    edge="bottom"
+                                />
+                            </>
+                        ) : null}
                         <div
                             className="happy-sidebar__active-arrow"
                             data-edge="top"

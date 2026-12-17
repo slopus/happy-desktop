@@ -475,7 +475,7 @@ index 5ff8a77..ff45ff5 100644
          compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
              type: import("@sinclair/typebox").TLiteral<"none">;
 diff --git a/dist/protocol/tasks.d.ts b/dist/protocol/tasks.d.ts
-index fa12bab..685d8bb 100644
+index fa12bab..fe45265 100644
 --- a/dist/protocol/tasks.d.ts
 +++ b/dist/protocol/tasks.d.ts
 @@ -11,6 +11,7 @@ export declare const taskSchema: import("@sinclair/typebox").TObject<{
@@ -520,7 +520,34 @@ index fa12bab..685d8bb 100644
      updatedAt: import("@sinclair/typebox").TInteger;
      version: import("@sinclair/typebox").TString;
      /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -207,6 +219,7 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -133,6 +145,8 @@ export declare const taskMembershipUnreadSchema: import("@sinclair/typebox").TOb
+     reason: import("@sinclair/typebox").TString;
+     /** When it was first marked; later activity keeps it. */
+     since: import("@sinclair/typebox").TInteger;
++    mentions: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
++    mentionPreview: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     /** The agent that looped the member in. */
+     agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+     /** The agent's one-sentence reason, shown to the member. */
+@@ -154,6 +168,8 @@ export declare const taskMembershipSchema: import("@sinclair/typebox").TObject<{
+         reason: import("@sinclair/typebox").TString;
+         /** When it was first marked; later activity keeps it. */
+         since: import("@sinclair/typebox").TInteger;
++        mentions: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
++        mentionPreview: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         /** The agent that looped the member in. */
+         agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+         /** The agent's one-sentence reason, shown to the member. */
+@@ -185,6 +201,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+             reason: import("@sinclair/typebox").TString;
+             /** When it was first marked; later activity keeps it. */
+             since: import("@sinclair/typebox").TInteger;
++            mentions: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
++            mentionPreview: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+             /** The agent that looped the member in. */
+             agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+             /** The agent's one-sentence reason, shown to the member. */
+@@ -207,6 +225,7 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
          /** The task's one agent, embedded in full for list rendering. */
          agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -528,7 +555,7 @@ index fa12bab..685d8bb 100644
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
-@@ -275,6 +288,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -275,6 +294,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
              workspaceId: import("@sinclair/typebox").TString;
          }>>;
          archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -540,7 +567,7 @@ index fa12bab..685d8bb 100644
          /**
           * Whether the caller may archive and unarchive the task. Caller-relative: absent from
           * `task.created` events and from daemons older than task archival routes.
-@@ -297,6 +315,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -297,6 +321,8 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
          createdAt: import("@sinclair/typebox").TInteger;
          /** The agent whose `create_task` call created the task. */
          creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
@@ -549,7 +576,7 @@ index fa12bab..685d8bb 100644
          /** Immutable local snake_case folder name. */
          folderName: import("@sinclair/typebox").TString;
          id: import("@sinclair/typebox").TString;
-@@ -313,7 +333,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
+@@ -313,7 +339,11 @@ export declare const taskListResponseSchema: import("@sinclair/typebox").TObject
           * member. Absent from older daemons and daemons that do not track it.
           */
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -562,7 +589,16 @@ index fa12bab..685d8bb 100644
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -352,6 +376,7 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -330,6 +360,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+             reason: import("@sinclair/typebox").TString;
+             /** When it was first marked; later activity keeps it. */
+             since: import("@sinclair/typebox").TInteger;
++            mentions: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TInteger>;
++            mentionPreview: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+             /** The agent that looped the member in. */
+             agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
+             /** The agent's one-sentence reason, shown to the member. */
+@@ -352,6 +384,7 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
          /** The task's one agent, embedded in full for list rendering. */
          agent: import("@sinclair/typebox").TRecursive<import("@sinclair/typebox").TObject<{
              archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -570,7 +606,7 @@ index fa12bab..685d8bb 100644
              canSendMessages: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TBoolean>;
              compute: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TObject<{
                  type: import("@sinclair/typebox").TLiteral<"none">;
-@@ -420,6 +445,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -420,6 +453,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
              workspaceId: import("@sinclair/typebox").TString;
          }>>;
          archivedAt: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>;
@@ -582,7 +618,7 @@ index fa12bab..685d8bb 100644
          /**
           * Whether the caller may archive and unarchive the task. Caller-relative: absent from
           * `task.created` events and from daemons older than task archival routes.
-@@ -442,6 +472,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -442,6 +480,8 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
          createdAt: import("@sinclair/typebox").TInteger;
          /** The agent whose `create_task` call created the task. */
          creatorAgentId: import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TString, import("@sinclair/typebox").TNull]>;
@@ -591,7 +627,7 @@ index fa12bab..685d8bb 100644
          /** Immutable local snake_case folder name. */
          folderName: import("@sinclair/typebox").TString;
          id: import("@sinclair/typebox").TString;
-@@ -458,7 +490,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
+@@ -458,7 +498,11 @@ export declare const taskResponseSchema: import("@sinclair/typebox").TObject<{
           * member. Absent from older daemons and daemons that do not track it.
           */
          ownerLeftAt: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TUnion<[import("@sinclair/typebox").TInteger, import("@sinclair/typebox").TNull]>>;
@@ -604,7 +640,7 @@ index fa12bab..685d8bb 100644
          updatedAt: import("@sinclair/typebox").TInteger;
          version: import("@sinclair/typebox").TString;
          /** The task's dedicated workspace, distinct from the task and agent IDs. */
-@@ -470,6 +506,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
+@@ -470,6 +514,8 @@ export type TaskResponse = Static<typeof taskResponseSchema>;
  export declare const createTaskRequestSchema: import("@sinclair/typebox").TObject<{
      /** The workspace and agent IDs name the new task's own, not existing entities. */
      agentId: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
@@ -614,7 +650,7 @@ index fa12bab..685d8bb 100644
      folderName: import("@sinclair/typebox").TOptional<import("@sinclair/typebox").TString>;
      /** The retry key: repeating it returns the existing task unchanged. */
 diff --git a/dist/protocol/tasks.js b/dist/protocol/tasks.js
-index 9566503..ff90056 100644
+index 9566503..afcaa01 100644
 --- a/dist/protocol/tasks.js
 +++ b/dist/protocol/tasks.js
 @@ -30,6 +30,11 @@ export const taskSchema = Type.Object({
@@ -629,7 +665,16 @@ index 9566503..ff90056 100644
      /** Immutable local snake_case folder name. */
      folderName: taskFolderNameSchema,
      id: cuid2Schema,
-@@ -100,6 +105,11 @@ export const taskResponseSchema = Type.Object({
+@@ -61,6 +66,8 @@ export const taskMembershipUnreadSchema = Type.Object({
+     reason: Type.String({ minLength: 1, maxLength: 64 }),
+     /** When it was first marked; later activity keeps it. */
+     since: timestampSchema,
++    mentions: Type.Optional(Type.Integer({ minimum: 0 })),
++    mentionPreview: Type.Optional(Type.String({ maxLength: 140 })),
+     /** The agent that looped the member in. */
+     agentId: Type.Optional(cuid2Schema),
+     /** The agent's one-sentence reason, shown to the member. */
+@@ -100,6 +107,11 @@ export const taskResponseSchema = Type.Object({
  export const createTaskRequestSchema = Type.Object({
      /** The workspace and agent IDs name the new task's own, not existing entities. */
      agentId: Type.Optional(cuid2Schema),
