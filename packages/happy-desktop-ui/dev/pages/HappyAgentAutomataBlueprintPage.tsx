@@ -33,6 +33,9 @@ import { releaseDocument } from "../activityFixtures";
 import coast from "../assets/genui/assets/coast.jpg?url";
 import releaseNotesPdf from "../assets/automata/release-notes.pdf?url";
 import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDialog";
+import { MarkdownDocument } from "../../src/MarkdownDocument";
+import { PaneHeader } from "../../src/PaneControls";
+import { PeekSheet } from "../../src/PeekSheet";
 import type { HappyAgentAutomatonCanvasLayerProps } from "../../src/pages/automata/HappyAgentAutomatonCanvasLayer";
 import type { GenUiFormHost } from "../../src/genUi/genUiFormContext";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
@@ -1118,6 +1121,24 @@ const SIDEBAR_EMPTY: readonly SidebarSection[] = SIDEBAR.map((section) =>
         : section,
 );
 
+/** The document the link specimen peeks at. */
+const PEEK_DOCUMENT = `# Desktop 2026.12.4 preview
+
+Build **2026.12.4-preview.2** is signed for all three platforms and on its way to the update feed.
+
+## What changed
+
+- Links in an automaton's chat open over the window instead of a panel it does not have.
+- The canvas keeps its cards in place while the chat streams.
+- Release watcher posts once a preview reaches the feed.
+
+## Steps
+
+1. Build and sign the macOS, Windows and Linux bundles.
+2. Notarize the macOS bundle.
+3. Publish to the preview channel.
+`;
+
 export function HappyAgentAutomataBlueprintPage() {
     const ongoing = STATUSES[1]!.status;
     const blocked = STATUSES[3]!.status;
@@ -1331,6 +1352,34 @@ export function HappyAgentAutomataBlueprintPage() {
                         placeholderSeed={AUTOMATON_ID}
                         subject="automaton"
                     />
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A document a link in the chat names, peeked at over the whole window: the page has no pane beside its chat, so the sheet covers the sidebar too. The dim, Escape, Back and Close put the page back; Make it main opens the document's own page."
+                label="Link opened from the chat"
+                number="13"
+                screen="13-link-peek-1280x720"
+                window={WINDOW}
+            >
+                {/* A containing block, so the window-covering sheet fills this window and not the page. */}
+                <div
+                    style={{
+                        height: "100%",
+                        position: "relative",
+                        transform: "translateZ(0)",
+                        width: "100%",
+                    }}
+                >
+                    {page(automaton(ongoing), REPLIES, true)}
+                    <PeekSheet cover="window" label="Release notes" onClose={noop} onMain={noop}>
+                        <PaneHeader
+                            chrome={{ layout: "lone" }}
+                            label="Release notes"
+                            title="Release notes"
+                        >
+                            <MarkdownDocument text={PEEK_DOCUMENT} />
+                        </PaneHeader>
+                    </PeekSheet>
                 </div>
             </FullScreenSpecimen>
             <Specimen

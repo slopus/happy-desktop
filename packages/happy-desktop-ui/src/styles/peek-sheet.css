@@ -124,3 +124,10 @@
     -webkit-app-region: no-drag;
     app-region: no-drag;
 }
+
+/* Over the whole window, from the shell's overlay lane: above every pane, the
+   sidebar and the rail, as a modal is. */
+.happy-peek-sheet[data-cover="window"] {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+}

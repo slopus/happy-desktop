@@ -1,6 +1,7 @@
 import type { KeyboardEvent, ReactNode } from "react";
 import { Button } from "./Button";
 import { escapeLayerRef } from "./escapeLayers";
+import { WindowOverlay } from "./WindowOverlay";
 import { commandShortcut, commandShortcutMatches } from "./keyboardShortcut";
 import { Tooltip } from "./Tooltip";
 
@@ -14,10 +15,16 @@ export interface PeekSheetProps {
     readonly label: string;
     /** Puts the screen back exactly as it was. */
     readonly onClose: () => void;
-    /** Keeps the thing: it takes main, or the reader goes to it. */
-    readonly onMain: () => void;
+    /** Keeps the thing: it takes main, or the reader goes to it. Absent where it has no main. */
+    readonly onMain?: () => void;
     /** Keeps the thing as a tab in the side pane. Absent where there is no side for it. */
     readonly onSplit?: () => void;
+    /**
+     * `pane` (default) covers the sheet's positioned parent; `window` covers
+     * the whole window from its overlay lane, above every pane and the
+     * sidebar, for a page that has no pane of its own to peek over.
+     */
+    readonly cover?: "pane" | "window";
     readonly "data-testid"?: string;
 }
 
@@ -33,18 +40,20 @@ export interface PeekSheetProps {
  * dimmed pane closes it, as do Escape (the peek's level in the window's one
  * Escape order) and the close button. Cmd+O while focus is in it makes its
  * thing main. It is not a dialog: the window's shortcuts keep working while
- * it is up.
+ * it is up. Covering the window, it hangs from the shell's overlay lane.
  */
 export function PeekSheet(props: PeekSheetProps) {
+    const onMain = props.onMain;
     const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-        if (!commandShortcutMatches(event.nativeEvent, PEEK_MAIN_SHORTCUT)) return;
+        if (!onMain || !commandShortcutMatches(event.nativeEvent, PEEK_MAIN_SHORTCUT)) return;
         event.preventDefault();
         event.stopPropagation();
-        props.onMain();
+        onMain();
     };
-    return (
+    const sheet = (
         <div
             className="happy-peek-sheet"
+            data-cover={props.cover === "window" ? "window" : undefined}
             data-happy-desktop-ui="peek-sheet"
             data-testid={props["data-testid"]}
             onKeyDown={onKeyDown}
@@ -88,22 +97,24 @@ export function PeekSheet(props: PeekSheetProps) {
                         variant="secondary"
                     />
                 </Tooltip>
-                <Tooltip
-                    align="end"
-                    label="Make it main"
-                    placement="bottom"
-                    shortcut={PEEK_MAIN_SHORTCUT}
-                >
-                    <Button
-                        aria-label="Make it main"
-                        className="happy-peek-sheet__action"
-                        icon="full-screen"
-                        iconOnly
-                        aria-keyshortcuts={PEEK_MAIN_SHORTCUT.aria}
-                        onClick={props.onMain}
-                        variant="secondary"
-                    />
-                </Tooltip>
+                {onMain ? (
+                    <Tooltip
+                        align="end"
+                        label="Make it main"
+                        placement="bottom"
+                        shortcut={PEEK_MAIN_SHORTCUT}
+                    >
+                        <Button
+                            aria-label="Make it main"
+                            className="happy-peek-sheet__action"
+                            icon="full-screen"
+                            iconOnly
+                            aria-keyshortcuts={PEEK_MAIN_SHORTCUT.aria}
+                            onClick={onMain}
+                            variant="secondary"
+                        />
+                    </Tooltip>
+                ) : null}
                 {props.onSplit ? (
                     <Tooltip align="end" label="Open in split" placement="bottom">
                         <Button
@@ -119,4 +130,5 @@ export function PeekSheet(props: PeekSheetProps) {
             </div>
         </div>
     );
+    return props.cover === "window" ? <WindowOverlay>{sheet}</WindowOverlay> : sheet;
 }

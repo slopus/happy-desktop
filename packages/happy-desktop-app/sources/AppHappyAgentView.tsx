@@ -570,6 +570,8 @@ import {
     PeekSheet,
     type PeekLink,
     type PeekLinks,
+    type GenUiActionHandler,
+    type GenUiActionType,
 } from "happy-desktop-ui";
 import { APP_SHORTCUTS } from "./appShortcuts";
 import { messagingItemRows } from "./chatAttachmentRows";
@@ -646,6 +648,7 @@ import {
     automatonRowId,
     automatonRowParse,
     HappyAgentAutomatonSurface,
+    type HappyAgentAutomatonLinks,
 } from "./views/HappyAgentAutomataSurface";
 import { useFeatureAvailable } from "./featureAvailable";
 import {
@@ -6894,8 +6897,80 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     automata={serverAutomata}
                     team={session.team?.()}
                     automatonId={props.automatonId}
-                    chatConversation={(location, automatonName, reply) => (
+                    // Its page has no pane beside its chat and canvas: what a
+                    // link in either names opens over the window, in the window's peek.
+                    linksHost={(location, page) => (
+                        <HappyAgentAutomatonPeekHost
+                            appearance={appearance.appearance}
+                            artifacts={artifactsAvailable ? session.artifacts : undefined}
+                            {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                            {...(props.browserContent
+                                ? {
+                                      artifactLive: artifactLiveRendererCreate(
+                                          props.browserContent,
+                                          active.remoteId ?? null,
+                                      ),
+                                  }
+                                : {})}
+                            happyAgentOnline={activeHappyAgentOnline}
+                            {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
+                            {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
+                            instanceId={active.instanceId}
+                            linkOpen={(url) =>
+                                isHappyUrl(url)
+                                    ? props.onHappyLinkOpen?.(url)
+                                    : (props.onExternalLinkOpen ?? openExternalLink)(url)
+                            }
+                            location={location}
+                            {...(props.onArtifactOpen
+                                ? {
+                                      onArtifactMain: (artifactId: HappyAgentArtifactId) =>
+                                          props.onArtifactOpen?.(active.id, artifactId),
+                                  }
+                                : {})}
+                            onChatMain={(groupId, agentId) =>
+                                props.onChatSelect(active.id, groupId, agentId)
+                            }
+                            onExternalLinkOpen={props.onExternalLinkOpen ?? openExternalLink}
+                            place={workspacePlace}
+                            places={{
+                                bots: active.bots,
+                                projects: active.projects,
+                                tasks: active.tasks ?? [],
+                            }}
+                            platform={props.platform}
+                            webOrigin={active.webOrigin}
+                            workspace={session.workspace}
+                        >
+                            {page}
+                        </HappyAgentAutomatonPeekHost>
+                    )}
+                    chatConversation={(location, automatonName, reply, peeks) => (
                         <HappyAgentSurfaceChat
+                            onArtifactBeside={(artifactId, version) =>
+                                peeks?.open({
+                                    kind: "reference",
+                                    reference: {
+                                        kind: "artifact",
+                                        id: artifactId,
+                                        ...(version === undefined ? {} : { version }),
+                                    },
+                                })
+                            }
+                            onFileOpen={(path, selection) =>
+                                peeks?.open({
+                                    kind: "file",
+                                    path,
+                                    ...(selection === undefined ? {} : { selection }),
+                                })
+                            }
+                            onFileLinkOpen={(link) => peeks?.open({ kind: "fileLink", link })}
+                            {...(active.happyCloud && props.onUserProfileOpen
+                                ? {
+                                      onPersonOpen: (userId: string) =>
+                                          props.onUserProfileOpen?.(active.id, userId),
+                                  }
+                                : {})}
                             automatonReplyPending={reply.pending}
                             onAutomatonSend={reply.awaited}
                             instanceId={active.instanceId}
@@ -9135,6 +9210,14 @@ function HappyAgentSurfaceChat(props: {
     /** What the chat says while it has no messages, in place of the Surface's own words. */
     emptyContent?: ReactNode;
     artifacts?: HappyAgentArtifacts;
+    /** Opens an artifact the transcript names; absent, it opens in the workspace's panel. */
+    onArtifactBeside?: (artifactId: HappyAgentArtifactId, version?: number) => void;
+    /** Opens a file of the chat's own folder the transcript names; absent, it opens nothing. */
+    onFileOpen?: FileOpenHandler;
+    /** Opens a file link the transcript names; absent, it opens nothing. */
+    onFileLinkOpen?: FileLinkOpenHandler;
+    /** Opens a person's profile, from their name, face, or a mention of them. */
+    onPersonOpen?: (userId: string) => void;
     clock: HappyAgentClockStore;
     providerUsage?: HappyAgentProviderUsageStore;
     /** Which model configurations this client sends with, for the model picker's quick picks. */
@@ -9194,6 +9277,8 @@ function HappyAgentSurfaceChat(props: {
             instanceId={props.instanceId}
             webOrigin={props.webOrigin}
             {...(props.artifacts ? { artifacts: props.artifacts } : {})}
+            {...(props.onArtifactBeside ? { onArtifactBeside: props.onArtifactBeside } : {})}
+            {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
             referenceEntities={messageReferenceEntities(workspace.list)}
             {...chiefOfStaffNameProps(workspace.list.bots)}
             onReferenceGroupOpen={(groupId, agentId) => props.onChatSelect(groupId, agentId)}
@@ -9219,8 +9304,8 @@ function HappyAgentSurfaceChat(props: {
             groupName={props.surfaceName}
             now={now}
             onChatSelect={(groupId, chatId) => props.onChatSelect(groupId, chatId)}
-            onFileOpen={() => undefined}
-            onFileLinkOpen={() => undefined}
+            onFileOpen={props.onFileOpen ?? (() => undefined)}
+            onFileLinkOpen={props.onFileLinkOpen ?? (() => undefined)}
             onLinkOpen={(url) => props.onExternalLinkOpen(url)}
             onPreviewOpen={(previewId) =>
                 conversationPreviewOpen({
@@ -18515,6 +18600,319 @@ function HappyAgentTaskFileView(props: {
     }
     return props.body(file);
 }
+
+/** What a Gen UI card on an automaton's canvas can do: open what it links to, and copy. */
+const AUTOMATON_GEN_UI_ACTIONS: ReadonlySet<GenUiActionType> = new Set(["open", "copy"]);
+
+/**
+ * An automaton's page has no pane beside its chat, so what a link in its chat
+ * or on its canvas names (an artifact or document, a file, another agent's
+ * chat) opens over the whole window, in the window's one peek: Escape, the dim and Back close
+ * it, and Make it main opens the thing for real. It reads its thing with the
+ * same views a task's peek does, and writes nothing.
+ */
+function HappyAgentAutomatonPeekHost(props: {
+    readonly place: HappyAgentWorkspacePlaceStore;
+    readonly workspace: HappyAgentWorkspaceStore;
+    /** The automaton's chat, whose own files a link names by path. */
+    readonly location: HappyAgentSessionLocation;
+    readonly artifacts: HappyAgentArtifacts | undefined;
+    readonly places: HappyAgentArtifactPlaces;
+    readonly instanceId: string | undefined;
+    readonly webOrigin: string | undefined;
+    readonly appearance: "dark" | "light";
+    readonly platform?: "desktop" | "web";
+    readonly artifactPage?: HtmlPreviewRenderer;
+    readonly artifactLive?: ArtifactLiveRenderer;
+    readonly htmlPreview?: HtmlPreviewRenderer;
+    readonly mediaWindow?: MediaWindowOpener;
+    readonly happyAgentOnline: () => boolean;
+    readonly onExternalLinkOpen: (url: string) => void;
+    /** Opens an artifact's own page, for good. */
+    readonly onArtifactMain?: (artifactId: HappyAgentArtifactId) => void;
+    /** Opens an agent's chat, for good. */
+    readonly onChatMain: (groupId: HappyAgentGroupId, agentId: HappyAgentSessionId) => void;
+    /** Opens a Gen UI card's link that names nothing the peek shows, as a chat's card does. */
+    readonly linkOpen: (url: string) => void;
+    readonly children: (links: HappyAgentAutomatonLinks) => ReactNode;
+}) {
+    const placeStore = props.place;
+    const place = useSyncExternalStore(placeStore.subscribe, placeStore.get, placeStore.get);
+    const workspace = useSyncExternalStore(
+        reactFrameSubscribe(props.workspace),
+        props.workspace.get,
+        props.workspace.get,
+    );
+    const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
+    const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
+    const agentTitlesStore = props.workspace.agentTitles();
+    const agentTitles = useSyncExternalStore(
+        agentTitlesStore.subscribe,
+        agentTitlesStore.get,
+        agentTitlesStore.get,
+    );
+    const peopleStore = props.artifacts?.people();
+    const listed = messageReferenceEntities(workspace.list);
+    /**
+     * Where the chat's agent works, which a path it names is read against.
+     * Read when a link is followed, not from the snapshot: the canvas cards
+     * keep their handlers, and so are not drawn again, while the chat streams.
+     */
+    const cwdNow = (): string | undefined => {
+        const conversation = props.workspace.get().conversation;
+        return conversation.type === "ready" &&
+            conversation.value.conversationId === props.location.sessionId &&
+            conversation.value.session.type === "ready"
+            ? conversation.value.session.value.cwd
+            : undefined;
+    };
+    const ownGroupId = props.location.groupId as HappyAgentGroupId;
+    /** What a link names, as the peek shows it; nothing for what does not peek. */
+    const targetOf = (link: PeekLink): HappyAgentPeekTarget | undefined => {
+        const selection = (range: HappyAgentFileLineRange | undefined) =>
+            range === undefined ? {} : { selection: range };
+        if (link.kind === "reference") {
+            const reference = link.reference;
+            if (reference.kind === "artifact")
+                return props.artifacts === undefined
+                    ? undefined
+                    : peekArtifact(reference.id as HappyAgentArtifactId, reference.version);
+            if (reference.kind !== "agent") return undefined;
+            const agentId = reference.id as HappyAgentSessionId;
+            const read = agentTitles.get(agentId);
+            const groupId =
+                (listed.agents.get(agentId)?.groupId as HappyAgentGroupId | undefined) ??
+                (read?.type === "ready" ? (read.workspaceId as HappyAgentGroupId) : undefined);
+            return groupId === undefined ? undefined : { kind: "chat", groupId, agentId };
+        }
+        if (link.kind === "fileLink") {
+            const target = link.link.target;
+            const groupId =
+                target.type === "workspace"
+                    ? (target.workspaceId as HappyAgentGroupId)
+                    : target.agentId === props.location.sessionId
+                      ? ownGroupId
+                      : (listed.agents.get(target.agentId)?.groupId as
+                            | HappyAgentGroupId
+                            | undefined);
+            return groupId === undefined
+                ? undefined
+                : {
+                      kind: "file",
+                      groupId,
+                      path: link.link.path,
+                      view: fileTabKind(link.link.path),
+                      ...selection(link.link.selection),
+                  };
+        }
+        const path = workspacePathRelative(link.path, cwdNow());
+        return {
+            kind: "file",
+            groupId: ownGroupId,
+            path,
+            view: fileTabKind(path),
+            ...selection(link.selection),
+        };
+    };
+    /** Opens the thing for good, leaving the automaton; a file has nowhere else to go. */
+    const mainOf = (target: HappyAgentPeekTarget): (() => void) | undefined => {
+        if (target.kind === "chat")
+            return () => {
+                placeStore.peekKeep("main");
+                props.onChatMain(target.groupId, target.agentId);
+            };
+        const onArtifactMain = props.onArtifactMain;
+        if (target.kind === "artifact" && onArtifactMain)
+            return () => {
+                placeStore.peekKeep("main");
+                onArtifactMain(target.artifactId);
+            };
+        return undefined;
+    };
+    const open = (link: PeekLink): boolean => {
+        const target = targetOf(link);
+        if (target === undefined) return false;
+        placeStore.peekOpen(target);
+        return true;
+    };
+    const peekLinks: PeekLinks = {
+        offer: (link) => {
+            const target = targetOf(link);
+            return target === undefined
+                ? undefined
+                : { split: false, main: mainOf(target) !== undefined };
+        },
+        open: (link, how) => {
+            const target = targetOf(link);
+            if (target === undefined) return;
+            const main = how === "main" ? mainOf(target) : undefined;
+            if (main) main();
+            else placeStore.peekOpen(target);
+        },
+    };
+    // Inside the peek, what a document or a transcript links to shows in its
+    // place; anything else opens as it does in the chat.
+    const entities = messageReferencesCreate({
+        onSpaceOpen: use(SpaceOpenContext)?.openInChat,
+        instanceId: props.instanceId,
+        webOrigin: props.webOrigin,
+        titles,
+        titlesStore,
+        ...(peopleStore ? { people: peopleStore } : {}),
+        agentTitles: agentTitlesStore,
+        entities: listed,
+        onGroupOpen: (groupId, agentId) => {
+            if (agentId !== undefined)
+                placeStore.peekOpen({
+                    kind: "chat",
+                    groupId,
+                    agentId: agentId as HappyAgentSessionId,
+                });
+        },
+        ...(props.artifacts
+            ? {
+                  onArtifactOpen: (artifactId: HappyAgentArtifactId, version?: number) =>
+                      placeStore.peekOpen(peekArtifact(artifactId, version)),
+              }
+            : {}),
+    });
+    const fileLinkOpen = (link: HappyAgentFileLink) => {
+        open({ kind: "fileLink", link });
+    };
+    // A card's link to something the peek shows opens there; any other goes
+    // where the same link on a chat's card goes.
+    const genUiAction: GenUiActionHandler = async (_elementKey, action) => {
+        if (action.type === "copy") {
+            await navigator.clipboard.writeText(action.text);
+            return;
+        }
+        if (action.type !== "open") return;
+        const file = messageFileLinkFromHref(action.url, entities);
+        const reference =
+            file === undefined ? messageReferenceFromHref(action.url, entities) : undefined;
+        const opened =
+            file !== undefined
+                ? open({ kind: "fileLink", link: file })
+                : reference !== undefined
+                  ? open({ kind: "reference", reference })
+                  : false;
+        if (!opened) props.linkOpen(action.url);
+    };
+    const links: HappyAgentAutomatonLinks = {
+        entities,
+        fileLinkOpen,
+        genUi: { onAction: genUiAction, supported: AUTOMATON_GEN_UI_ACTIONS },
+        open,
+    };
+    const chrome: PaneHeaderChrome = { layout: "lone" };
+    const content = (target: HappyAgentPeekTarget): ReactNode => {
+        if (target.kind === "chat")
+            return (
+                <HappyAgentTaskChatView
+                    agentId={target.agentId}
+                    artifactOpen={(artifactId, version) =>
+                        placeStore.peekOpen(peekArtifact(artifactId, version))
+                    }
+                    previewContext={{
+                        workspace: props.workspace,
+                        platform: props.platform,
+                        externalOpen: props.onExternalLinkOpen,
+                    }}
+                    workspace={props.workspace}
+                />
+            );
+        if (target.kind === "file")
+            return (
+                <HappyAgentTaskFileView
+                    body={(file) => (
+                        <HappyAgentFileBody
+                            appearance={props.appearance}
+                            comments={NO_FILE_COMMENTS}
+                            entities={entities}
+                            file={file}
+                            happyAgentOnline={props.happyAgentOnline}
+                            {...(props.htmlPreview ? { htmlPreview: props.htmlPreview } : {})}
+                            {...(props.mediaWindow ? { mediaWindow: props.mediaWindow } : {})}
+                            mode={workspace.fileViewMode}
+                            onMainFileOpen={(path, view, selection) =>
+                                placeStore.peekOpen({
+                                    kind: "file",
+                                    groupId: file.groupId,
+                                    path,
+                                    view,
+                                    ...(selection === undefined ? {} : { selection }),
+                                })
+                            }
+                            onTaskFileLinkOpen={(link) => open({ kind: "fileLink", link })}
+                            pane={chrome}
+                            tabNamed
+                            workspace={props.workspace}
+                            wrap={workspace.fileViewWrap}
+                            writeRefusal={PEEK_READ_ONLY}
+                        />
+                    )}
+                    files={workspace.fileTabs}
+                    groupId={target.groupId}
+                    pane={chrome}
+                    path={target.path}
+                    view={target.view}
+                    workspace={props.workspace}
+                />
+            );
+        return props.artifacts ? (
+            <HappyAgentTaskArtifactView
+                artifactId={target.artifactId}
+                artifacts={props.artifacts}
+                {...(props.artifactPage ? { artifactPage: props.artifactPage } : {})}
+                {...(props.artifactLive ? { artifactLive: props.artifactLive } : {})}
+                entities={entities}
+                onFileLinkOpen={fileLinkOpen}
+                onVersionChange={(version) =>
+                    placeStore.peekOpen(peekArtifact(target.artifactId, version))
+                }
+                pane={chrome}
+                places={props.places}
+                version={target.version ?? null}
+                viewerId={`automaton-peek:${props.location.sessionId}`}
+            />
+        ) : null;
+    };
+    /** What the thing is called, for the sheet's name. */
+    const label = (target: HappyAgentPeekTarget): string => {
+        if (target.kind === "file") return target.path.split("/").at(-1) ?? target.path;
+        if (target.kind === "chat") {
+            const read = agentTitles.get(target.agentId);
+            return (
+                listed.agents.get(target.agentId)?.label ??
+                (read?.type === "ready" ? read.title : undefined) ??
+                "Chat"
+            );
+        }
+        const held = titles.get(target.artifactId);
+        if (held?.type === "ready") return held.title.trim() || "Untitled artifact";
+        return artifactTabLabelOf(titles, titlesStore, target.artifactId);
+    };
+    const peek = place.peek;
+    const main = peek === undefined ? undefined : mainOf(peek.target);
+    return (
+        <PeekLinksContext value={peekLinks}>
+            {props.children(links)}
+            {peek === undefined ? null : (
+                <PeekSheet
+                    cover="window"
+                    label={label(peek.target)}
+                    onClose={() => placeStore.peekClose()}
+                    {...(main ? { onMain: main } : {})}
+                >
+                    <PeekLinksContext value={peekLinks}>{content(peek.target)}</PeekLinksContext>
+                </PeekSheet>
+            )}
+        </PeekLinksContext>
+    );
+}
+
+/** A peek shows no review notes. */
+const NO_FILE_COMMENTS: readonly HappyAgentFileComment[] = [];
 
 /**
  * A web page as a shared tab of a task, reached through the network of the

@@ -14,8 +14,11 @@ import { memo, useId, useState, type CSSProperties, type PointerEvent } from "re
 import { Button } from "../../Button";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
 import type { GenUiFormHost } from "../../genUi/genUiFormContext";
+import type { GenUiActionType } from "../../genUi/genUiRender";
+import type { FileLinkOpenHandler } from "../../fileReference";
+import type { MessageReferences } from "../../messageReferences";
 import { genUiMessageDocumentParse } from "../../genUi/genUiMessageDocument";
-import { GenUiRenderView } from "../../genUi/GenUiRenderView";
+import { GenUiRenderView, type GenUiActionHandler } from "../../genUi/GenUiRenderView";
 import { genUiPlotPaint } from "../../genUi/genUiTheme";
 import {
     HappyAgentActivityCard,
@@ -38,13 +41,27 @@ export type HappyAgentAutomatonCanvasWidgetBody =
           readonly render: ConversationGenUiDocument;
           readonly images?: readonly ConversationGenUiImage[];
           readonly form?: GenUiFormHost;
+          /** What its links and buttons do; absent, every action is drawn unavailable. */
+          readonly actions?: {
+              readonly onAction: GenUiActionHandler;
+              readonly supported: ReadonlySet<GenUiActionType>;
+          };
       }
     /** One of the tree's activities, as its own card draws it; `null` when it is gone. */
     | { readonly kind: "activity"; readonly card: HappyAgentActivityCardProps | null }
     /** A page, as its route answered; absent before it is asked for. */
     | { readonly kind: "html"; readonly html: HappyAgentCanvasWidgetHtml | undefined }
-    /** Markdown, as the app draws a Markdown document. */
-    | { readonly kind: "markdown"; readonly text: string }
+    /**
+     * Markdown, as the app draws a Markdown document: its `happy://` links
+     * open through `entities` and its file links through `onFileLinkOpen`,
+     * and without them each reads as its words.
+     */
+    | {
+          readonly kind: "markdown";
+          readonly text: string;
+          readonly entities?: MessageReferences;
+          readonly onFileLinkOpen?: FileLinkOpenHandler;
+      }
     /** A file in the app's file viewer; `file` absent before it is asked for. */
     | {
           readonly kind: "file";
@@ -459,7 +476,12 @@ const WidgetBody = memo(function WidgetBody(props: {
                 className="happy-automaton-canvas__body"
                 viewportClassName="happy-automaton-canvas__body-viewport"
             >
-                <MarkdownDocument flow="inline" text={body.text} />
+                <MarkdownDocument
+                    {...(body.entities ? { entities: body.entities } : {})}
+                    flow="inline"
+                    {...(body.onFileLinkOpen ? { onFileLinkOpen: body.onFileLinkOpen } : {})}
+                    text={body.text}
+                />
             </ScrollArea>
         );
     if (body.kind === "html") {
@@ -497,7 +519,8 @@ const WidgetBody = memo(function WidgetBody(props: {
                 <HappyAgentActivityCard {...body.card} />
             ) : body.kind === "genui" ? (
                 <GenUiRenderView
-                    actionsSupported={NO_ACTIONS}
+                    actionsSupported={body.actions?.supported ?? NO_ACTIONS}
+                    {...(body.actions ? { onAction: body.actions.onAction } : {})}
                     document={genUiMessageDocumentParse(body.render)}
                     fileUrl={(path) => files.get(path) ?? MISSING_FILE}
                     {...(body.form ? { form: body.form } : {})}
