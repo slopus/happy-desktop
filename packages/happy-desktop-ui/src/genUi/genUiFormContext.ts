@@ -34,6 +34,8 @@ export type GenUiFormView = {
     readonly editable: boolean;
     /** Whether `submit` can run at all: open and answerable here. */
     readonly open: boolean;
+    /** Whether the form left `open`: answered, expired or cancelled. */
+    readonly closed: boolean;
     readonly draftOf: (input: GenUiInput) => HappyAgentGenUiFormDraft;
     readonly draftSet: (input: GenUiInput, draft: HappyAgentGenUiFormDraft) => void;
     readonly errorOf: (name: string) => string | undefined;

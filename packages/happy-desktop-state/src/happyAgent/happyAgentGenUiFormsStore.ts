@@ -172,7 +172,9 @@ export function happyAgentGenUiFormsStoreCreate(deps: {
         async formSubmit(call, element, answers) {
             const key = happyAgentGenUiFormKey(call);
             const current = store.getState().get(key);
+            // One submission at a time, and none once the server answered that the form closed.
             if (current?.sending !== undefined) return;
+            if (current?.answered !== undefined && current.answered.state !== "open") return;
             let id = ids.get(key);
             if (id === undefined) {
                 id = idCreate();

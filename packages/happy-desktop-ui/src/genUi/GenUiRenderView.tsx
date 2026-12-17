@@ -244,14 +244,15 @@ function useActivation(
             ? "pending"
             : pressed;
     /* A `submit` runs while its form is open; once answered, the element that sent it
-       stays marked and the others are spent. */
+       stays marked, and every one is drawn disabled. */
     const submit = action?.type === "submit";
     const sent = submit && form?.chosen === elementKey;
     const supported =
         action !== undefined &&
         (submit
             ? form !== undefined &&
-              (sent || (form.open && (form.sending === undefined || form.sending === elementKey)))
+              (form.closed ||
+                  (form.open && (form.sending === undefined || form.sending === elementKey)))
             : host.supported(action));
     const picked = group === undefined ? undefined : host.picked.get(group);
     /* The server's newest answer settles a join card, decided or refused: only the
@@ -282,6 +283,7 @@ function useActivation(
               sent;
     const disabled =
         !supported ||
+        (submit && form?.open !== true) ||
         (picked !== undefined && !chosen) ||
         decided ||
         (action?.type === "handbook_apply" && result?.type === "success");
@@ -481,6 +483,7 @@ function noteHolderOf(root: GenUiRenderNode | undefined, first: string | undefin
 }
 
 const FORM_CLOSED_NOTES = {
+    submitted: "This form was answered.",
     expired: "This form expired.",
     cancelled: "This form was cancelled.",
 } as const;
@@ -1086,7 +1089,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     const formNote: GenUiFormView["note"] =
         formHost === undefined
             ? undefined
-            : formHost.state === "expired" || formHost.state === "cancelled"
+            : formHost.state !== "open"
               ? { text: FORM_CLOSED_NOTES[formHost.state], tone: "muted" }
               : formHost.state === "open" && formHost.local.failure !== undefined
                 ? { text: formHost.local.failure, tone: "danger" }
@@ -1107,6 +1110,7 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
     const formView: GenUiFormView = {
         inputs,
         open: formOpen,
+        closed: formHost !== undefined && formHost.state !== "open",
         editable: formOpen && sending === undefined,
         draftOf,
         draftSet: (input, draft) => formHost?.draftUpdate(input.name, draft),

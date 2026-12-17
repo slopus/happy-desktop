@@ -99,7 +99,7 @@ function TextInputView(props: { input: GenUiTextInput; form: GenUiFormView }) {
                 name={input.name}
                 onValueChange={(text) => form.draftSet(input, { kind: "text", text })}
                 {...(input.placeholder === undefined ? {} : { placeholder: input.placeholder })}
-                readOnly={!form.editable}
+                disabled={!form.editable}
                 required={input.required}
                 rows={3}
                 type={fieldTypes[input.kind]}
@@ -255,7 +255,7 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                             className="gen-ui-button"
                             data-chip=""
                             data-picked={on(option.value) ? "" : undefined}
-                            disabled={disabled && !on(option.value)}
+                            disabled={disabled}
                             key={option.value}
                             onClick={() => pick(option.value)}
                             role={role}
@@ -289,7 +289,7 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                             className="gen-ui-card-option"
                             data-busy={busy && on(option.value) ? "" : undefined}
                             data-picked={on(option.value) ? "" : undefined}
-                            disabled={disabled && !on(option.value)}
+                            disabled={disabled}
                             key={option.value}
                             onClick={() => pick(option.value)}
                             role={role}
@@ -325,7 +325,7 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                             aria-checked={on(option.value)}
                             className="gen-ui-option"
                             data-picked={on(option.value) ? "" : undefined}
-                            disabled={disabled && !on(option.value)}
+                            disabled={disabled}
                             key={option.value}
                             onClick={() => pick(option.value)}
                             role={role}
@@ -386,7 +386,7 @@ function SelectInputView(props: { input: GenUiSelectInput; form: GenUiFormView }
                             otherPick(text.trim() !== "" || draft.otherPicked, text)
                         }
                         placeholder={other.placeholder ?? "Your answer"}
-                        readOnly={disabled}
+                        disabled={disabled}
                         size="small"
                         value={draft.otherText}
                     />

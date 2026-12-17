@@ -1361,11 +1361,6 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     line-height: 20px;
 }
 
-/* A picked state is the answer: a closed form keeps it at full strength. */
-.gen-ui-toggle .happy-checkbox[data-disabled][data-checked] {
-    opacity: 1;
-}
-
 /* A list of options: a mark, an optional picture or glyph, and its words. */
 .gen-ui-options {
     display: flex;
@@ -1461,9 +1456,9 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     gap: 8px;
 }
 
-/* A picked chip keeps the box it had: no mark appears, only its fill. */
+/* A closed form is drawn disabled, its picked chips with it. */
 .gen-ui-chips > .gen-ui-button[data-picked].happy-button:disabled {
-    opacity: 1;
+    opacity: 0.48;
 }
 
 .gen-ui-cards {
@@ -1596,9 +1591,4 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
 
 .gen-ui-form-note[data-tone="danger"] {
     color: var(--text-destructive);
-}
-
-/* A picked free-form answer is the answer: a closed form keeps its mark at full strength. */
-.gen-ui-other[data-picked] > .gen-ui-other__mark:disabled {
-    opacity: 1;
 }
