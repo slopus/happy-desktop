@@ -333,6 +333,8 @@ export function happyAgentDaemonPluginsStoreCreate(
         installationDisconnect: () => Promise.reject(new UserError(NO_SIGN_IN)),
         installationEnabledUpdate: () =>
             Promise.reject(new UserError("A machine's plugins have no server-wide switch.")),
+        installationLabelUpdate: () =>
+            Promise.reject(new UserError("A machine's plugins have no label.")),
         installationDefaultToolsUpdate: () =>
             Promise.reject(new UserError("A machine's plugins have no default tools.")),
         installationDefaultToolGroupsUpdate: () =>

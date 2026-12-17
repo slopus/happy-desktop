@@ -396,6 +396,7 @@ const detailHandlers = {
     onDefaultToolsChange: settle,
     onDisconnect: settle,
     onEnabledChange: settle,
+    onLabelChange: settle,
     onInstall: installSettle,
     onRemove: settle,
 };

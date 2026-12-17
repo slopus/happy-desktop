@@ -85,6 +85,8 @@ export interface HappyAgentPluginPageProps {
     onDisconnect: (installationId: string) => Promise<unknown>;
     /** Turns an installation on or off for the whole server; absent where there is no such switch. */
     onEnabledChange?: (installationId: string, enabled: boolean) => Promise<unknown>;
+    /** Names an installation beside its plugin's name; null takes the label away. */
+    onLabelChange?: (installationId: string, label: string | null) => Promise<unknown>;
     /** Sets the tools agents get of an installation. */
     onDefaultToolsChange?: (
         installationId: string,
@@ -217,6 +219,9 @@ export function HappyAgentPluginPage({ ref, ...props }: HappyAgentPluginPageProp
                                         {...(props.onEnabledChange
                                             ? { onEnabledChange: props.onEnabledChange }
                                             : {})}
+                                        {...(props.onLabelChange
+                                            ? { onLabelChange: props.onLabelChange }
+                                            : {})}
                                         {...(props.onDefaultToolsChange
                                             ? { onDefaultToolsChange: props.onDefaultToolsChange }
                                             : {})}
@@ -298,6 +303,7 @@ function InstallationCard(props: {
     readonly onConnect: HappyAgentPluginPageProps["onConnect"];
     readonly onDisconnect: HappyAgentPluginPageProps["onDisconnect"];
     readonly onEnabledChange?: HappyAgentPluginPageProps["onEnabledChange"];
+    readonly onLabelChange?: HappyAgentPluginPageProps["onLabelChange"];
     /** What the policies covering this installation decided. */
     readonly policy?: HappyAgentPolicyNotice;
     readonly onDefaultToolsChange?: HappyAgentPluginPageProps["onDefaultToolsChange"];
@@ -308,6 +314,7 @@ function InstallationCard(props: {
     const methods = feature ? [] : (props.plugin?.authMethods ?? []);
     const manage = props.manage || feature;
     const [confirming, setConfirming] = useState(false);
+    const [renaming, setRenaming] = useState(false);
     const remove = usePluginAct();
     const disconnect = usePluginAct();
     const signedIn =
@@ -344,6 +351,16 @@ function InstallationCard(props: {
                                 Sign out
                             </Button>
                         ) : null}
+                        {!feature && props.onLabelChange ? (
+                            <Button
+                                disabled={!installation.available}
+                                onClick={() => setRenaming(true)}
+                                size="small"
+                                variant="secondary"
+                            >
+                                Rename
+                            </Button>
+                        ) : null}
                         <Button
                             disabled={!installation.available}
                             loading={remove.pending}
@@ -374,6 +391,13 @@ function InstallationCard(props: {
             ) : null}
             {remove.error || disconnect.error ? (
                 <p className="happy-agent-plugin__error">{remove.error ?? disconnect.error}</p>
+            ) : null}
+            {renaming && props.onLabelChange ? (
+                <InstallationRename
+                    installation={installation}
+                    onClose={() => setRenaming(false)}
+                    onLabelChange={props.onLabelChange}
+                />
             ) : null}
             {confirming ? (
                 <ModalOverlay onDismiss={() => setConfirming(false)}>
@@ -644,5 +668,57 @@ export function HappyAgentPluginSetup(props: {
                 </Button>
             </div>
         </div>
+    );
+}
+
+/**
+ * Names an installation: what the team calls it beside its plugin's name,
+ * such as the account it connects. Empty takes the label away.
+ */
+function InstallationRename(props: {
+    readonly installation: HappyAgentPluginInstallation;
+    readonly onClose: () => void;
+    readonly onLabelChange: NonNullable<HappyAgentPluginPageProps["onLabelChange"]>;
+}) {
+    const [label, setLabel] = useState(props.installation.label ?? "");
+    const act = usePluginAct();
+    const save = () =>
+        void act
+            .run(() =>
+                props.onLabelChange(props.installation.id, label.trim() ? label.trim() : null),
+            )
+            .then((saved) => {
+                if (saved) props.onClose();
+            });
+    return (
+        <ModalOverlay onDismiss={props.onClose}>
+            <Modal
+                busy={act.pending}
+                footer={
+                    <>
+                        <Button onClick={props.onClose} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button loading={act.pending} onClick={save} variant="primary">
+                            Save
+                        </Button>
+                    </>
+                }
+                onClose={props.onClose}
+                size="small"
+                title={`Rename ${props.installation.presentation?.name ?? props.installation.name}`}
+            >
+                <TextField
+                    error={act.error}
+                    fullWidth
+                    hint="What your team and its agents call this one, such as the account it connects. Leave it empty to use its own name."
+                    label="Label"
+                    onSubmit={save}
+                    onValueChange={setLabel}
+                    size="medium"
+                    value={label}
+                />
+            </Modal>
+        </ModalOverlay>
     );
 }

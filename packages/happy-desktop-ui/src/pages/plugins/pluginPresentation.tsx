@@ -123,12 +123,12 @@ export const FEATURE_PLUGIN_NOTE =
 
 /** How one installation is named: the plugin name, with its label when the person gave one. */
 /**
- * A person's label beside the plugin's name, else the name the installation's
- * service gives itself, else the plugin's name.
+ * The name the installation's service gives itself, else the plugin's name,
+ * with the team's label beside it.
  */
 export function pluginInstallationTitle(installation: HappyAgentPluginInstallation): string {
-    if (installation.label) return `${installation.name} · ${installation.label}`;
-    return installation.presentation?.name ?? installation.name;
+    const name = installation.presentation?.name ?? installation.name;
+    return installation.label ? `${name} · ${installation.label}` : name;
 }
 
 /** The icon its service gives itself, else its plugin's. */

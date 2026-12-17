@@ -379,6 +379,11 @@ export interface HappyAgentPluginsStore {
     installationDisconnect(installationId: string): Promise<void>;
     /** Turns an installation on or off for the whole server. */
     installationEnabledUpdate(installationId: string, enabled: boolean): Promise<void>;
+    /**
+     * Names an installation beside its plugin's name, such as the account it
+     * connects; null takes the label away.
+     */
+    installationLabelUpdate(installationId: string, label: string | null): Promise<void>;
     /** Sets which of an installation's tools agents get. */
     installationDefaultToolsUpdate(
         installationId: string,
@@ -996,6 +1001,14 @@ export function happyAgentPluginsStoreCreate(deps: {
                 const read = installationRead(recordOf(answer)?.installation);
                 installationAnswered(installationId, { enabled: read ? read.enabled : enabled });
             }),
+        installationLabelUpdate: (installationId, label) =>
+            write(async () => {
+                const answer = await deps.request("PUT", `${installation(installationId)}/label`, {
+                    label,
+                });
+                const read = installationRead(recordOf(answer)?.installation);
+                installationAnswered(installationId, { label: read ? read.label : label });
+            }),
         installationDefaultToolsUpdate: (installationId, tools) =>
             write(async () => {
                 const answer = await deps.request(
@@ -1046,6 +1059,7 @@ export const happyAgentPluginsStoreNone: HappyAgentPluginsStore = {
     installationConnect: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDisconnect: () => Promise.resolve(),
     installationEnabledUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
+    installationLabelUpdate: () => Promise.reject(new UserError("This server has no plugins.")),
     installationDefaultToolsUpdate: () =>
         Promise.reject(new UserError("This server has no plugins.")),
     installationDefaultToolGroupsUpdate: () =>

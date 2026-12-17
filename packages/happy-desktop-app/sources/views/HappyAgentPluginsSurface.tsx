@@ -89,6 +89,7 @@ export function HappyAgentPluginsSurface(props: {
             {...setup}
             onDefaultToolsChange={store.installationDefaultToolsUpdate}
             onEnabledChange={store.installationEnabledUpdate}
+            onLabelChange={store.installationLabelUpdate}
             onInstall={store.pluginInstall}
             onRemove={store.installationRemove}
             pluginId={pluginId}
