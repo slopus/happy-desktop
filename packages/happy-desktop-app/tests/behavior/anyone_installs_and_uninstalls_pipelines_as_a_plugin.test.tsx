@@ -125,12 +125,13 @@ it("lets a member who manages nothing install Pipelines, but not an integration"
             ["pipelines", "feature"],
         ]),
     );
-    // Installed once, it is not offered again.
-    await waitFor(() =>
-        expect(
-            view.queryAllByRole("listitem").some((row) => row.textContent?.includes("Pipelines")),
-        ).toBe(false),
-    );
+    // Installed, it keeps its place in Discover, offering Install no more.
+    await waitFor(() => {
+        const installed = view
+            .getAllByRole("listitem")
+            .find((row) => row.textContent?.includes("Pipelines"))!;
+        expect(within(installed).queryByRole("button", { name: "Install" })).toBeNull();
+    });
 });
 
 it("uninstalls Pipelines after saying nothing is deleted, with nothing to sign in or label", async () => {
