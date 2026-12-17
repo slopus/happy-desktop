@@ -44,6 +44,7 @@ export { GptLiveCallBar, type GptLiveCallBarProps, type GptLiveCallLevels } from
 export {
     HappyCallBar,
     HappyCallControls,
+    HappyCallDock,
     type HappyCallBarProps,
     type HappyCallControlsProps,
     type HappyCallPerson,

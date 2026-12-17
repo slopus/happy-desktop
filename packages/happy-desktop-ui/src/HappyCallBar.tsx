@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
@@ -30,6 +31,8 @@ export interface HappyCallBarProps {
     readonly since?: number;
     /** The clock its length is counted on; a fixture pins it. */
     readonly clock?: () => number;
+    /** Mute and hang-up, at the card's trailing edge (`HappyCallControls`). */
+    readonly controls?: ReactNode;
     /** Shows the channel the call is in. */
     onOpen?(): void;
 }
@@ -45,12 +48,14 @@ const STATE_WORDS = {
 } as const;
 
 /**
- * HappyCallBar — the window's Happy call, at the left of the status bar,
- * wherever the reader is: that it is recorded, where it is, how long it has
- * run, and a face for each person in it, ringed while they speak. Mute and
- * hang-up live in the row's voice slot (`GptLivePhone`), so nothing this bar
- * writes moves a button. Where the bar is too narrow the title goes first,
- * then the length; the recording badge always stays.
+ * HappyCallBar — the window's Happy call, wherever the reader is: a one-row
+ * card standing over the status bar, so the call has the sidebar's whole
+ * width rather than what the row's buttons leave. A face for each person in
+ * it, ringed while they speak, then where it is over that it is recorded and
+ * how long it has run, then mute and hang-up. The card hangs from the sidebar
+ * footer inside `HappyCallDock`, so it moves nothing on the row. Where it is
+ * too narrow the faces go first, then the length; the recording badge always
+ * stays.
  */
 export function HappyCallBar(props: HappyCallBarProps) {
     const people = props.people;
@@ -72,53 +77,82 @@ export function HappyCallBar(props: HappyCallBarProps) {
         );
     const content = (
         <>
-            <HappyCallRecordingBadge />
-            <span className="happy-call-bar__faces" data-happy-desktop-ui="call-bar-faces">
-                {people.slice(0, FACES).map((person) => (
-                    <span
-                        className="happy-call-bar__face"
-                        data-connected={person.connected ? "" : undefined}
-                        data-speaking={person.speaking ? "" : undefined}
-                        key={person.id}
-                        title={person.self ? `${person.name} (you)` : person.name}
-                    >
-                        <Avatar
-                            initials={initialsOf(person.name)}
-                            placeholderSeed={person.id}
-                            size="xs"
-                            {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
-                        />
-                    </span>
-                ))}
-                {extra > 0 ? (
-                    <span className="happy-call-bar__more">{`+${String(extra)}`}</span>
-                ) : null}
+            {people.length > 0 ? (
+                <span className="happy-call-bar__faces" data-happy-desktop-ui="call-bar-faces">
+                    {people.slice(0, FACES).map((person) => (
+                        <span
+                            className="happy-call-bar__face"
+                            data-connected={person.connected ? "" : undefined}
+                            data-speaking={person.speaking ? "" : undefined}
+                            key={person.id}
+                            title={person.self ? `${person.name} (you)` : person.name}
+                        >
+                            <Avatar
+                                initials={initialsOf(person.name)}
+                                placeholderSeed={person.id}
+                                size="xs"
+                                {...(person.imageUrl ? { imageUrl: person.imageUrl } : {})}
+                            />
+                        </span>
+                    ))}
+                    {extra > 0 ? (
+                        <span className="happy-call-bar__more">{`+${String(extra)}`}</span>
+                    ) : null}
+                </span>
+            ) : null}
+            <span className="happy-call-bar__copy">
+                <span className="happy-call-bar__title">{props.title}</span>
+                <span className="happy-call-bar__meta">
+                    <HappyCallRecordingBadge />
+                    {status}
+                </span>
             </span>
-            {status}
-            <span className="happy-call-bar__title">{props.title}</span>
         </>
     );
     const label = `Call in ${props.title}, recorded`;
-    return props.onOpen ? (
-        <button
-            aria-label={label}
-            className="happy-call-bar"
-            data-happy-desktop-ui="call-bar"
-            data-state={props.state}
-            onClick={props.onOpen}
-            type="button"
-        >
-            {content}
-        </button>
-    ) : (
+    return (
         <div
-            aria-label={label}
-            className="happy-call-bar"
-            data-happy-desktop-ui="call-bar"
+            className="happy-call-float happy-call-bar-card"
+            data-happy-desktop-ui="call-bar-card"
             data-state={props.state}
-            role="group"
         >
-            {content}
+            {props.onOpen ? (
+                <button
+                    aria-label={label}
+                    className="happy-call-bar"
+                    data-happy-desktop-ui="call-bar"
+                    onClick={props.onOpen}
+                    type="button"
+                >
+                    {content}
+                </button>
+            ) : (
+                <div
+                    aria-label={label}
+                    className="happy-call-bar"
+                    data-happy-desktop-ui="call-bar"
+                    role="group"
+                >
+                    {content}
+                </div>
+            )}
+            {props.controls !== undefined ? (
+                <span className="happy-call-bar-card__controls">{props.controls}</span>
+            ) : null}
+        </div>
+    );
+}
+
+/**
+ * HappyCallDock — the call's cards over the status bar, hung from the sidebar
+ * footer: the call itself nearest the row, and a call ringing or a microphone
+ * notice stacked above it, so no two cards ever cover each other. It draws
+ * nothing while it holds nothing.
+ */
+export function HappyCallDock(props: { readonly children?: ReactNode }) {
+    return (
+        <div className="happy-call-dock" data-happy-desktop-ui="call-dock">
+            {props.children}
         </div>
     );
 }
@@ -139,9 +173,8 @@ export interface HappyCallControlsProps {
 }
 
 /**
- * The status bar's voice slot while the reader is in a call: the microphone's
- * mute, then the red hang-up in the phone's own 28px box, as `GptLivePhone`
- * lays them out, so nothing else on the row moves.
+ * The call card's trailing controls: the microphone's mute, then the red
+ * hang-up in the phone's own 28px box, as `GptLivePhone` lays them out.
  */
 export function HappyCallControls(props: HappyCallControlsProps) {
     const unavailable = props.microphone === "unavailable";

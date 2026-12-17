@@ -1,6 +1,11 @@
 import type { ConversationCallEntry } from "happy-desktop-state";
 import type { ReactNode } from "react";
-import { HappyCallBar, HappyCallControls, type HappyCallBarProps } from "../../src/HappyCallBar";
+import {
+    HappyCallBar,
+    HappyCallControls,
+    HappyCallDock,
+    type HappyCallBarProps,
+} from "../../src/HappyCallBar";
 import { HappyCallButton, type HappyCallButtonProps } from "../../src/HappyCallButton";
 import { HappyCallIncoming } from "../../src/HappyCallIncoming";
 import { HappyCallJoinBanner } from "../../src/HappyCallJoinBanner";
@@ -438,47 +443,56 @@ export function HappyCallsPage() {
                         {MODES.map((mode) => (
                             <StatusBar
                                 call={
-                                    <>
-                                        <HappyCallBar {...entry.bar} />
+                                    <HappyCallDock>
+                                        <HappyCallBar
+                                            {...entry.bar}
+                                            controls={
+                                                <HappyCallControls
+                                                    connecting={entry.connecting ?? false}
+                                                    microphone={entry.microphone ?? "on"}
+                                                    muted={entry.muted ?? false}
+                                                    onLeave={noop}
+                                                    onMicrophoneRetry={noop}
+                                                    onMutedChange={noop}
+                                                />
+                                            }
+                                        />
                                         {entry.notice}
-                                    </>
+                                    </HappyCallDock>
                                 }
-                                height={entry.notice ? 240 : 120}
+                                height={entry.notice ? 300 : 140}
                                 key={mode}
                                 mode={mode}
-                                voice={
-                                    <HappyCallControls
-                                        connecting={entry.connecting ?? false}
-                                        microphone={entry.microphone ?? "on"}
-                                        muted={entry.muted ?? false}
-                                        onLeave={noop}
-                                        onMicrophoneRetry={noop}
-                                        onMutedChange={noop}
-                                    />
-                                }
                             />
                         ))}
                     </div>
                 </Specimen>
             ))}
             <Specimen
-                detail="290px, the sidebar at Happy's 1100 × 760 window · 250px, the narrowest: the title goes first, then faces, then the call's length; the Recording badge always stays"
+                detail="290px, the sidebar at Happy's 1100 × 760 window · 250px, the narrowest: faces go first, then the call's length; the title ellipsizes and the Recording badge always stays"
                 label="Sidebar widths"
                 number="04"
             >
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "16px" }}>
                     {([290, 250] as const).map((width) => (
                         <StatusBar
-                            call={<HappyCallBar {...BARS[2]!.bar} />}
+                            call={
+                                <HappyCallDock>
+                                    <HappyCallBar
+                                        {...BARS[2]!.bar}
+                                        controls={
+                                            <HappyCallControls
+                                                muted={false}
+                                                onLeave={noop}
+                                                onMutedChange={noop}
+                                            />
+                                        }
+                                    />
+                                </HappyCallDock>
+                            }
+                            height={140}
                             key={width}
                             mode="light"
-                            voice={
-                                <HappyCallControls
-                                    muted={false}
-                                    onLeave={noop}
-                                    onMutedChange={noop}
-                                />
-                            }
                             width={width}
                         />
                     ))}

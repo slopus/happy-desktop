@@ -14,6 +14,7 @@ import {
     HappyCallBar,
     HappyCallButton,
     HappyCallControls,
+    HappyCallDock,
     HappyCallIncoming,
     HappyCallJoinBanner,
     HappyCallMicrophoneNotice,
@@ -119,6 +120,16 @@ export function AppHappyCallStatus(props: {
                 {...(active.since === undefined ? {} : { since: active.since })}
                 state={phase === "live" && active.call?.status === "ringing" ? "ringing" : phase}
                 title={channelTitleOf(messaging, active.channelId)}
+                controls={
+                    <HappyCallControls
+                        connecting={phase === "starting" || phase === "connecting"}
+                        microphone={active.microphone.status}
+                        muted={active.muted}
+                        onLeave={store.callLeave}
+                        onMicrophoneRetry={store.microphoneRetry}
+                        onMutedChange={store.microphoneMutedUpdate}
+                    />
+                }
             />
         );
     }
@@ -137,7 +148,7 @@ export function AppHappyCallStatus(props: {
               ? microphone.after
               : undefined;
     return (
-        <>
+        <HappyCallDock>
             {bar}
             {ringing && caller ? (
                 <HappyCallIncoming
@@ -169,27 +180,17 @@ export function AppHappyCallStatus(props: {
                     onDismiss={store.failureDismiss}
                 />
             )}
-        </>
+        </HappyCallDock>
     );
 }
 
 /**
- * The status bar's voice slot: mute and leave while the reader is in a call,
- * else whatever the slot holds without one.
+ * The status bar's voice slot: empty while the reader is in a call, whose mute
+ * and leave sit on its own card, else whatever the slot holds without one.
  */
 export function AppHappyCallVoice(props: { store: HappyCallsStore; children?: ReactNode }) {
     const active = useCalls(props.store).active;
-    if (active === undefined) return props.children;
-    return (
-        <HappyCallControls
-            connecting={active.phase === "starting" || active.phase === "connecting"}
-            microphone={active.microphone.status}
-            muted={active.muted}
-            onLeave={props.store.callLeave}
-            onMicrophoneRetry={props.store.microphoneRetry}
-            onMutedChange={props.store.microphoneMutedUpdate}
-        />
-    );
+    return active === undefined ? props.children : null;
 }
 
 /** The call in progress in a channel, as its history last read it. */

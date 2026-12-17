@@ -353,11 +353,30 @@
 }
 
 /*
- * HappyCallBar — the status bar's free space, from its leading edge: the
- * badge, faces, then the length or state, then the title, which ellipsizes
- * first. Like GptLiveCallBar it clips whatever does not fit, so it never
- * pushes the row's buttons.
+ * HappyCallBar — a one-row card over the status bar, as wide as the footer
+ * row: the faces, then the title over the recording badge and the call's
+ * length, then mute and hang-up. A 1px border and 3px padding put the pressable
+ * bar and the 28px controls 4px inside the card, so their 6px hover corners run
+ * parallel to its 10px ones.
  */
+.happy-call-bar-card {
+    box-sizing: border-box;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 7px 3px 3px;
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--surface);
+    box-shadow: 0 2px 8px var(--shadow-color);
+}
+
+.happy-call-bar-card__controls {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
 .happy-call-bar {
     container: happy-call-bar / inline-size;
     display: flex;
@@ -366,9 +385,9 @@
     gap: 8px;
     box-sizing: border-box;
     min-width: 0;
-    height: 28px;
+    height: 40px;
     margin: 0;
-    padding: 0 4px 0 7px;
+    padding: 0 6px 0 9px;
     overflow: hidden;
     border: 0;
     border-radius: var(--happy-hover-radius);
@@ -391,70 +410,100 @@ button.happy-call-bar:hover {
     background: var(--surface-ripple);
 }
 
+.happy-call-bar .happy-call-recording {
+    height: 16px;
+    padding: 0;
+    background: none;
+}
+
+/* Faces overlap, each ringed in the card's surface: the ring turns green
+   while its voice is heard speaking, so speaking changes colour and never
+   size. */
 .happy-call-bar__faces {
     display: flex;
     flex: none;
     align-items: center;
-    gap: 2px;
+    padding-right: 6px;
 }
 
-/* A face takes a 2px ring: transparent at rest, green while its voice is heard
-   speaking, so speaking changes colour and never size. */
 .happy-call-bar__face {
     display: flex;
     flex: none;
+    width: 14px;
+}
+
+.happy-call-bar__face > .happy-avatar {
+    flex: none;
     border-radius: 999px;
-    box-shadow: 0 0 0 2px transparent;
+    box-shadow: 0 0 0 2px var(--surface);
     opacity: 0.5;
     transition: box-shadow 120ms ease-out;
 }
 
-.happy-call-bar__face[data-connected] {
+.happy-call-bar__face[data-connected] > .happy-avatar {
     opacity: 1;
 }
 
-.happy-call-bar__face[data-speaking] {
+.happy-call-bar__face[data-speaking] > .happy-avatar {
     box-shadow: 0 0 0 2px var(--status-connected);
 }
 
-.happy-call-bar__more,
+.happy-call-bar__more {
+    flex: none;
+    padding-left: 10px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.happy-call-bar__copy {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    justify-content: center;
+    min-width: 0;
+}
+
+.happy-call-bar__title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-call-bar__meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+}
+
 .happy-call-bar__time {
     flex: none;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
-.happy-call-bar__title {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--text);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-/* Narrower, the title goes first, then faces past the second, then every
-   face; the badge and the call's length stay whole to the last. */
-@container happy-call-bar (max-width: 260px) {
-    .happy-call-bar__title {
-        display: none;
-    }
-}
-
-@container happy-call-bar (max-width: 190px) {
+/* Narrower, faces past the second go first, then every face, then the
+   call's length; the title ellipsizes and the badge stays whole to the last. */
+@container happy-call-bar (max-width: 170px) {
     .happy-call-bar__face:nth-child(n + 3),
     .happy-call-bar__more {
         display: none;
     }
 }
 
-@container happy-call-bar (max-width: 150px) {
+@container happy-call-bar (max-width: 140px) {
     .happy-call-bar__faces {
         display: none;
     }
 }
 
-@container happy-call-bar (max-width: 110px) {
+@container happy-call-bar (max-width: 100px) {
     .happy-call-bar__time {
         display: none;
     }
@@ -472,6 +521,29 @@ button.happy-call-bar:hover {
     left: 0;
     z-index: 30;
     display: flex;
+}
+
+/* HappyCallDock — the call's cards in one stack on the same anchor: the call
+   nearest the row, anything ringing or failing above it, 8px apart. */
+.happy-call-dock {
+    position: absolute;
+    right: 0;
+    bottom: calc((100% + var(--happy-surface-footer-height)) / 2 + 8px);
+    left: 0;
+    z-index: 30;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 8px;
+}
+
+.happy-call-dock:empty {
+    display: none;
+}
+
+.happy-call-dock > .happy-call-float,
+.happy-call-dock > .happy-sidebar-update__panel {
+    position: static;
+    width: auto;
 }
 
 /* No microphone: the slashed glyph on an amber wash, which asks for it again. */
