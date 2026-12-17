@@ -108,6 +108,7 @@ class AvatarShaderRenderer {
     readonly #byId = new Map<number, Entry>();
     readonly #intersection: IntersectionObserver | undefined;
     readonly #resize: ResizeObserver | undefined;
+    readonly #resizeOptions: ResizeObserverOptions | undefined;
     /** Undefined until first needed; null where there is none or it cannot draw. */
     #worker: Worker | null | undefined;
     #inFlight = false;
@@ -136,6 +137,13 @@ class AvatarShaderRenderer {
                       this.#wake();
                   })
                 : undefined;
+        // The device-pixel box also reports moves between displays. WebKit
+        // rejects that option, so keep the default content box there.
+        if (
+            typeof view.ResizeObserverEntry === "function" &&
+            "devicePixelContentBoxSize" in view.ResizeObserverEntry.prototype
+        )
+            this.#resizeOptions = { box: "device-pixel-content-box" };
         this.#resize =
             typeof view.ResizeObserver === "function"
                 ? new view.ResizeObserver((records) => {
@@ -143,9 +151,8 @@ class AvatarShaderRenderer {
                           const entry = this.#entries.get(record.target as HTMLCanvasElement);
                           const box = record.contentBoxSize[0];
                           if (!entry || !box || box.inlineSize <= 0) continue;
-                          // The device-pixel box is observed so a move to another
-                          // display reports here, but the size is worked out from
-                          // the ratio, which an emulated one changes too.
+                          // Both modes report CSS pixels. Use the window's ratio
+                          // so emulated display scales work too.
                           const pixels = Math.min(
                               AVATAR_SHADER_MAX_PIXELS,
                               Math.ceil(box.inlineSize * (this.#view.devicePixelRatio || 1)),
@@ -183,7 +190,7 @@ class AvatarShaderRenderer {
         this.#entries.set(canvas, entry);
         this.#byId.set(entry.id, entry);
         this.#intersection?.observe(canvas);
-        this.#resize?.observe(canvas, { box: "device-pixel-content-box" });
+        this.#resize?.observe(canvas, this.#resizeOptions);
         this.#wake();
         return () => {
             this.#entries.delete(canvas);
