@@ -94,6 +94,93 @@ const spaceHit = Type.Object({
     publishedVersion: Type.Union([Type.Null(), Type.Integer({ minimum: 1 })]),
 });
 type SpaceHit = Static<typeof spaceHit>;
+
+const hitFields = {
+    key: Type.String({ minLength: 1, maxLength: 256 }),
+    rank: Type.Integer({ minimum: 1 }),
+};
+/** The result types `capabilities.searchV2` adds, which the protocol client does not type yet. */
+const v2Hit = Type.Union([
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("task"),
+        taskId: Type.String(),
+        agentId: Type.String(),
+        title: Type.String(),
+        joined: Type.Boolean(),
+        left: Type.Boolean(),
+        archived: Type.Boolean(),
+        draft: Type.Boolean(),
+        inFolder: Type.Boolean(),
+    }),
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("bot"),
+        botId: Type.String(),
+        name: Type.String(),
+        username: Type.String(),
+        archived: Type.Boolean(),
+        agentId: Type.Union([Type.String(), Type.Null()]),
+    }),
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("automaton"),
+        automatonId: Type.String(),
+        name: Type.String(),
+        username: Type.String(),
+        archived: Type.Boolean(),
+        agentId: Type.String(),
+    }),
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("channel"),
+        channelId: Type.String(),
+        kind: Type.Union([Type.Literal("channel"), Type.Literal("dm")]),
+        name: Type.String(),
+        joined: Type.Boolean(),
+        archived: Type.Boolean(),
+    }),
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("folder"),
+        folderId: Type.String(),
+        name: Type.String(),
+    }),
+    Type.Object({
+        ...hitFields,
+        type: Type.Literal("page"),
+        artifactId: Type.String(),
+        title: Type.String(),
+        artifactType: Type.String(),
+        parentId: Type.Union([Type.String(), Type.Null()]),
+    }),
+]);
+type V2Hit = Static<typeof v2Hit>;
+type WireHit = SearchResult | SpaceHit | V2Hit;
+
+/**
+ * Every type a `searchV2` search asks for by name: naming `task` is what
+ * makes tasks come as tasks rather than as their conversations.
+ */
+const V2_TYPES = [
+    "vault_file",
+    "vault_folder",
+    "document",
+    "message",
+    "todo",
+    "calendar_event",
+    "artifact",
+    "space",
+    "surface",
+    "agent",
+    "user",
+    "task",
+    "bot",
+    "automaton",
+    "channel",
+    "folder",
+    "page",
+] as const;
 const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial: Type.Boolean() });
 
 /** The installed protocol client filters out unknown hits. Extend its validator at the
@@ -103,26 +190,33 @@ async function search(
     query: string,
     signal: AbortSignal,
 ): Promise<{
-    results: readonly (SearchResult | SpaceHit)[];
+    results: readonly WireHit[];
     partial: boolean;
+    openable?: boolean;
 }> {
-    const body = { q: query, limit: LIMIT };
-    if (!deps.spaceRequest || !happyAgentHealthCapability(deps.sync.health(), "spaces")) {
+    const health = deps.sync.health();
+    // Only a search that reads the new types itself names them.
+    const v2 = deps.spaceRequest !== undefined && happyAgentHealthCapability(health, "searchV2");
+    const body = v2 ? { q: query, limit: LIMIT, types: [...V2_TYPES] } : { q: query, limit: LIMIT };
+    if (!deps.spaceRequest || (!v2 && !happyAgentHealthCapability(health, "spaces"))) {
         return deps.client.search(body, { signal });
     }
     const answer = await deps.spaceRequest("POST", "v0/search", body, undefined, signal);
     if (!Value.Check(searchAnswer, answer)) throw new Error("Invalid search response");
     return {
         results: answer.results.filter(
-            (hit): hit is SearchResult | SpaceHit =>
-                Value.Check(searchResultSchema, hit) || Value.Check(spaceHit, hit),
+            (hit): hit is WireHit =>
+                Value.Check(searchResultSchema, hit) ||
+                Value.Check(spaceHit, hit) ||
+                (v2 && Value.Check(v2Hit, hit)),
         ),
         partial: answer.partial,
+        openable: v2,
     };
 }
 
 /** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */
-function resultShown(result: SearchResult | SpaceHit): boolean {
+function resultShown(result: WireHit): boolean {
     switch (result.type) {
         case "space":
             return happyAgentSpaceIdValid(result.spaceId);
@@ -138,7 +232,7 @@ function resultShown(result: SearchResult | SpaceHit): boolean {
 
 /** One wire result as its product variant; a person takes their photo from the team. */
 function hitProject(
-    result: SearchResult | SpaceHit,
+    result: WireHit,
     photos: ReadonlyMap<string, string | undefined>,
 ): HappyAgentSearchHit {
     const base = { key: result.key, rank: result.rank };
@@ -286,6 +380,60 @@ function hitProject(
                 name: result.name,
                 archived: result.archived,
             };
+        case "task":
+            return {
+                ...base,
+                type: "task",
+                taskId: result.taskId,
+                agentId: result.agentId as HappyAgentSessionId,
+                title: result.title,
+                joined: result.joined,
+                left: result.left,
+                archived: result.archived,
+                draft: result.draft,
+                inFolder: result.inFolder,
+            };
+        case "bot":
+            return {
+                ...base,
+                type: "bot",
+                botId: result.botId,
+                name: result.name,
+                username: result.username,
+                archived: result.archived,
+                agentId: result.agentId as HappyAgentSessionId | null,
+            };
+        case "automaton":
+            return {
+                ...base,
+                type: "automaton",
+                automatonId: result.automatonId,
+                name: result.name,
+                username: result.username,
+                archived: result.archived,
+                agentId: result.agentId as HappyAgentSessionId,
+            };
+        case "channel":
+            return {
+                ...base,
+                type: "channel",
+                channelId: result.channelId,
+                kind: result.kind,
+                name: result.name,
+                joined: result.joined,
+                archived: result.archived,
+            };
+        case "folder":
+            return { ...base, type: "folder", folderId: result.folderId, name: result.name };
+        case "page":
+            return {
+                ...base,
+                type: "page",
+                artifactId: result.artifactId as HappyAgentArtifactId,
+                title: result.title,
+                artifactType: result.artifactType,
+                parentId: result.parentId,
+            };
     }
 }
 
@@ -333,6 +481,7 @@ export function happyAgentSearchStoreCreate(deps: HappyAgentSearchDeps): HappyAg
                         .filter(resultShown)
                         .map((result) => hitProject(result, photos)),
                     partial: response.partial,
+                    openable: response.openable === true,
                 });
             },
             () => {

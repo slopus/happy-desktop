@@ -167,6 +167,60 @@ export type HappyAgentSearchHit =
           /** Their photo, from the team the connection already holds; absent without one. */
           readonly imageUrl?: string;
       })
+    /** A task, joined or not, left, archived, or a draft of the reader's own (`capabilities.searchV2`). */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "task";
+          readonly taskId: string;
+          /** The task's own conversation. */
+          readonly agentId: HappyAgentSessionId;
+          readonly title: string;
+          readonly joined: boolean;
+          readonly left: boolean;
+          readonly archived: boolean;
+          readonly draft: boolean;
+          readonly inFolder: boolean;
+      })
+    /** A bot the reader sees, in their sidebar or not. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "bot";
+          readonly botId: string;
+          readonly name: string;
+          readonly username: string;
+          readonly archived: boolean;
+          /** The reader's own conversation with it, or `null` while they have none. */
+          readonly agentId: HappyAgentSessionId | null;
+      })
+    | (HappyAgentSearchHitFields & {
+          readonly type: "automaton";
+          readonly automatonId: string;
+          readonly name: string;
+          readonly username: string;
+          readonly archived: boolean;
+          readonly agentId: HappyAgentSessionId;
+      })
+    /** A public channel, or a channel or direct message the reader is in. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "channel";
+          readonly channelId: string;
+          readonly kind: "channel" | "dm";
+          /** A direct message's is the other members' names. */
+          readonly name: string;
+          readonly joined: boolean;
+          readonly archived: boolean;
+      })
+    | (HappyAgentSearchHitFields & {
+          readonly type: "folder";
+          readonly folderId: string;
+          readonly name: string;
+      })
+    /** One of the server's pages, by its artifact's title. */
+    | (HappyAgentSearchHitFields & {
+          readonly type: "page";
+          readonly artifactId: HappyAgentArtifactId;
+          readonly title: string;
+          readonly artifactType: string;
+          readonly parentId: string | null;
+      })
     | (HappyAgentSearchHitFields & {
           readonly type: "skill";
           readonly skillId: string;
@@ -186,6 +240,11 @@ export type HappyAgentSearchSnapshot =
           readonly hits: readonly HappyAgentSearchHit[];
           /** Some of what it searches missed its time budget, so more may exist. */
           readonly partial: boolean;
+          /**
+           * A search of `capabilities.searchV2`, which finds only what the reader
+           * may open: a conversation no list here holds is still theirs to open.
+           */
+          readonly openable: boolean;
       }
     /** The Happy Agent could not answer; the window's own answer stands alone. */
     | { readonly status: "failed"; readonly query: string };

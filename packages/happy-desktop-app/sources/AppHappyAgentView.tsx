@@ -44,6 +44,7 @@ import {
     folderMenuTarget,
     folderMoveResolve,
     folderOccurrenceBase,
+    folderRowId,
     folderRowParse,
     foldersArrange,
 } from "./foldersSidebar";
@@ -6432,6 +6433,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ? { artifactTitles: active.session.artifacts.titles() }
             : {}),
         ...(active?.session?.search ? { search: active.session.search } : {}),
+        ...(active?.session?.messageWindowSupported?.() ? { messageReveal: true } : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
         taskCreateAvailable: taskCreateTarget !== undefined,
         // A window that keeps no fold of its own leaves it to the shell, which
@@ -6468,6 +6470,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(artifactOpen ? { onArtifactOpen: artifactOpen } : {}),
         ...(spaces ? { onSpaceOpen: props.onSpaceOpen } : {}),
         ...(props.onUserProfileOpen ? { onUserProfileOpen: props.onUserProfileOpen } : {}),
+        ...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {}),
+        ...(props.onAutomatonOpen ? { onAutomatonOpen: props.onAutomatonOpen } : {}),
+        ...(foldersStore
+            ? {
+                  onFolderReveal: (folderId: string) => {
+                      const folder = folders.folders.find((entry) => entry.id === folderId);
+                      if (folder === undefined) return;
+                      if (folder.collapsed) foldersStore.folderCollapsedUpdate(folder.id, false);
+                      sidebarVisibilityStore.sidebarHiddenUpdate(false);
+                      sidebarCollapseStore.rowReveal(folderRowId(folder.id), []);
+                  },
+              }
+            : {}),
         ...(props.onSurfaceOpen && active?.session?.surfaces
             ? {
                   onVaultItemOpen: (happyAgentId: string, surfaceId: string, itemId: string) => {
@@ -7677,6 +7692,8 @@ interface HappyAgentPaletteSubject {
     sidebar?: { readonly hidden: boolean };
     /** What the sidebar on screen lists at its top level. */
     sidebarListing: CommandPaletteContext["sidebarListing"];
+    /** Whether a found message opens its conversation at it (`capabilities.messageWindow`). */
+    messageReveal?: boolean;
 }
 
 /** The window acts the palette can commit to. */
@@ -7707,6 +7724,11 @@ interface HappyAgentPaletteActions {
     /** Opens a vault on one of its folders or files. */
     onVaultItemOpen?(happyAgentId: string, surfaceId: string, itemId: string): void;
     onUserProfileOpen?(happyAgentId: string, userId: string): void;
+    /** Opens a `happy://` link as the same link in a message would. */
+    onHappyLinkOpen?(url: string): void;
+    onAutomatonOpen?(happyAgentId: string, automatonId: string): void;
+    /** Opens a folder in the sidebar and brings it into view. */
+    onFolderReveal?(folderId: string): void;
 }
 
 /**
@@ -7955,8 +7977,9 @@ function HappyAgentCommandPalette(
         ...(props.messaging ? { messaging: props.messaging } : {}),
         // An answer to another query is no answer to this one.
         ...(search.status === "ready" && search.query === palette.query.trim()
-            ? { remote: search.hits }
+            ? { remote: search.hits, remoteOpenable: search.openable }
             : {}),
+        ...(props.messageReveal ? { messageReveal: true } : {}),
         ...(surfaceCatalog.availability === "available"
             ? {
                   surfaces: {
@@ -8355,6 +8378,15 @@ function paletteCommandRun(
             return;
         case "userProfileOpen":
             props.onUserProfileOpen?.(command.happyAgentId, command.userId);
+            return;
+        case "happyLinkOpen":
+            props.onHappyLinkOpen?.(command.url);
+            return;
+        case "automatonOpen":
+            props.onAutomatonOpen?.(command.happyAgentId, command.automatonId);
+            return;
+        case "folderReveal":
+            props.onFolderReveal?.(command.folderId);
             return;
         case "panelToggle":
             props.workspace?.panel.panelToggle();

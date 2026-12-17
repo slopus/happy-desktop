@@ -1728,16 +1728,32 @@ export function happyAgentRouterHappyLinkOpen(
                       : entities.projects
             ).get(reference.id);
             if (entity === undefined) {
-                // An agent no listing holds, read by id, opens its conversation to read.
-                const read =
-                    reference.kind === "agent"
-                        ? session.workspace.agentTitles().get().get(reference.id)
-                        : undefined;
-                if (read?.type === "ready")
-                    happyAgentRouterConversationOpen(router, happyAgentId, {
-                        groupId: read.workspaceId as HappyAgentGroupId,
-                        sessionId: reference.id as HappyAgentSessionId,
-                    });
+                // An agent no listing holds, read by id, opens its conversation to
+                // read: a task the reader left, a subtask of one they are not in.
+                if (reference.kind !== "agent") return;
+                const titles = session.workspace.agentTitles();
+                const open = (): boolean => {
+                    const read = titles.get().get(reference.id);
+                    if (read === undefined) return false;
+                    if (read.type === "ready")
+                        void happyAgentRouterConversationOpen(router, happyAgentId, {
+                            groupId: read.workspaceId as HappyAgentGroupId,
+                            sessionId: reference.id as HappyAgentSessionId,
+                        });
+                    return true;
+                };
+                if (open()) return;
+                // Not read yet: it opens once it is, or not at all when the read
+                // fails, which the store does not say, so the wait is bounded.
+                const unsubscribe = titles.subscribe(() => {
+                    if (open()) stop();
+                });
+                const timer = setTimeout(() => stop(), AGENT_READ_WAIT_MS);
+                const stop = (): void => {
+                    clearTimeout(timer);
+                    unsubscribe();
+                };
+                titles.request([reference.id]);
                 return;
             }
             // A bot the reader hid is put back in the sidebar when it is opened.
@@ -1768,6 +1784,9 @@ export function happyAgentRouterHappyLinkOpen(
             return;
     }
 }
+
+/** How long a link to an agent no listing holds waits for its read. */
+const AGENT_READ_WAIT_MS = 10_000;
 
 /**
  * Addresses one local session: the single place that turns a session's location

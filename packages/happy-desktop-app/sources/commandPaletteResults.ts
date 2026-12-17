@@ -18,6 +18,7 @@ import type {
     ThemeMode,
 } from "happy-desktop-state";
 import {
+    happyMessageLinkFormat,
     happyMessagingChannelTitle,
     type HappyMessagingChannelId,
     type HappyMessagingSnapshot,
@@ -114,6 +115,19 @@ export type CommandPaletteCommand =
     | { readonly kind: "artifactOpen"; readonly happyAgentId: string; readonly artifactId: string }
     /** A person's profile on a Happy Cloud server. */
     | { readonly kind: "userProfileOpen"; readonly happyAgentId: string; readonly userId: string }
+    /**
+     * A `happy://` link the window opens as the same link in a message would:
+     * a conversation the sidebar does not list, or one message in it, which
+     * it opens at and marks.
+     */
+    | { readonly kind: "happyLinkOpen"; readonly happyAgentId: string; readonly url: string }
+    | {
+          readonly kind: "automatonOpen";
+          readonly happyAgentId: string;
+          readonly automatonId: string;
+      }
+    /** A folder, opened and brought into view in the sidebar. */
+    | { readonly kind: "folderReveal"; readonly folderId: string }
     /** A folder or file in a vault, opened in its vault as its own row there would open it. */
     | {
           readonly kind: "vaultItemOpen";
@@ -360,6 +374,13 @@ export interface CommandPaletteInput extends CommandPaletteContext {
      * has answered. Absent, the palette's own answer stands alone.
      */
     readonly remote?: readonly HappyAgentSearchHit[];
+    /**
+     * The search finds only what the reader may open, so a conversation no
+     * list here holds is offered on its own, opened by its link.
+     */
+    readonly remoteOpenable?: boolean;
+    /** A found message opens its conversation at it, marked (`capabilities.messageWindow`). */
+    readonly messageReveal?: boolean;
     readonly surfaces?: CommandPaletteSurfaceSources;
     readonly messaging?: HappyMessagingSnapshot;
     /** The artifacts the palette's own catalog has read, newest first. */
@@ -1638,8 +1659,91 @@ function eventDayText(start: number, allDay: boolean): string {
 /** A hit about a conversation or a checkout, which is shown as the work this window lists. */
 type WorkHit = Extract<
     HappyAgentSearchHit,
-    { type: "agent" | "message" | "project" | "workspace" }
+    { type: "agent" | "message" | "project" | "workspace" | "task" | "bot" }
 >;
+
+/** The link to an agent's conversation, or to one message in it. */
+function agentLink(agentId: string, messageId?: string): string {
+    return messageId === undefined
+        ? `happy://agents/${agentId}`
+        : happyMessageLinkFormat({ kind: "agent", agentId, messageId });
+}
+
+/**
+ * A conversation the Happy Agent found that this window lists no row for — a
+ * task the reader left, a subtask of a task they are not in, a bot they hid
+ * from every list — as a row of its own that opens it by its link.
+ */
+function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefined {
+    const happyAgentId = input.happyAgentId;
+    const open = (agentId: string, messageId?: string): CommandPaletteCommand => ({
+        kind: "happyLinkOpen",
+        happyAgentId,
+        url: agentLink(agentId, messageId),
+    });
+    switch (hit.type) {
+        case "task":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.title || "Untitled task",
+                    meta: hit.draft
+                        ? "Task · Draft"
+                        : hit.archived
+                          ? "Task · Archived"
+                          : hit.left
+                            ? "Task · Left"
+                            : hit.joined
+                              ? "Task"
+                              : "Task · Not joined",
+                    glyph: { kind: "icon", name: "tasks" },
+                    command: open(hit.agentId),
+                },
+            };
+        case "bot":
+            if (hit.agentId === null) return undefined;
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: hit.archived ? "Bot · Archived" : `Bot · @${hit.username}`,
+                    glyph: {
+                        kind: "avatar",
+                        initials: initialsOf(hit.name),
+                        placeholderSeed: hit.botId,
+                    },
+                    command: open(hit.agentId),
+                },
+            };
+        case "agent":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.title || "Untitled",
+                    meta: hit.kind === "subtask" ? "Subtask" : hit.kind === "bot" ? "Bot" : "Chat",
+                    glyph: { kind: "icon", name: hit.kind === "subtask" ? "branch" : "chat" },
+                    command: open(hit.agentId),
+                },
+            };
+        case "message":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.snippet,
+                    meta: hit.role === "agent" ? "Message from an agent" : "Message",
+                    glyph: { kind: "icon", name: "chat" },
+                    command: open(hit.agentId, hit.messageId),
+                },
+            };
+        case "project":
+        case "workspace":
+            return undefined;
+    }
+}
 
 /**
  * One thing the Happy Agent found that has a row of its own here — a file, a
@@ -1795,6 +1899,64 @@ function remoteRow(
                 ...(hit.match === "content" ? snippet(hit.snippet) : {}),
             };
         }
+        case "automaton":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: hit.archived ? "Automaton · Archived" : "Automaton",
+                    glyph: {
+                        kind: "avatar",
+                        initials: initialsOf(hit.name),
+                        placeholderSeed: hit.automatonId,
+                    },
+                    command: { kind: "automatonOpen", happyAgentId, automatonId: hit.automatonId },
+                },
+            };
+        case "channel":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.kind === "dm" ? hit.name : `#${hit.name}`,
+                    meta: [
+                        hit.kind === "dm" ? "Direct message" : "Channel",
+                        hit.archived ? "Archived" : hit.joined ? undefined : "Not joined",
+                    ]
+                        .filter((part) => part !== undefined)
+                        .join(" · "),
+                    glyph: { kind: "icon", name: hit.kind === "dm" ? "users" : "hash" },
+                    command: {
+                        kind: "messagingChannelOpen",
+                        channelId: hit.channelId as HappyMessagingChannelId,
+                    },
+                },
+            };
+        case "folder":
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.name,
+                    meta: "Folder",
+                    glyph: { kind: "icon", name: "folder" },
+                    command: { kind: "folderReveal", folderId: hit.folderId },
+                },
+            };
+        case "page": {
+            const type = artifactTypeOf(hit.artifactType);
+            return {
+                row: {
+                    kind: "command",
+                    id: hit.key,
+                    title: hit.title || "Untitled",
+                    meta: `Page · ${happyAgentArtifactTypeLabel(type)}`,
+                    glyph: { kind: "icon", name: artifactGlyph(type) },
+                    command: artifactOpen(hit.artifactId),
+                },
+            };
+        }
         case "surface": {
             const surface = surfaceOf(hit.surfaceId);
             return {
@@ -1817,7 +1979,9 @@ function workHit(hit: HappyAgentSearchHit): hit is WorkHit {
         hit.type === "agent" ||
         hit.type === "message" ||
         hit.type === "project" ||
-        hit.type === "workspace"
+        hit.type === "workspace" ||
+        hit.type === "task" ||
+        hit.type === "bot"
     );
 }
 
@@ -1863,14 +2027,47 @@ function remoteSections(
         for (const session of offer.sessions)
             if (!bySession.has(session)) bySession.set(session, offer);
     }
+    /** The row this window lists for a conversation the Happy Agent found, archived or not. */
+    const listedOf = (hit: WorkHit): WorkOffer | undefined => {
+        switch (hit.type) {
+            case "agent":
+            case "message":
+                return (
+                    bySession.get(hit.agentId) ??
+                    (hit.parentAgentId === undefined ? undefined : bySession.get(hit.parentAgentId))
+                );
+            case "task":
+                return bySession.get(hit.agentId);
+            case "bot":
+                return hit.agentId === null ? undefined : bySession.get(hit.agentId);
+            case "project":
+            case "workspace":
+                return byKey.get(hit.key);
+        }
+    };
     const workOf = (hit: WorkHit): WorkOffer | undefined => {
         if (hit.type !== "message" && hit.archived) return undefined;
-        const offer =
-            hit.type === "agent" || hit.type === "message"
-                ? (bySession.get(hit.agentId) ??
-                  (hit.parentAgentId === undefined ? undefined : bySession.get(hit.parentAgentId)))
-                : byKey.get(hit.key);
+        const offer = listedOf(hit);
         return offer === undefined || offer.tier === 2 ? undefined : offer;
+    };
+    // One thing found under several keys, as an artifact that is also a page
+    // or a channel the window lists as its own row, is offered once.
+    const keysOf = (hit: HappyAgentSearchHit): readonly string[] => {
+        switch (hit.type) {
+            case "channel":
+                return [hit.key, `messaging:${hit.channelId}`];
+            case "page":
+            case "artifact":
+            case "document":
+                return [
+                    hit.key,
+                    `page:${hit.artifactId}`,
+                    `artifact:${hit.artifactId}`,
+                    `document:${hit.artifactId}`,
+                ];
+            default:
+                return [hit.key];
+        }
     };
     // How many messages matched in all the chats one row stands for: its own
     // and the sub-agents folded into it, each counted once, as the Happy Agent
@@ -1900,26 +2097,58 @@ function remoteSections(
         if (hit.type === "message" || contentHit(hit)) continue;
         if (workHit(hit)) {
             const offer = workOf(hit);
-            if (offer === undefined || placed.has(offer.key)) continue;
+            if (offer === undefined) {
+                // Nothing this window lists: offered on its own, opened by its link.
+                if (!input.remoteOpenable || listedOf(hit) !== undefined || placed.has(hit.key))
+                    continue;
+                const found = workHitRow(hit, input);
+                if (found === undefined) continue;
+                placed.add(hit.key);
+                more.push(found.row);
+                continue;
+            }
+            if (placed.has(offer.key)) continue;
             placed.add(offer.key);
             more.push(offer.row);
             continue;
         }
-        if (placed.has(hit.key)) continue;
+        const keys = keysOf(hit);
+        if (keys.some((key) => placed.has(key))) continue;
         const found = remoteRow(hit, input);
         if (found === undefined) continue;
-        placed.add(hit.key);
+        for (const key of keys) placed.add(key);
         more.push(found.row);
     }
     for (const hit of hits) {
         if (mentions.length === SECTION_LIMIT) break;
         if (hit.type === "message") {
             const offer = workOf(hit);
-            if (offer === undefined || placed.has(offer.key)) continue;
+            if (offer === undefined) {
+                // A chat this window does not list: its best message, on its own.
+                const chat = `agent:${hit.agentId}`;
+                if (!input.remoteOpenable || listedOf(hit) !== undefined || placed.has(chat))
+                    continue;
+                const found = workHitRow(hit, input);
+                if (found === undefined) continue;
+                placed.add(chat);
+                mentions.push({ ...found.row, id: `mention:${chat}` });
+                continue;
+            }
+            if (placed.has(offer.key)) continue;
             placed.add(offer.key);
             mentions.push({
                 ...offer.row,
                 id: `mention:${offer.key}`,
+                // It opens at the best message found in it, marked.
+                ...(input.messageReveal
+                    ? {
+                          command: {
+                              kind: "happyLinkOpen" as const,
+                              happyAgentId: input.happyAgentId,
+                              url: agentLink(hit.agentId, hit.messageId),
+                          },
+                      }
+                    : {}),
                 // The chat is what opens; where it lives, how much of it
                 // matched, and the words found in it are what tell two chats
                 // of the same name apart.
