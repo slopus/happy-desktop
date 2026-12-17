@@ -9,6 +9,7 @@ import {
     UserError,
     type HappyCallCodecs,
     type HappyCallMedia,
+    type HappyCallMediaHandlers,
     type HappyCallMediaOpen,
     type HappyCallMediaSession,
     type HappyCallParticipantId,
@@ -196,12 +197,55 @@ function monoOf(data: AudioData): Float32Array {
 }
 
 /**
+ * The desktop shell's leave for a call to use the microphone, which it holds
+ * only while a call does. A host without one (the browser) leaves the
+ * browser's own permission prompt to answer.
+ */
+export interface CallMicrophoneAccess {
+    /**
+     * Lets this window capture the microphone, asking the system the first
+     * time: `denied` where the person turned it off for Happy in the system's
+     * settings, `restricted` where a profile holds it off.
+     */
+    start(): Promise<"granted" | "denied" | "restricted">;
+    /** Takes the leave back. */
+    revoke(): Promise<void>;
+    /** Opens the system's microphone privacy settings, where there are any to open. */
+    settingsOpen?(): Promise<void>;
+}
+
+/**
+ * The microphone turned off for Happy in the system's settings, where turning
+ * it on is the person's to do: the notice offers to open them.
+ */
+export const CALL_MICROPHONE_SYSTEM_DENIED = "microphoneSystemDenied";
+
+/**
  * The microphone, with the call's processing on, or a displayable refusal
  * that says why, under the call's own "Microphone unavailable".
  */
-async function microphoneOpen(): Promise<MediaStream> {
+async function microphoneOpen(access: CallMicrophoneAccess | undefined): Promise<MediaStream> {
     if (!navigator.mediaDevices?.getUserMedia)
         throw new UserError("This window can't use a microphone.", "microphonePermission");
+    if (access) {
+        const granted = await access.start().catch((error: unknown) => {
+            throw new UserError(
+                "The microphone couldn't be opened.",
+                "microphonePermission",
+                error,
+            );
+        });
+        if (granted === "denied")
+            throw new UserError(
+                "Allow Happy in System Settings › Privacy & Security › Microphone.",
+                CALL_MICROPHONE_SYSTEM_DENIED,
+            );
+        if (granted === "restricted")
+            throw new UserError(
+                "This Mac's settings don't let Happy use the microphone.",
+                "microphonePermission",
+            );
+    }
     return navigator.mediaDevices
         .getUserMedia({
             audio: {
@@ -273,7 +317,17 @@ function renditionOf(
     return { track: Catalog.track(config, name), config };
 }
 
-export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signal) => {
+/** Opens a call's media, asking `access` for the microphone first where the host gives one. */
+export function callMediaOpenCreate(access?: CallMicrophoneAccess): HappyCallMediaOpen {
+    return (session, handlers, signal) => callMediaOpenWith(access, session, handlers, signal);
+}
+
+async function callMediaOpenWith(
+    access: CallMicrophoneAccess | undefined,
+    session: HappyCallMediaSession,
+    handlers: HappyCallMediaHandlers,
+    signal: AbortSignal,
+): Promise<HappyCallMedia> {
     if (signal.aborted) throw aborted();
     if (typeof AudioDecoder === "undefined" || typeof AudioEncoder === "undefined")
         throw new UserError("Calls need a newer version of the app to send and play audio.");
@@ -543,6 +597,8 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
                 track.stop();
             }
         };
+        // Released first, then the leave to open it is taken back.
+        if (access) cleanups.push(() => void access.revoke().catch(() => undefined));
         cleanups.push(microphoneRelease);
         /** The microphone is gone, or will not send: the call goes on, heard and silent. */
         const microphoneLost = (error: UserError): void => {
@@ -559,7 +615,7 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
             const request = ++microphoneRequest;
             microphoneRelease();
             handlers.microphoneUpdated({ status: "opening" });
-            void microphoneOpen().then(
+            void microphoneOpen(access).then(
                 (stream) => {
                     if (closed || request !== microphoneRequest) {
                         for (const track of stream.getTracks()) track.stop();
@@ -938,4 +994,4 @@ export const callMediaOpen: HappyCallMediaOpen = async (session, handlers, signa
         close();
         throw error;
     }
-};
+}

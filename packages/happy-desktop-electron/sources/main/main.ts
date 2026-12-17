@@ -13,6 +13,7 @@ import {
     safeStorage,
     session as electronSession,
     shell,
+    systemPreferences,
     utilityProcess,
     webContents as electronWebContents,
     type BrowserWindowConstructorOptions,
@@ -76,6 +77,7 @@ import {
     type DesktopBrowserNetworkMissing,
     type DesktopBrowserStatus,
     type DesktopBrowserTunnelFailure,
+    type DesktopCallMicrophoneAccess,
     type DesktopCloudAuthConfiguration,
     type DesktopServerSignInResult,
     type DesktopDebugSnapshot,
@@ -689,6 +691,23 @@ app.on("continue-activity", (event, type, _userInfo, details) => {
 });
 const unavailableBrowserProxy = "http://127.0.0.1:9";
 let happyAgentRendererSession: HappyAgentRendererSession | undefined;
+/** macOS's one question about the microphone, shared by every call that asks while it is open. */
+let callMicrophoneAsking: Promise<boolean> | undefined;
+
+/**
+ * Whether the system lets Happy have the microphone, asking the person on
+ * macOS the first time. Elsewhere Chromium's grant is the whole answer.
+ */
+async function callMicrophoneSystemAccess(): Promise<DesktopCallMicrophoneAccess> {
+    if (process.platform !== "darwin") return "granted";
+    const status = systemPreferences.getMediaAccessStatus("microphone");
+    if (status === "denied" || status === "restricted") return status;
+    if (status !== "not-determined") return "granted";
+    callMicrophoneAsking ??= systemPreferences.askForMediaAccess("microphone").finally(() => {
+        callMicrophoneAsking = undefined;
+    });
+    return (await callMicrophoneAsking) ? "granted" : "denied";
+}
 /*
  * The one window a file is shown in outside the application. There is exactly
  * one because a reader looking at a file is looking at a file: opening another
@@ -2210,6 +2229,19 @@ void app
         });
         ipcMain.handle(desktopIpc.liveMicrophoneRevoke, (event) => {
             happyAgentRendererSession?.liveMicrophoneRevoke(event.sender, event.senderFrame);
+        });
+        // A call's microphone. The app window may already open it (macOS is the
+        // only gate), so this only asks macOS, once, and says what it answered.
+        ipcMain.handle(
+            desktopIpc.callMicrophoneStart,
+            (): Promise<DesktopCallMicrophoneAccess> => callMicrophoneSystemAccess(),
+        );
+        ipcMain.handle(desktopIpc.callMicrophoneRevoke, () => undefined);
+        ipcMain.handle(desktopIpc.callMicrophoneSettingsOpen, async () => {
+            if (process.platform !== "darwin") return;
+            await shell.openExternal(
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+            );
         });
         ipcMain.handle(desktopIpc.desktopConfigGet, () =>
             desktopConfigResolved(desktopConfigStore.get()),

@@ -169,6 +169,20 @@ const BARS: readonly {
         ),
     },
     {
+        id: "06b-microphone-system",
+        label: "In call: microphone off in System Settings",
+        detail: "macOS has the microphone turned off for Happy: the card says where to allow it, with Open Settings beside Try again",
+        bar: { state: "live", title: "#design", since: 0, clock, people: LIVE_PEOPLE },
+        microphone: "unavailable",
+        notice: (
+            <HappyCallMicrophoneNotice
+                onRetry={noop}
+                onSettingsOpen={noop}
+                reason="Allow Happy in System Settings › Privacy & Security › Microphone."
+            />
+        ),
+    },
+    {
         id: "07-reconnecting",
         label: "In call: reconnecting",
         detail: "The relay dropped or refused the session: the call stays, its clock gives way to “Reconnecting…” while a fresh credential is fetched and the relay dialed again",

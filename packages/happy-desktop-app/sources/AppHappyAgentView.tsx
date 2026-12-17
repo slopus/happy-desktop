@@ -29,7 +29,7 @@ import {
     messagingSections,
 } from "./views/HappyMessagingView";
 import { AppHappyCallButton, AppHappyCallStatus, AppHappyCallVoice } from "./calls/AppHappyCalls";
-import { callMediaOpen } from "./calls/callMedia";
+import { callMediaOpenCreate, type CallMicrophoneAccess } from "./calls/callMedia";
 import { callRecordingPlayerOpen } from "./calls/callRecordingPlayer";
 import {
     createContext,
@@ -1274,6 +1274,11 @@ export interface AppHappyAgentViewProps {
      * none, and the footer shows no control rather than one wired to nothing.
      */
     keepAwake?: KeepAwakeStore;
+    /**
+     * The shell's leave for a voice call to use the microphone. The browser
+     * supplies none, and its own permission prompt answers.
+     */
+    callMicrophone?: CallMicrophoneAccess;
     /**
      * Where this surface is running. In the Electron shell the window has no
      * native title bar, so the shell owns the traffic-light inset and the drag
@@ -4628,7 +4633,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // off mid-call, the store stays until that call ends, while
     // `callsHistory` gives none: no button, banner, calls in the transcript or
     // player, and nothing rings.
-    const callsStore = messagingStore.calls(callMediaOpen);
+    const callsStore = messagingStore.calls(callMediaOpenCreate(props.callMicrophone));
     // Hidden ones included: an open channel keeps its name and menu once hidden.
     const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
     const messagingEntryOf = (rowId: string) =>
@@ -4902,6 +4907,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                             <AppHappyCallStatus
                                 messaging={messaging}
                                 onChannelOpen={messagingChannelOpen}
+                                {...(props.callMicrophone?.settingsOpen
+                                    ? {
+                                          onMicrophoneSettingsOpen:
+                                              props.callMicrophone.settingsOpen,
+                                      }
+                                    : {})}
                                 store={callsStore}
                             />
                         ) : null}

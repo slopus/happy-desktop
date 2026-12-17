@@ -1107,6 +1107,13 @@ export const desktopMacosTrafficLightPosition: DesktopTrafficLightPosition = {
     y: (40 - 14) / 2 + 8,
 };
 
+/**
+ * What the system says about a call's microphone: `granted`, or turned off
+ * for Happy in macOS's privacy settings (`denied`, which the person can turn
+ * on), or held off by a profile they cannot change (`restricted`).
+ */
+export type DesktopCallMicrophoneAccess = "granted" | "denied" | "restricted";
+
 export interface HappyDesktopBridge {
     /** Native window identity; absent from the browser development bridge. */
     readonly liveWindowId?: string;
@@ -1114,6 +1121,16 @@ export interface HappyDesktopBridge {
     liveMicrophoneStart?(input: { readonly enabled: true }): Promise<void>;
     /** Ends permission to start GPT-Live sessions; graceful call settlement remains with the renderer. */
     liveMicrophoneRevoke?(): Promise<void>;
+    /**
+     * Lets this window's own document capture the microphone for a voice call
+     * until `callMicrophoneRevoke`, asking macOS the first time. GPT-Live is
+     * not started. Absent from a shell that predates calls.
+     */
+    callMicrophoneStart?(): Promise<DesktopCallMicrophoneAccess>;
+    /** Ends the call's permission to capture the microphone. */
+    callMicrophoneRevoke?(): Promise<void>;
+    /** Opens System Settings › Privacy & Security › Microphone; macOS only. */
+    callMicrophoneSettingsOpen?(): Promise<void>;
     /**
      * This window's development identity, absent in a packaged build. It is a
      * plain value rather than a call because the window is one build for its
@@ -1453,6 +1470,9 @@ export interface HappyMediaPreviewBridge {
 export const desktopIpc = {
     liveMicrophoneStart: "happy:live:microphone-start",
     liveMicrophoneRevoke: "happy:live:microphone-revoke",
+    callMicrophoneStart: "happy:call:microphone-start",
+    callMicrophoneRevoke: "happy:call:microphone-revoke",
+    callMicrophoneSettingsOpen: "happy:call:microphone-settings-open",
     /** Renderer → main only: the appearance source inherited by local web contents. */
     appearanceSet: "happy:appearance:set",
     clipboardImagesRead: "happy:clipboard:images-read",
