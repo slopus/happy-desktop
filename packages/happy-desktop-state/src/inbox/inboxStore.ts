@@ -71,6 +71,12 @@ const ENTRIES_NONE: readonly HappyInboxEntry[] = [];
 const EVENTS = ["inbox.created", "inbox.updated"] as const;
 const PAGE = 50;
 const RETRIES = 3;
+/** How long one read request may take before it is given up and the inbox read again. */
+const WRITE_DEADLINE_MS = 10_000;
+/** The most pages one reread reads to cover what is held: the server keeps 1,000 entries. */
+const REREAD_PAGES = 20;
+/** The server counts unread entries up to this. */
+const UNREAD_MOST = 99;
 const KINDS = new Set(["mention", "reaction", "pin", "folder_shared"]);
 const noop = () => undefined;
 
@@ -163,12 +169,15 @@ const newestFirst = (left: HappyInboxEntry, right: HappyInboxEntry): number =>
  * The reader's inbox, kept live while something shows it or counts it.
  *
  * The constructor opens nothing. The first subscriber follows `inbox.created`
- * and `inbox.updated`, and reads the newest page on the follow's bootstrap,
- * on a reconcile after a gap, and when an `inbox.updated` it did not cause
- * says entries changed elsewhere (a conversation read past them). A created
- * entry joins the list and its count as it arrives. Marking read shows at
- * once and sends one request with one mutation id across its retries; the
- * server's answer gives the count.
+ * and `inbox.updated`. The server's list is read on the follow's bootstrap,
+ * on a reconcile after a gap, on every `inbox.updated` (which says only a
+ * count) and after each of this store's own reads settles; a reread covers as
+ * many pages as are held, so an entry read or taken back further down goes
+ * too. A created entry joins the list and its count as it arrives, and stays
+ * across a reread that started before it. Marking read shows at once; the
+ * reads are sent one at a time, each with one mutation id across its retries
+ * (a "read all" is never retried, since a retry would read what arrived
+ * since), each given up after a deadline.
  */
 export function happyInboxStoreCreate(deps: {
     readonly request: HappyCloudRequest;
@@ -184,11 +193,14 @@ export function happyInboxStoreCreate(deps: {
     let status: HappyInboxSnapshot["status"] = "loading";
     let loadingMore = false;
     let failure: UserError | undefined;
-    /** Entries being marked read, and whether everything is. */
+    /** Entries being marked read, shown read until their request settles. */
     const reading = new Set<string>();
-    let readingAll = 0;
-    /** The mutation ids of this store's own reads, whose `inbox.updated` needs no reread. */
-    const own = new Set<string>();
+    /** Reads waiting to be sent, oldest first; one is sent at a time. */
+    let writes: { readonly entryIds: readonly string[]; readonly all: boolean }[] = [];
+    let writing = false;
+    /** Entries heard created, and read for certain, while a reread was under way. */
+    const heardSince = new Map<string, HappyInboxEntry>();
+    const readSince = new Set<string>();
     let snapshot: HappyInboxSnapshot = {
         status,
         entries: ENTRIES_NONE,
@@ -199,16 +211,18 @@ export function happyInboxStoreCreate(deps: {
     let following: AbortController | undefined;
     let rereading: AbortSignal | undefined;
     let refresh = false;
-    /** Bumped by every newest-page read, so an older page read across one is let go. */
+    /** Bumped by every reread adopted, so an older page read across one is let go. */
     let generation = 0;
     const life = new AbortController();
 
     const publish = (): void => {
         // Unchanged entries keep their identity, so the rows that show them do not redraw.
         const before = new Map(snapshot.entries.map((entry) => [entry.id, entry]));
+        let pending = 0;
         const entries = held.map((entry) => {
-            const read = entry.read || readingAll > 0 || reading.has(entry.id);
-            const shown = read === entry.read ? entry : { ...entry, read };
+            const overlaid = !entry.read && reading.has(entry.id);
+            if (overlaid) pending += 1;
+            const shown = overlaid ? { ...entry, read: true } : entry;
             const was = before.get(entry.id);
             return was !== undefined &&
                 was.read === shown.read &&
@@ -217,14 +231,10 @@ export function happyInboxStoreCreate(deps: {
                 ? was
                 : shown;
         });
-        const pendingUnread =
-            readingAll > 0
-                ? unread
-                : held.filter((entry) => !entry.read && reading.has(entry.id)).length;
         const next: HappyInboxSnapshot = {
             status,
             entries: entries.length === 0 ? ENTRIES_NONE : entries,
-            unread: Math.max(0, unread - pendingUnread),
+            unread: Math.max(0, unread - pending),
             hasMore: nextBefore !== null,
             loadingMore,
             ...(failure ? { failure } : {}),
@@ -243,31 +253,54 @@ export function happyInboxStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
 
-    /**
-     * Takes the newest page: it replaces what was held as far back as it
-     * reaches, so an entry taken back (a reaction withdrawn) goes, and what
-     * was read further back stays as it was.
-     */
-    const newestAdopt = (page: InboxPage): void => {
-        const oldest = page.entries[page.entries.length - 1];
-        const older =
-            page.nextBefore === null || oldest === undefined
-                ? ENTRIES_NONE
-                : held.filter(
-                      (entry) =>
-                          newestFirst(entry, oldest) > 0 &&
-                          !page.entries.some((paged) => paged.id === entry.id),
-                  );
-        held = [...page.entries, ...older];
-        if (older.length === 0) nextBefore = page.nextBefore;
-        unread = page.unread;
-        status = "ready";
-    };
-
     const get = async (path: string, signal: AbortSignal): Promise<InboxPage | undefined> =>
         pageRead(await request("GET", path, undefined, undefined, signal));
 
-    /** Reads the newest page, and again for every hint heard while a read was under way. */
+    /**
+     * Reads the server's list as far as it is held, at least its newest page,
+     * and takes it whole: what was read or taken back anywhere in it shows so.
+     * What was heard created or read for certain while it was read is kept.
+     */
+    const readAll = async (signal: AbortSignal): Promise<void> => {
+        const want = Math.max(held.length, 1);
+        heardSince.clear();
+        readSince.clear();
+        const entries: HappyInboxEntry[] = [];
+        let count = 0;
+        let before: string | null = null;
+        for (let page = 0; page < REREAD_PAGES; page += 1) {
+            const path: string =
+                before === null
+                    ? `v0/inbox?limit=${String(PAGE)}`
+                    : `v0/inbox?before=${encodeURIComponent(before)}&limit=${String(PAGE)}`;
+            const read = await get(path, signal);
+            if (read === undefined) throw new Error("The inbox could not be read.");
+            if (page === 0) count = read.unread;
+            entries.push(...read.entries);
+            before = read.nextBefore;
+            if (before === null || entries.length >= want) break;
+        }
+        if (signal.aborted) return;
+        const known = new Set(entries.map((entry) => entry.id));
+        const heard = [...heardSince.values()].filter((entry) => !known.has(entry.id));
+        held = [...heard, ...entries]
+            .map((entry) =>
+                !entry.read && readSince.has(entry.id) ? { ...entry, read: true } : entry,
+            )
+            .sort(newestFirst);
+        const readLate = entries.filter((entry) => !entry.read && readSince.has(entry.id)).length;
+        unread = Math.min(
+            UNREAD_MOST,
+            Math.max(0, count + heard.filter((entry) => !entry.read).length - readLate),
+        );
+        nextBefore = before;
+        status = "ready";
+        generation += 1;
+        heardSince.clear();
+        readSince.clear();
+    };
+
+    /** Reads the list, and again for every hint heard while a read was under way. */
     const reread = (signal: AbortSignal): void => {
         refresh = true;
         if (rereading === signal) return;
@@ -276,20 +309,19 @@ export function happyInboxStoreCreate(deps: {
             try {
                 while (!signal.aborted && refresh) {
                     refresh = false;
-                    generation += 1;
-                    const page = await happyAgentSyncRead(
-                        signal,
-                        () => get(`v0/inbox?limit=${String(PAGE)}`, signal),
-                        noop,
-                    );
+                    await happyAgentSyncRead(signal, () => readAll(signal), noop);
                     if (signal.aborted) return;
-                    if (page !== undefined) newestAdopt(page);
                     publish();
                 }
             } finally {
                 if (rereading === signal) rereading = undefined;
             }
         })().catch(noop);
+    };
+
+    /** Reads the list again where something follows it. */
+    const hint = (): void => {
+        if (following !== undefined) reread(following.signal);
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -314,18 +346,16 @@ export function happyInboxStoreCreate(deps: {
                     const entry = entryRead(payload?.entry);
                     if (entry === undefined || held.some((known) => known.id === entry.id))
                         continue;
+                    if (rereading !== undefined) heardSince.set(entry.id, entry);
                     held = [...held, entry].sort(newestFirst);
-                    if (!entry.read) unread += 1;
+                    if (!entry.read) unread = Math.min(UNREAD_MOST, unread + 1);
                     publish();
                 } else if (event.type === "inbox.updated") {
+                    // It says only the count: which entries were read, or
+                    // taken back, here or elsewhere, is read again.
                     if (typeof payload?.unread === "number") unread = payload.unread;
-                    const mutationId = payload?.mutationId;
-                    // A change made elsewhere says only the count: which entries
-                    // it read, or took back, is read again.
-                    if (typeof mutationId === "string" && own.has(mutationId)) {
-                        own.delete(mutationId);
-                        publish();
-                    } else reread(signal);
+                    publish();
+                    reread(signal);
                 }
             }
         }
@@ -345,9 +375,8 @@ export function happyInboxStoreCreate(deps: {
                     `v0/inbox?before=${encodeURIComponent(before)}&limit=${String(PAGE)}`,
                     signal,
                 );
-                if (signal.aborted || page === undefined) return;
-                // A newest page read meanwhile decides what follows it.
-                if (at !== generation && nextBefore !== before) return;
+                // A reread adopted meanwhile decides what follows what it holds.
+                if (signal.aborted || page === undefined || at !== generation) return;
                 const known = new Set(held.map((entry) => entry.id));
                 held = [...held, ...page.entries.filter((entry) => !known.has(entry.id))];
                 nextBefore = page.nextBefore;
@@ -360,37 +389,62 @@ export function happyInboxStoreCreate(deps: {
         })();
     };
 
-    /** Sends one read, its mutation id the same on every attempt. */
-    const readSend = (
-        body: { readonly entryIds: readonly string[] } | { readonly all: true },
-        settle: (confirmed: boolean) => void,
-    ): void => {
-        const mutationId = deps.idCreate();
-        own.add(mutationId);
+    /** Sends the waiting reads, one at a time. */
+    const writePump = (): void => {
+        if (writing) return;
+        writing = true;
         void (async () => {
-            let answer: unknown;
-            let error: unknown;
-            for (let attempt = 0; attempt < RETRIES; attempt += 1) {
-                try {
-                    answer = await request("POST", "v0/inbox/read", { ...body, mutationId });
-                    error = undefined;
-                    break;
-                } catch (caught) {
-                    error = caught;
-                    if (caught instanceof HappyCloudRequestRefusal) break;
-                    await pause(500 * 2 ** attempt, life.signal);
+            try {
+                while (writes.length > 0 && !life.signal.aborted) {
+                    const write = writes[0]!;
+                    const mutationId = deps.idCreate();
+                    const body = write.all
+                        ? { all: true, mutationId }
+                        : { entryIds: write.entryIds, mutationId };
+                    let error: unknown;
+                    // "Read all" goes once: sent again after an answer that was
+                    // lost, it would read what arrived since.
+                    const attempts = write.all ? 1 : RETRIES;
+                    for (let attempt = 0; attempt < attempts; attempt += 1) {
+                        try {
+                            await request(
+                                "POST",
+                                "v0/inbox/read",
+                                body,
+                                undefined,
+                                AbortSignal.any([
+                                    life.signal,
+                                    AbortSignal.timeout(WRITE_DEADLINE_MS),
+                                ]),
+                            );
+                            error = undefined;
+                            break;
+                        } catch (caught) {
+                            error = caught;
+                            if (life.signal.aborted || caught instanceof HappyCloudRequestRefusal)
+                                break;
+                            if (attempt + 1 < attempts)
+                                await pause(500 * 2 ** attempt, life.signal);
+                        }
+                    }
                     if (life.signal.aborted) return;
+                    writes = writes.slice(1);
+                    for (const id of write.entryIds) reading.delete(id);
+                    if (error === undefined) {
+                        // Read for certain: shown so, and kept so across a reread under way.
+                        const read = new Set(write.entryIds);
+                        held = held.map((entry) =>
+                            !entry.read && read.has(entry.id) ? { ...entry, read: true } : entry,
+                        );
+                        if (rereading !== undefined) for (const id of read) readSince.add(id);
+                    } else failure = happyAgentUserError(error);
+                    publish();
+                    // The count, and anything read further down, is the server's to say.
+                    hint();
                 }
+            } finally {
+                writing = false;
             }
-            if (life.signal.aborted) return;
-            const count = recordOf(answer)?.unread;
-            if (error === undefined && typeof count === "number") unread = count;
-            if (error !== undefined) {
-                own.delete(mutationId);
-                failure = happyAgentUserError(error);
-            }
-            settle(error === undefined);
-            publish();
         })();
     };
 
@@ -401,29 +455,19 @@ export function happyInboxStoreCreate(deps: {
         );
         if (ids.length === 0) return;
         for (const id of ids) reading.add(id);
+        writes = [...writes, { entryIds: ids, all: false }];
         publish();
-        readSend({ entryIds: ids }, (confirmed) => {
-            for (const id of ids) reading.delete(id);
-            if (confirmed)
-                held = held.map((entry) =>
-                    ids.includes(entry.id) && !entry.read ? { ...entry, read: true } : entry,
-                );
-        });
+        writePump();
     };
 
     const allRead = (): void => {
         if (life.signal.aborted || (unread === 0 && held.every((entry) => entry.read))) return;
-        readingAll += 1;
+        // What is held now shows read at once; the count past it is the server's.
+        const ids = held.filter((entry) => !entry.read).map((entry) => entry.id);
+        for (const id of ids) reading.add(id);
+        writes = [...writes, { entryIds: ids, all: true }];
         publish();
-        // Only what is held now is known to be read by it; anything newer arrives as its own entry.
-        const through = held;
-        readSend({ all: true }, (confirmed) => {
-            readingAll -= 1;
-            if (confirmed)
-                held = held.map((entry) =>
-                    !entry.read && through.includes(entry) ? { ...entry, read: true } : entry,
-                );
-        });
+        writePump();
     };
 
     return {
@@ -434,7 +478,7 @@ export function happyInboxStoreCreate(deps: {
             if (following === undefined) {
                 following = new AbortController();
                 // Following answers at once with a bootstrap or a reconcile,
-                // which reads the newest page.
+                // which reads the list.
                 const signal = AbortSignal.any([following.signal, life.signal]);
                 void followLoop(signal).catch(noop);
             }
