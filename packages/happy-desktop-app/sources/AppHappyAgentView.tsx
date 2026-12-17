@@ -1226,6 +1226,8 @@ export interface AppHappyAgentSession {
     ) => import("happy-desktop-state").HappySeenStore | undefined;
     /** The reader's inbox, Activity's "For you", where the server keeps one. */
     readonly activityInbox?: () => import("happy-desktop-state").HappyInboxStore | undefined;
+    /** The reader's own conversation with a bot, made if they have none yet. */
+    readonly botConversationEnsure?: (botId: string) => Promise<string | undefined>;
     /** Who is typing in a channel, and the reader's own typing, where the server relays it. */
     readonly typing?: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
@@ -6463,6 +6465,22 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             : {}),
         ...(active?.session?.search ? { search: active.session.search } : {}),
         ...(active?.session?.messageWindowSupported?.() ? { messageReveal: true } : {}),
+        ...(active?.session?.botConversationEnsure && props.onHappyLinkOpen
+            ? {
+                  onBotOpen: (botId: string) => {
+                      const ensure = active.session?.botConversationEnsure;
+                      const open = props.onHappyLinkOpen;
+                      if (!ensure || !open) return;
+                      // A bot the reader has never talked to: the server makes
+                      // their conversation with it, which opens by its link.
+                      void ensure(botId)
+                          .then((agentId) => {
+                              if (agentId !== undefined) open(`happy://agents/${agentId}`);
+                          })
+                          .catch(() => undefined);
+                  },
+              }
+            : {}),
         workspaceCreateProjectId: workspaceCreateTarget?.projectId,
         taskCreateAvailable: taskCreateTarget !== undefined,
         // A window that keeps no fold of its own leaves it to the shell, which
@@ -7871,6 +7889,8 @@ interface HappyAgentPaletteSubject {
     sidebarListing: CommandPaletteContext["sidebarListing"];
     /** Whether a found message opens its conversation at it (`capabilities.messageWindow`). */
     messageReveal?: boolean;
+    /** Opens a bot the reader has never talked to, making their conversation with it. */
+    onBotOpen?(botId: string): void;
 }
 
 /** The window acts the palette can commit to. */
@@ -8157,6 +8177,7 @@ function HappyAgentCommandPalette(
             ? { remote: search.hits, remoteOpenable: search.openable }
             : {}),
         ...(props.messageReveal ? { messageReveal: true } : {}),
+        ...(props.onBotOpen ? { botOpenable: true } : {}),
         ...(surfaceCatalog.availability === "available"
             ? {
                   surfaces: {
@@ -8564,6 +8585,9 @@ function paletteCommandRun(
             return;
         case "folderReveal":
             props.onFolderReveal?.(command.folderId);
+            return;
+        case "botOpen":
+            props.onBotOpen?.(command.botId);
             return;
         case "panelToggle":
             props.workspace?.panel.panelToggle();

@@ -128,6 +128,8 @@ export type CommandPaletteCommand =
       }
     /** A folder, opened and brought into view in the sidebar. */
     | { readonly kind: "folderReveal"; readonly folderId: string }
+    /** A bot the reader has never talked to: their conversation with it, made and opened. */
+    | { readonly kind: "botOpen"; readonly happyAgentId: string; readonly botId: string }
     /** A folder or file in a vault, opened in its vault as its own row there would open it. */
     | {
           readonly kind: "vaultItemOpen";
@@ -381,6 +383,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
     readonly remoteOpenable?: boolean;
     /** A found message opens its conversation at it, marked (`capabilities.messageWindow`). */
     readonly messageReveal?: boolean;
+    /** A found bot the reader has no conversation with can be opened, which makes one. */
+    readonly botOpenable?: boolean;
     readonly surfaces?: CommandPaletteSurfaceSources;
     readonly messaging?: HappyMessagingSnapshot;
     /** The artifacts the palette's own catalog has read, newest first. */
@@ -1702,7 +1706,23 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                 },
             };
         case "bot":
-            if (hit.agentId === null) return undefined;
+            if (hit.agentId === null)
+                return input.botOpenable && !hit.archived
+                    ? {
+                          row: {
+                              kind: "command",
+                              id: hit.key,
+                              title: hit.name,
+                              meta: `Bot · @${hit.username}`,
+                              glyph: {
+                                  kind: "avatar",
+                                  initials: initialsOf(hit.name),
+                                  placeholderSeed: hit.botId,
+                              },
+                              command: { kind: "botOpen", happyAgentId, botId: hit.botId },
+                          },
+                      }
+                    : undefined;
             return {
                 row: {
                     kind: "command",

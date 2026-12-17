@@ -624,6 +624,12 @@ export interface HappyAgentWorkspaceClient {
      */
     activityInbox(): HappyInboxStore | undefined;
     /**
+     * The reader's own conversation with a bot, made by the server if they
+     * have none yet (`GET /v0/bots/:id`), as a search hit for a bot they have
+     * never talked to opens it. Undefined where it cannot be read.
+     */
+    botConversationEnsure(botId: string): Promise<string | undefined>;
+    /**
      * Who has seen one conversation and how far each read, on a server that
      * says `capabilities.conversationReads`.
      */
@@ -2458,6 +2464,14 @@ export function happyAgentWorkspaceClientCreate(
                 idCreate: messagePinsId,
                 documentCreate: () => workspace.artifacts().creation().documentCreate(undefined),
             }));
+        },
+        async botConversationEnsure(botId) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            const answer = await request("GET", `v0/bots/${encodeURIComponent(botId)}`);
+            const bot = (answer as { bot?: { agent?: { id?: unknown } } } | null)?.bot;
+            return typeof bot?.agent?.id === "string" ? bot.agent.id : undefined;
         },
         activityInbox() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
