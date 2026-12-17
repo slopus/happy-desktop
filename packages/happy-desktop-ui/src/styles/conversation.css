@@ -60,6 +60,11 @@
     padding-bottom: 2px;
 }
 
+/* A run of the agent's bubbles stands 4px apart, its first bubble included. */
+.happy-conversation .happy-message[data-agent][data-agent-bubble] {
+    padding-bottom: 2px;
+}
+
 /* Prose resuming under a run of tool rows opens the same gap that separates the
    prose above from the first of those rows, so the run reads as belonging to the
    text it followed. Both edges of that boundary are 8px: a fresh author's 16px

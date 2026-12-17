@@ -1,5 +1,5 @@
 import type { HappyAgentAutomatonStatus } from "happy-desktop-state";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
     HappyAgentActivityStatusPill,
     happyAgentActivityUpdatedText,
@@ -9,6 +9,8 @@ export interface HappyAgentAutomatonStatusCardProps {
     status: HappyAgentAutomatonStatus;
     /** The moment "Updated 2m ago" is told against. */
     now: number;
+    /** What the card opens with above the status, such as whose status it is. */
+    lead?: ReactNode;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -32,6 +34,7 @@ export function HappyAgentAutomatonStatusCard(props: HappyAgentAutomatonStatusCa
             data-testid={props["data-testid"]}
             style={props.style}
         >
+            {props.lead}
             <div className="happy-automaton-status__head">
                 <HappyAgentActivityStatusPill
                     outcome={status.outcome}

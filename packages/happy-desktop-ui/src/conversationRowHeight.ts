@@ -163,6 +163,8 @@ export type ConversationRowContext = {
     readonly viewerId?: string;
     /** Activity-row chrome used by the owning conversation surface. */
     readonly activityTreatment?: "detailed" | "focused";
+    /** How the agent's messages are drawn: as prose, or as bubbles (`agentBubble`). */
+    readonly agentMessages?: "prose" | "bubbles";
     /** Explicit disclosure state supplied by the UI owner; never inferred from a row. */
     readonly expanded?: boolean;
     /** Explicit per-message reading choice; absent on surfaces without compact sends. */
@@ -376,8 +378,8 @@ export function conversationReferencesSignature(
 export const CONTENT_MEASURE = 960;
 /** Vertical chrome around a message body, by author treatment and grouping. */
 const MESSAGE_CHROME = {
-    conversation: { agent: [57, 4], incoming: [77, 28], own: [52, 28] },
-    chat: { agent: [41, 16], incoming: [77, 28], own: [52, 28] },
+    conversation: { agent: [57, 4], agentBubble: [63, 24], incoming: [77, 28], own: [52, 28] },
+    chat: { agent: [41, 16], agentBubble: [61, 36], incoming: [77, 28], own: [52, 28] },
 } as const;
 /**
  * `.happy-conversation__resumed` raises an agent row's top padding to 8px when
@@ -396,6 +398,11 @@ const CONVERSATION_AGENT_PADDING_TOP = { leading: 16, grouped: 2 } as const;
 const CONTINUES_PADDING_BOTTOM = 8;
 const CLOSING_PADDING_BOTTOM = 4;
 const CONVERSATION_AGENT_PADDING_BOTTOM = { leading: 16, grouped: 2 } as const;
+/**
+ * `[data-agent-bubble]` keeps a run of the agent's bubbles 4px apart, its first
+ * included: the row leading the run trails by the grouped 2px, not 16px.
+ */
+const CONVERSATION_AGENT_BUBBLE_PADDING_BOTTOM = 2;
 /**
  * `--happy-chat-text-end`: the agent's text column ends this far before a
  * row's trailing edge, which with the scrollport's 8px bar lane balances the
@@ -824,8 +831,12 @@ function inlinePageSignature(inlinePage: InlinePageGeometry | undefined): string
     return `${inlinePage.placement}/${inlinePage.preview ? "p" : ""}${inlinePage.alone ? "a" : ""}/${String(inlinePage.height ?? 0)}`;
 }
 
-/** Which of the three author treatments a message row takes. */
-export type MessageTreatment = "agent" | "incoming" | "own";
+/**
+ * Which author treatment a message row takes. `agentBubble` is the agent's
+ * message drawn as a bubble (`agentMessages: "bubbles"`): the agent's identity
+ * line over an incoming bubble's measure and padding.
+ */
+export type MessageTreatment = "agent" | "agentBubble" | "incoming" | "own";
 /**
  * The text measure a message body wraps at, after its row padding, the 76%
  * bubble cap, the bubble's own padding, and — for an own message — the mono time
@@ -848,7 +859,8 @@ export function messageBodyMeasure(
                 PEOPLE_BUBBLE_MAX,
             ) - PEOPLE_BUBBLE_PADDING
         );
-    if (treatment === "incoming") return (width - INCOMING_INSET) * BUBBLE_CAP - BUBBLE_PADDING;
+    if (treatment === "incoming" || treatment === "agentBubble")
+        return (width - INCOMING_INSET) * BUBBLE_CAP - BUBBLE_PADDING;
     const column = width - OWN_INSET;
     const aside = asideTimeWidth(time, cache);
     return Math.min(column * BUBBLE_CAP, column - ASIDE_TIME_GAP - aside) - BUBBLE_PADDING;
@@ -881,6 +893,7 @@ export function messageContentMeasure(
     people = false,
 ): number {
     if (treatment === "agent") return width - agentInset();
+    if (treatment === "agentBubble") return width - INCOMING_INSET;
     return (
         width -
         (treatment === "incoming" ? (people ? PEOPLE_INCOMING_INSET : INCOMING_INSET) : OWN_INSET)
@@ -1133,7 +1146,13 @@ function conversationMessageHeightInput(
                         cache?.text,
                     )
                   : 0,
-        treatment: agent ? "agent" : own ? "own" : "incoming",
+        treatment: agent
+            ? context.agentMessages === "bubbles"
+                ? "agentBubble"
+                : "agent"
+            : own
+              ? "own"
+              : "incoming",
         width:
             contentWidth(context.width) -
             (people?.lane ? PEOPLE_FACE_LANE : 0) -
@@ -2102,7 +2121,13 @@ export function conversationRowHeight(
     const agent = message.sender?.kind === "agent";
     const own = message.sender !== undefined && message.sender.id === context.viewerId;
     const grouped = conversationMessageGrouped(entries, index);
-    const treatment: MessageTreatment = agent ? "agent" : own ? "own" : "incoming";
+    const treatment: MessageTreatment = agent
+        ? context.agentMessages === "bubbles"
+            ? "agentBubble"
+            : "agent"
+        : own
+          ? "own"
+          : "incoming";
     const trace = message.agentTrace;
     /* A running turn keeps its live readout on the message-list footer, so the
        message row itself only gains the compact "View traces" accessory once the
@@ -2188,7 +2213,9 @@ export function conversationRowHeight(
                 (precedesActivity ? CONTINUES_PADDING_BOTTOM : CLOSING_PADDING_BOTTOM) -
                 (grouped
                     ? CONVERSATION_AGENT_PADDING_BOTTOM.grouped
-                    : CONVERSATION_AGENT_PADDING_BOTTOM.leading);
+                    : treatment === "agentBubble"
+                      ? CONVERSATION_AGENT_BUBBLE_PADDING_BOTTOM
+                      : CONVERSATION_AGENT_PADDING_BOTTOM.leading);
         const images: MediaFlowImage[] = [];
         let cards = 0;
         let videos = 0;

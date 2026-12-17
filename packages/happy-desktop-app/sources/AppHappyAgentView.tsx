@@ -14882,6 +14882,10 @@ function HappyAgentConversationSurface(props: {
                 inlinePages={inlinePages}
                 emptyContent={props.emptyContent}
                 agentAuthor={conversation.agentAuthor ?? agentAuthor}
+                // An automaton's replies read as bubbles, a paragraph to each.
+                {...(conversation.transcriptDisplay === "automatonReplies"
+                    ? { agentMessages: "bubbles" as const }
+                    : {})}
                 dock={
                     <HappyAgentComposerDock
                         attachmentCompressions={props.workspace.attachmentCompressions}

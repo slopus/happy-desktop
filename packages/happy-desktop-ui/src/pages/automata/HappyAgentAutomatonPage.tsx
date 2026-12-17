@@ -1,12 +1,15 @@
 import type { HappyAgentAutomatonStatus } from "happy-desktop-state";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
+import { InfiniteCanvas } from "../../InfiniteCanvas";
 import { PanelHeader } from "../../PanelHeader";
 import { TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
 
 /** The chat panel's width as the canvas first gives it room, as a Surface's chat. */
 const CHAT_PANEL_WIDTH = 420;
+/** The window's band laid over the canvas's top, which the base stands clear of. */
+const PANEL_HEADER_HEIGHT = 56;
 
 /** An automaton as its canvas shows it. */
 export interface HappyAgentAutomatonView {
@@ -38,10 +41,10 @@ export interface HappyAgentAutomatonPageProps {
 }
 
 /**
- * HappyAgentAutomatonPage — one automaton: a blank canvas with its face, its
- * name, and where it stands, and its chat in the collapsible panel beside it.
- * The canvas is otherwise empty on purpose; what an automaton draws there is
- * for later. The chat is its agent's own conversation, which the app shows
+ * HappyAgentAutomatonPage — one automaton: an endless dotted canvas with its
+ * square card at the base (its face, its name, and where it stands), and its chat in the
+ * collapsible panel beside it. The canvas is otherwise empty on purpose; what
+ * an automaton draws there is for later, and anyone can drag and zoom it. The chat is its agent's own conversation, which the app shows
  * with people's messages and its replies alone.
  *
  * The panel's show and hide control is the split's own, at the canvas's
@@ -66,25 +69,30 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             data-happy-desktop-ui="happy-automaton"
             data-testid={props["data-testid"]}
         >
-            {/* The window's band, untitled: the canvas is the automaton's alone. */}
-            <PanelHeader className="happy-automaton__header" />
-            <div className="happy-automaton__canvas" data-happy-desktop-ui="happy-automaton-canvas">
-                <div className="happy-automaton__column">
-                    <div className="happy-automaton__identity">
-                        <Avatar
-                            {...automaton.face}
-                            initials={automaton.face.initials ?? ""}
-                            size="lg"
-                            type="agent"
-                        />
-                        <div className="happy-automaton__who">
-                            <span className="happy-automaton__name">{automaton.name}</span>
-                            <span className="happy-automaton__kind">{kind}</span>
+            <InfiniteCanvas className="happy-automaton__canvas" insetTop={PANEL_HEADER_HEIGHT}>
+                <HappyAgentAutomatonStatusCard
+                    className="happy-automaton__card"
+                    lead={
+                        <div className="happy-automaton__identity">
+                            <Avatar
+                                {...automaton.face}
+                                initials={automaton.face.initials ?? ""}
+                                size="lg"
+                                type="agent"
+                            />
+                            <div className="happy-automaton__who">
+                                <span className="happy-automaton__name">{automaton.name}</span>
+                                <span className="happy-automaton__kind">{kind}</span>
+                            </div>
                         </div>
-                    </div>
-                    <HappyAgentAutomatonStatusCard now={props.now} status={automaton.status} />
-                </div>
-            </div>
+                    }
+                    now={props.now}
+                    status={automaton.status}
+                />
+            </InfiniteCanvas>
+            {/* The window's band, untitled and laid over the canvas: the dots run
+                to the window's top edge, and the band stays the window's handle. */}
+            <PanelHeader className="happy-automaton__header" />
         </div>
     );
     return (

@@ -1,0 +1,84 @@
+/*
+ * InfiniteCanvas: a dotted grid that goes on in every direction, moved by a
+ * drag or a scroll and zoomed about the pointer, with a floating bar of tools.
+ *
+ *   grid    1.5px dots every 24px at 100%, scaled and moved with the world
+ *   tools   floating 16px above the frame's bottom, centred; 36px tall, 4px
+ *           inside, the card's rim, radius and shadow
+ */
+
+.happy-infinite-canvas,
+.happy-infinite-canvas * {
+    box-sizing: border-box;
+}
+
+.happy-infinite-canvas {
+    --happy-canvas-dot: color-mix(in srgb, var(--text-secondary) 30%, transparent);
+
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background-color: var(--surface);
+    background-image: radial-gradient(circle, var(--happy-canvas-dot) 0.75px, transparent 1.25px);
+    background-position: var(--happy-canvas-x, 0) var(--happy-canvas-y, 0);
+    background-size: var(--happy-canvas-grid, 24px) var(--happy-canvas-grid, 24px);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.happy-infinite-canvas[data-dragging] {
+    cursor: grabbing;
+}
+
+/* The world: laid out from the base at 100%, then moved and magnified whole. */
+.happy-infinite-canvas__world {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+}
+
+.happy-infinite-canvas__tools {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 36px;
+    padding: 0 4px;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: 0 4px 16px var(--shadow-color);
+    cursor: default;
+    transform: translateX(-50%);
+}
+
+/* Lining, tabular digits so the percentage keeps its width while a pinch runs. */
+.happy-infinite-canvas__zoom {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums lining-nums;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-infinite-canvas__divider {
+    display: block;
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 4px;
+    background: var(--divider);
+}

@@ -3,9 +3,11 @@
  * (HappyAgentAutomatonStatusCard). Its chat is the app's ordinary conversation,
  * filling the side panel with no header of its own.
  *
- *   page        the surface header band, then a blank canvas; its identity and
- *               status stand at the top of the content column, 32px under the band
- *   identity    48px face · name 20/28 600 · kind 13/18, 12px apart
+ *   page        an endless dotted canvas filling the page, the window's band laid
+ *               over its top; the automaton's card stands at the base
+ *   card        a 320px square, 20px inside: face, name and kind at its head,
+ *               the status at its foot, the summary clamped to four lines
+ *   identity    48px face over name 20/28 600 · kind 13/18, 12px apart
  *   status      1px rim, 10px radius, 16px from the frame to the ink on every side;
  *               pill and updated time, title 15/20 600, summary 13/20, 8px apart
  */
@@ -21,6 +23,7 @@
 /* ---- Page ---------------------------------------------------------------- */
 
 .happy-automaton {
+    position: relative;
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
@@ -34,38 +37,58 @@
     font-synthesis: none;
 }
 
-/* The canvas: blank but for what stands at the top of its column. */
+/* The canvas fills the whole page, its top included: the window's band lies
+   over it, transparent, so the dots run to the window's edge. */
 .happy-automaton__canvas {
-    display: flex;
-    flex: 1 1 auto;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    overflow: auto;
-    scrollbar-gutter: stable;
+    position: absolute;
+    inset: 0;
 }
 
-.happy-automaton__column {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-    width: 100%;
-    max-width: 560px;
-    margin: 0 auto;
-    padding: 32px var(--happy-content-gutter) 48px;
+.happy-automaton__header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.happy-automaton__header > * {
+    pointer-events: auto;
+}
+
+/* The automaton's own card at the base: a square tile, whose face and name
+   head it and whose status settles at its foot. */
+.happy-automaton-status.happy-automaton__card {
+    gap: 8px;
+    width: 320px;
+    height: 320px;
+    padding: 20px;
+}
+
+.happy-automaton__card > .happy-automaton-status__head {
+    margin-top: auto;
+}
+
+.happy-automaton__card .happy-automaton-status__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
 }
 
 .happy-automaton__identity {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    align-items: flex-start;
     gap: 12px;
     min-width: 0;
 }
 
 .happy-automaton__who {
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column;
+    align-self: stretch;
     min-width: 0;
 }
 

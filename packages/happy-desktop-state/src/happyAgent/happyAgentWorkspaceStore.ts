@@ -1,4 +1,5 @@
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
+import type { HappyAgentTranscriptDisplay } from "./happyAgentConversationProject.js";
 import {
     HAPPY_CLOUD_ATTACHMENT_MAX_BYTES,
     HAPPY_CLOUD_MESSAGE_MAX_FILES,
@@ -342,6 +343,8 @@ export interface HappyAgentConversationSnapshot {
     readonly entries: readonly ConversationEntry[];
     /** Who signs the agent's messages, when not Happy; see `HappyAgentChatSnapshot`. */
     readonly agentAuthor?: ConversationAuthor;
+    /** How much of the transcript is shown; see `HappyAgentTranscriptDisplay`. */
+    readonly transcriptDisplay?: HappyAgentTranscriptDisplay;
     readonly errorAssistance: readonly ConversationErrorAssistanceEntry[];
     /**
      * The conversation's composer. A source rather than the draft itself: a
@@ -3548,6 +3551,7 @@ export function happyAgentWorkspaceStoreCreate(
             detachedBackgroundProcessIds: chat.detachedBackgroundProcessIds,
             showReasoning: chat.showReasoning,
             ...(chat.agentAuthor === undefined ? {} : { agentAuthor: chat.agentAuthor }),
+            transcriptDisplay: chat.transcriptDisplay,
             expandedTurnIds: chat.expandedTurnIds,
             expandedMessageIds: chat.expandedMessageIds,
             ...(chat.usage ? { usage: chat.usage } : {}),

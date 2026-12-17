@@ -688,6 +688,8 @@ export interface HappyAgentChatSnapshot {
      * automaton is named, absent for any other conversation, which is Happy's.
      */
     readonly agentAuthor?: ConversationAuthor;
+    /** How much of the transcript is shown; see `HappyAgentTranscriptDisplay`. */
+    readonly transcriptDisplay: HappyAgentTranscriptDisplay;
     readonly connection: SessionState["connection"];
     readonly ready: boolean;
     readonly archived: boolean;
@@ -962,6 +964,7 @@ export function happyAgentChatStoreCreate(
     const output = deps.output ?? (() => undefined);
     const store = createStore<HappyAgentChatSnapshot>()(() => ({
         sessionId,
+        transcriptDisplay: deps.transcriptDisplay?.get() ?? "full",
         connection: "connecting",
         session: { type: "loading" },
         modelLocked: false,
@@ -1319,6 +1322,7 @@ export function happyAgentChatStoreCreate(
             fileEdits,
             detachedBackgroundProcessIds,
             modelLocked: connected?.modelLocked ?? false,
+            transcriptDisplay,
             ...(ownAgent === undefined
                 ? {}
                 : { agentAuthor: happyAgentConversationAgentAuthor(ownAgent) }),

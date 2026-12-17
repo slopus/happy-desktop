@@ -382,13 +382,34 @@ const NO_ANSWERED_USER_INPUTS: readonly HappyAgentAnsweredUserInput[] = [];
 const automatonReplyTranscripts = new WeakMap<readonly ChatElement[], readonly ChatElement[]>();
 const automatonReplies = new WeakMap<
     Extract<ChatElement, { kind: "tool_call" }>,
-    Extract<ChatElement, { kind: "agent_text" }> | null
+    readonly Extract<ChatElement, { kind: "agent_text" }>[]
 >();
 
-/** One `automaton_reply` call as the agent's text, or `null` while it says nothing yet. */
+/**
+ * A reply's paragraphs, each drawn as a bubble of its own: split at blank
+ * lines, never inside a fenced code block.
+ */
+function automatonReplyParagraphs(text: string): readonly string[] {
+    const paragraphs: string[] = [];
+    let current: string[] = [];
+    let fenced = false;
+    for (const line of text.split("\n")) {
+        if (/^\s*(```|~~~)/u.test(line)) fenced = !fenced;
+        if (!fenced && line.trim() === "") {
+            if (current.length > 0) paragraphs.push(current.join("\n"));
+            current = [];
+            continue;
+        }
+        current.push(line);
+    }
+    if (current.length > 0) paragraphs.push(current.join("\n"));
+    return paragraphs;
+}
+
+/** One `automaton_reply` call as the agent's text, a paragraph to each; none while it says nothing yet. */
 function automatonReplyOf(
     call: Extract<ChatElement, { kind: "tool_call" }>,
-): Extract<ChatElement, { kind: "agent_text" }> | null {
+): readonly Extract<ChatElement, { kind: "agent_text" }>[] {
     const held = automatonReplies.get(call);
     if (held !== undefined) return held;
     const text =
@@ -396,19 +417,19 @@ function automatonReplyOf(
             ? (call.arguments as { readonly text?: unknown }).text
             : undefined;
     // A refused reply never reached anyone.
-    const reply =
-        typeof text === "string" && text.trim() !== "" && call.status !== "failed"
-            ? {
-                  kind: "agent_text" as const,
-                  id: call.id,
-                  groupId: call.groupId,
-                  runId: call.runId,
-                  createdAt: call.createdAt,
-                  messageId: call.toolCallId,
-                  text,
-                  complete: call.argumentsComplete,
-              }
-            : null;
+    const paragraphs =
+        typeof text === "string" && call.status !== "failed" ? automatonReplyParagraphs(text) : [];
+    const reply = paragraphs.map((paragraph, index) => ({
+        kind: "agent_text" as const,
+        id: index === 0 ? call.id : `${call.id}:${String(index)}`,
+        groupId: call.groupId,
+        runId: call.runId,
+        createdAt: call.createdAt,
+        messageId: call.toolCallId,
+        text: paragraph,
+        // Only the last paragraph can still be growing.
+        complete: call.argumentsComplete || index < paragraphs.length - 1,
+    }));
     automatonReplies.set(call, reply);
     return reply;
 }
@@ -423,8 +444,7 @@ function automatonReplyElements(elements: readonly ChatElement[]): readonly Chat
             return element.senderAgent === undefined ? [element] : [];
         if (element.kind !== "tool_call" || element.name !== HAPPY_AGENT_AUTOMATON_REPLY_TOOL)
             return [];
-        const reply = automatonReplyOf(element);
-        return reply === null ? [] : [reply];
+        return automatonReplyOf(element);
     });
     automatonReplyTranscripts.set(elements, kept);
     return kept;

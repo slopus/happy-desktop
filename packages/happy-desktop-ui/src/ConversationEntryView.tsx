@@ -1,3 +1,4 @@
+import type { ConversationAgentMessages } from "./ConversationView";
 import { useContext, useState, type CSSProperties, type ReactNode } from "react";
 import { HappyCallRow } from "./HappyCallRow";
 import { MarkdownLayoutCacheContext } from "./MessageMarkdown";
@@ -244,6 +245,8 @@ export type ConversationEntryViewProps = {
     activityMotion?: ActivityMotion;
     /** Content/chrome policy for activity rows; independent of motion. */
     activityTreatment?: ActivityTreatment;
+    /** How the agent's messages are drawn; see `ConversationView`. */
+    agentMessages?: ConversationAgentMessages;
     /** Shows a caret at the end of a still-streaming reply body. */
     streamingCaret?: boolean;
     /** Shows or hides the intermediate entries of this message's finished turn. */
@@ -907,6 +910,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         <>
             <Message
                 agent={author?.kind === "agent"}
+                agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}
                 {...((userId) =>
