@@ -394,7 +394,7 @@ export function HappyCloudComputeFlowPage() {
                 screen="19-delete-offline"
             >
                 <List add="any" />
-                <Delete error="Happy couldn't reach the server." />
+                <Delete error="Happy couldn't connect. Check your internet connection and try again." />
             </Screen>
             <Screen detail="after the computer is deleted" number="20" screen="20-delete-done">
                 <List add="any" without="m1" />

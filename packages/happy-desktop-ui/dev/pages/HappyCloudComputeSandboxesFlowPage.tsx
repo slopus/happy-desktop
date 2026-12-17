@@ -266,7 +266,7 @@ export function HappyCloudComputeSandboxesFlowPage() {
             <Screen detail="a stop that failed" number="07" screen="07-stop-failed">
                 <List />
                 <HappyAgentComputeSandboxStopDialog
-                    error="Happy couldn't reach the sandbox. Try again."
+                    error="Happy couldn't connect. Check your internet connection and try again."
                     name="release-builder"
                     onClose={noop}
                     onConfirm={noop}

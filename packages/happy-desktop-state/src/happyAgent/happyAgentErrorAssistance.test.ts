@@ -218,7 +218,7 @@ describe("Chief of Staff error handoff", () => {
         });
         expect(happyAgentErrorAssistanceOffer({ sessionId: source, live: false, chief })).toEqual({
             kind: "refused",
-            reason: "This Happy Agent is offline or reconnecting. Try again when it is available.",
+            reason: "Happy isn't connected to this Happy Agent right now. Try again once it reconnects.",
         });
         expect(
             happyAgentErrorAssistanceOffer({
@@ -361,7 +361,7 @@ describe("Chief of Staff error handoff", () => {
         const reads = daemon.callCount("getAgentBootstrap");
         await expect(
             connection.draftAppendConfirmed("agent-chief", "diagnostic", 2_000),
-        ).rejects.toThrow("offline");
+        ).rejects.toThrow("isn't connected");
         expect(daemon.callCount("getAgentBootstrap")).toBe(reads);
         expect(daemon.callCount("saveAgentDraft")).toBe(0);
         expect(daemon.callCount("sendMessage")).toBe(0);

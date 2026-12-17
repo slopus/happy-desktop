@@ -250,7 +250,22 @@ const SPECIMENS: readonly {
         detail: "the account's servers could not be read · Try again reads them again",
         view: {
             kind: "servers",
-            servers: { status: "error", message: "Happy Cloud isn't reachable right now." },
+            servers: {
+                status: "error",
+                message:
+                    "Happy couldn't connect to Happy Cloud. Check your internet connection and try again.",
+            },
+        },
+    },
+    {
+        label: "Servers offline",
+        detail: "the device has no network: the network is blamed, never Happy Cloud",
+        view: {
+            kind: "servers",
+            servers: {
+                status: "error",
+                message: "You're offline. Connect to the internet and try again.",
+            },
         },
     },
     {

@@ -152,7 +152,11 @@ const SPECIMENS: readonly {
     {
         label: "Failed",
         detail: "Happy Cloud could not be reached · Try again resumes the step that failed",
-        view: { kind: "failed", message: "Happy Cloud isn’t reachable right now." },
+        view: {
+            kind: "failed",
+            message:
+                "Happy couldn't connect to Happy Cloud. Check your internet connection and try again.",
+        },
     },
     {
         label: "Failed joining timed out",

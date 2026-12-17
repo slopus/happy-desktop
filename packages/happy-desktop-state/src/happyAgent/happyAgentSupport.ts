@@ -6,9 +6,39 @@ import type {
     HappyAgentThinkingLevel,
 } from "./happyAgentTypes.js";
 
+/**
+ * The codes the desktop shell answers with for a request it could not get
+ * through to a server over the network, rather than one the server refused.
+ */
+export const HAPPY_AGENT_NETWORK_FAILURE_CODES: ReadonlySet<string> = new Set([
+    "unreachable",
+    "remote_unavailable",
+    "timed_out",
+]);
+
+/** What a request that never got through says: the connection, never the server. */
+export const HAPPY_AGENT_NETWORK_FAILED =
+    "Happy couldn't connect. Check your internet connection and try again.";
+
+/**
+ * Whether a request never got through to its server: the shell's own
+ * network codes, or a gateway's 502, 503 or 504 that names no failure of the
+ * server's own. The cause chain is walked, as refusals arrive wrapped.
+ */
+export function happyAgentNetworkFailure(error: unknown): boolean {
+    for (let current = error; current instanceof Error; current = current.cause) {
+        if (!(current instanceof HappyAgentApiError)) continue;
+        if (current.code !== null) return HAPPY_AGENT_NETWORK_FAILURE_CODES.has(current.code);
+        return current.status === 502 || current.status === 503 || current.status === 504;
+    }
+    return false;
+}
+
 /** Normalizes any thrown transport value into a displayable `UserError`. */
 export function happyAgentUserError(error: unknown): UserError {
     if (error instanceof UserError) return error;
+    if (happyAgentNetworkFailure(error))
+        return new UserError(HAPPY_AGENT_NETWORK_FAILED, "offline", error);
     if (error instanceof Error) return new UserError(error.message, undefined, error);
     return new UserError(String(error), undefined, error);
 }

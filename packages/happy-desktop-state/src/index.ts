@@ -21,6 +21,7 @@ export * from "./appearance/appearanceStore.js";
 export * from "./appearance/customTheme.js";
 export * from "./appearance/appearanceThemeSync.js";
 export * from "./keepAwake/keepAwakeStore.js";
+export * from "./network/happyNetworkStore.js";
 export * from "./fileDownloads/fileDownloadsStore.js";
 export * from "./commandPalette/commandPaletteStore.js";
 export * from "./commandPalette/searchStore.js";

@@ -187,7 +187,11 @@ const SPECIMENS: readonly {
         view: {
             email: EMAIL,
             kind: "signedIn",
-            teams: { message: "Happy Agent could not reach Happy Cloud.", status: "error" },
+            teams: {
+                message:
+                    "Happy couldn't connect to Happy Cloud. Check your internet connection and try again.",
+                status: "error",
+            },
         },
     },
     {

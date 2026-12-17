@@ -133,7 +133,7 @@ export function happyAgentProfilePhotoError(
     const failure = happyAgentActionFailed(error);
     if (!failure.ok && failure.failure === "offline")
         return new UserError(
-            "Happy Agent is unreachable. Try again once it is back.",
+            "Happy isn't connected right now. Try again once it reconnects.",
             undefined,
             error,
         );

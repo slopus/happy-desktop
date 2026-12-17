@@ -219,7 +219,7 @@ const BUTTONS: readonly { id: string; label: string; props: HappyCallButtonProps
         label: "Offline",
         props: {
             state: "idle",
-            unavailable: "This server is offline.",
+            unavailable: "You're offline. Happy will reconnect when your connection is back.",
             onStart: noop,
             onLeave: noop,
         },

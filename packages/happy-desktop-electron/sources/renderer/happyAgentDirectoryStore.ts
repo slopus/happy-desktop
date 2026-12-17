@@ -7,6 +7,7 @@ import {
     happyShareLinkParse,
     happyCloudWebLinkParse,
     happyCloudWebOrigin,
+    happyNetworkExplain,
     happyAgentNodeStoreCreate,
     happyAgentOnboardingCovers,
     happyAgentUserError,
@@ -22,6 +23,8 @@ import {
     type HappyAgentConnectionsStore,
     type HappyAgentNodeIdentity,
     type HappyAgentNodeStore,
+    type HappyNetworkDiagnosis,
+    type HappyNetworkStore,
     type ServerAccessAnswer,
     type ServerAccess,
     type ServerAccessRefused,
@@ -198,6 +201,11 @@ export interface HappyAgentDirectoryEntry {
     readonly status: "connecting" | "connected" | "disconnected" | "error";
     readonly protocolMismatch?: HappyAgentProtocolMismatch;
     readonly message?: string;
+    /**
+     * Why this device can't get through, while a connection that leaves it is
+     * failing; `message` then says so in the network's words, never the server's.
+     */
+    readonly network?: HappyNetworkDiagnosis;
     readonly version?: string;
     /**
      * The installation this connection reaches, as its own health reports it.
@@ -278,6 +286,12 @@ export interface HappyAgentDirectoryStore {
      * it is.
      */
     happyAgentReset?(id: string): void;
+    /**
+     * The device's network came back: every connection that leaves this
+     * device and is waiting out a failure tries again now, rather than at the
+     * end of its backoff.
+     */
+    connectionsRetry?(): void;
     /** Puts away an entry's `pictureFailure`. */
     pictureFailureDismiss?(id: string): void;
     /** Signs in again to a remote that wants it; absent without a server source. */
@@ -424,6 +438,11 @@ export interface HappyAgentDirectoryDeps {
     readonly localWebOrigin?: string;
     /** What this window's own Happy Agent is called, where it is not "This Mac". */
     readonly localLabel?: string;
+    /**
+     * Works out why a connection that leaves this device failed, so the window
+     * blames the network it is on rather than the server. Absent, nothing does.
+     */
+    readonly network?: HappyNetworkStore;
     readonly conversationOpen: (
         happyAgentId: string,
         location: HappyAgentSessionLocation,
@@ -613,6 +632,31 @@ function projectsMatch(
     );
 }
 
+/**
+ * The public address a connection that leaves this device reaches: a Happy
+ * Cloud server's or a team server's. This computer's own Happy Agent and a
+ * machine reached through the host's peer route have none.
+ */
+function networkOrigin(entry: HappyAgentDirectoryEntry): string | undefined {
+    const cloudServerName =
+        entry.remoteId === undefined ? undefined : happyCloudServerNameOf(entry.remoteId);
+    return (
+        entry.serverUrl ??
+        (cloudServerName === undefined ? undefined : happyCloudServerUrl(cloudServerName)) ??
+        entry.webOrigin
+    );
+}
+
+/** Whether the entry's connection is failing, rather than waiting on a sign-in or access. */
+function networkFailing(entry: HappyAgentDirectoryEntry): boolean {
+    return (
+        (entry.status === "error" || entry.status === "disconnected") &&
+        entry.signIn === undefined &&
+        entry.access === undefined &&
+        entry.protocolMismatch === undefined
+    );
+}
+
 function connectionRead(
     happyAgent: LocalHappyAgent,
     connection: HappyAgentConnectionSnapshot,
@@ -718,6 +762,7 @@ export function happyAgentDirectoryStoreCreate(
     let snapshot: HappyAgentDirectorySnapshot = { happyAgents: [] };
     let runtimeUnsubscribe: (() => void) | undefined;
     let browserOpenUnsubscribe: (() => void) | undefined;
+    let networkUnsubscribe: (() => void) | undefined;
     const remotes = new Map<string, LocalHappyAgent>();
     let roster: HappyAgentConnectionsStore | undefined;
     // Happy Cloud was asked for in this window, before the shell has listed it.
@@ -782,6 +827,31 @@ export function happyAgentDirectoryStoreCreate(
     let selectedRestore: string | undefined = selectedPersistence.read();
     if (selectedRestore === LOCAL_HAPPY_AGENT_ID) selectedRestore = undefined;
     let selectedWritten = selectedRestore;
+    /**
+     * Each failing connection that leaves this device, as the window shows it:
+     * the network's diagnosis and its words in place of whatever failed. One
+     * entry and one diagnosis always give the same object, so an unchanged
+     * row keeps its identity.
+     */
+    const explained = new WeakMap<
+        HappyAgentDirectoryEntry,
+        { readonly diagnosis: HappyNetworkDiagnosis; readonly entry: HappyAgentDirectoryEntry }
+    >();
+    const networkExplained = (entry: HappyAgentDirectoryEntry): HappyAgentDirectoryEntry => {
+        if (!deps.network || networkOrigin(entry) === undefined || !networkFailing(entry))
+            return entry;
+        const diagnosis = deps.network.get().diagnosis ?? "unknown";
+        const held = explained.get(entry);
+        if (held?.diagnosis === diagnosis) return held.entry;
+        const next: HappyAgentDirectoryEntry = {
+            ...entry,
+            network: diagnosis,
+            message: happyNetworkExplain(diagnosis, entry.happyCloud ? "Happy Cloud" : entry.label)
+                .message,
+        };
+        explained.set(entry, { diagnosis, entry: next });
+        return next;
+    };
     const publish = (): void => {
         const previous = snapshot.happyAgents.find(
             (entry) => entry.id === snapshot.activeHappyAgentId,
@@ -805,7 +875,7 @@ export function happyAgentDirectoryStoreCreate(
             if (!orderedIds.has(remote.entry.id)) orderedRemotes.push(remote.entry);
         snapshot = {
             activeHappyAgentId: roster?.get().selectedId ?? LOCAL_HAPPY_AGENT_ID,
-            happyAgents: [happyAgent.entry, ...orderedRemotes],
+            happyAgents: [happyAgent.entry, ...orderedRemotes].map(networkExplained),
             reordering: membership?.reordering,
             reorderError: membership?.reorderError,
             // The web app has one connection and no list to choose from, so
@@ -833,6 +903,14 @@ export function happyAgentDirectoryStoreCreate(
             selectedWritten = snapshot.activeHappyAgentId;
             selectedPersistence.write(selectedWritten);
         }
+        // A connection that leaves this device and is failing has the network
+        // it is on asked why; the store reuses an answer it has just found.
+        if (deps.network)
+            for (const entry of snapshot.happyAgents) {
+                const origin = networkOrigin(entry);
+                if (origin !== undefined && networkFailing(entry))
+                    deps.network.failureDiagnose(origin);
+            }
         for (const listener of listeners) listener();
         for (const waiter of publishWaiters) waiter();
     };
@@ -1966,6 +2044,8 @@ export function happyAgentDirectoryStoreCreate(
             if (listeners.size === 1) {
                 runtimeUnsubscribe = runtime.subscribe(localReconcile);
                 sessionsUnsubscribe = deps.serverSessions?.subscribe(() => sessionsReconcile(true));
+                // A new diagnosis changes what a failing connection says.
+                networkUnsubscribe = deps.network?.subscribe(publish);
                 browserOpenUnsubscribe = bridge.browserOpenSubscribe((url) => {
                     if (deps.appLinkTake?.(url)) return;
                     // A share link, or a web link to a Happy Cloud server
@@ -1999,6 +2079,8 @@ export function happyAgentDirectoryStoreCreate(
                 runtimeUnsubscribe = undefined;
                 browserOpenUnsubscribe?.();
                 browserOpenUnsubscribe = undefined;
+                networkUnsubscribe?.();
+                networkUnsubscribe = undefined;
                 rosterUnsubscribe?.();
                 rosterUnsubscribe = undefined;
                 roster?.[Symbol.dispose]();
@@ -2060,6 +2142,22 @@ export function happyAgentDirectoryStoreCreate(
                         )
                         .at(-1)?.id ?? null;
             roster.connectionReorder(id, afterId);
+        },
+        connectionsRetry() {
+            for (const held of [happyAgent, ...remotes.values()]) {
+                const entry = held.entry;
+                if (networkOrigin(entry) === undefined || !networkFailing(entry)) continue;
+                if (entry.session) entry.session.connection.retry();
+                else if (held !== happyAgent && held.reopen) {
+                    held.reopen();
+                    held.entry = {
+                        ...entry,
+                        status: "connecting",
+                        message: "Connecting to this Happy Agent.",
+                    };
+                }
+            }
+            publish();
         },
         happyAgentReset(id) {
             const remote = remotes.get(id);

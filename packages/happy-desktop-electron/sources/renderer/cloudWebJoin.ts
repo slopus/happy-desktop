@@ -1,4 +1,5 @@
 import {
+    HAPPY_CLOUD_NETWORK_FAILED,
     happyCloudWebOrigin,
     happyCloudInviteTokenValid,
     type HappyCloudInviteClosedCode,
@@ -179,7 +180,7 @@ function previewRead(body: Record<string, unknown>): CloudWebInvitePreview | und
     };
 }
 
-const UNREACHABLE = "Happy Cloud isn’t reachable right now. Try again.";
+const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
 
 export function cloudWebJoinStoreCreate(input: {
     readonly opened: CloudWebJoinOpened;

@@ -39,7 +39,7 @@ export function happyAgentErrorAssistanceOffer(source: {
     if (!source.live)
         return {
             kind: "refused",
-            reason: "This Happy Agent is offline or reconnecting. Try again when it is available.",
+            reason: "Happy isn't connected to this Happy Agent right now. Try again once it reconnects.",
         };
     return source.chief.refusal === undefined
         ? { kind: "open" }

@@ -1,4 +1,5 @@
 import type { HappyCloudInviteLink } from "../happyLinks/happyCloudInviteLink.js";
+import { HAPPY_CLOUD_NETWORK_FAILED } from "../network/happyNetworkStore.js";
 
 /*
  * An invitation to a Happy Cloud server, opened from its link and finished in
@@ -270,7 +271,7 @@ export interface HappyCloudInviteStore {
 /** Happy Cloud's own sentence for a token it does not know, said here for one it is never asked about. */
 const INVALID_DETAIL =
     "This invitation link is invalid. Check the link or ask for a new invitation.";
-const UNREACHABLE = "Happy Cloud isn't reachable right now.";
+const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
 const SIGNED_OUT = "Your Happy Cloud sign-in ended. Sign in to Happy Cloud, then try again.";
 
 /**

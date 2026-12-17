@@ -81,6 +81,34 @@ const states: readonly {
             explanation: "Trying to reach this agent. Your work stays open.",
         },
     },
+    {
+        name: "cloud-offline",
+        location: "Happy Agent on Acme",
+        outage: {
+            status: "reconnecting",
+            explanation:
+                "You're offline. Happy will reconnect when your connection is back. Your work stays open.",
+        },
+    },
+    {
+        name: "cloud-wifi-sign-in",
+        location: "Happy Agent on Acme",
+        outage: {
+            status: "reconnecting",
+            explanation:
+                "Your network isn't connected to the internet. If your Wi‑Fi needs a sign-in, sign in and Happy will reconnect. Your work stays open.",
+            action: { label: "Open Wi‑Fi sign-in", onSelect: noop },
+        },
+    },
+    {
+        name: "cloud-blocked",
+        location: "Happy Agent on Acme",
+        outage: {
+            status: "reconnecting",
+            explanation:
+                "Your network is blocking Happy Cloud. Try another network or turn off your VPN or proxy. Your work stays open.",
+        },
+    },
 ];
 
 function StatusFooter(props: {
@@ -248,7 +276,9 @@ export function ConnectionStatusPage() {
                                 composer={composer}
                                 onComposerSend={noop}
                                 onComposerValueChange={noop}
-                                notice={["Agent is offline. You can keep editing your draft."]}
+                                notice={[
+                                    "Happy isn't connected right now. You can keep editing your draft.",
+                                ]}
                                 submitDisabled
                             />
                         </div>

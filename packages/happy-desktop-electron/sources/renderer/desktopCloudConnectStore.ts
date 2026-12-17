@@ -1,5 +1,8 @@
 import {
+    HAPPY_AGENT_NETWORK_FAILURE_CODES,
+    HAPPY_CLOUD_NETWORK_FAILED,
     happyAgentPicturePickStoreCreate,
+    happyNetworkExplain,
     happyCloudDeviceSignInStoreCreate,
     happyCloudFlowStart,
     happyCloudFlowStep,
@@ -19,6 +22,7 @@ import {
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStore,
     type HappyCloudDeviceSignInState,
+    type HappyNetworkStore,
     type ServerAccess,
     type ServerSessionsStore,
 } from "happy-desktop-state";
@@ -37,6 +41,7 @@ import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
+    HAPPY_CLOUD_API_URL,
     happyCloudConnectionId,
     happyCloudServerNameOf,
     happyCloudServerNameValid,
@@ -202,7 +207,7 @@ const HOME_ACCOUNT_MS = 3_000;
 /** How long a server signed in from a phone may take to show as signed in here. */
 const DEVICE_SESSION_MS = 10_000;
 
-const UNREACHABLE = "Happy Cloud isn't reachable right now.";
+const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
 const unreachable = { message: UNREACHABLE } as const;
 const CREATE_FAILED = "The server couldn't be created.";
 const SIGN_IN_FAILED = "Signing in didn't work.";
@@ -290,6 +295,11 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /** Whether this app has no account yet, read as the start page opens the screen. */
     readonly firstLaunch?: () => boolean;
+    /**
+     * Why a request to Happy Cloud did not get through, so a failure blames
+     * this device's network rather than Happy Cloud. Absent, the words stay general.
+     */
+    readonly network?: HappyNetworkStore;
     readonly now?: () => number;
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
@@ -336,6 +346,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let surface: DesktopCloudConnectSurface = opened;
     let accountSeen = false;
     let said: string | undefined;
+    let networkUnsubscribe: (() => void) | undefined;
     let form: NameForm | undefined;
     let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
     let drawnAs: "form" | "row" | "reservation" | "device" | "chat" = "row";
@@ -513,7 +524,7 @@ export function desktopCloudConnectStoreCreate(input: {
             case "loadFailed":
                 return {
                     kind: "servers",
-                    servers: { status: "error", message: said ?? UNREACHABLE },
+                    servers: { status: "error", message: said ?? networkSaid() },
                 };
             case "list":
                 return listView(screen.home);
@@ -543,13 +554,27 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (drawnAs === "form" && form) return formView(screen.home, true, screen.server);
                 return listView(screen.home, screen.server);
             case "failed":
-                return { kind: "failed", message: said ?? UNREACHABLE };
+                return { kind: "failed", message: said ?? networkSaid() };
             case "reserved":
                 if (screen.asking !== undefined && deviceEntering()) return deviceEntering();
                 return reservationView(screen.home, screen.server);
             case "banned":
                 return { kind: "banned" };
         }
+    };
+
+    /** Why nothing answered, as far as this device's network can tell. */
+    const networkSaid = (): string =>
+        happyNetworkExplain(input.network?.get().diagnosis, "Happy Cloud", "once").message;
+    /**
+     * The shell's words for a refusal, except for a request that never got
+     * through: that is this device's network, and is said and diagnosed so.
+     */
+    const shellSaid = (answer: { readonly message: string; readonly code?: string }): string => {
+        if (answer.code === undefined || !HAPPY_AGENT_NETWORK_FAILURE_CODES.has(answer.code))
+            return answer.message;
+        input.network?.failureDiagnose(HAPPY_CLOUD_API_URL);
+        return networkSaid();
     };
 
     const publish = (): void => {
@@ -667,7 +692,7 @@ export function desktopCloudConnectStoreCreate(input: {
         if (answer.code === SIGN_IN_REQUIRED) return { result: EXPIRED };
         const problem = createProblem(answer.code);
         return problem === "failed"
-            ? failed(answer.message)
+            ? { ...failed(answer.message), code: answer.code }
             : { result: { type: "rejected", problem }, words: answer.message };
     };
 
@@ -885,7 +910,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const timer = setTimeout(
             () =>
                 answer({
-                    ...failed("Happy Cloud didn't answer in time. Try again."),
+                    ...failed(UNREACHABLE),
                     code: "timed_out",
                 }),
             limitMs,
@@ -1057,9 +1082,14 @@ export function desktopCloudConnectStoreCreate(input: {
         flow = next;
         if (next.screen !== before) replacement = undefined;
         if (!("home" in next.screen) || next.screen.kind === "list") acquiredClear();
-        const words = taken ? answer?.words : undefined;
+        // A request that never got through says why in the network's words,
+        // which the diagnosis fills in, never in the shell's.
+        const undelivered =
+            answer?.code !== undefined && HAPPY_AGENT_NETWORK_FAILURE_CODES.has(answer.code);
+        if (taken && undelivered) input.network?.failureDiagnose(HAPPY_CLOUD_API_URL);
+        const words = taken ? (undelivered ? networkSaid() : answer?.words) : undefined;
         const result = taken && event.type === "answer" ? event.result : undefined;
-        if (taken) said = words;
+        if (taken) said = undelivered ? undefined : words;
         // Only the answer the flow accepted counts, including a timeout while opening.
         if (
             taken &&
@@ -1184,7 +1214,7 @@ export function desktopCloudConnectStoreCreate(input: {
             if (!live()) return;
             if (!finished.ok) {
                 signInFailed(finished.code);
-                signInSet({ kind: "failed", message: finished.message });
+                signInSet({ kind: "failed", message: shellSaid(finished) });
                 return;
             }
             signedIn(way);
@@ -1239,11 +1269,11 @@ export function desktopCloudConnectStoreCreate(input: {
     /** A refused email step: why, and how long to wait when there were too many tries. */
     const emailRefused = (
         next: EmailView,
-        answer: { readonly message: string; readonly retryAfter?: number },
+        answer: { readonly message: string; readonly code?: string; readonly retryAfter?: number },
     ): void => {
         if (answer.retryAfter !== undefined)
             waiting = { until: now() + answer.retryAfter * 1000, message: answer.message };
-        emailSet({ ...next, error: answer.message });
+        emailSet({ ...next, error: shellSaid(answer) });
     };
     /** Sends a code; `resend` stays on the code step either way. */
     const emailCodeRequest = (email: string, from: EmailView, resend: boolean): void => {
@@ -1257,7 +1287,7 @@ export function desktopCloudConnectStoreCreate(input: {
         );
         void emailSignIn
             .start(email)
-            .catch(() => ({ ok: false as const, ...unreachable }))
+            .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
             .then((answer) => {
                 const shown = signInView;
                 if (!live() || (shown?.kind !== "email" && shown?.kind !== "emailCode")) return;
@@ -1409,7 +1439,14 @@ export function desktopCloudConnectStoreCreate(input: {
         get: () => view,
         subscribe(listener) {
             listeners.add(listener);
-            return () => listeners.delete(listener);
+            // A new diagnosis changes what a failure on show says.
+            if (listeners.size === 1) networkUnsubscribe = input.network?.subscribe(publish);
+            return () => {
+                listeners.delete(listener);
+                if (listeners.size > 0) return;
+                networkUnsubscribe?.();
+                networkUnsubscribe = undefined;
+            };
         },
         surface: () => surface,
         replacementAnswer(replace) {
@@ -1506,7 +1543,7 @@ export function desktopCloudConnectStoreCreate(input: {
                                 : reserving
                                   ? "unreachable"
                                   : "idle",
-                            ...(answer.ok || reserving ? {} : { error: answer.message }),
+                            ...(answer.ok || reserving ? {} : { error: shellSaid(answer) }),
                         };
                         publish();
                     });
@@ -1547,7 +1584,7 @@ export function desktopCloudConnectStoreCreate(input: {
                     if (!live()) return;
                     if (answer.ok) return signedIn();
                     signInFailed(answer.code);
-                    signInSet(welcome({ login, password: "", error: answer.message }));
+                    signInSet(welcome({ login, password: "", error: shellSaid(answer) }));
                 });
         },
         emailOpen() {
@@ -1579,7 +1616,7 @@ export function desktopCloudConnectStoreCreate(input: {
             emailSet({ ...shown, busy: true, resent: undefined, error: undefined });
             void Promise.resolve(signedOut)
                 .then(() => emailSignIn.verify(email, code))
-                .catch(() => ({ ok: false as const, ...unreachable }))
+                .catch(() => ({ ok: false as const, code: "unreachable", ...unreachable }))
                 .then((answer) => {
                     const shown = signInView;
                     if (!live() || shown?.kind !== "emailCode") return;

@@ -5512,7 +5512,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             if (save.confirmation) {
                 save.confirmation.finish(
                     new Error(
-                        "This Happy Agent is offline or updating. Try again when it is available.",
+                        "Happy isn't connected to this Happy Agent right now, or it is updating. Try again once it reconnects.",
                     ),
                 );
                 return save.mutationId;
@@ -7459,7 +7459,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         async draftAppendConfirmed(sessionId, text, updatedAt) {
             if (writesHeld())
                 throw new Error(
-                    "This Happy Agent is offline or updating. Try again when it is available.",
+                    "Happy isn't connected to this Happy Agent right now, or it is updating. Try again once it reconnects.",
                 );
             if (draftRevisions.has(sessionId))
                 throw new Error("The Chief of Staff draft is still saving. Try again.");

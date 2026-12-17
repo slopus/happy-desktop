@@ -251,7 +251,7 @@ export function HappyCloudTunnelsFlowPage() {
             <Screen detail="removing a route" number="11" screen="11-route-remove">
                 <List />
                 <HappyAgentTunnelRouteRemoveDialog
-                    error="Happy couldn't reach the server."
+                    error="Happy couldn't connect. Check your internet connection and try again."
                     name="grafana.internal"
                     onClose={noop}
                     onConfirm={noop}

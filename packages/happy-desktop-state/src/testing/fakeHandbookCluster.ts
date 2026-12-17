@@ -767,7 +767,9 @@ export function fakeHandbookClusterCreate(
             if (fault !== -1) {
                 const [entry] = faults.splice(fault, 1);
                 if (entry!.status === undefined)
-                    throw new Error("Happy couldn't reach the server.");
+                    throw new Error(
+                        "Happy couldn't connect. Check your internet connection and try again.",
+                    );
                 throw new HappyCloudRequestRefusal(
                     "Refused.",
                     undefined,
