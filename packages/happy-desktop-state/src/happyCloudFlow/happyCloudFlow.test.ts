@@ -29,7 +29,7 @@ import {
  * server 17 is "s17", name 7 is "n7", pass 40 is "p40".
  */
 
-const VECTORS_SHA256 = "a7d4e39e945fe5e65f53876207f08a10196c73c0096193a88ed5212760079b28";
+const VECTORS_SHA256 = "f324a6609cd7ec37d4231ab0fff1fb8ced4443ce83fc6b5a72f0b10e59b2f385";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 type JsonObject = { readonly [key: string]: Json };
