@@ -243,10 +243,6 @@ export interface HappyAgentDirectoryEntry {
     readonly taskRepositories?: Pick<HappyAgentTaskRepositoriesSnapshot, "tasks" | "changed">;
     /** Task acts the host refused, with the reason to show. */
     readonly taskFailures: HappyAgentSessionListSnapshot["taskFailures"];
-    /** The reader's pin groups; absent from a server without pins. */
-    readonly taskPins?: HappyAgentSessionListSnapshot["taskPins"];
-    /** Why the last pin change did not go through. */
-    readonly taskPinFailure?: HappyAgentSessionListSnapshot["taskPinFailure"];
     /** The task open in the window while it is not in the reader's list; see the workspace's. */
     readonly taskVisiting?: HappyAgentTask;
     readonly session?: HappyAgentSession;
@@ -568,8 +564,6 @@ function projectsRead(
     | "botFailures"
     | "tasks"
     | "taskFailures"
-    | "taskPins"
-    | "taskPinFailure"
     | "taskVisiting"
 > {
     const workspace = session.workspace.get();
@@ -585,8 +579,6 @@ function projectsRead(
         botFailures: workspace.list.botFailures,
         tasks: workspace.list.tasks,
         taskFailures: workspace.list.taskFailures,
-        taskPins: workspace.list.taskPins,
-        taskPinFailure: workspace.list.taskPinFailure,
         taskVisiting: workspace.taskVisiting,
     };
 }
@@ -604,8 +596,6 @@ function projectsMatch(
         | "botFailures"
         | "tasks"
         | "taskFailures"
-        | "taskPins"
-        | "taskPinFailure"
         | "taskVisiting"
     >,
 ): boolean {
@@ -619,8 +609,6 @@ function projectsMatch(
         entry.botFailures === next.botFailures &&
         entry.tasks === next.tasks &&
         entry.taskFailures === next.taskFailures &&
-        entry.taskPins === next.taskPins &&
-        entry.taskPinFailure === next.taskPinFailure &&
         entry.taskVisiting === next.taskVisiting
     );
 }
@@ -1256,8 +1244,6 @@ export function happyAgentDirectoryStoreCreate(
             botFailures: NO_BOT_FAILURES,
             tasks: NO_TASKS,
             taskFailures: NO_TASK_FAILURES,
-            taskPins: undefined,
-            taskPinFailure: undefined,
             taskVisiting: undefined,
             session: undefined,
             setup: undefined,

@@ -369,7 +369,6 @@ export async function createClusterLeaveFixture(options: {
         version: NEVER,
         updatedAt: 0,
     };
-    const taskPins = { revision: 0, groups: [] };
     const feedCounts = { unread: 0, highlightsUnread: 0, unreadByView: { main: 0, team: 0 } };
 
     const runCreate = (agent: Agent, kind?: "standalone"): Run => {
@@ -784,8 +783,6 @@ export async function createClusterLeaveFixture(options: {
                     return json(res, { settings: [] });
                 case "/v0/feed":
                     return json(res, { items: [], nextCursor: null, ...feedCounts });
-                case "/v0/tasks/pins":
-                    return json(res, taskPins);
                 case "/v0/tasks":
                     return json(res, {
                         tasks: (url.searchParams.get("scope") === "joined"
@@ -810,7 +807,6 @@ export async function createClusterLeaveFixture(options: {
                         archivedAgents: [],
                         tasks: [...tasks.values()].map((task) => taskView(task, userId)),
                         taskMemberships: joined(userId),
-                        taskPins,
                         feedUnread: feedCounts,
                         cursor: cursor(),
                     });

@@ -139,8 +139,6 @@ export type {
 export * from "./feed/feed.js";
 export * from "./activities/activities.js";
 export * from "./automata/automata.js";
-export * from "./folders/folderTypes.js";
-export * from "./folders/folderTree.js";
 export * from "./conversationReads/conversationReadTypes.js";
 export type {
     HappyAgentInlineArtifact,
@@ -458,7 +456,6 @@ export {
     happyAgentTasksJoined,
 } from "./happyAgent/happyAgentTasks.js";
 export * from "./happyAgent/happyAgentTaskLayout.js";
-export * from "./happyAgent/happyAgentTaskPins.js";
 export * from "./happyAgent/happyAgentWindowStore.js";
 export * from "./happyAgent/happyAgentWorkspacePlace.js";
 export * from "./happyAgent/happyAgentWorkspaceMemory.js";

@@ -132,8 +132,6 @@ export type CommandPaletteCommand =
           readonly happyAgentId: string;
           readonly automatonId: string;
       }
-    /** A folder, opened and brought into view in the sidebar. */
-    | { readonly kind: "folderReveal"; readonly folderId: string }
     /** A bot the reader has never talked to: their conversation with it, made and opened. */
     | { readonly kind: "botOpen"; readonly happyAgentId: string; readonly botId: string }
     /** A folder or file in a vault, opened in its vault as its own row there would open it. */
@@ -1977,17 +1975,6 @@ function remoteRow(
                         kind: "messagingChannelOpen",
                         channelId: hit.channelId as HappyMessagingChannelId,
                     },
-                },
-            };
-        case "folder":
-            return {
-                row: {
-                    kind: "command",
-                    id: hit.key,
-                    title: hit.name,
-                    meta: hit.parentId === null ? "Folder" : "Subfolder",
-                    glyph: { kind: "icon", name: "folder" },
-                    command: { kind: "folderReveal", folderId: hit.folderId },
                 },
             };
         case "surface": {

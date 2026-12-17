@@ -155,14 +155,6 @@ const v2Hit = Type.Union([
         snippet: Type.String(),
         createdAt: Type.Number(),
     }),
-    Type.Object({
-        ...hitFields,
-        type: Type.Literal("folder"),
-        folderId: Type.String(),
-        name: Type.String(),
-        // 1.11: the folder it is in; absent from a server without subfolders.
-        parentId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
-    }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
 type WireHit = SearchResult | SpaceHit | V2Hit;
@@ -187,7 +179,6 @@ const V2_TYPES = [
     "bot",
     "automaton",
     "channel",
-    "folder",
 ] as const;
 const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial: Type.Boolean() });
 
@@ -452,14 +443,6 @@ function hitProject(
                 name: result.name,
                 joined: result.joined,
                 archived: result.archived,
-            };
-        case "folder":
-            return {
-                ...base,
-                type: "folder",
-                folderId: result.folderId,
-                name: result.name,
-                parentId: result.parentId ?? null,
             };
     }
 }

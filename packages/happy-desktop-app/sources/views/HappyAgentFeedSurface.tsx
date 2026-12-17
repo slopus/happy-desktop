@@ -73,12 +73,11 @@ const inboxNone = () => INBOX_NONE;
 const PEOPLE_NONE: ReadonlyMap<string, string> = new Map();
 const peopleNone = () => PEOPLE_NONE;
 
-/** What an inbox entry needs named: who did it, where, and which folder. */
+/** What an inbox entry needs named: who did it, and where. */
 interface InboxWorld {
     readonly bots: readonly HappyAgentBot[];
     readonly people: HappyAgentArtifactPeopleStore | undefined;
     readonly place: ((conversation: HappyInboxConversation) => string | undefined) | undefined;
-    readonly folderName: ((folderId: string) => string | undefined) | undefined;
 }
 
 /** "Mia", or an agent's name; a person not known yet is asked for. */
@@ -114,8 +113,15 @@ function inboxActorOf(
     };
 }
 
-/** One inbox entry in the Feed's words: who did what to the reader, and where. */
-function inboxFeedEntryOf(entry: HappyInboxEntry, world: InboxWorld): HappyAgentFeedEntry {
+/**
+ * One inbox entry in the Feed's words: who did what to the reader, and where.
+ * A folder shared with them is shown as nothing: the sidebar has no folders.
+ */
+function inboxFeedEntryOf(
+    entry: HappyInboxEntry,
+    world: InboxWorld,
+): HappyAgentFeedEntry | undefined {
+    if (entry.kind === "folder_shared") return undefined;
     const actor = inboxActorOf(entry, world);
     const place = entry.conversation === null ? undefined : world.place?.(entry.conversation);
     const where = place === undefined ? "" : ` in ${place}`;
@@ -124,12 +130,7 @@ function inboxFeedEntryOf(entry: HappyInboxEntry, world: InboxWorld): HappyAgent
             ? `${actor.name} mentioned you${where}`
             : entry.kind === "reaction"
               ? `${actor.name} reacted ${entry.emoji ?? ""} to your message${where}`
-              : entry.kind === "pin"
-                ? `${actor.name} pinned your message${where}`
-                : `${actor.name} shared ${
-                      (entry.folderId === null ? undefined : world.folderName?.(entry.folderId)) ??
-                      "a folder"
-                  } with you`;
+              : `${actor.name} pinned your message${where}`;
     return {
         id: entry.id,
         subject: "unknown",
@@ -421,9 +422,7 @@ export function HappyAgentFeedSurface(props: {
     people?: HappyAgentArtifactPeopleStore;
     /** A conversation's name as an inbox row says where: "#humans", "Mia", a bot's name. */
     inboxPlace?: (conversation: HappyInboxConversation) => string | undefined;
-    /** A shared folder's name. */
-    folderName?: (folderId: string) => string | undefined;
-    /** Goes to what an inbox entry is about: its message, or its folder. */
+    /** Goes to what an inbox entry is about: its message. */
     onInboxOpen?: (entry: HappyInboxEntry) => void;
 }) {
     const inboxStore = props.inbox;
@@ -521,14 +520,15 @@ export function HappyAgentFeedSurface(props: {
         bots: list.bots,
         people: props.people,
         place: props.inboxPlace,
-        folderName: props.folderName,
     };
     const forYou =
         inboxStore === undefined
             ? undefined
             : {
                   list: {
-                      items: inbox.entries.map((entry) => inboxFeedEntryOf(entry, inboxWorld)),
+                      items: inbox.entries.flatMap(
+                          (entry) => inboxFeedEntryOf(entry, inboxWorld) ?? [],
+                      ),
                       loading: inbox.status === "loading",
                       hasMore: inbox.hasMore,
                       loadingMore: inbox.loadingMore,

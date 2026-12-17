@@ -841,20 +841,6 @@
     pointer-events: none;
 }
 
-/* Carried in a tree, the rows let the line or the ring under them read
-   through: the rows they pass over hold still and say where they land. */
-.happy-sidebar__body-content[data-tree-drag] .happy-sidebar__item[data-dragging],
-.happy-sidebar__body-content[data-tree-drag] .happy-sidebar__tree-drag-surface {
-    opacity: 0.6;
-}
-
-/* The row a row carried in a tree would land inside: ringed, since nothing
-   between rows marks it. */
-.happy-sidebar__item[data-drop-into] {
-    background: var(--surface-ripple);
-    box-shadow: inset 0 0 0 2px var(--text-link);
-}
-
 .happy-sidebar__tree-geometry {
     position: absolute;
     inset: 0;
@@ -1066,12 +1052,6 @@
 
 .happy-sidebar__section-item:hover .happy-sidebar__section-item-label {
     color: var(--text);
-}
-
-/* A folded heading's count sits after its title, never over the fold. */
-.happy-sidebar__section-item-badge {
-    flex: none;
-    margin-left: 6px;
 }
 
 /* The same 18px box, on the same trailing column, as a row's own fold. Like a

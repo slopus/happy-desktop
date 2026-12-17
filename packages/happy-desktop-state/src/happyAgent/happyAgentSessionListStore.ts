@@ -12,17 +12,6 @@ import {
     happyAgentTasksJoined,
 } from "./happyAgentTasks.js";
 import {
-    happyAgentTaskPinGlyphWire,
-    happyAgentTaskPinsApply,
-    happyAgentTaskPinsTaskIds,
-    type HappyAgentTaskPinChange,
-    type HappyAgentTaskPinGlyph,
-    type HappyAgentTaskPinGroupId,
-    type HappyAgentTaskPins,
-    type HappyAgentTaskPinTarget,
-} from "./happyAgentTaskPins.js";
-import { cuid2Create } from "../utils/cuid2Create.js";
-import {
     happyAgentTaskLayoutNormalise,
     happyAgentTaskLayoutSame,
     happyAgentTaskLayoutTabsOver,
@@ -202,19 +191,6 @@ export interface HappyAgentSessionListSnapshot {
      * identity, so a refusal can never land on a later attempt's row.
      */
     readonly worktreeCreateFailures: ReadonlyMap<HappyAgentWorktreeId, UserError>;
-    /**
-     * The reader's pin groups, with the pin changes this window has asked for
-     * and the server has not yet answered laid over the server's own state, so
-     * a pinned row stands where the hand put it from the first frame and the
-     * server's answer moves nothing. Absent from a server without pins: `tasks`
-     * then keeps the reader's own order and nothing offers to pin.
-     *
-     * A pinned task is still one of `tasks`, which on such a server are in
-     * Recent's order: Recent is `tasks` without the pinned ones.
-     */
-    readonly taskPins?: HappyAgentTaskPins;
-    /** Why the last pin change the reader asked for did not go through. */
-    readonly taskPinFailure?: UserError;
 }
 
 /** A refused act on one task, and the host's reason. */
@@ -552,34 +528,6 @@ export interface HappyAgentSessionListStore {
     ): Promise<void>;
     /** Puts away the reason the task's last act was refused, without acting on it again. */
     taskFailureDismiss(taskId: HappyAgentTaskId): void;
-    /**
-     * Pins a task into one of the reader's groups, or into a new group made
-     * for it, last among the groups; or moves it there when it is pinned
-     * already. It stands there at once; a refusal puts it back and is stated
-     * in `taskPinFailure`. Only on a server with `taskPins`.
-     */
-    taskPin(taskId: HappyAgentTaskId, target: HappyAgentTaskPinTarget): void;
-    /** Unpins a task: it goes back to the very top of Recent at once. */
-    taskUnpin(taskId: HappyAgentTaskId): void;
-    taskPinGroupRename(groupId: HappyAgentTaskPinGroupId, name: string): void;
-    /** Gives the group a glyph, or takes its mark away, an uploaded picture included. */
-    taskPinGroupGlyphUpdate(
-        groupId: HappyAgentTaskPinGroupId,
-        glyph: HappyAgentTaskPinGlyph | null,
-    ): void;
-    /** Makes a picture the group's mark; it shows once the server has it. */
-    taskPinGroupImageUpload(groupId: HappyAgentTaskPinGroupId, image: Blob): void;
-    /** Folds the group shut or opens it, on every device the reader uses. */
-    taskPinGroupCollapsedUpdate(groupId: HappyAgentTaskPinGroupId, collapsed: boolean): void;
-    /** Moves a group after `afterGroupId`, or first when null. */
-    taskPinGroupReorder(
-        groupId: HappyAgentTaskPinGroupId,
-        afterGroupId: HappyAgentTaskPinGroupId | null,
-    ): void;
-    /** Deletes a group; its tasks go back to the top of Recent in the group's order. */
-    taskPinGroupDelete(groupId: HappyAgentTaskPinGroupId): void;
-    /** Puts away the reason the last pin change did not go through. */
-    taskPinFailureDismiss(): void;
     /** Puts away the reason the subtask's last act was refused, without acting on it again. */
     subtaskFailureDismiss(sessionId: HappyAgentSessionId): void;
     /** Puts away the reason the bot's last archive was refused, without archiving it again. */
@@ -817,12 +765,6 @@ export interface HappyAgentSessionListDeps {
         | "switchModel"
         | "sessionModeSaveWait"
         | "unarchiveTask"
-        | "taskPin"
-        | "taskUnpin"
-        | "taskPinGroupUpdate"
-        | "taskPinGroupImageSet"
-        | "taskPinGroupReorder"
-        | "taskPinGroupDelete"
     > & {
         readonly projects: Pick<HappyAgentConnection["projects"], "archive" | "clone">;
     };
@@ -2019,67 +1961,6 @@ export function happyAgentSessionListStoreCreate(
         | undefined;
 
     /**
-     * Pin changes this window asked for, oldest first, each laid over the
-     * server's pin state until that state includes it: until the server's
-     * answer carried a revision the catalog has reached, or until it refused.
-     * Every change states its place absolutely, so laying one over a state
-     * that already holds it changes nothing, and the answer moves nothing.
-     */
-    const taskPinPending: { readonly change: HappyAgentTaskPinChange; revision?: number }[] = [];
-    const taskPinGroupIdCreate = cuid2Create(Date.now);
-    /** The server's pins with every pending change laid over them, settling those it holds. */
-    const taskPinsProject = (catalog: HappyAgentProjectCatalog): HappyAgentTaskPins | undefined => {
-        const server = catalog.taskPins;
-        if (server === undefined) return undefined;
-        for (let index = taskPinPending.length - 1; index >= 0; index -= 1) {
-            const revision = taskPinPending[index]!.revision;
-            if (revision !== undefined && revision <= server.revision)
-                taskPinPending.splice(index, 1);
-        }
-        return taskPinPending.reduce(
-            (pins, pending) => happyAgentTaskPinsApply(pins, pending.change),
-            server,
-        );
-    };
-
-    /**
-     * Lays one pin change over the list at once and sends it. A change the
-     * server took stays laid over until the catalog holds its answer; one it
-     * refused is taken away, which glides its rows back, and says why.
-     */
-    const taskPinChange = (change: HappyAgentTaskPinChange, send: () => Promise<number>): void => {
-        if (disposed || internal.getState().catalog.taskPins === undefined) return;
-        const pending: { readonly change: HappyAgentTaskPinChange; revision?: number } = {
-            change,
-        };
-        taskPinPending.push(pending);
-        store.setState({ ...store.getState(), taskPinFailure: undefined });
-        publish();
-        void send().then(
-            (revision) => {
-                if (disposed) return;
-                pending.revision = revision;
-                publish();
-            },
-            (error: unknown) => {
-                if (disposed) return;
-                const at = taskPinPending.indexOf(pending);
-                if (at >= 0) taskPinPending.splice(at, 1);
-                store.setState({ ...store.getState(), taskPinFailure: happyAgentUserError(error) });
-                publish();
-            },
-        );
-    };
-
-    /** A picture for a group, which shows once the server has it; only a refusal is stated. */
-    const taskPinGroupImageSend = (groupId: HappyAgentTaskPinGroupId, image: Blob): void => {
-        void deps.connectActions.taskPinGroupImageSet(groupId, image).catch((error: unknown) => {
-            if (disposed) return;
-            store.setState({ ...store.getState(), taskPinFailure: happyAgentUserError(error) });
-        });
-    };
-
-    /**
      * The reader's list and the browsable directory, with this window's pending
      * leaves and moves laid over the host's catalog. Each pending act is settled
      * here the moment the catalog agrees with it, so it never outlives the
@@ -2366,7 +2247,6 @@ export function happyAgentSessionListStoreCreate(
         const projectedBots = layoutsLay(botsProject(internal.getState().catalog), false);
         const catalog = internal.getState().catalog;
         const taskLists = tasksProject(layoutsLay(catalog.tasks, true));
-        const projectedPins = taskPinsProject(catalog);
         store.setState((previous) => {
             const bots = tasksPreserve(previous.bots, projectedBots);
             // An unchanged project keeps its previous object — and with it the
@@ -2387,12 +2267,6 @@ export function happyAgentSessionListStoreCreate(
             const taskDirectory = tasksPreserve(previous.taskDirectory, taskLists.taskDirectory);
             const tasksArchived = tasksPreserve(previous.tasksArchived, taskLists.tasksArchived);
             const tasksJoining = tasksJoiningProject(previous.tasksJoining);
-            const taskPins =
-                projectedPins !== undefined &&
-                previous.taskPins !== undefined &&
-                deepEqual(previous.taskPins, projectedPins)
-                    ? previous.taskPins
-                    : projectedPins;
             // The revision alone is worth a notification: a read that confirmed the
             // list is unchanged is still the host's answer, and it is what a
             // subscriber waiting on authoritative truth is waiting for. A
@@ -2407,7 +2281,6 @@ export function happyAgentSessionListStoreCreate(
                 previous.taskDirectory === taskDirectory &&
                 previous.tasksArchived === tasksArchived &&
                 previous.tasksJoining === tasksJoining &&
-                previous.taskPins === taskPins &&
                 previous.archivedSessions === archivedSessions &&
                 previous.catalogRevision === catalogRevision
             )
@@ -2423,7 +2296,6 @@ export function happyAgentSessionListStoreCreate(
                 tasks,
                 tasksArchived,
                 tasksJoining,
-                taskPins,
             };
         });
     };
@@ -4093,97 +3965,6 @@ export function happyAgentSessionListStoreCreate(
             };
         },
         taskFailureDismiss: taskFailureWithdraw,
-        taskPin: (taskId, target) => {
-            const pins = store.getState().taskPins;
-            if (pins === undefined) return;
-            if (target.kind === "group") {
-                taskPinChange(
-                    {
-                        kind: "taskPinned",
-                        taskId,
-                        groupId: target.groupId,
-                        afterTaskId: target.afterTaskId,
-                    },
-                    () =>
-                        deps.connectActions.taskPin(taskId, {
-                            groupId: target.groupId,
-                            afterTaskId: target.afterTaskId,
-                        }),
-                );
-                return;
-            }
-            const groupId = taskPinGroupIdCreate() as HappyAgentTaskPinGroupId;
-            const afterGroupId = pins.groups.at(-1)?.id ?? null;
-            const name = target.name.trim();
-            taskPinChange(
-                {
-                    kind: "taskPinned",
-                    taskId,
-                    groupId,
-                    afterTaskId: null,
-                    newGroup: { name, glyph: target.glyph, afterGroupId },
-                },
-                () =>
-                    deps.connectActions.taskPin(taskId, {
-                        newGroup: {
-                            id: groupId,
-                            name,
-                            glyph:
-                                target.glyph === null
-                                    ? null
-                                    : happyAgentTaskPinGlyphWire(target.glyph),
-                            afterGroupId,
-                        },
-                    }),
-            );
-            // The picture follows the group it is for: the connection sends
-            // pin changes in the order they were asked for.
-            if (target.image !== undefined) taskPinGroupImageSend(groupId, target.image);
-        },
-        taskUnpin: (taskId) => {
-            const pins = store.getState().taskPins;
-            if (pins === undefined || !happyAgentTaskPinsTaskIds(pins).has(taskId)) return;
-            taskPinChange({ kind: "taskUnpinned", taskId }, () =>
-                deps.connectActions.taskUnpin(taskId),
-            );
-        },
-        taskPinGroupRename: (groupId, name) => {
-            const trimmed = name.trim();
-            if (trimmed === "") return;
-            taskPinChange({ kind: "groupUpdated", groupId, name: trimmed }, () =>
-                deps.connectActions.taskPinGroupUpdate(groupId, { name: trimmed }),
-            );
-        },
-        taskPinGroupGlyphUpdate: (groupId, glyph) =>
-            taskPinChange({ kind: "groupUpdated", groupId, glyph }, () =>
-                deps.connectActions.taskPinGroupUpdate(groupId, {
-                    glyph: glyph === null ? null : happyAgentTaskPinGlyphWire(glyph),
-                }),
-            ),
-        taskPinGroupImageUpload: (groupId, image) => {
-            if (store.getState().taskPins === undefined) return;
-            store.setState({ ...store.getState(), taskPinFailure: undefined });
-            taskPinGroupImageSend(groupId, image);
-        },
-        taskPinGroupCollapsedUpdate: (groupId, collapsed) =>
-            taskPinChange({ kind: "groupUpdated", groupId, collapsed }, () =>
-                deps.connectActions.taskPinGroupUpdate(groupId, { collapsed }),
-            ),
-        taskPinGroupReorder: (groupId, afterGroupId) =>
-            taskPinChange({ kind: "groupMoved", groupId, afterGroupId }, () =>
-                deps.connectActions.taskPinGroupReorder(groupId, afterGroupId),
-            ),
-        taskPinGroupDelete: (groupId) => {
-            const group = store.getState().taskPins?.groups.find((entry) => entry.id === groupId);
-            if (group === undefined) return;
-            taskPinChange({ kind: "groupDeleted", groupId }, () =>
-                deps.connectActions.taskPinGroupDelete(groupId),
-            );
-        },
-        taskPinFailureDismiss: () => {
-            if (store.getState().taskPinFailure === undefined) return;
-            store.setState({ ...store.getState(), taskPinFailure: undefined });
-        },
         subtaskFailureDismiss: subtaskFailureWithdraw,
         botFailureDismiss: botFailureWithdraw,
         taskRename: (taskId, name) =>
