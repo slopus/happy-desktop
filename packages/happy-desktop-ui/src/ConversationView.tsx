@@ -129,6 +129,9 @@ import {
 } from "./mediaVideoFrames";
 
 /** The transcript's first row: what it shows, and how tall it is at a row width. */
+/** How a conversation draws its agent's messages. */
+export type ConversationAgentMessages = "prose" | "bubbles";
+
 export type ConversationLeadingHeader = {
     readonly content: ReactNode;
     /** Computed from the block's own data, like every row's height; never measured. */
@@ -216,6 +219,11 @@ export type ConversationViewProps = {
     motion?: ActivityMotion;
     /** Activity-row content/chrome policy, independent of animation. */
     activityTreatment?: ActivityTreatment;
+    /**
+     * How the agent's messages are drawn: as prose on the surface, or as
+     * bubbles like a person's, as an automaton's replies are. Prose by default.
+     */
+    agentMessages?: ConversationAgentMessages;
     /**
      * The global switch for a caret at the end of a still-streaming reply.
      * Off by default, preserving the historical no-caret text stream.
@@ -1061,6 +1069,7 @@ export function ConversationView(props: ConversationViewProps) {
         const inlinePage = inlinePageOf(entry);
         return {
             activityTreatment: props.activityTreatment,
+            ...(props.agentMessages === undefined ? {} : { agentMessages: props.agentMessages }),
             errorAssistance: errorAssistanceFor(entry),
             ...((failure) => (failure ? { failure: failureRowContext(failure) } : {}))(
                 failureFor(entry),
@@ -1209,6 +1218,7 @@ export function ConversationView(props: ConversationViewProps) {
                             props.viewerId,
                             props.people,
                             props.activityTreatment,
+                            props.agentMessages,
                             rowExpansion,
                             conversationReferencesSignature(steering.transcript, props.references),
                             inlinePageGeneration,
@@ -1379,6 +1389,9 @@ export function ConversationView(props: ConversationViewProps) {
                                     onInvalidMessageReport={props.onInvalidMessageReport}
                                     activityMotion={props.motion}
                                     activityTreatment={props.activityTreatment}
+                                    {...(props.agentMessages === undefined
+                                        ? {}
+                                        : { agentMessages: props.agentMessages })}
                                     {...(props.streamingCaret === undefined
                                         ? {}
                                         : { streamingCaret: props.streamingCaret })}

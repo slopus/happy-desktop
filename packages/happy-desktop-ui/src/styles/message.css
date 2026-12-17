@@ -583,6 +583,28 @@
     opacity: 1;
 }
 
+/* An agent's message as a bubble (an automaton's replies): the same neutral
+   raised bubble a person's incoming message wears, its text on the same start
+   line as theirs. Each paragraph is a message of its own, so a reply reads as
+   a run of bubbles under one name. */
+.happy-message[data-agent][data-agent-bubble] {
+    padding-right: 32px;
+    padding-left: 18px;
+}
+
+.happy-message[data-agent][data-agent-bubble] .happy-message__incoming-line > .happy-message__body {
+    flex: 0 1 auto;
+}
+
+.happy-message[data-agent][data-agent-bubble] .happy-message__body {
+    width: fit-content;
+    max-width: 76%;
+    padding: 10px 12px;
+    border-radius: var(--happy-radius-md);
+    background: var(--surface-pressed);
+    color: var(--text);
+}
+
 /* Incoming human: neutral raised bubble on the left. */
 .happy-message:not([data-agent]):not([data-own]) .happy-message__body {
     background: var(--surface-pressed);

@@ -304,6 +304,11 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     placeholderSeed?: string;
     /** The conversation's own agent, which wears the Happy logo while it has no picture. */
     brandAvatar?: boolean;
+    /**
+     * An agent's message drawn as a bubble, as a person's incoming one is,
+     * under the agent's name and face: an automaton's replies.
+     */
+    agentBubble?: boolean;
     /** Unframed entity artwork, shared with its sidebar row and tab. */
     imageMark?: { src: string; srcSet?: string; alt?: string };
     /** Inline photo attachments rendered as a clickable thumbnail grid. */
@@ -506,6 +511,7 @@ export function Message(props: MessageProps) {
         "imageUrl",
         "placeholderSeed",
         "brandAvatar",
+        "agentBubble",
         "imageMark",
         "images",
         "onImageOpen",
@@ -911,6 +917,7 @@ export function Message(props: MessageProps) {
             {...rest}
             className={["happy-message", local.className].filter(Boolean).join(" ")}
             data-agent={local.agent ? "" : undefined}
+            data-agent-bubble={local.agent && local.agentBubble ? "" : undefined}
             data-own={local.own ? "" : undefined}
             data-own-actions={ownActions ? "" : undefined}
             data-compact={grouped() ? "" : undefined}

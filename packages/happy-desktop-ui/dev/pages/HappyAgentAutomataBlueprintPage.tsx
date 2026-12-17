@@ -212,7 +212,7 @@ const TRANSCRIPT: readonly ChatElement[] = [
     reply(
         "g2",
         30,
-        "Yes. **Sidebar rows no longer jump on drop** is in this build, along with 11 other changes.",
+        "Yes. **Sidebar rows no longer jump on drop** is in this build.\n\nIt ships with 11 other changes; the full list is in the release notes.",
     ),
     runEnd("g2", 30),
     tool("g3", 4, "create_subtask", { title: "Verify the preview on macOS" }),
@@ -220,7 +220,7 @@ const TRANSCRIPT: readonly ChatElement[] = [
     reply(
         "g3",
         2,
-        "Signed and notarizing. A subtask is checking the build on macOS; I'll post once Apple accepts it.",
+        "Signed and notarizing.\n\nA subtask is checking the build on macOS; I'll post once Apple accepts it.",
     ),
     runEnd("g3", 2),
 ];
@@ -274,6 +274,8 @@ function composerOf(text: string, sending: boolean): ComposerSnapshot {
 function AutomatonChat(props: {
     readonly entries: readonly ConversationEntry[];
     readonly draft?: string;
+    /** The full transcript draws the agent as prose, as any agent's chat does. */
+    readonly full?: boolean;
 }) {
     const [text, setText] = useState(props.draft ?? "");
     const [sending, setSending] = useState(false);
@@ -287,6 +289,7 @@ function AutomatonChat(props: {
     return (
         <ConversationView
             agentAuthor={AUTHOR}
+            {...(props.full ? {} : { agentMessages: "bubbles" as const })}
             dock={
                 <ConversationDock
                     composer={composerOf(text, sending)}
@@ -509,7 +512,7 @@ export function HappyAgentAutomataBlueprintPage() {
                             key={index}
                             style={{ borderRadius: "12px", flex: "1 1 0%", overflow: "hidden" }}
                         >
-                            <AutomatonChat entries={entries} />
+                            <AutomatonChat entries={entries} full={entries === FULL} />
                         </div>
                     ))}
                 </div>

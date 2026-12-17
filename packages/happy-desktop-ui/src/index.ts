@@ -273,6 +273,7 @@ export {
     type ImageViewerLoadedImage,
     type ImageViewerProps,
 } from "./ImageViewer";
+export { InfiniteCanvas, type InfiniteCanvasProps } from "./InfiniteCanvas";
 export { VideoViewer, type VideoViewerContent, type VideoViewerProps } from "./VideoViewer";
 export { ModelViewer, type ModelViewerContent, type ModelViewerProps } from "./ModelViewer";
 export { modelFormat, type ModelFormat } from "./modelViewer/modelFormat";
