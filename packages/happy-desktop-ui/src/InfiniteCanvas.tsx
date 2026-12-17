@@ -1,4 +1,12 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+    useImperativeHandle,
+    useLayoutEffect,
+    useRef,
+    useState,
+    type CSSProperties,
+    type ReactNode,
+    type Ref,
+} from "react";
 import { Button } from "./Button";
 import { CANVAS_GRID_UNIT } from "./canvasGrid";
 import { Icon } from "./Icon";
@@ -27,6 +35,8 @@ const SCALE_EPSILON = 0.001;
  * still takes its click.
  */
 const DRAG_THRESHOLD = 4;
+/** Below this a card is too small to use, and a glide to it zooms in to 100%. */
+const USABLE_SCALE = 1;
 
 /** The base focused: in from the frame's top left, below whatever chrome lies over its top. */
 function baseView(insetTop: number): CanvasView {
@@ -51,6 +61,24 @@ function zoomStep(scale: number, direction: 1 | -1): number {
     return below[below.length - 1] ?? ZOOM_MIN;
 }
 
+/** A place on the canvas in its own pixels at 100%, measured from the base. */
+export interface InfiniteCanvasRect {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+}
+
+/** What a host may ask of the canvas from outside: where someone looks is otherwise theirs. */
+export interface InfiniteCanvasControl {
+    /**
+     * Glides the view to centre `rect` in the frame clear of `insetTop`,
+     * zooming in to 100% when it is drawn smaller, and never out; one larger
+     * than the frame shows its top left.
+     */
+    glideTo(rect: InfiniteCanvasRect): void;
+}
+
 export interface InfiniteCanvasProps {
     /**
      * What stands on the canvas, laid out from its base: the world's origin,
@@ -65,6 +93,8 @@ export interface InfiniteCanvasProps {
      * "Show everything" stand clear of it.
      */
     insetTop?: number;
+    /** Receives the canvas's control, for a host that must bring something into view. */
+    control?: Ref<InfiniteCanvasControl>;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -82,6 +112,8 @@ export interface InfiniteCanvasProps {
 export function InfiniteCanvas(props: InfiniteCanvasProps) {
     const insetTop = props.insetTop ?? 0;
     const [view, setView] = useState<CanvasView>(() => baseView(insetTop));
+    // A glide the host asked for animates the view; any move of the person's own ends it.
+    const [gliding, setGliding] = useState(false);
     const frame = useRef<HTMLDivElement>(null);
     const world = useRef<HTMLDivElement>(null);
     const drag = useRef<{
@@ -106,6 +138,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             )
                 return;
             event.preventDefault();
+            setGliding(false);
             if (!zooming) {
                 setView((current) => ({
                     ...current,
@@ -133,6 +166,28 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         const rect = frame.current?.getBoundingClientRect();
         return { width: rect?.width ?? 0, height: rect?.height ?? 0 };
     };
+    useImperativeHandle(props.control, () => ({
+        glideTo(rect) {
+            const size = frameSize();
+            const room = { width: size.width, height: size.height - insetTop };
+            setView((current) => {
+                const scale =
+                    current.scale < USABLE_SCALE ? scaleClamped(USABLE_SCALE) : current.scale;
+                const width = rect.width * scale;
+                const height = rect.height * scale;
+                // Centred where it fits; its top left in from the frame's where it does not.
+                const left =
+                    width <= room.width - FIT_INSET * 2 ? (room.width - width) / 2 : FIT_INSET;
+                const top =
+                    height <= room.height - FIT_INSET * 2
+                        ? insetTop + (room.height - height) / 2
+                        : insetTop + FIT_INSET;
+                return { x: left - rect.x * scale, y: top - rect.y * scale, scale };
+            });
+            setGliding(true);
+        },
+    }));
+
     const zoomBy = (direction: 1 | -1): void => {
         const size = frameSize();
         setView(
@@ -188,6 +243,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
     return (
         <div
             className={["happy-infinite-canvas", props.className].filter(Boolean).join(" ")}
+            data-gliding={gliding ? "" : undefined}
             data-happy-desktop-ui="infinite-canvas"
             data-testid={props["data-testid"]}
             onPointerCancel={(event) => {
@@ -197,6 +253,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             }}
             onPointerDown={(event) => {
                 if (event.button !== 0) return;
+                setGliding(false);
                 // The bar's own controls press as buttons, never as a drag.
                 if ((event.target as HTMLElement).closest(".happy-infinite-canvas__tools")) return;
                 drag.current = {
@@ -237,6 +294,10 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             <div
                 className="happy-infinite-canvas__world"
                 data-happy-desktop-ui="infinite-canvas-world"
+                onTransitionEnd={(event) => {
+                    // The world's own glide, not a card's on it.
+                    if (event.target === event.currentTarget) setGliding(false);
+                }}
                 ref={world}
                 style={{
                     transform: `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`,

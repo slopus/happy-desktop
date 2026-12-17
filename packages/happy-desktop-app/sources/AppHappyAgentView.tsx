@@ -1098,6 +1098,10 @@ export interface AppHappyAgentSession {
         | undefined;
     /** Gen UI forms' local answers and their submission on Happy Cloud; absent or undefined elsewhere. */
     readonly genUiForms?: () => import("happy-desktop-state").HappyAgentGenUiFormsStore | undefined;
+    /** The same forms for an automaton's chat, which has them on any Happy Cloud server. */
+    readonly automatonGenUiForms?: () =>
+        | import("happy-desktop-state").HappyAgentGenUiFormsStore
+        | undefined;
     /** Settings › Administration, on a Happy Cloud server; absent or undefined elsewhere. */
     readonly onboardingSettings?: () =>
         | import("happy-desktop-state").HappyAgentOnboardingSettingsStore
@@ -6611,6 +6615,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         : undefined;
     const genUiActionResults = active?.session?.genUiActionResults?.();
     const genUiForms = active?.session?.genUiForms?.();
+    const automatonGenUiForms = active?.session?.automatonGenUiForms?.();
     const onHappyLinkOpen = props.onHappyLinkOpen;
     // A `team_computers` explanation asks this person's own Chief of Staff for a team computer.
     const chiefOfStaffWorkspace = active?.session?.workspace;
@@ -6641,6 +6646,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   : {}),
               ...(genUiActionResults ? { results: genUiActionResults } : {}),
               ...(genUiForms ? { forms: genUiForms } : {}),
+              ...(automatonGenUiForms ? { automatonForms: automatonGenUiForms } : {}),
               ...(genUiActions ? genUiSecretHostsCreate(genUiActions) : {}),
           }
         : {};
@@ -8615,6 +8621,8 @@ interface GenUiMachineHost {
     readonly results?: HappyAgentGenUiActionResultsStore;
     /** Gen UI forms' local answers and their submission; absent where the server takes no forms. */
     readonly forms?: import("happy-desktop-state").HappyAgentGenUiFormsStore;
+    /** The same store for automata's chats, which have forms whatever the server's `forms` says. */
+    readonly automatonForms?: import("happy-desktop-state").HappyAgentGenUiFormsStore;
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly handbook?: GenUiHandbookHost;
@@ -8730,10 +8738,16 @@ const GEN_UI_NONE = { get: () => GEN_UI_NONE_MAP, subscribe: () => () => undefin
  * messages of its version's origin conversation and this window's submissions.
  */
 function useGenUiMachine() {
-    const { results: resultsStore, forms: formsStore, ...given } = use(GenUiMachineContext);
+    const {
+        results: resultsStore,
+        forms: formsStore,
+        automatonForms: automatonFormsStore,
+        ...given
+    } = use(GenUiMachineContext);
     const store = resultsStore ?? GEN_UI_NONE;
     const toldStore = resultsStore?.conversations ?? GEN_UI_NONE;
-    const formsSource = formsStore ?? GEN_UI_NONE;
+    // Both are the connection's one forms store, served to automata whatever the server says.
+    const formsSource = formsStore ?? automatonFormsStore ?? GEN_UI_NONE;
     const local = useSyncExternalStore(store.subscribe, store.get, store.get);
     const told = useSyncExternalStore(toldStore.subscribe, toldStore.get, toldStore.get);
     // One subscription for every form on the surface; each card looks its own up.
@@ -8742,14 +8756,22 @@ function useGenUiMachine() {
         formsSource.get,
         formsSource.get,
     );
-    const forms: GenUiMachineForms | undefined = formsStore && {
+    const formsOf = (
+        source: import("happy-desktop-state").HappyAgentGenUiFormsStore,
+    ): GenUiMachineForms => ({
         local: (call) =>
             formsLocal.get(happyAgentGenUiFormKey(call)) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY,
-        draftUpdate: formsStore.formDraftUpdate,
-        errorsUpdate: formsStore.formErrorsUpdate,
-        submit: formsStore.formSubmit,
+        draftUpdate: source.formDraftUpdate,
+        errorsUpdate: source.formErrorsUpdate,
+        submit: source.formSubmit,
+    });
+    const forms = formsStore && formsOf(formsStore);
+    const automatonForms = automatonFormsStore && formsOf(automatonFormsStore);
+    const machine = {
+        ...given,
+        ...(forms ? { forms } : {}),
+        ...(automatonForms ? { automatonForms } : {}),
     };
-    const machine = { ...given, ...(forms ? { forms } : {}) };
     if (!resultsStore) return machine;
     const results = (source: HappyAgentGenUiSource) =>
         happyAgentGenUiElementStates(source, told, local);
@@ -14881,9 +14903,16 @@ function HappyAgentConversationSurface(props: {
                     ...(genUiMachine.teamComputers
                         ? { teamComputers: genUiMachine.teamComputers }
                         : {}),
-                    ...("forms" in genUiMachine && genUiMachine.forms
-                        ? { forms: genUiMachine.forms }
-                        : {}),
+                    // An automaton's root agent asks through its forms on any server.
+                    ...((forms) => (forms ? { forms } : {}))(
+                        conversation.transcriptDisplay === "automatonReplies"
+                            ? "automatonForms" in genUiMachine
+                                ? genUiMachine.automatonForms
+                                : undefined
+                            : "forms" in genUiMachine
+                              ? genUiMachine.forms
+                              : undefined,
+                    ),
                 })}
                 inlinePages={inlinePages}
                 emptyContent={props.emptyContent}

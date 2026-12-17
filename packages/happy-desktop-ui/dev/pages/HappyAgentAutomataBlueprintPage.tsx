@@ -1,5 +1,8 @@
 import { useState, type ReactNode } from "react";
 import {
+    HAPPY_AGENT_GEN_UI_FORM_EMPTY,
+    type HappyAgentGenUiForm,
+    type HappyAgentGenUiFormLocal,
     happyAgentAutomatonLog,
     happyAgentConversationAgentAuthor,
     happyAgentConversationProject,
@@ -31,6 +34,7 @@ import coast from "../assets/genui/assets/coast.jpg?url";
 import releaseNotesPdf from "../assets/automata/release-notes.pdf?url";
 import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDialog";
 import type { HappyAgentAutomatonCanvasLayerProps } from "../../src/pages/automata/HappyAgentAutomatonCanvasLayer";
+import type { GenUiFormHost } from "../../src/genUi/genUiFormContext";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
 
@@ -276,6 +280,7 @@ const conversation = (
     });
 
 const REPLIES = conversation(TRANSCRIPT, "automatonReplies");
+
 /** Its card's log: the same transcript's `automaton_log` lines, which the chat never shows. */
 const LOG = happyAgentAutomatonLog(TRANSCRIPT, []);
 const FULL = conversation(TRANSCRIPT, "full");
@@ -423,6 +428,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 11,
             h: 10,
             title: "Release checklist",
+            needsInput: false,
             body: { kind: "genui", render: releaseDocument },
         },
         {
@@ -432,6 +438,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 11,
             h: 11,
             title: null,
+            needsInput: false,
             body: { kind: "activity", card: { ...ACTIVITIES[1]! } },
         },
         {
@@ -441,6 +448,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 12,
             h: 8,
             title: "Downloads",
+            needsInput: false,
             body: { kind: "html", html: { type: "ready", digest: "d1", html: DOWNLOADS_HTML } },
         },
         {
@@ -450,6 +458,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 12,
             h: 5,
             title: "Notes",
+            needsInput: false,
             body: { kind: "genui", render: NOTES_DOCUMENT as never },
         },
         {
@@ -459,6 +468,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 12,
             h: 9,
             title: "Rollout plan",
+            needsInput: false,
             body: {
                 kind: "markdown",
                 text: "## Preview 2026.12.4\n\n1. **Notarize** the macOS build\n2. Publish to the *preview* channel\n3. Smoke-test on `happy-mac-1`\n\n> Hold Windows until the installer is signed.\n\n- [x] Build\n- [ ] Publish\n- [ ] Announce",
@@ -471,6 +481,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             w: 12,
             h: 16,
             title: null,
+            needsInput: false,
             body: {
                 kind: "file",
                 name: "release-notes.pdf",
@@ -543,6 +554,139 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
         }),
     ],
 };
+
+/** The form an automaton asks with, on its canvas or in its chat: which channel, and a note. */
+const CHANNEL_FORM = {
+    genuiRender: 1,
+    compiler: "1.0.0",
+    fallback: "Which channel should 2026.12.4 go to?",
+    root: "card",
+    elements: {
+        card: {
+            type: "box",
+            props: { role: "card", gap: "blocks" },
+            children: ["title", "channel", "note", "actions"],
+        },
+        title: {
+            type: "text",
+            props: { role: "title", spans: [{ text: "Where should 2026.12.4 go?" }] },
+        },
+        channel: {
+            type: "input",
+            props: {
+                name: "channel",
+                kind: "select",
+                label: "Channel",
+                required: true,
+                multiple: false,
+                layout: "list",
+                options: [
+                    { value: "preview", label: "Preview", description: "Testers, today." },
+                    { value: "stable", label: "Stable", description: "Everyone, tomorrow." },
+                ],
+            },
+        },
+        note: {
+            type: "input",
+            props: {
+                name: "note",
+                kind: "text",
+                label: "Note for the release",
+                required: false,
+                placeholder: "Optional",
+            },
+        },
+        actions: {
+            type: "box",
+            props: { role: "actions", direction: "row", gap: "inline" },
+            children: ["send"],
+        },
+        send: {
+            type: "button",
+            props: { label: "Publish", action: { type: "submit" }, variant: "primary" },
+        },
+    },
+} as const;
+
+/** The same form, answered: drawn from the values its submission recorded. */
+const CHANNEL_ANSWERED: HappyAgentGenUiForm = {
+    mode: "background",
+    state: "submitted",
+    expiresAt: null,
+    submission: {
+        element: "send",
+        values: new Map<string, import("happy-desktop-state").HappyAgentGenUiFormAnswer>([
+            ["channel", { selected: ["preview"], other: null }],
+            ["note", "Hold Windows until the installer is signed."],
+        ]),
+        userId: "u2steve",
+        at: NOW - 6 * MINUTE,
+    },
+};
+
+/** A `gen_ui` call as the chat keeps it: its card, and its form with the state the server keeps. */
+const genUiCall = (
+    groupId: string,
+    minutesAgo: number,
+    document: unknown,
+    form?: HappyAgentGenUiForm,
+): ChatElement => {
+    const call = tool(groupId, minutesAgo, "gen_ui", { description: "Show a card" }, "Shown.");
+    return {
+        ...call,
+        presentation: {
+            kind: "gen_ui",
+            document,
+            ...(form
+                ? { form: { ...form, toolCall: { agentId: ROOT_AGENT, callId: call.toolCallId } } }
+                : {}),
+        },
+    } as ChatElement;
+};
+
+/** The same chat after it asked through a form, answered, and showed where the release stands. */
+const ASKING_REPLIES = conversation(
+    [
+        ...TRANSCRIPT,
+        genUiCall("g4", 1, CHANNEL_FORM, CHANNEL_ANSWERED),
+        reply("g4", 1, "Publishing to preview. Here's where it stands:"),
+        genUiCall("g4", 1, releaseDocument),
+        runEnd("g4", 1),
+    ],
+    "automatonReplies",
+);
+
+/** A form host that keeps its answers here and records them after a moment, as a server would. */
+function formHostOf(
+    form: HappyAgentGenUiForm,
+    local: HappyAgentGenUiFormLocal,
+    setLocal: (local: HappyAgentGenUiFormLocal) => void,
+    answered: (form: HappyAgentGenUiForm) => void,
+): GenUiFormHost {
+    return {
+        state: form.state,
+        writable: true,
+        submission: form.submission,
+        local,
+        draftUpdate: (name, draft) =>
+            setLocal({ ...local, drafts: new Map(local.drafts).set(name, draft) }),
+        errorsUpdate: (errors) => setLocal({ ...local, errors: new Map(errors) }),
+        submit: (element, values) => {
+            setLocal({ ...local, sending: element });
+            return new Promise((done) =>
+                setTimeout(() => {
+                    setLocal(HAPPY_AGENT_GEN_UI_FORM_EMPTY);
+                    answered({
+                        ...form,
+                        state: "submitted",
+                        submission: { element, values, userId: "u2steve", at: Date.now() },
+                    });
+                    done();
+                }, 900),
+            );
+        },
+    };
+}
 
 /** The model it runs on, chosen on its card with the picker every composer has. */
 const MODEL = (
@@ -653,6 +797,74 @@ function page(
                     onChatOpenChange={noop}
                 />
             </AppShell>
+        </div>
+    );
+}
+
+/**
+ * An automaton asking on its canvas: a form that needs input beside its card,
+ * answerable here, and the last one it asked, answered. With `delayMs` it
+ * begins to need input only after that long, so a person can be writing in
+ * the chat first and see the chip instead of losing their place.
+ */
+function AskingSpecimen(props: { readonly delayMs?: number; readonly draft?: string }) {
+    const [form, setForm] = useState<HappyAgentGenUiForm>({
+        mode: "background",
+        state: "open",
+        expiresAt: null,
+        submission: null,
+    });
+    const [local, setLocal] = useState<HappyAgentGenUiFormLocal>(HAPPY_AGENT_GEN_UI_FORM_EMPTY);
+    const [asking, setAsking] = useState(props.delayMs === undefined);
+    const delayMs = props.delayMs;
+    const canvas: HappyAgentAutomatonCanvasLayerProps = {
+        widgets: [
+            {
+                id: "channel",
+                x: 15,
+                y: 0,
+                w: 12,
+                h: 15,
+                title: "Publish",
+                needsInput: asking && form.state === "open",
+                body: {
+                    kind: "genui",
+                    render: CHANNEL_FORM as never,
+                    form: formHostOf(form, local, setLocal, setForm),
+                },
+            },
+            {
+                id: "last",
+                x: 29,
+                y: 0,
+                w: 12,
+                h: 15,
+                title: "Last release",
+                needsInput: false,
+                body: {
+                    kind: "genui",
+                    render: CHANNEL_FORM as never,
+                    form: formHostOf(CHANNEL_ANSWERED, HAPPY_AGENT_GEN_UI_FORM_EMPTY, noop, noop),
+                },
+            },
+        ],
+        arrows: [
+            arrow("ask", ["base", "right", 4], ["channel", "left", 4], {
+                color: "accent",
+                label: "asks",
+            }),
+        ],
+    };
+    return (
+        <div
+            ref={(node) => {
+                if (!node || delayMs === undefined) return;
+                const timer = setTimeout(() => setAsking(true), delayMs);
+                return () => clearTimeout(timer);
+            }}
+            style={{ display: "flex", height: "100%", width: "100%" }}
+        >
+            {page(automaton(STATUSES[3]!.status), ASKING_REPLIES, true, props.draft, [], canvas)}
         </div>
     );
 }
@@ -857,6 +1069,24 @@ export function HappyAgentAutomataBlueprintPage() {
                 window={WINDOW}
             >
                 {page(automaton(ongoing), REPLIES, false, undefined, [], CANVAS)}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="It asks through Gen UI forms: one that needs input glides into view with focus in its first field, wearing the accent rim, and answers here; the last one it asked shows answered. Its chat shows its Gen UI cards and forms among its replies."
+                label="Asking on the canvas"
+                number="09"
+                screen="09-asking-1280x720"
+                window={WINDOW}
+            >
+                <AskingSpecimen />
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="A form that begins to need input while someone is writing in the chat takes nothing from them: a chip above the card brings it into view and focuses it when pressed. Type in the composer within 4 seconds to see it."
+                label="Needs your input"
+                number="10"
+                screen="10-needs-input-1280x720"
+                window={WINDOW}
+            >
+                <AskingSpecimen delayMs={4_000} draft="Also let Ada know" />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Instructions open in the editor a bot's settings use, said for an automaton: no picture control, and a hint that it can rewrite them itself."

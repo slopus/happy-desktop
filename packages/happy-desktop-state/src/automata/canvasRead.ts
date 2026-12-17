@@ -4,6 +4,13 @@ import {
     happyAgentGenUiRenderRead,
 } from "../activities/activityRead.js";
 import {
+    happyAgentGenUiFormAnswerJson,
+    happyAgentGenUiFormRead,
+    type HappyAgentGenUiForm,
+    type HappyAgentGenUiFormAnswers,
+} from "../happyAgent/happyAgentGenUiForm.js";
+import { happyAgentGenUiFormFieldErrorsRead } from "../happyAgent/happyAgentGenUiFormsStore.js";
+import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
@@ -84,7 +91,12 @@ function contentRead(
             const images = happyAgentGenUiImagesRead(content.images, (index) =>
                 mediaUrl(widgetId, index),
             );
-            return { kind: "genui", render, images };
+            return {
+                kind: "genui",
+                render,
+                images,
+                form: happyAgentGenUiFormRead(content.form) ?? null,
+            };
         }
         case "activity": {
             const activityId = happyAgentActivityIdRead(content.activityId);
@@ -154,6 +166,7 @@ function widgetHeadRead(value: unknown): HappyAgentCanvasWidgetHead | undefined 
         h: widget.h,
         title: isString(widget.title) && widget.title !== "" ? widget.title : null,
         kind,
+        needsInput: widget.needsInput === true,
         version: widget.version,
         createdAt: widget.createdAt,
         updatedAt: widget.updatedAt,
@@ -294,6 +307,36 @@ export function happyAgentCanvasEventRead(
     };
 }
 
+/** What the server made of a form's submission. */
+export type HappyAgentCanvasFormAnswer =
+    /** Recorded: the form answered and the widget as it now stands. */
+    | {
+          readonly type: "recorded";
+          readonly form: HappyAgentGenUiForm | null;
+          readonly widget: HappyAgentCanvasWidget | null;
+      }
+    /** Answered already, by this submission or another. */
+    | { readonly type: "answered"; readonly form: HappyAgentGenUiForm | null }
+    /** The widget was replaced since the version shown, by this one. */
+    | { readonly type: "replaced"; readonly widget: HappyAgentCanvasWidget | null }
+    /** Refused, nothing recorded: the fields it names, each with why, or its words alone. */
+    | {
+          readonly type: "invalid";
+          readonly errors: ReadonlyMap<string, string>;
+          readonly message: string;
+      }
+    /** The widget has no form, or the element does not send it. */
+    | { readonly type: "absent"; readonly message: string };
+
+/** One submission of a widget's form; `id` is the same on every retry of it. */
+export interface HappyAgentCanvasFormSubmission {
+    readonly id: string;
+    readonly element: string;
+    readonly values: HappyAgentGenUiFormAnswers;
+    /** The widget's version the person answered. */
+    readonly version: string;
+}
+
 /** The canvas routes over a connection's own, already authenticated transport. */
 export interface HappyAgentCanvasApi {
     /** The whole canvas; `null` on a server without canvases. */
@@ -307,6 +350,16 @@ export interface HappyAgentCanvasApi {
         widgetId: HappyAgentCanvasWidgetId,
         signal?: AbortSignal,
     ): Promise<HappyAgentCanvasWidget | null>;
+    /**
+     * Sends a widget's form once; what the server made of it, or a throw
+     * when it was not known to arrive.
+     */
+    formSubmit(
+        automatonId: HappyAgentAutomatonId,
+        widgetId: HappyAgentCanvasWidgetId,
+        submission: HappyAgentCanvasFormSubmission,
+        signal?: AbortSignal,
+    ): Promise<HappyAgentCanvasFormAnswer>;
     /** Where a Gen UI widget's pictures are read from. */
     readonly mediaUrl: (automatonId: HappyAgentAutomatonId) => HappyAgentCanvasMediaUrl;
     /** A page widget's markup. */
@@ -377,6 +430,54 @@ export function happyAgentCanvasApiCreate(
                 return widget;
             } catch (error) {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
+                throw error;
+            }
+        },
+        async formSubmit(automatonId, widgetId, submission, signal) {
+            const media = mediaUrl(automatonId);
+            const values = Object.fromEntries(
+                [...submission.values].map(([name, answer]) => [
+                    name,
+                    happyAgentGenUiFormAnswerJson(answer),
+                ]),
+            );
+            try {
+                const answer = recordOf(
+                    await request(
+                        "POST",
+                        `${widgetPath(automatonId, widgetId)}/form`,
+                        {
+                            id: submission.id,
+                            element: submission.element,
+                            values,
+                            version: submission.version,
+                        },
+                        undefined,
+                        signal,
+                    ),
+                );
+                return {
+                    type: "recorded",
+                    form: happyAgentGenUiFormRead(answer?.form) ?? null,
+                    widget: happyAgentCanvasWidgetRead(answer?.widget, media) ?? null,
+                };
+            } catch (error) {
+                if (!(error instanceof HappyCloudRequestRefusal)) throw error;
+                const body = recordOf(error.body);
+                if (error.status === 409)
+                    return body?.widget === undefined
+                        ? { type: "answered", form: happyAgentGenUiFormRead(body?.form) ?? null }
+                        : {
+                              type: "replaced",
+                              widget: happyAgentCanvasWidgetRead(body.widget, media) ?? null,
+                          };
+                if (error.status === 422)
+                    return {
+                        type: "invalid",
+                        errors: happyAgentGenUiFormFieldErrorsRead(error.body),
+                        message: error.message,
+                    };
+                if (error.status === 404) return { type: "absent", message: error.message };
                 throw error;
             }
         },

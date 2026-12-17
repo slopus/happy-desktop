@@ -70,6 +70,27 @@
     width: 288px;
 }
 
+/* The chip that brings a waiting widget to the person: above the card, out
+   of its flow, so it arrives without moving anything, fading in. */
+.happy-automaton__needs {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    animation: happy-automaton-needs-in 160ms ease-out;
+}
+
+@keyframes happy-automaton-needs-in {
+    from {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-automaton__needs {
+        animation: none;
+    }
+}
+
 .happy-automaton__activities {
     display: flex;
     flex-direction: column;
@@ -352,6 +373,12 @@
         transform 240ms ease,
         width 240ms ease,
         height 240ms ease;
+}
+
+/* A card the automaton waits on wears the accent rim: the border's colour
+   alone changes, so it takes no room. */
+.happy-automaton-canvas__widget[data-needs-input] {
+    border-color: var(--text-link);
 }
 
 .happy-automaton-canvas__title {

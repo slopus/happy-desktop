@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
+    HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     happyAgentAutomatonIdRead,
     happyAgentAutomatonLocation,
     happyAgentAutomatonMenus,
@@ -23,6 +24,7 @@ import {
     EmptyState,
     HappyAgentAutomatonPage,
     HappyAgentBotSettingsDialog,
+    type GenUiFormHost,
     type HappyAgentAutomatonCanvasWidgetView,
     happyAgentComposerModelControlProps,
     type SidebarItem,
@@ -86,6 +88,7 @@ const CANVAS_NONE: HappyAgentCanvasSnapshot = {
     error: null,
     html: new Map(),
     files: new Map(),
+    forms: new Map(),
 };
 const CANVAS_NONE_STORE = {
     get: () => CANVAS_NONE,
@@ -279,8 +282,24 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             activity,
         ]),
     );
+    // Its forms are answered here, from the canvas's own store, as a chat's are from its call's.
+    const canvasForms = props.automata.canvas(automaton.id);
     const canvasWidgets = canvas.widgets.map((widget): HappyAgentAutomatonCanvasWidgetView => {
         const content = widget.content;
+        const form: GenUiFormHost | undefined =
+            content.kind === "genui" && content.form
+                ? {
+                      state: content.form.state,
+                      writable: true,
+                      submission: content.form.submission,
+                      local: canvas.forms.get(widget.id) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY,
+                      draftUpdate: (name, draft) =>
+                          canvasForms.formDraftUpdate(widget.id, name, draft),
+                      errorsUpdate: (errors) => canvasForms.formErrorsUpdate(widget.id, errors),
+                      submit: (element, answers) =>
+                          canvasForms.formSubmit(widget.id, element, answers),
+                  }
+                : undefined;
         const activity =
             content.kind === "activity" ? activityById.get(content.activityId) : undefined;
         return {
@@ -290,9 +309,15 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             w: widget.w,
             h: widget.h,
             title: widget.title,
+            needsInput: widget.needsInput,
             body:
                 content.kind === "genui"
-                    ? { kind: "genui", render: content.render, images: content.images }
+                    ? {
+                          kind: "genui",
+                          render: content.render,
+                          images: content.images,
+                          ...(form ? { form } : {}),
+                      }
                     : content.kind === "activity"
                       ? { kind: "activity", card: activity ? activityCard(activity) : null }
                       : content.kind === "markdown"
