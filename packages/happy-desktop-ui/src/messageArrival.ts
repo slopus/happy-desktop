@@ -15,14 +15,16 @@ const ARRIVAL_FRESH_MS = 1_000;
 const ARRIVAL_SKEW_MS = 10_000;
 
 /**
- * The reader's own message rises out of the composer and settles at full
- * size; anyone else's, a person's or an agent's, eases up into its place.
+ * The reader's own message grows out from its top corner and settles at full
+ * size, so its top edge is where the send placed it from the first frame
+ * (30% down the viewport, `09-chat-surface.md`); anyone else's, a person's or
+ * an agent's, eases up into its place.
  * Opacity and transform only, so the animation runs on the compositor and
  * the row's box is where it ends from the first frame: nothing around it is
  * laid out again, and only the new message moves.
  */
 const ARRIVAL_SENT: Keyframe[] = [
-    { opacity: 0, transform: "translateY(16px) scale(0.94)" },
+    { opacity: 0, transform: "scale(0.94)" },
     { opacity: 1, transform: "none" },
 ];
 const ARRIVAL_RECEIVED: Keyframe[] = [
