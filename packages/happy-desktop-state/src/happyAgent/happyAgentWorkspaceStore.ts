@@ -159,7 +159,6 @@ import type {
     HappyAgentConversationSource,
 } from "./happyAgentActivity.js";
 import { orderKeyAfter } from "../utils/orderKeyAfter.js";
-import { happyAgentProfilePhotoRead } from "./happyAgentProfilePhoto.js";
 import { orderKeySequence } from "../utils/orderKeySequence.js";
 import {
     HAPPY_AGENT_TASK_PIN_GROUP_NAME_MAX,
@@ -2448,7 +2447,7 @@ export interface HappyAgentWorkspaceStore {
     ): boolean;
     botRename(botId: string, name: string): Promise<boolean>;
     /** Puts a picture the reader picked on a bot; see `HappyAgentSessionListStore.botPictureChoose`. */
-    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<void>;
+    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<boolean>;
     /** Takes a bot's picture away; see `HappyAgentSessionListStore.botAvatarRemove`. */
     botAvatarRemove(botId: HappyAgentBotId): void;
     projectRename(projectId: HappyAgentProjectId, name: string): Promise<void>;
@@ -10759,11 +10758,11 @@ export function happyAgentWorkspaceStoreCreate(
             const { error: _withdrawn, ...withdrawn } = open;
             botSettings = withdrawn;
             recompute();
-            try {
-                list.botAvatarUpdate(open.botId, await happyAgentProfilePhotoRead(file));
-            } catch {
-                // The checks are the profile photo's, and so are their words;
-                // the reader is choosing a bot's picture.
+            // The list's guarded path, so a removal or a newer choice made
+            // while this file is read wins over it.
+            if (!(await list.botPictureChoose(open.botId, file))) {
+                // The dialog says why in place rather than in the sidebar.
+                list.botFailureDismiss(open.botId);
                 if (botSettings?.botId === open.botId) {
                     botSettings = {
                         ...botSettings,

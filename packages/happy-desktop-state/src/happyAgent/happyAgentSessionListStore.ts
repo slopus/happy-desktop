@@ -457,9 +457,11 @@ export interface HappyAgentSessionListStore {
     /**
      * Puts a picture the reader picked on a bot, as `botAvatarUpdate` does,
      * once the file is one a bot can wear; one it cannot is reported in
-     * `botFailures` and sends nothing.
+     * `botFailures`, sends nothing, and resolves `false`. A newer choice or
+     * removal made while the file is read supersedes it: nothing is sent or
+     * reported for it.
      */
-    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<void>;
+    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<boolean>;
     /**
      * Takes a bot's picture away. The row is bare at once and stays so until
      * the host serves the bot back without one; a refusal puts it back.
@@ -3876,7 +3878,7 @@ export function happyAgentSessionListStoreCreate(
             try {
                 image = await happyAgentProfilePhotoRead(file);
             } catch {
-                if (disposed || botPictureChoices.get(botId) !== file) return;
+                if (disposed || botPictureChoices.get(botId) !== file) return true;
                 botPictureChoices.delete(botId);
                 // The checks are the profile photo's; the words are a bot's.
                 const { botFailures } = store.getState();
@@ -3890,9 +3892,10 @@ export function happyAgentSessionListStoreCreate(
                     }),
                 });
                 publish();
-                return;
+                return false;
             }
             if (!disposed && botPictureChoices.get(botId) === file) botAvatarSend(botId, image);
+            return true;
         },
         botAvatarRemove: (botId) => {
             botFailureWithdraw(botId);

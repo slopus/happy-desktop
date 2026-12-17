@@ -11,6 +11,7 @@ import type {
     HappyAgentBotId,
     HappyAgentWorktreeId,
 } from "./happyAgentTypes.js";
+import { happyAgentProfilePhotoRead } from "./happyAgentProfilePhoto.js";
 import { happyAgentWorkspaceStoreCreate } from "./happyAgentWorkspaceStore.js";
 
 /*
@@ -105,6 +106,16 @@ function store(
                         subscribe: () => () => undefined,
                         botUpdate,
                         botAvatarUpdate,
+                        // The list's own check, as the real one makes it.
+                        botPictureChoose: async (botId: HappyAgentBotId, file: Blob) => {
+                            try {
+                                botAvatarUpdate(botId, await happyAgentProfilePhotoRead(file));
+                                return true;
+                            } catch {
+                                return false;
+                            }
+                        },
+                        botFailureDismiss: () => undefined,
                     },
                     {
                         get: (target, property) =>

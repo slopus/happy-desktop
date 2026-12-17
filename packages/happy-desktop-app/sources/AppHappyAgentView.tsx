@@ -2208,8 +2208,9 @@ export function rowMenuItems(
         // before kinds too, but never archived.
         const placed = bot.kind !== undefined;
         const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
-        // Whoever may rename a bot may change or take away its picture too.
-        const renamable = bot.canRename ?? (placed ? bot.editable === true : true);
+        // Whoever may rename a bot may change or take away its picture too;
+        // Happy Cloud says so with `canRename`.
+        const renamable = placed ? bot.canRename === true : true;
         const groups: MenuItem[][] = [
             [
                 ...(renamable
