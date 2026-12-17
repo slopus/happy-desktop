@@ -574,6 +574,12 @@ export interface SessionState {
     readonly delivery?: CloudDelivery;
     /** True until the first durable history snapshot arrives, even if selection is already known. */
     historyLoading?: boolean;
+    /**
+     * How many reads of this session's history have landed: its first, and each
+     * one that caught it up after a gap. Messages a read brings are history to a
+     * reader, unlike those the live stream delivers.
+     */
+    snapshotReads?: number;
     /** Whether this session's own mode or draft is available, rather than a catalog fallback. */
     selectionKnown?: boolean;
     activity: {

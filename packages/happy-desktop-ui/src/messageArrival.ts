@@ -3,16 +3,11 @@ import { useCallback } from "react";
 import { reducedMotionGet } from "./reducedMotion";
 
 /**
- * A message drawn this long after it was written arrived while the reader
- * watched. Anything older (history, a chat opened again, a row scrolled back
- * into view) is simply there.
+ * A message drawn this long after it arrived came in while the reader watched.
+ * Anything older (a chat kept out of sight and shown again, a row scrolled
+ * back into view) is simply there.
  */
 const ARRIVAL_FRESH_MS = 1_000;
-/**
- * How far ahead of this machine's clock a message's time may be and still
- * count as just written: the server's clock writes others' messages.
- */
-const ARRIVAL_SKEW_MS = 10_000;
 
 /**
  * The reader's own message grows out from its top corner and settles at full
@@ -40,39 +35,47 @@ const ARRIVAL_RECEIVED_TIMING: KeyframeAnimationOptions = {
     easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
 };
 
-/**
- * Rows that have already come in. A row whose time is restated (a local echo
- * taking the server's time) or that is attached again as its chat is shown
- * keeps its arrival rather than starting it over.
- */
-const arrived = new WeakSet<Element>();
+/** When a message came in, as its store stamped it: one object per arrival. */
+export interface MessageArrival {
+    /** On the monotonic clock (`performance.now()`). */
+    readonly at: number;
+}
 
 /**
- * The ref a message's root takes to come in when it was written a moment
- * ago. It reads the clock when the row is attached, which is when the reader
- * first sees it: a chat kept out of sight attaches its rows again as it is
- * shown, by when they are old.
+ * Arrivals that have played. An arrival is one object for its message, so a
+ * row attached again under a new node, as a chat shown again remounts it, or
+ * replaced by the server's copy of a send, keeps its arrival rather than
+ * starting it over.
+ */
+const played = new WeakSet<MessageArrival>();
+
+/**
+ * The ref a message's root takes to come in when it arrived a moment ago.
+ * `arrival` is the store's stamp for a message that came in live or was sent
+ * here; history has none. The
+ * clock is read when the row is attached, which is when the reader first sees
+ * it: a chat kept out of sight attaches its rows as it is shown, by when they
+ * are old.
  *
- * The callback keeps one identity for the message's time and side. A new one
+ * The callback keeps one identity for the message's arrival and side. A new one
  * on every render would detach and attach the ref again, and a reply
  * streaming in would start its arrival over on every delta.
  */
 export function useMessageArrival(
-    arrivedAt: number | undefined,
+    arrival: MessageArrival | undefined,
     own: boolean,
 ): (element: HTMLElement | null) => void {
     return useCallback(
         (element: HTMLElement | null) => {
-            if (!element || arrived.has(element)) return;
-            arrived.add(element);
-            if (arrivedAt === undefined || typeof element.animate !== "function") return;
-            const age = Date.now() - arrivedAt;
-            if (!(age <= ARRIVAL_FRESH_MS && age >= -ARRIVAL_SKEW_MS) || reducedMotionGet()) return;
+            if (!element || arrival === undefined || played.has(arrival)) return;
+            played.add(arrival);
+            if (typeof element.animate !== "function") return;
+            if (performance.now() - arrival.at > ARRIVAL_FRESH_MS || reducedMotionGet()) return;
             element.animate(
                 own ? ARRIVAL_SENT : ARRIVAL_RECEIVED,
                 own ? ARRIVAL_SENT_TIMING : ARRIVAL_RECEIVED_TIMING,
             );
         },
-        [arrivedAt, own],
+        [arrival, own],
     );
 }

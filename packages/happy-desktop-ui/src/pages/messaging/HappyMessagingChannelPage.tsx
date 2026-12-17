@@ -372,6 +372,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                     <ConversationView
                         conversationId={`messaging:${channelId}`}
                         entries={entries}
+                        messageArrivals={snapshot.arrivals}
                         emptyContent={emptyContent}
                         loading={snapshot.status === "loading" && entries.length === 0}
                         people={direct ? "direct" : "group"}

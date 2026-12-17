@@ -61,7 +61,7 @@ import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
-import { useMessageArrival } from "./messageArrival";
+import { useMessageArrival, type MessageArrival } from "./messageArrival";
 export type MessageSegment =
     | {
           kind: "text";
@@ -374,11 +374,11 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     peer?: MessagePeer;
     reactions?: MessageReaction[];
     /**
-     * When the message was written, in epoch milliseconds. One drawn within a
-     * moment of it arrived while the reader watched and comes in with a short
-     * rise; an older one is simply there.
+     * When the message came in live or was sent here, as its store stamped it;
+     * absent for history. One drawn within a moment of it arrived while the
+     * reader watched and comes in with a short rise; an older one is simply there.
      */
-    arrivedAt?: number;
+    arrival?: MessageArrival;
     style?: CSSProperties;
     /**
      * Rendered send time. Optional because a producer may genuinely have none
@@ -519,7 +519,7 @@ export function Message(props: MessageProps) {
         "placeholderSeed",
         "brandAvatar",
         "agentBubble",
-        "arrivedAt",
+        "arrival",
         "imageMark",
         "images",
         "onImageOpen",
@@ -544,7 +544,7 @@ export function Message(props: MessageProps) {
     ]);
     const attachments = local.children;
     const body = useRef<HTMLDivElement>(null);
-    const arrival = useMessageArrival(local.arrivedAt, local.own === true);
+    const arrival = useMessageArrival(local.arrival, local.own === true);
     const generationMarker = useRef<HTMLSpanElement>(null);
     const segments = (): MessageSegment[] =>
         typeof local.body === "string" ? [{ kind: "text", text: local.body }] : local.body;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { conversationArrivalsCreate } from "happy-desktop-state";
 import {
     agentAuthor,
     happyAgentOwnerAuthor,
@@ -339,7 +340,20 @@ function ChatStabilityPlayer() {
     const all = steps();
     const [index, setIndex] = useState(0);
     const [playing, setPlaying] = useState(false);
+    /* Stamped as a store stamps them: the first step is history, and each later
+       step's new messages arrive as it is shown. */
+    const [arrivalsFollowed] = useState(conversationArrivalsCreate);
     const step = all[index]!;
+    const arrivals = arrivalsFollowed.follow(
+        step.entries.length,
+        (at) => {
+            const entry = step.entries[at]!;
+            return entry.kind === "message"
+                ? { key: entry.message.id, local: entry.source === "local" }
+                : undefined;
+        },
+        index > 0,
+    );
     const play = () => {
         setPlaying(true);
         setIndex(0);
@@ -403,6 +417,7 @@ function ChatStabilityPlayer() {
                     }
                     elapsedMs={step.running ? 3_000 : undefined}
                     entries={step.entries}
+                    messageArrivals={arrivals}
                     onRequestAnswer={noop}
                     running={step.running}
                     style={{ flex: "1 1 auto", minWidth: 0 }}

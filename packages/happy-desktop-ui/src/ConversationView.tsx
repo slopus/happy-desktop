@@ -114,6 +114,7 @@ import { RetainedViewUnreadyContext } from "./RetainedViews";
 import { WindowOverlay } from "./WindowOverlay";
 import { conversationMediaRunRows, conversationMediaRuns } from "./conversationMediaRuns";
 import { conversationInlineLayouts } from "./conversationInlineLayouts";
+import type { MessageArrival } from "./messageArrival";
 import {
     conversationToolSectionEntryKeys,
     conversationToolSections,
@@ -230,6 +231,11 @@ export type ConversationViewProps = {
      */
     streamingCaret?: boolean;
     entries: readonly ConversationEntry[];
+    /**
+     * When each message that came in live or was sent here arrived, by its
+     * row key, on the monotonic clock; history is not in it.
+     */
+    messageArrivals?: ReadonlyMap<string, MessageArrival>;
     errorAssistance?: readonly ConversationErrorAssistanceEntry[];
     errorAssistanceUnavailable?: string;
     onErrorAssistanceRequest?: (entryId: string) => void;
@@ -1382,6 +1388,11 @@ export function ConversationView(props: ConversationViewProps) {
                                    takes its direct element path for each of the
                                    transcript's rows instead of copying props. */
                                     key={entry.kind === "message" ? entry.message.id : entry.id}
+                                    {...((arrival) => (arrival === undefined ? {} : { arrival }))(
+                                        entry.kind === "message"
+                                            ? props.messageArrivals?.get(entry.message.id)
+                                            : undefined,
+                                    )}
                                     {...(inlinePage ? { inlinePage: inlinePage.props } : {})}
                                     errorAssistance={errorAssistanceFor(entry)}
                                     failure={failureFor(entry)}

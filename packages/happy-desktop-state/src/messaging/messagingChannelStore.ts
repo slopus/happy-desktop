@@ -12,6 +12,10 @@ import type { ComposerMention } from "../modules/composer/composerState.js";
 import { UserError } from "../types.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import {
+    conversationArrivalsCreate,
+    type ConversationArrival,
+} from "../conversation/conversationArrivals.js";
+import {
     messagingChannelRead,
     messagingJoinedRead,
     messagingMembersRead,
@@ -129,6 +133,12 @@ export interface HappyMessagingChannelSnapshot {
     readonly messages: readonly HappyMessagingMessage[];
     /** Messages posted here and still on their way, in posting order. */
     readonly sending: readonly HappyMessagingOutgoingMessage[];
+    /**
+     * When each message that came in while the channel was followed, or was
+     * posted here, arrived, by message ID (`ConversationArrivals`); history
+     * is not in it.
+     */
+    readonly arrivals: ReadonlyMap<HappyMessagingMessageId, ConversationArrival>;
     /** Whether there is history before the oldest message held. */
     readonly older: "none" | "more" | "loading";
     /**
@@ -361,6 +371,7 @@ export function happyMessagingChannelStoreCreate(
         people: NO_PEOPLE,
         messages: NO_MESSAGES,
         sending: NO_OUTGOING,
+        arrivals: new Map(),
         older: "none",
         draft: "",
         draftAttachments: [],
@@ -413,8 +424,31 @@ export function happyMessagingChannelStoreCreate(
      */
     const videoJobs = new Map<HappyMessagingFileDigest, MessagingUploadJob>();
 
+    const arrivalsFollowed = conversationArrivalsCreate();
+    /**
+     * Whether what is published now came live: false until this visit's first
+     * messages are in, and while a read catches up after a gap. What came
+     * while nobody followed is history to the visit.
+     */
+    let arrivalsLive = false;
     const publish = (next: Partial<HappyMessagingChannelSnapshot>): void => {
         snapshot = { ...snapshot, ...next };
+        if (next.messages !== undefined || next.sending !== undefined) {
+            const { messages, sending } = snapshot;
+            const arrivals = arrivalsFollowed.follow(
+                messages.length + sending.length,
+                (index) =>
+                    index < messages.length
+                        ? { key: messages[index]!.id, mutation: messages[index]!.id, local: false }
+                        : {
+                              key: sending[index - messages.length]!.id,
+                              mutation: sending[index - messages.length]!.id,
+                              local: true,
+                          },
+                arrivalsLive,
+            ) as ReadonlyMap<HappyMessagingMessageId, ConversationArrival>;
+            if (arrivals !== snapshot.arrivals) snapshot = { ...snapshot, arrivals };
+        }
         for (const listener of listeners) listener();
     };
 
@@ -872,6 +906,7 @@ export function happyMessagingChannelStoreCreate(
                     );
                     if (arrived.length > 0) deps.list?.messagesArrived(channelId, arrived);
                 }
+                arrivalsLive = newest !== undefined;
                 republish({ status: "ready" });
                 after = page.nextAfterSeq ?? undefined;
             }
@@ -879,6 +914,7 @@ export function happyMessagingChannelStoreCreate(
             unreadFromDecide();
             readCatchUp();
             republish();
+            arrivalsLive = true;
             const end = runEnd();
             if (end !== undefined && end !== ordered.at(-1)) forwardAgain = true;
         })()
@@ -987,6 +1023,7 @@ export function happyMessagingChannelStoreCreate(
         bottomVisible = false;
         visitChannelRead = false;
         visitPageRead = false;
+        arrivalsLive = false;
         unreadDecided = false;
         const { unreadFromSeq: _from, settings: _settings, ...rest } = snapshot;
         snapshot = rest;

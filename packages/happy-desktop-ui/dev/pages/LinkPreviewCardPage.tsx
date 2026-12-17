@@ -284,6 +284,7 @@ function channelSnapshotOf(list: readonly (readonly [string, string])[]) {
             }),
         ),
         sending: [],
+        arrivals: new Map(),
         older: "none",
         draft: "",
         draftAttachments: [],

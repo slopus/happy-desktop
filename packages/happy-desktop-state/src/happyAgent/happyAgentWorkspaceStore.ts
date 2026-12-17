@@ -347,6 +347,8 @@ export interface HappyAgentConversationSnapshot {
     readonly title?: string;
     readonly subtitle?: string;
     readonly entries: readonly ConversationEntry[];
+    /** When live messages arrived; see `HappyAgentChatSnapshot`. */
+    readonly arrivals: HappyAgentChatSnapshot["arrivals"];
     /** Who signs the agent's messages, when not Happy; see `HappyAgentChatSnapshot`. */
     readonly agentAuthor?: ConversationAuthor;
     /** How much of the transcript is shown; see `HappyAgentTranscriptDisplay`. */
@@ -3535,6 +3537,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.title ? { title: chat.title } : {}),
             ...(chat.cwd ? { subtitle: chat.cwd } : {}),
             entries: chat.entries,
+            arrivals: chat.arrivals,
             ...(chat.delivery ? { delivery: chat.delivery } : {}),
             fileEdits: chat.fileEdits,
             errorAssistance: errorAssistanceProject(chat),
@@ -11335,6 +11338,7 @@ const NO_SUBAGENTS: readonly SubagentSummary[] = [];
 const NO_PROCESSES: readonly HappyAgentBackgroundProcess[] = [];
 const NO_PROCESS_IDS: ReadonlySet<number> = new Set();
 const NO_TURNS: ReadonlySet<string> = new Set();
+const NO_ARRIVALS: HappyAgentChatSnapshot["arrivals"] = new Map();
 
 /**
  * The conversation as it reads between being addressed and its chat handle
@@ -11355,6 +11359,7 @@ function conversationAcquiring(
         ...(summary?.title ? { title: summary.title } : {}),
         ...(summary?.subtitle ? { subtitle: summary.subtitle } : {}),
         entries: NO_ENTRIES,
+        arrivals: NO_ARRIVALS,
         fileEdits: [],
         errorAssistance: NO_ERROR_ASSISTANCE,
         composer,

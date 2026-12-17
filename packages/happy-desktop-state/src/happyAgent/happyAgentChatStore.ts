@@ -1,6 +1,10 @@
 import type { HappyCloudAttachmentFile } from "./happyAgentAttachmentPlacement.js";
 import { createStore } from "zustand/vanilla";
 import { cuid2Create } from "../utils/cuid2Create.js";
+import {
+    conversationArrivalsCreate,
+    type ConversationArrival,
+} from "../conversation/conversationArrivals.js";
 import { entriesMerge } from "../conversation/conversationEntries.js";
 import type { ConversationFileEdit } from "../conversation/conversationFileChanges.js";
 import type { Loadable } from "../conversation/loadable.js";
@@ -715,6 +719,11 @@ export interface HappyAgentChatSnapshot {
     readonly draftUpdatedAt?: number;
     readonly session: Loadable<HappyAgentSession>;
     readonly entries: readonly ConversationEntry[];
+    /**
+     * When each message that came in live or was sent here arrived, by its
+     * row key (`ConversationArrivals`); history is not in it.
+     */
+    readonly arrivals: ReadonlyMap<string, ConversationArrival>;
     readonly runStatus: "idle" | "running";
     /** The latest message this client started during a running turn. */
     readonly steeringSendId?: string;
@@ -988,6 +997,7 @@ export function happyAgentChatStoreCreate(
         ready: false,
         archived: false,
         entries: [],
+        arrivals: new Map(),
         runStatus: "idle",
         subagentsRunning: false,
         workingPhase: "working",
@@ -1197,6 +1207,8 @@ export function happyAgentChatStoreCreate(
               ? { type: "error", error }
               : { type: "loading" };
 
+    const arrivalsFollowed = conversationArrivalsCreate();
+    let arrivalsSnapshotReads = 0;
     const commit = (): void => {
         const previous = store.getState();
         const connected = transcriptSession;
@@ -1286,6 +1298,26 @@ export function happyAgentChatStoreCreate(
                       ...withHistory,
                   ];
         const entries = entriesMerge(previous.entries, withMutation);
+        // A commit that carries a read of the conversation (its first, or one
+        // catching up after a gap) brings history, not arrivals.
+        const snapshotReads = connected?.snapshotReads ?? 0;
+        const arrivals = arrivalsFollowed.follow(
+            entries.length,
+            (index) => {
+                const entry = entries[index]!;
+                return entry.kind === "message"
+                    ? {
+                          key: entry.message.id,
+                          local: entry.source === "local",
+                          ...(entry.clientMutationId === undefined
+                              ? {}
+                              : { mutation: entry.clientMutationId }),
+                      }
+                    : undefined;
+            },
+            previous.ready && snapshotReads === arrivalsSnapshotReads,
+        );
+        arrivalsSnapshotReads = snapshotReads;
         const waitingForModel = waitingForModelProject(connected, transcriptElements, runStatus);
         const usage =
             connected?.usage === undefined
@@ -1316,6 +1348,7 @@ export function happyAgentChatStoreCreate(
                 : { draftUpdatedAt: connected.draftUpdatedAt }),
             session: sessionLoadable(),
             entries,
+            arrivals,
             runStatus,
             ...(steeringSendId === undefined ? {} : { steeringSendId }),
             subagentsRunning: connected?.subagentsRunning ?? false,

@@ -344,6 +344,8 @@ interface SessionEntry {
     loadRequestedRevision: number;
     loadCompletedRevision: number;
     historyLoaded: boolean;
+    /** Reads of the history that have landed; `SessionState.snapshotReads`. */
+    snapshotReads: number;
     loadRetry: Promise<void> | undefined;
     loadRetryMs: number;
     loadingMore: boolean;
@@ -1325,6 +1327,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const delivery = outbox?.delivery(entry.id);
         if (delivery !== undefined) session = { ...session, delivery };
         if (!entry.historyLoaded) session = { ...session, historyLoading: true };
+        if (entry.snapshotReads > 0) session = { ...session, snapshotReads: entry.snapshotReads };
         if (entry.loadingMore) session = { ...session, loadingMore: true };
         if (entry.loadMoreError !== undefined) {
             session = { ...session, loadMoreError: entry.loadMoreError };
@@ -2341,6 +2344,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (activity !== undefined) setActivity(entry, activity);
                 if (question !== undefined) entry.question = question.question;
                 entry.historyLoaded = true;
+                entry.snapshotReads += 1;
                 entry.reconcileRequired = false;
                 if (entry.broadcastMissed) {
                     // Read again behind the transcript already on screen: now if someone has
@@ -2553,6 +2557,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             hasMore: false,
             loading: undefined,
             historyLoaded: false,
+            snapshotReads: 0,
             loadRequestedRevision: 0,
             loadCompletedRevision: 0,
             loadRetry: undefined,

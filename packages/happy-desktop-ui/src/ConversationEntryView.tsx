@@ -56,6 +56,7 @@ import type { ConversationFailureClock } from "./conversationFailureText";
 import type { ConversationSwitchTarget } from "./conversationSwitchTargets";
 import { ConversationSummaryRow } from "./ConversationSummaryRow";
 import { CopyButton } from "./CopyButton";
+import type { MessageArrival } from "./messageArrival";
 import { ConversationInlineVideo } from "./ConversationInlineVideo";
 import { conversationErrorTitle } from "./conversationErrorTitle";
 import { DelegatedAgentActivity } from "./DelegatedAgentActivity";
@@ -114,6 +115,8 @@ type ConversationLinkedAttachment = Extract<ConversationAttachment, { kind: "lin
 
 export type ConversationEntryViewProps = {
     entry: ConversationEntry;
+    /** When a message row came in live or was sent here (`Message`'s `arrival`). */
+    arrival?: MessageArrival;
     errorAssistance?: ConversationErrorAssistance;
     onErrorAssistanceRequest?: (entryId: string) => void;
     /** Reports a message this build could not show, by its ID and what was wrong with it. */
@@ -1049,7 +1052,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         />
                     ) : undefined
                 }
-                arrivedAt={Date.parse(message.createdAt)}
+                {...(props.arrival === undefined ? {} : { arrival: props.arrival })}
                 style={props.style}
                 time={conversationMessageTime(message)}
             >

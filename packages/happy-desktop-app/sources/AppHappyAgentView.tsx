@@ -15121,6 +15121,7 @@ function HappyAgentConversationSurface(props: {
                 }
                 conversationId={conversation.conversationId}
                 entries={conversation.entries}
+                messageArrivals={conversation.arrivals}
                 steeringSendId={conversation.steeringSendId}
                 errorAssistance={conversation.errorAssistance}
                 errorAssistanceUnavailable={props.unavailable}
@@ -17316,6 +17317,7 @@ function HappyAgentPanelChatSurface(props: {
                 : {})}
             {...(chatSnapshot ? { conversationId: chatSnapshot.sessionId } : {})}
             entries={chatSnapshot?.entries ?? []}
+            {...(chatSnapshot ? { messageArrivals: chatSnapshot.arrivals } : {})}
             steeringSendId={chatSnapshot?.steeringSendId}
             {...(chatSnapshot ? { expandedTurnIds: chatSnapshot.expandedTurnIds } : {})}
             {...(chatSnapshot ? { expandedMessageIds: chatSnapshot.expandedMessageIds } : {})}

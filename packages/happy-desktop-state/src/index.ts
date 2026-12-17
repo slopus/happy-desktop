@@ -10,6 +10,7 @@ export * as happyAgentProtocol from "@slopus/happy-agent-client";
 export * from "./happyAgentConnection/index.js";
 export { type DeepReadonly } from "./deepReadonly.js";
 export * from "./conversation/conversationAuthor.js";
+export * from "./conversation/conversationArrivals.js";
 export * from "./conversation/conversationEntries.js";
 export * from "./conversation/conversationEntry.js";
 export * from "./conversation/conversationFileChanges.js";
