@@ -609,7 +609,6 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         for (const run of runs)
             for (const message of run.messages) reactionsAdopt(entry.id, message);
         for (const message of pending) reactionsAdopt(entry.id, message);
-        reactionsSweep();
         for (const run of runs)
             for (const message of run.messages) {
                 if (messageProblem(message) !== undefined) continue;
@@ -2474,6 +2473,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (kept !== undefined) ingestSessionHistory(entry, kept.runs, []);
                 if (anchored.length > 0) ingestSessionHistory(entry, anchored, []);
                 ingestSessionHistory(entry, history.runs, bootstrap.pending);
+                // Only once the whole read is in, so none of it is let go of between its parts.
+                reactionsSweep();
                 entry.messageStreams = agentMessageStreamsAfterRead(
                     entry.messageStreams,
                     new Set(entry.messages.keys()),
@@ -3708,6 +3709,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 const entry = sessions.get(event.payload.agentId);
                 entry?.messages.delete(event.payload.messageId);
                 entry?.invalidMessages.delete(event.payload.messageId);
+                reactionsSweep();
                 if (entry !== undefined) {
                     clearUserIndex(entry);
                     for (const message of entry.messages.values())
@@ -4129,6 +4131,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (entry === undefined) return;
         entry.invalidMessages.delete(message.id);
         entry.messages.set(message.id, { message, runId });
+        // A reaction announced before the message arrived waits for it here.
+        reactionsAdopt(agentId, message);
         indexMessageUser(entry, message);
         publishSession(entry);
     };

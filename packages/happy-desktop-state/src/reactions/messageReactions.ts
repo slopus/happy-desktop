@@ -291,12 +291,14 @@ export function happyMessageReactionsKeeperCreate(deps: {
         entry.confirmed = held;
     };
 
-    /** One read of a message's reactions; `undefined` when it went unanswered. */
-    const readOnce = async (messageId: string): Promise<HappyMessageReactions | undefined> => {
+    /** One read of a message's reactions; `undefined` when it went unanswered, `null` when refused. */
+    const readOnce = async (
+        messageId: string,
+    ): Promise<HappyMessageReactions | undefined | null> => {
         try {
             return happyMessageReactionsRead(await deps.request("GET", deps.path(messageId)));
-        } catch {
-            return undefined;
+        } catch (error) {
+            return error instanceof HappyCloudRequestRefusal ? null : undefined;
         }
     };
 
@@ -308,15 +310,16 @@ export function happyMessageReactionsKeeperCreate(deps: {
         void (async () => {
             let misses = 0;
             try {
+                // Goes on while the message is held, until the server refuses the read.
                 while (
                     !disposed &&
                     kept.get(messageId) === entry &&
-                    (entry.confirmed?.revision ?? 0) < entry.announced &&
-                    misses < RETRIES
+                    !entry.released &&
+                    (entry.confirmed?.revision ?? 0) < entry.announced
                 ) {
                     const before = entry.confirmed?.revision ?? 0;
                     const held = await readOnce(messageId);
-                    if (disposed) return;
+                    if (disposed || held === null) return;
                     if (held !== undefined) {
                         confirm(entry, held);
                         settle(messageId, entry);
@@ -324,8 +327,8 @@ export function happyMessageReactionsKeeperCreate(deps: {
                     // Unanswered, or answered from before the change announced: again, a little later.
                     if ((entry.confirmed?.revision ?? 0) <= before) {
                         misses += 1;
-                        await pause(500 * 2 ** misses);
-                    }
+                        await pause(Math.min(30_000, 500 * 2 ** misses));
+                    } else misses = 0;
                 }
             } finally {
                 entry.rereading = false;
@@ -400,7 +403,7 @@ export function happyMessageReactionsKeeperCreate(deps: {
                 // Lost answers leave the outcome unknown: the server is asked before
                 // anything else is judged against what it holds.
                 const uncertain = held === undefined && !refused;
-                if (uncertain) held = await readOnce(messageId);
+                if (uncertain) held = (await readOnce(messageId)) ?? undefined;
                 if (disposed) return;
                 if (held !== undefined) confirm(entry, held);
                 if (entry.wanted.get(emoji)?.click === wish.click) entry.wanted.delete(emoji);

@@ -115,12 +115,15 @@ export function EmojiPickerPage() {
                     number="EP-06"
                     stage="surface"
                 >
-                    <EmojiPicker
-                        emoji={emoji}
-                        onSelect={() => {}}
-                        recent={["thumbsup", "heart", "tada", "eyes", "pray", "check", "fire"]}
-                        recentLabel="Quick reactions"
-                    />
+                    {/* The picker's own card, set in the flow here rather than over the window. */}
+                    <div className="happy-reaction-picker" style={{ position: "relative" }}>
+                        <EmojiPicker
+                            emoji={emoji}
+                            onSelect={() => {}}
+                            recent={["thumbsup", "heart", "tada", "eyes", "pray", "check", "fire"]}
+                            recentLabel="Quick reactions"
+                        />
+                    </div>
                 </Specimen>
             </div>
         </ComponentPage>
