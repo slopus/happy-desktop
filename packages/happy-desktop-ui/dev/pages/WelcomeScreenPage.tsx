@@ -89,7 +89,7 @@ export function WelcomeScreenPage() {
             title="Welcome screen"
         >
             <Specimen
-                detail="opens on the logo slide · solid workspace surface, 120px mark in a 160px stage, 32px title, 400px slogan measure, 20px dot controls, 44px action · the optional night-sky component remains available but is not enabled here"
+                detail="opens on the logo slide · solid workspace surface, animated H in a 160px stage, 32px title, 400px slogan measure, 20px dot controls, 44px action · the optional night-sky component remains available but is not enabled here"
                 label="First slide"
                 number="01"
                 stage="surface"

@@ -1151,7 +1151,21 @@ function DesktopRenderer(props: DesktopRendererProps) {
                         />
                     }
                     onAppearanceChange={(mode) => props.appearance.appearanceSelect(mode)}
-                    slides={happyAgentWelcomeSlides}
+                    slides={
+                        cloudConnect?.homepagePrism
+                            ? happyAgentWelcomeSlides.map((slide) =>
+                                  slide.art.kind === "logo"
+                                      ? {
+                                            ...slide,
+                                            art: {
+                                                kind: "logo" as const,
+                                                prism: cloudConnect.homepagePrism,
+                                            },
+                                        }
+                                      : slide,
+                              )
+                            : happyAgentWelcomeSlides
+                    }
                     {...(cloudConnect
                         ? {
                               ways: {
