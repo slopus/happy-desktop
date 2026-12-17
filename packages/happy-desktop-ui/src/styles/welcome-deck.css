@@ -55,16 +55,13 @@
     height: 160px;
 }
 
-/*
- * The mark at full strength, unlike the splash screen's grayscale one: this is
- * the screen that introduces the product, not the one that admits it is still
- * starting.
- */
+/* The transparent frame includes room for the turning layers and their shadow. */
 .happy-welcome-deck__mark {
     display: block;
-    width: 120px;
-    height: 120px;
+    width: 100%;
+    height: 100%;
     object-fit: contain;
+    pointer-events: none;
 }
 
 /* ---- Slide words ------------------------------------------------------ */
@@ -323,4 +320,9 @@
     .happy-welcome-deck__dot-mark {
         transition: none;
     }
+}
+
+.happy-welcome-deck__live {
+    background: radial-gradient(ellipse 28% 3% at 50% 92%, rgb(21 18 40 / 16%), transparent)
+        center/contain no-repeat;
 }

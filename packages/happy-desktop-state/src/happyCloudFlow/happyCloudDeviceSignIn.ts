@@ -137,13 +137,23 @@ export type HappyCloudDeviceSignInState =
     /** Asking the relay for a code. */
     | { readonly kind: "starting" }
     /** `cancelled` here is only ever the phone's: one stopped here leaves the store idle. */
+    | {
+          readonly kind: "prism";
+          readonly emoji?: readonly string[];
+          readonly display?: {
+              readonly pages: readonly number[];
+              readonly ready: number;
+              readonly wake?: number;
+          };
+          readonly unavailable?: true;
+      }
     | HappyCloudDeviceSignInHostState;
 
 export interface HappyCloudDeviceSignInStore {
     get(): HappyCloudDeviceSignInState;
     subscribe(listener: () => void): () => void;
     /** A new code: the one on show, if any, is cancelled first. */
-    codeShow(): void;
+    codeShow(mode?: "qr" | "prism"): void;
     /** Cancel, Back, or leaving the screen: the request is cancelled and the store is idle. */
     signInCancel(): void;
 }
@@ -157,6 +167,8 @@ const UNREACHABLE = "Happy Cloud isn't reachable right now. Try again.";
  */
 export function happyCloudDeviceSignInStoreCreate(input: {
     readonly host: HappyCloudDeviceSignInHost;
+    readonly prismListen?: (link: string, signal: AbortSignal) => Promise<void>;
+    readonly prismEnable?: (link: string, signal: AbortSignal) => Promise<readonly number[]>;
     /** The sign-in finished: the server is a connection of this app. */
     readonly onSignedIn?: (connectionId: string) => void;
 }): HappyCloudDeviceSignInStore {
@@ -166,6 +178,7 @@ export function happyCloudDeviceSignInStoreCreate(input: {
     // The request followed now; an answer for any other is let go.
     let current: { readonly attemptId: string } | undefined;
     let run: object | undefined;
+    let registration: AbortController | undefined;
 
     const set = (next: HappyCloudDeviceSignInState): void => {
         state = next;
@@ -176,7 +189,33 @@ export function happyCloudDeviceSignInStoreCreate(input: {
         if (run !== token) return;
         const next = update.state;
         // A request stopped here is no longer followed, so a cancellation heard is the phone's.
-        set(next);
+        if (next.kind === "waiting" && registration && input.prismEnable) {
+            const controller = registration;
+            const pending = { kind: "prism" as const, emoji: next.emoji };
+            set(pending);
+            void input.prismEnable(next.link, controller.signal).then(
+                (pages) => {
+                    if (state !== pending || run !== token) return;
+                    const display = { pages, ready: performance.now() };
+                    const ready = { ...pending, display };
+                    set(ready);
+                    const wake = () => {
+                        if (state === ready && run === token && !controller.signal.aborted)
+                            set({ ...pending, display: { ...display, wake: performance.now() } });
+                    };
+                    if (input.prismListen)
+                        void input.prismListen(next.link, controller.signal).then(wake, wake);
+                    else wake();
+                },
+                () => {
+                    if (state === pending && run === token) set({ ...pending, unavailable: true });
+                },
+            );
+        } else {
+            registration?.abort();
+            registration = undefined;
+            set(next);
+        }
         if (next.kind === "signedIn") {
             current = undefined;
             run = undefined;
@@ -199,17 +238,22 @@ export function happyCloudDeviceSignInStoreCreate(input: {
     };
 
     const stop = (): void => {
+        registration?.abort();
+        registration = undefined;
         const was = current;
         current = undefined;
         run = undefined;
         if (was) void host.cancel(was.attemptId).catch(() => undefined);
     };
 
-    const codeShow = (): void => {
+    const codeShow = (mode: "qr" | "prism" = "qr"): void => {
         stop();
         const token = {};
         run = token;
-        set({ kind: "starting" });
+        if (mode === "prism" && input.prismEnable) {
+            registration = new AbortController();
+            set({ kind: "prism" });
+        } else set({ kind: "starting" });
         void host.begin().then(
             (update) => {
                 if (run !== token) {

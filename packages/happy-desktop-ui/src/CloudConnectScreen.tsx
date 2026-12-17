@@ -219,7 +219,11 @@ export type CloudConnectView = (
      */
     readonly start?: true;
     /** The selected sign-in would replace one already saved on this computer. */
-    readonly replacement?: { readonly serverName: string; readonly accountLabel: string };
+    readonly replacement?: {
+        readonly firstSignIn?: true;
+        readonly serverName: string;
+        readonly accountLabel: string;
+    };
 };
 
 export interface CloudConnectScreenProps {
@@ -1247,8 +1251,12 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                     <ModalOverlay onDismiss={() => props.onReplacementAnswer?.(false)}>
                         <Modal
                             size="small"
-                            title="Replace saved sign-in?"
-                            tone="danger"
+                            title={
+                                view.replacement.firstSignIn
+                                    ? "Sign in on this computer?"
+                                    : "Replace saved sign-in?"
+                            }
+                            tone={view.replacement.firstSignIn ? "default" : "danger"}
                             onClose={() => props.onReplacementAnswer?.(false)}
                             footer={
                                 <>
@@ -1260,18 +1268,32 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                         Cancel
                                     </Button>
                                     <Button
-                                        variant="danger"
+                                        variant={
+                                            view.replacement.firstSignIn ? "primary" : "danger"
+                                        }
                                         onClick={() => props.onReplacementAnswer?.(true)}
                                     >
-                                        Replace sign-in
+                                        {view.replacement.firstSignIn
+                                            ? "Sign in"
+                                            : "Replace sign-in"}
                                     </Button>
                                 </>
                             }
                         >
-                            Signing in to @{view.replacement.serverName} as{" "}
-                            {view.replacement.accountLabel} will sign out the current account on
-                            this computer and clear its local settings and unsaved drafts for this
-                            server.
+                            {view.replacement.firstSignIn ? (
+                                <>
+                                    Your phone approved signing in to @{view.replacement.serverName}{" "}
+                                    as {view.replacement.accountLabel}. Continue only if you
+                                    recognize this account.
+                                </>
+                            ) : (
+                                <>
+                                    Signing in to @{view.replacement.serverName} as{" "}
+                                    {view.replacement.accountLabel} will sign out the current
+                                    account on this computer and clear its local settings and
+                                    unsaved drafts for this server.
+                                </>
+                            )}
                         </Modal>
                     </ModalOverlay>
                 ) : null}

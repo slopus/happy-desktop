@@ -33,6 +33,7 @@ import type {
     DesktopHappyCloudAccount,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
+import { desktopPrismEnable, desktopPrismListen } from "./desktopPrism";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
 import {
@@ -95,6 +96,13 @@ export interface DesktopCloudConnectStore {
     emailChangeOpen(): void;
     /** The welcome's Show QR code: a code a signed-in phone scans to sign this computer in. */
     deviceSignInOpen(): void;
+    /** Mounted only by the opening screen's logo. It never owns a QR request. */
+    readonly homepagePrism?: {
+        get():
+            | { readonly pages: readonly number[]; readonly ready: number; readonly wake?: number }
+            | undefined;
+        subscribe(listener: () => void): () => void;
+    };
     /** A fresh code, after one ran out or failed. */
     deviceCodeRenew(): void;
 }
@@ -386,12 +394,66 @@ export function desktopCloudConnectStoreCreate(input: {
     const deviceHost = cloud.deviceSignIn;
     const deviceStore = deviceHost
         ? happyCloudDeviceSignInStoreCreate({
+              prismEnable: desktopPrismEnable,
+              prismListen: desktopPrismListen,
               host: { ...deviceHost, confirm: (id) => deviceConfirm(id) },
               onSignedIn: (connectionId) => deviceSignedIn(connectionId),
           })
         : undefined;
     let deviceOffered = false;
     let device = false;
+    let homepageClaim = false;
+    let homepageWaiting = false;
+    const homeListeners = new Set<() => void>();
+    let renewal: ReturnType<typeof setTimeout> | undefined;
+    const homeNotify = () => {
+        for (const listener of homeListeners) listener();
+    };
+    const homeStop = () => {
+        clearTimeout(renewal);
+        renewal = undefined;
+        if (!homepageWaiting) return;
+        homepageWaiting = false;
+        deviceStore?.signInCancel();
+        homeNotify();
+    };
+    const homeBegin = () => {
+        if (
+            !deviceStore ||
+            !homeListeners.size ||
+            homepageWaiting ||
+            device ||
+            view ||
+            document.hidden
+        )
+            return;
+        homepageWaiting = true;
+        deviceStore.codeShow("prism");
+    };
+    const homeVisibility = () => {
+        if (document.hidden) homeStop();
+        else homeBegin();
+    };
+    const homepagePrism = {
+        get() {
+            const state = deviceStore?.get();
+            return homepageWaiting && state?.kind === "prism" ? state.display : undefined;
+        },
+        subscribe(listener: () => void) {
+            homeListeners.add(listener);
+            if (homeListeners.size === 1) {
+                document.addEventListener("visibilitychange", homeVisibility);
+                queueMicrotask(homeBegin);
+            }
+            return () => {
+                homeListeners.delete(listener);
+                if (!homeListeners.size) {
+                    document.removeEventListener("visibilitychange", homeVisibility);
+                    homeStop();
+                }
+            };
+        },
+    };
     let deviceFailure: string | undefined;
     let deviceWait: AbortController | undefined;
     let deviceAccount: { readonly accountLabel: string; readonly serverName: string } | undefined;
@@ -469,6 +531,8 @@ export function desktopCloudConnectStoreCreate(input: {
         switch (state.kind) {
             case "idle":
             case "starting":
+                return { kind: "deviceCode" };
+            case "prism":
                 return { kind: "deviceCode" };
             case "waiting":
                 return { kind: "deviceCode", code: { link: state.link, emoji: state.emoji } };
@@ -555,6 +619,7 @@ export function desktopCloudConnectStoreCreate(input: {
     const publish = (): void => {
         if (quiet) return;
         const next = project(flow.screen);
+        if (!next && view && homeListeners.size) queueMicrotask(homeBegin);
         view = next && fromStart ? { ...next, start: true } : next;
         if (view && replacement) view = { ...view, replacement: replacement.view };
         for (const listener of listeners) listener();
@@ -961,6 +1026,7 @@ export function desktopCloudConnectStoreCreate(input: {
         signInView = undefined;
         if (device) {
             device = false;
+            homepageClaim = false;
             deviceFailure = undefined;
             deviceWait?.abort();
             deviceWait = undefined;
@@ -1297,7 +1363,25 @@ export function desktopCloudConnectStoreCreate(input: {
             deviceStore?.signInCancel();
         };
         if (sessionOf(pass) === "restoring") return fail();
-        if (sessionOf(pass) === "signedOut") return deviceHost.confirm(id);
+        if (sessionOf(pass) === "signedOut") {
+            if (!homepageClaim) return deviceHost.confirm(id);
+            // Home is scannable on sight. Someone else's phone must never install
+            // their account on this computer without a local confirmation.
+            replacement = {
+                view: { serverName, accountLabel, firstSignIn: true },
+                answer(yes) {
+                    if (!current()) return;
+                    if (!yes) {
+                        signInReset();
+                        send({ type: "dismissed" });
+                        return;
+                    }
+                    void deviceHost.confirm(id).catch(fail);
+                },
+            };
+            publish();
+            return;
+        }
         replacement = {
             view: { serverName, accountLabel },
             answer(replace) {
@@ -1369,6 +1453,29 @@ export function desktopCloudConnectStoreCreate(input: {
     };
     deviceStore?.subscribe(() => {
         const state = deviceStore.get();
+        if (homepageWaiting) {
+            if (state.kind === "claimed" || state.kind === "answered") {
+                homepageWaiting = false;
+                clearTimeout(renewal);
+                // Keep following the same watch and same ephemeral keys. Enter
+                // the existing confirmation UI only after the scan arrives.
+                quiet = true;
+                flowOpen(true, { type: "opened", account: false }, true);
+                quiet = false;
+                device = true;
+                homepageClaim = true;
+                signInBegin("qr_code");
+            } else if (
+                state.kind === "expired" ||
+                state.kind === "cancelled" ||
+                state.kind === "failed" ||
+                (state.kind === "prism" && state.unavailable)
+            ) {
+                homeStop();
+                renewal = setTimeout(homeBegin, state.kind === "expired" ? 0 : 60_000);
+            }
+            homeNotify();
+        }
         if (device && state.kind !== "answered") replacement = undefined;
         if (state.kind === "answered" || state.kind === "redeeming")
             deviceAccount = { accountLabel: state.accountLabel, serverName: state.serverName };
@@ -1384,6 +1491,7 @@ export function desktopCloudConnectStoreCreate(input: {
     /** The flow comes on screen, unless it is there already. */
     const flowOpen = (inPlace: boolean, event: HappyCloudFlowEvent, first = false): void => {
         if (flow.screen.kind !== "closed" && flow.screen.kind !== "entered") return;
+        homeStop();
         accountStarted = false;
         setupServer =
             event.type === "openedKept"
@@ -1406,6 +1514,7 @@ export function desktopCloudConnectStoreCreate(input: {
 
     return {
         ...(picture ? { picture } : {}),
+        ...(deviceStore ? { homepagePrism } : {}),
         get: () => view,
         subscribe(listener) {
             listeners.add(listener);
