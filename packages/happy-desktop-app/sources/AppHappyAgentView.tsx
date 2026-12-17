@@ -14725,6 +14725,7 @@ function HappyAgentConversationSurface(props: {
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
     const { conversation, workspace } = props;
+    const { delivery } = conversation;
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
@@ -14963,6 +14964,49 @@ function HappyAgentConversationSurface(props: {
                     <HappyAgentComposerDock
                         attachmentCompressions={props.workspace.attachmentCompressions}
                         composer={conversation.composer}
+                        composerAboveControl={
+                            delivery && (
+                                <Banner
+                                    tone={delivery.status === "failed" ? "warning" : "neutral"}
+                                    {...(props.unavailable === undefined && !props.readOnly
+                                        ? {
+                                              action: {
+                                                  label: "Retry",
+                                                  onClick: () =>
+                                                      workspace.deliveryAction?.(
+                                                          delivery.id,
+                                                          "retry",
+                                                      ),
+                                              },
+                                          }
+                                        : {})}
+                                >
+                                    {delivery.kind === "task"
+                                        ? delivery.status === "failed"
+                                            ? "Cloud couldn’t create this task."
+                                            : "Waiting for Cloud to confirm this task. We’ll retry automatically."
+                                        : delivery.status === "failed"
+                                          ? "Cloud didn’t accept this message."
+                                          : "Waiting for delivery confirmation. We’ll retry automatically."}
+                                    {delivery.kind === "message" &&
+                                        delivery.status === "failed" &&
+                                        !props.readOnly && (
+                                            <Button
+                                                size="small"
+                                                variant="ghost"
+                                                onClick={() =>
+                                                    workspace.deliveryAction?.(
+                                                        delivery.id,
+                                                        "discard",
+                                                    )
+                                                }
+                                            >
+                                                Discard message
+                                            </Button>
+                                        )}
+                                </Banner>
+                            )
+                        }
                         disabled={composerDisabled}
                         {...(!props.readOnly && modelsNotConfigured
                             ? { disabledNote: MODELS_NOT_CONFIGURED_NOTE }

@@ -1,3 +1,4 @@
+import type { CloudNetworkEvent } from "happy-desktop-state";
 import {
     ANALYTICS_CORE_SCREENS,
     ANALYTICS_EFFORTS,
@@ -192,6 +193,7 @@ export interface DesktopAnalytics {
     appOpened(): void;
     /** What one Happy Agent's workspace reported doing. */
     activity(happyAgentId: string, activity: HappyAgentActivity): void;
+    cloudNetworkEvent(happyAgentId: string, event: CloudNetworkEvent): void;
     /**
      * Wraps first-run setup so its steps are observed exactly while the setup
      * screen itself is subscribed. Observing on its own would subscribe the
@@ -1473,6 +1475,7 @@ function desktopAnalyticsDormant(preference: UsageAnalyticsStore): DesktopAnalyt
         preference,
         appOpened: () => undefined,
         activity: () => undefined,
+        cloudNetworkEvent: () => undefined,
         onboardingObserve: (store) => store,
         mobilePairingObserve: () => ({
             connector: (store) => store,
@@ -3732,6 +3735,28 @@ export function desktopAnalyticsCreate(options: {
             unsubscribe = options.happyAgents.subscribe(versionWait);
             if (sent) unsubscribe();
             else versionWait();
+        },
+        cloudNetworkEvent(id, event) {
+            if (
+                !reporting() ||
+                !options.happyAgents
+                    .get()
+                    .happyAgents.some((entry) => entry.id === id && entry.happyCloud === true)
+            )
+                return;
+            switch (event.type) {
+                case "deliveryChanged":
+                    return track(id, "cloud_delivery_changed", {
+                        outcome: event.outcome,
+                        duration: analyticsDuration(event.durationMs),
+                    });
+                case "recoveryCompleted":
+                    return track(id, "cloud_recovery_completed", {
+                        duration: analyticsDuration(event.durationMs),
+                    });
+                case "syncFailed":
+                    return track(id, "cloud_sync_failed", { surface: event.surface });
+            }
         },
         activity(happyAgentId, activity) {
             switch (activity.kind) {

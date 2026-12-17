@@ -1,0 +1,359 @@
+import type { HappyCloudAttachmentFile } from "../happyAgent/happyAgentAttachmentPlacement.js";
+import type { HappyCloudFileBlock } from "../happyAgent/happyAgentTypes.js";
+import type {
+    AgentDraftSnapshot,
+    SendMessageRequest,
+    SendMessageResponse,
+    TaskResponse,
+} from "@slopus/happy-agent-client";
+import type { CreateTaskMode } from "./types.js";
+import { CLOUD_RETRY_MS, cloudRequest, cloudRetryable } from "./cloudRequest.js";
+
+/** Keep the bytes even after the upload completes. Cloud can expire an unreferenced file. */
+interface CloudUpload extends HappyCloudAttachmentFile {
+    readonly uploaded?: { readonly block: HappyCloudFileBlock; readonly at: number };
+}
+const UPLOAD_EXPIRY_MS = 24 * 60 * 60 * 1000;
+
+/** Only idempotent operations belong here. The request, including its mode, never changes. */
+export type CloudOutgoing = {
+    readonly id: string;
+    readonly agentId: string;
+    readonly createdAt: number;
+    readonly pending?: boolean;
+    readonly failed?: boolean;
+    readonly retryAt?: number;
+    readonly delay?: number;
+} & (
+    | {
+          readonly kind: "task";
+          readonly name?: string;
+          readonly mode?: CreateTaskMode;
+          readonly draft?: boolean;
+      }
+    | {
+          readonly kind: "message";
+          readonly request: SendMessageRequest;
+          readonly uploads?: readonly CloudUpload[];
+      }
+);
+
+export interface CloudDelivery {
+    readonly id: string;
+    readonly kind: "task" | "message";
+    readonly status: "pending" | "failed";
+}
+
+export type CloudNetworkEvent =
+    | {
+          readonly type: "deliveryChanged";
+          readonly outcome: "pending" | "confirmed" | "failed";
+          readonly durationMs: number;
+      }
+    | { readonly type: "recoveryCompleted"; readonly durationMs: number }
+    | { readonly type: "syncFailed"; readonly surface: "home" | "chat" };
+
+export interface CloudIdentity {
+    readonly instanceId: string;
+    readonly userId: string;
+}
+
+export interface CloudDirtyDraft {
+    readonly agentId: string;
+    readonly mutationId: string;
+    readonly draft: AgentDraftSnapshot;
+    readonly updatedAt: number;
+}
+
+/** The renderer owns the ordered journal and cross-window exclusion. */
+export interface CloudJournal {
+    readonly drafts?: {
+        read(): Promise<readonly CloudDirtyDraft[]>;
+        write(edit: CloudDirtyDraft): Promise<void>;
+        clear(agentId: string, updatedAt: number): Promise<void>;
+    };
+    read(agentId?: string): Promise<readonly CloudOutgoing[]>;
+    append(item: CloudOutgoing, first?: CloudOutgoing): Promise<void>;
+    /** Update only an existing item. A concurrent confirmation always wins. */
+    update(item: CloudOutgoing): Promise<boolean>;
+    remove(id: string): Promise<boolean>;
+    exclusive(agentId: string, signal: AbortSignal, work: () => Promise<void>): Promise<void>;
+    subscribe(changed: (agentId: string) => void): () => void;
+}
+
+type Answer =
+    | { readonly kind: "task"; readonly response: TaskResponse }
+    | { readonly kind: "message"; readonly response: SendMessageResponse };
+
+interface CloudOutboxOptions {
+    readonly journal?: CloudJournal;
+    readonly now: () => number;
+    readonly waitingForChat: (agentId: string) => boolean;
+    readonly signal: AbortSignal;
+    readonly request: (item: CloudOutgoing, signal: AbortSignal) => Promise<Answer>;
+    readonly upload: (
+        agentId: string,
+        attachment: HappyCloudAttachmentFile,
+        signal: AbortSignal,
+    ) => Promise<HappyCloudFileBlock>;
+    readonly restored: (item: CloudOutgoing) => void;
+    readonly changed: (agentId: string) => void;
+    readonly accepted: (item: CloudOutgoing, answer?: Answer) => void;
+    readonly missing: (item: CloudOutgoing) => void;
+    readonly refused: (item: CloudOutgoing) => void;
+    readonly event?: (event: CloudNetworkEvent) => void;
+}
+
+/** One independent FIFO per chat. An event can settle a send during a request, backoff or refusal. */
+export function cloudOutboxCreate(options: CloudOutboxOptions) {
+    const { signal, journal, now } = options;
+    const queues = new Map<string, readonly CloudOutgoing[]>();
+    const busy = new Set<string>();
+    const dirty = new Set<string>();
+    const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    const sending = new Map<string, AbortController>();
+    const confirmed = new Set<string>();
+    const failed = new Set<string>();
+    const retry = new Set<string>();
+    const discard = new Set<string>();
+    let online = false;
+    const resume = new Set<string>();
+    const entries = (agentId: string) => queues.get(agentId) ?? [];
+    const event = (item: CloudOutgoing, outcome: "pending" | "confirmed" | "failed") => {
+        if (item.kind === "message")
+            options.event?.({
+                type: "deliveryChanged",
+                outcome,
+                durationMs: Math.max(0, now() - item.createdAt),
+            });
+    };
+    const set = (agentId: string, next: readonly CloudOutgoing[]) => {
+        if (next.length === 0) queues.delete(agentId);
+        else queues.set(agentId, next);
+        options.changed(agentId);
+    };
+    const restore = (agentId: string, next: readonly CloudOutgoing[]) => {
+        const previous = entries(agentId);
+        for (const item of next)
+            if (!previous.some((old) => old.id === item.id)) options.restored(item);
+        // A different window can discard a refused message. Absence from the
+        // journal alone does not prove that the server accepted it.
+        for (const item of previous)
+            if (!next.some((live) => live.id === item.id)) {
+                failed.delete(item.id);
+                resume.delete(item.id);
+                discard.delete(item.id);
+                retry.delete(item.id);
+                if (confirmed.delete(item.id)) options.accepted(item);
+                else options.missing(item);
+            }
+        set(agentId, next);
+    };
+    const complete = async (item: CloudOutgoing, answer?: Answer) => {
+        const removed = !journal || (await journal.remove(item.id));
+        if (signal.aborted) return;
+        confirmed.delete(item.id);
+        resume.delete(item.id);
+        retry.delete(item.id);
+        failed.delete(item.id);
+        const discarded = discard.delete(item.id);
+        if (discarded) options.refused(item);
+        else {
+            if (removed) event(item, "confirmed");
+            options.accepted(item, answer);
+            // Adopting a successful reply can itself confirm the echo.
+            confirmed.delete(item.id);
+        }
+        set(
+            item.agentId,
+            entries(item.agentId).filter((other) => other.id !== item.id),
+        );
+    };
+    const change = async (item: CloudOutgoing) => {
+        if (journal && !(await journal.update(item))) return false;
+        if (signal.aborted) return false;
+        set(
+            item.agentId,
+            entries(item.agentId).map((other) => (other.id === item.id ? item : other)),
+        );
+        return true;
+    };
+    const later = (agentId: string, ms: number) => {
+        clearTimeout(timers.get(agentId));
+        timers.set(
+            agentId,
+            setTimeout(() => wake(agentId), ms),
+        );
+    };
+    const run = async (agentId: string) => {
+        if (journal) {
+            // Re-read after gaining the lock. Another window may have delivered
+            // the head while we waited, or a new window may have taken over.
+            const previous = entries(agentId);
+            const next = await journal.read(agentId);
+            if (signal.aborted) return;
+            // append() may have committed since this read started.
+            const appended = entries(agentId).filter(
+                (item) => !previous.includes(item) && !next.some((live) => live.id === item.id),
+            );
+            restore(agentId, [...next, ...appended]);
+        }
+        for (const item of entries(agentId)) {
+            if (confirmed.has(item.id) || discard.has(item.id)) await complete(item);
+        }
+        let item = entries(agentId)[0];
+        if (!item || signal.aborted) return;
+        const manual = retry.delete(item.id);
+        const resumed = resume.delete(item.id);
+        if (item.failed && !manual) return;
+        if (!online || options.waitingForChat(agentId)) {
+            if (!item.pending && (await change({ ...item, pending: true }))) event(item, "pending");
+            return;
+        }
+        const remaining = Math.min(item.delay ?? 0, (item.retryAt ?? 0) - now());
+        if (!manual && !resumed && remaining > 0) {
+            later(agentId, remaining);
+            return;
+        }
+        const attempt = new AbortController();
+        sending.set(item.id, attempt);
+        let answer: Answer | undefined;
+        try {
+            const active = AbortSignal.any([signal, attempt.signal]);
+            // Persist each returned attachment under the existing message ID
+            // before starting another upload or issuing the first message POST.
+            // A lost PUT answer can be repeated: both Cloud upload routes key
+            // the bytes by their hash within this conversation.
+            if (item.kind === "message" && item.uploads?.length) {
+                const uploads = [...item.uploads];
+                for (const [index, upload] of uploads.entries()) {
+                    if (upload.uploaded && now() - upload.uploaded.at < UPLOAD_EXPIRY_MS) continue;
+                    active.throwIfAborted();
+                    const block = await options.upload(agentId, upload, active);
+                    active.throwIfAborted();
+                    uploads[index] = { ...upload, uploaded: { block, at: now() } };
+                    const checkpoint: CloudOutgoing = { ...item, uploads: [...uploads] };
+                    if (!(await change(checkpoint))) return;
+                    item = checkpoint;
+                }
+            }
+            const prepared = item;
+            answer = await cloudRequest(active, (attemptSignal) =>
+                options.request(prepared, attemptSignal),
+            );
+        } catch (error) {
+            if (signal.aborted) return;
+            if (!confirmed.has(item.id)) {
+                const requiresAction = !cloudRetryable(error);
+                const delay = Math.min((item.delay ?? CLOUD_RETRY_MS / 2) * 2, 30_000);
+                const next = {
+                    ...item,
+                    failed: requiresAction,
+                    pending: !requiresAction || item.pending === true,
+                    delay,
+                    retryAt: now() + delay,
+                };
+                if (!(await change(next))) return;
+                if (requiresAction && !item.failed && !failed.has(item.id)) {
+                    failed.add(item.id);
+                    event(item, "failed");
+                }
+                if (!requiresAction && !item.pending) event(item, "pending");
+                if (!requiresAction && online) later(agentId, delay);
+                return;
+            }
+        } finally {
+            sending.delete(item.id);
+        }
+        if (signal.aborted) return;
+        confirmed.add(item.id);
+        await complete(item, answer);
+        if (entries(agentId).length) dirty.add(agentId);
+    };
+    function wake(agentId: string) {
+        if (signal.aborted) return;
+        clearTimeout(timers.get(agentId));
+        timers.delete(agentId);
+        if (busy.has(agentId)) {
+            dirty.add(agentId);
+            return;
+        }
+        busy.add(agentId);
+        const work = () => run(agentId);
+        void (journal ? journal.exclusive(agentId, signal, work) : work())
+            .catch(() => {
+                if (!signal.aborted) later(agentId, 5_000);
+            })
+            .finally(() => {
+                busy.delete(agentId);
+                if (dirty.delete(agentId)) wake(agentId);
+            });
+    }
+    const unsubscribe = journal?.subscribe(wake);
+    signal.addEventListener(
+        "abort",
+        () => {
+            unsubscribe?.();
+            for (const timer of timers.values()) clearTimeout(timer);
+        },
+        { once: true },
+    );
+    return {
+        async restore() {
+            if (!journal) return;
+            const stored = await journal.read();
+            if (signal.aborted) return;
+            for (const id of new Set(stored.map((item) => item.agentId)))
+                restore(
+                    id,
+                    stored.filter((item) => item.agentId === id),
+                );
+        },
+        entries,
+        async enqueue(item: CloudOutgoing, first?: CloudOutgoing) {
+            signal.throwIfAborted();
+            if (journal) await journal.append(item, first);
+            if (signal.aborted) return;
+            const current = entries(item.agentId);
+            const additions = (first ? [item, first] : [item]).filter(
+                (record) => !current.some((other) => other.id === record.id),
+            );
+            if (additions.length) set(item.agentId, [...current, ...additions]);
+            wake(item.agentId);
+        },
+        refreshed(agentId: string) {
+            if (online && queues.has(agentId)) wake(agentId);
+        },
+        onlineSet(next: boolean) {
+            if (online === next) return;
+            online = next;
+            if (!next) for (const attempt of sending.values()) attempt.abort();
+            else for (const queue of queues.values()) if (queue[0]) resume.add(queue[0].id);
+            for (const id of queues.keys()) wake(id);
+        },
+        confirm(id: string) {
+            for (const [agentId, queue] of queues)
+                if (queue.some((item) => item.id === id)) {
+                    confirmed.add(id);
+                    sending.get(id)?.abort();
+                    wake(agentId);
+                    break;
+                }
+        },
+        action(agentId: string, id: string, action: "retry" | "discard") {
+            const head = entries(agentId)[0];
+            if (head?.id !== id || sending.has(id)) return;
+            if (action === "discard") {
+                if (!head.failed || head.kind === "task") return;
+                discard.add(id);
+            } else retry.add(id);
+            wake(agentId);
+        },
+        delivery(agentId: string): CloudDelivery | undefined {
+            const head = entries(agentId)[0];
+            return head && (head.pending || head.failed)
+                ? { id: head.id, kind: head.kind, status: head.failed ? "failed" : "pending" }
+                : undefined;
+        },
+    };
+}

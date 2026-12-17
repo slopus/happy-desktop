@@ -1061,3 +1061,45 @@ it("attributes each event to the account it happened in, else the one on screen,
     ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
     analytics.dispose();
 });
+
+it("buckets Cloud network events at their originating account and never replays an opt-out interval", () => {
+    const client = clientCreate();
+    const directory = directoryCreate([
+        { id: "local", status: "connected", bots: [] },
+        { id: "cloud-one", happyCloud: true, status: "connecting", bots: [] },
+    ]);
+    const analytics = desktopAnalyticsCreate({
+        development: false,
+        happyAgents: directory,
+        client,
+    });
+    const report = analytics.cloudNetworkEvent;
+    report("local", { type: "syncFailed", surface: "chat" });
+    analytics.preference.usageAnalyticsUpdate(false);
+    report("cloud-one", { type: "deliveryChanged", outcome: "pending", durationMs: 1432 });
+    analytics.preference.usageAnalyticsUpdate(true);
+    report("cloud-one", { type: "deliveryChanged", outcome: "confirmed", durationMs: 1432 });
+    report("cloud-one", { type: "recoveryCompleted", durationMs: 2156 });
+    report("cloud-one", { type: "syncFailed", surface: "home" });
+    const events = client.captured.filter((captured) => captured.event.startsWith("cloud_"));
+    expect(events).toMatchObject([
+        {
+            event: "cloud_delivery_changed",
+            properties: {
+                account_kind: "happy_cloud",
+                outcome: "confirmed",
+                duration: expect.any(String),
+            },
+        },
+        {
+            event: "cloud_recovery_completed",
+            properties: { account_kind: "happy_cloud", duration: expect.any(String) },
+        },
+        {
+            event: "cloud_sync_failed",
+            properties: { account_kind: "happy_cloud", surface: "home" },
+        },
+    ]);
+    expect(JSON.stringify(events)).not.toMatch(/cloud-one|1432|2156|durationMs|pending_count/);
+    analytics.dispose();
+});

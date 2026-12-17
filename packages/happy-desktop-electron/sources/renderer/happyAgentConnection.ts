@@ -1,3 +1,6 @@
+import { desktopCloudNetworkWatch } from "./desktopCloudNetwork";
+import { desktopCloudJournal } from "./desktopCloudJournal";
+import type { CloudNetworkEvent } from "happy-desktop-state";
 import { terminalDriverCreate, type AppHappyAgentSetup } from "happy-desktop-app";
 import {
     serverAccessRefusalOf,
@@ -280,6 +283,7 @@ export interface HappyAgentSessionDeps {
     ) => void;
     /** A reader-initiated act this connection's workspace finished. */
     readonly activity?: (activity: HappyAgentActivity) => void;
+    readonly cloudNetworkEvent?: (event: CloudNetworkEvent) => void;
     /** Observes this connection's phone pairings while a pairing page shows them. */
     readonly mobilePairingObserve?: HappyAgentMobilePairingObserve;
     /** Observes a Happy Cloud server's setup and invites while they are shown. */
@@ -541,6 +545,14 @@ export function happyAgentConnectionOpen(input: {
         token: "happy-local-capability",
         memberProfileRequired: input.memberProfileRequired,
         happyCloud: input.happyCloud === true,
+        ...(input.happyCloud && deviceKind === "desktop" && typeof indexedDB !== "undefined"
+            ? {
+                  cloudJournal: (identity) => desktopCloudJournal(input.happyAgentId, identity),
+              }
+            : {}),
+        ...(input.happyCloud && input.deps.cloudNetworkEvent
+            ? { cloudNetworkEvent: input.deps.cloudNetworkEvent }
+            : {}),
         // Read ahead the sessions most likely opened next, so a first open, of a remote's
         // session above all, shows its transcript instead of a loading line.
         preloadedSessions: PRELOADED_SESSIONS,
@@ -569,6 +581,14 @@ export function happyAgentConnectionOpen(input: {
             if (!disposed) input.deps.sessionFinished?.(sessionId, stillCurrent);
         },
     });
+    const cloudUnwatch =
+        input.happyCloud && window.document
+            ? desktopCloudNetworkWatch(
+                  window,
+                  () => sessionConnection?.store.get().connection === "connected",
+                  () => agentConnection.retry(),
+              )
+            : undefined;
     const environmentUnwatch = desktopEnvironmentWatch(window, agentConnection.environmentCheck);
     const profile = happyAgentProfileSourceCreate(directClient, agentConnection.sync, () => {
         if (!session) agentConnection.retry();
@@ -1154,6 +1174,7 @@ export function happyAgentConnectionOpen(input: {
             mobileConnector[Symbol.dispose]();
             clock[Symbol.dispose]();
             mutationListeners.clear();
+            cloudUnwatch?.();
             environmentUnwatch();
             agentConnection.close();
         },

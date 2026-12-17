@@ -1,4 +1,8 @@
-import type { MutationRejectedDelta, HappyAgentConnection } from "../happyAgentConnection/index.js";
+import type {
+    CloudFirstMessage,
+    MutationRejectedDelta,
+    HappyAgentConnection,
+} from "../happyAgentConnection/index.js";
 import type { HappyAgentClient } from "@slopus/happy-agent-client";
 import { createStore } from "zustand/vanilla";
 import { happyAgentBotSubtasks, type HappyAgentSubtaskRoot } from "./happyAgentBotSubtasks.js";
@@ -323,6 +327,7 @@ export interface HappyAgentTaskCreation {
 
 /** An immediately addressable task, followed by host confirmation and mode setup. */
 export interface HappyAgentTaskCreating extends HappyAgentTaskCreation {
+    readonly queued?: Promise<void>;
     /** Confirms creation, even if the reader already closed the row. */
     readonly created: Promise<void>;
     /** Confirms creation and initial mode saves; rejects with a displayable error. */
@@ -336,6 +341,7 @@ export interface HappyAgentTaskCreating extends HappyAgentTaskCreation {
  * the host's own defaults.
  */
 export interface HappyAgentTaskCreateInput {
+    readonly first?: CloudFirstMessage;
     readonly name?: string;
     /** The model, effort, access mode, and speed its conversation starts with. */
     readonly selection?: HappyAgentSelection;
@@ -3936,6 +3942,7 @@ export function happyAgentSessionListStoreCreate(
                 name === undefined || name.length === 0 ? undefined : name,
                 selection,
                 input.draft === true,
+                ...(input.first ? ([input.first] as const) : []),
             );
             const taskId = request.taskId as HappyAgentTaskId;
             const subject = name ? `“${name}”` : "The new thread";
@@ -3977,6 +3984,7 @@ export function happyAgentSessionListStoreCreate(
             void ready.catch(() => undefined);
             return {
                 taskId,
+                ...(request.queued ? { queued: request.queued } : {}),
                 location: {
                     groupId: request.workspaceId as HappyAgentGroupId,
                     sessionId: request.agentId as HappyAgentSessionId,

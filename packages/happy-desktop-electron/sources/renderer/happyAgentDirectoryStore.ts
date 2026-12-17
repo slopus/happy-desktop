@@ -1,3 +1,5 @@
+import { desktopCloudStreamWatch } from "./desktopCloudNetwork";
+import type { CloudNetworkEvent } from "happy-desktop-state";
 import {
     HappyAgentClient,
     happyAgentConnectionsDirectStoreCreate,
@@ -448,6 +450,7 @@ export interface HappyAgentDirectoryDeps {
     ) => void;
     /** A reader-initiated act one Happy Agent's workspace finished. */
     readonly activity?: (happyAgentId: string, activity: HappyAgentActivity) => void;
+    readonly cloudNetworkEvent?: (happyAgentId: string, event: CloudNetworkEvent) => void;
     /** Observes one Happy Agent's phone pairings while a pairing page shows them. */
     readonly mobilePairingObserve?: (happyAgentId: string) => HappyAgentMobilePairingObserve;
     /** Observes one Happy Cloud server's setup and invites while they are shown. */
@@ -987,7 +990,7 @@ export function happyAgentDirectoryStoreCreate(
         (remote: LocalHappyAgent): typeof globalThis.fetch =>
         async (input, init) => {
             const response = await fetch(input, init);
-            if (response.status !== 403) return response;
+            if (response.status !== 403) return desktopCloudStreamWatch(response);
             const refusal = serverAccessRefusal(
                 response.status,
                 response.headers.get("content-type"),
@@ -1484,6 +1487,7 @@ export function happyAgentDirectoryStoreCreate(
                 subtasksForget: (removed, open) =>
                     deps.subtasksForget(happyAgent.entry.id, removed, open),
                 activity: (activity) => deps.activity?.(happyAgent.entry.id, activity),
+                cloudNetworkEvent: (event) => deps.cloudNetworkEvent?.(happyAgent.entry.id, event),
                 ...(deps.cloudObserve
                     ? { cloudObserve: deps.cloudObserve(happyAgent.entry.id) }
                     : {}),

@@ -161,60 +161,8 @@ export function happyAgentAttachmentPlacementCreate(
                     "attachment_unsupported",
                 ),
             ),
-        attachmentUpload: async (agentId, attachment) => {
-            if (attachment.size > HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
-                throw new UserError(
-                    `${attachment.name} is too large to attach. Files can be at most 500 MB.`,
-                    "attachment_too_large",
-                );
-            if (
-                attachment.mediaType.startsWith("image/") &&
-                attachment.size > HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES
-            )
-                throw new UserError(
-                    `${attachment.name} is too large to attach. Photos can be at most 50 MB.`,
-                    "attachment_too_large",
-                );
-            // A file of one chunk goes whole. A larger one is named by its
-            // digest up front and goes in chunks the server records as they
-            // land; one the conversation holds already is answered at once.
-            let answer: UploadAnswer;
-            if (attachment.size <= CHUNK) {
-                answer = uploadAnswerRead(
-                    await cloudRequest(
-                        "PUT",
-                        `v0/agents/${encodeURIComponent(agentId)}/attachments?name=${encodeURIComponent(attachment.name)}`,
-                        attachment.file,
-                        { "content-type": attachment.mediaType },
-                    ),
-                );
-                if (!("attachment" in answer))
-                    throw new UserError("The server didn't accept the file.", "attachment_failed");
-                return attachmentBlock(answer.attachment, attachment.name);
-            }
-            const digest = await fileDigest(attachment.file);
-            const total = attachment.size;
-            const path = `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`;
-            const put = async (body: Blob, range: string) =>
-                uploadAnswerRead(
-                    await cloudRequest("PUT", path, body, {
-                        "content-type": attachment.mediaType,
-                        "content-range": range,
-                    }),
-                );
-            answer = await put(new Blob(), `bytes */${String(total)}`);
-            while (!("attachment" in answer)) {
-                const range = chunkNext(answer.received, total);
-                if (range === undefined)
-                    throw new UserError("The server didn't accept the file.", "attachment_failed");
-                const [from, to] = range;
-                answer = await put(
-                    attachment.file.slice(from, to + 1),
-                    `bytes ${String(from)}-${String(to)}/${String(total)}`,
-                );
-            }
-            return attachmentBlock(answer.attachment, attachment.name);
-        },
+        attachmentUpload: (agentId, attachment) =>
+            happyCloudAttachmentUpload(cloudRequest, agentId, attachment),
         attachmentDownload: async (agentId, attachment) => {
             const bytes = await cloudRequest(
                 "GET",
@@ -227,4 +175,71 @@ export function happyAgentAttachmentPlacementCreate(
             return bytes;
         },
     };
+}
+
+export function happyCloudAttachmentValidate(attachment: HappyCloudAttachmentFile): void {
+    if (attachment.size > HAPPY_CLOUD_ATTACHMENT_MAX_BYTES)
+        throw new UserError(
+            `${attachment.name} is too large to attach. Files can be at most 500 MB.`,
+            "attachment_too_large",
+        );
+    if (
+        attachment.mediaType.startsWith("image/") &&
+        attachment.size > HAPPY_CLOUD_ATTACHMENT_IMAGE_MAX_BYTES
+    )
+        throw new UserError(
+            `${attachment.name} is too large to attach. Photos can be at most 50 MB.`,
+            "attachment_too_large",
+        );
+    if (attachment.file.size !== attachment.size)
+        throw new UserError("This attachment changed. Attach it again.", "attachment_failed");
+}
+
+/** Shared by direct attachment placement and the durable Cloud message worker. */
+export async function happyCloudAttachmentUpload(
+    cloudRequest: HappyCloudRequest,
+    agentId: string,
+    attachment: HappyCloudAttachmentFile,
+    signal?: AbortSignal,
+): Promise<HappyCloudFileBlock> {
+    happyCloudAttachmentValidate(attachment);
+    // A file of one chunk goes whole. A larger one is named by its
+    // digest up front and goes in chunks the server records as they
+    // land; one the conversation holds already is answered at once.
+    let answer: UploadAnswer;
+    if (attachment.size <= CHUNK) {
+        answer = uploadAnswerRead(
+            await cloudRequest(
+                "PUT",
+                `v0/agents/${encodeURIComponent(agentId)}/attachments?name=${encodeURIComponent(attachment.name)}`,
+                attachment.file,
+                { "content-type": attachment.mediaType },
+            ),
+        );
+        if (!("attachment" in answer))
+            throw new UserError("The server didn't accept the file.", "attachment_failed");
+        return attachmentBlock(answer.attachment, attachment.name);
+    }
+    const digest = await fileDigest(attachment.file, signal);
+    const total = attachment.size;
+    const path = `v0/agents/${encodeURIComponent(agentId)}/attachments/${digest}?name=${encodeURIComponent(attachment.name)}`;
+    const put = async (body: Blob, range: string) =>
+        uploadAnswerRead(
+            await cloudRequest("PUT", path, body, {
+                "content-type": attachment.mediaType,
+                "content-range": range,
+            }),
+        );
+    answer = await put(new Blob(), `bytes */${String(total)}`);
+    while (!("attachment" in answer)) {
+        const range = chunkNext(answer.received, total);
+        if (range === undefined)
+            throw new UserError("The server didn't accept the file.", "attachment_failed");
+        const [from, to] = range;
+        answer = await put(
+            attachment.file.slice(from, to + 1),
+            `bytes ${String(from)}-${String(to)}/${String(total)}`,
+        );
+    }
+    return attachmentBlock(answer.attachment, attachment.name);
 }

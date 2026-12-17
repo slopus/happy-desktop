@@ -1,3 +1,11 @@
+export type {
+    CloudDirtyDraft,
+    CloudIdentity,
+    CloudJournal,
+    CloudNetworkEvent,
+    CloudDelivery,
+    CloudOutgoing,
+} from "./cloudOutbox.js";
 export { ChatStore } from "./ChatStore.js";
 export { connectHappyAgent } from "./connectHappyAgent.js";
 export type { HappyAgentHealth, HappyAgentSync, HappyAgentSyncInput } from "./happyAgentSync.js";

@@ -629,3 +629,40 @@ it("follows a paste with the clipboard files the browser left out, after the pas
     expect(pastedFilesMissing).toHaveBeenCalledTimes(1);
     unsubscribe();
 });
+
+it("keeps a Cloud task's text and file until the atomic local write succeeds", async () => {
+    const queued = deferred();
+    const upload = vi.fn();
+    const create = vi.fn((_input: HappyAgentTaskCreateInput) => ({
+        ...creating(),
+        queued: queued.promise,
+    }));
+    const { workspace, outputs, unsubscribe } = store(create, undefined, undefined, {
+        happyCloud: true,
+        attachmentUpload: upload,
+        attachmentSourcePath: () => undefined,
+    });
+    const source = new File(["hello"], "notes.txt", { type: "text/plain" });
+    workspace.taskCreateOpen();
+    workspace.taskCreateMessageUpdate("Read this");
+    workspace.taskCreateAttachmentsAdd([source], "picked");
+    workspace.taskCreateMessageSend();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    const first = create.mock.calls[0]![0].first!;
+    expect(first.text).toBe("Read this");
+    expect(first.uploads).toHaveLength(1);
+    const staged = first.uploads![0]!;
+    expect(staged.file).not.toBe(source);
+    expect(await staged.file.text()).toBe("hello");
+    expect(Object.keys(staged).sort()).toEqual(["file", "mediaType", "name", "size"]);
+    expect(outputs.some((output) => output.type === "conversationOpenRequested")).toBe(false);
+    expect(workspace.get().taskCreate?.composer.get().attachments).toHaveLength(1);
+    queued.reject(new DOMException("full", "QuotaExceededError"));
+    await vi.waitFor(() =>
+        expect(workspace.get().taskCreate?.composer.get().submission.status).toBe("failed"),
+    );
+    expect(workspace.get().taskCreate?.composer.get().text).toBe("Read this");
+    expect(workspace.get().taskCreate?.composer.get().attachments).toHaveLength(1);
+    expect(upload).not.toHaveBeenCalled();
+    unsubscribe();
+});

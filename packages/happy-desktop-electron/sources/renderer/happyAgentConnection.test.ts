@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { HappyAgentGroupId, HappyAgentSessionId } from "happy-desktop-state";
+import { HappyAgentApiError } from "@slopus/happy-agent-client";
 import { fakeHappyAgentDaemonCreate } from "happy-desktop-state/testing";
 import type {
     DesktopRuntimeSnapshot,
@@ -47,10 +49,13 @@ afterEach(() => {
 
 function connectionOpen(
     daemon: ReturnType<typeof fakeHappyAgentDaemonCreate>,
-    options: { readonly local: boolean },
+    options: { readonly local: boolean; readonly cloud?: boolean },
 ): HappyAgentConnectionHandle {
     const handle = happyAgentConnectionOpen({
         client: daemon.client,
+        ...(options.cloud
+            ? { happyCloud: true, cloudServer: { name: "fixture", forget: async () => undefined } }
+            : {}),
         cloudHost: {
             cloudAuthCallbackSubscribe: () => () => undefined,
             cloudAuthCallbackTake: async () => undefined,
@@ -292,4 +297,43 @@ it("follows a daemon restarted behind the same endpoint onto its version and mod
     );
     // Reconciled in place: the same session and stores, never a new one.
     expect(handle.get()).toBe(session);
+});
+
+it("keeps a failed Cloud send out of the editor while retrying it alongside the next draft", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ owner: true, permissions: [] }));
+    const daemon = fakeHappyAgentDaemonCreate();
+    const seeded = daemon.taskSeed({ id: "task_cloud", name: "One", joinedKey: "5" });
+    const agentId = seeded.agent.id as HappyAgentSessionId;
+    const bootstrap = daemon.client.getDesktopBootstrap;
+    daemon.client.getDesktopBootstrap = async (...args) => ({
+        ...(await bootstrap(...args)),
+        projects: [],
+        workspaces: [],
+    });
+    const connection = connectionOpen(daemon, { local: false, cloud: true });
+    await vi.waitFor(() => expect(connection.get()).toBeDefined());
+    const workspace = connection.get()!.workspace;
+    unsubscribes.push(workspace.subscribe(() => undefined));
+    workspace.conversationOpen(agentId, seeded.id as HappyAgentGroupId);
+    const chat = () => {
+        const current = workspace.get().conversation;
+        return current.type === "ready" ? current.value : undefined;
+    };
+    await vi.waitFor(() => expect(chat()?.ready).toBe(true));
+    daemon.failOnce("sendMessage", new HappyAgentApiError(400, "refused", "invalid_request", null));
+    workspace.composerTextUpdate(agentId, "first");
+    workspace.composerTextSubmit();
+    await vi.waitFor(() => expect(chat()?.delivery?.status).toBe("failed"));
+    expect(chat()?.composer.get().text).toBe("");
+    const pending = chat()!.delivery!;
+    workspace.composerTextUpdate(agentId, "second");
+    workspace.deliveryAction?.(pending.id, "retry");
+    await vi.waitFor(() => expect(chat()?.delivery).toBeUndefined());
+    expect(chat()?.composer.get().text).toBe("second");
+    expect(daemon.historyGet(agentId).pending.map((message) => message.id)).toEqual([pending.id]);
+    expect(
+        chat()?.entries.filter(
+            (entry) => entry.kind === "message" && entry.message.text === "first",
+        ),
+    ).toHaveLength(1);
 });

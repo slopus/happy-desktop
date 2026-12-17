@@ -1,3 +1,12 @@
+import { happyCloudAttachmentUpload } from "../happyAgent/happyAgentAttachmentPlacement.js";
+import { cloudOutboxCreate, type CloudJournal, type CloudOutgoing } from "./cloudOutbox.js";
+import type { CloudFirstMessage, TaskCreationRequest } from "./types.js";
+import {
+    cloudUpdates,
+    CLOUD_RETRY_MS,
+    cloudRequest as cloudRequestBound,
+    cloudRetryable,
+} from "./cloudRequest.js";
 import { agentArchived } from "./agentArchived.js";
 import {
     agentCatalogIndexed,
@@ -45,6 +54,7 @@ import {
     type SlashCommand,
     type Task,
     type TaskMembership,
+    type TaskResponse,
     type UsageBreakdown,
     type Workspace,
     type MessageMetadata,
@@ -387,6 +397,7 @@ interface RecentEvent {
 }
 
 interface DraftSave {
+    readonly retryMs?: number;
     readonly confirmation?: { readonly finish: (error?: Error) => void };
     readonly draft: AgentDraftSnapshot;
     readonly mutationId: string;
@@ -594,6 +605,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
      * still on screen and will be saved.
      */
     const heldDraftSaves = new Map<string, DraftSave>();
+    const draftRetryTimers = new Map<string, ReturnType<typeof setTimeout>>();
     const heldReads = new Set<string>();
     // Whether the daemon answering admits mutations. A daemon's drain is
     // sticky, so this only becomes true again for a replacement process.
@@ -605,7 +617,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     // recorded answered for a moment before the drain, so it neither clears it nor
     // admits the process: a drain is sticky, and only a later read can say otherwise.
     let drainEpoch = 0;
+    const draftRetryCancel = (sessionId: string): void => {
+        clearTimeout(draftRetryTimers.get(sessionId));
+        draftRetryTimers.delete(sessionId);
+    };
     const draftSaveCancel = (sessionId: string): void => {
+        draftRetryCancel(sessionId);
         heldDraftSaves.delete(sessionId);
         unhydratedDraftSaves.delete(sessionId);
         const pending = pendingDraftSaves.get(sessionId);
@@ -960,6 +977,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
 
     /** Settles a send waiting for the daemon to confirm its message. */
     const sendConfirm = (messageId: string): void => {
+        outbox?.confirm(messageId);
         const confirm = sendConfirmations.get(messageId);
         if (confirm === undefined) return;
         if (publishDeferred > 0) publishUrgent = true;
@@ -1304,6 +1322,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const projection = projectionOf(entry);
         if (projection === undefined) return;
         let session = projectSession(projection);
+        const delivery = outbox?.delivery(entry.id);
+        if (delivery !== undefined) session = { ...session, delivery };
         if (!entry.historyLoaded) session = { ...session, historyLoading: true };
         if (entry.loadingMore) session = { ...session, loadingMore: true };
         if (entry.loadMoreError !== undefined) {
@@ -1329,6 +1349,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         // and so whether task rows show an owner.
         const taskOwnersChanged = next !== currentUserId;
         if (next !== currentUserId) {
+            if (outbox) cloudOutboxStop();
             const previous = currentUserId;
             currentUserId = next;
             const affected = new Set<SessionEntry>();
@@ -1358,7 +1379,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }),
         )
             .then(({ profile }) => {
-                if (!closed) viewerIdentityUpdate(profile);
+                if (!closed) {
+                    const changed = happyCloud && currentUserId !== profile.userId;
+                    viewerIdentityUpdate(profile);
+                    if (changed) retryUpdates();
+                }
             })
             .finally(() => {
                 if (viewerProfileLoading === loading) viewerProfileLoading = undefined;
@@ -1387,10 +1412,46 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (latest !== undefined) captureRunFinalContext(entry, latest);
     };
 
+    let cloudHello = false;
+    let cloudConnectedOnce = false;
+    let cloudLostAt: number | undefined;
+    let cloudHelloTimer: ReturnType<typeof setTimeout> | undefined;
+    const cloudChatStale = new Set<string>();
+    const cloudHomeStale = new Set<string>();
+    const cloudStale = (surface: "chat" | "home", key: string) => {
+        if (!happyCloud || closed) return;
+        const stale = surface === "chat" ? cloudChatStale : cloudHomeStale;
+        if (!stale.size) options.cloudNetworkEvent?.({ type: "syncFailed", surface });
+        stale.add(key);
+        if (surface === "home" && config) publishConnection("reconnecting");
+    };
+    const cloudReady = () => {
+        if (!cloudHello || closed || !happyCloud || cloudHomeStale.size) return;
+        // The account is usable for delivery. Only an agent missing its own
+        // refresh waits. Online still waits for the open chats after a gap.
+        outbox?.onlineSet(admitting);
+        if (cloudChatStale.size) return;
+        for (const entry of sessions.values())
+            if (entry.subscribers.size && entry.reconcileRequired) return;
+        if (groupsStore.getState().connection === "live") return;
+        publishConnection("live");
+        heldWritesFlush();
+        environmentReport();
+        cloudConnectedOnce = true;
+        if (cloudLostAt !== undefined) {
+            options.cloudNetworkEvent?.({
+                type: "recoveryCompleted",
+                durationMs: Math.max(0, now() - cloudLostAt),
+            });
+            cloudLostAt = undefined;
+        }
+    };
     const publishConnection = (next: GroupsState["connection"]): void => {
         const previous = groupsStore.getState().connection;
         if (previous === next) return;
+        if (happyCloud && cloudConnectedOnce && next === "reconnecting") cloudLostAt ??= now();
         groupsStore.setState({ connection: next });
+        outbox?.onlineSet(next === "live" && admitting);
         reportDebug({
             detail: debugDetail({ previous, next }),
             level: next === "reconnecting" ? "warning" : "info",
@@ -1433,6 +1494,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             return;
         const changed = admitting !== next;
         admitting = next;
+        outbox?.onlineSet(next && groupsStore.getState().connection === "live");
         drain = nextDrain;
         if (!changed) {
             publishGroups([{ type: "groups_state_changed", state: groupState() }]);
@@ -1820,6 +1882,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         ) {
             return false;
         }
+        if (cloudDrafts && draft.updatedAt !== null && draftRevisions.has(agentId))
+            background(cloudDrafts.clear(agentId, draft.updatedAt));
         const pending = pendingDraftSaves.get(agentId);
         if (
             pending !== undefined &&
@@ -1831,6 +1895,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         }
         const held = heldDraftSaves.get(agentId);
         if (held !== undefined && draft.updatedAt !== null && draft.updatedAt >= held.updatedAt) {
+            draftRetryCancel(agentId);
             heldDraftSaves.delete(agentId);
             if (draftRevisions.get(agentId) === held.revision) draftRevisions.delete(agentId);
         }
@@ -2308,6 +2373,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 });
                 publishFlush();
                 drainHydrationBroadcastEvents();
+                cloudChatStale.delete(entry.id);
+                outbox?.refreshed(entry.id);
+                cloudReady();
                 if (
                     question === undefined &&
                     bootstrap.agent.pendingQuestionId !== null &&
@@ -2330,6 +2398,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 for (const event of buffered) applyEvent(event);
                 drainHydrationBroadcastEvents();
                 for (const subscriber of entry.subscribers) subscriber.onError?.(error);
+                if (entry.subscribers.size) cloudStale("chat", entry.id);
                 scheduleSessionLoadRetry(entry, error);
             })
             .finally(() => {
@@ -2509,6 +2578,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             entry.mode = agentModes.get(sessionId);
         }
         sessions.set(sessionId, entry);
+        for (const item of outbox?.entries(sessionId) ?? []) cloudEcho(entry, item);
         return entry;
     };
 
@@ -2571,6 +2641,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 workspaces: owners.workspaces,
             });
             taskOwnersEnsure(bootstrap.tasks ?? []);
+            if (happyCloud) await cloudOutboxOpen();
             // A server without pins never states them; this connection keeps
             // the newest full state from bootstrap, mutation replies or SSE.
             if (happyCloud) {
@@ -2691,9 +2762,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 );
             }
         })();
-        const tracked = running.finally(() => {
-            if (resyncTask === tracked) resyncTask = undefined;
-        });
+        const tracked = running
+            .then(
+                () => {
+                    cloudHomeStale.delete("bootstrap");
+                },
+                (error) => {
+                    cloudStale("home", "bootstrap");
+                    throw error;
+                },
+            )
+            .finally(() => {
+                if (resyncTask === tracked) resyncTask = undefined;
+            });
         resyncTask = tracked;
         return tracked;
     };
@@ -2850,7 +2931,27 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     // A broken resource version chain is local to that resource. Its focused
     // endpoint repairs it; a failed focused read must not amplify into desktop
     // bootstrap plus every materialized conversation snapshot.
-    const refetchResource = (refetch: Promise<void>): void => background(refetch);
+    const refetchResource = async (key: string, read: () => Promise<void>): Promise<void> => {
+        if (!happyCloud) return read();
+        let delay = CLOUD_RETRY_MS;
+        while (!rootController.signal.aborted) {
+            try {
+                await read();
+                cloudHomeStale.delete(key);
+                cloudReady();
+                return;
+            } catch (error) {
+                if (!cloudRetryable(error)) {
+                    cloudHomeStale.delete(key);
+                    cloudReady();
+                    throw error;
+                }
+                cloudStale("home", key);
+                await wait(delay, rootController.signal);
+                delay = Math.min(delay * 2, MAXIMUM_RECONNECT_MS);
+            }
+        }
+    };
 
     /*
      * A resource whose version chain broke misses every later update until its repair read
@@ -2873,7 +2974,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 await read();
             } while (refetch.again && !rootController.signal.aborted);
         };
-        refetchResource(reads().finally(() => resourceRefetches.delete(key)));
+        background(refetchResource(key, reads).finally(() => resourceRefetches.delete(key)));
     };
 
     // A busy agent emits a steady stream of versioned updates, and every one of
@@ -2912,7 +3013,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
             } while (refetch.again);
         };
-        refetchResource(read().finally(() => agentRefetches.delete(agentId)));
+        background(
+            refetchResource(`agent:${agentId}`, read).finally(() => agentRefetches.delete(agentId)),
+        );
     };
 
     /** Reads one project whole, adopting it unless a newer version landed meanwhile. */
@@ -4240,6 +4343,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         entry.questionRecovery = tracked;
     };
 
+    const updates = (signal: AbortSignal, after?: string) => {
+        const open = (requestSignal: AbortSignal) =>
+            client.updates({ signal: requestSignal, ...(after === undefined ? {} : { after }) });
+        return happyCloud ? cloudUpdates(signal, open) : open(signal);
+    };
+
     const retryUpdates = (): void => {
         if (closed || rootController.signal.aborted) return;
         retryRequested = true;
@@ -4342,9 +4451,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 (error: unknown) => ({ error }),
             );
         const feedController = new AbortController();
-        const iterator = client
-            .updates({ signal: AbortSignal.any([attemptSignal, feedController.signal]) })
-            [Symbol.asyncIterator]();
+        const iterator = updates(AbortSignal.any([attemptSignal, feedController.signal]))[
+            Symbol.asyncIterator
+        ]();
         const early: HappyAgentUpdate[] = [];
         let next: Promise<IteratorResult<HappyAgentUpdate>> | undefined = iterator.next();
         let feedOpen = true;
@@ -4635,11 +4744,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     message: "Opening managed update feed",
                     source: "sse",
                 });
-                for await (const update of besideFeed ??
-                    client.updates({
-                        after: cursor,
-                        signal: attemptSignal,
-                    })) {
+                for await (const update of besideFeed ?? updates(attemptSignal, cursor)) {
                     if (floorHelloPending && update.kind === "connected") {
                         floorHelloPending = false;
                         if (feedFloor !== undefined && update.cursor.localeCompare(feedFloor) > 0) {
@@ -4700,9 +4805,19 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                             message: "Managed update feed connected",
                             source: "sse",
                         });
-                        publishConnection("live");
-                        heldWritesFlush();
-                        environmentReport();
+                        if (happyCloud) {
+                            // The SDK emits connected, daemon_started and state_lost
+                            // from one hello. Do not release writes between them.
+                            cloudHelloTimer = setTimeout(() => {
+                                if (attemptSignal.aborted) return;
+                                cloudHello = true;
+                                cloudReady();
+                            }, 0);
+                        } else {
+                            publishConnection("live");
+                            heldWritesFlush();
+                            environmentReport();
+                        }
                         connectedAt ??= now();
                     } else if (update.kind === "state_lost") {
                         reportDebug({
@@ -4872,6 +4987,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 }
             } finally {
+                if (happyCloud) {
+                    cloudHello = false;
+                    clearTimeout(cloudHelloTimer);
+                    attemptController.abort();
+                }
                 // Quiet streams also recover their initial retry delay once
                 // they have stayed connected, without requiring traffic.
                 if (connectedAt !== undefined && now() - connectedAt >= STABLE_RECONNECT_MS) {
@@ -4882,6 +5002,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
             }
             if (!rootController.signal.aborted) {
+                // A resumed feed alone does not guarantee that an open chat or
+                // account identity survived the loss. Read both before unpausing.
+                if (happyCloud && config !== undefined && cloudConnectedOnce) daemonVerify = true;
                 const immediate = retryRequested;
                 if (!immediate) {
                     reportDebug({
@@ -4998,7 +5121,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         for (let attempt = 1; ; attempt += 1) {
             try {
                 return await Promise.race([
-                    client.sendMessage(sessionId, request, { signal: deadlineSignal() }),
+                    happyCloud
+                        ? cloudRequestBound(rootController.signal, (signal) =>
+                              client.sendMessage(sessionId, request, { signal }),
+                          )
+                        : client.sendMessage(sessionId, request, { signal: deadlineSignal() }),
                     confirmed.then(() => undefined),
                 ]);
             } catch (error) {
@@ -5014,7 +5141,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     error.status === 408 ||
                     error.status === 429 ||
                     error.status >= 500;
-                if (rootController.signal.aborted || !retryable || attempt >= SEND_ATTEMPTS) {
+                if (
+                    happyCloud ||
+                    rootController.signal.aborted ||
+                    !retryable ||
+                    attempt >= SEND_ATTEMPTS
+                ) {
                     throw error;
                 }
                 await wait(retryMs, rootController.signal);
@@ -5308,10 +5440,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             heldDraftSaves.set(sessionId, save);
             return save.mutationId;
         }
+        const account = cloudController?.signal;
         return mutation(
             "set_draft",
             save.mutationId,
             async () => {
+                if (account?.aborted) return undefined;
                 const request = {
                     // A draft restated from an older daemon's mode may still
                     // name a retired access level; it is saved as Auto.
@@ -5329,6 +5463,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 };
                 for (let attempt = 1; ; attempt += 1) {
                     try {
+                        if (happyCloud && !save.confirmation)
+                            return await cloudRequestBound(
+                                account ?? rootController.signal,
+                                (signal) => client.saveAgentDraft(sessionId, request, { signal }),
+                            );
                         return await client.saveAgentDraft(sessionId, request, {
                             signal: deadlineSignal(),
                         });
@@ -5336,7 +5475,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         if (drainingRefusal(error)) {
                             admittingSet(false);
                             if (save.confirmation) throw error;
-                            if (!heldDraftSaves.has(sessionId)) heldDraftSaves.set(sessionId, save);
+                            if (
+                                !heldDraftSaves.has(sessionId) &&
+                                draftRevisions.get(sessionId) === save.revision
+                            )
+                                heldDraftSaves.set(sessionId, save);
                             return undefined;
                         }
                         const retryable =
@@ -5359,8 +5502,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 }
             },
             (response) => {
-                if (response === undefined) return;
+                if (response === undefined || account?.aborted) return;
                 const saved = response.draft;
+                if (cloudDrafts && !save.confirmation)
+                    background(cloudDrafts.clear(sessionId, save.updatedAt));
                 if (draftRevisions.get(sessionId) !== save.revision) {
                     save.confirmation?.finish(new Error("The draft changed. Try again."));
                     return;
@@ -5389,7 +5534,31 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         ? error
                         : new Error("The draft could not be saved. Try again."),
                 );
-                if (draftRevisions.get(sessionId) !== save.revision) return;
+                if (account?.aborted) return false;
+                if (draftRevisions.get(sessionId) !== save.revision) return !happyCloud;
+                if (happyCloud && !save.confirmation) {
+                    // Keep the unsaved revision in the same map as offline edits so a
+                    // chat switch or reconnect cannot resurrect the last saved text.
+                    const delay = save.retryMs ?? CLOUD_RETRY_MS;
+                    heldDraftSaves.set(sessionId, {
+                        ...save,
+                        retryMs: Math.min(delay * 2, 30_000),
+                    });
+                    if (!cloudRetryable(error)) return true;
+                    draftRetryCancel(sessionId);
+                    draftRetryTimers.set(
+                        sessionId,
+                        setTimeout(() => {
+                            draftRetryTimers.delete(sessionId);
+                            const latest = heldDraftSaves.get(sessionId);
+                            if (closed || writesHeld() || latest?.mutationId !== save.mutationId)
+                                return;
+                            heldDraftSaves.delete(sessionId);
+                            draftSave(sessionId, latest);
+                        }, delay),
+                    );
+                    return false;
+                }
                 draftRevisions.delete(sessionId);
                 if (
                     save.confirmation &&
@@ -5439,6 +5608,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const heldWritesFlush = (): void => {
         if (closed || writesHeld()) return;
         for (const [sessionId, save] of [...heldDraftSaves]) {
+            draftRetryCancel(sessionId);
             heldDraftSaves.delete(sessionId);
             // A newer edit is already scheduled and supersedes this one.
             if (pendingDraftSaves.has(sessionId)) continue;
@@ -5588,6 +5758,551 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             sessionId,
             `agent:${sessionId}`,
         );
+    };
+
+    const sendResponseAdopt = (sessionId: string, response: SendMessageResponse): void => {
+        // Happy Cloud answers before the run that takes the
+        // message is announced: its events take a Redis hint
+        // and a journal read to arrive, its reply does not.
+        // The reply names that run. Only a run the stream has
+        // announced is drawn, so until run.started places the
+        // message it stays pending at the tail; filed under a
+        // run this session does not hold it would leave the
+        // transcript for that moment.
+        const message = messageAdmit(sessionId, response.message, null);
+        if (message === undefined) {
+            const entry = sessions.get(sessionId);
+            if (entry !== undefined) publishSession(entry);
+        } else if (
+            message.runId === null ||
+            sessions.get(sessionId)?.runs.has(message.runId) !== true
+        )
+            updateMessage(
+                sessionId,
+                message.role === "user"
+                    ? { ...message, runId: null, status: "pending" }
+                    : { ...message, runId: null },
+                null,
+            );
+        else updateMessage(sessionId, message, message.runId);
+    };
+    const cloudQueued = new Map<string, Promise<void>>();
+    const cloudAcceptances = new Map<string, ReturnType<typeof sendAcceptanceCreate>>();
+    const cloudTasks = new Map<
+        string,
+        { resolve: (response: TaskResponse) => void; reject: (error: Error) => void }
+    >();
+    let outbox: ReturnType<typeof cloudOutboxCreate> | undefined;
+    let cloudDrafts: CloudJournal["drafts"];
+    let cloudController: AbortController | undefined;
+    let cloudInstance: string | undefined;
+    const cloudOutboxStop = () => {
+        cloudController?.abort();
+        cloudDrafts = undefined;
+        if (!closed) {
+            // A credential or server change is a hard boundary, even if IDs or
+            // the forwarding address are reused. Keep the former journal on disk.
+            for (const entry of sessions.values()) {
+                for (const item of outbox?.entries(entry.id) ?? []) {
+                    if (entry.messages.get(item.id)?.pendingSend) entry.messages.delete(item.id);
+                }
+                entry.draft = undefined;
+            }
+            for (const id of draftRevisions.keys()) draftSaveCancel(id);
+            draftRevisions.clear();
+            agentDrafts.clear();
+            for (const acceptance of cloudAcceptances.values())
+                acceptance.reject(new UserError("The Cloud session changed."));
+        }
+        outbox = undefined;
+        cloudInstance = undefined;
+        for (const task of cloudTasks.values()) task.reject(new Error("The connection closed."));
+        cloudTasks.clear();
+        cloudAcceptances.clear();
+    };
+    const cloudTaskWait = (
+        item: Extract<CloudOutgoing, { kind: "task" }>,
+        queued?: Promise<void>,
+    ) =>
+        new Promise<TaskResponse>((resolve, reject) => {
+            if (!outbox) {
+                reject(new UserError("Your Cloud account is still connecting."));
+                return;
+            }
+            cloudTasks.set(item.id, { resolve, reject });
+            void queued?.catch(() => {
+                cloudTasks.delete(item.id);
+                reject(
+                    new UserError(
+                        "This task could not be saved on this device. Check available storage.",
+                    ),
+                );
+            });
+        });
+    const cloudEcho = (entry: SessionEntry, item: CloudOutgoing) => {
+        if (item.kind !== "message" || entry.messages.has(item.id)) return;
+        rememberUserMessageId(item.id);
+        const { request } = item;
+        entry.messages.set(item.id, {
+            message: {
+                id: item.id,
+                role: "user",
+                createdAt: item.createdAt,
+                content: [{ type: "text", text: request.text }, ...(request.content ?? [])],
+                metadata: {},
+                status: "pending",
+                delivery: "steer",
+                mode: request.mode,
+                runId: null,
+            },
+            runId: null,
+            pendingSend: true,
+        });
+    };
+    const cloudMessageRemove = (sessionId: string, id: string, error: Error) => {
+        const entry = sessions.get(sessionId);
+        if (entry?.messages.get(id)?.pendingSend) {
+            entry.messages.delete(id);
+            publishSession(entry);
+        }
+        sendConfirmations.delete(id);
+        cloudAcceptances.get(id)?.reject(error);
+        cloudAcceptances.delete(id);
+    };
+    const cloudOutboxOpen = async () => {
+        const instanceId = sync.source.health()?.instanceId;
+        const userId = currentUserId;
+        if (outbox && cloudInstance === instanceId) return;
+        if (outbox) cloudOutboxStop();
+        if (options.cloudJournal && (!instanceId || !userId)) return;
+        const journal =
+            instanceId && userId ? options.cloudJournal?.({ instanceId, userId }) : undefined;
+        cloudController = new AbortController();
+        cloudInstance = instanceId;
+        const lifetime = AbortSignal.any([rootController.signal, cloudController.signal]);
+        const taskCheck = (item: CloudOutgoing, response: TaskResponse) => {
+            if (response.task.id !== item.id || response.task.agent.id !== item.agentId)
+                throw new HappyAgentApiError(
+                    409,
+                    "The task identity did not match.",
+                    "conflict",
+                    null,
+                );
+            return response;
+        };
+        outbox = cloudOutboxCreate({
+            signal: lifetime,
+            waitingForChat: (agentId) => {
+                const entry = sessions.get(agentId);
+                return (
+                    cloudChatStale.has(agentId) ||
+                    (entry?.reconcileRequired === true && entry.subscribers.size > 0)
+                );
+            },
+            now,
+            ...(journal ? { journal } : {}),
+            ...(options.cloudNetworkEvent ? { event: options.cloudNetworkEvent } : {}),
+            upload(agentId, file, signal) {
+                if (!cloudRequest) throw new UserError("Cloud is not connected.");
+                // The 15s message deadline starts after file transfer. A single
+                // 8 MiB chunk can take longer on a slow connection.
+                return happyCloudAttachmentUpload(
+                    (method, path, body, headers) =>
+                        cloudRequestBound(
+                            signal,
+                            (partSignal) => cloudRequest(method, path, body, headers, partSignal),
+                            120_000,
+                        ),
+                    agentId,
+                    file,
+                    signal,
+                );
+            },
+            async request(item, signal) {
+                if (item.kind === "task") {
+                    const existing = taskOf(item.id);
+                    const known =
+                        existing &&
+                        existing !== taskCreations.get(item.id)?.task &&
+                        existing.agent.id === item.agentId;
+                    const response = known
+                        ? await client.getTask(item.id, { signal })
+                        : await client
+                              .createTask(
+                                  {
+                                      id: item.id,
+                                      agentId: item.agentId,
+                                      mutationId: item.id,
+                                      ...(item.draft ? { draft: true } : {}),
+                                      ...(item.name === undefined ? {} : { name: item.name }),
+                                  },
+                                  { signal },
+                              )
+                              .catch((error) => {
+                                  if (
+                                      !(error instanceof HappyAgentApiError) ||
+                                      error.status !== 409
+                                  )
+                                      throw error;
+                                  return client.getTask(item.id, { signal });
+                              });
+                    return { kind: "task", response: taskCheck(item, response) };
+                }
+                const blocks = item.uploads?.map((upload) => {
+                    if (!upload.uploaded) throw new UserError("A file has not finished uploading.");
+                    return upload.uploaded.block;
+                });
+                const request = blocks?.length
+                    ? {
+                          ...item.request,
+                          content: [
+                              ...(item.request.content ?? []),
+                              ...blocks,
+                          ] as unknown as NonNullable<SendMessageRequest["content"]>,
+                      }
+                    : item.request;
+                const response = await client.sendMessage(item.agentId, request, { signal });
+                if (response.message.id !== item.id)
+                    throw new Error("The message identity did not match.");
+                return { kind: "message", response };
+            },
+            restored(item) {
+                if (item.kind === "task") {
+                    if (!taskOf(item.id) && !cloudTasks.has(item.id))
+                        void createTask(
+                            item.name,
+                            item.mode,
+                            item.draft,
+                            undefined,
+                            item,
+                        ).task.catch(() => undefined);
+                    return;
+                }
+                const entry = sessions.get(item.agentId);
+                if (entry) cloudEcho(entry, item);
+            },
+            changed(agentId) {
+                const entry = sessions.get(agentId);
+                if (entry) {
+                    for (const item of outbox?.entries(agentId) ?? []) cloudEcho(entry, item);
+                    publishSession(entry, true);
+                }
+            },
+            missing(item) {
+                if (item.kind === "task") {
+                    const waiting = cloudTasks.get(item.id);
+                    cloudTasks.delete(item.id);
+                    if (waiting)
+                        void cloudRequestBound(lifetime, (signal) =>
+                            client.getTask(item.id, { signal }),
+                        )
+                            .then((response) => taskCheck(item, response))
+                            .then(waiting.resolve, waiting.reject);
+                    return;
+                }
+                const entry = sessions.get(item.agentId);
+                const message = entry?.messages.get(item.id);
+                if (message && !message.pendingSend) {
+                    cloudAcceptances.get(item.id)?.accept();
+                    cloudAcceptances.delete(item.id);
+                    return;
+                }
+                // A second window might have received the HTTP result before our
+                // feed. Only release a pending question on authoritative evidence.
+                void cloudRequestBound(lifetime, async (signal) => {
+                    const [bootstrap, history] = await Promise.all([
+                        client.getAgentBootstrap(item.agentId, { signal }),
+                        client.getMessages(
+                            item.agentId,
+                            { limit: DEFAULT_HISTORY_LIMIT, omitToolData: true },
+                            { signal },
+                        ),
+                    ]);
+                    return [
+                        ...bootstrap.pending,
+                        ...history.runs.flatMap((run) => run.messages),
+                    ].find((candidate) => candidate.id === item.id && candidate.role === "user");
+                })
+                    .catch(() => undefined)
+                    .then((found) => {
+                        if (lifetime.aborted) return;
+                        if (found?.role === "user") {
+                            updateMessage(item.agentId, found, found.runId);
+                            cloudAcceptances.get(item.id)?.accept();
+                            cloudAcceptances.delete(item.id);
+                        } else
+                            cloudMessageRemove(
+                                item.agentId,
+                                item.id,
+                                new UserError("Message removed in another window."),
+                            );
+                    });
+            },
+            accepted(item, answer) {
+                if (item.kind === "task") {
+                    const waiting = cloudTasks.get(item.id);
+                    cloudTasks.delete(item.id);
+                    if (answer?.kind === "task") {
+                        if (waiting) waiting.resolve(answer.response);
+                        else taskResponseAdopt(answer.response);
+                    }
+                    return;
+                }
+                sendConfirmations.delete(item.id);
+                if (answer?.kind === "message") {
+                    sendResponseAdopt(item.agentId, answer.response);
+                    background(ensureMessageUsers([answer.response.message]));
+                } else {
+                    const entry = sessions.get(item.agentId);
+                    if (entry?.messages.get(item.id)?.pendingSend)
+                        background(requestSessionLoad(entry));
+                }
+                cloudAcceptances.get(item.id)?.accept();
+                cloudAcceptances.delete(item.id);
+            },
+            refused(item) {
+                cloudMessageRemove(item.agentId, item.id, new UserError("Message discarded."));
+            },
+        });
+        cloudDrafts = journal?.drafts;
+        try {
+            await outbox.restore();
+            const edits = await cloudDrafts?.read();
+            if (lifetime.aborted) return;
+            for (const edit of edits ?? []) {
+                const previousDraft = agentDrafts.get(edit.agentId) ?? {
+                    value: null,
+                    updatedAt: null,
+                };
+                if (
+                    (previousDraft.updatedAt ?? 0) >= edit.updatedAt ||
+                    draftRevisions.has(edit.agentId)
+                )
+                    continue;
+                const save = { ...edit, revision: 1, previousDraft };
+                draftRevisions.set(edit.agentId, save.revision);
+                replaceDraft(edit.agentId, save.draft);
+                heldDraftSaves.set(edit.agentId, save);
+            }
+        } catch {
+            // Denied storage must not hide the account or take the feed down.
+            // enqueue will reject before clearing the composer in this case.
+            if (!lifetime.aborted)
+                reportDebug({
+                    level: "warning",
+                    message: "Cloud storage unavailable",
+                    source: "connection",
+                });
+        }
+        if (!lifetime.aborted) outbox?.onlineSet(!writesHeld());
+    };
+
+    const createTask = (
+        name?: string,
+        mode?: CreateTaskMode,
+        draft?: boolean,
+        first?: CloudFirstMessage,
+        restored?: Extract<CloudOutgoing, { kind: "task" }>,
+    ): TaskCreationRequest => {
+        // As with a bot, all three identities are named here, and the task
+        // id doubles as the mutation key so a request repeated after a
+        // dropped answer settles on the task already made.
+        const taskId = restored?.id ?? nextId();
+        // Happy Cloud has no workspace: its task is named by its own ID.
+        const workspaceId = happyCloud ? taskId : nextId();
+        const agentId = restored?.agentId ?? nextId();
+        const createdAt = restored?.createdAt ?? now();
+        // Publish all three identities before requesting creation.
+        const optimistic: TaskCreation = {
+            membershipObserved: false,
+            task: {
+                agent: {
+                    id: agentId,
+                    workspaceId,
+                    parentAgentId: null,
+                    // The host titles a task's agent with the task's name.
+                    title: name ?? "New Task",
+                    titleStatus: "idle",
+                    status: "idle",
+                    subagents: { total: 0, running: 0 },
+                    processes: { running: 0 },
+                    pendingQuestionId: null,
+                    unread: null,
+                    orderKey: agentId,
+                    lastCursor: cursor ?? "",
+                    version: agentId,
+                    createdAt,
+                    updatedAt: createdAt,
+                    // The host counts its making as its last activity,
+                    // which is what places it at the top of Recent.
+                    lastActivityAt: createdAt,
+                    archivedAt: null,
+                },
+                archivedAt: null,
+                // Its maker owns it, and an owner may archive their own task.
+                canArchive: true,
+                // Where the folder is, the host decides; nothing is placed
+                // in it before the host has answered.
+                compute: { type: "host", path: "" },
+                createdAt,
+                creatorAgentId: null,
+                ...(draft === true ? { draft: true } : {}),
+                folderName: "",
+                id: taskId,
+                name: name ?? "New Task",
+                ownerUserId: currentUserId ?? null,
+                // The maker is its owner and is in it from the start.
+                ownerLeftAt: null,
+                status: "active",
+                updatedAt: createdAt,
+                version: taskId,
+                workspaceId,
+            },
+            // The host joins the maker at the top of their own list.
+            membership: {
+                joinedAt: createdAt,
+                orderKey: orderKeyBefore(
+                    taskMembershipFirstKey(groupsStore.getState().taskMemberships),
+                ),
+                taskId,
+                unread: null,
+                userId: currentUserId ?? null,
+            },
+        };
+        taskCreations.set(taskId, optimistic);
+        if (config !== undefined) {
+            const intended = modeFromInput(mode ?? {}, config);
+            intendedModes.set(agentId, intended);
+            agentModes.set(agentId, intended);
+        }
+        unannouncedAgents.add(agentId);
+        groupsStore.setState((state) => ({
+            tasks: replaceResource(state.tasks, optimistic.task),
+            taskMemberships: taskMembershipsReplace(state.taskMemberships, optimistic.membership),
+        }));
+        publishGroups();
+        const item: Extract<CloudOutgoing, { kind: "task" }> = restored ?? {
+            kind: "task",
+            id: taskId,
+            agentId,
+            createdAt,
+            ...(name === undefined ? {} : { name }),
+            ...(mode === undefined ? {} : { mode }),
+            ...(draft === undefined ? {} : { draft }),
+        };
+        let initial: CloudOutgoing | undefined;
+        if (happyCloud && first && config) {
+            const id = nextId();
+            const images = first.images.map((image) => ({
+                type: "image" as const,
+                mimeType: image.mediaType,
+                data: image.data,
+            }));
+            const text = first.text.trim()
+                ? first.text
+                : [
+                      ...images.map((image) => `[image:${image.mimeType}]`),
+                      ...(first.uploads ?? []).map((file) => `[file:${file.name}]`),
+                  ].join("");
+            rememberUserMessageId(id);
+            initial = {
+                kind: "message",
+                ...(first.uploads?.length ? { uploads: first.uploads } : {}),
+                id,
+                agentId,
+                createdAt,
+                request: {
+                    id,
+                    text,
+                    delivery: "steer",
+                    mode: modeFromInput(mode ?? {}, config),
+                    ...(images.length ? { content: images } : {}),
+                    ...(environmentDeviceId !== undefined &&
+                    (environmentStored !== undefined || environmentAccepted())
+                        ? { deviceId: environmentDeviceId }
+                        : {}),
+                },
+            };
+        }
+        const queued = !restored && outbox ? outbox.enqueue(item, initial) : undefined;
+        const task = (
+            happyCloud
+                ? cloudTaskWait(item, queued)
+                : client.createTask(
+                      {
+                          agentId,
+                          ...(draft === true ? { draft: true } : {}),
+                          id: taskId,
+                          mutationId: taskId,
+                          // Left out rather than sent blank: an absent name is
+                          // what asks the host to name it from the first message.
+                          ...(name === undefined ? {} : { name }),
+                          ...(happyCloud ? {} : { workspaceId }),
+                      },
+                      { signal: rootController.signal },
+                  )
+        )
+            .catch((error: unknown) => {
+                const confirmed = taskOf(taskId);
+                if (confirmed !== undefined && confirmed !== optimistic.task)
+                    return {
+                        task: confirmed,
+                        membership:
+                            groupsStore
+                                .getState()
+                                .taskMemberships.find((entry) => entry.taskId === taskId) ?? null,
+                    };
+                taskCreations.delete(taskId);
+                unannouncedAgents.delete(agentId);
+                intendedModes.delete(agentId);
+                agentModes.delete(agentId);
+                agentDrafts.delete(agentId);
+                draftRevisions.delete(agentId);
+                draftSaveCancel(agentId);
+                if (taskOf(taskId) === optimistic.task) {
+                    groupsStore.setState((state) => ({
+                        tasks: state.tasks.filter((entry) => entry.id !== taskId),
+                        taskMemberships: state.taskMemberships.filter(
+                            (entry) => entry.taskId !== taskId,
+                        ),
+                    }));
+                    publishGroups();
+                }
+                throw error;
+            })
+            .then((response) => {
+                unannouncedAgents.delete(agentId);
+                // Membership events received while creating outrank this response.
+                taskResponseAdopt({
+                    ...response,
+                    membership: optimistic.membershipObserved
+                        ? (groupsStore
+                              .getState()
+                              .taskMemberships.find((entry) => entry.taskId === taskId) ?? null)
+                        : response.membership,
+                });
+                taskCreations.delete(taskId);
+                adoptAgent(response.task.agent);
+                const entry = sessions.get(agentId);
+                if (entry !== undefined) background(requestSessionLoad(entry));
+                return taskOwned(response.task);
+            });
+        // Both task actions and agent writes depend on successful creation.
+        const created = task.then(() => undefined);
+        sessionCreations.set(agentId, created);
+        // A first turn may wait on the task's agent as on any created one.
+        sessionCreationOutcomes.set(agentId, created);
+        while (sessionCreationOutcomes.size > 256)
+            sessionCreationOutcomes.delete(sessionCreationOutcomes.keys().next().value!);
+        const settled = created.catch(() => undefined);
+        const queueKeys = [`agent:${agentId}`, `task:${taskId}`];
+        for (const key of queueKeys) mutationQueues.set(key, created);
+        void settled.finally(() => {
+            if (sessionCreations.get(agentId) === created) sessionCreations.delete(agentId);
+            for (const key of queueKeys)
+                if (mutationQueues.get(key) === created) mutationQueues.delete(key);
+        });
+        return { agentId, task, taskId, workspaceId, ...(initial && queued ? { queued } : {}) };
     };
 
     background(runUpdates());
@@ -5740,6 +6455,11 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 close: () => {
                     subscriber.closed = true;
                     connectedEntry.subscribers.delete(subscriber);
+                    if (connectedEntry.subscribers.size === 0) {
+                        cloudChatStale.delete(connectedEntry.id);
+                        outbox?.refreshed(connectedEntry.id);
+                        cloudReady();
+                    }
                     // A load nobody reads any more holds no one else's updates back; whatever it
                     // held is applied now and marks it to reconcile once it lands.
                     if (connectedEntry.hydrating) drainHydrationBroadcastEvents();
@@ -6106,6 +6826,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 return mutationId;
             }
             const input = typeof message === "string" ? { text: message } : message;
+            if (happyCloud && !outbox) {
+                const error = new UserError(
+                    "Your Cloud account is still connecting. Try again shortly.",
+                );
+                acceptance.reject(error);
+                throw error;
+            }
             const mode = modeOf(
                 config,
                 agentDrafts.get(sessionId),
@@ -6141,11 +6868,29 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                                   : `[tool:${block.name}]`,
                           ),
                           ...files.map((block) => `[file:${block.name}]`),
+                          ...(input.uploads ?? []).map((file) => `[file:${file.name}]`),
                       ].join("");
             // Always steer: a message sent mid-run interrupts the run rather
             // than waiting behind it, and on an idle agent the daemon treats
             // steer and queue identically.
             const delivery = "steer" as const;
+            const request: SendMessageRequest = {
+                id: mutationId,
+                text: requestText,
+                ...(richContent.length === 0 && files.length === 0
+                    ? {}
+                    : {
+                          // The SDK's blocks are a Happy Agent daemon's; Happy
+                          // Cloud adds the file block, which only it is sent.
+                          content: [...richContent, ...files] as unknown as typeof richContent,
+                      }),
+                delivery,
+                mode,
+                ...(environmentDeviceId !== undefined &&
+                (environmentStored !== undefined || environmentAccepted())
+                    ? { deviceId: environmentDeviceId }
+                    : {}),
+            };
             let confirmSend!: () => void;
             const confirmed = new Promise<void>((resolve) => {
                 confirmSend = resolve;
@@ -6162,7 +6907,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                         createdAt: now(),
                         // The files ride the echo too, so their cards show
                         // before the server answers.
-                        content: [...content, ...files] as unknown as typeof content,
+                        content: input.uploads?.length
+                            ? [{ type: "text", text: requestText }, ...richContent]
+                            : ([...content, ...files] as unknown as typeof content),
                         metadata: {},
                         status: "pending",
                         delivery,
@@ -6174,66 +6921,42 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 });
                 publishSession(entry);
             }
+            if (outbox && !richContent.some((block) => block.type === "tool_call_request")) {
+                cloudAcceptances.set(mutationId, acceptance);
+                const queued = outbox
+                    .enqueue({
+                        kind: "message",
+                        id: mutationId,
+                        agentId: sessionId,
+                        createdAt: now(),
+                        ...(input.uploads?.length ? { uploads: input.uploads } : {}),
+                        request,
+                    })
+                    .catch(() => {
+                        const error = new UserError(
+                            "This message could not be saved on this device. Check available storage and try again.",
+                        );
+                        cloudMessageRemove(sessionId, mutationId, error);
+                        throw error;
+                    });
+                cloudQueued.set(mutationId, queued);
+                void queued.finally(() => cloudQueued.delete(mutationId)).catch(() => undefined);
+                return mutationId;
+            }
             return mutation(
                 "send_message",
                 mutationId,
                 async () => {
                     if (created !== undefined) await created;
                     rootController.signal.throwIfAborted();
-                    const response = await sendMessageWithRetry(
-                        sessionId,
-                        {
-                            id: mutationId,
-                            text: requestText,
-                            ...(richContent.length === 0 && files.length === 0
-                                ? {}
-                                : {
-                                      // The SDK's blocks are a Happy Agent daemon's; Happy
-                                      // Cloud adds the file block, which only it is sent.
-                                      content: [
-                                          ...richContent,
-                                          ...files,
-                                      ] as unknown as typeof richContent,
-                                  }),
-                            delivery,
-                            mode,
-                            ...(environmentDeviceId !== undefined &&
-                            (environmentStored !== undefined || environmentAccepted())
-                                ? { deviceId: environmentDeviceId }
-                                : {}),
-                        },
-                        confirmed,
-                    );
+                    const response = await sendMessageWithRetry(sessionId, request, confirmed);
                     if (response !== undefined) await ensureMessageUsers([response.message]);
                     return response;
                 },
                 (response) => {
                     sendConfirmations.delete(mutationId);
                     if (response !== undefined) {
-                        // Happy Cloud answers before the run that takes the
-                        // message is announced: its events take a Redis hint
-                        // and a journal read to arrive, its reply does not.
-                        // The reply names that run. Only a run the stream has
-                        // announced is drawn, so until run.started places the
-                        // message it stays pending at the tail; filed under a
-                        // run this session does not hold it would leave the
-                        // transcript for that moment.
-                        const message = messageAdmit(sessionId, response.message, null);
-                        if (message === undefined) {
-                            const entry = sessions.get(sessionId);
-                            if (entry !== undefined) publishSession(entry);
-                        } else if (
-                            message.runId === null ||
-                            sessions.get(sessionId)?.runs.has(message.runId) !== true
-                        )
-                            updateMessage(
-                                sessionId,
-                                message.role === "user"
-                                    ? { ...message, runId: null, status: "pending" }
-                                    : { ...message, runId: null },
-                                null,
-                            );
-                        else updateMessage(sessionId, message, message.runId);
+                        sendResponseAdopt(sessionId, response);
                     }
                     acceptance.accept();
                 },
@@ -6268,6 +6991,8 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 // retries. Its mode is captured above and retries reuse its ID.
             );
         },
+        sendQueuedWait: (id) => cloudQueued.get(id),
+        deliveryAction: (sessionId, id, action) => outbox?.action(sessionId, id, action),
         messageEchoAdd(sessionId, message) {
             const entry = sessions.get(sessionId);
             if (entry === undefined || entry.subscribers.size === 0 || config === undefined)
@@ -6612,6 +7337,10 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             draftRevisions.set(sessionId, revision);
             replaceDraft(sessionId, draft);
             const save = { draft, mutationId, previousDraft, revision, updatedAt };
+            // Record the edit before debounce. A late acknowledgement may
+            // retire this revision, never a newer one.
+            if (cloudDrafts)
+                background(cloudDrafts.write({ agentId: sessionId, mutationId, draft, updatedAt }));
             if (value.draft !== null && value.draft.length > 0) {
                 draftSaveSchedule(sessionId, save);
                 return mutationId;
@@ -7077,164 +7806,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         taskPinGroupDelete(groupId) {
             return taskPinsChange("delete_pin_group", "DELETE", taskPinGroupPath(groupId), {});
         },
-        createTask(name, mode, draft) {
-            // As with a bot, all three identities are named here, and the task
-            // id doubles as the mutation key so a request repeated after a
-            // dropped answer settles on the task already made.
-            const taskId = nextId();
-            // Happy Cloud has no workspace: its task is named by its own ID.
-            const workspaceId = happyCloud ? taskId : nextId();
-            const agentId = nextId();
-            const createdAt = now();
-            // Publish all three identities before requesting creation.
-            const optimistic: TaskCreation = {
-                membershipObserved: false,
-                task: {
-                    agent: {
-                        id: agentId,
-                        workspaceId,
-                        parentAgentId: null,
-                        // The host titles a task's agent with the task's name.
-                        title: name ?? "New Task",
-                        titleStatus: "idle",
-                        status: "idle",
-                        subagents: { total: 0, running: 0 },
-                        processes: { running: 0 },
-                        pendingQuestionId: null,
-                        unread: null,
-                        orderKey: agentId,
-                        lastCursor: cursor ?? "",
-                        version: agentId,
-                        createdAt,
-                        updatedAt: createdAt,
-                        // The host counts its making as its last activity,
-                        // which is what places it at the top of Recent.
-                        lastActivityAt: createdAt,
-                        archivedAt: null,
-                    },
-                    archivedAt: null,
-                    // Its maker owns it, and an owner may archive their own task.
-                    canArchive: true,
-                    // Where the folder is, the host decides; nothing is placed
-                    // in it before the host has answered.
-                    compute: { type: "host", path: "" },
-                    createdAt,
-                    creatorAgentId: null,
-                    ...(draft === true ? { draft: true } : {}),
-                    folderName: "",
-                    id: taskId,
-                    name: name ?? "New Task",
-                    ownerUserId: currentUserId ?? null,
-                    // The maker is its owner and is in it from the start.
-                    ownerLeftAt: null,
-                    status: "active",
-                    updatedAt: createdAt,
-                    version: taskId,
-                    workspaceId,
-                },
-                // The host joins the maker at the top of their own list.
-                membership: {
-                    joinedAt: createdAt,
-                    orderKey: orderKeyBefore(
-                        taskMembershipFirstKey(groupsStore.getState().taskMemberships),
-                    ),
-                    taskId,
-                    unread: null,
-                    userId: currentUserId ?? null,
-                },
-            };
-            taskCreations.set(taskId, optimistic);
-            if (config !== undefined) {
-                const intended = modeFromInput(mode ?? {}, config);
-                intendedModes.set(agentId, intended);
-                agentModes.set(agentId, intended);
-            }
-            unannouncedAgents.add(agentId);
-            groupsStore.setState((state) => ({
-                tasks: replaceResource(state.tasks, optimistic.task),
-                taskMemberships: taskMembershipsReplace(
-                    state.taskMemberships,
-                    optimistic.membership,
-                ),
-            }));
-            publishGroups();
-            const task = client
-                .createTask(
-                    {
-                        agentId,
-                        ...(draft === true ? { draft: true } : {}),
-                        id: taskId,
-                        mutationId: taskId,
-                        // Left out rather than sent blank: an absent name is
-                        // what asks the host to name it from the first message.
-                        ...(name === undefined ? {} : { name }),
-                        ...(happyCloud ? {} : { workspaceId }),
-                    },
-                    { signal: rootController.signal },
-                )
-                .catch((error: unknown) => {
-                    const confirmed = taskOf(taskId);
-                    if (confirmed !== undefined && confirmed !== optimistic.task)
-                        return {
-                            task: confirmed,
-                            membership:
-                                groupsStore
-                                    .getState()
-                                    .taskMemberships.find((entry) => entry.taskId === taskId) ??
-                                null,
-                        };
-                    taskCreations.delete(taskId);
-                    unannouncedAgents.delete(agentId);
-                    intendedModes.delete(agentId);
-                    agentModes.delete(agentId);
-                    agentDrafts.delete(agentId);
-                    draftRevisions.delete(agentId);
-                    draftSaveCancel(agentId);
-                    if (taskOf(taskId) === optimistic.task) {
-                        groupsStore.setState((state) => ({
-                            tasks: state.tasks.filter((entry) => entry.id !== taskId),
-                            taskMemberships: state.taskMemberships.filter(
-                                (entry) => entry.taskId !== taskId,
-                            ),
-                        }));
-                        publishGroups();
-                    }
-                    throw error;
-                })
-                .then((response) => {
-                    unannouncedAgents.delete(agentId);
-                    // Membership events received while creating outrank this response.
-                    taskResponseAdopt({
-                        ...response,
-                        membership: optimistic.membershipObserved
-                            ? (groupsStore
-                                  .getState()
-                                  .taskMemberships.find((entry) => entry.taskId === taskId) ?? null)
-                            : response.membership,
-                    });
-                    taskCreations.delete(taskId);
-                    adoptAgent(response.task.agent);
-                    const entry = sessions.get(agentId);
-                    if (entry !== undefined) background(requestSessionLoad(entry));
-                    return taskOwned(response.task);
-                });
-            // Both task actions and agent writes depend on successful creation.
-            const created = task.then(() => undefined);
-            sessionCreations.set(agentId, created);
-            // A first turn may wait on the task's agent as on any created one.
-            sessionCreationOutcomes.set(agentId, created);
-            while (sessionCreationOutcomes.size > 256)
-                sessionCreationOutcomes.delete(sessionCreationOutcomes.keys().next().value!);
-            const settled = created.catch(() => undefined);
-            const queueKeys = [`agent:${agentId}`, `task:${taskId}`];
-            for (const key of queueKeys) mutationQueues.set(key, created);
-            void settled.finally(() => {
-                if (sessionCreations.get(agentId) === created) sessionCreations.delete(agentId);
-                for (const key of queueKeys)
-                    if (mutationQueues.get(key) === created) mutationQueues.delete(key);
-            });
-            return { agentId, task, taskId, workspaceId };
-        },
+        createTask,
         renameTask(taskId, name) {
             const mutationId = nextId();
             return mutation(
@@ -7378,12 +7950,15 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 source: "connection",
             });
             rootController.abort();
+            clearTimeout(cloudHelloTimer);
+            cloudOutboxStop();
             sync.writer.close();
             updatesAttemptController?.abort();
             retryWake?.();
             retryWake = undefined;
             for (const pending of pendingDraftSaves.values()) clearTimeout(pending.timer);
             pendingDraftSaves.clear();
+            for (const id of draftRetryTimers.keys()) draftRetryCancel(id);
             heldDraftSaves.clear();
             unhydratedDraftSaves.clear();
             unhydratedDraftModes.clear();

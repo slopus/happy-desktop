@@ -1035,6 +1035,12 @@ export interface AnalyticsEvents {
         readonly sign_in_provider?: AnalyticsSignInProvider;
     };
     /** Creating a Happy Cloud server was answered, from the request to its answer. */
+    readonly cloud_delivery_changed: {
+        readonly outcome: "pending" | "confirmed" | "failed";
+        readonly duration: AnalyticsDuration;
+    };
+    readonly cloud_recovery_completed: { readonly duration: AnalyticsDuration };
+    readonly cloud_sync_failed: { readonly surface: "home" | "chat" };
     readonly cloud_server_created: AnalyticsOutcome & { readonly duration: AnalyticsDuration };
     /** A Happy Cloud server was added to this app, other than by creating it. */
     readonly cloud_server_joined: { readonly via: AnalyticsJoinVia };
@@ -1344,6 +1350,12 @@ export const ANALYTICS_EVENT_RULES: {
         sign_in_provider: optional(oneOf(ANALYTICS_SIGN_IN_PROVIDERS)),
         surface: oneOf(ANALYTICS_SIGN_IN_SURFACES),
     },
+    cloud_delivery_changed: {
+        outcome: oneOf(["pending", "confirmed", "failed"]),
+        duration: oneOf(ANALYTICS_DURATIONS),
+    },
+    cloud_recovery_completed: { duration: oneOf(ANALYTICS_DURATIONS) },
+    cloud_sync_failed: { surface: oneOf(["home", "chat"]) },
     cloud_server_created: { ...OUTCOME_RULES, duration: oneOf(ANALYTICS_DURATIONS) },
     cloud_server_joined: { via: oneOf(ANALYTICS_JOIN_VIAS) },
     cloud_server_join_failed: {

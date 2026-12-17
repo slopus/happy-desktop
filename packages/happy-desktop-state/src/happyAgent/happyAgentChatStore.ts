@@ -1,3 +1,4 @@
+import type { HappyCloudAttachmentFile } from "./happyAgentAttachmentPlacement.js";
 import { createStore } from "zustand/vanilla";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import { entriesMerge } from "../conversation/conversationEntries.js";
@@ -687,6 +688,7 @@ function chatDraftless(
 const NO_AUTOMATON_LOG: readonly HappyAgentAutomatonLogLine[] = [];
 
 export interface HappyAgentChatSnapshot {
+    readonly delivery?: SessionState["delivery"];
     readonly sessionId: HappyAgentSessionId;
     /**
      * Who signs the agent's messages: an automaton's root agent as the
@@ -788,6 +790,7 @@ export interface HappyAgentChatStore {
     /** True while an action still needs this store to surface a rejection. */
     hasPendingMutations(): boolean;
     subscribe(listener: () => void): () => void;
+    deliveryAction?(id: string, action: "retry" | "discard"): void;
     sessionRetry(): void;
     historyLoadMore(): void;
     /** Whether the reader follows the newest content, which lets a growing transcript shed its oldest. */
@@ -803,6 +806,7 @@ export interface HappyAgentChatStore {
         refused?: (error: UserError) => void,
         /** Files already uploaded to this Happy Cloud conversation. */
         files?: readonly HappyCloudFileBlock[],
+        uploads?: readonly HappyCloudAttachmentFile[],
     ): Promise<void>;
     /** Exact-text human confirmation from voice. Never routes text into a pending question. */
     voiceMessageSendConfirmed(
@@ -900,6 +904,8 @@ export interface HappyAgentChatDeps {
         | "sendMessage"
         | "sendMessageConfirmed"
         | "sendAcceptanceWait"
+        | "sendQueuedWait"
+        | "deliveryAction"
         | "setDraft"
         | "draftAppendConfirmed"
         | "setEffort"
@@ -1297,6 +1303,7 @@ export function happyAgentChatStoreCreate(
         const next: HappyAgentChatSnapshot = {
             sessionId,
             connection: connected?.connection ?? "connecting",
+            ...(connected?.delivery ? { delivery: connected.delivery } : {}),
             ready: connected !== undefined && connected.historyLoading !== true,
             archived: connected?.archived ?? false,
             ...(connected?.title === undefined ? {} : { title: connected.title }),
@@ -1651,6 +1658,7 @@ export function happyAgentChatStoreCreate(
                 if (listeners.size === 0) stop();
             };
         },
+        deliveryAction: (id, action) => deps.connectActions.deliveryAction?.(sessionId, id, action),
         sessionRetry() {
             if (!active || status !== "error") return;
             stop();
@@ -1688,16 +1696,17 @@ export function happyAgentChatStoreCreate(
                 });
                 output({ type: "messageSent", sessionId, steered });
             }),
-        messageSend: (text, images, refused, files) =>
+        messageSend: (text, images, refused, files, uploads) =>
             rejecting(async () => {
                 if (!arrived()) await arrivalWait();
                 const pendingQuestion = store.getState().pendingUserInputs[0];
                 const steered = runStatus === "running";
                 const mutationId = deps.connectActions.sendMessage(
                     sessionId,
-                    (images && images.length > 0) || (files && files.length > 0)
+                    (images && images.length > 0) || (files && files.length > 0) || uploads?.length
                         ? {
                               text,
+                              ...(uploads?.length ? { uploads } : {}),
                               content: [
                                   { type: "text", text },
                                   ...(images ?? []).map((image) => ({
@@ -1763,6 +1772,8 @@ export function happyAgentChatStoreCreate(
                         if (error instanceof MessageRefusedError)
                             refused(happyAgentUserError(error));
                     });
+                const queued = deps.connectActions.sendQueuedWait?.(mutationId);
+                if (queued) await queued;
                 output({ type: "messageSent", sessionId, steered });
             }),
         slashCommandInvoke: (command, argumentsValue) =>

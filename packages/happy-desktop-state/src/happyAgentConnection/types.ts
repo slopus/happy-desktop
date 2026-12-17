@@ -1,3 +1,10 @@
+import type { HappyCloudAttachmentFile } from "../happyAgent/happyAgentAttachmentPlacement.js";
+import type {
+    CloudIdentity,
+    CloudJournal,
+    CloudNetworkEvent,
+    CloudDelivery,
+} from "./cloudOutbox.js";
 import type { HappyAgentCloudAccountNotice } from "../happyAgent/happyAgentCloudChatAccount.js";
 import type {
     HappyAgentGenUiActionResult,
@@ -564,6 +571,7 @@ export interface SessionUsage {
 }
 
 export interface SessionState {
+    readonly delivery?: CloudDelivery;
     /** True until the first durable history snapshot arrives, even if selection is already known. */
     historyLoading?: boolean;
     /** Whether this session's own mode or draft is available, rather than a catalog fallback. */
@@ -1140,6 +1148,7 @@ export interface HappyAgentGroupsConnection {
 }
 
 export interface SendMessageInput {
+    readonly uploads?: readonly HappyCloudAttachmentFile[];
     content?: readonly (
         | { type: "text"; text: string }
         | { type: "image"; mediaType: string; data: string }
@@ -1231,12 +1240,21 @@ export interface BotUpdate {
     readonly instructions?: string;
 }
 
+/** The inline first turn saved together with a new Cloud task. */
+export interface CloudFirstMessage {
+    readonly uploads?: readonly HappyCloudAttachmentFile[];
+    readonly text: string;
+    readonly images: readonly { readonly mediaType: string; readonly data: string }[];
+}
+
 /**
  * A task being created: its three identities, named by this client before the
  * host is asked, and the host's answer. The host puts the caller's membership
  * at the top of their list; both are adopted before `task` settles.
  */
 export interface TaskCreationRequest {
+    /** The task and its first message have committed locally in one transaction. */
+    readonly queued?: Promise<void>;
     readonly taskId: string;
     readonly workspaceId: string;
     readonly agentId: string;
@@ -1293,6 +1311,9 @@ export interface ConnectHappyAgentOptions {
      * tasks, each named by its own ID, and nothing here calls a project or workspace route.
      */
     happyCloud?: boolean;
+    /** Only opened with both identities from the authenticated bootstrap. */
+    cloudJournal?: (identity: CloudIdentity) => CloudJournal;
+    cloudNetworkEvent?: (event: CloudNetworkEvent) => void;
     /**
      * How many sessions to read ahead, ranked by where their rows stand in the sidebar (see
      * `sidebarRowsUpdate`), once no session is loading, so opening one shows its transcript at
@@ -1461,6 +1482,9 @@ export interface HappyAgentConnection {
      * when it refused it. Ask in the same call stack the send started in.
      */
     sendAcceptanceWait(mutationId: MutationId): Promise<void>;
+    /** A composer may clear once its ordinary message is safe on this device. */
+    sendQueuedWait?(mutationId: MutationId): Promise<void> | undefined;
+    deliveryAction?(sessionId: string, id: string, action: "retry" | "discard"): void;
     /**
      * Shows a pending message the server is about to deliver under `id` in a
      * conversation being read; its message replaces it. Sends nothing; false
@@ -1572,7 +1596,12 @@ export interface HappyAgentConnection {
      * A `draft` is made without being started and stays the caller's alone until
      * their first message to its agent publishes it.
      */
-    createTask(name?: string, mode?: CreateTaskMode, draft?: boolean): TaskCreationRequest;
+    createTask(
+        name?: string,
+        mode?: CreateTaskMode,
+        draft?: boolean,
+        first?: CloudFirstMessage,
+    ): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
     close(): void;

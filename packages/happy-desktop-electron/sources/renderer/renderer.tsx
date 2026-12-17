@@ -233,6 +233,7 @@ import { DesktopHtmlPreviewView } from "./desktopHtmlPreviewView";
 import { desktopPreferencesCreate } from "./desktopPreferences";
 import { desktopHistoryPersistence } from "./desktopHistory";
 import { desktopConnectionUiCreate, type DesktopConnectionUi } from "./desktopConnectionUi";
+import { desktopCloudJournalErase } from "./desktopCloudJournal";
 import { desktopConnectionDataErase } from "./desktopConnectionDataErase";
 import { desktopConnectionPreferencesCreate } from "./desktopConnectionPreferences";
 import { desktopModelPreferencesCreate } from "./desktopModelPreferences";
@@ -2667,6 +2668,7 @@ if (cloudWebJoinOpened) {
                     groupId,
                 ),
             activity: (happyAgentId, activity) => analytics.activity(happyAgentId, activity),
+            cloudNetworkEvent: (id, event) => analytics.cloudNetworkEvent(id, event),
             // Reported through `analytics`, which is made once the directory exists.
             mobilePairingObserve: (happyAgentId) =>
                 analytics.mobilePairingObserve(happyAgentId, mobilePairingMethod),
@@ -2686,6 +2688,7 @@ if (cloudWebJoinOpened) {
                     happyAgentId,
                     storage: localStorage,
                     forget: [
+                        desktopCloudJournalErase,
                         (id) => {
                             const router = connectionUis.get(id)?.router;
                             if (router) happyAgentRouterConnectionForget(router, id);

@@ -5,6 +5,8 @@ import type {
 } from "./happyAgentConversationProject.js";
 import {
     HAPPY_CLOUD_ATTACHMENT_MAX_BYTES,
+    happyCloudAttachmentValidate,
+    type HappyCloudAttachmentFile,
     HAPPY_CLOUD_MESSAGE_MAX_FILES,
 } from "./happyAgentAttachmentPlacement.js";
 import {
@@ -338,6 +340,7 @@ function taskFileTabIdOf(workspaceId: HappyAgentGroupId, path: string): string {
  * model/effort/permission pickers. Loading uses the shared `Loadable` vocabulary.
  */
 export interface HappyAgentConversationSnapshot {
+    readonly delivery?: HappyAgentChatSnapshot["delivery"];
     readonly conversationId: HappyAgentSessionId;
     readonly ready: boolean;
     readonly session: Loadable<HappyAgentSession>;
@@ -2284,6 +2287,7 @@ export interface HappyAgentWorkspaceStore {
      */
     failureNewChat(entryId: string): void;
     /** Loads the next page before the active conversation's current window. */
+    deliveryAction?(id: string, action: "retry" | "discard"): void;
     historyLoadMore(): void;
     /** Requests termination of one background terminal in the active session (`/stop`). */
     backgroundProcessStop(processId: number): Promise<void>;
@@ -3531,6 +3535,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(chat.title ? { title: chat.title } : {}),
             ...(chat.cwd ? { subtitle: chat.cwd } : {}),
             entries: chat.entries,
+            ...(chat.delivery ? { delivery: chat.delivery } : {}),
             fileEdits: chat.fileEdits,
             errorAssistance: errorAssistanceProject(chat),
             composer: draft,
@@ -5906,6 +5911,46 @@ export function happyAgentWorkspaceStoreCreate(
         return `./${(await client.attachmentWrite(groupId, attachment.name, data)).path}`;
     };
 
+    /** A file chosen on disk may change or disappear after the user sends it.
+     * Keep a byte snapshot, with no host path, object URL or compression handle.
+     * Reading a stream into a Blob lets Chromium spool large files to disk. */
+    const cloudUploadsPrepare = async (
+        attachments: readonly ComposerAttachment[],
+    ): Promise<readonly HappyCloudAttachmentFile[]> => {
+        attachmentsValidate(attachments);
+        const uploads: HappyCloudAttachmentFile[] = [];
+        const count = attachments.filter(
+            (attachment) =>
+                attachment.kind === "workspaceFile" || attachment.kind === "inlineImage",
+        ).length;
+        if (count > HAPPY_CLOUD_MESSAGE_MAX_FILES)
+            throw new UserError(
+                `A message can carry at most ${String(HAPPY_CLOUD_MESSAGE_MAX_FILES)} files and images.`,
+                "attachment_unsupported",
+            );
+        for (const attachment of attachments) {
+            if (attachment.kind !== "workspaceFile") continue;
+            const compressed = await attachment.compression?.result;
+            const { name, mediaType, size, file } = compressed
+                ? {
+                      name: compressed.name,
+                      mediaType: compressed.type,
+                      size: compressed.size,
+                      file: compressed,
+                  }
+                : attachment;
+            happyCloudAttachmentValidate({ name, mediaType, size, file });
+            const bytes = await new Response(file.stream()).blob();
+            if (bytes.size !== size)
+                throw new UserError(
+                    "This attachment changed. Attach it again.",
+                    "attachment_failed",
+                );
+            uploads.push({ name, mediaType, size, file: bytes });
+        }
+        return uploads;
+    };
+
     /**
      * Names a draft's non-image attachments for the turn, placing the ones that
      * need placing. They are handled one at a time: their order in the draft is
@@ -6374,12 +6419,27 @@ export function happyAgentWorkspaceStoreCreate(
                                     );
                                     if (refusal) throw new Error(refusal);
                                     const images = await happyAgentImageInputsOf(event.attachments);
-                                    const { text, files } = await attachmentsPlace(
-                                        group,
-                                        conversationId,
-                                        event.text,
-                                        event.attachments,
-                                    );
+                                    const uploads =
+                                        client.happyCloud === true &&
+                                        event.attachments.some(
+                                            (attachment) => attachment.kind === "workspaceFile",
+                                        )
+                                            ? await cloudUploadsPrepare(event.attachments)
+                                            : undefined;
+                                    const { text, files } = uploads
+                                        ? {
+                                              text: happyAgentCommentsTextAppend(
+                                                  event.text,
+                                                  event.attachments,
+                                              ),
+                                              files: [],
+                                          }
+                                        : await attachmentsPlace(
+                                              group,
+                                              conversationId,
+                                              event.text,
+                                              event.attachments,
+                                          );
                                     const steering = store.get().runStatus === "running";
                                     await store.messageSend(
                                         text,
@@ -6426,6 +6486,7 @@ export function happyAgentWorkspaceStoreCreate(
                                             ).catch(() => undefined);
                                         },
                                         files,
+                                        ...(uploads ? ([uploads] as const) : []),
                                     );
                                     // Keep the persisted draft until every attachment
                                     // has arrived and this conversation accepts the send.
@@ -7338,12 +7399,50 @@ export function happyAgentWorkspaceStoreCreate(
         const purpose = createKind;
         const name = pending.name.trim();
         const selection = botCreateSessionDraft?.get().selection;
-        // Blank is left out, not sent: an absent name is what asks the host to
-        // name it from its first message.
+        const revision = composerSent.getState().revision;
+        const preparing = client.happyCloud === true && !message.skill;
+        const uploads =
+            preparing &&
+            message.attachments.some((attachment) => attachment.kind === "workspaceFile")
+                ? await cloudUploadsPrepare(message.attachments)
+                : undefined;
+        const first = preparing
+            ? {
+                  text: happyAgentCommentsTextAppend(message.text, message.attachments),
+                  images: message.attachments.length
+                      ? await happyAgentImageInputsOf(message.attachments)
+                      : [],
+                  ...(uploads ? { uploads } : {}),
+              }
+            : undefined;
+        if (
+            disposed ||
+            composerSent !== botCreateComposer ||
+            composerSent.getState().revision !== revision
+        )
+            return;
         const creating = list.taskCreate({
+            ...(first ? { first } : {}),
             ...(name.length === 0 ? {} : { name }),
             ...(selection === undefined ? {} : { selection }),
         });
+        // No handoff until the task and its entire first message are safe.
+        // In particular a quota failure leaves the same files in this composer.
+        if (creating.queued) {
+            try {
+                await creating.queued;
+            } catch {
+                throw new UserError(
+                    "This task could not be saved on this device. Check available storage and try again.",
+                );
+            }
+            if (
+                disposed ||
+                composerSent !== botCreateComposer ||
+                composerSent.getState().revision !== revision
+            )
+                return;
+        }
         const { location } = creating;
         // The next new session starts the way this one did.
         if (selection) client.models.selectionStarted(selection);
@@ -7379,22 +7478,24 @@ export function happyAgentWorkspaceStoreCreate(
         );
         void created.catch(() => undefined);
         try {
-            // A file copied or uploaded beside the message needs the task's
-            // folder, or its agent, to exist; the words and images do not.
-            if (message.attachments.some((attachment) => attachment.kind === "workspaceFile"))
-                await created;
-            const images = await happyAgentImageInputsOf(message.attachments);
-            const { text, files } = await attachmentsPlace(
-                location.groupId,
-                location.sessionId,
-                message.text,
-                message.attachments,
-            );
-            await withAddressedChat(location.sessionId, (store) =>
-                message.skill === undefined
-                    ? store.messageSend(text, images, undefined, files)
-                    : skillFirstRun(store, location.sessionId, message.skill, text),
-            );
+            if (!creating.queued) {
+                // A file copied or uploaded beside the message needs the task's
+                // folder, or its agent, to exist; the words and images do not.
+                if (message.attachments.some((attachment) => attachment.kind === "workspaceFile"))
+                    await created;
+                const images = await happyAgentImageInputsOf(message.attachments);
+                const { text, files } = await attachmentsPlace(
+                    location.groupId,
+                    location.sessionId,
+                    message.text,
+                    message.attachments,
+                );
+                await withAddressedChat(location.sessionId, (store) =>
+                    message.skill === undefined
+                        ? store.messageSend(text, images, undefined, files)
+                        : skillFirstRun(store, location.sessionId, message.skill, text),
+                );
+            }
             activityRecord({
                 kind: "messageSent",
                 target: "session",
@@ -10441,6 +10542,7 @@ export function happyAgentWorkspaceStoreCreate(
                 return withChat((store) => store.failureSwitch(entryId, target));
             }),
         failureNewChat: (entryId) => failureActionRecord(entryId, "newChat"),
+        deliveryAction: (id, action) => chatStore?.deliveryAction?.(id, action),
         historyLoadMore: () => chatStore?.historyLoadMore(),
         usageGet: () => withChat((store) => store.usageGet()),
         usagePanelOpen: () => panel.usageSelect(),
