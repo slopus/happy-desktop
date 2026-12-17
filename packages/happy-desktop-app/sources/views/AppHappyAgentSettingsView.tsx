@@ -12,6 +12,7 @@ import type {
     GptLiveStore,
     HappyAgentInstructionsSnapshot,
     HappyAgentDebugLogSnapshot,
+    HappyAgentSidebarSettingsSnapshot,
     HappyAgentSecurityPolicySnapshot,
     HappyAgentSecret,
     HappyAgentModelKey,
@@ -821,6 +822,13 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         securityPolicyStore?.subscribe ?? noSubscribe,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
+    );
+    // The reader's sidebar preferences kept with their account, where the server keeps them.
+    const sidebarSettingsStore = host?.session?.sidebarSettings?.();
+    const sidebarSettings = useSyncExternalStore(
+        sidebarSettingsStore?.subscribe ?? noSubscribe,
+        sidebarSettingsStore?.get ?? sidebarSettingsUnavailable,
+        sidebarSettingsStore?.get ?? sidebarSettingsUnavailable,
     );
     const billingAvailable = payments.available || payments.subscriptions !== undefined;
     const paymentsAbsent = !paymentsStore || (!payments.loading && !billingAvailable);
@@ -2476,6 +2484,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                                   projectsVisibilityStore.projectsHiddenUpdate(host.id, hidden),
                           }
                         : {})}
+                    {...(sidebarSettingsStore && sidebarSettings.status === "ready"
+                        ? {
+                              subtasksHidden: sidebarSettings.subtasksHidden,
+                              onSubtasksHiddenChange: sidebarSettingsStore.subtasksHiddenUpdate,
+                          }
+                        : {})}
                     {...(defaultMenus ? { defaultAccessMenus: defaultMenus } : {})}
                     onPermissionModeChange={(mode) => {
                         if (happyAgentOnline()) props.settings.defaultPermissionModeUpdate(mode);
@@ -2859,6 +2873,8 @@ const INSTRUCTIONS_UNAVAILABLE: HappyAgentInstructionsSnapshot = {
 };
 /** Stands in while no Happy Agent on this machine is connected to read them from. */
 const instructionsUnavailable = () => INSTRUCTIONS_UNAVAILABLE;
+const SIDEBAR_SETTINGS_UNAVAILABLE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
+const sidebarSettingsUnavailable = () => SIDEBAR_SETTINGS_UNAVAILABLE;
 const SECURITY_POLICY_UNAVAILABLE: HappyAgentSecurityPolicySnapshot = INSTRUCTIONS_UNAVAILABLE;
 const securityPolicyUnavailable = () => SECURITY_POLICY_UNAVAILABLE;
 

@@ -76,6 +76,9 @@ export type HappyAgentGeneralSettingsProps = {
      */
     projectsHidden?: boolean;
     onProjectsHiddenChange?: (hidden: boolean) => void;
+    /** Whether subtasks are left out of the sidebar; kept with the reader's account. */
+    subtasksHidden?: boolean;
+    onSubtasksHiddenChange?: (hidden: boolean) => void;
     /** "Show in status bar" switches; absent where the host keeps no such choice. */
     statusBar?: {
         themeShown: boolean;
@@ -301,6 +304,22 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                         description="Leave Projects out of the sidebar on every connection. Bots and tasks stay."
                         htmlFor="happy-agent-settings-projects-hidden"
                         label="Hide projects"
+                    />
+                ) : null}
+                {props.onSubtasksHiddenChange ? (
+                    <FormRow
+                        control={
+                            <Switch
+                                aria-label="Hide subtasks"
+                                checked={props.subtasksHidden === true}
+                                id="happy-agent-settings-subtasks-hidden"
+                                onChange={props.onSubtasksHiddenChange}
+                                size="small"
+                            />
+                        }
+                        description="Leave subtasks out of the sidebar, its folders and Recent. They stay in their task's list, in search and in links. Saved to your account."
+                        htmlFor="happy-agent-settings-subtasks-hidden"
+                        label="Hide subtasks"
                     />
                 ) : null}
             </HappyAgentSettingsSection>

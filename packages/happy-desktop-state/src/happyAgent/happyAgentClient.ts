@@ -80,6 +80,10 @@ import {
     happyAgentTaskSettingsStoreCreate,
     type HappyAgentTaskSettingsStore,
 } from "./happyAgentTaskSettingsStore.js";
+import {
+    happyAgentSidebarSettingsStoreCreate,
+    type HappyAgentSidebarSettingsStore,
+} from "./happyAgentSidebarSettingsStore.js";
 import { happyAgentCloudTeamUsageAllowed } from "./happyAgentCloudTeamUsage.js";
 import {
     happyAgentSurfaceSettingsStoreCreate,
@@ -586,6 +590,8 @@ export interface HappyAgentWorkspaceClient {
     voiceSettings(): HappyAgentVoiceSettingsStore;
     /** The authenticated person's task autojoin preference, materialized on first access. */
     taskSettings(): HappyAgentTaskSettingsStore;
+    /** The reader's sidebar preferences kept with their account, such as hiding subtasks. */
+    sidebarSettings(): HappyAgentSidebarSettingsStore;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
     surfaceSettings(): HappyAgentSurfaceSettingsStore;
     /**
@@ -1317,6 +1323,7 @@ export function happyAgentWorkspaceClientCreate(
     let taskRepositoriesStore: HappyAgentTaskRepositoriesStore | undefined;
     let voiceSettingsStore: HappyAgentVoiceSettingsStore | undefined;
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
+    let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -2369,6 +2376,14 @@ export function happyAgentWorkspaceClientCreate(
             });
             return taskSettingsStore;
         },
+        sidebarSettings() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            sidebarSettingsStore ??= happyAgentSidebarSettingsStoreCreate({
+                client: deps.client,
+                sync: deps.connection.sync,
+            });
+            return sidebarSettingsStore;
+        },
         surfaceSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             surfaceSettingsStore ??= happyAgentSurfaceSettingsStoreCreate({
@@ -2671,6 +2686,8 @@ export function happyAgentWorkspaceClientCreate(
             voiceSettingsStore = undefined;
             taskSettingsStore?.[Symbol.dispose]();
             taskSettingsStore = undefined;
+            sidebarSettingsStore?.[Symbol.dispose]();
+            sidebarSettingsStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;
             instructionsStore?.[Symbol.dispose]();

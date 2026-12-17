@@ -1,3 +1,4 @@
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { UserError } from "../types.js";
 import {
     happyAgentUserSettingsCreate,
@@ -30,10 +31,14 @@ const UNSUPPORTED: HappyAgentAutoJoinSettingsSnapshot = { status: "unsupported" 
 /** Protocol 31 guarantees the server applies surfaces.autoJoin to membership. */
 export const HAPPY_AGENT_SURFACE_AUTO_JOIN_PROTOCOL_VERSION = 31;
 
-/** No device fallback: only the server can apply these preferences or join entities. */
+/**
+ * A server-owned boolean preference that is on unless explicitly `false`. No
+ * device fallback: only the server can apply these preferences or join
+ * entities, and the reader's other devices follow the sidebar's.
+ */
 export function happyAgentAutoJoinSettingsCreate(
     source: HappyAgentUserSettingsSource,
-    key: "tasks.autoJoin" | "surfaces.autoJoin",
+    key: "tasks.autoJoin" | "surfaces.autoJoin" | "sidebar.hideSubtasks",
 ): HappyAgentAutoJoinSettingsStore {
     const driver = happyAgentUserSettingsCreate<boolean>({
         empty: true,
@@ -58,11 +63,17 @@ export function happyAgentAutoJoinSettingsCreate(
         const support =
             key === "tasks.autoJoin"
                 ? "supported"
-                : protocol === undefined
+                : health === undefined
                   ? "checking"
-                  : protocol >= HAPPY_AGENT_SURFACE_AUTO_JOIN_PROTOCOL_VERSION
-                    ? "supported"
-                    : "unsupported";
+                  : key === "sidebar.hideSubtasks"
+                    ? happyAgentHealthCapability(health, "hideSubtasksSetting")
+                        ? "supported"
+                        : "unsupported"
+                    : protocol === undefined
+                      ? "checking"
+                      : protocol >= HAPPY_AGENT_SURFACE_AUTO_JOIN_PROTOCOL_VERSION
+                        ? "supported"
+                        : "unsupported";
         if (previous === current && previousSupport === support) return snapshot;
         previous = current;
         previousSupport = support;

@@ -260,6 +260,7 @@ export interface HappyAgentSession {
     /** Whether a conversation or channel opens around one message (`capabilities.messageWindow`). */
     readonly messageWindowSupported: () => boolean;
     readonly reactionsSupported: () => boolean;
+    readonly sidebarSettings: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
     /** Gen UI forms in chats, where the server serves them (`capabilities.forms`); undefined elsewhere. */
     readonly genUiForms: () => import("happy-desktop-state").HappyAgentGenUiFormsStore | undefined;
     /** Gen UI forms for automata's chats, on any Happy Cloud server; undefined elsewhere. */
@@ -1071,6 +1072,7 @@ export function happyAgentConnectionOpen(input: {
                     conversationReads: () => client.conversationReads(),
                     messageWindowSupported: () => client.messageWindowSupported(),
                     reactionsSupported: () => client.reactionsSupported(),
+                    sidebarSettings: () => client.sidebarSettings(),
                     genUiForms: () => client.genUiForms(),
                     automatonGenUiForms: () => client.automatonGenUiForms(),
                     surfaces: client.surfaces(),
