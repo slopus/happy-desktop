@@ -26,6 +26,7 @@ import {
     FEATURE_PLUGIN_NOTE,
     PluginInstallationStatus,
     PluginMark,
+    pluginInstallationImage,
     pluginInstallationTitle,
     usePluginAct,
 } from "./pluginPresentation";
@@ -317,6 +318,9 @@ function InstallationCard(props: {
             data-happy-desktop-ui="happy-agent-plugin-card"
         >
             <header className="happy-agent-plugin-card__header">
+                {installation.presentation?.avatar ? (
+                    <PluginMark image={pluginInstallationImage(installation)} size="badge" />
+                ) : null}
                 <span className="happy-agent-plugin-card__title">
                     {pluginInstallationTitle(installation)}
                 </span>
@@ -352,6 +356,11 @@ function InstallationCard(props: {
                     </span>
                 ) : null}
             </header>
+            {installation.presentation?.description ? (
+                <p className="happy-agent-plugin-card__about">
+                    {installation.presentation.description}
+                </p>
+            ) : null}
             {props.policy ? (
                 <div className="happy-agent-plugin-card__part">
                     <HappyAgentPolicySection

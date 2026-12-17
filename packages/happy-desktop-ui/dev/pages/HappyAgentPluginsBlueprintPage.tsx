@@ -108,6 +108,7 @@ const githubActive: HappyAgentPluginInstallation = {
     error: null,
     authMethod: "token",
     toolPrefix: "plugin_github_",
+    presentation: null,
     image: null,
     available: true,
     enabled: true,
@@ -139,6 +140,7 @@ const retired: HappyAgentPluginInstallation = {
     error: null,
     authMethod: null,
     toolPrefix: "plugin_jira_",
+    presentation: null,
     image: null,
     available: false,
     enabled: true,
@@ -184,6 +186,7 @@ const pipelinesInstalled: HappyAgentPluginInstallation = {
     error: null,
     authMethod: null,
     toolPrefix: "",
+    presentation: null,
     image: null,
     available: true,
     enabled: true,
@@ -279,6 +282,7 @@ const daemonInstallation = (
     error,
     authMethod: null,
     toolPrefix: null,
+    presentation: null,
     image: null,
     available: true,
     enabled: true,
@@ -453,6 +457,37 @@ const remoteMcpInstallation: HappyAgentPluginInstallation = {
     toolPrefix: "plugin__mcp__",
     image: null,
     defaultToolGroups: [],
+};
+
+const fixtureIcon = (file: string) =>
+    new URL(`../assets/plugins/${file}.png`, import.meta.url).href;
+
+/** Remote MCP connected to a server that says what it is: its name, description and icon. */
+const remoteMcpPresented: HappyAgentPluginsSnapshot = {
+    loading: false,
+    manage: true,
+    plugins: [
+        {
+            ...remoteMcp,
+            image: { url: fixtureIcon("mcp"), thumbhash: null },
+            install: { state: "ready", installationId: "mcp-1" },
+        },
+    ],
+    installations: [
+        {
+            ...remoteMcpInstallation,
+            status: "active",
+            authMethod: "sign_in",
+            image: { url: fixtureIcon("mcp"), thumbhash: null },
+            presentation: {
+                name: "Grafana",
+                description:
+                    "Search dashboards, query Prometheus and Loki, and read incidents in your Grafana stack.",
+                avatar: { url: fixtureIcon("grafana"), thumbhash: null },
+            },
+        },
+    ],
+    customPlugins: [],
 };
 
 const STORE_WINDOW = { width: 1100, height: 1500 } as const;
@@ -662,6 +697,19 @@ export function HappyAgentPluginsBlueprintPage() {
                         />
                     </DialogStage>
                 </ThemeScope>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Once connected, a Remote MCP installation goes by what its server says it is: the server's name, icon and description, beside the plugin's own."
+                label="Plugin page, a server that names itself"
+                number="S10"
+                screen="s10-mcp-presented-1100x900"
+                window={DIALOG_WINDOW}
+            >
+                <HappyAgentPluginPage
+                    {...detailHandlers}
+                    pluginId="mcp"
+                    plugins={remoteMcpPresented}
+                />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="A form whose server signs people in: Save checks the server, then step 2 turns into its sign-in, with Back to the form. The sign-in is never a method to pick on its own."

@@ -122,8 +122,20 @@ export const FEATURE_PLUGIN_NOTE =
     "Just for you, in every team you belong to. Uninstalling hides it for you and deletes nothing: what your team made with it stays, other members keep using it, and installing it again brings everything back.";
 
 /** How one installation is named: the plugin name, with its label when the person gave one. */
+/**
+ * A person's label beside the plugin's name, else the name the installation's
+ * service gives itself, else the plugin's name.
+ */
 export function pluginInstallationTitle(installation: HappyAgentPluginInstallation): string {
-    return installation.label ? `${installation.name} · ${installation.label}` : installation.name;
+    if (installation.label) return `${installation.name} · ${installation.label}`;
+    return installation.presentation?.name ?? installation.name;
+}
+
+/** The icon its service gives itself, else its plugin's. */
+export function pluginInstallationImage(
+    installation: HappyAgentPluginInstallation,
+): HappyAgentPluginInstallation["image"] {
+    return installation.presentation?.avatar ?? installation.image;
 }
 
 /**

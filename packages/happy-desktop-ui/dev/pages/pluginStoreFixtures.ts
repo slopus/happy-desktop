@@ -291,6 +291,7 @@ export const githubInstallation: HappyAgentPluginInstallation = {
     error: null,
     authMethod: null,
     toolPrefix: "plugin_github_",
+    presentation: null,
     image: githubBase.image,
     available: true,
     enabled: true,

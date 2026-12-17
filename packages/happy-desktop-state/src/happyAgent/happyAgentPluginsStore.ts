@@ -243,6 +243,16 @@ export type HappyAgentPluginDefaultTools =
 /** Whether agents get all, none, or some of a tool group's tools by default. */
 export type HappyAgentPluginToolGroupState = "on" | "off" | "partial";
 
+/**
+ * What an installation's service says it is, once connected: a Remote MCP
+ * server's own name, description and icon. The service's claims.
+ */
+export interface HappyAgentPluginInstallationPresentation {
+    readonly name: string | null;
+    readonly description: string | null;
+    readonly avatar: HappyAgentPluginImage | null;
+}
+
 /** One installation of a plugin on the server. A plugin may be installed more than once. */
 export interface HappyAgentPluginInstallation {
     readonly id: string;
@@ -262,6 +272,8 @@ export interface HappyAgentPluginInstallation {
     /** What the agent's tools from this installation are named with, where it has tools. */
     readonly toolPrefix: string | null;
     readonly image: HappyAgentPluginImage | null;
+    /** What its service says it is; null when it says nothing. */
+    readonly presentation: HappyAgentPluginInstallationPresentation | null;
     /** False for a plugin this server no longer offers; it cannot be changed or removed then. */
     readonly available: boolean;
     /**
@@ -734,6 +746,16 @@ export function happyAgentPluginsStoreCreate(deps: {
         };
     };
 
+    const presentationRead = (value: unknown): HappyAgentPluginInstallationPresentation | null => {
+        const presentation = recordOf(value);
+        if (!presentation) return null;
+        return {
+            name: textOrNull(presentation.name),
+            description: textOrNull(presentation.description),
+            avatar: imageRead(presentation.avatar),
+        };
+    };
+
     const installationRead = (value: unknown): HappyAgentPluginInstallation | undefined => {
         const entry = recordOf(value);
         const id = textOrNull(entry?.id);
@@ -751,6 +773,7 @@ export function happyAgentPluginsStoreCreate(deps: {
             authMethod: textOrNull(entry.authMethod),
             toolPrefix: textOrNull(entry.toolPrefix),
             image: imageRead(entry.image),
+            presentation: presentationRead(entry.presentation),
             available: entry.available !== false,
             enabled: entry.enabled !== false,
             defaultTools: defaultToolsRead(entry.defaults),

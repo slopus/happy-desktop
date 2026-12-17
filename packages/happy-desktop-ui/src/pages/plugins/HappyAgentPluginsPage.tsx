@@ -18,6 +18,7 @@ import {
     PluginMark,
     PluginStorePill,
     pluginConfigurable,
+    pluginInstallationImage,
     pluginInstallationTitle,
     pluginStoreAction,
     usePluginAct,
@@ -395,7 +396,7 @@ function InstallationShelfRow(props: {
                 onClick={() => props.onOpen(installation.pluginId)}
                 type="button"
             >
-                <PluginMark image={installation.image} size="tile" />
+                <PluginMark image={pluginInstallationImage(installation)} size="tile" />
                 <span className="happy-plugin-store-row__text">
                     <span className="happy-plugin-store-row__name">
                         {pluginInstallationTitle(installation)}

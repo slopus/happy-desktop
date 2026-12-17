@@ -130,6 +130,7 @@ function installationsProject(
                 authMethod: null,
                 toolPrefix: null,
                 image: null,
+                presentation: null,
                 available: true,
                 // A machine's plugins have no server-wide switch or tool defaults.
                 enabled: true,
