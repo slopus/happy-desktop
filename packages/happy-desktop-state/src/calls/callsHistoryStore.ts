@@ -15,6 +15,7 @@ import type {
     HappyCallRecording,
     HappyCallRecordingPlayer,
     HappyCallRecordingPlayerOpen,
+    HappyCallRecordingTrack,
 } from "./callsTypes.js";
 
 /** How many calls one read of a channel's history brings. */
@@ -60,7 +61,11 @@ export interface HappyCallsHistoryStore {
     /** Reads the page of calls before the oldest held. */
     olderLoad(): void;
     /** One recorded voice's bytes, as the server stores them; rejects with why not. */
-    recordingFileRead(callId: HappyCallId, digest: string, signal?: AbortSignal): Promise<Blob>;
+    recordingTrackRead(
+        callId: HappyCallId,
+        track: HappyCallRecordingTrack,
+        signal?: AbortSignal,
+    ): Promise<Blob>;
     /**
      * Plays a ready recording, every voice at its offset; another one playing
      * stops. Playing the one paused resumes it.
@@ -324,11 +329,15 @@ export function happyCallsHistoryStoreCreate(
         })().catch(() => undefined);
     };
 
-    const fileRead = (callId: HappyCallId, digest: string, signal?: AbortSignal): Promise<Blob> =>
+    const trackRead = (
+        callId: HappyCallId,
+        track: HappyCallRecordingTrack,
+        signal?: AbortSignal,
+    ): Promise<Blob> =>
         deps
             .request(
                 "GET",
-                `${happyCallPath(callId)}/recording/files/${encodeURIComponent(digest)}`,
+                `${happyCallPath(callId)}/recording/tracks/${encodeURIComponent(track.participantId)}/${encodeURIComponent(track.track)}`,
                 undefined,
                 { accept: "application/octet-stream" },
                 signal ?? life.signal,
@@ -397,9 +406,9 @@ export function happyCallsHistoryStoreCreate(
                 },
             );
         },
-        async recordingFileRead(callId, digest, signal) {
+        async recordingTrackRead(callId, track, signal) {
             if (disposed) throw new UserError("Calls are closed here.");
-            return fileRead(callId, digest, signal);
+            return trackRead(callId, track, signal);
         },
         recordingPlay(callId) {
             if (disposed) return;
@@ -420,7 +429,7 @@ export function happyCallsHistoryStoreCreate(
             void deps
                 .playerOpen(
                     state.recording,
-                    (digest, signal) => fileRead(callId, digest, signal),
+                    (track, signal) => trackRead(callId, track, signal),
                     {
                         ended: () => {
                             if (owned()) playbackPublish(callId, "paused");

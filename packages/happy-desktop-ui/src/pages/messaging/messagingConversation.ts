@@ -152,17 +152,14 @@ type ChannelTranscript = Pick<
 function callRecordingOf(state: HappyCallRecordingState | undefined): ConversationCallRecording {
     if (state?.status !== "loaded") return { status: "none" };
     const recording = state.recording;
-    if (recording.status === "ready")
-        return {
-            status: "ready",
-            durationMs:
-                recording.durationMs ??
-                Math.max(
-                    0,
-                    ...recording.tracks.map((track) => track.startOffsetMs + track.durationMs),
-                ),
-        };
-    return { status: recording.status };
+    if (recording.status !== "ready") return { status: recording.status };
+    const durationMs =
+        recording.durationMs ??
+        Math.max(0, ...recording.tracks.map((track) => track.startOffsetMs + track.durationMs));
+    // A recording that holds no voice has nothing to play: it reads as unavailable, not as 0:00.
+    if (durationMs === 0 || !recording.tracks.some((track) => track.size > 0))
+        return { status: "failed" };
+    return { status: "ready", durationMs };
 }
 
 /** A call that ended this soon after it started never connected anyone. */

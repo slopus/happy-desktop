@@ -13,7 +13,7 @@ interface Voice {
  */
 export const callRecordingPlayerOpen: HappyCallRecordingPlayerOpen = async (
     recording,
-    fileRead,
+    trackRead,
     handlers,
     signal,
 ) => {
@@ -22,14 +22,17 @@ export const callRecordingPlayerOpen: HappyCallRecordingPlayerOpen = async (
     let voices: Voice[];
     try {
         voices = await Promise.all(
-            recording.tracks.map(async (track) => {
-                const bytes = await (await fileRead(track.digest, signal)).arrayBuffer();
-                signal.throwIfAborted();
-                return {
-                    buffer: await context.decodeAudioData(bytes),
-                    startMs: Math.max(0, track.startOffsetMs),
-                };
-            }),
+            // A track that recorded nothing has nothing to decode.
+            recording.tracks
+                .filter((track) => track.size > 0)
+                .map(async (track) => {
+                    const bytes = await (await trackRead(track, signal)).arrayBuffer();
+                    signal.throwIfAborted();
+                    return {
+                        buffer: await context.decodeAudioData(bytes),
+                        startMs: Math.max(0, track.startOffsetMs),
+                    };
+                }),
         );
         signal.throwIfAborted();
     } catch (error) {
