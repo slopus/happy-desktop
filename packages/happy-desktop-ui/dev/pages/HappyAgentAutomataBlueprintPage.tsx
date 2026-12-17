@@ -355,6 +355,40 @@ const ACTIVITIES: readonly (HappyAgentActivityCardProps & { readonly id: string 
     },
 ];
 
+/** An activity card as the automaton's canvas draws it: no author, a subtask named in a caption. */
+const HIDDEN_AUTHOR = { author: "hidden" } as const;
+const HIDDEN_AUTHOR_SUBTASK = { author: "hidden", caption: "Verify the preview on macOS" } as const;
+
+/**
+ * The canvas the server keeps by itself: each open activity of the tree as
+ * an activity widget, 12 x 12, in the free spot nearest the root card.
+ */
+const ACTIVITY_CANVAS: HappyAgentAutomatonCanvasLayerProps = {
+    widgets: [
+        {
+            id: "activity-a-release",
+            x: 13,
+            y: 0,
+            w: 12,
+            h: 12,
+            title: null,
+            needsInput: false,
+            body: { kind: "activity", card: { ...ACTIVITIES[0]!, ...HIDDEN_AUTHOR } },
+        },
+        {
+            id: "activity-a-mac",
+            x: 13,
+            y: 13,
+            w: 12,
+            h: 12,
+            title: null,
+            needsInput: false,
+            body: { kind: "activity", card: { ...ACTIVITIES[1]!, ...HIDDEN_AUTHOR_SUBTASK } },
+        },
+    ],
+    arrows: [],
+};
+
 /** An arrow on the fixture canvas: a few fields, the rest as the plainest arrow. */
 const arrow = (
     id: string,
@@ -439,7 +473,7 @@ const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
             h: 11,
             title: null,
             needsInput: false,
-            body: { kind: "activity", card: { ...ACTIVITIES[1]! } },
+            body: { kind: "activity", card: { ...ACTIVITIES[1]!, ...HIDDEN_AUTHOR_SUBTASK } },
         },
         {
             id: "downloads",
@@ -761,12 +795,64 @@ function AutomatonChat(props: {
     );
 }
 
+/**
+ * The page with a canvas people can rearrange: a drop lands at once unless it
+ * covers another card, refused for the specimen's sake when it lands left of
+ * the root, and an answered form is dismissed after a moment, as a server
+ * would answer.
+ */
+function LivePage(props: {
+    readonly view: HappyAgentAutomatonView;
+    readonly canvas: HappyAgentAutomatonCanvasLayerProps;
+    readonly chat: ReactNode;
+    readonly open: boolean;
+}) {
+    const [moved, setMoved] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
+    const [dismissing, setDismissing] = useState<ReadonlySet<string>>(new Set());
+    const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
+    const [error, setError] = useState<string>();
+    const widgets = props.canvas.widgets
+        .filter((widget) => !gone.has(widget.id))
+        .map((widget) => ({
+            ...widget,
+            ...moved.get(widget.id),
+            dismissing: dismissing.has(widget.id),
+        }));
+    return (
+        <HappyAgentAutomatonPage
+            automaton={props.view}
+            canvas={{
+                ...props.canvas,
+                widgets,
+                onWidgetMove: (id, x, y) => {
+                    setError(undefined);
+                    if (x < 0) {
+                        setError("The widget can't go left of the root here.");
+                        return;
+                    }
+                    setMoved(new Map(moved).set(id, { x, y }));
+                },
+                onWidgetDismiss: (id) => {
+                    setDismissing(new Set(dismissing).add(id));
+                    setTimeout(() => setGone((current) => new Set(current).add(id)), 400);
+                },
+            }}
+            {...(error ? { canvasError: error } : {})}
+            model={MODEL}
+            onInstructionsOpen={noop}
+            chat={props.chat}
+            chatOpen={props.open}
+            now={NOW}
+            onChatOpenChange={noop}
+        />
+    );
+}
+
 function page(
     view: HappyAgentAutomatonView,
     entries: readonly ConversationEntry[],
     open: boolean,
     draft?: string,
-    activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[] = ACTIVITIES,
     canvas?: HappyAgentAutomatonCanvasLayerProps,
 ): ReactNode {
     // In the window as the app composes it, so the canvas and the chat are
@@ -785,16 +871,11 @@ function page(
                 sidebarCollapsible
                 windowControls
             >
-                <HappyAgentAutomatonPage
-                    activities={activities}
-                    automaton={view}
-                    {...(canvas ? { canvas } : {})}
-                    model={MODEL}
-                    onInstructionsOpen={noop}
+                <LivePage
+                    canvas={canvas ?? ACTIVITY_CANVAS}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
-                    chatOpen={open}
-                    now={NOW}
-                    onChatOpenChange={noop}
+                    open={open}
+                    view={view}
                 />
             </AppShell>
         </div>
@@ -841,6 +922,7 @@ function AskingSpecimen(props: { readonly delayMs?: number; readonly draft?: str
                 h: 15,
                 title: "Last release",
                 needsInput: false,
+                dismissible: true,
                 body: {
                     kind: "genui",
                     render: CHANNEL_FORM as never,
@@ -864,7 +946,7 @@ function AskingSpecimen(props: { readonly delayMs?: number; readonly draft?: str
             }}
             style={{ display: "flex", height: "100%", width: "100%" }}
         >
-            {page(automaton(STATUSES[3]!.status), ASKING_REPLIES, true, props.draft, [], canvas)}
+            {page(automaton(STATUSES[3]!.status), ASKING_REPLIES, true, props.draft, canvas)}
         </div>
     );
 }
@@ -985,7 +1067,10 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="04-new-empty-chat-1280x720"
                 window={WINDOW}
             >
-                {page(automaton(created, { subtasks: 0, log: [] }), [], true, undefined, [])}
+                {page(automaton(created, { subtasks: 0, log: [] }), [], true, undefined, {
+                    widgets: [],
+                    arrows: [],
+                })}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same transcript twice through the same projection: in full on the left, as any agent's chat shows it, and on the right with the automatonReplies display the automaton's panel uses."
@@ -1068,7 +1153,7 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="08-canvas-1280x720"
                 window={WINDOW}
             >
-                {page(automaton(ongoing), REPLIES, false, undefined, [], CANVAS)}
+                {page(automaton(ongoing), REPLIES, false, undefined, CANVAS)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="It asks through Gen UI forms: one that needs input glides into view with focus in its first field, wearing the accent rim, and answers here; the last one it asked shows answered. Its chat shows its Gen UI cards and forms among its replies."

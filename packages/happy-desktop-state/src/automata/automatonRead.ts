@@ -188,6 +188,9 @@ export function happyAgentAutomatonRead(
         status,
         model,
         instructions: isString(automaton.instructions) ? automaton.instructions : null,
+        replyPending: isNumber(recordOf(automaton.replyPending)?.since)
+            ? { since: recordOf(automaton.replyPending)!.since as number }
+            : null,
         version: automaton.version,
         createdAt: automaton.createdAt,
         updatedAt: automaton.updatedAt,

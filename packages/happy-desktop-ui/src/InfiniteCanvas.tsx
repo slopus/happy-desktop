@@ -84,7 +84,10 @@ export interface InfiniteCanvasProps {
      * What stands on the canvas, laid out from its base: the world's origin,
      * which "Focus on base" brings back to the frame's top left at 100%.
      * "Show everything" fits every descendant marked `data-canvas-item`, or
-     * the world's own children when none is.
+     * the world's own children when none is. A press inside an element marked
+     * `data-canvas-no-pan`, or right on one marked `data-canvas-no-pan-self`
+     * (a card's frame, not what it holds), never pans: it drags something of
+     * its own.
      */
     children?: ReactNode;
     /**
@@ -254,8 +257,14 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 setGliding(false);
-                // The bar's own controls press as buttons, never as a drag.
-                if ((event.target as HTMLElement).closest(".happy-infinite-canvas__tools")) return;
+                // The bar's own controls press as buttons, never as a drag, and
+                // what drags something of its own on the canvas never pans it.
+                const target = event.target as HTMLElement;
+                if (
+                    target.closest(".happy-infinite-canvas__tools, [data-canvas-no-pan]") ||
+                    target.hasAttribute("data-canvas-no-pan-self")
+                )
+                    return;
                 drag.current = {
                     pointerId: event.pointerId,
                     x: event.clientX,

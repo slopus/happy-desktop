@@ -140,6 +140,14 @@ export interface HappyAgentActivityCardProps extends HappyAgentActivityCondition
     /** The activity's own short title, which names the card to assistive technology. */
     title: string;
     agent: HappyAgentActivityAgent;
+    /**
+     * Whether the header names the agent with its face, name and place:
+     * `hidden` where the surface already says whose work it is, such as an
+     * automaton's canvas, leaving the status pill in a slim row.
+     */
+    author?: "shown" | "hidden";
+    /** With the author hidden, a small muted line before the pill, such as a subtask's name. */
+    caption?: string;
     /** The compiled Gen UI document the agent draws its progress on. */
     render: ConversationGenUiDocument;
     /**
@@ -191,8 +199,13 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
-            <header className="happy-agent-activity-card__header">
-                {props.onAgentOpen ? (
+            <header
+                className="happy-agent-activity-card__header"
+                data-author={props.author === "hidden" ? "hidden" : undefined}
+            >
+                {props.author === "hidden" ? (
+                    <span className="happy-agent-activity-card__caption">{props.caption}</span>
+                ) : props.onAgentOpen ? (
                     <button
                         aria-label={`Open ${props.agent.name}`}
                         className="happy-agent-activity-card__agent"

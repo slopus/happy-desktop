@@ -17,6 +17,7 @@ const AUTOMATA_NONE: readonly HappyAgentAutomaton[] = [];
 const CHATS_CLOSED_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
 const MODELS_PENDING_NONE: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel> = new Map();
 const MODEL_ERRORS_NONE: ReadonlyMap<HappyAgentAutomatonId, UserError> = new Map();
+const REPLIES_AWAITED_NONE: HappyAgentAutomataSnapshot["repliesAwaited"] = new Map();
 
 /** A map with `id` set to `value`, or left out when `value` is undefined. */
 function mapWith<Value>(
@@ -88,6 +89,7 @@ export function automataListStoreCreate(deps: {
         modelsPending: MODELS_PENDING_NONE,
         modelErrors: MODEL_ERRORS_NONE,
         settings: null,
+        repliesAwaited: REPLIES_AWAITED_NONE,
     };
     /** The latest model change sent for each automaton; an older answer is ignored. */
     const modelMutations = new Map<HappyAgentAutomatonId, string>();
@@ -97,7 +99,7 @@ export function automataListStoreCreate(deps: {
     const reading = new Map<HappyAgentAutomatonId, { again: boolean }>();
 
     const publish = (next: Partial<HappyAgentAutomataSnapshot>): void => {
-        const merged = { ...snapshot, ...next };
+        let merged: HappyAgentAutomataSnapshot = { ...snapshot, ...next };
         if (
             merged.availability === snapshot.availability &&
             merged.automata === snapshot.automata &&
@@ -106,9 +108,28 @@ export function automataListStoreCreate(deps: {
             merged.chatsClosed === snapshot.chatsClosed &&
             merged.modelsPending === snapshot.modelsPending &&
             merged.modelErrors === snapshot.modelErrors &&
-            merged.settings === snapshot.settings
+            merged.settings === snapshot.settings &&
+            merged.repliesAwaited === snapshot.repliesAwaited
         )
             return;
+        // A reply awaited here is the server's to say once the automaton has changed.
+        if (
+            [...merged.repliesAwaited].some(
+                ([id, awaited]) =>
+                    merged.automata.find((automaton) => automaton.id === id)?.version !==
+                    awaited.version,
+            )
+        )
+            merged = {
+                ...merged,
+                repliesAwaited: new Map(
+                    [...merged.repliesAwaited].filter(
+                        ([id, awaited]) =>
+                            merged.automata.find((automaton) => automaton.id === id)?.version ===
+                            awaited.version,
+                    ),
+                ),
+            };
         snapshot = merged;
         for (const listener of listeners) listener();
     };
@@ -317,6 +338,16 @@ export function automataListStoreCreate(deps: {
                         });
                 },
             );
+        },
+        replyAwait(automatonId) {
+            const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
+            if (disposed || !automaton || automaton.replyPending) return;
+            publish({
+                repliesAwaited: new Map(snapshot.repliesAwaited).set(automatonId, {
+                    since: Date.now(),
+                    version: automaton.version,
+                }),
+            });
         },
         async automatonFind(automatonId, signal) {
             const held = snapshot.automata.find((automaton) => automaton.id === automatonId);

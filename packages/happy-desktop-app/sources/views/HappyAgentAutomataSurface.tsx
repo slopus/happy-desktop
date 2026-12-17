@@ -5,6 +5,7 @@ import {
     happyAgentAutomatonIdRead,
     happyAgentAutomatonLocation,
     happyAgentAutomatonMenus,
+    happyAgentAutomatonReplyPending,
     type HappyAgentActivities,
     type HappyAgentActivitiesAgentSnapshot,
     type HappyAgentAutomata,
@@ -14,6 +15,7 @@ import {
     type HappyAgentAutomatonLogLine,
     type HappyAgentAutomatonModel,
     type HappyAgentCanvasSnapshot,
+    type HappyAgentCanvasWidgetId,
     type HappyAgentLiveActivity,
     type HappyAgentClockStore,
     type HappyAgentSessionLocation,
@@ -60,6 +62,7 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     modelsPending: new Map(),
     modelErrors: new Map(),
     settings: null,
+    repliesAwaited: new Map(),
 };
 
 /** The activities of a server that keeps none, or before the automaton is known. */
@@ -89,6 +92,8 @@ const CANVAS_NONE: HappyAgentCanvasSnapshot = {
     html: new Map(),
     files: new Map(),
     forms: new Map(),
+    widgetError: null,
+    dismissing: new Set(),
 };
 const CANVAS_NONE_STORE = {
     get: () => CANVAS_NONE,
@@ -109,14 +114,14 @@ function automatonFace(automaton: HappyAgentAutomaton) {
 }
 
 /**
- * Where an automaton stands, in its row's activity lane: ongoing work spins,
- * and one blocked on a person asks for the reader, as an agent waiting on a
- * question does.
+ * Where an automaton stands, in its row's activity lane: one blocked on a
+ * person asks for the reader, as an agent waiting on a question does. Its
+ * agent is always at work, so ongoing work shows nothing.
  */
 function automatonRowStatus(automaton: HappyAgentAutomaton): Pick<SidebarItem, "status"> {
     switch (automaton.status.state) {
         case "ongoing":
-            return { status: "working" };
+            return {};
         case "blocked":
             return { status: "awaitingInput" };
         case "paused":
@@ -181,6 +186,12 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly chatConversation: (
         location: HappyAgentSessionLocation,
         automatonName: string,
+        reply: {
+            /** Since when a person's message waits for its reply; `null` while none does. */
+            readonly pending: { readonly since: number } | null;
+            /** Shows the wait from the moment the reader sends. */
+            readonly awaited: () => void;
+        },
     ) => ReactNode;
 }
 
@@ -259,7 +270,8 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                   }
                 : {}),
         });
-        // No bot or task owns an automaton's tree, so it names its own agents.
+        // The canvas is the automaton's, and its card the one place its face
+        // shows: a card names no author, and a subtask's says which one.
         const own = activity.agentId === automaton.agentId;
         return {
             ...card,
@@ -270,12 +282,10 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                       face: { type: "agent" as const, ...face },
                   }
                 : { ...card.agent, place: `Subtask of ${automaton.name}` },
+            author: "hidden" as const,
+            ...(own ? {} : { caption: card.agent.name }),
         };
     };
-    const activityCards = [...activities.own, ...activities.subagents]
-        // Oldest first, so a new card arrives under the ones already there.
-        .sort((left, right) => left.createdAt - right.createdAt)
-        .map((activity) => ({ id: activity.id, ...activityCard(activity) }));
     const activityById = new Map(
         [...activities.own, ...activities.subagents, ...activities.history].map((activity) => [
             activity.id,
@@ -296,8 +306,11 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                       draftUpdate: (name, draft) =>
                           canvasForms.formDraftUpdate(widget.id, name, draft),
                       errorsUpdate: (errors) => canvasForms.formErrorsUpdate(widget.id, errors),
+                      // An answer waits for its reply, as a message does.
                       submit: (element, answers) =>
-                          canvasForms.formSubmit(widget.id, element, answers),
+                          canvasForms
+                              .formSubmit(widget.id, element, answers)
+                              .then(() => list.replyAwait(automaton.id)),
                   }
                 : undefined;
         const activity =
@@ -310,6 +323,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             h: widget.h,
             title: widget.title,
             needsInput: widget.needsInput,
+            // An answered form can be put away; nothing else on the canvas can.
+            dismissible: content.kind === "genui" && content.form?.state === "submitted",
+            dismissing: canvas.dismissing.has(widget.id),
             body:
                 content.kind === "genui"
                     ? {
@@ -364,8 +380,19 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             {settingsDialog}
             <HappyAgentAutomatonPage
                 onInstructionsOpen={() => list.settingsOpen(automaton.id)}
-                activities={activityCards}
-                canvas={{ widgets: canvasWidgets, arrows: canvas.arrows }}
+                canvas={{
+                    widgets: canvasWidgets,
+                    arrows: canvas.arrows,
+                    onWidgetMove: (widgetId, x, y) => {
+                        if (props.online())
+                            canvasForms.widgetMove(widgetId as HappyAgentCanvasWidgetId, x, y);
+                    },
+                    onWidgetDismiss: (widgetId) => {
+                        if (props.online())
+                            canvasForms.widgetDismiss(widgetId as HappyAgentCanvasWidgetId);
+                    },
+                }}
+                {...(canvas.widgetError ? { canvasError: canvas.widgetError.message } : {})}
                 {...(menus
                     ? {
                           model: (
@@ -401,7 +428,10 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                     subtasks: automaton.subtaskIds.length,
                     archived: automaton.archivedAt !== null,
                 }}
-                chat={props.chatConversation(location, automaton.name)}
+                chat={props.chatConversation(location, automaton.name, {
+                    pending: happyAgentAutomatonReplyPending(snapshot, automaton),
+                    awaited: () => list.replyAwait(automaton.id),
+                })}
                 chatOpen={chatOpen}
                 now={now}
                 onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}

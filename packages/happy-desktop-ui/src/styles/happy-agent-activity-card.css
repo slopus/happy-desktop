@@ -53,6 +53,18 @@
     min-width: 0;
 }
 
+/* Its author hidden: a slim row of the caption, if any, and the pill. */
+.happy-agent-activity-card__caption {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .happy-agent-activity-card__agent {
     display: flex;
     flex: 1 1 auto;

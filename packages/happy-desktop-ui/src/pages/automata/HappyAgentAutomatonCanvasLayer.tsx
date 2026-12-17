@@ -10,7 +10,8 @@ import {
     type HappyAgentCanvasWidgetFile,
     type HappyAgentCanvasWidgetHtml,
 } from "happy-desktop-state";
-import { useId, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties, type PointerEvent } from "react";
+import { Button } from "../../Button";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
 import type { GenUiFormHost } from "../../genUi/genUiFormContext";
 import { genUiMessageDocumentParse } from "../../genUi/genUiMessageDocument";
@@ -59,11 +60,45 @@ export interface HappyAgentAutomatonCanvasWidgetView extends HappyAgentCanvasRec
     readonly body: HappyAgentAutomatonCanvasWidgetBody;
     /** Whether the automaton waits on a person here; the card wears the accent rim. */
     readonly needsInput: boolean;
+    /** Whether it can be dismissed, as an answered form can: a × in its header. */
+    readonly dismissible?: boolean;
+    /** Fading out while its dismissal is on its way. */
+    readonly dismissing?: boolean;
 }
 
 export interface HappyAgentAutomatonCanvasLayerProps {
     readonly widgets: readonly HappyAgentAutomatonCanvasWidgetView[];
     readonly arrows: readonly HappyAgentCanvasArrow[];
+    /**
+     * Moves a widget to `x`, `y` in grid units, after the reader dragged it by
+     * its header or frame and dropped it clear of every other card. Absent,
+     * widgets stay where they are.
+     */
+    onWidgetMove?: (widgetId: string, x: number, y: number) => void;
+    /** Dismisses a widget marked `dismissible`. */
+    onWidgetDismiss?: (widgetId: string) => void;
+}
+
+/** A widget held by its handle: where the press began, and how far it has gone in canvas pixels. */
+interface WidgetDrag {
+    readonly id: string;
+    readonly pointerId: number;
+    readonly startX: number;
+    readonly startY: number;
+    /** Canvas pixels per screen pixel, as the canvas was zoomed when the press began. */
+    readonly ratio: number;
+    readonly dx: number;
+    readonly dy: number;
+    /** Past the press threshold: the widget follows the pointer. */
+    readonly moving: boolean;
+}
+
+/** How far a press travels before it drags, as the canvas's own. */
+const DRAG_THRESHOLD = 4;
+
+/** Whether two rects share any area; touching edges do not. */
+function rectsOverlap(a: HappyAgentCanvasRect, b: HappyAgentCanvasRect): boolean {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
 const NO_ACTIONS = new Set<never>();
@@ -103,10 +138,93 @@ const headSize = (width: HappyAgentCanvasArrowWidth): number => 6 + width * 2;
 export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasLayerProps) {
     const unit = CANVAS_GRID_UNIT;
     const prefix = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+    const [drag, setDrag] = useState<WidgetDrag | null>(null);
+    const dragged = drag?.moving
+        ? props.widgets.find((widget) => widget.id === drag.id)
+        : undefined;
+    // Where the held widget would land: its place moved by whole grid units.
+    const landing: HappyAgentCanvasRect | undefined =
+        dragged && drag
+            ? {
+                  x: dragged.x + Math.round(drag.dx / unit),
+                  y: dragged.y + Math.round(drag.dy / unit),
+                  w: dragged.w,
+                  h: dragged.h,
+              }
+            : undefined;
+    const landingBlocked =
+        landing !== undefined &&
+        [
+            HAPPY_AGENT_CANVAS_BASE,
+            ...props.widgets.filter((widget) => widget.id !== dragged?.id),
+        ].some((other) => rectsOverlap(landing, other));
     const rects = new Map<string, HappyAgentCanvasRect>([
         [HAPPY_AGENT_CANVAS_BASE_ID, HAPPY_AGENT_CANVAS_BASE],
-        ...props.widgets.map((widget) => [widget.id, widget] as const),
+        // Arrows follow the held widget to where it would land.
+        ...props.widgets.map(
+            (widget) =>
+                [widget.id, widget.id === dragged?.id && landing ? landing : widget] as const,
+        ),
     ]);
+    const dismissing = new Set(
+        props.widgets.filter((widget) => widget.dismissing).map((widget) => widget.id),
+    );
+    const onWidgetMove = props.onWidgetMove;
+
+    /** The handlers of a widget's handle, its header or frame, when it can move. */
+    const handle = (widget: HappyAgentAutomatonCanvasWidgetView) =>
+        onWidgetMove === undefined || widget.dismissing
+            ? {}
+            : {
+                  onPointerDown: (event: PointerEvent<HTMLElement>) => {
+                      if (event.button !== 0) return;
+                      // Only its frame, header or grip hold it; a control in the header
+                      // presses as itself, and what it shows keeps its own presses.
+                      const target = event.target as HTMLElement;
+                      if (
+                          target !== event.currentTarget &&
+                          (target.closest("button") !== null ||
+                              target.closest(
+                                  ".happy-automaton-canvas__title, .happy-automaton-canvas__grip",
+                              ) === null)
+                      )
+                          return;
+                      const card = event.currentTarget.closest<HTMLElement>("[data-canvas-widget]");
+                      const drawn = card?.getBoundingClientRect().width ?? 0;
+                      setDrag({
+                          id: widget.id,
+                          pointerId: event.pointerId,
+                          startX: event.clientX,
+                          startY: event.clientY,
+                          ratio: drawn > 0 ? (widget.w * unit) / drawn : 1,
+                          dx: 0,
+                          dy: 0,
+                          moving: false,
+                      });
+                  },
+                  onPointerMove: (event: PointerEvent<HTMLElement>) => {
+                      if (drag?.id !== widget.id || drag.pointerId !== event.pointerId) return;
+                      const sx = event.clientX - drag.startX;
+                      const sy = event.clientY - drag.startY;
+                      if (!drag.moving) {
+                          if (Math.hypot(sx, sy) < DRAG_THRESHOLD) return;
+                          event.currentTarget.setPointerCapture(event.pointerId);
+                      }
+                      setDrag({ ...drag, dx: sx * drag.ratio, dy: sy * drag.ratio, moving: true });
+                  },
+                  onPointerUp: (event: PointerEvent<HTMLElement>) => {
+                      if (drag?.id !== widget.id || drag.pointerId !== event.pointerId) return;
+                      setDrag(null);
+                      // Dropped over another card, it glides back to where it was.
+                      if (
+                          landing &&
+                          !landingBlocked &&
+                          (landing.x !== widget.x || landing.y !== widget.y)
+                      )
+                          onWidgetMove(widget.id, landing.x, landing.y);
+                  },
+                  onPointerCancel: () => setDrag(null),
+              };
     const routes = props.arrows.flatMap((arrow) => {
         const fromRect = rects.get(arrow.from.widget);
         const toRect = rects.get(arrow.to.widget);
@@ -166,6 +284,11 @@ export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasL
                     return (
                         <path
                             className="happy-automaton-canvas__arrow"
+                            data-dismissing={
+                                dismissing.has(arrow.from.widget) || dismissing.has(arrow.to.widget)
+                                    ? ""
+                                    : undefined
+                            }
                             data-shape={arrow.shape}
                             key={arrow.id}
                             {...(arrow.heads === "end" || arrow.heads === "both"
@@ -192,6 +315,11 @@ export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasL
                 arrow.label === null ? null : (
                     <span
                         className="happy-automaton-canvas__label"
+                        data-dismissing={
+                            dismissing.has(arrow.from.widget) || dismissing.has(arrow.to.widget)
+                                ? ""
+                                : undefined
+                        }
                         data-happy-desktop-ui="happy-automaton-canvas-label"
                         key={arrow.id}
                         style={{
@@ -202,28 +330,85 @@ export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasL
                     </span>
                 ),
             )}
-            {props.widgets.map((widget) => (
-                <section
-                    aria-label={widget.title ?? undefined}
-                    className="happy-automaton-canvas__widget"
-                    data-canvas-item=""
-                    data-canvas-widget={widget.id}
-                    data-happy-desktop-ui="happy-automaton-canvas-widget"
-                    data-kind={widget.body.kind}
-                    data-needs-input={widget.needsInput ? "" : undefined}
-                    key={widget.id}
+            {landing ? (
+                // Where the held widget lands, or red where it would overlap a card.
+                <div
+                    aria-hidden
+                    className="happy-automaton-canvas__ghost"
+                    data-blocked={landingBlocked ? "" : undefined}
+                    data-happy-desktop-ui="happy-automaton-canvas-ghost"
                     style={{
-                        transform: `translate(${String(widget.x * unit)}px, ${String(widget.y * unit)}px)`,
-                        width: widget.w * unit,
-                        height: widget.h * unit,
+                        transform: `translate(${String(landing.x * unit)}px, ${String(landing.y * unit)}px)`,
+                        width: landing.w * unit,
+                        height: landing.h * unit,
                     }}
-                >
-                    {widget.title === null ? null : (
-                        <header className="happy-automaton-canvas__title">{widget.title}</header>
-                    )}
-                    <WidgetBody body={widget.body} title={widget.title} />
-                </section>
-            ))}
+                />
+            ) : null}
+            {props.widgets.map((widget) => {
+                const held = drag?.moving === true && drag.id === widget.id ? drag : undefined;
+                const dismissible = widget.dismissible === true && props.onWidgetDismiss;
+                const grip = handle(widget);
+                return (
+                    <section
+                        aria-label={widget.title ?? undefined}
+                        className="happy-automaton-canvas__widget"
+                        data-canvas-item=""
+                        data-canvas-widget={widget.id}
+                        data-dismissing={widget.dismissing ? "" : undefined}
+                        data-dragging={held ? "" : undefined}
+                        data-happy-desktop-ui="happy-automaton-canvas-widget"
+                        data-kind={widget.body.kind}
+                        data-movable={onWidgetMove === undefined ? undefined : ""}
+                        data-needs-input={widget.needsInput ? "" : undefined}
+                        key={widget.id}
+                        style={{
+                            // Held, it follows the pointer; let go, it glides to its place.
+                            transform: `translate(${String(widget.x * unit + (held?.dx ?? 0))}px, ${String(widget.y * unit + (held?.dy ?? 0))}px)`,
+                            width: widget.w * unit,
+                            height: widget.h * unit,
+                        }}
+                        {...grip}
+                        // Its frame holds it; what it shows still pans the canvas.
+                        {...(onWidgetMove === undefined ? {} : { "data-canvas-no-pan-self": "" })}
+                    >
+                        {widget.title === null && !dismissible ? (
+                            // A card without a header is held by a strip along its top.
+                            onWidgetMove === undefined ? null : (
+                                <div
+                                    aria-hidden
+                                    className="happy-automaton-canvas__grip"
+                                    data-canvas-no-pan=""
+                                />
+                            )
+                        ) : (
+                            <header
+                                className="happy-automaton-canvas__title"
+                                {...(onWidgetMove === undefined
+                                    ? {}
+                                    : { "data-canvas-no-pan": "" })}
+                            >
+                                <span className="happy-automaton-canvas__title-text">
+                                    {widget.title}
+                                </span>
+                                {dismissible ? (
+                                    <Button
+                                        aria-label="Dismiss"
+                                        className="happy-automaton-canvas__dismiss"
+                                        disabled={widget.dismissing === true}
+                                        icon="close"
+                                        iconOnly
+                                        onClick={() => props.onWidgetDismiss?.(widget.id)}
+                                        size="small"
+                                        title="Dismiss"
+                                        variant="ghost"
+                                    />
+                                ) : null}
+                            </header>
+                        )}
+                        <WidgetBody body={widget.body} title={widget.title} />
+                    </section>
+                );
+            })}
         </>
     );
 }

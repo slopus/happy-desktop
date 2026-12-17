@@ -85,6 +85,8 @@ export interface HappyAgentCanvasWidget extends HappyAgentCanvasRect {
     readonly content: HappyAgentCanvasWidgetContent;
     /** Whether the automaton waits on a person here, such as for its form's answers. */
     readonly needsInput: boolean;
+    /** Placed by the server itself, such as an open activity's card, rather than by the agent. */
+    readonly auto: boolean;
     /** New on every write; compared for equality only. */
     readonly version: string;
     readonly createdAt: number;
@@ -161,6 +163,10 @@ export interface HappyAgentCanvasSnapshot {
     readonly html: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetHtml>;
     /** Each file widget's bytes, by widget. */
     readonly files: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetFile>;
+    /** Why the last move or dismissal of a widget did not stand, in the server's words, until the next. */
+    readonly widgetError: UserError | null;
+    /** The widgets being dismissed, fading out until the server answers. */
+    readonly dismissing: ReadonlySet<HappyAgentCanvasWidgetId>;
     /** Each form widget's local answers and submission, by widget; absent until touched. */
     readonly forms: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentGenUiFormLocal>;
 }
@@ -174,6 +180,18 @@ export interface HappyAgentCanvasStore {
     readonly automatonId: HappyAgentAutomatonId;
     get(): HappyAgentCanvasSnapshot;
     subscribe(listener: () => void): () => void;
+    /**
+     * Moves a widget to `x`, `y` in grid units, shown there at once. A move
+     * the server refuses puts it back where the server has it, which the
+     * canvas glides to, and says why in `widgetError`.
+     */
+    widgetMove(widgetId: HappyAgentCanvasWidgetId, x: number, y: number): void;
+    /**
+     * Dismisses an answered form's widget: it fades out at once and leaves
+     * when the server removes it; a refusal brings it back and says why in
+     * `widgetError`.
+     */
+    widgetDismiss(widgetId: HappyAgentCanvasWidgetId): void;
     /** Sets one input's local value on a widget's form, and clears that input's mark. */
     formDraftUpdate(
         widgetId: HappyAgentCanvasWidgetId,

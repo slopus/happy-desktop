@@ -70,6 +70,26 @@
     width: 288px;
 }
 
+/* Why a move or dismissal did not stand, floating above the canvas's bar. */
+.happy-automaton__canvas-error {
+    position: absolute;
+    bottom: 64px;
+    left: 50%;
+    z-index: 2;
+    max-width: 360px;
+    margin: 0;
+    padding: 6px 12px;
+    border: 1px solid var(--box-error-border);
+    border-radius: var(--happy-radius-md);
+    background: var(--box-error-background);
+    color: var(--box-error-text);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    transform: translateX(-50%);
+    pointer-events: none;
+}
+
 /* The chip that brings a waiting widget to the person: above the card, out
    of its flow, so it arrives without moving anything, fading in. */
 .happy-automaton__needs {
@@ -119,12 +139,37 @@
 
 /* The automaton's own card at the base: a square tile, a character's, headed
    by its face and name, then where it stands, then its log at the foot. */
+/* The root: the canvas's anchor, raised above the widgets around it with the
+   accent's ring outside its rim, so its box and its contents keep their place
+   and a blocked card's amber rim still shows inside. */
 .happy-automaton-status.happy-automaton__card {
     flex: none;
     gap: 8px;
     width: 288px;
     height: 384px;
     padding: 16px;
+    position: relative;
+    box-shadow:
+        0 0 0 2px var(--text-link),
+        0 12px 32px var(--shadow-color);
+}
+
+/* "Root", a tab on the card's top edge, out of its flow, so the name keeps its room. */
+.happy-automaton__root {
+    position: absolute;
+    top: -11px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--text-link);
+    color: var(--surface);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
 }
 
 .happy-automaton__card > .happy-automaton__identity {
@@ -379,6 +424,85 @@
    alone changes, so it takes no room. */
 .happy-automaton-canvas__widget[data-needs-input] {
     border-color: var(--text-link);
+}
+
+/* A card that can be moved is held by its frame, header or grip. */
+.happy-automaton-canvas__widget[data-movable] {
+    cursor: grab;
+}
+
+.happy-automaton-canvas__widget[data-movable] .happy-automaton-canvas__body,
+.happy-automaton-canvas__widget[data-movable] .happy-automaton-canvas__frame,
+.happy-automaton-canvas__widget[data-movable] .happy-automaton-canvas__file {
+    cursor: auto;
+}
+
+/* Held, it follows the pointer at once, above the rest, until it is let go. */
+.happy-automaton-canvas__widget[data-dragging] {
+    z-index: 3;
+    box-shadow: 0 12px 32px var(--shadow-color);
+    cursor: grabbing;
+    transition: none;
+}
+
+/* Fading out while its dismissal is on its way, back in if refused. */
+.happy-automaton-canvas__widget[data-dismissing],
+.happy-automaton-canvas__arrow[data-dismissing],
+.happy-automaton-canvas__label[data-dismissing] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.happy-automaton-canvas__widget,
+.happy-automaton-canvas__arrow,
+.happy-automaton-canvas__label {
+    opacity: 1;
+}
+
+/* A headerless card's handle: a strip along its top, over what it shows. */
+.happy-automaton-canvas__grip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 1;
+    height: 12px;
+}
+
+/* Where the held card lands, on the grid; red where it would cover another. */
+.happy-automaton-canvas__ghost {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    border: 2px dashed var(--text-link);
+    border-radius: var(--happy-radius-md);
+    background: color-mix(in srgb, var(--text-link) 8%, transparent);
+    pointer-events: none;
+}
+
+.happy-automaton-canvas__ghost[data-blocked] {
+    border-color: var(--status-error);
+    background: color-mix(in srgb, var(--status-error) 10%, transparent);
+}
+
+/* A table in a card keeps each cell to one line, its columns as wide as
+   they need, and scrolls across inside the card rather than breaking words. */
+.happy-automaton-canvas__widget .gen-ui-grid[data-density="table"] {
+    grid-auto-columns: max-content;
+    grid-template-columns: none !important;
+    grid-auto-flow: row;
+}
+
+.happy-automaton-canvas__widget .gen-ui-grid[data-density="table"] > .gen-ui-grid__cell {
+    max-width: 240px;
+}
+
+.happy-automaton-canvas__widget .gen-ui-grid[data-density="table"] .gen-ui-text {
+    overflow: hidden;
+    overflow-wrap: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .happy-automaton-canvas__title {

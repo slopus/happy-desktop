@@ -67,6 +67,12 @@ export interface HappyAgentAutomaton {
      */
     readonly instructions: string | null;
     /**
+     * Since when a person's message waits for its reply: set when one
+     * arrives, cleared by its next `automaton_reply`, an empty one included;
+     * `null` while nothing waits.
+     */
+    readonly replyPending: { readonly since: number } | null;
+    /**
      * New on every write. Compared for equality only, never parsed or ordered;
      * sent back as `If-Match` on a rename or an archive.
      */
@@ -124,6 +130,24 @@ export interface HappyAgentAutomataSnapshot {
     readonly modelErrors: ReadonlyMap<HappyAgentAutomatonId, UserError>;
     /** The settings the reader has open, if any. */
     readonly settings: HappyAgentAutomatonSettingsSnapshot | null;
+    /**
+     * A reply this window awaits since it sent a message, by automaton, until
+     * the server's automaton changes and says itself whether one waits.
+     */
+    readonly repliesAwaited: ReadonlyMap<
+        HappyAgentAutomatonId,
+        { readonly since: number; readonly version: string }
+    >;
+}
+
+/** Since when an automaton's reply is awaited: the server's word, else this window's own send. */
+export function happyAgentAutomatonReplyPending(
+    snapshot: HappyAgentAutomataSnapshot,
+    automaton: HappyAgentAutomaton,
+): { readonly since: number } | null {
+    if (automaton.replyPending) return automaton.replyPending;
+    const awaited = snapshot.repliesAwaited.get(automaton.id);
+    return awaited?.version === automaton.version ? { since: awaited.since } : null;
 }
 
 /**
@@ -150,6 +174,8 @@ export interface HappyAgentAutomataStore {
      * open with the server's words in `settings.error`.
      */
     settingsSubmit(): void;
+    /** Shows a reply awaited from the moment the reader sends a message, until the server says. */
+    replyAwait(automatonId: HappyAgentAutomatonId): void;
     /**
      * The automaton as held, or as read from the server when it is not held
      * yet; `null` when it is gone or not the reader's.

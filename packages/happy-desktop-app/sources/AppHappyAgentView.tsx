@@ -6152,8 +6152,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key={props.automatonId}
                     automata={serverAutomata}
                     automatonId={props.automatonId}
-                    chatConversation={(location, automatonName) => (
+                    chatConversation={(location, automatonName, reply) => (
                         <HappyAgentSurfaceChat
+                            automatonReplyPending={reply.pending}
+                            onAutomatonSend={reply.awaited}
                             instanceId={active.instanceId}
                             webOrigin={active.webOrigin}
                             {...(invalidMessageReport
@@ -8272,6 +8274,13 @@ function HappyAgentSurfaceChat(props: {
     groupId: string;
     chatId: string;
     surfaceName: string;
+    /**
+     * In an automaton's chat, since when a person's message waits for its
+     * reply: the one thing its working line shows, since its agent never stops.
+     */
+    automatonReplyPending?: { readonly since: number } | null;
+    /** Told when the reader sends in an automaton's chat, so the wait shows at once. */
+    onAutomatonSend?: () => void;
     /** What the chat says while it has no messages, in place of the Surface's own words. */
     emptyContent?: ReactNode;
     artifacts?: HappyAgentArtifacts;
@@ -8327,6 +8336,10 @@ function HappyAgentSurfaceChat(props: {
     return (
         <HappyAgentConversationBody
             activitySelected={false}
+            {...(props.automatonReplyPending === undefined
+                ? {}
+                : { automatonReplyPending: props.automatonReplyPending })}
+            {...(props.onAutomatonSend ? { onAutomatonSend: props.onAutomatonSend } : {})}
             instanceId={props.instanceId}
             webOrigin={props.webOrigin}
             {...(props.artifacts ? { artifacts: props.artifacts } : {})}
@@ -13821,6 +13834,13 @@ function HappyAgentConversationBody(props: {
      * end it. Only a subagent's own runner takes Stop away, because that run
      * belongs to the parent that started it.
      */
+    /**
+     * In an automaton's chat, since when a person's message waits for its
+     * reply: the one thing its working line shows, since its agent never stops.
+     */
+    automatonReplyPending?: { readonly since: number } | null;
+    /** Told when the reader sends in an automaton's chat, so the wait shows at once. */
+    onAutomatonSend?: () => void;
     canAbort: boolean;
     /** Why this conversation may not be written into, or absent when it may. */
     writeRefusal?: string;
@@ -13831,6 +13851,10 @@ function HappyAgentConversationBody(props: {
     if (conversation.type === "ready")
         return (
             <HappyAgentConversationSurface
+                {...(props.automatonReplyPending === undefined
+                    ? {}
+                    : { automatonReplyPending: props.automatonReplyPending })}
+                {...(props.onAutomatonSend ? { onAutomatonSend: props.onAutomatonSend } : {})}
                 instanceId={props.instanceId}
                 webOrigin={props.webOrigin}
                 activitySelected={props.activitySelected}
@@ -14680,6 +14704,13 @@ function HappyAgentConversationSurface(props: {
      * end it. Only a subagent's own runner takes Stop away, because that run
      * belongs to the parent that started it.
      */
+    /**
+     * In an automaton's chat, since when a person's message waits for its
+     * reply: the one thing its working line shows, since its agent never stops.
+     */
+    automatonReplyPending?: { readonly since: number } | null;
+    /** Told when the reader sends in an automaton's chat, so the wait shows at once. */
+    onAutomatonSend?: () => void;
     canAbort: boolean;
     /** Why this conversation may not be written into, or absent when it may. */
     writeRefusal?: string;
@@ -14689,6 +14720,8 @@ function HappyAgentConversationSurface(props: {
     const accountsManage = use(AccountsManageContext);
     const modelUses = useModelUses(props.modelUses);
     const { conversation, workspace } = props;
+    const automatonChat = conversation.transcriptDisplay === "automatonReplies";
+    const automatonReplyPending = props.automatonReplyPending ?? null;
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
     const cloudChatAccountStore = props.cloudChatAccountOf?.(conversation.conversationId);
     const cloudChatAccount = useSyncExternalStore(
@@ -14983,14 +15016,15 @@ function HappyAgentConversationSurface(props: {
                                   ),
                               })}
                         onAbort={
-                            props.canAbort
+                            // An automaton is never stopped from its chat.
+                            props.canAbort && !automatonChat
                                 ? () => {
                                       if (props.happyAgentOnline()) swallow(workspace.runAbort());
                                   }
                                 : undefined
                         }
                         onSubagentsAbort={
-                            props.canAbort
+                            props.canAbort && !automatonChat
                                 ? () => {
                                       if (props.happyAgentOnline())
                                           swallow(workspace.subagentsAbort());
@@ -15025,13 +15059,15 @@ function HappyAgentConversationSurface(props: {
                                     conversation.composer,
                                 );
                                 workspace.composerTextSubmit();
+                                props.onAutomatonSend?.();
                             }
                         }}
                         onComposerValueChange={(value) =>
                             workspace.composerTextUpdate(conversation.composer.get().scopeId, value)
                         }
-                        running={conversation.running}
-                        subagentsRunning={conversation.subagentsRunning}
+                        // Its agent is always at work; the composer always offers Send.
+                        running={!automatonChat && conversation.running}
+                        subagentsRunning={!automatonChat && conversation.subagentsRunning}
                     />
                 }
                 conversationId={conversation.conversationId}
@@ -15096,7 +15132,7 @@ function HappyAgentConversationSurface(props: {
                 {...(modelControl && conversation.failureSwitchSupported
                     ? { failureSwitch: modelControl }
                     : {})}
-                {...(conversation.retrying === undefined
+                {...(conversation.retrying === undefined || automatonChat
                     ? {}
                     : { retrying: conversation.retrying })}
                 loading={!conversation.ready}
@@ -15185,14 +15221,30 @@ function HappyAgentConversationSurface(props: {
                 }
                 activityTreatment="focused"
                 motion="calm-typed"
-                running={conversation.running}
-                delegatedAgents={conversation.subagents.filter(happyAgentSubagentActive).length}
-                delegatedElapsedMs={happyAgentDelegatedElapsedMs(conversation, props.now)}
-                elapsedMs={happyAgentTurnElapsedMs(conversation, props.now)}
+                {...(automatonChat
+                    ? // An automaton's agent never stops, so its line says only
+                      // that a person's message waits for its reply.
+                      {
+                          running: automatonReplyPending !== null,
+                          delegatedAgents: 0,
+                          ...(automatonReplyPending === null
+                              ? {}
+                              : {
+                                    elapsedMs: Math.max(0, props.now - automatonReplyPending.since),
+                                }),
+                          workingPhase: "thinking" as const,
+                      }
+                    : {
+                          running: conversation.running,
+                          delegatedAgents:
+                              conversation.subagents.filter(happyAgentSubagentActive).length,
+                          delegatedElapsedMs: happyAgentDelegatedElapsedMs(conversation, props.now),
+                          elapsedMs: happyAgentTurnElapsedMs(conversation, props.now),
+                          workingPhase: conversation.workingPhase,
+                          workingLabel: conversation.workingLabel,
+                          workingWait: happyAgentWaitStatus(conversation, props.now),
+                      })}
                 now={props.now}
-                workingPhase={conversation.workingPhase}
-                workingLabel={conversation.workingLabel}
-                workingWait={happyAgentWaitStatus(conversation, props.now)}
                 viewerId={props.viewerId}
             />
         </ConversationFileActionsContext>

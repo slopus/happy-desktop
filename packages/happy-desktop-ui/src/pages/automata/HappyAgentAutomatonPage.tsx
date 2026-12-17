@@ -4,6 +4,7 @@ import { ScrollArea } from "../../Scrollbar";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
 import { Button } from "../../Button";
+import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
 import { InfiniteCanvas, type InfiniteCanvasControl } from "../../InfiniteCanvas";
 import {
@@ -11,10 +12,6 @@ import {
     type HappyAgentAutomatonCanvasLayerProps,
     type HappyAgentAutomatonCanvasWidgetView,
 } from "./HappyAgentAutomatonCanvasLayer";
-import {
-    HappyAgentActivityCard,
-    type HappyAgentActivityCardProps,
-} from "../../HappyAgentActivityCard";
 import { PanelHeader } from "../../PanelHeader";
 import { TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
@@ -98,11 +95,8 @@ export interface HappyAgentAutomatonPageProps {
     modelError?: string;
     /** Opens its standing instructions in the settings editor bots use. */
     onInstructionsOpen?: () => void;
-    /**
-     * The open activities of its agent and its agent's subtasks, oldest
-     * first, each drawn as the Activity page draws it.
-     */
-    activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[];
+    /** Why the last move or dismissal of a widget did not stand, in the server's words. */
+    canvasError?: string;
     /** The widgets and arrows its agent placed on the canvas, around its card. */
     canvas?: HappyAgentAutomatonCanvasLayerProps;
     /** Whether the chat panel is open; it stays mounted while folded away. */
@@ -117,8 +111,8 @@ export interface HappyAgentAutomatonPageProps {
  * HappyAgentAutomatonPage — one automaton: an endless dotted canvas with its
  * square card at the base, a character's: its face with its name beside it,
  * its model, where it stands, and its log, the plain lines its agent writes
- * about what is happening; under it its tree's open activities as their own
- * cards; around it the widgets and arrows its agent placed; and its chat in
+ * about what is happening; around it the widgets and arrows its agent placed,
+ * its tree's activities among them, which people can drag by their frames; and its chat in
  * the collapsible panel beside it. Anyone can drag and zoom the canvas. The
  * chat is its agent's own conversation, which the app shows with people's
  * messages, its replies, and its Gen UI cards and forms alone.
@@ -227,6 +221,15 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                         </span>
                                         <span className="happy-automaton__kind">{kind}</span>
                                     </div>
+                                    {/* The canvas's anchor: every widget is placed from it. */}
+                                    <span
+                                        className="happy-automaton__root"
+                                        data-happy-desktop-ui="happy-automaton-root"
+                                        title="Root: the canvas is laid out from this card"
+                                    >
+                                        <Ionicon name="git-network-outline" size={12} />
+                                        Root
+                                    </span>
                                 </div>
                                 {props.model === undefined &&
                                 props.onInstructionsOpen === undefined ? null : (
@@ -288,20 +291,18 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                         now={props.now}
                         status={automaton.status}
                     />
-                    {props.activities.length === 0 ? null : (
-                        // Oldest first, so a new card arrives under the ones there and
-                        // nothing above it moves.
-                        <div
-                            className="happy-automaton__activities"
-                            data-happy-desktop-ui="happy-automaton-activities"
-                        >
-                            {props.activities.map(({ id, ...card }) => (
-                                <HappyAgentActivityCard key={id} {...card} />
-                            ))}
-                        </div>
-                    )}
                 </div>
             </InfiniteCanvas>
+            {props.canvasError === undefined ? null : (
+                // Above the canvas's bar, out of every flow, so it moves nothing.
+                <p
+                    className="happy-automaton__canvas-error"
+                    data-happy-desktop-ui="happy-automaton-canvas-error"
+                    role="alert"
+                >
+                    {props.canvasError}
+                </p>
+            )}
             {/* The window's band, untitled and laid over the canvas: the dots run
                 to the window's top edge, and the band stays the window's handle. */}
             <PanelHeader className="happy-automaton__header" />

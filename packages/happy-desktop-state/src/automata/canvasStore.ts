@@ -36,6 +36,7 @@ const WIDGETS_NONE: readonly HappyAgentCanvasWidget[] = [];
 const ARROWS_NONE: readonly HappyAgentCanvasArrow[] = [];
 const HTML_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetHtml> = new Map();
 const FILES_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetFile> = new Map();
+const DISMISSING_NONE: ReadonlySet<HappyAgentCanvasWidgetId> = new Set();
 const FORMS_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentGenUiFormLocal> = new Map();
 
 /** Lets an object URL go, where the platform makes them. */
@@ -122,7 +123,13 @@ export function canvasStoreCreate(deps: {
         html: HTML_NONE,
         files: FILES_NONE,
         forms: FORMS_NONE,
+        widgetError: null,
+        dismissing: DISMISSING_NONE,
     };
+    // The moves and dismissals sent from here, whose echoes their answers bring.
+    const movesSent = new Set<string>();
+    // Each widget's latest move, so an older answer does not undo a newer move.
+    const movesLatest = new Map<HappyAgentCanvasWidgetId, string>();
     const idCreate = cuid2Create(deps.now ?? Date.now);
     const wait = deps.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
     // Each form's submission id, kept until the server answers it for good.
@@ -440,6 +447,11 @@ export function canvasStoreCreate(deps: {
 
     const eventApply = (event: HappyAgentCanvasEvent, signal: AbortSignal): void => {
         if (event.automatonId !== automatonId || event.version === snapshot.version) return;
+        // A move or dismissal made here is shown already, and its answer brings the change.
+        if (event.mutationId !== null && movesSent.delete(event.mutationId) && read) {
+            publish({ version: event.version });
+            return;
+        }
         // An event this window cannot read, or a change to a canvas never read: read it whole.
         if (event.upserted === null || !read || reading) {
             void canvasRead(signal).catch(noop);
@@ -495,9 +507,126 @@ export function canvasStoreCreate(deps: {
         }
     };
 
+    const widgetMove = (widgetId: HappyAgentCanvasWidgetId, x: number, y: number): void => {
+        const widget = snapshot.widgets.find((candidate) => candidate.id === widgetId);
+        if (disposed || !widget || (widget.x === x && widget.y === y)) return;
+        const mutationId = idCreate();
+        movesSent.add(mutationId);
+        movesLatest.set(widgetId, mutationId);
+        const latest = () => !disposed && movesLatest.get(widgetId) === mutationId;
+        // Shown where it was put at once; the version stays the server's.
+        publish({
+            widgets: snapshot.widgets.map((candidate) =>
+                candidate.id === widgetId ? { ...candidate, x, y } : candidate,
+            ),
+            widgetError: null,
+        });
+        /** Puts the widget back where it stood, wherever the server has not said otherwise. */
+        const back = (error: UserError) => {
+            if (!latest()) return;
+            publish({
+                widgets: snapshot.widgets.map((candidate) =>
+                    candidate.id === widgetId
+                        ? { ...candidate, x: widget.x, y: widget.y }
+                        : candidate,
+                ),
+                widgetError: error,
+            });
+        };
+        /** Sends the move; a refusal is tried once more from the widget the server then had. */
+        const send = (version: string, id: string, again: boolean): void => {
+            void api.widgetMove(automatonId, widgetId, { x, y, version, mutationId: id }).then(
+                (answer) => {
+                    if (!latest()) return;
+                    if (answer.type === "refused" && again && answer.widget) {
+                        // Another change came first, such as the canvas moving under it.
+                        movesSent.delete(id);
+                        const retry = idCreate();
+                        movesSent.add(retry);
+                        send(answer.widget.version, retry, false);
+                        return;
+                    }
+                    movesLatest.delete(widgetId);
+                    if (answer.type === "gone") {
+                        if (following) void canvasRead(following.signal).catch(noop);
+                        return;
+                    }
+                    if (answer.type === "refused") {
+                        const error = new UserError(answer.message, "refused");
+                        if (answer.widget) {
+                            widgetPut(answer.widget);
+                            publish({ widgetError: error });
+                        } else back(error);
+                        return;
+                    }
+                    if (answer.widget) widgetPut(answer.widget);
+                },
+                (error: unknown) => {
+                    movesSent.delete(id);
+                    back(happyAgentUserError(error));
+                    if (latest()) movesLatest.delete(widgetId);
+                },
+            );
+        };
+        send(widget.version, mutationId, true);
+    };
+
+    const dismissingSet = (widgetId: HappyAgentCanvasWidgetId, on: boolean) => {
+        const next = new Set(snapshot.dismissing);
+        if (on) next.add(widgetId);
+        else next.delete(widgetId);
+        return next;
+    };
+
+    const widgetDismiss = (widgetId: HappyAgentCanvasWidgetId): void => {
+        const widget = snapshot.widgets.find((candidate) => candidate.id === widgetId);
+        if (disposed || !widget || snapshot.dismissing.has(widgetId)) return;
+        const mutationId = idCreate();
+        movesSent.add(mutationId);
+        publish({ dismissing: dismissingSet(widgetId, true), widgetError: null });
+        const back = (error: UserError) =>
+            publish({ dismissing: dismissingSet(widgetId, false), widgetError: error });
+        void api.widgetDismiss(automatonId, widgetId, { version: widget.version, mutationId }).then(
+            (answer) => {
+                if (disposed) return;
+                if (answer.type === "refused") {
+                    if (answer.widget) widgetPut(answer.widget);
+                    back(new UserError(answer.message, "refused"));
+                    return;
+                }
+                const widgets = answer.type === "removed" ? answer.widgets : [widgetId];
+                const arrows = answer.type === "removed" ? answer.arrows : [];
+                const version =
+                    answer.type === "removed" && answer.version !== null
+                        ? answer.version
+                        : snapshot.version;
+                adopt(
+                    {
+                        widgets: merged(snapshot.widgets, [], widgets),
+                        // Arrows to a widget that is gone go with it, whatever the answer named.
+                        arrows: merged(snapshot.arrows, [], arrows).filter(
+                            (arrow) =>
+                                !widgets.includes(arrow.from.widget) &&
+                                !widgets.includes(arrow.to.widget),
+                        ),
+                        version,
+                    },
+                    following?.signal,
+                );
+                publish({ dismissing: dismissingSet(widgetId, false) });
+            },
+            (error: unknown) => {
+                movesSent.delete(mutationId);
+                if (!disposed) back(happyAgentUserError(error));
+            },
+        );
+    };
+
     return {
         automatonId,
         get: () => snapshot,
+        widgetMove,
+        widgetDismiss,
         formDraftUpdate(widgetId, name, draft) {
             formUpdate(widgetId, (local) => {
                 const drafts = new Map(local.drafts).set(name, draft);

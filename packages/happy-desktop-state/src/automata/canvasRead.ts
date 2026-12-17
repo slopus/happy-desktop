@@ -167,6 +167,7 @@ function widgetHeadRead(value: unknown): HappyAgentCanvasWidgetHead | undefined 
         title: isString(widget.title) && widget.title !== "" ? widget.title : null,
         kind,
         needsInput: widget.needsInput === true,
+        auto: widget.auto === true,
         version: widget.version,
         createdAt: widget.createdAt,
         updatedAt: widget.updatedAt,
@@ -230,6 +231,8 @@ export interface HappyAgentCanvasRead {
 export interface HappyAgentCanvasEvent {
     readonly automatonId: string;
     readonly version: string;
+    /** The change's own id, when the client that made it sent one. */
+    readonly mutationId: string | null;
     readonly upserted: {
         readonly widgets: readonly HappyAgentCanvasWidget[];
         readonly partial: readonly HappyAgentCanvasWidgetHead[];
@@ -299,6 +302,7 @@ export function happyAgentCanvasEventRead(
     return {
         automatonId: body.automatonId,
         version: body.version,
+        mutationId: isString(body.mutationId) ? body.mutationId : null,
         upserted: widgets && arrows ? { ...widgets, arrows } : null,
         removed: {
             widgets: idsOf<HappyAgentCanvasWidgetId>(removed?.widgets),
@@ -328,6 +332,40 @@ export type HappyAgentCanvasFormAnswer =
     /** The widget has no form, or the element does not send it. */
     | { readonly type: "absent"; readonly message: string };
 
+/** What the server made of a widget's move. */
+export type HappyAgentCanvasMoveAnswer =
+    /** Moved: the widget where it now stands. */
+    | { readonly type: "moved"; readonly widget: HappyAgentCanvasWidget | null }
+    /**
+     * Not moved, and the widget as the server has it: it would overlap
+     * another, or changed since the version shown.
+     */
+    | {
+          readonly type: "refused";
+          readonly widget: HappyAgentCanvasWidget | null;
+          readonly message: string;
+      }
+    /** The widget is gone. */
+    | { readonly type: "gone"; readonly message: string };
+
+/** What the server made of a widget's dismissal. */
+export type HappyAgentCanvasDismissAnswer =
+    /** Removed, with every arrow that went with it. */
+    | {
+          readonly type: "removed";
+          readonly version: string | null;
+          readonly widgets: readonly HappyAgentCanvasWidgetId[];
+          readonly arrows: readonly HappyAgentCanvasArrowId[];
+      }
+    /** Kept, with the widget as the server has it when it said so. */
+    | {
+          readonly type: "refused";
+          readonly widget: HappyAgentCanvasWidget | null;
+          readonly message: string;
+      }
+    /** Already gone. */
+    | { readonly type: "gone" };
+
 /** One submission of a widget's form; `id` is the same on every retry of it. */
 export interface HappyAgentCanvasFormSubmission {
     readonly id: string;
@@ -350,6 +388,26 @@ export interface HappyAgentCanvasApi {
         widgetId: HappyAgentCanvasWidgetId,
         signal?: AbortSignal,
     ): Promise<HappyAgentCanvasWidget | null>;
+    /**
+     * Moves a widget to `x`, `y` from the version shown; a refusal the
+     * server gives no widget with, such as a person who cannot edit, throws.
+     */
+    widgetMove(
+        automatonId: HappyAgentAutomatonId,
+        widgetId: HappyAgentCanvasWidgetId,
+        move: {
+            readonly x: number;
+            readonly y: number;
+            readonly version: string;
+            readonly mutationId: string;
+        },
+    ): Promise<HappyAgentCanvasMoveAnswer>;
+    /** Dismisses an answered form's widget from the version shown; a refusal without a widget throws. */
+    widgetDismiss(
+        automatonId: HappyAgentAutomatonId,
+        widgetId: HappyAgentCanvasWidgetId,
+        dismissal: { readonly version: string; readonly mutationId: string },
+    ): Promise<HappyAgentCanvasDismissAnswer>;
     /**
      * Sends a widget's form once; what the server made of it, or a throw
      * when it was not known to arrive.
@@ -430,6 +488,64 @@ export function happyAgentCanvasApiCreate(
                 return widget;
             } catch (error) {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 404) return null;
+                throw error;
+            }
+        },
+        async widgetMove(automatonId, widgetId, move) {
+            const media = mediaUrl(automatonId);
+            try {
+                const answer = recordOf(
+                    await request("PATCH", widgetPath(automatonId, widgetId), {
+                        x: move.x,
+                        y: move.y,
+                        version: move.version,
+                        mutationId: move.mutationId,
+                    }),
+                );
+                return {
+                    type: "moved",
+                    widget: happyAgentCanvasWidgetRead(answer?.widget, media) ?? null,
+                };
+            } catch (error) {
+                if (!(error instanceof HappyCloudRequestRefusal)) throw error;
+                const widget = recordOf(error.body)?.widget;
+                if (error.status === 409 && widget !== undefined)
+                    return {
+                        type: "refused",
+                        widget: happyAgentCanvasWidgetRead(widget, media) ?? null,
+                        message: error.message,
+                    };
+                if (error.status === 404) return { type: "gone", message: error.message };
+                throw error;
+            }
+        },
+        async widgetDismiss(automatonId, widgetId, dismissal) {
+            try {
+                const answer = recordOf(
+                    await request(
+                        "DELETE",
+                        widgetPath(automatonId, widgetId),
+                        { version: dismissal.version, mutationId: dismissal.mutationId },
+                        { "if-match": dismissal.version },
+                    ),
+                );
+                const removed = recordOf(answer?.removed);
+                return {
+                    type: "removed",
+                    version: isString(answer?.version) ? answer.version : null,
+                    widgets: idsOf<HappyAgentCanvasWidgetId>(removed?.widgets ?? [widgetId]),
+                    arrows: idsOf<HappyAgentCanvasArrowId>(removed?.arrows),
+                };
+            } catch (error) {
+                if (!(error instanceof HappyCloudRequestRefusal)) throw error;
+                const widget = recordOf(error.body)?.widget;
+                if (error.status === 409 && widget !== undefined)
+                    return {
+                        type: "refused",
+                        widget: happyAgentCanvasWidgetRead(widget, mediaUrl(automatonId)) ?? null,
+                        message: error.message,
+                    };
+                if (error.status === 404) return { type: "gone" };
                 throw error;
             }
         },
