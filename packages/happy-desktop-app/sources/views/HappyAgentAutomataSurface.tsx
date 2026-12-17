@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
+    HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
     happyAgentAutomatonIdRead,
     happyAgentAutomatonLocation,
     happyAgentAutomatonMenus,
@@ -19,6 +20,7 @@ import {
     ComposerModelControl,
     EmptyState,
     HappyAgentAutomatonPage,
+    HappyAgentBotSettingsDialog,
     happyAgentComposerModelControlProps,
     type SidebarItem,
     type SidebarSection,
@@ -52,6 +54,7 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     chatsClosed: new Set(),
     modelsPending: new Map(),
     modelErrors: new Map(),
+    settings: null,
 };
 
 /** The activities of a server that keeps none, or before the automaton is known. */
@@ -248,48 +251,77 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             };
         });
     const modelError = snapshot.modelErrors.get(automaton.id);
-    return (
-        <HappyAgentAutomatonPage
-            activities={activityCards}
-            {...(menus
-                ? {
-                      model: (
-                          <ComposerModelControl
-                              {...happyAgentComposerModelControlProps(
-                                  happyAgentAutomatonMenus(menus, model),
-                                  {
-                                      onModelChange: (selection) =>
-                                          modelUpdate({
-                                              ...(selection.providerId === undefined
-                                                  ? {}
-                                                  : { providerId: selection.providerId }),
-                                              modelId: selection.modelId,
-                                              ...(selection.effort === undefined
-                                                  ? {}
-                                                  : { effort: selection.effort }),
-                                          }),
-                                      onEffortChange: (effort) => {
-                                          if (effort !== undefined) modelUpdate({ effort });
-                                      },
-                                  },
-                              )}
-                          />
-                      ),
-                  }
-                : {})}
-            {...(modelError ? { modelError: modelError.message } : {})}
-            automaton={{
-                name: automaton.name,
-                face,
-                status: automaton.status,
-                log: conversation?.automatonLog ?? AUTOMATON_LOG_NONE,
-                subtasks: automaton.subtaskIds.length,
-                archived: automaton.archivedAt !== null,
+    // Its settings, in the editor a bot's use; an untouched field follows the
+    // automaton's own value, so a rewrite it makes itself shows at once.
+    const settings = snapshot.settings?.automatonId === automaton.id ? snapshot.settings : null;
+    const instructions = settings?.instructionsDraft ?? automaton.instructions ?? "";
+    const settingsDialog = settings ? (
+        <HappyAgentBotSettingsDialog
+            instructions={instructions}
+            instructionsBytes={new TextEncoder().encode(instructions).byteLength}
+            instructionsMaximumBytes={HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES}
+            name={automaton.name}
+            nameDraft={settings.nameDraft ?? automaton.name}
+            onClose={() => list.settingsCancel()}
+            onInstructionsChange={(value) => list.settingsInstructionsUpdate(value)}
+            onNameChange={(value) => list.settingsNameUpdate(value)}
+            onSubmit={() => {
+                if (props.online()) list.settingsSubmit();
             }}
-            chat={props.chatConversation(location, automaton.name)}
-            chatOpen={chatOpen}
-            now={now}
-            onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}
+            subject="automaton"
+            submitting={settings.submitting}
+            {...(automaton.avatar
+                ? { imageUrl: automaton.avatar.url }
+                : { placeholderSeed: automaton.id })}
+            {...(settings.error ? { error: settings.error.message } : {})}
         />
+    ) : null;
+    return (
+        <>
+            {settingsDialog}
+            <HappyAgentAutomatonPage
+                onInstructionsOpen={() => list.settingsOpen(automaton.id)}
+                activities={activityCards}
+                {...(menus
+                    ? {
+                          model: (
+                              <ComposerModelControl
+                                  {...happyAgentComposerModelControlProps(
+                                      happyAgentAutomatonMenus(menus, model),
+                                      {
+                                          onModelChange: (selection) =>
+                                              modelUpdate({
+                                                  ...(selection.providerId === undefined
+                                                      ? {}
+                                                      : { providerId: selection.providerId }),
+                                                  modelId: selection.modelId,
+                                                  ...(selection.effort === undefined
+                                                      ? {}
+                                                      : { effort: selection.effort }),
+                                              }),
+                                          onEffortChange: (effort) => {
+                                              if (effort !== undefined) modelUpdate({ effort });
+                                          },
+                                      },
+                                  )}
+                              />
+                          ),
+                      }
+                    : {})}
+                {...(modelError ? { modelError: modelError.message } : {})}
+                automaton={{
+                    name: automaton.name,
+                    face,
+                    status: automaton.status,
+                    log: conversation?.automatonLog ?? AUTOMATON_LOG_NONE,
+                    subtasks: automaton.subtaskIds.length,
+                    archived: automaton.archivedAt !== null,
+                }}
+                chat={props.chatConversation(location, automaton.name)}
+                chatOpen={chatOpen}
+                now={now}
+                onChatOpenChange={(open) => list.chatOpenUpdate(automaton.id, open)}
+            />
+        </>
     );
 }

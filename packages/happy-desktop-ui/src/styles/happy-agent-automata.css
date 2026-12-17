@@ -72,7 +72,8 @@
     gap: 12px;
 }
 
-/* The model it runs on, under its name; a refusal says why beside it. */
+/* The model it runs on and its instructions, under its name; a refused model
+   change says why on the line below. */
 .happy-automaton__model {
     display: flex;
     flex: none;
@@ -83,6 +84,7 @@
 }
 
 .happy-automaton__model-error {
+    margin-top: -4px;
     min-width: 0;
     color: var(--text-destructive);
     font-size: 12px;

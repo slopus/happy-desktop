@@ -61,6 +61,11 @@ export interface HappyAgentAutomaton {
     readonly status: HappyAgentAutomatonStatus;
     readonly model: HappyAgentAutomatonModel;
     /**
+     * Its standing instructions, which it runs with every turn and can
+     * rewrite itself; `null` while it has none.
+     */
+    readonly instructions: string | null;
+    /**
      * New on every write. Compared for equality only, never parsed or ordered;
      * sent back as `If-Match` on a rename or an archive.
      */
@@ -69,6 +74,25 @@ export interface HappyAgentAutomaton {
     readonly updatedAt: number;
     /** `null` while it is in use. */
     readonly archivedAt: number | null;
+}
+
+/** The most UTF-8 bytes an automaton's instructions may take. */
+export const HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES = 32 * 1024;
+
+/**
+ * An automaton's settings while the reader has them open: its name and its
+ * instructions. A draft is `null` until the reader edits it, and the field
+ * shows the automaton's own value meanwhile, so a rewrite it makes itself
+ * reaches an open, untouched editor.
+ */
+export interface HappyAgentAutomatonSettingsSnapshot {
+    readonly automatonId: HappyAgentAutomatonId;
+    readonly nameDraft: string | null;
+    readonly instructionsDraft: string | null;
+    /** True while the server is being told; the editor stays up and inert. */
+    readonly submitting: boolean;
+    /** Why the last save was refused, in the server's words. */
+    readonly error: UserError | null;
 }
 
 /**
@@ -97,6 +121,8 @@ export interface HappyAgentAutomataSnapshot {
     readonly modelsPending: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel>;
     /** The last model change the server refused, by automaton, until the next one. */
     readonly modelErrors: ReadonlyMap<HappyAgentAutomatonId, UserError>;
+    /** The settings the reader has open, if any. */
+    readonly settings: HappyAgentAutomatonSettingsSnapshot | null;
 }
 
 /**
@@ -113,6 +139,16 @@ export interface HappyAgentAutomataStore {
      * `modelsPending`; a refusal lands in `modelErrors` with the server's words.
      */
     modelUpdate(automatonId: HappyAgentAutomatonId, model: HappyAgentAutomatonModel): void;
+    /** Opens an automaton's settings, its name and instructions, in the editor. */
+    settingsOpen(automatonId: HappyAgentAutomatonId): void;
+    settingsNameUpdate(name: string): void;
+    settingsInstructionsUpdate(instructions: string): void;
+    settingsCancel(): void;
+    /**
+     * Saves what the reader changed and closes the editor; a refusal keeps it
+     * open with the server's words in `settings.error`.
+     */
+    settingsSubmit(): void;
     /**
      * The automaton as held, or as read from the server when it is not held
      * yet; `null` when it is gone or not the reader's.

@@ -23,7 +23,9 @@ import {
 import { HappyAgentAutomatonStatusCard } from "../../src/pages/automata/HappyAgentAutomatonStatusCard";
 import { AppShell } from "../../src/AppShell";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
-import { releaseDocument, screenshotsDocument } from "../activityFixtures";
+import { releaseDocument } from "../activityFixtures";
+import coast from "../assets/genui/assets/coast.jpg?url";
+import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDialog";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
 
@@ -299,7 +301,41 @@ const ACTIVITIES: readonly (HappyAgentActivityCardProps & { readonly id: string 
             place: "Subtask of Release watcher",
             face: { type: "agent", initials: "VP", placeholderSeed: "verify-macos" },
         },
-        render: screenshotsDocument,
+        // A picture the server compiled into the card, served as the activity's media.
+        render: {
+            genuiRender: 1,
+            compiler: "1.0.0",
+            fallback: "Installed the preview; the first screen renders.",
+            root: "root",
+            elements: {
+                root: { type: "box", props: { gap: "blocks" }, children: ["title", "pic"] },
+                title: {
+                    type: "text",
+                    props: { role: "title", spans: [{ text: "First launch on macOS 26" }] },
+                },
+                pic: {
+                    type: "image",
+                    props: {
+                        file: "media/0",
+                        width: 1200,
+                        height: 900,
+                        thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
+                        alt: "The first screen after launch",
+                        shape: "landscape",
+                        role: "figure",
+                    },
+                },
+            },
+        },
+        images: [
+            {
+                file: "media/0",
+                url: coast,
+                width: 1200,
+                height: 900,
+                thumbhash: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
+            },
+        ],
         state: "ongoing",
         outcome: null,
         status: null,
@@ -409,6 +445,7 @@ function page(
                     activities={activities}
                     automaton={view}
                     model={MODEL}
+                    onInstructionsOpen={noop}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
                     chatOpen={open}
                     now={NOW}
@@ -608,6 +645,40 @@ export function HappyAgentAutomataBlueprintPage() {
                         onItemSelect={noop}
                         onSectionAction={noop}
                         sections={[...SIDEBAR_EMPTY]}
+                    />
+                </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Instructions open in the editor a bot's settings use, said for an automaton: no picture control, and a hint that it can rewrite them itself."
+                label="Instructions"
+                number="07"
+                screen="07-instructions-1280x720"
+                window={WINDOW}
+            >
+                {/* A containing block, so the overlay fills this window and not the page. */}
+                <div
+                    style={{
+                        height: "100%",
+                        position: "relative",
+                        transform: "translateZ(0)",
+                        width: "100%",
+                    }}
+                >
+                    {page(automaton(ongoing), REPLIES, true)}
+                    <HappyAgentBotSettingsDialog
+                        instructions={
+                            "Watch every desktop release from build to the update feed.\n\nTell people in the chat when a preview is live, and log each step. If a build fails, say why and who should look."
+                        }
+                        instructionsBytes={190}
+                        instructionsMaximumBytes={32 * 1024}
+                        name="Release watcher"
+                        nameDraft="Release watcher"
+                        onClose={noop}
+                        onInstructionsChange={noop}
+                        onNameChange={noop}
+                        onSubmit={noop}
+                        placeholderSeed={AUTOMATON_ID}
+                        subject="automaton"
                     />
                 </div>
             </FullScreenSpecimen>
