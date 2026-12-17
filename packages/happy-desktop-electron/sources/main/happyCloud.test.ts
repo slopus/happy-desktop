@@ -663,13 +663,13 @@ it("hands back what can be tried again, and ends the session it is refused", asy
     account.offline = true;
     expect(await happyCloudOnboardingChatCreate(host)).toMatchObject({
         ok: false,
-        problem: { kind: "failed" },
+        problem: { kind: "failed", cause: "network" },
     });
     account.offline = false;
     account.failing = true;
     expect(await happyCloudOnboardingChatComplete(host, "chat-1")).toMatchObject({
         ok: false,
-        problem: { kind: "failed" },
+        problem: { kind: "failed", cause: "server" },
     });
     account.failing = false;
     account.sessionEnd(String(account.requests.at(-1)?.authorization?.slice(7)));
@@ -680,18 +680,87 @@ it("hands back what can be tried again, and ends the session it is refused", asy
     expect(signInRequire).toHaveBeenCalled();
 });
 
-it("refuses an onboarding chat call the window could not have meant", () => {
-    expect(happyCloudOnboardingChatCallRead({ kind: "read", serverId: "s1", wait: 25 })).toEqual({
-        kind: "read",
-        serverId: "s1",
-        wait: 25,
+it("takes the server's own option IDs, and refuses a call the window could not have meant", async () => {
+    expect(happyCloudOnboardingChatCallRead({ kind: "read", serverId: "s1", wait: 20 })).toEqual({
+        ok: true,
+        call: { kind: "read", serverId: "s1", wait: 20 },
+    });
+    // The agent picks option IDs: spaces and punctuation are theirs to use.
+    const picked = happyCloudOnboardingChatCallRead({
+        kind: "message",
+        serverId: "chat-1",
+        replyTo: "chat-1-1",
+        content: { optionId: "just me, really?! (solo)" },
+        after: "c/1+2==",
+    });
+    expect(picked).toEqual({
+        ok: true,
+        call: {
+            kind: "message",
+            serverId: "chat-1",
+            replyTo: "chat-1-1",
+            content: { optionId: "just me, really?! (solo)" },
+            after: "c/1+2==",
+        },
     });
     for (const call of [
         { kind: "read", serverId: "s1", wait: 60 },
         { kind: "read", serverId: "../me", wait: 0 },
         { kind: "message", serverId: "s1", replyTo: "i1", content: {} },
+        { kind: "message", serverId: "s1", replyTo: "i1", content: { optionId: "a\nb" } },
+        { kind: "message", serverId: "s1", replyTo: "i1", content: { optionId: "" } },
         { kind: "delete", serverId: "s1" },
         "create",
     ])
-        expect(() => happyCloudOnboardingChatCallRead(call)).toThrow();
+        expect(happyCloudOnboardingChatCallRead(call)).toMatchObject({ ok: false });
+
+    // Sent as the account, the option with spaces is taken.
+    const { account, cloud } = inviteCloudCreate();
+    account.onboardingChat = true;
+    const host = chatHost(cloud);
+    const made = await happyCloudOnboardingChatCreate(host);
+    if (!made.ok) throw new Error("not made");
+    await happyCloudOnboardingChatRead(host, made.value.id, undefined, 0);
+    if (!picked.ok || picked.call.kind !== "message") throw new Error("not read");
+    expect(
+        await happyCloudOnboardingChatSend(
+            host,
+            made.value.id,
+            "chat-1-1",
+            picked.call.content,
+            undefined,
+        ),
+    ).toMatchObject({
+        ok: true,
+        value: { answer: { outcome: "accepted", item: { text: "just me, really?! (solo)" } } },
+    });
+    expect(account.requests.at(-1)?.body).toBe(
+        '{"reply_to":"chat-1-1","option_id":"just me, really?! (solo)"}',
+    );
+});
+
+it("never sends again a call the shell refused, or one the account API refused for good", async () => {
+    const refusedHere = {
+        call: () =>
+            Promise.resolve({ ok: false as const, code: "invalid_request", message: "bad call" }),
+    };
+    expect(
+        await happyCloudOnboardingChatSend(refusedHere, "s1", "i1", { optionId: "x" }, undefined),
+    ).toEqual({ ok: false, problem: { kind: "refused", message: "bad call" } });
+    const thrown = { call: () => Promise.reject(new Error("no handler")) };
+    expect(await happyCloudOnboardingChatRead(thrown, "s1", undefined, 0)).toMatchObject({
+        ok: false,
+        problem: { kind: "refused" },
+    });
+    const answering = (status: number) => ({
+        call: () => Promise.resolve({ ok: true as const, value: { status, body: {} } }),
+    });
+    expect(await happyCloudOnboardingChatRead(answering(400), "s1", undefined, 0)).toMatchObject({
+        ok: false,
+        problem: { kind: "refused" },
+    });
+    expect(await happyCloudOnboardingChatRead(answering(503), "s1", undefined, 0)).toMatchObject({
+        ok: false,
+        problem: { kind: "failed", cause: "server" },
+    });
 });

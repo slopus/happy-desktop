@@ -40,8 +40,11 @@ export interface CloudOnboardingChatProps {
     readonly complete?: { readonly busy?: boolean };
     /** What went wrong, inline; `retry` offers Try again. */
     readonly error?: { readonly message: string; readonly retry?: boolean };
-    /** Tries keep going unanswered: a quiet line says the chat is reconnecting. */
-    readonly reconnecting?: boolean;
+    /**
+     * Tries keep failing and go on by themselves: a quiet line says whether
+     * the network is not answering or Happy Cloud answers with an error.
+     */
+    readonly trouble?: "network" | "server";
     /** Back to the account's servers, where there are others. */
     readonly back?: { onSelect(): void };
     onTextChange(value: string): void;
@@ -234,9 +237,11 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                             ) : null}
                         </div>
                     ) : null}
-                    {props.reconnecting && !props.error ? (
+                    {props.trouble && !props.error ? (
                         <p className="happy-cloud-chat__reconnecting" role="status">
-                            Reconnecting…
+                            {props.trouble === "network"
+                                ? "Reconnecting…"
+                                : "Happy Cloud is having trouble. Retrying…"}
                         </p>
                     ) : null}
                 </div>

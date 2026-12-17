@@ -113,8 +113,15 @@ export type HappyCloudOnboardingChatProblem =
     | { readonly kind: "expired" }
     /** Final: the chat is off, the answer is not one it takes, or past its limits. */
     | { readonly kind: "refused"; readonly message: string }
-    /** Not answered, a server error, or nothing readable: the same call is sent again. */
-    | { readonly kind: "failed"; readonly message: string };
+    /**
+     * Not answered (`network`), or answered with a server error (`server`):
+     * the same call is sent again.
+     */
+    | {
+          readonly kind: "failed";
+          readonly cause: "network" | "server";
+          readonly message: string;
+      };
 
 export type HappyCloudOnboardingChatResult<T> =
     | { readonly ok: true; readonly value: T }
@@ -122,8 +129,13 @@ export type HappyCloudOnboardingChatResult<T> =
 
 const UNREACHABLE = "Happy Cloud isn't reachable right now.";
 const SIGN_IN_REQUIRED = "sign_in_required";
-/** The longest long-poll the API takes. */
-export const HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX = 25;
+/** The host's codes for a call that never got an answer: the only ones worth sending again. */
+const TRANSPORT = new Set(["remote_unavailable", "unreachable", "timed_out"]);
+/**
+ * How long a read long-polls: the API takes up to 25 seconds, but a read
+ * must stay well inside the 30 seconds a load balancer holds a request.
+ */
+export const HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX = 20;
 
 type Json = Record<string, unknown>;
 const objectOf = (value: unknown): Json | undefined =>
@@ -225,30 +237,48 @@ const refusal = (problem: HappyCloudOnboardingChatProblem): Result<never> => ({
     problem,
 });
 
-/** The host's reply as a result, as `read` takes its status and body; `undefined` is unreadable. */
+/**
+ * The host's reply as a result, as `read` takes its status and body.
+ * Only a call that was never answered, or answered with a server error, is
+ * `failed` and sent again; anything else `read` does not take is final, so a
+ * call that can never succeed is never retried for ever.
+ */
 function replied<T>(
     reply: HappyCloudOnboardingChatReply,
     fallback: string,
     read: (status: number, body: unknown) => Result<T> | undefined,
 ): Result<T> {
-    if (!reply.ok)
-        return {
-            ok: false,
-            problem:
-                reply.code === SIGN_IN_REQUIRED
-                    ? { kind: "expired" }
-                    : { kind: "failed", message: reply.message || UNREACHABLE },
-        };
+    if (!reply.ok) {
+        if (reply.code === SIGN_IN_REQUIRED) return refusal({ kind: "expired" });
+        const message = reply.message || UNREACHABLE;
+        return refusal(
+            TRANSPORT.has(reply.code)
+                ? { kind: "failed", cause: "network", message }
+                : { kind: "refused", message },
+        );
+    }
     const { status, body } = reply.value;
-    if (status === 401) return { ok: false, problem: { kind: "expired" } };
-    return read(status, body) ?? refusal({ kind: "failed", message: fallback });
+    if (status === 401) return refusal({ kind: "expired" });
+    return (
+        read(status, body) ??
+        refusal(
+            status >= 500
+                ? { kind: "failed", cause: "server", message: fallback }
+                : { kind: "refused", message: fallback },
+        )
+    );
 }
 
 const callSafe = (
     host: HappyCloudOnboardingChatHost,
     call: HappyCloudOnboardingChatCall,
 ): Promise<HappyCloudOnboardingChatReply> =>
-    host.call(call).catch(() => ({ ok: false, code: "unreachable", message: UNREACHABLE }));
+    // The host itself refusing the call is this window's mistake, not the network's.
+    host.call(call).catch(() => ({
+        ok: false,
+        code: "invalid_request",
+        message: "Happy couldn't send that to the chat.",
+    }));
 
 /**
  * `POST /v1/servers {onboarding_chat: true}`: a server with a temporary name

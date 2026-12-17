@@ -2109,7 +2109,7 @@ function desktopCloudChatProps(
                 : chat.input,
         ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
         ...(chat.error ? { error: { message: chat.error.message } } : {}),
-        reconnecting: chat.reconnecting,
+        ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),
         ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
         onTextChange: store.textUpdate,

@@ -49,8 +49,11 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly pending?: { readonly replyTo: string; readonly text: string };
     /** Complete was tapped and the server's real name is being settled. */
     readonly completing: boolean;
-    /** Several tries in a row went unanswered; they go on by themselves. */
-    readonly reconnecting: boolean;
+    /**
+     * Several tries in a row did not go through, and go on by themselves:
+     * unanswered (`network`), or answered with a server error (`server`).
+     */
+    readonly trouble?: "network" | "server";
     /** Why the last answer or Complete was not taken. Final: nothing is sent again for it. */
     readonly error?: { readonly message: string };
     /** Completed: the server under its real name. */
@@ -84,7 +87,7 @@ export interface HappyCloudOnboardingChatStore {
     completeTap(): void;
 }
 
-/** Tries that go unanswered in a row before the chat says it is reconnecting. */
+/** Tries that fail in a row before the chat says so. */
 const RECONNECTING_AFTER = 3;
 const BACKOFF_FIRST_MS = 1_000;
 const BACKOFF_MAX_MS = 30_000;
@@ -95,8 +98,8 @@ export function happyCloudOnboardingChatBackoff(failures: number, random = Math.
     return Math.round(ceiling * (0.5 + random() / 2));
 }
 
-/** What one try of the work under way came to. */
-type Step = "again" | "done" | "failed";
+/** What one try of the work under way came to: on, over, or failed and to be tried again. */
+type Step = "again" | "done" | { readonly failed: "network" | "server" };
 
 export function happyCloudOnboardingChatStoreCreate(input: {
     readonly host: HappyCloudOnboardingChatHost;
@@ -125,6 +128,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     let pending = keeper.get(serverId);
     let present = false;
     let work: AbortController | undefined;
+    // A read the API refused for good: nothing is read again.
+    let readRefused = false;
     // The input an answer on its way hid, for when it is refused.
     let lastInput: HappyCloudOnboardingChatInput = { kind: "none" };
     let snapshot: HappyCloudOnboardingChatSnapshot = {
@@ -137,7 +142,6 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         text: "",
         ...(pending ? { pending: { replyTo: pending.replyTo, text: pending.text } } : {}),
         completing: false,
-        reconnecting: false,
     };
 
     const set = (next: HappyCloudOnboardingChatSnapshot): void => {
@@ -145,6 +149,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         for (const listener of listeners) listener();
     };
     const over = (): boolean => snapshot.completed !== undefined;
+    const untroubled = (): HappyCloudOnboardingChatSnapshot => {
+        const { trouble: _trouble, ...rest } = snapshot;
+        return rest;
+    };
     const settled = (): HappyCloudOnboardingChatSnapshot => {
         const { pending: _pending, error: _error, ...rest } = snapshot;
         return rest;
@@ -204,17 +212,17 @@ export function happyCloudOnboardingChatStoreCreate(input: {
                 if (next === "done") break;
                 if (next === "again") {
                     failures = 0;
-                    if (snapshot.reconnecting) set({ ...snapshot, reconnecting: false });
+                    if (snapshot.trouble) set(untroubled());
                     continue;
                 }
                 failures += 1;
-                if (failures >= RECONNECTING_AFTER && !snapshot.reconnecting)
-                    set({ ...snapshot, reconnecting: true });
+                if (failures >= RECONNECTING_AFTER && snapshot.trouble !== next.failed)
+                    set({ ...snapshot, trouble: next.failed });
                 if (!(await sleep(happyCloudOnboardingChatBackoff(failures), stop.signal))) return;
                 if (!live()) return;
             }
             work = undefined;
-            if (snapshot.reconnecting) set({ ...snapshot, reconnecting: false });
+            if (snapshot.trouble) set(untroubled());
             go();
         })();
     };
@@ -222,11 +230,16 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     /** A call's answer when it was not done: the session over, final, or worth another try. */
     const problemOf = <T>(
         result: HappyCloudOnboardingChatResult<T>,
-    ): "expired" | "failed" | { readonly refused: string } | undefined => {
+    ):
+        | "expired"
+        | { readonly failed: "network" | "server" }
+        | { readonly refused: string }
+        | undefined => {
         if (result.ok) return undefined;
         const { problem } = result;
         if (problem.kind === "expired") return "expired";
-        return problem.kind === "refused" ? { refused: problem.message } : "failed";
+        if (problem.kind === "refused") return { refused: problem.message };
+        return { failed: problem.cause };
     };
     const expired = (): Step => {
         output({ type: "sessionExpired" });
@@ -237,7 +250,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     const go = (): void => {
         if (!present || over() || work) return;
         if (snapshot.completing) return run(completeStep);
-        if (pending) return run(sendStep);
+        // The transcript first: an answer kept from before waits for it.
+        if (pending && snapshot.loaded) return run(sendStep);
+        if (readRefused) return;
         run(readStep);
     };
 
@@ -246,13 +261,22 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const wait = snapshot.loaded ? HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX : 0;
         const read = await happyCloudOnboardingChatRead(host, serverId, cursor, wait);
         if (!live()) return "done";
-        if (!read.ok) return problemOf(read) === "expired" ? expired() : "failed";
+        if (!read.ok) {
+            const problem = problemOf(read);
+            if (problem === "expired") return expired();
+            if (problem && "failed" in problem) return problem;
+            // Final: said, and the chat is not read again until it is reopened.
+            readRefused = true;
+            set({ ...snapshot, error: { message: problem?.refused ?? "" } });
+            return "done";
+        }
         set(merge(read.value));
         if (read.value.status === "completed") {
             finish(read.value.server);
             return "done";
         }
-        return "again";
+        // An answer kept from before is sent once the chat has been read.
+        return pending ? "done" : "again";
     };
 
     const sendStep = async (live: () => boolean): Promise<Step> => {
@@ -278,7 +302,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         }
         const problem = problemOf(sent);
         if (problem === "expired") return expired();
-        if (problem === "failed" || problem === undefined) return "failed";
+        if (problem === undefined) return "done";
+        if ("failed" in problem) return problem;
         // Final: the words go back where they were typed, and the chat reads on.
         pendingSet(undefined);
         set({
@@ -299,7 +324,8 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         }
         const problem = problemOf(done);
         if (problem === "expired") return expired();
-        if (problem === "failed" || problem === undefined) return "failed";
+        if (problem === undefined) return "done";
+        if ("failed" in problem) return problem;
         set({ ...snapshot, completing: false, error: { message: problem.refused } });
         return "done";
     };
@@ -333,7 +359,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             // Off screen nothing is sent or read; an answer waits in its keeper.
             work?.abort();
             work = undefined;
-            if (snapshot.reconnecting) set({ ...snapshot, reconnecting: false });
+            if (snapshot.trouble) set(untroubled());
         },
         textUpdate(value) {
             if (snapshot.text === value) return;

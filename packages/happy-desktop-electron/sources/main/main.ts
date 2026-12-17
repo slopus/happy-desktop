@@ -32,7 +32,11 @@ import { desktopQuitListen } from "./desktopQuit";
 import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
-import { happyCloudCreate, happyCloudOnboardingChatCallRead } from "./happyCloud";
+import {
+    HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
+    happyCloudCreate,
+    happyCloudOnboardingChatCallRead,
+} from "./happyCloud";
 import { happyCloudDeviceCreate } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
@@ -2398,7 +2402,17 @@ void app
             });
             ipcMain.handle(desktopIpc.happyCloudOnboardingChatCall, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);
-                return cloud.onboardingChatCall(happyCloudOnboardingChatCallRead(value));
+                // A call refused here is the window's mistake: final, never a network failure.
+                const read = happyCloudOnboardingChatCallRead(value);
+                if (!read.ok) {
+                    console.error(`[Happy Cloud] onboarding chat call refused: ${read.message}`);
+                    return {
+                        ok: false,
+                        code: HAPPY_CLOUD_ONBOARDING_CHAT_INVALID,
+                        message: read.message,
+                    };
+                }
+                return cloud.onboardingChatCall(read.call);
             });
             ipcMain.handle(desktopIpc.happyCloudAvailability, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);

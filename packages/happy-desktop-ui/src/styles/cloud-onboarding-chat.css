@@ -223,6 +223,11 @@
     justify-content: stretch;
 }
 
+/* The agent writing stands where its message will: on the agent's side. */
+.happy-cloud-chat__slot[data-slot="typing"] {
+    justify-content: flex-start;
+}
+
 .happy-cloud-chat__options {
     display: flex;
     flex-wrap: wrap;

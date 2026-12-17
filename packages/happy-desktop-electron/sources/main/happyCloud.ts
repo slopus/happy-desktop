@@ -103,6 +103,9 @@ export interface HappyCloud {
 /** How long an onboarding chat call may take, past a read's own long poll. */
 const CHAT_TIMEOUT_MS = 10_000;
 
+/** The body of an account API answer that was not JSON; told apart by identity. */
+const UNREADABLE: Record<string, unknown> = Object.freeze({});
+
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
 
 const SIGN_IN_REQUIRED: Failure = {
@@ -173,7 +176,7 @@ export function happyCloudCreate(input: {
         } catch {
             return deadline?.aborted ? TIMED_OUT : UNREACHABLE;
         }
-        const json = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+        const json = (await response.json().catch(() => UNREADABLE)) as Record<string, unknown>;
         // The account's session is never refreshed: a refused one ends it,
         // and the person signs in again.
         if (response.status === 401) {
@@ -500,18 +503,41 @@ export function happyCloudCreate(input: {
                         };
                 }
             })();
+            const answered = await accountsCall(
+                request.method,
+                request.path,
+                request.body,
+                (status, json) => {
+                    // A server the chat names is the account's, to connect by its ID.
+                    if (status >= 200 && status < 300) serverSeen(json.server, seen);
+                    return { status, body: json as unknown, unreadable: json === UNREADABLE };
+                },
+                request.timeoutMs,
+            );
+            // Every call that did not go through, for whoever reads this app's
+            // output: what it was and how it failed, never a token or what was said.
+            if ("ok" in answered)
+                console.error(
+                    `[Happy Cloud] onboarding chat ${call.kind} failed: ${answered.code}${
+                        answered.code === "timed_out"
+                            ? ` after ${String(request.timeoutMs)} ms`
+                            : ""
+                    }`,
+                );
+            else if (answered.status >= 300 || answered.unreadable) {
+                const body = answered.body as Record<string, unknown>;
+                const said = [body.code, body.error]
+                    .filter((value) => typeof value === "string")
+                    .map((value) => JSON.stringify(value))
+                    .join(" ");
+                console.error(
+                    `[Happy Cloud] onboarding chat ${call.kind} answered HTTP ${String(
+                        answered.status,
+                    )}${said ? ` ${said}` : ""}${answered.unreadable ? " (body not JSON)" : ""}`,
+                );
+            }
             return result(
-                await accountsCall(
-                    request.method,
-                    request.path,
-                    request.body,
-                    (status, json) => {
-                        // A server the chat names is the account's, to connect by its ID.
-                        if (status >= 200 && status < 300) serverSeen(json.server, seen);
-                        return { status, body: json as unknown };
-                    },
-                    request.timeoutMs,
-                ),
+                "ok" in answered ? answered : { status: answered.status, body: answered.body },
             );
         },
         async availability(name) {
@@ -948,12 +974,32 @@ function identityTokenForApp(token: string): boolean {
     }
 }
 
+/** Why the window's own onboarding chat call was refused here: final, never tried again. */
+export const HAPPY_CLOUD_ONBOARDING_CHAT_INVALID = "invalid_request";
+
 /**
  * An onboarding chat call as the window sent it, checked before anything is
- * asked of the account API: IDs short and plain, text at most what the chat
- * takes. Anything else is refused here.
+ * asked of the account API, or why it was refused. The server's ID is a
+ * plain ID; the agent's message IDs, the cursor and option IDs are the
+ * server's own, so only their size and control characters are checked; text
+ * is held to a bound far above what the chat takes, which says so itself.
  */
-export function happyCloudOnboardingChatCallRead(value: unknown): HappyCloudOnboardingChatCall {
+export function happyCloudOnboardingChatCallRead(
+    value: unknown,
+):
+    | { readonly ok: true; readonly call: HappyCloudOnboardingChatCall }
+    | { readonly ok: false; readonly message: string } {
+    try {
+        return { ok: true, call: callRead(value) };
+    } catch (error) {
+        return {
+            ok: false,
+            message: error instanceof Error ? error.message : "Happy sent the chat a bad call.",
+        };
+    }
+}
+
+function callRead(value: unknown): HappyCloudOnboardingChatCall {
     const call = (typeof value === "object" && value !== null ? value : {}) as Record<
         string,
         unknown
@@ -963,7 +1009,14 @@ export function happyCloudOnboardingChatCallRead(value: unknown): HappyCloudOnbo
             throw new Error("Happy asked the onboarding chat with an invalid ID.");
         return field;
     };
-    const after = call.after === undefined ? {} : { after: id(call.after) };
+    // One line, as the server writes it: any characters but control ones.
+    const token = (field: unknown): string => {
+        // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
+        if (typeof field !== "string" || !/^[^\u0000-\u001f\u007f]{1,256}$/u.test(field))
+            throw new Error("Happy asked the onboarding chat with an invalid reference.");
+        return field;
+    };
+    const after = call.after === undefined ? {} : { after: token(call.after) };
     switch (call.kind) {
         case "create":
             return { kind: "create" };
@@ -978,12 +1031,12 @@ export function happyCloudOnboardingChatCallRead(value: unknown): HappyCloudOnbo
             let read: { readonly text: string } | { readonly optionId: string };
             if (typeof content.text === "string" && content.text.length <= 65_536)
                 read = { text: content.text };
-            else if (content.optionId !== undefined) read = { optionId: id(content.optionId) };
+            else if (content.optionId !== undefined) read = { optionId: token(content.optionId) };
             else throw new Error("Happy sent the onboarding chat an invalid answer.");
             return {
                 kind: "message",
                 serverId: id(call.serverId),
-                replyTo: id(call.replyTo),
+                replyTo: token(call.replyTo),
                 content: read,
                 ...after,
             };

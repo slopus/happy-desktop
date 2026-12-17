@@ -144,7 +144,18 @@ const SPECIMENS: readonly {
             messages: [HELLO, { ...TEAM, id: "pending", sending: true }],
             working: false,
             input: { kind: "none" },
-            reconnecting: true,
+            trouble: "network",
+        },
+    },
+    {
+        label: "Server trouble",
+        detail: "Happy Cloud answers with errors · the transcript stays, the answer is sent again by itself",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO, { ...TEAM, id: "pending", sending: true }],
+            working: false,
+            input: { kind: "none" },
+            trouble: "server",
         },
     },
     {

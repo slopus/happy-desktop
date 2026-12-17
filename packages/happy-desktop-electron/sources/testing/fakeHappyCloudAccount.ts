@@ -301,14 +301,15 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                         ...chatRead(serverId, after),
                         answer: { reply_to: replyTo, outcome: "superseded" },
                     });
-                if (typeof body.text !== "string")
+                const optionId = typeof body.option_id === "string" ? body.option_id : null;
+                if (typeof body.text !== "string" && optionId === null)
                     return Response.json({ error: "invalid_answer" }, { status: 422 });
                 chat.answered.set(replyTo, chat.items.length);
                 chat.items.push({
                     id: `${serverId}-${String(chat.items.length + 1)}`,
                     role: "user",
-                    text: body.text,
-                    option_id: null,
+                    text: typeof body.text === "string" ? body.text : String(optionId),
+                    option_id: optionId,
                     created_at: at,
                 });
                 chat.items.push({
