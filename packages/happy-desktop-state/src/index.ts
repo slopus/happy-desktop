@@ -422,6 +422,7 @@ export * from "./happyAgent/happyAgentSidebarCollapseStore.js";
 export * from "./happyAgent/happyAgentAttentionStore.js";
 export * from "./happyAgent/happyAgentTaskSettingsStore.js";
 export * from "./happyAgent/happyAgentSidebarSettingsStore.js";
+export * from "./pins/messagePinsStore.js";
 export type {
     HappyReaction,
     HappyReactionShown,

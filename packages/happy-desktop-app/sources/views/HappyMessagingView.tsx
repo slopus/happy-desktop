@@ -26,8 +26,12 @@ import {
     type HappyMessagingSideStore,
     type HappyMessagingSnapshot,
     type HappyMessagingStore,
+    type HappyMessagingMessageId,
+    type HappyMessagePinsSnapshot,
+    type HappyMessagePinsStore,
 } from "happy-desktop-state";
 import {
+    Banner,
     HappyMessagingBrowseDialog,
     HappyMessagingChannelAbout,
     HappyMessagingChannelCreateDialog,
@@ -305,6 +309,8 @@ export function HappyMessagingPane(props: {
     store: HappyMessagingChannelStore | undefined;
     /** The channel's call button, before its topic and people. */
     call?: ReactNode;
+    /** Its pinned messages' button, first on the lane. */
+    pins?: ReactNode;
     onMenuSelect: (action: string) => void;
     children: ReactNode;
 }) {
@@ -340,8 +346,9 @@ export function HappyMessagingPane(props: {
             tabSizing="content"
             tabs={[tab]}
             trailing={
-                props.store || props.call ? (
+                props.store || props.call || props.pins ? (
                     <>
+                        {props.pins}
                         {props.call}
                         {props.store ? <HappyMessagingAboutSlot store={props.store} /> : null}
                     </>
@@ -361,6 +368,9 @@ const ENTITIES_NONE: MessageReferenceEntities = {
 };
 
 const TITLES_NONE_SUBSCRIBE = () => () => undefined;
+const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinned: new Set() };
+const pinsNone = () => PINS_NONE;
+const PINS_SUBSCRIBE_NONE = () => () => undefined;
 
 /** What a view without a side pane reads in its place: one that never changes. */
 const SIDE_NONE: HappyMessagingSideStore = happyMessagingSideStoreCreate();
@@ -416,11 +426,19 @@ export function HappyMessagingView(props: {
     onMessageLinkCopy?: (messageId: string) => void;
     /** The server takes reactions; a member of the channel may react. */
     reactions?: boolean;
+    /** The channel's pinned messages, on a server that keeps them; a member may pin. */
+    pins?: HappyMessagePinsStore;
     /** The window's calls and this channel's own, on a server that has calls. */
     calls?: { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore };
 }) {
     const { store } = props;
     const snapshot = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const pinsStore = props.pins;
+    const pins = useSyncExternalStore(
+        pinsStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        pinsStore?.get ?? pinsNone,
+        pinsStore?.get ?? pinsNone,
+    );
     const calls = useHappyMessagingChannelCalls(props.calls, snapshot.channelId, snapshot.people);
     const sideStore = props.side?.store ?? SIDE_NONE;
     const side = useSyncExternalStore(sideStore.subscribe, sideStore.get, sideStore.get);
@@ -497,6 +515,36 @@ export function HappyMessagingView(props: {
                 {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
                 {...(props.reactions && snapshot.membership !== null
                     ? { onReactionSet: store.messageReactionSet }
+                    : {})}
+                {...(pinsStore
+                    ? {
+                          pinnedMessageIds: pins.pinned,
+                          ...(snapshot.membership !== null
+                              ? {
+                                    onPinSet: (
+                                        messageId: HappyMessagingMessageId,
+                                        pinned: boolean,
+                                    ) =>
+                                        pinned
+                                            ? pinsStore.messagePin(messageId)
+                                            : pinsStore.messageUnpin(messageId),
+                                }
+                              : {}),
+                      }
+                    : {})}
+                {...(pins.failure && pinsStore
+                    ? {
+                          notice: (
+                              <Banner
+                                  data-testid="pin-failure"
+                                  onDismiss={pinsStore.failureDismiss}
+                                  title="The pin wasn't changed"
+                                  tone="warning"
+                              >
+                                  {pins.failure.message}
+                              </Banner>
+                          ),
+                      }
                     : {})}
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}

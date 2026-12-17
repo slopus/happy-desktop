@@ -174,7 +174,7 @@ export function MessagePage() {
             </Specimen>
 
             <Specimen
-                detail="Reader may react: chips toggle, a trailing 32px face chip adds one · they wrap at the content column with a 6px gap · read-only chips (above) are not buttons"
+                detail="Reader may react: chips toggle, a trailing 32px face chip adds one · they wrap at the content column with a 6px gap · read-only chips (above) are not buttons · pinned: a 16px mark in the row padding beside its first line"
                 label="Message — reactions the reader may change"
                 number="02b"
                 stage="app"
@@ -186,6 +186,7 @@ export function MessagePage() {
                         initials="MI"
                         onReactionAdd={() => {}}
                         onReactionSelect={() => {}}
+                        pinned
                         reactions={[
                             { count: 1, emoji: "👍", label: "Alex" },
                             { active: true, count: 2, emoji: "❤️", label: "You and Alex" },

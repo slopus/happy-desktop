@@ -201,6 +201,12 @@ export type ConversationEntryViewProps = {
      * with its emoji on or takes it off, and "Add reaction" puts on another.
      */
     onReactionSet?: (entry: ConversationMessageEntry, emoji: string, on: boolean) => void;
+    /** Lets the reader pin a sent message for everyone in the conversation, or unpin it. */
+    onPinSet?: (entry: ConversationMessageEntry, pinned: boolean) => void;
+    /** The message is pinned; the first of its rows wears the mark. */
+    pinned?: boolean;
+    /** This row is the first of its message's, which wears the pin mark. */
+    pinMarked?: boolean;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -822,6 +828,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     const menuItems: readonly MenuItem[] = [
         ...(reactionSet ? [MESSAGE_REACTION_ADD] : []),
+        ...(sent && !message.deleted && props.onPinSet
+            ? [props.pinned === true ? MESSAGE_UNPIN : MESSAGE_PIN]
+            : []),
         ...(actions ?? []).map((action) => MESSAGE_ACTIONS[action]),
         ...(linkCopy !== undefined && sent ? [MESSAGE_LINK_COPY] : []),
     ];
@@ -934,6 +943,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     return (
         <>
             <Message
+                {...(props.pinned === true && props.pinMarked === true ? { pinned: true } : {})}
                 agent={author?.kind === "agent"}
                 agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}
@@ -1172,6 +1182,10 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                             setReactionPicker(menu);
                             return;
                         }
+                        if (id === MESSAGE_PIN.id || id === MESSAGE_UNPIN.id) {
+                            props.onPinSet?.(entry, id === MESSAGE_PIN.id);
+                            return;
+                        }
                         const action = actions?.find((candidate) => candidate === id);
                         if (action) props.onMessageAction?.(message.id, action);
                     }}
@@ -1205,6 +1219,20 @@ const MESSAGE_REACTION_ADD = {
     id: "messageReactionAdd",
     icon: "smile",
     label: "Add reaction",
+} as const satisfies MenuItem;
+
+const MESSAGE_PIN = {
+    kind: "item",
+    id: "messagePin",
+    icon: "pushpin",
+    label: "Pin to conversation",
+} as const satisfies MenuItem;
+
+const MESSAGE_UNPIN = {
+    kind: "item",
+    id: "messageUnpin",
+    icon: "pushpin",
+    label: "Unpin",
 } as const satisfies MenuItem;
 
 const MESSAGE_LINK_COPY = {

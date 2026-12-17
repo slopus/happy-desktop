@@ -38,6 +38,26 @@
     transition: background-color 120ms ease;
 }
 
+/* A pinned message's mark, in the row's padding beside its first line. */
+.happy-message__pin {
+    position: absolute;
+    top: 18px;
+    left: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
+/* The reader's own messages stand at the trailing edge; their mark does too. */
+.happy-message[data-own] .happy-message__pin {
+    right: 2px;
+    left: auto;
+}
+
 /* Consecutive (grouped) messages tighten into one turn: symmetric, smaller
    vertical padding than a fresh author group, so a run of follow-ups reads as
    one block and the single line of body text stays centered in its hover row. */

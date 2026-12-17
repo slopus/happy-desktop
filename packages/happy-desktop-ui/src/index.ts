@@ -1078,6 +1078,7 @@ export {
 } from "./ConversationMedia";
 export { MediaVideoTile, type MediaVideoTileProps } from "./MediaVideoTile";
 export { type EmojiItem, EmojiPicker, type EmojiPickerProps } from "./EmojiPicker";
+export { type PinnedMessage, PinnedMessages, type PinnedMessagesProps } from "./PinnedMessages";
 export { TerminalPanel, type TerminalPanelProps } from "./TerminalPanel";
 export {
     BrowserPanel,

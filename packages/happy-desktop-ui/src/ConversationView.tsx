@@ -362,6 +362,10 @@ export type ConversationViewProps = {
     onMessageLinkCopy?: ConversationEntryViewProps["onMessageLinkCopy"];
     /** Lets the reader react to messages; see `ConversationEntryViewProps.onReactionSet`. */
     onReactionSet?: ConversationEntryViewProps["onReactionSet"];
+    /** The conversation's pinned messages, by message ID; each wears a mark on its first row. */
+    pinnedMessageIds?: ReadonlySet<string>;
+    /** Lets the reader pin messages; see `ConversationEntryViewProps.onPinSet`. */
+    onPinSet?: ConversationEntryViewProps["onPinSet"];
     /** Opens a person's profile from their name, face, or service line, by user ID. */
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
@@ -811,6 +815,18 @@ export function ConversationView(props: ConversationViewProps) {
     };
     const inlineLayouts = conversationInlineLayouts(steering.transcript, framesAt);
     const mediaRuns = conversationMediaRuns(steering.transcript, inlineLayouts.hidden);
+    /* The first row of each pinned message, which wears its mark. */
+    const pinMarks = new Set<string>();
+    if (props.pinnedMessageIds !== undefined && props.pinnedMessageIds.size > 0) {
+        const marked = new Set<string>();
+        for (const entry of steering.transcript) {
+            if (entry.kind !== "message") continue;
+            const messageId = entry.messageId ?? entry.message.id;
+            if (!props.pinnedMessageIds.has(messageId) || marked.has(messageId)) continue;
+            marked.add(messageId);
+            pinMarks.add(entryKey(entry));
+        }
+    }
     /* What a row draws because of a reply's layouts: the pictures a call gave
        up to one, or the layouts a reply draws. */
     const placedOf = (entry: ConversationEntry | undefined) => {
@@ -1502,6 +1518,11 @@ export function ConversationView(props: ConversationViewProps) {
                                     onMessageAction={props.onMessageAction}
                                     {...(props.onReactionSet
                                         ? { onReactionSet: props.onReactionSet }
+                                        : {})}
+                                    {...(props.onPinSet ? { onPinSet: props.onPinSet } : {})}
+                                    {...(entry.kind === "message" &&
+                                    props.pinnedMessageIds?.has(entry.messageId ?? entry.message.id)
+                                        ? { pinned: true, pinMarked: pinMarks.has(entryKey(entry)) }
                                         : {})}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }

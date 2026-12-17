@@ -21,6 +21,7 @@ import {
     type HappyAgentFolderItemRef,
     type HappyAgentFoldersSnapshot,
     type HappyAgentSidebarSettingsSnapshot,
+    type HappyMessagePinsSnapshot,
     type HappyAgentConversationReadsSnapshot,
     type HappyAgentFoldersStore,
     type HappyAgentTeamRoster,
@@ -609,6 +610,7 @@ import {
     type HappyAgentPreviewMedia,
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
+import { PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
 import {
     HappyAgentSpacesSurface,
     openedSpaceSections,
@@ -1190,6 +1192,10 @@ export interface AppHappyAgentSession {
     readonly taskSettings?: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, on a server that keeps them. */
     readonly sidebarSettings?: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
+    /** One conversation's pinned messages, on a server that keeps them. */
+    readonly messagePins?: (
+        conversation: import("happy-desktop-state").HappyMessagePinsConversation,
+    ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
     /** This connection's authenticated person's Surface membership preference. */
     readonly surfaceSettings?: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     /** This Happy Agent's machine-wide instructions, as the settings window edits them. */
@@ -3667,6 +3673,9 @@ const FOLDERS_NONE: HappyAgentFoldersSnapshot = {
 };
 const foldersNone = () => FOLDERS_NONE;
 const SIDEBAR_SETTINGS_NONE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
+const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinned: new Set() };
+const pinsNone = () => PINS_NONE;
+const PINS_SUBSCRIBE_NONE = () => () => undefined;
 const sidebarSettingsNone = () => SIDEBAR_SETTINGS_NONE;
 const CONVERSATION_READS_NONE: HappyAgentConversationReadsSnapshot = {
     availability: "unknown",
@@ -6371,8 +6380,30 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             const title = entry
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
                 : "Messaging";
+            const channelPins = active?.session?.messagePins?.({ kind: "channel", channelId: id });
             const frame = (content: ReactNode) => (
                 <HappyMessagingPane
+                    {...(channelPins && store
+                        ? {
+                              pins: (
+                                  <PinnedMessagesSlot
+                                      agentName={() => "Happy"}
+                                      editable={entry !== undefined}
+                                      onOpen={(messageId) =>
+                                          void store
+                                              .messageReveal(
+                                                  messageId as import("happy-desktop-state").HappyMessagingMessageId,
+                                              )
+                                              .catch(() => undefined)
+                                      }
+                                      {...(active?.session?.artifacts
+                                          ? { people: active.session.artifacts.people() }
+                                          : {})}
+                                      store={channelPins}
+                                  />
+                              ),
+                          }
+                        : {})}
                     entry={entry}
                     label={title}
                     onMenuSelect={(action) =>
@@ -6431,6 +6462,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           }
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
+                    {...(channelPins ? { pins: channelPins } : {})}
                     key={id}
                     store={store}
                     owner={messaging.owner}
@@ -10347,6 +10379,16 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         !displayedMainTool && activeReview === undefined && displayedFile === undefined;
     const openInRecent = workspace.openInRecent;
     const conversation = workspace.conversation;
+    // The messages pinned in the chat main shows, on a server that keeps them.
+    const chatPinsStore =
+        props.chatId === undefined
+            ? undefined
+            : props.workspace.messagePins(props.chatId as HappyAgentSessionId);
+    const chatPins = useSyncExternalStore(
+        chatPinsStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        chatPinsStore?.get ?? pinsNone,
+        chatPinsStore?.get ?? pinsNone,
+    );
     // A chat that belongs to another session rather than to this group's strip.
     // The state says so outright — the host gives such a session no place in an
     // order — because the alternatives all lie at the moment it matters: a
@@ -11662,40 +11704,54 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
                 {...(workspace.fileOpenFailure === undefined
-                    ? conversation.type === "ready" && conversation.value.reactionFailure
+                    ? chatPins.failure !== undefined
                         ? {
                               notice: (
                                   <Banner
-                                      data-testid="reaction-failure"
-                                      onDismiss={() =>
-                                          props.workspace.reactionFailureDismiss(
-                                              conversation.value
-                                                  .conversationId as HappyAgentSessionId,
-                                          )
-                                      }
-                                      title="Your reaction wasn't changed"
+                                      data-testid="pin-failure"
+                                      onDismiss={() => chatPinsStore?.failureDismiss()}
+                                      title="The pin wasn't changed"
                                       tone="warning"
                                   >
-                                      {conversation.value.reactionFailure.message}
+                                      {chatPins.failure.message}
                                   </Banner>
                               ),
                           }
-                        : conversation.type === "ready" && conversation.value.messageUnavailable
+                        : conversation.type === "ready" && conversation.value.reactionFailure
                           ? {
                                 notice: (
                                     <Banner
-                                        data-testid="message-link-unavailable"
+                                        data-testid="reaction-failure"
                                         onDismiss={() =>
-                                            props.workspace.messageUnavailableDismiss()
+                                            props.workspace.reactionFailureDismiss(
+                                                conversation.value
+                                                    .conversationId as HappyAgentSessionId,
+                                            )
                                         }
-                                        title="This message isn't available"
+                                        title="Your reaction wasn't changed"
                                         tone="warning"
                                     >
-                                        It may have been deleted, or you may not have access to it.
+                                        {conversation.value.reactionFailure.message}
                                     </Banner>
                                 ),
                             }
-                          : {}
+                          : conversation.type === "ready" && conversation.value.messageUnavailable
+                            ? {
+                                  notice: (
+                                      <Banner
+                                          data-testid="message-link-unavailable"
+                                          onDismiss={() =>
+                                              props.workspace.messageUnavailableDismiss()
+                                          }
+                                          title="This message isn't available"
+                                          tone="warning"
+                                      >
+                                          It may have been deleted, or you may not have access to
+                                          it.
+                                      </Banner>
+                                  ),
+                              }
+                            : {}
                     : {
                           notice: (
                               <Banner
@@ -12628,6 +12684,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // An archived task says so over its chat, beside who else is here: on its
     // way back, still being archived, or archived for good.
     const archiveStatus = workspace.archiveStatus;
+    const taskPinsStore = chatPinsStore;
     const taskHeaderPeople = (
         <>
             {activityStore !== undefined ? (
@@ -12647,6 +12704,19 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     compact
                     target={{ type: "agent", id: props.chatId }}
                     viewers={props.viewers}
+                />
+            ) : null}
+            {taskPinsStore !== undefined && props.chatId !== undefined && mainConversationShown ? (
+                <PinnedMessagesSlot
+                    agentName={() => "Happy"}
+                    editable
+                    onOpen={(messageId) =>
+                        void props.workspace
+                            .messageReveal(props.chatId as HappyAgentSessionId, messageId)
+                            .catch(() => undefined)
+                    }
+                    {...(props.artifacts ? { people: props.artifacts.people() } : {})}
+                    store={taskPinsStore}
                 />
             ) : null}
             {taskShareLink !== undefined && !taskChatEmpty ? (
@@ -15291,6 +15361,13 @@ function HappyAgentConversationSurface(props: {
     const modelUses = useModelUses(props.modelUses);
     const { conversation, workspace } = props;
     const { delivery } = conversation;
+    // The conversation's pinned messages: their rows are marked, and their menus pin and unpin.
+    const pinsStore = workspace.messagePins(conversation.conversationId as HappyAgentSessionId);
+    const pins = useSyncExternalStore(
+        pinsStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        pinsStore?.get ?? pinsNone,
+        pinsStore?.get ?? pinsNone,
+    );
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
@@ -15773,6 +15850,16 @@ function HappyAgentConversationSurface(props: {
                                   emoji,
                                   on,
                               ),
+                      }
+                    : {})}
+                {...(pinsStore
+                    ? {
+                          pinnedMessageIds: pins.pinned,
+                          onPinSet: (entry: ConversationMessageEntry, pinned: boolean) => {
+                              const messageId = entry.messageId ?? entry.message.id;
+                              if (pinned) pinsStore.messagePin(messageId);
+                              else pinsStore.messageUnpin(messageId);
+                          },
                       }
                     : {})}
                 {...(conversation.messageLinks

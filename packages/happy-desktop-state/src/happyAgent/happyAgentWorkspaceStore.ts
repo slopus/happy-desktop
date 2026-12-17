@@ -1,3 +1,4 @@
+import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import type {
     HappyAgentAutomatonLogLine,
@@ -2581,6 +2582,8 @@ export interface HappyAgentWorkspaceStore {
     messageUnavailableDismiss(): void;
     /** Puts away what was said about a reaction that did not go through. */
     reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
+    /** A conversation's pinned messages, on a server that keeps them. */
+    messagePins(conversationId: HappyAgentSessionId): HappyMessagePinsStore | undefined;
     /** Puts the reader's own reaction with this emoji on a message of the open conversation, or takes it off. */
     messageReactionSet(
         conversationId: HappyAgentSessionId,
@@ -11592,6 +11595,10 @@ export function happyAgentWorkspaceStoreCreate(
         messageReactionSet(conversationId, messageId, emoji, on) {
             if (disposed || openId !== conversationId) return;
             chatStore?.messageReactionSet(messageId, emoji, on);
+        },
+        messagePins(conversationId) {
+            if (disposed) return undefined;
+            return client.messagePins({ kind: "agent", agentId: conversationId });
         },
         reactionFailureDismiss(conversationId) {
             if (disposed || openId !== conversationId) return;

@@ -1,0 +1,176 @@
+/*
+ * Pinned messages — the header button that counts a conversation's pins, and
+ * their list under it on the high surface, drawn as a menu card is.
+ */
+
+.happy-pinned-messages__button,
+.happy-pinned-messages__list,
+.happy-pinned-messages__list * {
+    box-sizing: border-box;
+}
+
+.happy-pinned-messages__button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    margin: 0;
+    padding: 0 8px;
+    background: transparent;
+    border: none;
+    border-radius: var(--happy-radius-pill);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: lining-nums tabular-nums;
+    cursor: pointer;
+}
+
+.happy-pinned-messages__button:hover,
+.happy-pinned-messages__button[aria-expanded="true"] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-pinned-messages__button:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-pinned-messages__list {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+    display: flex;
+    flex-direction: column;
+    width: 340px;
+    max-height: min(440px, calc(100vh - 64px));
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--modal-border);
+    border-radius: var(--happy-radius-md);
+    box-shadow: 0 2px 8px var(--shadow-color);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-pinned-messages__heading {
+    flex: none;
+    padding: 6px 8px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.happy-pinned-messages__empty {
+    padding: 8px 8px 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+.happy-pinned-messages__items {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.happy-pinned-messages__item {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    border-radius: 5px;
+}
+
+.happy-pinned-messages__item:hover {
+    background: var(--surface-selected);
+}
+
+.happy-pinned-messages__open {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    margin: 0;
+    padding: 6px 8px;
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-pinned-messages__open:focus-visible,
+.happy-pinned-messages__action:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-pinned-messages__meta {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-pinned-messages__author {
+    font-weight: 600;
+}
+
+.happy-pinned-messages__time {
+    color: var(--text-secondary);
+}
+
+.happy-pinned-messages__text {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 13px;
+    line-height: 18px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+}
+
+.happy-pinned-messages__actions {
+    display: flex;
+    flex: none;
+    gap: 2px;
+    padding: 6px 4px 0 0;
+}
+
+.happy-pinned-messages__action {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 5px;
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.happy-pinned-messages__action:hover:not(:disabled) {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.happy-pinned-messages__action:disabled {
+    opacity: 0.35;
+    cursor: default;
+}

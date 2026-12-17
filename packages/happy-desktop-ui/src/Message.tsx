@@ -224,6 +224,8 @@ export type MessagePeer = {
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
+    /** Pinned in its conversation: a mark over the row's corner that takes no room. */
+    pinned?: boolean;
     /**
      * The message was posted through automation (a plugin/API acting on the
      * author's behalf) rather than typed by hand. Shows a restrained "Automated"
@@ -543,6 +545,7 @@ export function Message(props: MessageProps) {
         "onAuthorSelect",
         "onReactionSelect",
         "onReactionAdd",
+        "pinned",
         "own",
         "ownActions",
         "peer",
@@ -952,6 +955,7 @@ export function Message(props: MessageProps) {
             data-peer-leads={local.peer?.leads && !local.agent ? "" : undefined}
             data-has-body={local.body || local.emptyText !== undefined ? "" : undefined}
             data-happy-desktop-ui="message"
+            data-pinned={local.pinned ? "" : undefined}
             ref={arrival}
             aria-busy={
                 deliveryState() === "sending" ||
@@ -962,6 +966,17 @@ export function Message(props: MessageProps) {
             }
             style={local.style}
         >
+            {local.pinned ? (
+                // Set in the row's leading padding, so being pinned never moves a line.
+                <span
+                    aria-label="Pinned"
+                    className="happy-message__pin"
+                    data-happy-desktop-ui="message-pin"
+                    role="img"
+                >
+                    <Icon name="pushpin" size={12} />
+                </span>
+            ) : null}
             <div className="happy-message__gutter" data-happy-desktop-ui="message-gutter">
                 {peerIncoming ? (
                     local.peer?.face ? (

@@ -4,6 +4,7 @@ import type {
     TerminalColorScheme,
     TerminalDriverCreate,
 } from "../modules/terminal/terminalState.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
 import {
     endpointUrl,
     HappyAgentApiError,
@@ -80,6 +81,11 @@ import {
     happyAgentTaskSettingsStoreCreate,
     type HappyAgentTaskSettingsStore,
 } from "./happyAgentTaskSettingsStore.js";
+import {
+    happyMessagePinsStoreCreate,
+    type HappyMessagePinsConversation,
+    type HappyMessagePinsStore,
+} from "../pins/messagePinsStore.js";
 import {
     happyAgentSidebarSettingsStoreCreate,
     type HappyAgentSidebarSettingsStore,
@@ -592,6 +598,8 @@ export interface HappyAgentWorkspaceClient {
     taskSettings(): HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, such as hiding subtasks. */
     sidebarSettings(): HappyAgentSidebarSettingsStore;
+    /** One conversation's pinned messages; absent on a server without pins. */
+    messagePins(conversation: HappyMessagePinsConversation): HappyMessagePinsStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
     surfaceSettings(): HappyAgentSurfaceSettingsStore;
     /**
@@ -1324,6 +1332,9 @@ export function happyAgentWorkspaceClientCreate(
     let voiceSettingsStore: HappyAgentVoiceSettingsStore | undefined;
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
+    /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
+    const messagePinsStores = new Map<string, HappyMessagePinsStore>();
+    const messagePinsId = cuid2Create(Date.now);
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -2376,6 +2387,30 @@ export function happyAgentWorkspaceClientCreate(
             });
             return taskSettingsStore;
         },
+        messagePins(conversation) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (
+                !request ||
+                !happyAgentHealthCapability(deps.connection.sync.health(), "messagePins")
+            )
+                return undefined;
+            const key =
+                conversation.kind === "agent"
+                    ? `agent:${conversation.agentId}`
+                    : `channel:${conversation.channelId}`;
+            let store = messagePinsStores.get(key);
+            if (store === undefined) {
+                store = happyMessagePinsStoreCreate({
+                    conversation,
+                    request,
+                    sync: deps.connection.sync,
+                    idCreate: messagePinsId,
+                });
+                messagePinsStores.set(key, store);
+            }
+            return store;
+        },
         sidebarSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             sidebarSettingsStore ??= happyAgentSidebarSettingsStoreCreate({
@@ -2688,6 +2723,8 @@ export function happyAgentWorkspaceClientCreate(
             taskSettingsStore = undefined;
             sidebarSettingsStore?.[Symbol.dispose]();
             sidebarSettingsStore = undefined;
+            for (const store of messagePinsStores.values()) store[Symbol.dispose]();
+            messagePinsStores.clear();
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;
             instructionsStore?.[Symbol.dispose]();

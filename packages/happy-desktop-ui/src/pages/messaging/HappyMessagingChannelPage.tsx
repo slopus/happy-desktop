@@ -92,6 +92,12 @@ export interface HappyMessagingChannelPageProps {
     onMessageLinkCopy?: (messageId: string) => void;
     /** Lets the reader react to messages, putting their own reaction with an emoji on or off. */
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
+    /** The channel's pinned messages, each marked on its row. */
+    pinnedMessageIds?: ReadonlySet<string>;
+    /** Lets the reader pin a message for the channel, or unpin it. */
+    onPinSet?: (messageId: HappyMessagingMessageId, pinned: boolean) => void;
+    /** Something said over the composer besides the channel's own, such as a pin that failed. */
+    notice?: ReactNode;
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
     onMessageEditStart: (messageId: HappyMessagingMessageId) => void;
     onMessageEditTextChange: (text: string) => void;
@@ -289,9 +295,11 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
         snapshot.failure === undefined &&
         editing === undefined &&
         callBanner === undefined &&
+        props.notice === undefined &&
         props.unavailable === undefined ? undefined : (
             <div className="happy-messaging-channel__above-composer">
                 {callBanner ?? null}
+                {props.notice ?? null}
                 {props.unavailable === undefined ? null : (
                     <Banner tone="neutral">{props.unavailable}</Banner>
                 )}
@@ -398,6 +406,19 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                             ? {
                                   onMessageLinkCopy: (entry: ConversationMessageEntry) =>
                                       props.onMessageLinkCopy?.(entry.message.id),
+                              }
+                            : {})}
+                        {...(props.pinnedMessageIds
+                            ? { pinnedMessageIds: props.pinnedMessageIds }
+                            : {})}
+                        {...(props.onPinSet
+                            ? {
+                                  onPinSet: (entry: ConversationMessageEntry, pinned: boolean) => {
+                                      const message = messages.find(
+                                          (held) => held.id === entry.message.id,
+                                      );
+                                      if (message) props.onPinSet?.(message.id, pinned);
+                                  },
                               }
                             : {})}
                         {...(props.onReactionSet
