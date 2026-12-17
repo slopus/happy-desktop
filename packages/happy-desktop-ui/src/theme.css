@@ -6,6 +6,8 @@
  * derived palette values here: components should name the Happy role they use.
  */
 
+@import "@blocknote/core/fonts/inter.css";
+
 @font-face {
     font-family: "happy Figtree";
     font-style: normal;
@@ -414,6 +416,7 @@
     --terminal-error: #ff5555;
     --terminal-empty-output: #6272a4;
 
+    --happy-font-inter: "Inter", var(--happy-font-ui);
     --happy-font-ui: "happy Figtree", system-ui, sans-serif;
     --happy-font-mono: "happy Mono", ui-monospace, monospace;
     --happy-font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;

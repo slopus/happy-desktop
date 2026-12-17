@@ -252,6 +252,67 @@
 
 /* ---- Body ------------------------------------------------------------- */
 
+/* A zero-height anchor lets the pill cross the clipped scrollport's top
+   edge and the integrated toolbar (layer 4) without moving either. */
+.happy-sidebar__messages-anchor {
+    position: relative;
+    display: flex;
+    flex: none;
+    justify-content: center;
+    height: 0;
+    container-type: inline-size;
+    z-index: 5;
+}
+
+.happy-sidebar__new-messages {
+    position: absolute;
+    top: -12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 24px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--happy-tile-blue);
+    color: var(--happy-unread-mention-text);
+    box-shadow:
+        0 2px 6px var(--shadow-color),
+        0 1px 2px var(--shadow-color);
+    font: 600 12.5px/16px var(--happy-font-inter);
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* Leave the full 28px hit boxes of the history buttons and the window
+   toggle usable when their lanes reach into the middle of the column. */
+@container (width < 280px) {
+    .happy-sidebar__new-messages {
+        top: -5px;
+    }
+}
+
+.happy-desktop-app-shell[data-window-traffic-lights]:not([data-connection-rail])
+    .happy-sidebar__new-messages {
+    top: -5px;
+}
+
+.happy-sidebar__new-messages[hidden] {
+    display: none;
+}
+
+.happy-sidebar__new-messages:hover {
+    filter: brightness(0.95);
+}
+
+.happy-sidebar__new-messages:focus-visible {
+    outline: 2px solid var(--happy-tile-blue);
+    outline-offset: 2px;
+}
+
 /* Scrollport: edge-to-edge, no padding of its own. */
 .happy-sidebar__body {
     flex: 1;

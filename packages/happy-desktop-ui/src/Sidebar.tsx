@@ -43,6 +43,7 @@ import { RepositoryStack, type RepositoryStackEntry } from "./RepositoryStack";
 import { ScrollArea } from "./Scrollbar";
 import { useDevicePixelRatio } from "./devicePixelRatio";
 import { SidebarSectionContext, SidebarSectionTail } from "./SidebarSectionDetails";
+import { sidebarNewMessages, type SidebarNewMessages } from "./sidebarNewMessages";
 import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
 /** One control on a row: its glyph, what it does, and when it shows. */
 export type SidebarItemAction = {
@@ -548,6 +549,8 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     footer?: ReactNode;
     /** Stable product context rendered between the 56px heading and scrollport. */
     headerAccessory?: ReactNode;
+    /** Unread counters by row, scoped to the current account. */
+    newMessages?: SidebarNewMessages;
     /** The scrolling list's first item, edge to edge, which scrolls away with the rows. */
     bodyLeading?: ReactNode;
     /**
@@ -2834,6 +2837,7 @@ export function Sidebar(props: SidebarProps) {
         "foldControlReveal",
         "headerAccessory",
         "onRowsVisibleChange",
+        "newMessages",
         "revealRequest",
         "headerAction",
         "onHeaderMenuSelect",
@@ -3446,7 +3450,9 @@ export function Sidebar(props: SidebarProps) {
      * Imperative because the scroll offset is DOM state; the identity is
      * stable so the scrollport's ref is set once.
      */
-    const [floor] = useState(() => {
+    const [
+        { rowsReportSet, buttonMount, revealMessages, ref: viewportMount, scroll: floorScroll },
+    ] = useState(() => {
         let observer: ResizeObserver | undefined;
         let mutations: MutationObserver | undefined;
         const hold = (viewport: HTMLElement) => {
@@ -3460,6 +3466,10 @@ export function Sidebar(props: SidebarProps) {
                 );
         };
         // Which rows are on screen, reported once per frame and only when it changed.
+        const messages = sidebarNewMessages();
+        let button: HTMLButtonElement | null = null;
+        let destination: HTMLElement | undefined;
+        let stop: (() => void) | undefined;
         let sightFrame = 0;
         let sighted = "";
         let sightReport: SidebarProps["onRowsVisibleChange"];
@@ -3469,7 +3479,9 @@ export function Sidebar(props: SidebarProps) {
             sightFrame = requestAnimationFrame(() => {
                 sightFrame = 0;
                 const report = sightReport;
-                if (!report) return;
+                if (!report && !button) return;
+                let firstUnread: HTMLElement | undefined;
+                const shown = button && viewport.checkVisibility({ visibilityProperty: true });
                 const view = viewport.getBoundingClientRect();
                 const itemIds: string[] = [];
                 let firstVisible = -1;
@@ -3480,12 +3492,22 @@ export function Sidebar(props: SidebarProps) {
                     const box = row.getBoundingClientRect();
                     // A row folded away draws no box.
                     if (box.height === 0) continue;
-                    const index = itemIds.push(row.dataset.itemId ?? "") - 1;
+                    const id = row.dataset.itemId ?? "";
+                    const index = itemIds.push(id) - 1;
+                    if (
+                        shown &&
+                        box.top < view.bottom &&
+                        messages.unseenAbove(id, box.bottom <= view.top)
+                    )
+                        firstUnread ??= row;
                     if (box.bottom > view.top && box.top < view.bottom) {
                         if (firstVisible < 0) firstVisible = index;
                         lastVisible = index;
                     }
                 }
+                destination = firstUnread;
+                if (button && button.hidden !== !destination) button.hidden = !destination;
+                if (!report) return;
                 const key = `${String(firstVisible)}:${String(lastVisible)}:${itemIds.join(" ")}`;
                 if (key === sighted) return;
                 sighted = key;
@@ -3494,12 +3516,27 @@ export function Sidebar(props: SidebarProps) {
         };
         return {
             hold,
+            buttonMount: (node: HTMLButtonElement | null) => {
+                button = node;
+            },
+            revealMessages: () => {
+                if (!sightViewport || !destination || !sightViewport.contains(destination)) return;
+                const box = destination.getBoundingClientRect();
+                if (!box.height) return;
+                const target = revealScrollTop(sightViewport, box);
+                stop?.();
+                if (target !== undefined) stop = revealScroll(sightViewport, target);
+            },
             /** Who hears which rows are on screen; the first listener hears it at once. */
-            rowsReportSet: (report: SidebarProps["onRowsVisibleChange"]) => {
+            rowsReportSet: (
+                report: SidebarProps["onRowsVisibleChange"],
+                news: SidebarProps["newMessages"],
+            ) => {
+                const changed = messages.update(news);
                 const first = sightReport === undefined && report !== undefined;
                 sightReport = report;
-                if (!first || !sightViewport) return;
-                sighted = "";
+                if ((!first && !changed) || !sightViewport) return;
+                if (first) sighted = "";
                 rowsSight(sightViewport);
             },
             scroll: (viewport: HTMLElement) => {
@@ -3508,6 +3545,8 @@ export function Sidebar(props: SidebarProps) {
                 activeArrowShow(viewport);
             },
             ref: (viewport: HTMLDivElement | null) => {
+                stop?.();
+                destination = undefined;
                 bodyViewport.current = viewport;
                 spinnerSight.root(viewport);
                 activeArrowViewportSet(viewport);
@@ -4470,7 +4509,7 @@ export function Sidebar(props: SidebarProps) {
             openItemMenu,
             renameStart,
         };
-        floor.rowsReportSet(local.onRowsVisibleChange);
+        rowsReportSet(local.onRowsVisibleChange, local.newMessages);
     });
     const [rowHandlers] = useState((): SidebarRowHandlers => {
         const latest = () => rowLatest.current!;
@@ -4671,12 +4710,28 @@ export function Sidebar(props: SidebarProps) {
                     {local.headerAccessory}
                 </div>
             ) : null}
+            {local.newMessages ? (
+                <div className="happy-sidebar__messages-anchor">
+                    <button
+                        className="happy-sidebar__new-messages"
+                        data-happy-desktop-ui="sidebar-new-messages"
+                        hidden
+                        ref={buttonMount}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={revealMessages}
+                    >
+                        <Icon name="arrow-up" size={16} />
+                        New messages
+                    </button>
+                </div>
+            ) : null}
             <ScrollArea
                 className="happy-sidebar__body"
                 data-happy-desktop-ui="sidebar-body"
                 data-scrollbar-rows=""
                 viewportClassName="happy-sidebar__body-viewport"
-                viewportRef={floor.ref}
+                viewportRef={viewportMount}
                 overlay={
                     <>
                         <div
@@ -4718,7 +4773,7 @@ export function Sidebar(props: SidebarProps) {
                         const scrollTop = event.currentTarget.scrollTop;
                         setScrolled(scrollTop > 0);
                         dragScroll(scrollTop);
-                        floor.scroll(event.currentTarget);
+                        floorScroll(event.currentTarget);
                     },
                 }}
             >

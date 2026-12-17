@@ -8,6 +8,7 @@ import {
 } from "../messageReferences";
 import { useHappyMessagingChannelCalls } from "../calls/AppHappyCalls";
 import {
+    HAPPY_MESSAGING_COUNT_CAP,
     happyMessagingChannelItems,
     happyMessagingChannelTitle,
     happyMessagingSideStoreCreate,
@@ -40,6 +41,7 @@ import {
     type LinkOpenPlacement,
     type MenuItem,
     type SidebarSection,
+    type SidebarProps,
     type TabItem,
     PersonOpenContext,
 } from "happy-desktop-ui";
@@ -54,6 +56,37 @@ export function messagingSectionMenuShown(actionId: string): HappyMessagingChann
     return actionId.startsWith(MESSAGING_MENU_SHOW_PREFIX)
         ? (actionId.slice(MESSAGING_MENU_SHOW_PREFIX.length) as HappyMessagingChannelId)
         : undefined;
+}
+
+/** The visible sections alone supply targets. Keep hidden unread counts so hiding
+ * and showing a row again does not forget what the reader has already seen. */
+export function messagingNewMessages(
+    snapshot: HappyMessagingSnapshot,
+    agentId: string,
+): SidebarProps["newMessages"] {
+    if (snapshot.status !== "ready") return undefined;
+    return {
+        scope: JSON.stringify([agentId, snapshot.viewerId]),
+        cap: HAPPY_MESSAGING_COUNT_CAP,
+        rows: new Map(
+            [...snapshot.channels, ...snapshot.dms, ...snapshot.hidden]
+                .filter(({ read }) => read.unread > 0 || read.mentions > 0)
+                .map(({ channel, membership, read }) => [
+                    messagingRowId(channel.id),
+                    {
+                        unread: read.unread,
+                        mentions: read.mentions,
+                        lastSeq: read.lastSeq,
+                        counter:
+                            membership.notify === "none"
+                                ? null
+                                : membership.notify === "mentions"
+                                  ? "mentions"
+                                  : "unread",
+                    },
+                ]),
+        ),
+    };
 }
 
 export function messagingSections(snapshot: HappyMessagingSnapshot): SidebarSection[] {

@@ -23,6 +23,7 @@ import {
     HappyMessagingPane,
     HappyMessagingView,
     messagingMenuItems,
+    messagingNewMessages,
     messagingMenuSelect,
     messagingSectionMenuShown,
     messagingRowId,
@@ -4630,6 +4631,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // player, and nothing rings.
     const callsStore = messagingStore.calls(callMediaOpen);
     // Hidden ones included: an open channel keeps its name and menu once hidden.
+    const newMessages = messagingNewMessages(messaging, active?.id ?? props.happyAgentId);
     const messagingEntries = [...messaging.channels, ...messaging.dms, ...messaging.hidden];
     const messagingEntryOf = (rowId: string) =>
         messagingEntries.find(({ channel }) => messagingRowId(channel.id) === rowId);
@@ -5042,6 +5044,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebar = (
         <Sidebar
             actions={pinned}
+            {...(newMessages && !sidebarVisibility.hidden ? { newMessages } : {})}
             {...(sidebarCollapse.reveal
                 ? {
                       revealRequest: {

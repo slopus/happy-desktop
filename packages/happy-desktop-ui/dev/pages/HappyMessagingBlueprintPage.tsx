@@ -15,6 +15,8 @@ import {
     type HappyMessagingService,
     type ConversationEntry,
 } from "happy-desktop-state";
+import { ConnectionShell } from "../../src/ConnectionShell";
+import { ConnectionSurface } from "../../src/ConnectionSurface";
 import { AppShell } from "../../src/AppShell";
 import { BrowserPanel } from "../../src/BrowserPanel";
 import { Button } from "../../src/Button";
@@ -1385,6 +1387,138 @@ function DialogWindow(props: { children: ReactNode }) {
     );
 }
 
+function restoreSidebar(node: HTMLDivElement | null) {
+    const list = node?.querySelector(".happy-sidebar__body-viewport");
+    if (list) list.scrollTop = 317;
+}
+
+function NewMessagesWindow() {
+    const [count, setCount] = useState(2);
+    const [muted, setMuted] = useState(false);
+    const sections = [
+        ...sidebarSections.map((section) => ({
+            ...section,
+            items: section.items.map((row) =>
+                row.id === "design" ? { ...row, badge: count } : row,
+            ),
+        })),
+        {
+            id: "bots",
+            label: "Bots",
+            items: ["Talk", "Chief of Staff", "Design", "Release notes"].map((label) => ({
+                id: label,
+                label,
+                kind: "agent" as const,
+                placeholderSeed: label,
+            })),
+        },
+        {
+            id: "tasks",
+            label: "Tasks",
+            items: Array.from({ length: 32 }, (_, i) => ({
+                id: `task-${i}`,
+                label: [
+                    "Review message layout",
+                    "Plan desktop release",
+                    "Update channel settings",
+                    "Fix window resizing",
+                ][i % 4]!,
+                kind: "project" as const,
+                placeholderSeed: String(i),
+            })),
+        },
+    ];
+    return (
+        <div ref={restoreSidebar} style={{ display: "flex", flex: 1, transform: "translateZ(0)" }}>
+            <ConnectionShell
+                items={[
+                    { id: "home", label: "This Mac", local: true, status: "connected" },
+                    { id: "studio", label: "Studio", local: false, status: "connected" },
+                ]}
+                selectedId="studio"
+                onSelect={noop}
+                windowControls
+            >
+                <ConnectionSurface active>
+                    <AppShell
+                        sidebarCollapsible
+                        sidebarDefaultWidth={310}
+                        windowControls
+                        connectionRail
+                        navigationChrome="integrated"
+                        sidebarCollapsedLayout="overlay"
+                        navigationHistory={{
+                            canGoBack: true,
+                            canGoForward: false,
+                            onBack: noop,
+                            onForward: noop,
+                        }}
+                        sidebar={
+                            <Sidebar
+                                brand={false}
+                                activeItemId="Talk"
+                                onItemSelect={noop}
+                                sections={sections}
+                                newMessages={{
+                                    scope: "studio",
+                                    cap: 100,
+                                    rows: new Map([
+                                        [
+                                            "design",
+                                            {
+                                                unread: count,
+                                                mentions: 0,
+                                                lastSeq: count,
+                                                counter: muted ? null : "unread",
+                                            },
+                                        ],
+                                        [
+                                            "general",
+                                            {
+                                                unread: 100,
+                                                mentions: 0,
+                                                lastSeq: 100,
+                                                counter: "mentions",
+                                            },
+                                        ],
+                                        [
+                                            "u-remy",
+                                            {
+                                                unread: 4,
+                                                mentions: 1,
+                                                lastSeq: 4,
+                                                counter: "mentions",
+                                            },
+                                        ],
+                                    ]),
+                                }}
+                            />
+                        }
+                    >
+                        <div
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flex: 1,
+                                flexDirection: "column",
+                                gap: 8,
+                            }}
+                        >
+                            <Button onClick={() => setMuted(!muted)}>
+                                {muted ? "Unmute #design" : "Mute #design"}
+                            </Button>
+                            <Button onClick={() => setCount(count + 1)}>
+                                Receive a message in #design
+                            </Button>
+                        </div>
+                    </AppShell>
+                </ConnectionSurface>
+            </ConnectionShell>
+        </div>
+    );
+}
+
 export function HappyMessagingBlueprintPage() {
     return (
         <ComponentPage
@@ -1412,6 +1546,15 @@ export function HappyMessagingBlueprintPage() {
                 >
                     <Channel channel={snapshot} />
                 </AppShell>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="24px pill across the list edge. Scroll to the first unread, then back down and receive another message to show it again."
+                label="New messages above the sidebar viewport"
+                number="01b"
+                screen="new-messages"
+                window={{ width: 1080, height: 1016 }}
+            >
+                <NewMessagesWindow />
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same pane, column, and composer in a channel and an agent's conversation. Both rest on the composer; neither draws a header."
