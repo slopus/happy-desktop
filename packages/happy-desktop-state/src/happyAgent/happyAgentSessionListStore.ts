@@ -31,6 +31,7 @@ import {
 import type { ConversationSummary } from "../conversation/conversationSummary.js";
 import type { Loadable } from "../conversation/loadable.js";
 import { UserError } from "../types.js";
+import { happyAgentProfilePhotoRead } from "./happyAgentProfilePhoto.js";
 import {
     happyAgentProjectGroupsPreserve,
     happyAgentProjectGroupsProjectorCreate,
@@ -229,7 +230,7 @@ export interface HappyAgentSubtaskFailure {
 }
 
 export interface HappyAgentBotFailure {
-    readonly action: "archive";
+    readonly action: "archive" | "picture";
     readonly error: UserError;
 }
 
@@ -453,6 +454,17 @@ export interface HappyAgentSessionListStore {
      * host serves its own copy back; a refusal takes it off again.
      */
     botAvatarUpdate(botId: HappyAgentBotId, image: HappyAgentAvatarImage): void;
+    /**
+     * Puts a picture the reader picked on a bot, as `botAvatarUpdate` does,
+     * once the file is one a bot can wear; one it cannot is reported in
+     * `botFailures` and sends nothing.
+     */
+    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<void>;
+    /**
+     * Takes a bot's picture away. The row is bare at once and stays so until
+     * the host serves the bot back without one; a refusal puts it back.
+     */
+    botAvatarRemove(botId: HappyAgentBotId): void;
     /**
      * Archives a bot, preserving its dedicated folder for a later restore. It
      * goes from `bots` at once and stays gone through any read that still
@@ -789,6 +801,8 @@ export interface HappyAgentSessionListDeps {
         | "renameTask"
         | "renameWait"
         | "setBotAvatar"
+        | "deleteBotAvatar"
+        | "botAvatarWait"
         | "updateBot"
         | "setEffort"
         | "setPermissionMode"
@@ -1283,17 +1297,20 @@ export function happyAgentSessionListStoreCreate(
          * and can only be sent once the host holds a bot to put it on.
          */
         readonly mutationId?: string;
-        /** The local copy, as a URL the row can draw without the host. */
-        readonly avatar: { readonly url: string };
         /**
-         * The thumbhash of the picture the host held when this one was sent,
-         * or undefined for none. The host holding any other picture means it
-         * has taken this one, and the local copy has done its job.
+         * The local copy, as a URL the row can draw without the host, or
+         * `null` for a picture being taken away.
          */
-        readonly replaced: string | undefined;
+        readonly avatar: { readonly url: string } | null;
     }
     const botAvatarIntents = new Map<HappyAgentBotId, BotAvatarIntent>();
     const botAvatarMutationIds = new Map<string, HappyAgentBotId>();
+    /**
+     * The latest picture the reader chose for each bot, while it is still
+     * being read: a newer choice or a removal replaces it, and a slow read of
+     * an older file then lands on nothing.
+     */
+    const botPictureChoices = new Map<HappyAgentBotId, Blob>();
     /**
      * Bots asked for and not yet listed, by their own id, in the order asked.
      * Published as `botsCreating` less any the catalog has since come to
@@ -1473,24 +1490,22 @@ export function happyAgentSessionListStoreCreate(
         return { sessions: active, archivedSessions: archived };
     };
 
-    /** Lays each pending local picture over the host's bots, and settles the ones the host has taken. */
+    /**
+     * Lays each pending local picture over the host's bots. An intent is
+     * settled only by its own mutation's answer (`botAvatarAwait`), never by
+     * what the host happens to hold: an earlier change's answer arriving
+     * while a later one is on its way must not take the later one off.
+     */
     const botAvatarIntentsApply = (bots: readonly HappyAgentBot[]): readonly HappyAgentBot[] => {
         if (botAvatarIntents.size === 0) return bots;
         let changed = false;
         const applied = bots.map((bot) => {
             const intent = botAvatarIntents.get(bot.id);
             if (intent === undefined) return bot;
-            // A picture not yet on its way up cannot have been taken by the
-            // host, whatever the host holds: the bot was made bare and the
-            // face follows. Only a sent picture is settled by the host's.
-            if (intent.mutationId !== undefined && bot.avatar?.thumbhash !== intent.replaced) {
-                botAvatarIntents.delete(bot.id);
-                botAvatarMutationIds.delete(intent.mutationId);
-                pendingMutationIds.delete(intent.mutationId);
-                return bot;
-            }
             changed = true;
-            return { ...bot, avatar: intent.avatar };
+            if (intent.avatar !== null) return { ...bot, avatar: intent.avatar };
+            const { avatar: _removed, ...bare } = bot;
+            return bare;
         });
         return changed ? applied : bots;
     };
@@ -1522,6 +1537,25 @@ export function happyAgentSessionListStoreCreate(
             return false;
         botAvatarIntents.delete(botId);
         return true;
+    };
+
+    /**
+     * Takes a sent picture's local copy off once the host has taken it. The
+     * connection adopts the host's bot before this answer resolves, so the
+     * reconcile it starts reads the host's own picture. A refusal is the
+     * rejection path's (`mutationRejected`) to report.
+     */
+    const botAvatarAwait = (botId: HappyAgentBotId, mutationId: string): void => {
+        deps.connectActions.botAvatarWait(mutationId).then(
+            () => {
+                if (disposed || botAvatarIntents.get(botId)?.mutationId !== mutationId) return;
+                botAvatarIntents.delete(botId);
+                botAvatarMutationIds.delete(mutationId);
+                pendingMutationIds.delete(mutationId);
+                void reconcile();
+            },
+            () => undefined,
+        );
     };
 
     /**
@@ -2706,7 +2740,13 @@ export function happyAgentSessionListStoreCreate(
         // A picture the host refused must come off the row now rather than at
         // the next incidental read: what the row shows is the host's face or
         // none, never one the host does not have.
-        if (botAvatarIntentWithdraw(rejection.mutationId)) void reconcile();
+        // A refusal of a picture a later change has since replaced is not
+        // reported: what the reader now asked for is still on its way.
+        const pictureBot = botAvatarMutationIds.get(rejection.mutationId);
+        const pictureRefused = botAvatarIntentWithdraw(rejection.mutationId)
+            ? pictureBot
+            : undefined;
+        if (pictureRefused !== undefined) void reconcile();
         // A refused sibling move lets go of its order, so the reconcile below
         // lays the host's own arrangement back down.
         for (const [parentId, pending] of subtaskOrders)
@@ -2777,6 +2817,8 @@ export function happyAgentSessionListStoreCreate(
         )
             subtaskArchives.delete(refusedSubtask.sessionId);
         let botFailures = previous.botFailures;
+        if (pictureRefused !== undefined)
+            botFailures = new Map(botFailures).set(pictureRefused, { action: "picture", error });
         for (const [botId, mutationId] of botArchives)
             if (mutationId === rejection.mutationId) {
                 botArchives.delete(botId);
@@ -3061,16 +3103,21 @@ export function happyAgentSessionListStoreCreate(
      * coming back — or a refusal — is what finally takes the local one off.
      */
     const botAvatarSend = (botId: HappyAgentBotId, image: HappyAgentAvatarImage): void => {
+        botPictureChoices.delete(botId);
         const mutationId = connectMutationTrack(deps.connectActions.setBotAvatar(botId, image));
         const current = internal.getState().catalog.bots.find((bot) => bot.id === botId);
+        const unsent = botAvatarIntents.get(botId);
         botAvatarIntents.set(botId, {
-            avatar: botAvatarIntents.get(botId)?.avatar ?? {
-                url: happyAgentAvatarImageDataUrl(image),
-            },
+            // A picture decided before its bot existed is this very picture:
+            // keep its URL so the row does not redraw. Any sent one is older.
+            avatar:
+                unsent?.mutationId === undefined && unsent?.avatar
+                    ? unsent.avatar
+                    : { url: happyAgentAvatarImageDataUrl(image) },
             mutationId,
-            replaced: current?.avatar?.thumbhash,
         });
         botAvatarMutationIds.set(mutationId, botId);
+        botAvatarAwait(botId, mutationId);
         if (current === undefined) return;
         internal.setState((state) => ({
             catalog: { ...state.catalog, bots: botAvatarIntentsApply(state.catalog.bots) },
@@ -3822,6 +3869,45 @@ export function happyAgentSessionListStoreCreate(
             }
         },
         botAvatarUpdate: (botId, image) => botAvatarSend(botId, image),
+        botPictureChoose: async (botId, file) => {
+            botFailureWithdraw(botId);
+            botPictureChoices.set(botId, file);
+            let image: HappyAgentAvatarImage;
+            try {
+                image = await happyAgentProfilePhotoRead(file);
+            } catch {
+                if (disposed || botPictureChoices.get(botId) !== file) return;
+                botPictureChoices.delete(botId);
+                // The checks are the profile photo's; the words are a bot's.
+                const { botFailures } = store.getState();
+                store.setState({
+                    ...store.getState(),
+                    botFailures: new Map(botFailures).set(botId, {
+                        action: "picture",
+                        error: new UserError(
+                            "The picture must be a PNG, JPEG, or WebP image, up to 8 MiB and 25 megapixels.",
+                        ),
+                    }),
+                });
+                publish();
+                return;
+            }
+            if (!disposed && botPictureChoices.get(botId) === file) botAvatarSend(botId, image);
+        },
+        botAvatarRemove: (botId) => {
+            botFailureWithdraw(botId);
+            botPictureChoices.delete(botId);
+            const current = internal.getState().catalog.bots.find((bot) => bot.id === botId);
+            if (current?.avatar === undefined) return;
+            const mutationId = connectMutationTrack(deps.connectActions.deleteBotAvatar(botId));
+            botAvatarIntents.set(botId, { avatar: null, mutationId });
+            botAvatarMutationIds.set(mutationId, botId);
+            botAvatarAwait(botId, mutationId);
+            internal.setState((state) => ({
+                catalog: { ...state.catalog, bots: botAvatarIntentsApply(state.catalog.bots) },
+            }));
+            publish();
+        },
         botArchive: (botId) =>
             removal(() => {
                 const pending = botArchives.get(botId);
@@ -4327,6 +4413,7 @@ export function happyAgentSessionListStoreCreate(
             sessionArchiveMutationIds.clear();
             botAvatarIntents.clear();
             botAvatarMutationIds.clear();
+            botPictureChoices.clear();
             nameIntents.clear();
             botCreations.clear();
             stop();

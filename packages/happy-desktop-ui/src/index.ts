@@ -980,6 +980,7 @@ export {
     type PictureChoice,
     type PicturePickerProps,
 } from "./PicturePicker";
+export { filePick } from "./filePick";
 export {
     ProfileSetupForm,
     ProfileSetupScreen,

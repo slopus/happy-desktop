@@ -396,6 +396,7 @@ function botProject(bot: BotGroup): HappyAgentBot {
         ...(bot.systemKey === undefined ? {} : { systemKey: bot.systemKey }),
         ...(bot.kind === undefined ? {} : { kind: bot.kind }),
         ...(bot.editable === undefined ? {} : { editable: bot.editable }),
+        ...(bot.canRename === undefined ? {} : { canRename: bot.canRename }),
         ...(bot.instructions === undefined ? {} : { instructions: bot.instructions }),
         ...(bot.revision === undefined ? {} : { revision: bot.revision }),
         ...(bot.disabledAt === undefined ? {} : { disabledAt: bot.disabledAt }),

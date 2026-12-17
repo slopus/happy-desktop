@@ -41,6 +41,8 @@ export type HappyAgentBotSettingsDialogProps = {
      * Without it the face is shown with no control to change it.
      */
     onAvatarChoose?: (file: File) => void;
+    /** Takes the picture away, offered beside the choice while there is one. */
+    onAvatarRemove?: () => void;
     onSubmit: () => void;
     onClose: () => void;
     className?: string;
@@ -177,6 +179,17 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                                     type="file"
                                 />
                             </>
+                        )}
+                        {props.onAvatarRemove === undefined || !props.imageUrl ? null : (
+                            <Button
+                                data-testid="happy-agent-bot-settings-picture-remove"
+                                disabled={submitting || props.submitDisabledReason !== undefined}
+                                onClick={props.onAvatarRemove}
+                                size="small"
+                                variant="ghost"
+                            >
+                                Remove picture
+                            </Button>
                         )}
                     </div>
                     <TextField

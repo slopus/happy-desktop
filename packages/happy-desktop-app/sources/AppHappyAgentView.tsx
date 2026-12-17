@@ -423,6 +423,8 @@ import {
     HappyAgentTaskBrowseDialog,
     TASK_PIN_GROUP_GLYPHS,
     TaskPinGroupDialog,
+    filePick,
+    PICTURE_PICKER_ACCEPT,
     HappyAgentSurfaceCreateDialog,
     HappyAgentSurfaceUnsupportedPage,
     HappyAgentSurfaceNotMadePage,
@@ -852,12 +854,13 @@ export interface AppHappyAgentEntry {
         }
     >;
     /**
-     * Bots whose archive the host refused, by bot. The reason is stated under
-     * the Bots heading for as long as the bot is still listed. Absent reads as none.
+     * Bots whose archive or new picture was refused, by bot. The reason is
+     * stated under the Bots heading for as long as the bot is still listed.
+     * Absent reads as none.
      */
     readonly botFailures?: ReadonlyMap<
         string,
-        { readonly action: "archive"; readonly error: { readonly message: string } }
+        { readonly action: "archive" | "picture"; readonly error: { readonly message: string } }
     >;
     /**
      * The tasks the reader has joined on this Happy Agent, in the reader's own
@@ -1989,6 +1992,8 @@ const ROW_MENU_RENAME = "rename";
 const ROW_MENU_SETTINGS = "settings";
 /** Opens a Happy Cloud bot's name, picture, and instructions. */
 const ROW_MENU_BOT_SETTINGS = "bot-settings";
+const ROW_MENU_BOT_PICTURE_CHANGE = "bot-picture-change";
+const ROW_MENU_BOT_PICTURE_REMOVE = "bot-picture-remove";
 /**
  * Starts another session in the row's project or worktree. The tab strip's
  * "+" does the same, but a workspace of one chat leaves its strip out, and
@@ -2194,27 +2199,51 @@ export function rowMenuItems(
     const bot = bots.find((candidate) => candidate.workspaceId === item.id);
     if (bot) {
         // A bot Happy Cloud places is changed only where the host says the
-        // reader may change it: its settings hold its name, picture, and
-        // instructions, and an admin bot such as the Chief of Staff offers
-        // no edits at all. None is archived from here; Happy Cloud's bots are
-        // the admin bot's to make and end. A Happy Agent daemon's bot, which
-        // has no kind, can always be renamed, and Happy Cloud's Chief of Staff
-        // from before kinds can be renamed and given a new face, but never archived.
+        // reader may change it: its name and picture where they may rename it,
+        // its settings (instructions too) where they may edit it, and an admin
+        // bot such as the Chief of Staff offers no edits at all. None is
+        // archived from here; Happy Cloud's bots are the admin bot's to make
+        // and end. A Happy Agent daemon's bot, which has no kind, can always be
+        // renamed and given a new face, and Happy Cloud's Chief of Staff from
+        // before kinds too, but never archived.
         const placed = bot.kind !== undefined;
         const archivable = !placed && !(chiefOfStaffKept && bot.systemKey === "chief_of_staff");
+        // Whoever may rename a bot may change or take away its picture too.
+        const renamable = bot.canRename ?? (placed ? bot.editable === true : true);
         const groups: MenuItem[][] = [
-            placed
-                ? bot.editable === true
-                    ? [
+            [
+                ...(renamable
+                    ? ([
+                          { kind: "item", id: ROW_MENU_RENAME, label: "Rename bot", icon: "edit" },
+                          {
+                              kind: "item",
+                              id: ROW_MENU_BOT_PICTURE_CHANGE,
+                              label: "Change picture…",
+                              icon: "image",
+                          },
+                          ...(bot.avatar === undefined
+                              ? []
+                              : ([
+                                    {
+                                        kind: "item",
+                                        id: ROW_MENU_BOT_PICTURE_REMOVE,
+                                        label: "Remove picture",
+                                        icon: "close",
+                                    },
+                                ] as const)),
+                      ] as const)
+                    : []),
+                ...(bot.kind === "personal" && bot.editable === true
+                    ? ([
                           {
                               kind: "item",
                               id: ROW_MENU_BOT_SETTINGS,
                               label: "Bot settings…",
                               icon: "settings",
                           },
-                      ]
-                    : []
-                : [{ kind: "item", id: ROW_MENU_RENAME, label: "Rename bot", icon: "edit" }],
+                      ] as const)
+                    : []),
+            ],
             botAttention ? botAttentionMenuItems(botAttention(bot)) : [],
             archivable
                 ? [
@@ -3897,7 +3926,7 @@ function sidebarMutationFailure(
             const failure = happyAgent.botFailures?.get(bot.id);
             if (failure)
                 return {
-                    message: `Could not archive “${bot.name}”. ${failure.error.message}`,
+                    message: `Could not ${failure.action === "picture" ? "change the picture of" : "archive"} “${bot.name}”. ${failure.error.message}`,
                     dismiss: () => workspace?.botFailureDismiss(bot.id as HappyAgentBotId),
                 };
         }
@@ -5417,6 +5446,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (actionId === ROW_MENU_ARCHIVE)
                         void workspace.botArchive(bot.id).catch(() => undefined);
                     if (actionId === ROW_MENU_BOT_SETTINGS) workspace.botSettingsOpen(bot.id);
+                    if (actionId === ROW_MENU_BOT_PICTURE_CHANGE)
+                        filePick(PICTURE_PICKER_ACCEPT, (file) => {
+                            void workspace.botPictureChoose(bot.id, file);
+                        });
+                    if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
                     return;
                 }
                 const owner = rowOwnerFind(happyAgent.projects, row.id);
@@ -15600,6 +15634,9 @@ function happyAgentBotSettingsDialog(
             nameDraft={settings.name}
             onAvatarChoose={(file) => {
                 if (happyAgentOnline()) void store.botSettingsAvatarChoose(file);
+            }}
+            onAvatarRemove={() => {
+                if (happyAgentOnline()) store.botAvatarRemove(settings.botId);
             }}
             onClose={() => store.botSettingsCancel()}
             onInstructionsChange={(value) => store.botSettingsInstructionsUpdate(value)}

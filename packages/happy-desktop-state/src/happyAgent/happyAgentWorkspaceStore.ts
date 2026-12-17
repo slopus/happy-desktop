@@ -2447,6 +2447,10 @@ export interface HappyAgentWorkspaceStore {
         selection?: HappyAgentFileLineRange,
     ): boolean;
     botRename(botId: string, name: string): Promise<boolean>;
+    /** Puts a picture the reader picked on a bot; see `HappyAgentSessionListStore.botPictureChoose`. */
+    botPictureChoose(botId: HappyAgentBotId, file: Blob): Promise<void>;
+    /** Takes a bot's picture away; see `HappyAgentSessionListStore.botAvatarRemove`. */
+    botAvatarRemove(botId: HappyAgentBotId): void;
     projectRename(projectId: HappyAgentProjectId, name: string): Promise<void>;
     worktreeRename(
         projectId: HappyAgentProjectId,
@@ -10678,6 +10682,8 @@ export function happyAgentWorkspaceStoreCreate(
             return true;
         },
         botRename: (botId, name) => list.botRename(botId, name),
+        botPictureChoose: (botId, file) => list.botPictureChoose(botId, file),
+        botAvatarRemove: (botId) => list.botAvatarRemove(botId),
         projectRename: (projectId, name) => list.projectRename(projectId, name),
         worktreeRename: (projectId, worktreeId, name) =>
             list.worktreeRename(projectId, worktreeId, name),

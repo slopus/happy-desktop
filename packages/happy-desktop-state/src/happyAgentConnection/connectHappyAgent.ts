@@ -652,6 +652,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     const sendAcceptance = new Map<string, Promise<void>>();
     const modeSaveOutcomes = new Map<string, Promise<void>>();
     const renameOutcomes = new Map<string, Promise<void>>();
+    const botAvatarOutcomes = new Map<string, Promise<void>>();
     const sendAcceptanceCreate = (id: string) => {
         let resolve!: () => void;
         let reject!: (error: Error) => void;
@@ -5202,6 +5203,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             while (renameOutcomes.size > 256)
                 renameOutcomes.delete(renameOutcomes.keys().next().value!);
         }
+        if (action === "set_bot_avatar" || action === "delete_bot_avatar") {
+            botAvatarOutcomes.set(mutationId, completed);
+            void completed.catch(() => undefined);
+            while (botAvatarOutcomes.size > 256)
+                botAvatarOutcomes.delete(botAvatarOutcomes.keys().next().value!);
+        }
         const creationOutcomes =
             action === "create_session"
                 ? sessionCreationOutcomes
@@ -7076,6 +7083,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             renameOutcomes.delete(mutationId);
             return outcome ?? Promise.reject(new Error("This rename is no longer tracked."));
         },
+        botAvatarWait(mutationId) {
+            const outcome = botAvatarOutcomes.get(mutationId);
+            botAvatarOutcomes.delete(mutationId);
+            return (
+                outcome ?? Promise.reject(new Error("This picture change is no longer tracked."))
+            );
+        },
         workspaceCreationWait(workspaceId) {
             return (
                 workspaceCreationOutcomes.get(workspaceId) ??
@@ -7588,6 +7602,30 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 `bot:${botId}`,
             );
         },
+        deleteBotAvatar(botId) {
+            const mutationId = nextId();
+            return mutation(
+                "delete_bot_avatar",
+                mutationId,
+                () => {
+                    const bot = botOf(botId);
+                    if (bot === undefined) throw new Error("The bot is not loaded.");
+                    return client.deleteBotAvatar(botId, {
+                        ifMatch: bot.version,
+                        signal: rootController.signal,
+                    });
+                },
+                ({ bot: updated }) => {
+                    groupsStore.setState((state) => ({
+                        bots: replaceResource(state.bots, botOwned(updated)),
+                    }));
+                    publishGroups();
+                },
+                undefined,
+                undefined,
+                `bot:${botId}`,
+            );
+        },
         updateBot(botId, update) {
             const mutationId = nextId();
             return mutation(
@@ -7991,6 +8029,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             mutationQueues.clear();
             modeSaveOutcomes.clear();
             renameOutcomes.clear();
+            botAvatarOutcomes.clear();
             sessionCreations.clear();
             sessionMutationCounts.clear();
             processOwners.clear();

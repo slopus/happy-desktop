@@ -8,10 +8,20 @@ import type { Bot, RenameBotRequest } from "@slopus/happy-agent-client";
  * sends none of them, and a bot without `kind` is listed as it always was.
  */
 export interface ClusterBotFields {
-    /** Every Happy Cloud bot is personal: each member talks to it in a conversation of their own. */
-    readonly kind?: "personal";
+    /**
+     * `personal`: each member talks to the bot in a conversation of their own.
+     * `shared`: the bot has one conversation, made in a member's Chief of Staff
+     * conversation, that its audience shares.
+     */
+    readonly kind?: "personal" | "shared";
     /** Whether the caller may change the bot's name, picture, and instructions. */
     readonly editable?: boolean;
+    /**
+     * Whether the caller may rename the bot and change or remove its picture,
+     * which may be so for a bot that is not `editable`, as the admin bot is
+     * while its naming is not settled.
+     */
+    readonly canRename?: boolean;
     /** The bot's instructions, present when the caller may edit them. */
     readonly instructions?: string;
     /** The definition number the bot runs with; starts at 1. */
@@ -44,8 +54,9 @@ export function clusterBotFields(
 ): Omit<ClusterBotFields, "disabledAt"> & { readonly disabledAt?: number } {
     const cluster: ClusterBot = bot;
     return {
-        ...(cluster.kind === "personal" ? { kind: cluster.kind } : {}),
+        ...(cluster.kind === "personal" || cluster.kind === "shared" ? { kind: cluster.kind } : {}),
         ...(typeof cluster.editable === "boolean" ? { editable: cluster.editable } : {}),
+        ...(typeof cluster.canRename === "boolean" ? { canRename: cluster.canRename } : {}),
         ...(typeof cluster.instructions === "string" ? { instructions: cluster.instructions } : {}),
         ...(typeof cluster.revision === "number" ? { revision: cluster.revision } : {}),
         ...(typeof cluster.disabledAt === "number" ? { disabledAt: cluster.disabledAt } : {}),

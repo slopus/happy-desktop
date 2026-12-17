@@ -31,8 +31,18 @@ const INSTRUCTIONS = `You help the design team keep its review queue moving.
 - Draft short, kind nudges; never send one without asking.
 - Link every item to its Figma file or pull request.`;
 
+/** A drawn stand-in for the picture someone chose, so the specimen needs no image file. */
+const PICTURE = `data:image/svg+xml;utf8,${encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' width='256' height='256'>" +
+        "<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'>" +
+        "<stop offset='0' stop-color='#34d399'/><stop offset='1' stop-color='#3b82f6'/>" +
+        "</linearGradient></defs><rect width='100%' height='100%' fill='url(#g)'/>" +
+        "<circle cx='128' cy='104' r='44' fill='rgba(255,255,255,0.3)'/></svg>",
+)}`;
+
 const handlers = {
     onAvatarChoose: () => {},
+    onAvatarRemove: () => {},
     onClose: () => {},
     onInstructionsChange: () => {},
     onNameChange: () => {},
@@ -65,9 +75,19 @@ export function HappyAgentBotSettingsDialogPage() {
                 {frame(<HappyAgentBotSettingsDialog {...reviewer} {...handlers} />)}
             </Specimen>
             <Specimen
+                detail="a chosen picture: it can be replaced or removed"
+                label="With a picture"
+                number="02"
+                stage="app"
+            >
+                {frame(
+                    <HappyAgentBotSettingsDialog {...reviewer} {...handlers} imageUrl={PICTURE} />,
+                )}
+            </Specimen>
+            <Specimen
                 detail="nothing written yet: the placeholder says what goes here"
                 label="Empty instructions"
-                number="02"
+                number="03"
                 stage="app"
             >
                 {frame(
@@ -82,7 +102,7 @@ export function HappyAgentBotSettingsDialogPage() {
             <Specimen
                 detail="the host is being told; fields and Save go inert"
                 label="Saving"
-                number="03"
+                number="04"
                 stage="app"
             >
                 {frame(<HappyAgentBotSettingsDialog {...reviewer} {...handlers} submitting />)}
@@ -90,7 +110,7 @@ export function HappyAgentBotSettingsDialogPage() {
             <Specimen
                 detail="the host refused; drafts stay, the reason is stated"
                 label="Refused"
-                number="04"
+                number="05"
                 stage="app"
             >
                 {frame(

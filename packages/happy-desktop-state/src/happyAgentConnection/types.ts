@@ -856,8 +856,9 @@ export interface BotGroup {
     /** Daemon-provided built-in bot identity; null or absent for ordinary bots. */
     systemKey?: string | null;
     /** Happy Cloud's placement and editing facts; absent on a Happy Agent daemon. */
-    kind?: "personal";
+    kind?: "personal" | "shared";
     editable?: boolean;
+    canRename?: boolean;
     instructions?: string;
     revision?: number;
     /** When the server's policies took the reader's conversation with it; absent while usable. */
@@ -994,6 +995,7 @@ export type MutationAction =
     | "archive_project"
     | "archive_bot"
     | "set_bot_avatar"
+    | "delete_bot_avatar"
     | "update_bot"
     | "create_workspace"
     | "archive_workspace"
@@ -1471,6 +1473,8 @@ export interface HappyAgentConnection {
     sessionModeSaveWait(mutationId: MutationId): Promise<void>;
     /** Waits for the host to take a task or group rename or a bot update, rejecting when it refuses. */
     renameWait(mutationId: MutationId): Promise<void>;
+    /** Waits for the host to take a bot's new or removed picture, rejecting when it refuses. */
+    botAvatarWait(mutationId: MutationId): Promise<void>;
     markSessionRead(sessionId: string): MutationId;
     sendMessage(
         sessionId: string,
@@ -1553,6 +1557,8 @@ export interface HappyAgentConnection {
     createBot(name?: string): BotCreationRequest;
     /** Puts a picture on a bot, guarded by its version like every other bot mutation. */
     setBotAvatar(botId: string, image: HappyAgentAvatarImage): MutationId;
+    /** Takes a bot's picture away, guarded by its version as `setBotAvatar` is. */
+    deleteBotAvatar(botId: string): MutationId;
     /**
      * Changes a Happy Cloud personal bot's name, instructions, or both, guarded
      * by its version. Wait on it with `renameWait`.
