@@ -32,7 +32,7 @@ import { desktopQuitListen } from "./desktopQuit";
 import { happyAgentDaemonPathsResolve } from "./happyAgentDaemonClient";
 import { HappyAgentDaemonClient } from "./happyAgentDaemonClient";
 import { ServerSessionError, serverSessionsCreate } from "./serverSessions";
-import { happyCloudCreate } from "./happyCloud";
+import { happyCloudCreate, happyCloudOnboardingChatCallRead } from "./happyCloud";
 import { happyCloudDeviceCreate } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
@@ -2339,6 +2339,14 @@ void app
             ipcMain.handle(desktopIpc.happyCloudServersList, (event) => {
                 desktopDaemonSenderRequire(event.sender);
                 return cloud.serversList();
+            });
+            ipcMain.handle(desktopIpc.happyCloudServersRead, (event) => {
+                desktopDaemonSenderRequire(event.sender);
+                return cloud.serversRead();
+            });
+            ipcMain.handle(desktopIpc.happyCloudOnboardingChatCall, (event, value: unknown) => {
+                desktopDaemonSenderRequire(event.sender);
+                return cloud.onboardingChatCall(happyCloudOnboardingChatCallRead(value));
             });
             ipcMain.handle(desktopIpc.happyCloudAvailability, (event, value: unknown) => {
                 desktopDaemonSenderRequire(event.sender);

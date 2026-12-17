@@ -38,6 +38,14 @@ export interface FakeHappyCloudAccount {
     offline: boolean;
     /** Makes every request answer `500`, until set back. */
     failing: boolean;
+    /**
+     * The onboarding chat is on: an account may create a server with a
+     * temporary name and chat. The chat asks one question, takes one answer,
+     * and completes under `chatName`.
+     */
+    onboardingChat: boolean;
+    /** The real name a completed chat gives its server. */
+    chatName: string;
 }
 
 export interface FakeHappyCloudAccountRequest {
@@ -95,6 +103,38 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         { readonly invite: FakeHappyCloudAccountInvite; status: InviteStatus; used: number }
     >();
 
+    /** Each open or completed onboarding chat, by its server's ID. */
+    const chats = new Map<
+        string,
+        {
+            creator: string;
+            items: {
+                id: string;
+                role: "agent" | "user";
+                text: string;
+                option_id: string | null;
+                created_at: string;
+            }[];
+            answered: Map<string, number>;
+            status: "working" | "waiting" | "completable" | "completed";
+        }
+    >();
+    /** A chat's read, the items after `after`. */
+    const chatRead = (serverId: string, after: string | null) => {
+        const chat = chats.get(serverId)!;
+        const server = servers.get(serverId)!;
+        const from = after === null ? 0 : Number(after);
+        const asking = chat.status === "waiting";
+        return {
+            status: chat.status,
+            items: chat.items.slice(Number.isFinite(from) ? from : 0),
+            input: asking ? { kind: "text", placeholder: "Your team's name" } : { kind: "none" },
+            awaiting: asking ? chat.items[chat.items.length - 1]!.id : null,
+            server: serverView(server),
+            cursor: String(chat.items.length),
+        };
+    };
+
     /** A server's access token to the address of the account it was issued to. */
     const serverTokens = new Map<string, string>();
 
@@ -110,6 +150,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         name: server.name,
         displayName: server.displayName ?? null,
         image: null,
+        onboarding_chat_open: (chats.get(server.id)?.status ?? "completed") !== "completed",
     });
     /** The address with all but its first letter and its domain hidden. */
     const emailMask = (email: string): string => {
@@ -200,10 +241,102 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         }
         if (method === "GET" && path === "/v1/servers")
             return Response.json({
+                onboarding_chat: fake.onboardingChat,
                 servers: [...servers.values()]
                     .filter((server) => membersOf(server.id).has(email))
                     .map(serverView),
             });
+        if (method === "POST" && path === "/v1/servers" && body.onboarding_chat === true) {
+            if (!fake.onboardingChat)
+                return Response.json({ error: "unavailable" }, { status: 409 });
+            const open = [...chats].find(
+                ([, chat]) => chat.creator === email && chat.status !== "completed",
+            );
+            if (open) return Response.json({ server: serverView(servers.get(open[0])!) });
+            const id = `chat-${String(chats.size + 1)}`;
+            const server = { id, name: `new-${"a".repeat(25)}${String(chats.size + 2)}` };
+            servers.set(id, server);
+            membersOf(id).add(email);
+            chats.set(id, { creator: email, items: [], answered: new Map(), status: "working" });
+            return Response.json({ server: serverView(server) }, { status: 201 });
+        }
+        const chatPath = /^\/v1\/servers\/([^/]+)\/onboarding-chat(\/messages|\/complete)?$/u.exec(
+            path,
+        );
+        if (chatPath) {
+            const serverId = decodeURIComponent(chatPath[1] ?? "");
+            const chat = chats.get(serverId);
+            if (!chat || chat.creator !== email)
+                return Response.json({ error: "not_found" }, { status: 404 });
+            const at = new Date(0).toISOString();
+            if (method === "GET" && chatPath[2] === undefined) {
+                // The first read starts the chat: the agent speaks first.
+                if (chat.items.length === 0) {
+                    chat.items.push({
+                        id: `${serverId}-1`,
+                        role: "agent",
+                        text: "What's your team called?",
+                        option_id: null,
+                        created_at: at,
+                    });
+                    chat.status = "waiting";
+                }
+                return Response.json(
+                    chatRead(serverId, new URL(request.url).searchParams.get("after")),
+                );
+            }
+            if (method === "POST" && chatPath[2] === "/messages") {
+                const replyTo = typeof body.reply_to === "string" ? body.reply_to : "";
+                const after = typeof body.after === "string" ? body.after : null;
+                const done = chat.answered.get(replyTo);
+                if (done !== undefined)
+                    return Response.json({
+                        ...chatRead(serverId, after),
+                        answer: { reply_to: replyTo, outcome: "accepted", item: chat.items[done] },
+                    });
+                if (!chat.items.some((item) => item.id === replyTo))
+                    return Response.json({ error: "unknown_message" }, { status: 404 });
+                if (chat.status !== "waiting" || chat.items[chat.items.length - 1]!.id !== replyTo)
+                    return Response.json({
+                        ...chatRead(serverId, after),
+                        answer: { reply_to: replyTo, outcome: "superseded" },
+                    });
+                if (typeof body.text !== "string")
+                    return Response.json({ error: "invalid_answer" }, { status: 422 });
+                chat.answered.set(replyTo, chat.items.length);
+                chat.items.push({
+                    id: `${serverId}-${String(chat.items.length + 1)}`,
+                    role: "user",
+                    text: body.text,
+                    option_id: null,
+                    created_at: at,
+                });
+                chat.items.push({
+                    id: `${serverId}-${String(chat.items.length + 1)}`,
+                    role: "agent",
+                    text: "All set. Press Complete.",
+                    option_id: null,
+                    created_at: at,
+                });
+                chat.status = "completable";
+                return Response.json({
+                    ...chatRead(serverId, after),
+                    answer: {
+                        reply_to: replyTo,
+                        outcome: "accepted",
+                        item: chat.items[chat.items.length - 2],
+                    },
+                });
+            }
+            if (method === "POST" && chatPath[2] === "/complete") {
+                if (chat.status !== "completable" && chat.status !== "completed")
+                    return Response.json({ error: "not_completable" }, { status: 409 });
+                chat.status = "completed";
+                const renamed = { ...servers.get(serverId)!, name: fake.chatName };
+                servers.set(serverId, renamed);
+                return Response.json({ server: serverView(renamed) });
+            }
+        }
         const token = /^\/v1\/servers\/([^/]+)\/token$/u.exec(path);
         if (method === "POST" && token) {
             const serverId = decodeURIComponent(token[1] ?? "");
@@ -229,6 +362,8 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         requests,
         offline: false,
         failing: false,
+        onboardingChat: false,
+        chatName: "acme",
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = new URL(input instanceof Request ? input.url : input.toString());
             if (url.origin !== origin)

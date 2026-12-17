@@ -7,8 +7,15 @@ import {
     HAPPY_CLOUD_ACCOUNT_ID,
     HAPPY_CLOUD_API_URL,
     HAPPY_CLOUD_IDENTITY_URL,
+    happyCloudConnectionId,
 } from "../shared/happyCloud";
-import { happyCloudCreate } from "./happyCloud";
+import {
+    happyCloudOnboardingChatComplete,
+    happyCloudOnboardingChatCreate,
+    happyCloudOnboardingChatRead,
+    happyCloudOnboardingChatSend,
+} from "happy-desktop-state";
+import { happyCloudCreate, happyCloudOnboardingChatCallRead } from "./happyCloud";
 import { fakeHappyCloudAccountCreate } from "../testing/fakeHappyCloudAccount";
 import type { ServerSessions } from "./serverSessions";
 
@@ -551,4 +558,140 @@ it("fails an invitation's preview and accept when Happy Cloud cannot be reached"
     account.failing = false;
     // Neither failure spent or closed anything.
     expect(await cloud.inviteAccept(INVITE)).toMatchObject({ kind: "joined" });
+});
+
+/*
+ * The onboarding chat. The shell sends each call as the account and hands
+ * back the account API's status and body; the window's typed reader in
+ * happy-desktop-state is what reads them, so it reads them here too.
+ */
+
+const chatHost = (cloud: ReturnType<typeof happyCloudCreate>) => ({
+    call: (call: Parameters<typeof cloud.onboardingChatCall>[0]) => cloud.onboardingChatCall(call),
+});
+
+it("reads whether the onboarding chat is on, and which servers' chats are open", async () => {
+    const { account, cloud } = inviteCloudCreate();
+    account.memberAdd("s1", "steve@acme.com");
+    expect(await cloud.serversRead()).toMatchObject({
+        ok: true,
+        value: { onboardingChat: false, servers: [{ id: "s1", name: "acme" }] },
+    });
+    // Off, the temporary server is refused, and nothing is made.
+    expect(await happyCloudOnboardingChatCreate(chatHost(cloud))).toEqual({
+        ok: false,
+        problem: { kind: "refused", message: "unavailable" },
+    });
+    account.onboardingChat = true;
+    const made = await happyCloudOnboardingChatCreate(chatHost(cloud));
+    expect(made).toMatchObject({ ok: true, value: { id: "chat-1" } });
+    // Asked again, the same open chat's server.
+    expect(await happyCloudOnboardingChatCreate(chatHost(cloud))).toEqual(made);
+    const read = await cloud.serversRead();
+    expect(read.ok && read.value.onboardingChat).toBe(true);
+    expect(read.ok && read.value.servers.find((s) => s.id === "chat-1")).toMatchObject({
+        onboardingChatOpen: true,
+    });
+    expect(read.ok && read.value.servers.find((s) => s.id === "s1")?.onboardingChatOpen).toBe(
+        undefined,
+    );
+    expect(account.requests.filter((r) => r.method === "POST").map((r) => r.body)).toEqual([
+        '{"onboarding_chat":true}',
+        '{"onboarding_chat":true}',
+        '{"onboarding_chat":true}',
+    ]);
+});
+
+it("chats as the account: one answer per agent message, however often it is sent", async () => {
+    const { account, cloud } = inviteCloudCreate();
+    account.onboardingChat = true;
+    const host = chatHost(cloud);
+    const made = await happyCloudOnboardingChatCreate(host);
+    if (!made.ok) throw new Error("not made");
+    const first = await happyCloudOnboardingChatRead(host, made.value.id, undefined, 0);
+    expect(first).toMatchObject({
+        ok: true,
+        value: { status: "waiting", input: { kind: "text" }, awaiting: "chat-1-1", cursor: "1" },
+    });
+    const sent = await happyCloudOnboardingChatSend(
+        host,
+        made.value.id,
+        "chat-1-1",
+        { text: "Acme" },
+        "1",
+    );
+    expect(sent).toMatchObject({
+        ok: true,
+        value: {
+            answer: { replyTo: "chat-1-1", outcome: "accepted", item: { text: "Acme" } },
+            read: { status: "completable", items: [{ text: "Acme" }, { role: "agent" }] },
+        },
+    });
+    // Sent again, as after a lost answer: the same item, nothing added.
+    expect(
+        await happyCloudOnboardingChatSend(host, made.value.id, "chat-1-1", { text: "Acme" }, "1"),
+    ).toEqual(sent);
+    // A message the chat never sent is final.
+    expect(
+        await happyCloudOnboardingChatSend(host, made.value.id, "nope", { text: "x" }, undefined),
+    ).toMatchObject({ ok: false, problem: { kind: "refused" } });
+    const messages = account.requests.filter((r) => r.path.endsWith("/messages"));
+    expect(messages[0]).toMatchObject({
+        method: "POST",
+        path: "/v1/servers/chat-1/onboarding-chat/messages",
+        body: '{"reply_to":"chat-1-1","text":"Acme","after":"1"}',
+    });
+    expect(
+        account.requests.find((r) => r.method === "GET" && r.path.endsWith("/onboarding-chat"))
+            ?.url,
+    ).toBe("https://api.happy-clusters.com/v1/servers/chat-1/onboarding-chat?wait=0");
+    // Complete: the real name, and the server is the account's to connect by ID.
+    expect(await happyCloudOnboardingChatComplete(host, made.value.id)).toMatchObject({
+        ok: true,
+        value: { id: "chat-1", name: "acme" },
+    });
+    expect(await cloud.serverConnect("chat-1")).toEqual({
+        ok: true,
+        value: happyCloudConnectionId("acme"),
+    });
+});
+
+it("hands back what can be tried again, and ends the session it is refused", async () => {
+    const { account, cloud, signInRequire } = inviteCloudCreate();
+    account.onboardingChat = true;
+    const host = chatHost(cloud);
+    account.offline = true;
+    expect(await happyCloudOnboardingChatCreate(host)).toMatchObject({
+        ok: false,
+        problem: { kind: "failed" },
+    });
+    account.offline = false;
+    account.failing = true;
+    expect(await happyCloudOnboardingChatComplete(host, "chat-1")).toMatchObject({
+        ok: false,
+        problem: { kind: "failed" },
+    });
+    account.failing = false;
+    account.sessionEnd(String(account.requests.at(-1)?.authorization?.slice(7)));
+    expect(await happyCloudOnboardingChatRead(host, "chat-1", undefined, 0)).toEqual({
+        ok: false,
+        problem: { kind: "expired" },
+    });
+    expect(signInRequire).toHaveBeenCalled();
+});
+
+it("refuses an onboarding chat call the window could not have meant", () => {
+    expect(happyCloudOnboardingChatCallRead({ kind: "read", serverId: "s1", wait: 25 })).toEqual({
+        kind: "read",
+        serverId: "s1",
+        wait: 25,
+    });
+    for (const call of [
+        { kind: "read", serverId: "s1", wait: 60 },
+        { kind: "read", serverId: "../me", wait: 0 },
+        { kind: "message", serverId: "s1", replyTo: "i1", content: {} },
+        { kind: "delete", serverId: "s1" },
+        "create",
+    ])
+        expect(() => happyCloudOnboardingChatCallRead(call)).toThrow();
 });

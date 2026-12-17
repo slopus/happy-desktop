@@ -15,6 +15,7 @@ import {
     type HappyCloudFlowProblem,
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
+    type HappyCloudOnboardingChatPendingKeeper,
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStore,
     type HappyCloudDeviceSignInState,
@@ -278,6 +279,8 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly servers: DesktopCloudConnectServers;
     /** The label kept of the last sign-in, for the welcome. */
     readonly memory?: DesktopCloudSignInMemory;
+    /** Where an onboarding chat's answer on its way outlives a restart. */
+    readonly chatKeeper?: HappyCloudOnboardingChatPendingKeeper;
     /** Decodes and crops the picture the create step is given. */
     readonly photoCodec?: HappyAgentProfilePhotoCodec;
     /** Whether a server, by its connection ID, is already in this app. */
@@ -591,16 +594,14 @@ export function desktopCloudConnectStoreCreate(input: {
         );
         const read = cloud.serversRead
             ? await cloud.serversRead()
-            : await cloud
-                  .serversList()
-                  .then((listed) =>
-                      listed.ok
-                          ? {
-                                ok: true as const,
-                                value: { servers: listed.value, onboardingChat: false },
-                            }
-                          : listed,
-                  );
+            : await cloud.serversList().then((listed) =>
+                  listed.ok
+                      ? {
+                            ok: true as const,
+                            value: { servers: listed.value, onboardingChat: false },
+                        }
+                      : listed,
+              );
         if (!read.ok) return refused(read);
         const listed = { value: read.value.servers };
         const accountRead = await Promise.race([
@@ -724,6 +725,7 @@ export function desktopCloudConnectStoreCreate(input: {
         const store = happyCloudOnboardingChatStoreCreate({
             host: chatHost,
             server: { id: listed.id, name: listed.name, displayName: listed.displayName },
+            ...(input.chatKeeper ? { pendingKeeper: input.chatKeeper } : {}),
             onOutput(output) {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });

@@ -137,14 +137,25 @@ const SPECIMENS: readonly {
         },
     },
     {
-        label: "Error",
-        detail: "a message that did not go · still on its way, Try again sends it with the same key",
+        label: "Reconnecting",
+        detail: "an answer on its way through several unanswered tries · sent again by itself, said quietly",
         chat: {
             ...HANDLERS,
             messages: [HELLO, { ...TEAM, id: "pending", sending: true }],
             working: false,
             input: { kind: "none" },
-            error: { message: "Happy Cloud isn't reachable right now.", retry: true },
+            reconnecting: true,
+        },
+    },
+    {
+        label: "Error",
+        detail: "an answer the chat refused for good · said inline, the words back in the field",
+        chat: {
+            ...HANDLERS,
+            messages: [HELLO],
+            working: false,
+            input: { kind: "text", value: "Acme Robotics" },
+            error: { message: "That's more than this chat takes. Try a shorter answer." },
         },
     },
     {

@@ -21,6 +21,7 @@ import {
     type DesktopConfig,
     type DesktopDaemonSnapshot,
     type DesktopGuestKeyEvent,
+    type DesktopHappyCloud,
     type DesktopMediaPreview,
     type DesktopRuntimeSnapshot,
     type DesktopStartRequest,
@@ -98,6 +99,10 @@ const bridge: HappyDesktopBridge = {
               happyCloud: {
                   accountRead: () => ipcRenderer.invoke(desktopIpc.happyCloudAccountRead),
                   serversList: () => ipcRenderer.invoke(desktopIpc.happyCloudServersList),
+                  serversRead: () => ipcRenderer.invoke(desktopIpc.happyCloudServersRead),
+                  onboardingChatCall: (
+                      call: Parameters<NonNullable<DesktopHappyCloud["onboardingChatCall"]>>[0],
+                  ) => ipcRenderer.invoke(desktopIpc.happyCloudOnboardingChatCall, call),
                   availability: (name: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudAvailability, name),
                   serverCreate: (name: string) =>

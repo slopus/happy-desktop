@@ -247,6 +247,15 @@
     line-height: 16px;
 }
 
+/* Quiet, on the person's side, under the answer that is still on its way. */
+.happy-cloud-chat__reconnecting {
+    margin: -4px 0 0;
+    color: var(--onboarding-muted);
+    font-size: 12px;
+    line-height: 16px;
+    text-align: right;
+}
+
 .happy-cloud-chat__error > p {
     margin: 0;
 }

@@ -43,8 +43,25 @@ export interface HappyCloudOnboardingChatRead {
     readonly status: HappyCloudOnboardingChatStatus;
     readonly items: readonly HappyCloudOnboardingChatItem[];
     readonly input: HappyCloudOnboardingChatInput;
+    /** The agent item `input` answers, and an answer's idempotency key; `null` when none is asked. */
+    readonly awaiting: string | null;
     readonly server: HappyCloudOnboardingChatServer;
     readonly cursor: string;
+}
+
+/** What became of an answer: taken as `item`, or no longer asked for. */
+export type HappyCloudOnboardingChatAnswer =
+    | {
+          readonly replyTo: string;
+          readonly outcome: "accepted";
+          readonly item?: HappyCloudOnboardingChatItem;
+      }
+    | { readonly replyTo: string; readonly outcome: "superseded" };
+
+/** A sent answer's response: the chat as it stands, and what became of the answer. */
+export interface HappyCloudOnboardingChatSent {
+    readonly read: HappyCloudOnboardingChatRead;
+    readonly answer: HappyCloudOnboardingChatAnswer;
 }
 
 /** What the person sends: typed text, or a picked option. */
@@ -69,8 +86,8 @@ export type HappyCloudOnboardingChatCall =
     | {
           readonly kind: "message";
           readonly serverId: string;
-          /** Made once per message and sent again on every retry. */
-          readonly key: string;
+          /** The agent item answered; the server takes one answer per item, so a retry is safe. */
+          readonly replyTo: string;
           readonly content: HappyCloudOnboardingChatContent;
           readonly after?: string;
       }
@@ -94,11 +111,9 @@ export interface HappyCloudOnboardingChatHost {
 export type HappyCloudOnboardingChatProblem =
     /** The account's session is over. */
     | { readonly kind: "expired" }
-    /** The chat is off (create), or the agent is not waiting for this (message). */
+    /** Final: the chat is off, the answer is not one it takes, or past its limits. */
     | { readonly kind: "refused"; readonly message: string }
-    /** Past the chat's limits: too many messages, or one too long. */
-    | { readonly kind: "limit"; readonly message: string }
-    /** Not answered, or answered with something unreadable: worth trying again. */
+    /** Not answered, a server error, or nothing readable: the same call is sent again. */
     | { readonly kind: "failed"; readonly message: string };
 
 export type HappyCloudOnboardingChatResult<T> =
@@ -177,6 +192,7 @@ export function happyCloudOnboardingChatReadParse(
     body: unknown,
 ): HappyCloudOnboardingChatRead | undefined {
     const json = objectOf(body);
+    const awaiting = stringOf(json?.awaiting) ?? null;
     const status = STATUSES.find((status) => status === json?.status);
     const server = serverRead(json?.server);
     const cursor = stringOf(json?.cursor);
@@ -192,6 +208,7 @@ export function happyCloudOnboardingChatReadParse(
         status,
         items,
         input: status === "waiting" ? input : { kind: "none" },
+        awaiting: status === "waiting" ? awaiting : null,
         server,
         cursor,
     };
@@ -267,31 +284,57 @@ export async function happyCloudOnboardingChatRead(
     );
 }
 
-/** `POST …/onboarding-chat/messages`: delivered once per `key`, however often it is sent. */
+function sentParse(body: unknown): HappyCloudOnboardingChatSent | undefined {
+    const read = happyCloudOnboardingChatReadParse(body);
+    const answer = objectOf(objectOf(body)?.answer);
+    const replyTo = stringOf(answer?.reply_to);
+    if (!read || replyTo === undefined) return undefined;
+    if (answer?.outcome === "superseded")
+        return { read, answer: { replyTo, outcome: "superseded" } };
+    if (answer?.outcome !== "accepted") return undefined;
+    const item = itemRead(answer.item);
+    return { read, answer: { replyTo, outcome: "accepted", ...(item ? { item } : {}) } };
+}
+
+/**
+ * `POST …/onboarding-chat/messages`: one answer to the agent item `replyTo`.
+ * The server takes one answer per item, so a `failed` one is simply sent
+ * again, the same; `refused` is final.
+ */
 export async function happyCloudOnboardingChatSend(
     host: HappyCloudOnboardingChatHost,
     serverId: string,
-    key: string,
+    replyTo: string,
     content: HappyCloudOnboardingChatContent,
     after: string | undefined,
-): Promise<HappyCloudOnboardingChatResult<HappyCloudOnboardingChatRead>> {
+): Promise<Result<HappyCloudOnboardingChatSent>> {
     const call = {
         kind: "message",
         serverId,
-        key,
+        replyTo,
         content,
         ...(after === undefined ? {} : { after }),
     } as const;
-    return replied(await callSafe(host, call), "Your message wasn't sent.", (status, body) => {
-        if (status === 200) return found(happyCloudOnboardingChatReadParse(body));
-        if (status === 409)
-            return refusal({ kind: "refused", message: "The chat isn't waiting for that answer." });
-        if (status === 429)
-            return refusal({
-                kind: "limit",
-                message: "That's more than this chat takes. Try a shorter message.",
-            });
-        return undefined;
+    return replied(await callSafe(host, call), "Your answer wasn't sent.", (status, body) => {
+        switch (status) {
+            case 200:
+                return found(sentParse(body));
+            case 404:
+                return refusal({ kind: "refused", message: "That question is no longer open." });
+            case 422:
+                return refusal({
+                    kind: "refused",
+                    message: "That answer isn't one this chat takes.",
+                });
+            case 413:
+            case 429:
+                return refusal({
+                    kind: "refused",
+                    message: "That's more than this chat takes. Try a shorter answer.",
+                });
+            default:
+                return undefined;
+        }
     });
 }
 
@@ -303,6 +346,12 @@ export async function happyCloudOnboardingChatComplete(
     return replied(
         await callSafe(host, { kind: "complete", serverId }),
         "The chat couldn't be completed.",
-        (status, body) => (status === 200 ? found(serverRead(objectOf(body)?.server)) : undefined),
+        (status, body) => {
+            if (status === 200) return found(serverRead(objectOf(body)?.server));
+            // Not completable: final; anything else is sent again.
+            if (status === 409)
+                return refusal({ kind: "refused", message: "The chat isn't ready to complete." });
+            return undefined;
+        },
     );
 }

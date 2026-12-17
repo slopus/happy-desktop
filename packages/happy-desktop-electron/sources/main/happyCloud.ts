@@ -21,6 +21,7 @@ import type {
     HappyCloudInviteClosedCode,
     HappyCloudInvitePreview,
     HappyCloudInvitePreviewResult,
+    HappyCloudOnboardingChatCall,
 } from "happy-desktop-state";
 import type { ServerSessions, ServerSessionsDeps } from "./serverSessions";
 import type { HappyCloudVault } from "./happyCloudVault";
@@ -31,6 +32,21 @@ export interface HappyCloud {
     /** Who the signed-in account is: `GET /v1/me`, read with the account's session. */
     accountRead(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
+    /** `GET /v1/servers` with whether the account's onboarding chat is on. */
+    serversRead(): Promise<
+        DesktopServerSignInResult<{
+            readonly servers: readonly HappyCloudServer[];
+            readonly onboardingChat: boolean;
+        }>
+    >;
+    /**
+     * One call of the onboarding chat, sent with the account's session; the
+     * account API's status and body come back untouched, for the window's
+     * typed reader. A server in the body is known as the account's.
+     */
+    onboardingChatCall(
+        call: HappyCloudOnboardingChatCall,
+    ): Promise<DesktopServerSignInResult<{ readonly status: number; readonly body: unknown }>>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
@@ -83,6 +99,9 @@ export interface HappyCloud {
         token: Record<string, unknown>,
     ): DesktopServerSignInResult<string>;
 }
+
+/** How long an onboarding chat call may take, past a read's own long poll. */
+const CHAT_TIMEOUT_MS = 10_000;
 
 type Failure = { readonly ok: false; readonly message: string; readonly code: string };
 
@@ -341,6 +360,24 @@ export function happyCloudCreate(input: {
         if (refreshToken !== null) await revoke(refreshToken);
     };
 
+    const serversRead: HappyCloud["serversRead"] = async () =>
+        result(
+            await accountsCall("GET", "v1/servers", undefined, (status, json) => {
+                if (status !== 200 || !Array.isArray(json.servers))
+                    return failure(json, "Your servers couldn't be read.");
+                images.clear();
+                const servers = json.servers.flatMap((value) => {
+                    const server = serverRead(value);
+                    if (!server) return [];
+                    seen(server);
+                    const url = imageUrlRead(value);
+                    if (url !== undefined) images.set(server.id, url);
+                    return [server];
+                });
+                return { servers, onboardingChat: json.onboarding_chat === true };
+            }),
+        );
+
     return {
         direct: {
             servers,
@@ -411,20 +448,70 @@ export function happyCloudCreate(input: {
             );
         },
         async serversList() {
+            const read = await serversRead();
+            return read.ok ? { ok: true, value: read.value.servers } : read;
+        },
+        serversRead,
+        async onboardingChatCall(call) {
+            const base = (serverId: string) =>
+                `v1/servers/${encodeURIComponent(serverId)}/onboarding-chat`;
+            const request = ((): {
+                readonly method: "GET" | "POST";
+                readonly path: string;
+                readonly body?: unknown;
+                readonly timeoutMs: number;
+            } => {
+                switch (call.kind) {
+                    case "create":
+                        return {
+                            method: "POST",
+                            path: "v1/servers",
+                            body: { onboarding_chat: true },
+                            timeoutMs: CHAT_TIMEOUT_MS,
+                        };
+                    case "read": {
+                        const query = new URLSearchParams({ wait: String(call.wait) });
+                        if (call.after !== undefined) query.set("after", call.after);
+                        return {
+                            method: "GET",
+                            path: `${base(call.serverId)}?${query.toString()}`,
+                            // The long poll's own wait, and then some.
+                            timeoutMs: call.wait * 1000 + CHAT_TIMEOUT_MS,
+                        };
+                    }
+                    case "message":
+                        return {
+                            method: "POST",
+                            path: `${base(call.serverId)}/messages`,
+                            body: {
+                                reply_to: call.replyTo,
+                                ...("text" in call.content
+                                    ? { text: call.content.text }
+                                    : { option_id: call.content.optionId }),
+                                ...(call.after === undefined ? {} : { after: call.after }),
+                            },
+                            timeoutMs: CHAT_TIMEOUT_MS,
+                        };
+                    case "complete":
+                        return {
+                            method: "POST",
+                            path: `${base(call.serverId)}/complete`,
+                            timeoutMs: CHAT_TIMEOUT_MS,
+                        };
+                }
+            })();
             return result(
-                await accountsCall("GET", "v1/servers", undefined, (status, json) => {
-                    if (status !== 200 || !Array.isArray(json.servers))
-                        return failure(json, "Your servers couldn't be read.");
-                    images.clear();
-                    return json.servers.flatMap((value) => {
-                        const server = serverRead(value);
-                        if (!server) return [];
-                        seen(server);
-                        const url = imageUrlRead(value);
-                        if (url !== undefined) images.set(server.id, url);
-                        return [server];
-                    });
-                }),
+                await accountsCall(
+                    request.method,
+                    request.path,
+                    request.body,
+                    (status, json) => {
+                        // A server the chat names is the account's, to connect by its ID.
+                        if (status >= 200 && status < 300) serverSeen(json.server, seen);
+                        return { status, body: json as unknown };
+                    },
+                    request.timeoutMs,
+                ),
             );
         },
         async availability(name) {
@@ -776,6 +863,7 @@ function serverRead(value: unknown): HappyCloudServer | undefined {
         // The address is this build's, from the name: never one the API hands over.
         url: happyCloudServerUrl(server.name),
         ...(typeof image?.thumbhash === "string" ? { image: { thumbhash: image.thumbhash } } : {}),
+        ...(server.onboarding_chat_open === true ? { onboardingChatOpen: true as const } : {}),
     };
 }
 
@@ -857,5 +945,52 @@ function identityTokenForApp(token: string): boolean {
         return Array.isArray(audiences) && audiences.includes("happy");
     } catch {
         return false;
+    }
+}
+
+/**
+ * An onboarding chat call as the window sent it, checked before anything is
+ * asked of the account API: IDs short and plain, text at most what the chat
+ * takes. Anything else is refused here.
+ */
+export function happyCloudOnboardingChatCallRead(value: unknown): HappyCloudOnboardingChatCall {
+    const call = (typeof value === "object" && value !== null ? value : {}) as Record<
+        string,
+        unknown
+    >;
+    const id = (field: unknown): string => {
+        if (typeof field !== "string" || !/^[\w.:-]{1,128}$/u.test(field))
+            throw new Error("Happy asked the onboarding chat with an invalid ID.");
+        return field;
+    };
+    const after = call.after === undefined ? {} : { after: id(call.after) };
+    switch (call.kind) {
+        case "create":
+            return { kind: "create" };
+        case "read": {
+            const wait = typeof call.wait === "number" ? Math.trunc(call.wait) : NaN;
+            if (!(wait >= 0 && wait <= 25))
+                throw new Error("Happy asked the onboarding chat to wait too long.");
+            return { kind: "read", serverId: id(call.serverId), wait, ...after };
+        }
+        case "message": {
+            const content = (call.content ?? {}) as Record<string, unknown>;
+            let read: { readonly text: string } | { readonly optionId: string };
+            if (typeof content.text === "string" && content.text.length <= 65_536)
+                read = { text: content.text };
+            else if (content.optionId !== undefined) read = { optionId: id(content.optionId) };
+            else throw new Error("Happy sent the onboarding chat an invalid answer.");
+            return {
+                kind: "message",
+                serverId: id(call.serverId),
+                replyTo: id(call.replyTo),
+                content: read,
+                ...after,
+            };
+        }
+        case "complete":
+            return { kind: "complete", serverId: id(call.serverId) };
+        default:
+            throw new Error("Happy asked the onboarding chat for something it doesn't do.");
     }
 }

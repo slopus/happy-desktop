@@ -245,6 +245,7 @@ import {
     desktopCloudConnectStoreCreate,
     type DesktopCloudConnectStore,
 } from "./desktopCloudConnectStore";
+import { desktopCloudOnboardingChatKeeperCreate } from "./desktopCloudOnboardingChatKeeper";
 import { desktopCloudServerSignInCreate } from "./desktopCloudServerSignIn";
 import { desktopCloudSignInMemoryCreate } from "./desktopCloudSignInMemory";
 import {
@@ -2080,12 +2081,12 @@ function desktopCloudChatProps(
     return {
         messages: [
             ...chat.items.map((item) => ({ id: item.id, role: item.role, text: item.text })),
-            ...(chat.sending
+            ...(chat.pending
                 ? [
                       {
-                          id: chat.sending.key,
+                          id: `pending-${chat.pending.replyTo}`,
                           role: "user" as const,
-                          text: chat.sending.text,
+                          text: chat.pending.text,
                           sending: true as const,
                       },
                   ]
@@ -2095,7 +2096,7 @@ function desktopCloudChatProps(
         working:
             !over &&
             !chat.error &&
-            (!chat.loaded || chat.status === "working" || chat.sending !== undefined),
+            (!chat.loaded || chat.status === "working" || chat.pending !== undefined),
         input:
             chat.input.kind === "text"
                 ? {
@@ -2107,21 +2108,14 @@ function desktopCloudChatProps(
                   }
                 : chat.input,
         ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
-        ...(chat.error
-            ? {
-                  error: {
-                      message: chat.error.message,
-                      ...(chat.error.retry ? { retry: true } : {}),
-                  },
-              }
-            : {}),
+        ...(chat.error ? { error: { message: chat.error.message } } : {}),
+        reconnecting: chat.reconnecting,
         ...(back ? { back: { onSelect: back } } : {}),
         ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
         onTextChange: store.textUpdate,
         onTextSubmit: store.textSubmit,
         onOptionPick: store.optionPick,
         onComplete: store.completeTap,
-        onRetry: store.errorRetry,
     };
 }
 /**
@@ -2883,6 +2877,7 @@ if (cloudWebJoinOpened) {
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
+                      chatKeeper: desktopCloudOnboardingChatKeeperCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
                       inApp: cloudServerInApp,
                       servers: {

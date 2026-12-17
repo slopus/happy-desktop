@@ -1523,6 +1523,8 @@ export const desktopIpc = {
     serverSessionsGet: "happy:server-sessions:get",
     happyCloudAccountRead: "happy:happy-cloud:account-read",
     happyCloudServersList: "happy:happy-cloud:servers-list",
+    happyCloudServersRead: "happy:happy-cloud:servers-read",
+    happyCloudOnboardingChatCall: "happy:happy-cloud:onboarding-chat-call",
     happyCloudAvailability: "happy:happy-cloud:availability",
     happyCloudServerCreate: "happy:happy-cloud:server-create",
     happyCloudServerJoin: "happy:happy-cloud:server-join",
