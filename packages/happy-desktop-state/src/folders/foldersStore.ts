@@ -198,6 +198,7 @@ function folderKept(held: HappyAgentFolder | undefined, next: HappyAgentFolder):
         held.name === next.name &&
         held.collapsed === next.collapsed &&
         held.canManage === next.canManage &&
+        held.ownedByReader === next.ownedByReader &&
         held.ownerUserId === next.ownerUserId &&
         iconSame(held.icon, next.icon) &&
         audienceSame(held.audience, next.audience) &&
@@ -208,14 +209,19 @@ function folderKept(held: HappyAgentFolder | undefined, next: HappyAgentFolder):
     return next;
 }
 
-function folderShown(folder: HappyAgentFolderHeld): HappyAgentFolder {
+function folderShown(folder: HappyAgentFolderHeld, viewerId: string | undefined): HappyAgentFolder {
     const { version: _version, truncated: _truncated, ...shown } = folder;
-    return shown;
+    return {
+        ...shown,
+        ownedByReader: viewerId !== undefined && folder.ownerUserId === viewerId,
+    };
 }
 
 export function foldersStoreCreate(deps: {
     readonly api: HappyAgentFoldersApi;
     readonly sync: HappyAgentSync;
+    /** The reader's own user ID, once the connection knows it. */
+    readonly viewerId: () => string | undefined;
 }): HappyAgentFoldersStore & { [Symbol.dispose](): void } {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
@@ -232,6 +238,8 @@ export function foldersStoreCreate(deps: {
     let tick = 0;
     const hiddenAt = new Map<HappyAgentFolderId, number>();
     const adoptedAt = new Map<HappyAgentFolderId, number>();
+    /** When the reader's own order and folds last came from the server. */
+    let placedAt = -1;
     /** Changes laid over `server`, oldest first, with what each still waits for. */
     const pending: { readonly change: Change; waiting: number }[] = [];
     let following: AbortController | undefined;
@@ -241,7 +249,9 @@ export function foldersStoreCreate(deps: {
     const publish = (next: Partial<HappyAgentFoldersSnapshot> = {}): void => {
         const shown = pending.reduce(
             (folders, entry) => changeApply(folders, entry.change),
-            server.map(folderShown) as readonly HappyAgentFolder[],
+            server.map((folder) =>
+                folderShown(folder, deps.viewerId()),
+            ) as readonly HappyAgentFolder[],
         );
         const byId = new Map(snapshot.folders.map((folder) => [folder.id, folder]));
         const kept = shown.map((folder) => folderKept(byId.get(folder.id), folder));
@@ -267,7 +277,13 @@ export function foldersStoreCreate(deps: {
         if ((hiddenAt.get(folder.id) ?? -1) > started) return false;
         const index = server.findIndex((entry) => entry.id === folder.id);
         const held = server[index];
-        if (held !== undefined && !versionNewer(folder.version, held.version)) return false;
+        // At the same version, only a complete folder replaces a cut-short one.
+        if (
+            held !== undefined &&
+            !versionNewer(folder.version, held.version) &&
+            !(folder.version === held.version && held.truncated && !folder.truncated)
+        )
+            return false;
         adoptedAt.set(folder.id, started);
         // The fold is the reader's own and moves no version: the held one stands.
         const next = held === undefined ? folder : { ...folder, collapsed: held.collapsed };
@@ -278,26 +294,49 @@ export function foldersStoreCreate(deps: {
         return true;
     };
 
-    /** Every folder as a list read or a place answer that started at `started` says it is. */
+    /**
+     * Every folder as a list read or a place answer that started at `started`
+     * says it is. Its contents count where they are newer than what is held;
+     * its order and folds, the reader's own, count only when no later
+     * placement has been adopted.
+     */
     const adoptList = (folders: readonly HappyAgentFolderHeld[], started: number): void => {
         const heldById = new Map(server.map((folder) => [folder.id, folder]));
         const listed = new Set(folders.map((folder) => folder.id));
-        const next: HappyAgentFolderHeld[] = [];
+        const placing = started >= placedAt;
+        const merged: HappyAgentFolderHeld[] = [];
         for (const folder of folders) {
             if ((hiddenAt.get(folder.id) ?? -1) > started) continue;
             const held = heldById.get(folder.id);
-            next.push(
-                held !== undefined && versionNewer(held.version, folder.version)
-                    ? { ...held, collapsed: folder.collapsed }
-                    : folder,
-            );
-            if (held === undefined || !versionNewer(held.version, folder.version))
-                adoptedAt.set(folder.id, started);
+            const keep =
+                held !== undefined &&
+                (versionNewer(held.version, folder.version) ||
+                    (held.version === folder.version && !held.truncated && folder.truncated));
+            const contents = keep ? held : folder;
+            merged.push({
+                ...contents,
+                collapsed: placing || held === undefined ? folder.collapsed : held.collapsed,
+            });
+            if (!keep) adoptedAt.set(folder.id, started);
         }
         // One a later read brought in is newer news than this list.
         for (const held of server)
-            if (!listed.has(held.id) && (adoptedAt.get(held.id) ?? -1) > started) next.push(held);
-        server = next;
+            if (!listed.has(held.id) && (adoptedAt.get(held.id) ?? -1) > started) merged.push(held);
+        if (placing) {
+            placedAt = started;
+            server = merged;
+            return;
+        }
+        // An older list keeps the order the reader's later placement gave.
+        const rank = new Map(server.map((folder, index) => [folder.id, index]));
+        server = merged
+            .map((folder, index) => ({ folder, index }))
+            .sort(
+                (left, right) =>
+                    (rank.get(left.folder.id) ?? server.length + left.index) -
+                    (rank.get(right.folder.id) ?? server.length + right.index),
+            )
+            .map(({ folder }) => folder);
     };
 
     const hide = (folderId: HappyAgentFolderId): void => {
@@ -309,14 +348,15 @@ export function foldersStoreCreate(deps: {
     const supported = (): boolean => happyAgentHealthCapability(sync.health(), "folders");
 
     /** Reads by id on their way; a read asked for meanwhile follows, and its waiters wait for it. */
-    const oneReads = new Map<HappyAgentFolderId, { again: boolean; done: Promise<void> }>();
-    const readOne = (folderId: HappyAgentFolderId, signal: AbortSignal): Promise<void> => {
+    const oneReads = new Map<HappyAgentFolderId, { again: boolean; done: Promise<boolean> }>();
+    /** Reads one folder; resolves whether the read (and any that followed it) landed. */
+    const readOne = (folderId: HappyAgentFolderId, signal: AbortSignal): Promise<boolean> => {
         const held = oneReads.get(folderId);
         if (held) {
             held.again = true;
             return held.done;
         }
-        const entry = { again: false, done: Promise.resolve() };
+        const entry = { again: false, done: Promise.resolve(true) };
         oneReads.set(folderId, entry);
         tick += 1;
         const started = tick;
@@ -324,54 +364,68 @@ export function foldersStoreCreate(deps: {
             .one(folderId, signal)
             .then(
                 (folder) => {
-                    if (signal.aborted) return;
+                    if (signal.aborted) return false;
                     if (folder === null) {
                         if ((adoptedAt.get(folderId) ?? -1) <= started) hide(folderId);
                     } else adoptOne(folder, started);
                     publish();
+                    return true;
                 },
                 (error: unknown) => {
                     if (!signal.aborted) publish({ failure: happyAgentUserError(error) });
+                    return false;
                 },
             )
-            .then(() => {
+            .then((landed) => {
                 oneReads.delete(folderId);
                 if (entry.again && !signal.aborted) return readOne(folderId, signal);
-                return undefined;
+                return landed;
             });
         return entry.done;
     };
 
-    let listReading: { again: boolean } | undefined;
-    const listRead = async (signal: AbortSignal): Promise<void> => {
+    /** The list read on its way; one asked for meanwhile follows it, and its waiters wait for both. */
+    let listReading: { again: boolean; done: Promise<void> } | undefined;
+    const listRead = (signal: AbortSignal): Promise<void> => {
         if (listReading) {
             listReading.again = true;
-            return;
+            return listReading.done;
         }
         if (!supported()) {
             publish({ availability: sync.health() === undefined ? "unknown" : "unsupported" });
-            return;
+            return Promise.resolve();
         }
-        const entry = { again: false };
+        const entry = { again: false, done: Promise.resolve() };
         listReading = entry;
-        try {
-            tick += 1;
-            const started = tick;
-            const folders = await happyAgentSyncRead(signal, () => api.list(signal), noop);
-            if (signal.aborted) return;
-            if (folders === null) {
-                server = [];
-                publish({ availability: "unsupported" });
-                return;
+        entry.done = (async () => {
+            try {
+                tick += 1;
+                const started = tick;
+                const folders = await happyAgentSyncRead(signal, () => api.list(signal), noop);
+                if (signal.aborted) return;
+                if (folders === null) {
+                    server = [];
+                    publish({ availability: "unsupported" });
+                    return;
+                }
+                adoptList(folders, started);
+                publish({ availability: "available" });
+                truncatedRead(folders, signal);
+            } finally {
+                listReading = undefined;
             }
-            adoptList(folders, started);
-            publish({ availability: "available" });
-            // A listing cut short carries the rest in the folder's own read.
-            for (const folder of folders) if (folder.truncated) void readOne(folder.id, signal);
-        } finally {
-            listReading = undefined;
-            if (entry.again && !signal.aborted) void listRead(signal);
-        }
+            if (entry.again && !signal.aborted) await listRead(signal);
+        })().catch(noop);
+        return entry.done;
+    };
+
+    /** A listing cut short carries the rest in each folder's own read. */
+    const truncatedRead = (
+        folders: readonly HappyAgentFolderHeld[],
+        signal: AbortSignal | undefined,
+    ): void => {
+        if (signal === undefined) return;
+        for (const folder of folders) if (folder.truncated) void readOne(folder.id, signal);
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -380,18 +434,23 @@ export function foldersStoreCreate(deps: {
         for await (const input of sync.follow({ signal, events: EVENTS })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
-                void listRead(signal).catch(noop);
+                void listRead(signal);
                 continue;
             }
             if (input.kind !== "update") continue;
             const update = input.update;
             if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
             else if (update.kind === "connected") {
-                if (dropped) void listRead(signal).catch(noop);
+                if (dropped) void listRead(signal);
                 dropped = false;
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
-                if (!types.has(event.type) || snapshot.availability !== "available") continue;
+                if (!types.has(event.type) || snapshot.availability === "unsupported") continue;
+                // Anything heard while the first list is on its way is read again after it.
+                if (snapshot.availability !== "available") {
+                    void listRead(signal);
+                    continue;
+                }
                 const payload = event.payload as Record<string, unknown> | null;
                 const folderId =
                     typeof payload?.folderId === "string"
@@ -407,7 +466,7 @@ export function foldersStoreCreate(deps: {
                 if (event.type === "folder.updated" && folderId !== undefined) {
                     const held = server.find((folder) => folder.id === folderId);
                     // A folder newly shared with the reader takes its place from the list.
-                    if (held === undefined) void listRead(signal).catch(noop);
+                    if (held === undefined) void listRead(signal);
                     else if (
                         typeof payload?.version !== "string" ||
                         versionNewer(payload.version, held.version)
@@ -416,7 +475,7 @@ export function foldersStoreCreate(deps: {
                     continue;
                 }
                 // The reader's own order, or what they may see, changed.
-                void listRead(signal).catch(noop);
+                void listRead(signal);
             }
         }
     };
@@ -459,8 +518,12 @@ export function foldersStoreCreate(deps: {
         laid: Change,
         attempt: (mutationId: string) => Promise<T>,
         settle: (answer: T, started: number) => Promise<void> | void,
+        done?: (taken: boolean) => void,
     ): void => {
-        if (disposed || snapshot.availability !== "available") return;
+        if (disposed || snapshot.availability !== "available") {
+            done?.(false);
+            return;
+        }
         const entry = { change: laid, waiting: 1 };
         pending.push(entry);
         publish({ failure: undefined });
@@ -468,21 +531,29 @@ export function foldersStoreCreate(deps: {
             const at = pending.indexOf(entry);
             if (at >= 0) pending.splice(at, 1);
         };
-        tick += 1;
-        const started = tick;
-        void send(attempt)
+        // Ordered from when the request is actually sent, after those before it.
+        let started = -1;
+        void send((mutationId) => {
+            if (started < 0) {
+                tick += 1;
+                started = tick;
+            }
+            return attempt(mutationId);
+        })
             .then(async (answer) => {
                 if (disposed) return;
                 await settle(answer, started);
                 lift();
+                done?.(true);
                 publish();
             })
             .catch((error: unknown) => {
                 if (disposed) return;
                 lift();
+                done?.(false);
                 publish({ failure: happyAgentUserError(error) });
                 // What was refused may be what someone else changed: read it all again.
-                if (following) void listRead(following.signal).catch(noop);
+                if (following) void listRead(following.signal);
             });
     };
 
@@ -514,16 +585,24 @@ export function foldersStoreCreate(deps: {
                 adoptAnswer(folder, started);
                 // The answer names only where it went; the folder it left is
                 // read before the move is lifted, so it does not come back there.
-                if (from !== undefined && following) await readOne(from, following.signal);
+                if (from !== undefined && following) {
+                    const signal = following.signal;
+                    if (!(await readOne(from, signal))) await listRead(signal);
+                }
             },
         );
     };
 
     const imageUpload = (folderId: HappyAgentFolderId, image: Blob): void => {
         if (disposed) return;
-        tick += 1;
-        const started = tick;
-        void send(() => api.imageSet(folderId, image)).then(
+        let started = -1;
+        void send(() => {
+            if (started < 0) {
+                tick += 1;
+                started = tick;
+            }
+            return api.imageSet(folderId, image);
+        }).then(
             (folder) => {
                 if (disposed) return;
                 adoptAnswer(folder, started);
@@ -533,6 +612,55 @@ export function foldersStoreCreate(deps: {
                 if (!disposed) publish({ failure: happyAgentUserError(error) });
             },
         );
+    };
+
+    const create = (
+        folder: Parameters<HappyAgentFoldersStore["folderCreate"]>[0],
+        done?: (taken: boolean) => void,
+    ): HappyAgentFolderId => {
+        const id = idCreate() as HappyAgentFolderId;
+        const name = folder.name.trim();
+        if (name === "") return id;
+        const items = folder.items ?? [];
+        change(
+            {
+                kind: "created",
+                folder: {
+                    id,
+                    name,
+                    icon: folder.glyph === null ? null : { kind: "glyph", glyph: folder.glyph },
+                    ownerUserId: null,
+                    audience: folder.audience ?? { kind: "private" },
+                    collapsed: false,
+                    canManage: true,
+                    ownedByReader: true,
+                    items,
+                },
+                afterFolderId: folder.afterFolderId,
+            },
+            (mutationId) =>
+                api.create(
+                    {
+                        id,
+                        name,
+                        glyph: folder.glyph,
+                        ...(folder.audience === undefined ? {} : { audience: folder.audience }),
+                        afterFolderId: folder.afterFolderId,
+                        items,
+                    },
+                    mutationId,
+                ),
+            (made, started) => {
+                const fresh = !server.some((entry) => entry.id === made.id);
+                if (!adoptOne(made, started) || !fresh) return;
+                // The answer carries no place; it stands where it was asked
+                // for until the list says otherwise.
+                server = folderInsert(server, server.at(-1)!, folder.afterFolderId);
+            },
+            done,
+        );
+        if (folder.image !== undefined) imageUpload(id, folder.image);
+        return id;
     };
 
     /** Sets the dialog, letting go of a picture it no longer shows. */
@@ -548,7 +676,11 @@ export function foldersStoreCreate(deps: {
     };
 
     const itemRemove = (folderId: HappyAgentFolderId, item: HappyAgentFolderItemRef): void => {
-        if (!folderOf(folderId)?.items.some((entry) => itemSame(entry, item))) return;
+        const holds = (
+            folder: { readonly items: readonly HappyAgentFolderItemRef[] } | undefined,
+        ) => folder?.items.some((entry) => itemSame(entry, item)) === true;
+        if (!holds(folderOf(folderId)) && !holds(server.find((folder) => folder.id === folderId)))
+            return;
         change(
             { kind: "itemRemoved", folderId, item },
             (mutationId) => api.itemRemove(folderId, item, mutationId),
@@ -573,49 +705,7 @@ export function foldersStoreCreate(deps: {
                 oneReads.clear();
             };
         },
-        folderCreate(folder) {
-            const id = idCreate() as HappyAgentFolderId;
-            const name = folder.name.trim();
-            if (name === "") return id;
-            const items = folder.items ?? [];
-            change(
-                {
-                    kind: "created",
-                    folder: {
-                        id,
-                        name,
-                        icon: folder.glyph === null ? null : { kind: "glyph", glyph: folder.glyph },
-                        ownerUserId: null,
-                        audience: folder.audience ?? { kind: "private" },
-                        collapsed: false,
-                        canManage: true,
-                        items,
-                    },
-                    afterFolderId: folder.afterFolderId,
-                },
-                (mutationId) =>
-                    api.create(
-                        {
-                            id,
-                            name,
-                            glyph: folder.glyph,
-                            ...(folder.audience === undefined ? {} : { audience: folder.audience }),
-                            afterFolderId: folder.afterFolderId,
-                            items,
-                        },
-                        mutationId,
-                    ),
-                (made, started) => {
-                    const fresh = !server.some((entry) => entry.id === made.id);
-                    if (!adoptOne(made, started) || !fresh) return;
-                    // The answer carries no place; it stands where it was asked
-                    // for until the list says otherwise.
-                    server = folderInsert(server, server.at(-1)!, folder.afterFolderId);
-                },
-            );
-            if (folder.image !== undefined) imageUpload(id, folder.image);
-            return id;
-        },
+        folderCreate: (folder) => create(folder),
         folderRename(folderId, name) {
             const trimmed = name.trim();
             if (trimmed === "" || folderOf(folderId)?.canManage !== true) return;
@@ -659,7 +749,10 @@ export function foldersStoreCreate(deps: {
             change(
                 { kind: "placed", folderId, collapsed },
                 (mutationId) => api.place(folderId, { collapsed }, mutationId),
-                (folders, started) => adoptList(folders, started),
+                (folders, started) => {
+                    adoptList(folders, started);
+                    truncatedRead(folders, following?.signal);
+                },
             );
         },
         folderMove(folderId, afterFolderId) {
@@ -667,7 +760,10 @@ export function foldersStoreCreate(deps: {
             change(
                 { kind: "placed", folderId, afterFolderId },
                 (mutationId) => api.place(folderId, { afterFolderId }, mutationId),
-                (folders, started) => adoptList(folders, started),
+                (folders, started) => {
+                    adoptList(folders, started);
+                    truncatedRead(folders, following?.signal);
+                },
             );
         },
         folderItemPut: itemPut,
@@ -752,17 +848,39 @@ export function foldersStoreCreate(deps: {
             // The picture's URL is the dialog's; the upload sends the file itself.
             editorSet(undefined);
             if (target.kind === "create") {
-                store.folderCreate({
-                    name,
-                    glyph: mark.kind === "glyph" ? mark.glyph : null,
-                    audience: editor.audience,
-                    afterFolderId: snapshot.folders.at(-1)?.id ?? null,
-                    ...(target.item === undefined ? {} : { items: [target.item] }),
-                    ...(mark.kind === "image" && mark.blob ? { image: mark.blob } : {}),
-                });
-                // A move into a new folder takes the item out of the one it left.
-                if (target.item !== undefined && target.fromFolderId !== undefined)
-                    itemRemove(target.fromFolderId, target.item);
+                const { item, fromFolderId } = target;
+                // A move into a new folder leaves the old one only once the new
+                // one is made: shown gone from it at once, it comes back there
+                // if the making is refused.
+                const leaving =
+                    item !== undefined && fromFolderId !== undefined
+                        ? {
+                              change: {
+                                  kind: "itemRemoved",
+                                  folderId: fromFolderId,
+                                  item,
+                              } as Change,
+                              waiting: 1,
+                          }
+                        : undefined;
+                if (leaving) pending.push(leaving);
+                create(
+                    {
+                        name,
+                        glyph: mark.kind === "glyph" ? mark.glyph : null,
+                        audience: editor.audience,
+                        afterFolderId: snapshot.folders.at(-1)?.id ?? null,
+                        ...(item === undefined ? {} : { items: [item] }),
+                        ...(mark.kind === "image" && mark.blob ? { image: mark.blob } : {}),
+                    },
+                    (taken) => {
+                        if (!leaving || item === undefined || fromFolderId === undefined) return;
+                        const at = pending.indexOf(leaving);
+                        if (at >= 0) pending.splice(at, 1);
+                        if (taken) itemRemove(fromFolderId, item);
+                        publish();
+                    },
+                );
                 return;
             }
             const folder = folderOf(target.folderId);

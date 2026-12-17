@@ -50,6 +50,8 @@ export interface HappyAgentFolder {
     readonly collapsed: boolean;
     /** Whether the reader may rename it, change its mark or audience, and delete it. */
     readonly canManage: boolean;
+    /** Whether the reader made it (`ownerUserId` is theirs). */
+    readonly ownedByReader: boolean;
     /** Only the items the reader sees; hidden ones keep their place on the server. */
     readonly items: readonly HappyAgentFolderItemRef[];
 }

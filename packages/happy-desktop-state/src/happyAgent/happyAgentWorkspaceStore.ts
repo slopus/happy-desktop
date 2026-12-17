@@ -7262,15 +7262,27 @@ export function happyAgentWorkspaceStoreCreate(
 
     /**
      * The reader's empty draft task, if they have one: nothing said in it,
-     * nothing written in its composer, never named, and not pinned. It is the
-     * one the host would answer a new draft with, so it is opened instead.
+     * nothing written in its composer, never named, and not filed in any
+     * folder the reader made (pinned, before folders). It is the one the host
+     * would answer a new draft with, so it is opened instead.
      */
     const taskDraftEmptyFind = (): HappyAgentTask | undefined => {
         const snapshot = list.get();
+        const folders = client.folders()?.get();
         const pinned =
-            snapshot.taskPins === undefined
-                ? undefined
-                : happyAgentTaskPinsTaskIds(snapshot.taskPins);
+            folders?.availability === "available"
+                ? new Set(
+                      folders.folders.flatMap((folder) =>
+                          folder.ownedByReader
+                              ? folder.items.flatMap((item) =>
+                                    item.kind === "task" ? [item.id as HappyAgentTaskId] : [],
+                                )
+                              : [],
+                      ),
+                  )
+                : snapshot.taskPins === undefined
+                  ? undefined
+                  : happyAgentTaskPinsTaskIds(snapshot.taskPins);
         return snapshot.tasks.find((task) => {
             const conversationId = task.conversation.id as HappyAgentSessionId;
             return (

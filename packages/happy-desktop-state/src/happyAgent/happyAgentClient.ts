@@ -1708,6 +1708,7 @@ export function happyAgentWorkspaceClientCreate(
             return (folders ??= foldersStoreCreate({
                 api: happyAgentFoldersApiCreate(request, deps.client.endpoint),
                 sync: deps.connection.sync,
+                viewerId: () => deps.connection.team().viewerId,
             }));
         },
         viewers() {

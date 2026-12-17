@@ -22,7 +22,7 @@ import type {
  */
 
 /** A folder as the server last stated it: what the reader sees, and what to read it again by. */
-export interface HappyAgentFolderHeld extends HappyAgentFolder {
+export interface HappyAgentFolderHeld extends Omit<HappyAgentFolder, "ownedByReader"> {
     /** Opaque; moves with every change to the folder or its items. */
     readonly version: string;
     /** The listing cut its items short; the folder's own read carries them all. */
