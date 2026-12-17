@@ -280,18 +280,78 @@
     display: flex;
 }
 
-/* On the sky, as on every setup page: the primary in the sky's own ink. */
-.happy-cloud-chat .happy-button[data-variant="primary"] {
-    background: var(--onboarding-foreground);
-    color: var(--onboarding-action-label);
+/*
+ * Everything that can be pressed or typed into wears the agent bubble's own
+ * surface: its translucent fill, its edge and its soft shadow, as a pill. The
+ * accent is the person's bubble's: Send fills with it once there is something
+ * to send, and Complete wears it, so what the person does reads as theirs.
+ */
+.happy-cloud-chat .happy-text-field__control,
+.happy-cloud-chat__option.happy-button,
+.happy-cloud-chat__send.happy-button {
+    border: 1px solid var(--onboarding-panel-edge);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
 }
 
-.happy-cloud-chat .happy-button[data-variant="primary"] .happy-spinner {
-    color: var(--onboarding-action-label);
+.happy-cloud-chat .happy-text-field__control {
+    border-radius: var(--happy-radius-pill);
+    padding: 0 20px;
 }
 
-.happy-cloud-chat .happy-button[data-variant="primary"]:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
+.happy-cloud-chat .happy-text-field__control:focus-within {
+    border-color: var(--onboarding-panel-edge);
+    outline: 2px solid var(--onboarding-tag);
+    outline-offset: 1px;
+}
+
+.happy-cloud-chat .happy-text-field__input {
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-chat .happy-text-field__input::placeholder {
+    color: var(--onboarding-muted);
+}
+
+.happy-cloud-chat__option.happy-button:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+}
+
+/* Send: one 44px circle whatever it holds; only its colours change. Empty, the
+   bubble's surface with the arrow in the accent; ready, the accent itself. */
+.happy-cloud-chat__send.happy-button {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    transition:
+        background-color 120ms ease,
+        color 120ms ease;
+}
+
+.happy-cloud-chat__send.happy-button:disabled {
+    opacity: 1;
+    color: color-mix(in srgb, var(--onboarding-tag) 55%, transparent);
+}
+
+.happy-cloud-chat__send.happy-button:not(:disabled),
+.happy-cloud-chat__complete .happy-button[data-variant="primary"] {
+    border-color: transparent;
+    background: var(--onboarding-tag);
+    color: var(--onboarding-tag-label);
+}
+
+.happy-cloud-chat__send.happy-button:hover:not(:disabled),
+.happy-cloud-chat__complete .happy-button[data-variant="primary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
+}
+
+.happy-cloud-chat__complete .happy-button[data-variant="primary"] {
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+}
+
+.happy-cloud-chat__complete .happy-button[data-variant="primary"] .happy-spinner {
+    color: var(--onboarding-tag-label);
 }
 
 .happy-cloud-chat .happy-button[data-variant="ghost"] {

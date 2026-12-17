@@ -300,7 +300,7 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                             iconOnly
                             size="large"
                             type="submit"
-                            variant="primary"
+                            variant="secondary"
                         />
                     </form>
                 ) : null}
