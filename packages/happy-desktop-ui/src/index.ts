@@ -401,6 +401,7 @@ export {
     type MessageListLegacyScrollPosition,
     type MessageListScrollPosition,
     type MessageProps,
+    type MessageReader,
     type MessageReaction,
     type MessageSegment,
     SystemNotice,

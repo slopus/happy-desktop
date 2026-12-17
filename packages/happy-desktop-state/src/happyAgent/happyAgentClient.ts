@@ -88,6 +88,11 @@ import {
 } from "../pins/messagePinsStore.js";
 import { happyPagesStoreCreate, type HappyPagesStore } from "../pages/pagesStore.js";
 import {
+    happySeenStoreCreate,
+    type HappySeenConversation,
+    type HappySeenStore,
+} from "../seen/seenStore.js";
+import {
     happyAgentSidebarSettingsStoreCreate,
     type HappyAgentSidebarSettingsStore,
 } from "./happyAgentSidebarSettingsStore.js";
@@ -606,6 +611,11 @@ export interface HappyAgentWorkspaceClient {
      * Undefined on a server without `capabilities.pages`.
      */
     pages(): HappyPagesStore | undefined;
+    /**
+     * Who has seen one conversation and how far each read, on a server that
+     * says `capabilities.conversationReads`.
+     */
+    seenBy(conversation: HappySeenConversation): HappySeenStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
     surfaceSettings(): HappyAgentSurfaceSettingsStore;
     /**
@@ -1342,6 +1352,7 @@ export function happyAgentWorkspaceClientCreate(
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
     const messagePinsId = cuid2Create(Date.now);
     let pagesStore: HappyPagesStore | undefined;
+    const seenStores = new Map<string, HappySeenStore>();
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
     let securityPolicyStore: HappyAgentSecurityPolicyStore | undefined;
@@ -1776,7 +1787,9 @@ export function happyAgentWorkspaceClientCreate(
                 // going back to a chat shows its header as it was left, and a
                 // Surface for the life of the connection, as its own stores are.
                 kept: (target) =>
-                    target.type === "surface" || chats.has(target.id as HappyAgentSessionId),
+                    target.type === "surface" ||
+                    target.type === "channel" ||
+                    chats.has(target.id as HappyAgentSessionId),
             }));
         },
         teammates: () => deps.connection.teammates(),
@@ -2430,6 +2443,25 @@ export function happyAgentWorkspaceClientCreate(
                 documentCreate: () => workspace.artifacts().creation().documentCreate(undefined),
             }));
         },
+        seenBy(conversation) {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (
+                !request ||
+                !happyAgentHealthCapability(deps.connection.sync.health(), "conversationReads")
+            )
+                return undefined;
+            const key =
+                conversation.kind === "agent"
+                    ? `agent:${conversation.agentId}`
+                    : `channel:${conversation.channelId}`;
+            let store = seenStores.get(key);
+            if (store === undefined) {
+                store = happySeenStoreCreate({ conversation, request, sync: deps.connection.sync });
+                seenStores.set(key, store);
+            }
+            return store;
+        },
         sidebarSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             sidebarSettingsStore ??= happyAgentSidebarSettingsStoreCreate({
@@ -2745,6 +2777,8 @@ export function happyAgentWorkspaceClientCreate(
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();
             messagePinsStores.clear();
             pagesStore?.[Symbol.dispose]();
+            for (const store of seenStores.values()) store[Symbol.dispose]();
+            seenStores.clear();
             pagesStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;

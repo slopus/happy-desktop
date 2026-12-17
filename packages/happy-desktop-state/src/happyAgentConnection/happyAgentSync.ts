@@ -93,6 +93,9 @@ export type HappyCloudEventType =
     | "conversation.read.updated"
     | "conversation.pins.updated"
     | "pages.updated"
+    | "conversation.seen"
+    | "messaging.seen.updated"
+    | "conversation.typing"
     | "folder.updated"
     | "folder.hidden"
     | "folders.place.updated";

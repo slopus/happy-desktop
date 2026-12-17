@@ -41,7 +41,9 @@ export type HappyAgentHealthCapabilityName =
     | "hideSubtasksSetting"
     | "messagePins"
     | "pages"
-    | "searchV2";
+    | "searchV2"
+    | "conversationReads"
+    | "typing";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

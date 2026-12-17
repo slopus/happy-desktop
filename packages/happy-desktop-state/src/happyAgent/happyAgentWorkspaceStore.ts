@@ -1,4 +1,5 @@
 import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
+import type { HappySeenStore } from "../seen/seenStore.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import type {
     HappyAgentAutomatonLogLine,
@@ -2584,6 +2585,8 @@ export interface HappyAgentWorkspaceStore {
     reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
     /** A conversation's pinned messages, on a server that keeps them. */
     messagePins(conversationId: HappyAgentSessionId): HappyMessagePinsStore | undefined;
+    /** Who has seen a conversation and how far each read, where the server keeps reads. */
+    seenBy(conversationId: HappyAgentSessionId): HappySeenStore | undefined;
     /** Puts the reader's own reaction with this emoji on a message of the open conversation, or takes it off. */
     messageReactionSet(
         conversationId: HappyAgentSessionId,
@@ -2942,7 +2945,16 @@ export function happyAgentWorkspaceStoreCreate(
      */
     const readThrough = new Map<
         string,
-        { seen: string; sentAt: number; sent?: string; timer?: ReturnType<typeof setTimeout> }
+        {
+            seen: string;
+            sentAt: number;
+            sent?: string;
+            timer?: ReturnType<typeof setTimeout>;
+            /** The message the last read went through, for "Seen by" (5). */
+            seenSent?: string;
+            /** When that read was sent; the server keeps a reader's "here" a minute. */
+            seenSentAt?: number;
+        }
     >();
     let acquisitionGeneration = 0;
     let mentionGeneration = 0;
@@ -3705,11 +3717,24 @@ export function happyAgentWorkspaceStoreCreate(
             through.sentAt = Date.now();
             through.sent = through.seen;
         }
-        list.sessionRead(conversationId, knownUnread === true || mentioned, through.seen);
+        // Whatever is unread, a read goes whenever the newest message on screen
+        // moves on, and once a minute while it stands: it is how the others
+        // see how far the reader read, and that they were here.
+        const now = Date.now();
+        const seen =
+            through.seenSent !== through.seen || now - (through.seenSentAt ?? 0) >= SEEN_SPACING_MS;
+        if (seen || mentioned || knownUnread === true) {
+            through.seenSentAt = now;
+            through.seenSent = through.seen;
+            through.sentAt = now;
+        }
+        list.sessionRead(conversationId, knownUnread === true || mentioned || seen, through.seen);
     };
 
     /** At most one read every two seconds for a reader scrolling through (5). */
     const READ_THROUGH_SPACING_MS = 2_000;
+    /** The server writes when a reader was last here at most once a minute (5). */
+    const SEEN_SPACING_MS = 60_000;
     const conversationReadSchedule = (conversationId: HappyAgentSessionId): void => {
         const through = readThrough.get(conversationId);
         if (through === undefined || through.timer !== undefined) return;
@@ -11599,6 +11624,10 @@ export function happyAgentWorkspaceStoreCreate(
         messagePins(conversationId) {
             if (disposed) return undefined;
             return client.messagePins({ kind: "agent", agentId: conversationId });
+        },
+        seenBy(conversationId) {
+            if (disposed) return undefined;
+            return client.seenBy({ kind: "agent", agentId: conversationId });
         },
         reactionFailureDismiss(conversationId) {
             if (disposed || openId !== conversationId) return;

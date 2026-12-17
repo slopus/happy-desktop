@@ -12,12 +12,18 @@ export const VIEWERS_LIMIT = 50;
 export type HappyAgentViewerTier = "here" | "recent" | "seen";
 
 /** What a person can be viewing: an agent session or a Surface. */
-export type HappyAgentViewerTarget = ViewerTarget;
+/**
+ * What a window views: an agent session, a Surface, an artifact, or a channel
+ * on a server whose viewers take channels (API.md, "Seen by").
+ */
+export type HappyAgentViewerTarget =
+    | ViewerTarget
+    | { readonly type: "channel"; readonly id: string };
 
 /** One target's key, the same for every object naming it. */
-export type HappyAgentViewerTargetKey = `${ViewerTarget["type"]}:${string}`;
+export type HappyAgentViewerTargetKey = `${HappyAgentViewerTarget["type"]}:${string}`;
 
-export function viewerTargetKey(target: ViewerTarget): HappyAgentViewerTargetKey {
+export function viewerTargetKey(target: HappyAgentViewerTarget): HappyAgentViewerTargetKey {
     return `${target.type}:${target.id}`;
 }
 

@@ -72,6 +72,7 @@ import {
     UnreadDivider,
     type MessageImage,
     type MessagePeer,
+    type MessageReader,
 } from "./Message";
 import { personNameTone } from "./personHue";
 import { ContextMenu } from "./ContextMenu";
@@ -207,6 +208,11 @@ export type ConversationEntryViewProps = {
     pinned?: boolean;
     /** This row is the first of its message's, which wears the pin mark. */
     pinMarked?: boolean;
+    /** Who read the conversation up to this row's message and no further; see `MessageProps.readers`. */
+    readers?: readonly MessageReader[];
+    readersLabel?: string;
+    /** "Seen by …", under the newest message only. */
+    seenLabel?: string;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -944,6 +950,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         <>
             <Message
                 {...(props.pinned === true && props.pinMarked === true ? { pinned: true } : {})}
+                {...(props.readers && props.readers.length > 0
+                    ? {
+                          readers: props.readers,
+                          ...(props.readersLabel === undefined
+                              ? {}
+                              : { readersLabel: props.readersLabel }),
+                      }
+                    : {})}
+                {...(props.seenLabel === undefined ? {} : { seenLabel: props.seenLabel })}
                 agent={author?.kind === "agent"}
                 agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}

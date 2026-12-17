@@ -4,7 +4,6 @@ import {
     type PutViewersRequest,
     type UserDeviceKind,
     type ViewerRequestTarget,
-    type ViewerTarget,
 } from "@slopus/happy-agent-client";
 import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
@@ -105,7 +104,7 @@ export interface HappyAgentViewersDeps {
 }
 
 interface Shown {
-    readonly target: ViewerTarget;
+    readonly target: HappyAgentViewerTarget;
     readonly listeners: Set<() => void>;
     /** When it was last put on screen; the newest eight are what the stream views. */
     shownAt: number;
@@ -114,8 +113,8 @@ interface Shown {
 const UNAVAILABLE: HappyAgentTargetViewersSnapshot = { status: "unavailable" };
 
 /** An answer may echo a target of a type a newer client sent; this one names none. */
-function targetKnown(target: ViewerRequestTarget): target is ViewerTarget {
-    return target.type === "agent" || target.type === "surface";
+function targetKnown(target: ViewerRequestTarget): target is HappyAgentViewerTarget {
+    return target.type === "agent" || target.type === "surface" || target.type === "channel";
 }
 
 function notFound(error: unknown): boolean {
@@ -155,7 +154,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
     const life = new AbortController();
     const shown = new Map<HappyAgentViewerTargetKey, Shown>();
     const stores = new Map<HappyAgentViewerTargetKey, HappyAgentTargetViewersStore>();
-    const targets = new Map<HappyAgentViewerTargetKey, ViewerTarget>();
+    const targets = new Map<HappyAgentViewerTargetKey, HappyAgentViewerTarget>();
     const lists = new Map<HappyAgentViewerTargetKey, readonly HappyAgentViewerEntry[]>();
     /**
      * The lists kept as they were when their views left the screen, which no
@@ -205,7 +204,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
             ? deps.deviceKind
             : undefined;
 
-    const wanted = (): ViewerTarget[] => {
+    const wanted = (): HappyAgentViewerTarget[] => {
         if (!available() || !active()) return [];
         return [...shown.values()]
             .sort((one, other) => other.shownAt - one.shownAt)
@@ -321,15 +320,19 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
      * `active` while the person is here on a server that hears it. Saying
      * nothing, and away, are both the empty string a new stream starts from.
      */
-    const said = (targets: readonly ViewerTarget[]): string => {
+    const said = (targets: readonly HappyAgentViewerTarget[]): string => {
         const keys = targets.map(viewerTargetKey).join(" ");
         return presenceKind() !== undefined && active() ? `active ${keys}` : keys;
     };
 
-    const requestOf = (targets: ViewerTarget[]): PutViewersRequest => {
+    const requestOf = (targets: HappyAgentViewerTarget[]): PutViewersRequest => {
         const deviceKind = presenceKind();
-        if (deviceKind === undefined) return { targets };
-        return active() ? { targets, active: true, deviceKind } : { targets, active: false };
+        // A channel goes as a target of a type the protocol package does not name yet.
+        const sent = targets as PutViewersRequest["targets"];
+        if (deviceKind === undefined) return { targets: sent };
+        return active()
+            ? { targets: sent, active: true, deviceKind }
+            : { targets: sent, active: false };
     };
 
     const sent = (): void => {
@@ -454,7 +457,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
         };
     };
 
-    const storeOf = (target: ViewerTarget): HappyAgentTargetViewersStore => {
+    const storeOf = (target: HappyAgentViewerTarget): HappyAgentTargetViewersStore => {
         const key = viewerTargetKey(target);
         let snapshot: HappyAgentTargetViewersSnapshot = UNAVAILABLE;
         let snapshotVersion = -1;

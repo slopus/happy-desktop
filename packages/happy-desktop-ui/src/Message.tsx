@@ -221,9 +221,34 @@ export type MessagePeer = {
      */
     readonly leads?: boolean;
 };
+/** Someone who read a conversation up to a message, as its read mark shows them. */
+export type MessageReader = {
+    readonly id: string;
+    /** Their name, which the mark's tooltip says. */
+    readonly name: string;
+    readonly imageUrl?: string;
+    /** The ID whose placeholder their face wears without a picture. */
+    readonly placeholderSeed?: string;
+};
+
+/** At most this many faces stand on one read mark; the rest are counted in its tooltip. */
+const MESSAGE_READERS_SHOWN = 3;
+
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
+    /**
+     * Who read the conversation up to this message and no further: small
+     * faces in the row's trailing padding, over its last line, taking no room.
+     */
+    readers?: readonly MessageReader[];
+    /** What the faces' tooltip says, "Seen by Alex · 5 min ago". */
+    readersLabel?: string;
+    /**
+     * Said under the row, in the room the list keeps after its newest
+     * message, as "Seen by Alex · 5 min ago": for the newest message only.
+     */
+    seenLabel?: string;
     /** Pinned in its conversation: a mark over the row's corner that takes no room. */
     pinned?: boolean;
     /**
@@ -546,6 +571,9 @@ export function Message(props: MessageProps) {
         "onReactionSelect",
         "onReactionAdd",
         "pinned",
+        "readers",
+        "readersLabel",
+        "seenLabel",
         "own",
         "ownActions",
         "peer",
@@ -966,6 +994,37 @@ export function Message(props: MessageProps) {
             }
             style={local.style}
         >
+            {local.readers && local.readers.length > 0 ? (
+                // In the row's trailing padding, over its last line, so a read
+                // moving on never moves a line.
+                <span className="happy-message__readers">
+                    <Tooltip label={local.readersLabel ?? ""} placement="top">
+                        <span
+                            aria-label={local.readersLabel}
+                            className="happy-message__readers-faces"
+                            data-happy-desktop-ui="message-readers"
+                            role="img"
+                        >
+                            {local.readers.slice(0, MESSAGE_READERS_SHOWN).map((reader) => (
+                                <Avatar
+                                    className="happy-message__reader"
+                                    initials={reader.name.slice(0, 1).toUpperCase()}
+                                    key={reader.id}
+                                    size="xs"
+                                    {...(reader.imageUrl === undefined
+                                        ? { placeholderSeed: reader.placeholderSeed ?? reader.id }
+                                        : { imageUrl: reader.imageUrl })}
+                                />
+                            ))}
+                        </span>
+                    </Tooltip>
+                </span>
+            ) : null}
+            {local.seenLabel === undefined ? null : (
+                <span className="happy-message__seen" data-happy-desktop-ui="message-seen">
+                    {local.seenLabel}
+                </span>
+            )}
             {local.pinned ? (
                 // Set in the row's leading padding, so being pinned never moves a line.
                 <span

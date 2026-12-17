@@ -58,6 +58,49 @@
     left: auto;
 }
 
+/* Who read up to this message: faces stacked upward in the trailing padding,
+   level with the last line, laid over the row so they take no room. */
+.happy-message__readers {
+    position: absolute;
+    right: 3px;
+    bottom: 6px;
+    display: flex;
+    z-index: 1;
+}
+
+.happy-message__readers-faces {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+}
+
+.happy-message__reader.happy-avatar {
+    width: 14px;
+    height: 14px;
+    min-width: 14px;
+    font-size: 7px;
+    box-shadow: 0 0 0 1.5px var(--surface);
+}
+
+.happy-message__reader + .happy-message__reader {
+    margin-bottom: -4px;
+}
+
+/* "Seen by …" under the newest message, in the room the list keeps after it. */
+.happy-message__seen {
+    position: absolute;
+    top: 100%;
+    right: 20px;
+    max-width: calc(100% - 40px);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--text-secondary);
+    pointer-events: none;
+}
+
 /* Consecutive (grouped) messages tighten into one turn: symmetric, smaller
    vertical padding than a fresh author group, so a run of follow-ups reads as
    one block and the single line of body text stays centered in its hover row. */

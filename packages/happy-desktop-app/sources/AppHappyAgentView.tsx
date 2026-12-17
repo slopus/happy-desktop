@@ -628,6 +628,7 @@ import {
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
 import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
+import { seenReadMarks } from "./views/seenBy";
 import {
     HappyAgentSpacesSurface,
     openedSpaceSections,
@@ -1213,6 +1214,10 @@ export interface AppHappyAgentSession {
     readonly messagePins?: (
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
     ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
+    /** Who has seen a channel and how far each read, where the server keeps reads. */
+    readonly seenBy?: (
+        conversation: import("happy-desktop-state").HappySeenConversation,
+    ) => import("happy-desktop-state").HappySeenStore | undefined;
     /** The server's pages, the tree of artifacts at the top of the sidebar, where it keeps one. */
     readonly pages?: () => import("happy-desktop-state").HappyPagesStore | undefined;
     /** This connection's authenticated person's Surface membership preference. */
@@ -3700,6 +3705,8 @@ const PAGES_NONE: import("happy-desktop-state").HappyPagesSnapshot = {
     making: new Set(),
 };
 const pagesNone = () => PAGES_NONE;
+const SEEN_NONE: import("happy-desktop-state").HappySeenSnapshot = { status: "loading", reads: [] };
+const seenNone = () => SEEN_NONE;
 const SIDEBAR_SETTINGS_NONE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
 const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinned: new Set() };
 const pinsNone = () => PINS_NONE;
@@ -6517,8 +6524,21 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ? happyMessagingChannelTitle(entry.channel, messaging.people, messaging.viewerId)
                 : "Messaging";
             const channelPins = active?.session?.messagePins?.({ kind: "channel", channelId: id });
+            const channelViewers = active?.session?.viewers;
+            const channelSeen = active?.session?.seenBy?.({ kind: "channel", channelId: id });
             const frame = (content: ReactNode) => (
                 <HappyMessagingPane
+                    {...(channelViewers && store
+                        ? {
+                              viewers: (
+                                  <HappyAgentViewersSlot
+                                      compact
+                                      target={{ type: "channel", id }}
+                                      viewers={channelViewers}
+                                  />
+                              ),
+                          }
+                        : {})}
                     {...(channelPins && store
                         ? {
                               pins: (
@@ -6599,6 +6619,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     {...(channelPins ? { pins: channelPins } : {})}
+                    {...(channelSeen ? { seen: channelSeen } : {})}
+                    {...(active?.session?.clock ? { clock: active.session.clock } : {})}
                     key={id}
                     store={store}
                     owner={messaging.owner}
@@ -15548,6 +15570,13 @@ function HappyAgentConversationSurface(props: {
         pinsStore?.get ?? pinsNone,
         pinsStore?.get ?? pinsNone,
     );
+    // Who else has read the conversation, and how far.
+    const seenStore = workspace.seenBy(conversation.conversationId as HappyAgentSessionId);
+    const seen = useSyncExternalStore(
+        seenStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        seenStore?.get ?? seenNone,
+        seenStore?.get ?? seenNone,
+    );
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
@@ -16030,6 +16059,22 @@ function HappyAgentConversationSurface(props: {
                                   emoji,
                                   on,
                               ),
+                      }
+                    : {})}
+                {...(seen.reads.length > 0
+                    ? {
+                          readMarks: seenReadMarks(
+                              seen.reads,
+                              undefined,
+                              (userId) => peopleStore?.person(userId),
+                              (userId) => {
+                                  const name = peopleStore?.get().get(userId);
+                                  // Read once it is asked for; the mark shows it when it arrives.
+                                  if (name === undefined) peopleStore?.userNameRequest(userId);
+                                  return name;
+                              },
+                              props.now,
+                          ),
                       }
                     : {})}
                 {...(pinsStore

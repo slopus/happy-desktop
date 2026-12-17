@@ -29,7 +29,11 @@ import {
     type HappyMessagingMessageId,
     type HappyMessagePinsSnapshot,
     type HappyMessagePinsStore,
+    type HappyAgentClockStore,
+    type HappySeenSnapshot,
+    type HappySeenStore,
 } from "happy-desktop-state";
+import { seenReadMarks } from "./seenBy";
 import {
     Banner,
     HappyMessagingBrowseDialog,
@@ -311,6 +315,8 @@ export function HappyMessagingPane(props: {
     call?: ReactNode;
     /** Its pinned messages' button, first on the lane. */
     pins?: ReactNode;
+    /** Who else is looking at it right now, before its people. */
+    viewers?: ReactNode;
     onMenuSelect: (action: string) => void;
     children: ReactNode;
 }) {
@@ -346,10 +352,11 @@ export function HappyMessagingPane(props: {
             tabSizing="content"
             tabs={[tab]}
             trailing={
-                props.store || props.call || props.pins ? (
+                props.store || props.call || props.pins || props.viewers ? (
                     <>
                         {props.pins}
                         {props.call}
+                        {props.viewers}
                         {props.store ? <HappyMessagingAboutSlot store={props.store} /> : null}
                     </>
                 ) : undefined
@@ -370,6 +377,8 @@ const ENTITIES_NONE: MessageReferenceEntities = {
 const TITLES_NONE_SUBSCRIBE = () => () => undefined;
 const PINS_NONE: HappyMessagePinsSnapshot = { status: "loading", pins: [], pinned: new Set() };
 const pinsNone = () => PINS_NONE;
+const SEEN_NONE: HappySeenSnapshot = { status: "loading", reads: [] };
+const seenNone = () => SEEN_NONE;
 const PINS_SUBSCRIBE_NONE = () => () => undefined;
 
 /** What a view without a side pane reads in its place: one that never changes. */
@@ -428,6 +437,10 @@ export function HappyMessagingView(props: {
     reactions?: boolean;
     /** The channel's pinned messages, on a server that keeps them; a member may pin. */
     pins?: HappyMessagePinsStore;
+    /** Who has read the channel and how far, on a server that keeps reads. */
+    seen?: HappySeenStore;
+    /** The connection's clock, which says how long ago each reader was here. */
+    clock?: HappyAgentClockStore;
     /** The window's calls and this channel's own, on a server that has calls. */
     calls?: { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore };
 }) {
@@ -439,6 +452,37 @@ export function HappyMessagingView(props: {
         pinsStore?.get ?? pinsNone,
         pinsStore?.get ?? pinsNone,
     );
+    const seenStore = props.seen;
+    const seen = useSyncExternalStore(
+        seenStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        seenStore?.get ?? seenNone,
+        seenStore?.get ?? seenNone,
+    );
+    // "5 min ago" moves by the minute, so only the minute is taken from the clock.
+    const clock = props.clock;
+    const minute = () => (clock ? Math.floor(clock.get() / 60_000) * 60_000 : 0);
+    const now = useSyncExternalStore(clock?.subscribe ?? PINS_SUBSCRIBE_NONE, minute, minute);
+    const readMarks =
+        seen.reads.length > 0 && clock
+            ? seenReadMarks(
+                  seen.reads,
+                  snapshot.viewerId,
+                  (userId) => {
+                      const person = snapshot.people.get(userId);
+                      return person === undefined
+                          ? undefined
+                          : {
+                                name: person.name,
+                                ...(person.imageUrl === undefined
+                                    ? {}
+                                    : { imageUrl: person.imageUrl }),
+                                self: false,
+                            };
+                  },
+                  () => undefined,
+                  now,
+              )
+            : undefined;
     const calls = useHappyMessagingChannelCalls(props.calls, snapshot.channelId, snapshot.people);
     const sideStore = props.side?.store ?? SIDE_NONE;
     const side = useSyncExternalStore(sideStore.subscribe, sideStore.get, sideStore.get);
@@ -516,6 +560,7 @@ export function HappyMessagingView(props: {
                 {...(props.reactions && snapshot.membership !== null
                     ? { onReactionSet: store.messageReactionSet }
                     : {})}
+                {...(readMarks ? { readMarks } : {})}
                 {...(pinsStore
                     ? {
                           pinnedMessageIds: pins.pinned,

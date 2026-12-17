@@ -265,6 +265,9 @@ export interface HappyAgentSession {
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
     ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
     readonly pages: () => import("happy-desktop-state").HappyPagesStore | undefined;
+    readonly seenBy: (
+        conversation: import("happy-desktop-state").HappySeenConversation,
+    ) => import("happy-desktop-state").HappySeenStore | undefined;
     /** Gen UI forms in chats, where the server serves them (`capabilities.forms`); undefined elsewhere. */
     readonly genUiForms: () => import("happy-desktop-state").HappyAgentGenUiFormsStore | undefined;
     /** Gen UI forms for automata's chats, on any Happy Cloud server; undefined elsewhere. */
@@ -1079,6 +1082,7 @@ export function happyAgentConnectionOpen(input: {
                     sidebarSettings: () => client.sidebarSettings(),
                     messagePins: (conversation) => client.messagePins(conversation),
                     pages: () => client.pages(),
+                    seenBy: (conversation) => client.seenBy(conversation),
                     genUiForms: () => client.genUiForms(),
                     automatonGenUiForms: () => client.automatonGenUiForms(),
                     surfaces: client.surfaces(),

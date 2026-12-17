@@ -41,6 +41,7 @@ import {
     type AgentWaitStatus,
     type AgentWorkingPhase,
 } from "./AgentWorkingStatus";
+import type { MessageReader } from "./Message";
 import {
     authorAvatar,
     ConversationEntryView,
@@ -366,6 +367,16 @@ export type ConversationViewProps = {
     pinnedMessageIds?: ReadonlySet<string>;
     /** Lets the reader pin messages; see `ConversationEntryViewProps.onPinSet`. */
     onPinSet?: ConversationEntryViewProps["onPinSet"];
+    /**
+     * Who read how far, by the message each read up to: their faces stand on
+     * that message's last row, with what the faces' tooltip says, and under
+     * the newest message, those who read all of it are named, "Seen by …".
+     */
+    readMarks?: ReadonlyMap<
+        string,
+        { readonly readers: readonly MessageReader[]; readonly label: string }
+    >;
+
     /** Opens a person's profile from their name, face, or service line, by user ID. */
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
     /** Opens one tool entry in the workspace's replaceable Preview tab. */
@@ -827,6 +838,30 @@ export function ConversationView(props: ConversationViewProps) {
             pinMarks.add(entryKey(entry));
         }
     }
+    /* The last row of each message others read up to, which wears their faces,
+       and the newest message's last row, which says who has seen it. */
+    const readMarkRows = new Map<string, string>();
+    let newestMessageRow: string | undefined;
+    let newestMessageId: string | undefined;
+    for (const entry of steering.transcript) {
+        if (entry.kind !== "message") continue;
+        const messageId = entry.messageId ?? entry.message.id;
+        newestMessageRow = entryKey(entry);
+        newestMessageId = messageId;
+        if (props.readMarks?.has(messageId)) readMarkRows.set(messageId, newestMessageRow);
+    }
+    const newestSeen =
+        newestMessageId === undefined ? undefined : props.readMarks?.get(newestMessageId)?.label;
+    const readMarkOf = (
+        entry: ConversationEntry,
+    ): { readers?: readonly MessageReader[]; readersLabel?: string } => {
+        if (entry.kind !== "message") return {};
+        const messageId = entry.messageId ?? entry.message.id;
+        const mark = props.readMarks?.get(messageId);
+        return mark !== undefined && readMarkRows.get(messageId) === entryKey(entry)
+            ? { readers: mark.readers, readersLabel: mark.label }
+            : {};
+    };
     /* What a row draws because of a reply's layouts: the pictures a call gave
        up to one, or the layouts a reply draws. */
     const placedOf = (entry: ConversationEntry | undefined) => {
@@ -1523,6 +1558,11 @@ export function ConversationView(props: ConversationViewProps) {
                                     {...(entry.kind === "message" &&
                                     props.pinnedMessageIds?.has(entry.messageId ?? entry.message.id)
                                         ? { pinned: true, pinMarked: pinMarks.has(entryKey(entry)) }
+                                        : {})}
+                                    {...readMarkOf(entry)}
+                                    {...(newestSeen !== undefined &&
+                                    entryKey(entry) === newestMessageRow
+                                        ? { seenLabel: newestSeen }
                                         : {})}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }

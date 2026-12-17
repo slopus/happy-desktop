@@ -20,7 +20,7 @@ import {
     ConversationMediaLightbox,
     type ConversationMediaLightboxItem,
 } from "../../ConversationMediaLightbox";
-import { ConversationView } from "../../ConversationView";
+import { ConversationView, type ConversationViewProps } from "../../ConversationView";
 import { EmptyState } from "../../EmptyState";
 import { HappyCallRowActionsContext, type HappyCallRowActions } from "../../HappyCallRow";
 import { ConversationFileActionsContext, type ConversationFileActions } from "../../FileMenu";
@@ -94,6 +94,8 @@ export interface HappyMessagingChannelPageProps {
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
     /** The channel's pinned messages, each marked on its row. */
     pinnedMessageIds?: ReadonlySet<string>;
+    /** Who read how far, by message; see `ConversationViewProps.readMarks`. */
+    readMarks?: ConversationViewProps["readMarks"];
     /** Lets the reader pin a message for the channel, or unpin it. */
     onPinSet?: (messageId: HappyMessagingMessageId, pinned: boolean) => void;
     /** Something said over the composer besides the channel's own, such as a pin that failed. */
@@ -408,6 +410,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                       props.onMessageLinkCopy?.(entry.message.id),
                               }
                             : {})}
+                        {...(props.readMarks ? { readMarks: props.readMarks } : {})}
                         {...(props.pinnedMessageIds
                             ? { pinnedMessageIds: props.pinnedMessageIds }
                             : {})}
