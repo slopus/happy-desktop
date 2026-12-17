@@ -4,6 +4,10 @@ import { ScrollArea } from "../../Scrollbar";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
 import { InfiniteCanvas } from "../../InfiniteCanvas";
+import {
+    HappyAgentActivityCard,
+    type HappyAgentActivityCardProps,
+} from "../../HappyAgentActivityCard";
 import { PanelHeader } from "../../PanelHeader";
 import { TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
@@ -36,6 +40,18 @@ export interface HappyAgentAutomatonPageProps {
      * transcript and composer, filling the panel with no header of its own.
      */
     chat: ReactNode;
+    /**
+     * The model it runs on, as a picker the host composes: one of its
+     * settings, chosen here rather than in its chat.
+     */
+    model?: ReactNode;
+    /** Why the last model change was refused, in the server's words. */
+    modelError?: string;
+    /**
+     * The open activities of its agent and its agent's subtasks, oldest
+     * first, each drawn as the Activity page draws it.
+     */
+    activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[];
     /** Whether the chat panel is open; it stays mounted while folded away. */
     chatOpen: boolean;
     onChatOpenChange: (open: boolean) => void;
@@ -47,8 +63,9 @@ export interface HappyAgentAutomatonPageProps {
 /**
  * HappyAgentAutomatonPage — one automaton: an endless dotted canvas with its
  * square card at the base, a character's: its face with its name beside it,
- * where it stands, and its log, the plain lines its agent writes about what
- * is happening; and its chat in the
+ * its model, where it stands, and its log, the plain lines its agent writes
+ * about what is happening; under it its tree's open activities as their own
+ * cards; and its chat in the
  * collapsible panel beside it. The canvas is otherwise empty on purpose; what
  * an automaton draws there is for later, and anyone can drag and zoom it. The chat is its agent's own conversation, which the app shows
  * with people's messages and its replies alone.
@@ -76,55 +93,89 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             data-testid={props["data-testid"]}
         >
             <InfiniteCanvas className="happy-automaton__canvas" insetTop={PANEL_HEADER_HEIGHT}>
-                <HappyAgentAutomatonStatusCard
-                    className="happy-automaton__card"
-                    lead={
-                        <div className="happy-automaton__identity">
-                            <Avatar
-                                {...automaton.face}
-                                initials={automaton.face.initials ?? ""}
-                                size="lg"
-                                type="agent"
-                            />
-                            <div className="happy-automaton__who">
-                                <span className="happy-automaton__name">{automaton.name}</span>
-                                <span className="happy-automaton__kind">{kind}</span>
-                            </div>
-                        </div>
-                    }
-                    foot={
-                        automaton.log.length === 0 ? (
-                            <p className="happy-automaton__log-empty">Nothing logged yet</p>
-                        ) : (
-                            // The scrollport runs bottom up, so it opens on the newest
-                            // line and stays there as lines arrive, with no script.
-                            <ScrollArea
-                                aria-label="Log"
-                                className="happy-automaton__log"
-                                data-happy-desktop-ui="happy-automaton-log"
-                                viewportClassName="happy-automaton__log-viewport"
-                            >
-                                <ol className="happy-automaton__log-lines">
-                                    {automaton.log.map((line) => (
-                                        <li className="happy-automaton__log-line" key={line.id}>
-                                            <time
-                                                className="happy-automaton__log-time"
-                                                dateTime={new Date(line.at).toISOString()}
+                <div className="happy-automaton__base" data-happy-desktop-ui="happy-automaton-base">
+                    <HappyAgentAutomatonStatusCard
+                        className="happy-automaton__card"
+                        lead={
+                            <>
+                                <div className="happy-automaton__identity">
+                                    <Avatar
+                                        {...automaton.face}
+                                        initials={automaton.face.initials ?? ""}
+                                        size="lg"
+                                        type="agent"
+                                    />
+                                    <div className="happy-automaton__who">
+                                        <span className="happy-automaton__name">
+                                            {automaton.name}
+                                        </span>
+                                        <span className="happy-automaton__kind">{kind}</span>
+                                    </div>
+                                </div>
+                                {props.model === undefined ? null : (
+                                    <div
+                                        className="happy-automaton__model"
+                                        data-happy-desktop-ui="happy-automaton-model"
+                                    >
+                                        {props.model}
+                                        {props.modelError === undefined ? null : (
+                                            <span
+                                                className="happy-automaton__model-error"
+                                                role="alert"
                                             >
-                                                {localClockTime(line.at)}
-                                            </time>
-                                            <span className="happy-automaton__log-text">
-                                                {line.text}
+                                                {props.modelError}
                                             </span>
-                                        </li>
-                                    ))}
-                                </ol>
-                            </ScrollArea>
-                        )
-                    }
-                    now={props.now}
-                    status={automaton.status}
-                />
+                                        )}
+                                    </div>
+                                )}
+                            </>
+                        }
+                        foot={
+                            automaton.log.length === 0 ? (
+                                <p className="happy-automaton__log-empty">Nothing logged yet</p>
+                            ) : (
+                                // The scrollport runs bottom up, so it opens on the newest
+                                // line and stays there as lines arrive, with no script.
+                                <ScrollArea
+                                    aria-label="Log"
+                                    className="happy-automaton__log"
+                                    data-happy-desktop-ui="happy-automaton-log"
+                                    viewportClassName="happy-automaton__log-viewport"
+                                >
+                                    <ol className="happy-automaton__log-lines">
+                                        {automaton.log.map((line) => (
+                                            <li className="happy-automaton__log-line" key={line.id}>
+                                                <time
+                                                    className="happy-automaton__log-time"
+                                                    dateTime={new Date(line.at).toISOString()}
+                                                >
+                                                    {localClockTime(line.at)}
+                                                </time>
+                                                <span className="happy-automaton__log-text">
+                                                    {line.text}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                </ScrollArea>
+                            )
+                        }
+                        now={props.now}
+                        status={automaton.status}
+                    />
+                    {props.activities.length === 0 ? null : (
+                        // Oldest first, so a new card arrives under the ones there and
+                        // nothing above it moves.
+                        <div
+                            className="happy-automaton__activities"
+                            data-happy-desktop-ui="happy-automaton-activities"
+                        >
+                            {props.activities.map(({ id, ...card }) => (
+                                <HappyAgentActivityCard key={id} {...card} />
+                            ))}
+                        </div>
+                    )}
+                </div>
             </InfiniteCanvas>
             {/* The window's band, untitled and laid over the canvas: the dots run
                 to the window's top edge, and the band stays the window's handle. */}

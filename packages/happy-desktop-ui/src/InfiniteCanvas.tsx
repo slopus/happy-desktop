@@ -20,6 +20,12 @@ const BASE_INSET = 40;
 /** The room left around everything when it is all shown. */
 const FIT_INSET = 48;
 const SCALE_EPSILON = 0.001;
+/**
+ * How far a press travels before it drags the canvas. Until then it is a
+ * press like any other, so a button or a picker standing on the canvas
+ * still takes its click.
+ */
+const DRAG_THRESHOLD = 4;
 
 /** The base focused: in from the frame's top left, below whatever chrome lies over its top. */
 function baseView(insetTop: number): CanvasView {
@@ -75,15 +81,29 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
     const [view, setView] = useState<CanvasView>(() => baseView(insetTop));
     const frame = useRef<HTMLDivElement>(null);
     const world = useRef<HTMLDivElement>(null);
-    const drag = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+    const drag = useRef<{
+        pointerId: number;
+        x: number;
+        y: number;
+        /** The press has travelled past `DRAG_THRESHOLD` and holds the pointer. */
+        moving: boolean;
+    } | null>(null);
 
     // eslint-disable-next-line happy-react/no-layout-effect -- a pinch and a modified wheel must cancel the page's own zoom, which a React wheel handler cannot do because React attaches wheel passively at the root
     useLayoutEffect(() => {
         const element = frame.current;
         if (!element) return;
         const wheel = (event: WheelEvent): void => {
+            const zooming = event.ctrlKey || event.metaKey;
+            // A scrollport standing on the canvas, such as a log, scrolls itself.
+            if (
+                !zooming &&
+                event.target instanceof Element &&
+                event.target.closest("[data-scrollbar-viewport]") !== null
+            )
+                return;
             event.preventDefault();
-            if (!(event.ctrlKey || event.metaKey)) {
+            if (!zooming) {
                 setView((current) => ({
                     ...current,
                     x: current.x - event.deltaX,
@@ -161,22 +181,32 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
             data-happy-desktop-ui="infinite-canvas"
             data-testid={props["data-testid"]}
             onPointerCancel={(event) => {
-                if (drag.current?.pointerId === event.pointerId) drag.current = null;
+                if (drag.current?.pointerId !== event.pointerId) return;
+                drag.current = null;
+                event.currentTarget.removeAttribute("data-dragging");
             }}
             onPointerDown={(event) => {
                 if (event.button !== 0) return;
                 // The bar's own controls press as buttons, never as a drag.
                 if ((event.target as HTMLElement).closest(".happy-infinite-canvas__tools")) return;
-                drag.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
-                event.currentTarget.setPointerCapture(event.pointerId);
-                event.currentTarget.setAttribute("data-dragging", "");
+                drag.current = {
+                    pointerId: event.pointerId,
+                    x: event.clientX,
+                    y: event.clientY,
+                    moving: false,
+                };
             }}
             onPointerMove={(event) => {
                 const held = drag.current;
                 if (held?.pointerId !== event.pointerId) return;
                 const dx = event.clientX - held.x;
                 const dy = event.clientY - held.y;
-                drag.current = { ...held, x: event.clientX, y: event.clientY };
+                if (!held.moving) {
+                    if (Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    event.currentTarget.setAttribute("data-dragging", "");
+                }
+                drag.current = { ...held, x: event.clientX, y: event.clientY, moving: true };
                 setView((previous) => ({ ...previous, x: previous.x + dx, y: previous.y + dy }));
             }}
             onPointerUp={(event) => {

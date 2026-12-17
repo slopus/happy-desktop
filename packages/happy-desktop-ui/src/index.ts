@@ -188,6 +188,7 @@ export { AudienceToggle, type AudienceToggleProps, type AudienceValue } from "./
 export {
     Composer,
     type ComposerAttachmentsOrigin,
+    type ComposerDensity,
     composerTypingFocusAtEnd,
     type ComposerProps,
     ContextChips,

@@ -9,10 +9,27 @@ import type {
     HappyAgentAutomataStore,
     HappyAgentAutomaton,
     HappyAgentAutomatonId,
+    HappyAgentAutomatonModel,
 } from "./automatonTypes.js";
+import type { UserError } from "../types.js";
 
 const AUTOMATA_NONE: readonly HappyAgentAutomaton[] = [];
 const CHATS_CLOSED_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
+const MODELS_PENDING_NONE: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel> = new Map();
+const MODEL_ERRORS_NONE: ReadonlyMap<HappyAgentAutomatonId, UserError> = new Map();
+
+/** A map with `id` set to `value`, or left out when `value` is undefined. */
+function mapWith<Value>(
+    map: ReadonlyMap<HappyAgentAutomatonId, Value>,
+    id: HappyAgentAutomatonId,
+    value: Value | undefined,
+): ReadonlyMap<HappyAgentAutomatonId, Value> {
+    if (value === undefined && !map.has(id)) return map;
+    const next = new Map(map);
+    if (value === undefined) next.delete(id);
+    else next.set(id, value);
+    return next;
+}
 
 /**
  * Where an automaton's chat is opened: its root agent's own conversation. On
@@ -68,7 +85,11 @@ export function automataListStoreCreate(deps: {
         loading: true,
         error: null,
         chatsClosed: CHATS_CLOSED_NONE,
+        modelsPending: MODELS_PENDING_NONE,
+        modelErrors: MODEL_ERRORS_NONE,
     };
+    /** The latest model change sent for each automaton; an older answer is ignored. */
+    const modelMutations = new Map<HappyAgentAutomatonId, string>();
     let following: AbortController | undefined;
     let disposed = false;
     /** Reads by id on their way, and whether another was asked for meanwhile. */
@@ -81,7 +102,9 @@ export function automataListStoreCreate(deps: {
             merged.automata === snapshot.automata &&
             merged.loading === snapshot.loading &&
             merged.error === snapshot.error &&
-            merged.chatsClosed === snapshot.chatsClosed
+            merged.chatsClosed === snapshot.chatsClosed &&
+            merged.modelsPending === snapshot.modelsPending &&
+            merged.modelErrors === snapshot.modelErrors
         )
             return;
         snapshot = merged;
@@ -193,6 +216,39 @@ export function automataListStoreCreate(deps: {
             if (open) chatsClosed.delete(automatonId);
             else chatsClosed.add(automatonId);
             publish({ chatsClosed });
+        },
+        modelUpdate(automatonId, model) {
+            const automaton = snapshot.automata.find((entry) => entry.id === automatonId);
+            if (disposed || !automaton) return;
+            const mutationId = crypto.randomUUID();
+            modelMutations.set(automatonId, mutationId);
+            publish({
+                modelsPending: mapWith(snapshot.modelsPending, automatonId, model),
+                modelErrors: mapWith(snapshot.modelErrors, automatonId, undefined),
+            });
+            const latest = () => !disposed && modelMutations.get(automatonId) === mutationId;
+            void api.modelUpdate(automaton, model, mutationId).then(
+                (changed) => {
+                    if (!latest()) return;
+                    modelMutations.delete(automatonId);
+                    adopt(automatonId, changed);
+                    publish({
+                        modelsPending: mapWith(snapshot.modelsPending, automatonId, undefined),
+                    });
+                },
+                (error: unknown) => {
+                    if (!latest()) return;
+                    modelMutations.delete(automatonId);
+                    publish({
+                        modelsPending: mapWith(snapshot.modelsPending, automatonId, undefined),
+                        modelErrors: mapWith(
+                            snapshot.modelErrors,
+                            automatonId,
+                            happyAgentUserError(error),
+                        ),
+                    });
+                },
+            );
         },
         async automatonFind(automatonId, signal) {
             const held = snapshot.automata.find((automaton) => automaton.id === automatonId);

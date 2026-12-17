@@ -7,10 +7,12 @@ import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
 } from "../happyAgent/happyAgentProviderCredentials.js";
+import { happyAgentThinkingLevelRead } from "../happyAgent/happyAgentSupport.js";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type {
     HappyAgentAutomaton,
     HappyAgentAutomatonId,
+    HappyAgentAutomatonModel,
     HappyAgentAutomatonStatus,
 } from "./automatonTypes.js";
 
@@ -112,6 +114,19 @@ function statusRead(value: unknown): HappyAgentAutomatonStatus | undefined {
 }
 
 /** Who made it: a user id, or a user named by one. */
+function modelRead(value: unknown): HappyAgentAutomatonModel | undefined {
+    const model = recordOf(value);
+    const effort = happyAgentThinkingLevelRead(model?.effort);
+    if (!model || !isString(model.providerId) || !isString(model.modelId) || !effort)
+        return undefined;
+    return {
+        providerId: model.providerId,
+        modelId: model.modelId,
+        effort,
+        serviceTier: isString(model.serviceTier) ? model.serviceTier : null,
+    };
+}
+
 function userIdRead(value: unknown): string | null {
     if (isString(value)) return value;
     const id = recordOf(value)?.id;
@@ -137,11 +152,13 @@ export function happyAgentAutomatonRead(
     const id = happyAgentAutomatonIdRead(automaton?.id);
     const agent = recordOf(automaton?.agent);
     const status = statusRead(automaton?.status);
+    const model = modelRead(automaton?.model);
     if (
         !automaton ||
         !id ||
         !agent ||
         !status ||
+        !model ||
         !isString(automaton.name) ||
         !isString(automaton.username) ||
         !isString(automaton.agentId) ||
@@ -169,6 +186,7 @@ export function happyAgentAutomatonRead(
         subtaskIds: subtaskIdsRead(agent),
         createdByUserId: userIdRead(automaton.createdByUser),
         status,
+        model,
         version: automaton.version,
         createdAt: automaton.createdAt,
         updatedAt: automaton.updatedAt,
@@ -195,6 +213,16 @@ export interface HappyAgentAutomataApi {
     list(signal?: AbortSignal): Promise<readonly HappyAgentAutomaton[] | null>;
     /** `GET /v0/automata/:id`: the automaton, or `null` when it is gone or not the reader's. */
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
+    /**
+     * `PATCH /v0/automata/:id` with the model alone, against the version it
+     * replaces; the automaton as changed. A model the catalog refuses is a
+     * `400` with the catalog's words.
+     */
+    modelUpdate(
+        automaton: Pick<HappyAgentAutomaton, "id" | "version">,
+        model: HappyAgentAutomatonModel,
+        mutationId: string,
+    ): Promise<HappyAgentAutomaton>;
 }
 
 export function happyAgentAutomataApiCreate(
@@ -235,6 +263,24 @@ export function happyAgentAutomataApiCreate(
                     return null;
                 throw error;
             }
+        },
+        async modelUpdate(automaton, model, mutationId) {
+            return automatonOf(
+                await request(
+                    "PATCH",
+                    path(automaton.id),
+                    {
+                        model: {
+                            providerId: model.providerId,
+                            modelId: model.modelId,
+                            effort: model.effort,
+                            serviceTier: model.serviceTier,
+                        },
+                        mutationId,
+                    },
+                    { "if-match": automaton.version },
+                ),
+            );
         },
     };
 }

@@ -58,9 +58,42 @@
     pointer-events: auto;
 }
 
+/* The base: the automaton's card, then its open activities under it, one column. */
+.happy-automaton__base {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 360px;
+}
+
+.happy-automaton__activities {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* The model it runs on, under its name; a refusal says why beside it. */
+.happy-automaton__model {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: -4px 0 0 -8px;
+}
+
+.happy-automaton__model-error {
+    min-width: 0;
+    color: var(--text-destructive);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
 /* The automaton's own card at the base: a square tile, a character's, headed
    by its face and name, then where it stands, then its log at the foot. */
 .happy-automaton-status.happy-automaton__card {
+    flex: none;
     gap: 8px;
     width: 360px;
     height: 360px;
@@ -68,7 +101,7 @@
 }
 
 .happy-automaton__card > .happy-automaton__identity {
-    margin-bottom: 8px;
+    margin-bottom: 4px;
 }
 
 .happy-automaton__card .happy-automaton-status__title {

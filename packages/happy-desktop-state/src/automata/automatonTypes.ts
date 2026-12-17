@@ -3,6 +3,8 @@ import type {
     HappyAgentActivityState,
     HappyAgentActivityStatus,
 } from "../activities/activityTypes.js";
+import type { HappyAgentThinkingLevel } from "../happyAgent/happyAgentTypes.js";
+import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 import type { UserError } from "../types.js";
 
 declare const happyAgentAutomatonIdBrand: unique symbol;
@@ -30,6 +32,18 @@ export interface HappyAgentAutomatonStatus {
 }
 
 /**
+ * The model an automaton runs on: one of its settings, which wins over any
+ * model a message to its agent names, and applies from its agent's next run.
+ */
+export interface HappyAgentAutomatonModel {
+    readonly providerId: string;
+    readonly modelId: string;
+    readonly effort: HappyAgentThinkingLevel;
+    /** `null` for the account's default tier. */
+    readonly serviceTier: HappyAgentServiceTier | null;
+}
+
+/**
  * An automaton: an agent with a bot's identity. Its chat is its root agent's
  * own conversation, shown with only people's messages and its replies.
  */
@@ -45,6 +59,7 @@ export interface HappyAgentAutomaton {
     readonly subtaskIds: readonly string[];
     readonly createdByUserId: string | null;
     readonly status: HappyAgentAutomatonStatus;
+    readonly model: HappyAgentAutomatonModel;
     /**
      * New on every write. Compared for equality only, never parsed or ordered;
      * sent back as `If-Match` on a rename or an archive.
@@ -75,6 +90,13 @@ export interface HappyAgentAutomataSnapshot {
     readonly error: UserError | null;
     /** The automata whose chat panel the reader folded away; every other one is open. */
     readonly chatsClosed: ReadonlySet<HappyAgentAutomatonId>;
+    /**
+     * A model change on its way, by automaton: shown in place of the
+     * automaton's own until the server answers.
+     */
+    readonly modelsPending: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel>;
+    /** The last model change the server refused, by automaton, until the next one. */
+    readonly modelErrors: ReadonlyMap<HappyAgentAutomatonId, UserError>;
 }
 
 /**
@@ -86,6 +108,11 @@ export interface HappyAgentAutomataStore {
     subscribe(listener: () => void): () => void;
     /** Opens or folds away one automaton's chat panel, for this window. */
     chatOpenUpdate(automatonId: HappyAgentAutomatonId, open: boolean): void;
+    /**
+     * Changes the model an automaton runs on. Shown at once in
+     * `modelsPending`; a refusal lands in `modelErrors` with the server's words.
+     */
+    modelUpdate(automatonId: HappyAgentAutomatonId, model: HappyAgentAutomatonModel): void;
     /**
      * The automaton as held, or as read from the server when it is not held
      * yet; `null` when it is gone or not the reader's.
