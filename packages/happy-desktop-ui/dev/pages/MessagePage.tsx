@@ -174,6 +174,35 @@ export function MessagePage() {
             </Specimen>
 
             <Specimen
+                detail="Reader may react: chips toggle, a trailing 32px face chip adds one · they wrap at the content column with a 6px gap · read-only chips (above) are not buttons"
+                label="Message — reactions the reader may change"
+                number="02b"
+                stage="app"
+            >
+                {channelFrame(
+                    <Message
+                        author="Mia"
+                        body="Venue is booked for Thursday; the caterer confirms tomorrow."
+                        initials="MI"
+                        onReactionAdd={() => {}}
+                        onReactionSelect={() => {}}
+                        reactions={[
+                            { count: 1, emoji: "👍", label: "Alex" },
+                            { active: true, count: 2, emoji: "❤️", label: "You and Alex" },
+                            { count: 12, emoji: "😂", label: "Alex, Sam and 10 others" },
+                            { count: 3, emoji: "🎉", label: "Alex, Sam and Kim" },
+                            { active: true, count: 1, emoji: "👀", label: "You" },
+                            { count: 128, emoji: "🙏", label: "Sam and 127 others" },
+                            { count: 4, emoji: "✅", label: "Alex, Sam, Kim and Lee" },
+                            { count: 2, emoji: "🔥", label: "Kim and Lee" },
+                        ]}
+                        time="10:52"
+                        tone="violet"
+                    />,
+                )}
+            </Specimen>
+
+            <Specimen
                 detail="children slot renders full-width below the body, 8px top margin"
                 label="Message — attachment card"
                 number="03"

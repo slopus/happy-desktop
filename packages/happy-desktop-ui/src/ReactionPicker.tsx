@@ -21,7 +21,8 @@ const VIEWPORT_MARGIN = 8;
  * The emoji picker for reacting to a message, opened at a point as a context
  * menu is: controlled by its owner, hung off the window's overlay lane, and
  * measured on commit to stay inside the window. The catalog is read the first
- * time any picker opens; until then the quick reactions alone are offered.
+ * time any picker opens; until then the quick reactions alone are offered, in
+ * a card already the catalog's size, so it stays where it was placed.
  */
 export function ReactionPicker(props: ReactionPickerProps) {
     const { x, y } = props;
@@ -95,13 +96,19 @@ function ReactionPickerCatalog(props: { readonly onSelect: (emoji: string) => vo
     const catalog = use(reactionEmojiCatalog());
     const [query, setQuery] = useState("");
     return (
-        <EmojiPicker
-            emoji={[...catalog.search(query)]}
-            onQueryChange={setQuery}
-            onSelect={props.onSelect}
-            query={query}
-            recent={[...REACTION_EMOJI_QUICK]}
-            recentLabel="Quick reactions"
-        />
+        // The search field arrives with the catalog, which may be after the picker opened.
+        <div
+            className="happy-reaction-picker__catalog"
+            ref={(node) => node?.querySelector<HTMLInputElement>("input")?.focus()}
+        >
+            <EmojiPicker
+                emoji={[...catalog.search(query)]}
+                onQueryChange={setQuery}
+                onSelect={props.onSelect}
+                query={query}
+                recent={[...REACTION_EMOJI_QUICK]}
+                recentLabel="Quick reactions"
+            />
+        </div>
     );
 }

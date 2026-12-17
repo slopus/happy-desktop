@@ -596,6 +596,8 @@ export interface SessionState {
     readonly delivery?: CloudDelivery;
     /** The reactions on the messages held, by message ID; only messages that have some. */
     readonly reactions?: ReadonlyMap<string, readonly SessionReaction[]>;
+    /** The last reaction of the reader's the server refused or could not be reached for; gone once they react again. */
+    readonly reactionFailure?: { readonly key: number; readonly message: string };
     /** True until the first durable history snapshot arrives, even if selection is already known. */
     historyLoading?: boolean;
     /**
@@ -1086,8 +1088,8 @@ export interface HappyAgentSessionConnection {
     messageWindowRead: (messageId: string) => Promise<"held" | "missing">;
     /** Reads on into the hole a window read around an older message left. */
     gapFill: () => void;
-    /** Turns the reader's own reaction with this emoji on one held message on or off. */
-    reactionToggle: (messageId: string, emoji: string) => void;
+    /** Puts the reader's own reaction with this emoji on one held message, or takes it off. */
+    reactionSet: (messageId: string, emoji: string, on: boolean) => void;
     /**
      * Whether this reader follows the newest content. While every reader of a session does, a
      * session that keeps growing lets go of all but its latest page; one that has not said so is

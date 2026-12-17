@@ -496,7 +496,7 @@ export function HappyMessagingView(props: {
                 onMessageUnreadMark={store.messageUnreadMark}
                 {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
                 {...(props.reactions && snapshot.membership !== null
-                    ? { onReactionToggle: store.messageReactionToggle }
+                    ? { onReactionSet: store.messageReactionSet }
                     : {})}
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}

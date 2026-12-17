@@ -168,6 +168,10 @@
     border-color: var(--divider);
 }
 
+.happy-reaction-chip[data-readonly] {
+    cursor: default;
+}
+
 .happy-reaction-chip:focus-visible {
     outline: 2px solid var(--radio-active);
     outline-offset: 2px;
@@ -193,6 +197,8 @@
 
 .happy-reaction-chip__count {
     display: block;
+    flex: none;
+    text-align: center;
     font-family: var(--happy-font-mono);
     font-size: 11px;
     font-weight: 700;

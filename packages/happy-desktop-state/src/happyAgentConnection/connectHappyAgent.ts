@@ -357,6 +357,8 @@ interface SessionEntry {
     gapFilling: boolean;
     /** Counts window reads, so a window that lands after a newer one was asked for is let go. */
     windowReads: number;
+    /** The last reaction of the reader's the server refused or could not be reached for. */
+    reactionFailure?: { readonly key: number; readonly message: string };
     /** The reactions last projected, kept while what they were made from is unchanged. */
     reactionsShown?: {
         readonly from: readonly (readonly HappyReactionShown[])[];
@@ -572,15 +574,29 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
     /**
      * The reactions on the messages held (`capabilities.reactions`), kept
      * beside them: a read of a message carries them, events change them.
-     * Made once the cloud request is; by message, with the agent each is in.
+     * Made once the cloud request is; kept by the agent and the message.
      */
     let reactionsKeeper: HappyMessageReactionsKeeper | undefined;
-    const reactionAgents = new Map<string, string>();
+    const reactionKey = (agentId: string, messageId: string): string => `${agentId}/${messageId}`;
+    const reactionKeyParse = (
+        key: string,
+    ): { readonly agentId: string; readonly messageId: string } => {
+        const at = key.indexOf("/");
+        return { agentId: key.slice(0, at), messageId: key.slice(at + 1) };
+    };
+    /** Read with the history that carried them, and published with it. */
     const reactionsAdopt = (agentId: string, message: Message): void => {
-        const held = happyMessageReactionsRead(message);
-        if (held === undefined || reactionsKeeper === undefined) return;
-        reactionAgents.set(message.id, agentId);
-        reactionsKeeper.adopt(message.id, held);
+        reactionsKeeper?.adopt(
+            reactionKey(agentId, message.id),
+            happyMessageReactionsRead(message),
+        );
+    };
+    /** Lets go of the reactions of messages no longer held. */
+    const reactionsSweep = (): void => {
+        reactionsKeeper?.retain((key) => {
+            const { agentId, messageId } = reactionKeyParse(key);
+            return sessions.get(agentId)?.messages.has(messageId) === true;
+        });
     };
     const ingestSessionHistory = (
         entry: SessionEntry,
@@ -593,6 +609,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         for (const run of runs)
             for (const message of run.messages) reactionsAdopt(entry.id, message);
         for (const message of pending) reactionsAdopt(entry.id, message);
+        reactionsSweep();
         for (const run of runs)
             for (const message of run.messages) {
                 if (messageProblem(message) !== undefined) continue;
@@ -1299,7 +1316,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         const from: (readonly HappyReactionShown[])[] = [];
         if (keeper !== undefined)
             for (const id of entry.messages.keys()) {
-                const shown = keeper.shown(id);
+                const shown = keeper.shown(reactionKey(entry.id, id));
                 if (shown === undefined) continue;
                 ids.push(id);
                 from.push(shown);
@@ -1355,6 +1372,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             ...(entry.gap === undefined ? {} : { gapAfterRunId: entry.gap.runId }),
             messages: [...entry.messages.values()],
             reactions: sessionReactionsOf(entry),
+            ...(entry.reactionFailure === undefined
+                ? {}
+                : { reactionFailure: entry.reactionFailure }),
             invalidMessages: [...entry.invalidMessages.values()],
             userProfiles: users.profiles,
             currentUserId,
@@ -2669,6 +2689,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (stale !== undefined && stale.subscribers.size === 0) {
                     clearUserIndex(stale);
                     sessions.delete(id);
+                    reactionsSweep();
                 }
             }
             for (const agent of recent) {
@@ -3361,15 +3382,12 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         if (happyCloud && cloudEvent.type === "message.reactions.updated") {
             const change = happyReactionsChangeRead(cloudEvent.payload);
             const agentId = (cloudEvent.payload as { readonly agentId?: unknown } | null)?.agentId;
-            // A message not held is read with its reactions when it is.
-            if (
-                change === undefined ||
-                typeof agentId !== "string" ||
-                sessions.get(agentId)?.messages.has(change.messageId) !== true
-            )
-                return;
-            reactionAgents.set(change.messageId, agentId);
-            reactionsKeeper?.changed(change);
+            if (change === undefined || typeof agentId !== "string") return;
+            // One for a message not held yet, such as while its history is read, waits for it.
+            reactionsKeeper?.changed(
+                { ...change, messageId: reactionKey(agentId, change.messageId) },
+                sessions.get(agentId)?.messages.has(change.messageId) === true,
+            );
             return;
         }
         // An event announces a revision; the authenticated snapshot confirms it.
@@ -3852,6 +3870,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         entry.runsOrdered = undefined;
         entry.hasMore = true;
         if (entry.gap !== undefined && !entry.runs.has(entry.gap.runId)) entry.gap = undefined;
+        reactionsSweep();
         clearUserIndex(entry);
         for (const { message } of entry.messages.values()) indexMessageUser(entry, message);
         if (watched) publishSession(entry);
@@ -5436,27 +5455,31 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
               ...(options.fetch ? { fetch: options.fetch } : {}),
           })
         : undefined;
+    let reactionFailures = 0;
     reactionsKeeper =
         cloudRequest === undefined
             ? undefined
             : happyMessageReactionsKeeperCreate({
                   request: cloudRequest,
-                  path: (messageId) =>
-                      `v0/agents/${encodeURIComponent(reactionAgents.get(messageId) ?? "")}/messages/${encodeURIComponent(messageId)}/reactions`,
+                  path: (key) => {
+                      const { agentId, messageId } = reactionKeyParse(key);
+                      return `v0/agents/${encodeURIComponent(agentId)}/messages/${encodeURIComponent(messageId)}/reactions`;
+                  },
                   viewer: () =>
                       currentUserId === undefined ? undefined : { kind: "user", id: currentUserId },
                   idCreate: nextId,
-                  onChange: (messageId) => {
-                      const entry = sessions.get(reactionAgents.get(messageId) ?? "");
+                  onChange: (key) => {
+                      const entry = sessions.get(reactionKeyParse(key).agentId);
                       if (entry !== undefined) publishSession(entry);
                   },
-                  onRefusal: (error) =>
-                      reportDebug({
-                          detail: debugDetail({ message: error.message }),
-                          level: "warning",
-                          message: "A reaction was refused",
-                          source: "sse",
-                      }),
+                  // Said in the conversation, until the reader reacts again.
+                  onRefusal: (key, error) => {
+                      const entry = sessions.get(reactionKeyParse(key).agentId);
+                      if (entry === undefined) return;
+                      reactionFailures += 1;
+                      entry.reactionFailure = { key: reactionFailures, message: error.message };
+                      publishSession(entry);
+                  },
               });
 
     let taskPinsWantedRevision = 0;
@@ -6654,10 +6677,13 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 gapFill: () => {
                     void gapFill(connectedEntry);
                 },
-                reactionToggle: (messageId, emoji) => {
+                reactionSet: (messageId, emoji, on) => {
                     if (!connectedEntry.messages.has(messageId)) return;
-                    reactionAgents.set(messageId, connectedEntry.id);
-                    reactionsKeeper?.toggle(messageId, emoji);
+                    if (connectedEntry.reactionFailure !== undefined) {
+                        connectedEntry.reactionFailure = undefined;
+                        publishSession(connectedEntry);
+                    }
+                    reactionsKeeper?.set(reactionKey(connectedEntry.id, messageId), emoji, on);
                 },
                 followingSet: (following) => {
                     subscriber.following = following;
@@ -8212,6 +8238,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             groupSubscribers.clear();
             for (const entry of sessions.values()) entry.subscribers.clear();
             sessions.clear();
+            reactionsKeeper?.dispose();
             userSessions.clear();
             intendedModes.clear();
             modeSaves.clear();
@@ -8333,6 +8360,7 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                 if (message.runId !== null && !tailIds.has(message.runId))
                     entry.messages.delete(id);
             entry.runsOrdered = undefined;
+            reactionsSweep();
         }
         const oldestHeld = runsOrderedOf(entry)[0];
         ingestSessionHistory(entry, window, []);

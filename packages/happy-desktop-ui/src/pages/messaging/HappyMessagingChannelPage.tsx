@@ -90,8 +90,8 @@ export interface HappyMessagingChannelPageProps {
     initialScrollPosition?: MessageListScrollPosition;
     /** Offers "Copy link" on each message, putting a link to it on the clipboard. */
     onMessageLinkCopy?: (messageId: string) => void;
-    /** Lets the reader react to messages, turning their own reaction with an emoji on or off. */
-    onReactionToggle?: (messageId: HappyMessagingMessageId, emoji: string) => void;
+    /** Lets the reader react to messages, putting their own reaction with an emoji on or off. */
+    onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
     onMessageEditStart: (messageId: HappyMessagingMessageId) => void;
     onMessageEditTextChange: (text: string) => void;
@@ -400,16 +400,17 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                       props.onMessageLinkCopy?.(entry.message.id),
                               }
                             : {})}
-                        {...(props.onReactionToggle
+                        {...(props.onReactionSet
                             ? {
-                                  onReactionToggle: (
+                                  onReactionSet: (
                                       entry: ConversationMessageEntry,
                                       emoji: string,
+                                      on: boolean,
                                   ) => {
                                       const message = messages.find(
                                           (held) => held.id === entry.message.id,
                                       );
-                                      if (message) props.onReactionToggle?.(message.id, emoji);
+                                      if (message) props.onReactionSet?.(message.id, emoji, on);
                                   },
                               }
                             : {})}

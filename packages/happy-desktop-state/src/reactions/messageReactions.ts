@@ -118,12 +118,23 @@ export function happyReactionsChangeRead(value: unknown): HappyReactionsChange |
 export interface HappyMessageReactionsKeeper {
     /** What to show on one message; `undefined` for none. */
     shown(messageId: string): readonly HappyReactionShown[] | undefined;
-    /** Takes a message's reactions as a read of it carried them; an older revision is let go. */
-    adopt(messageId: string, held: HappyMessageReactions | undefined): void;
-    /** Applies one change announced for a held message, or reads its reactions again after a gap. */
-    changed(change: HappyReactionsChange): void;
-    /** Turns the reader's own reaction with this emoji on or off. */
-    toggle(messageId: string, emoji: string): void;
+    /**
+     * Takes a held message's reactions as a read of it carried them
+     * (`undefined`: it has none), with any change announced while it was not
+     * held yet. An older revision is let go. Answers whether what is shown
+     * changed; the caller publishes it with the rest of its read.
+     */
+    adopt(messageId: string, held: HappyMessageReactions | undefined): boolean;
+    /**
+     * Applies one change announced for a message, or reads its reactions
+     * again after a gap. One not `held` yet is kept, the newest per message,
+     * for when a read brings it.
+     */
+    changed(change: HappyReactionsChange, held: boolean): void;
+    /** Puts the reader's own reaction with this emoji on the message, or takes it off. */
+    set(messageId: string, emoji: string, on: boolean): void;
+    /** Lets go of every message `keep` refuses; one with a write still going ends it first. */
+    retain(keep: (messageId: string) => boolean): void;
     dispose(): void;
 }
 
@@ -133,17 +144,29 @@ interface Kept {
     readonly wanted: Map<string, { readonly on: boolean; readonly click: number }>;
     writing: boolean;
     rereading: boolean;
+    /** The newest revision announced; a read goes on until it holds it. */
+    announced: number;
+    /** No longer held: released once its writes end. */
+    released: boolean;
     shown: readonly HappyReactionShown[] | undefined;
 }
 
 const SHOWN_NONE: readonly HappyReactionShown[] = [];
 const RETRIES = 3;
+/** Changes announced for messages not held yet, kept for when a read brings them. */
+const UNHELD_LIMIT = 256;
+const NONE: HappyMessageReactions = { reactions: [], mine: [], revision: 0 };
+
+const pause = (milliseconds: number): Promise<void> =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /**
  * Keeps the reactions of the messages one surface holds: the server's, by
  * revision, and the reader's own changes over them until answered. Writes go
  * one at a time per message, each under one mutation ID for all its attempts;
- * an answer settles only the click it was sent for, so a later click wins.
+ * an answer settles only the click it was sent for, so a later click wins. A
+ * write whose outcome is unknown is followed by a read before anything else
+ * is judged against the server's state.
  */
 export function happyMessageReactionsKeeperCreate(deps: {
     readonly request: HappyCloudRequest;
@@ -151,12 +174,15 @@ export function happyMessageReactionsKeeperCreate(deps: {
     readonly path: (messageId: string) => string;
     readonly viewer: () => HappyReactor | undefined;
     readonly idCreate: () => string;
-    /** The reactions shown on this message changed. */
+    /** The reactions shown on this message changed outside a read the caller publishes. */
     readonly onChange: (messageId: string) => void;
-    /** A change the server refused, after the shown state went back. */
-    readonly onRefusal?: (error: UserError) => void;
+    /** A change the server refused or could not be reached for, after the shown state went back. */
+    readonly onRefusal?: (messageId: string, error: UserError) => void;
+    /** The message is no longer kept. */
+    readonly onRelease?: (messageId: string) => void;
 }): HappyMessageReactionsKeeper {
     const kept = new Map<string, Kept>();
+    const unheld = new Map<string, HappyReactionsChange>();
     let clicks = 0;
     let disposed = false;
 
@@ -168,11 +194,21 @@ export function happyMessageReactionsKeeperCreate(deps: {
                 wanted: new Map(),
                 writing: false,
                 rereading: false,
+                announced: 0,
+                released: false,
                 shown: undefined,
             };
             kept.set(messageId, entry);
         }
         return entry;
+    };
+
+    /** Drops a released message once nothing of the reader's is still on its way. */
+    const releaseSettled = (messageId: string, entry: Kept): void => {
+        if (!entry.released || entry.writing || entry.wanted.size > 0) return;
+        if (kept.get(messageId) !== entry) return;
+        kept.delete(messageId);
+        deps.onRelease?.(messageId);
     };
 
     const shownOf = (entry: Kept): readonly HappyReactionShown[] | undefined => {
@@ -241,12 +277,13 @@ export function happyMessageReactionsKeeperCreate(deps: {
                 );
             }));
 
-    /** Works the shown state out again, and says so only when it changed. */
-    const settle = (messageId: string, entry: Kept): void => {
+    /** Works the shown state out again; answers whether it changed, said unless `quiet`. */
+    const settle = (messageId: string, entry: Kept, quiet = false): boolean => {
         const next = shownOf(entry);
-        if (shownEqual(next, entry.shown)) return;
+        if (shownEqual(next, entry.shown)) return false;
         entry.shown = next;
-        deps.onChange(messageId);
+        if (!quiet) deps.onChange(messageId);
+        return true;
     };
 
     const confirm = (entry: Kept, held: HappyMessageReactions): void => {
@@ -254,22 +291,72 @@ export function happyMessageReactionsKeeperCreate(deps: {
         entry.confirmed = held;
     };
 
-    const reread = (messageId: string): void => {
-        const entry = keptOf(messageId);
+    /** One read of a message's reactions; `undefined` when it went unanswered. */
+    const readOnce = async (messageId: string): Promise<HappyMessageReactions | undefined> => {
+        try {
+            return happyMessageReactionsRead(await deps.request("GET", deps.path(messageId)));
+        } catch {
+            return undefined;
+        }
+    };
+
+    /** Reads a message's reactions until they hold the newest revision announced. */
+    const reread = (messageId: string, entry: Kept, revision: number): void => {
+        entry.announced = Math.max(entry.announced, revision);
         if (entry.rereading || disposed) return;
         entry.rereading = true;
-        void deps
-            .request("GET", deps.path(messageId))
-            .then((answer) => {
-                const held = happyMessageReactionsRead(answer);
-                if (held === undefined || disposed) return;
-                confirm(entry, held);
-                settle(messageId, entry);
-            })
-            .catch(() => undefined)
-            .finally(() => {
+        void (async () => {
+            let misses = 0;
+            try {
+                while (
+                    !disposed &&
+                    kept.get(messageId) === entry &&
+                    (entry.confirmed?.revision ?? 0) < entry.announced &&
+                    misses < RETRIES
+                ) {
+                    const before = entry.confirmed?.revision ?? 0;
+                    const held = await readOnce(messageId);
+                    if (disposed) return;
+                    if (held !== undefined) {
+                        confirm(entry, held);
+                        settle(messageId, entry);
+                    }
+                    // Unanswered, or answered from before the change announced: again, a little later.
+                    if ((entry.confirmed?.revision ?? 0) <= before) {
+                        misses += 1;
+                        await pause(500 * 2 ** misses);
+                    }
+                }
+            } finally {
                 entry.rereading = false;
-            });
+            }
+        })();
+    };
+
+    const apply = (messageId: string, entry: Kept, change: HappyReactionsChange): void => {
+        const revision = entry.confirmed?.revision ?? 0;
+        if (change.revision <= revision) return;
+        // A change was missed, and the first 20 reactors cannot say whether the reader's own
+        // reaction is among the rest.
+        if (change.revision > revision + 1) {
+            reread(messageId, entry, change.revision);
+            return;
+        }
+        const viewer = deps.viewer();
+        const own =
+            viewer !== undefined &&
+            change.reactor.kind === viewer.kind &&
+            change.reactor.id === viewer.id;
+        const mine = new Set(entry.confirmed?.mine);
+        if (own) {
+            if (change.added) mine.add(change.emoji);
+            else mine.delete(change.emoji);
+        }
+        entry.confirmed = {
+            reactions: change.reactions,
+            mine: [...mine],
+            revision: change.revision,
+        };
     };
 
     /** Sends the wishes the server does not yet hold, one at a time. */
@@ -279,42 +366,69 @@ export function happyMessageReactionsKeeperCreate(deps: {
         try {
             for (;;) {
                 if (disposed) return;
-                const mine = new Set(entry.confirmed?.mine);
-                const next = [...entry.wanted].find(([emoji, { on }]) => mine.has(emoji) !== on);
                 // Every wish the server already holds is settled.
+                const mine = new Set(entry.confirmed?.mine);
                 for (const [emoji, { on }] of entry.wanted)
                     if (mine.has(emoji) === on) entry.wanted.delete(emoji);
-                if (next === undefined) {
+                const next = entry.wanted.entries().next();
+                if (next.done === true) {
                     settle(messageId, entry);
                     return;
                 }
-                const [emoji, wish] = next;
+                const [emoji, wish] = next.value;
                 const mutationId = deps.idCreate();
                 const route = `${deps.path(messageId)}/${encodeURIComponent(emoji)}?mutationId=${encodeURIComponent(mutationId)}`;
-                let answer: unknown;
-                let refusal: UserError | undefined;
+                let held: HappyMessageReactions | undefined;
+                let failure: unknown;
                 for (let attempt = 0; ; attempt += 1) {
                     try {
-                        answer = await deps.request(wish.on ? "PUT" : "DELETE", route);
+                        held = happyMessageReactionsRead(
+                            await deps.request(wish.on ? "PUT" : "DELETE", route),
+                        );
+                        failure = undefined;
                         break;
                     } catch (error) {
-                        if (error instanceof HappyCloudRequestRefusal || attempt + 1 >= RETRIES) {
-                            refusal = happyAgentUserError(error);
+                        failure = error;
+                        if (error instanceof HappyCloudRequestRefusal || attempt + 1 >= RETRIES)
                             break;
-                        }
-                        await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** attempt));
+                        await pause(500 * 2 ** attempt);
+                        if (disposed) return;
                     }
                 }
                 if (disposed) return;
-                const held = happyMessageReactionsRead(answer);
+                const refused = failure instanceof HappyCloudRequestRefusal;
+                // Lost answers leave the outcome unknown: the server is asked before
+                // anything else is judged against what it holds.
+                const uncertain = held === undefined && !refused;
+                if (uncertain) held = await readOnce(messageId);
+                if (disposed) return;
                 if (held !== undefined) confirm(entry, held);
-                // Only the click this write was for is settled; a later one stands.
                 if (entry.wanted.get(emoji)?.click === wish.click) entry.wanted.delete(emoji);
+                if (held === undefined && uncertain) {
+                    // Neither the write nor a read of it answered: the reader's other wishes
+                    // here are let go rather than judged against a state that may be stale.
+                    entry.wanted.clear();
+                    settle(messageId, entry);
+                    deps.onRefusal?.(messageId, happyAgentUserError(failure));
+                    return;
+                }
                 settle(messageId, entry);
-                if (refusal !== undefined) deps.onRefusal?.(refusal);
+                // A write the server answered, or one a read shows went through, is done.
+                const missed =
+                    uncertain &&
+                    !entry.wanted.has(emoji) &&
+                    new Set(entry.confirmed?.mine).has(emoji) !== wish.on;
+                if (refused || missed)
+                    deps.onRefusal?.(
+                        messageId,
+                        happyAgentUserError(
+                            failure ?? new Error("The reaction couldn't be changed."),
+                        ),
+                    );
             }
         } finally {
             entry.writing = false;
+            releaseSettled(messageId, entry);
         }
     };
 
@@ -324,51 +438,55 @@ export function happyMessageReactionsKeeperCreate(deps: {
             return shown === undefined || shown.length === 0 ? undefined : shown;
         },
         adopt(messageId, held) {
-            if (held === undefined || disposed) return;
+            if (disposed) return false;
+            const stashed = unheld.get(messageId);
+            if (held === undefined && stashed === undefined && !kept.has(messageId)) return false;
             const entry = keptOf(messageId);
-            confirm(entry, held);
-            settle(messageId, entry);
+            entry.released = false;
+            confirm(entry, held ?? NONE);
+            if (stashed !== undefined) {
+                unheld.delete(messageId);
+                apply(messageId, entry, stashed);
+            }
+            return settle(messageId, entry, true);
         },
-        changed(change) {
+        changed(change, held) {
             if (disposed) return;
-            const entry = keptOf(change.messageId);
-            const revision = entry.confirmed?.revision ?? 0;
-            if (change.revision <= revision) return;
-            // A change was missed, and the first 20 reactors cannot say whether the reader's own
-            // reaction is among the rest.
-            if (change.revision > revision + 1) {
-                reread(change.messageId);
+            const entry = kept.get(change.messageId);
+            if (!held || entry?.released === true) {
+                const stashed = unheld.get(change.messageId);
+                if (stashed !== undefined && stashed.revision >= change.revision) return;
+                unheld.delete(change.messageId);
+                unheld.set(change.messageId, change);
+                if (unheld.size > UNHELD_LIMIT) unheld.delete(unheld.keys().next().value!);
                 return;
             }
-            const viewer = deps.viewer();
-            const own =
-                viewer !== undefined &&
-                change.reactor.kind === viewer.kind &&
-                change.reactor.id === viewer.id;
-            const mine = new Set(entry.confirmed?.mine);
-            if (own) {
-                if (change.added) mine.add(change.emoji);
-                else mine.delete(change.emoji);
-            }
-            entry.confirmed = {
-                reactions: change.reactions,
-                mine: [...mine],
-                revision: change.revision,
-            };
-            settle(change.messageId, entry);
+            const target = entry ?? keptOf(change.messageId);
+            if (target.confirmed === undefined) target.confirmed = NONE;
+            apply(change.messageId, target, change);
+            settle(change.messageId, target);
         },
-        toggle(messageId, emoji) {
+        set(messageId, emoji, on) {
             if (disposed) return;
             const entry = keptOf(messageId);
-            const current = entry.shown?.find((reaction) => reaction.emoji === emoji);
+            entry.released = false;
             clicks += 1;
-            entry.wanted.set(emoji, { on: current?.mine !== true, click: clicks });
+            entry.wanted.set(emoji, { on, click: clicks });
             settle(messageId, entry);
             void write(messageId, entry);
+        },
+        retain(keep) {
+            if (disposed) return;
+            for (const [messageId, entry] of kept) {
+                if (keep(messageId)) continue;
+                entry.released = true;
+                releaseSettled(messageId, entry);
+            }
         },
         dispose() {
             disposed = true;
             kept.clear();
+            unheld.clear();
         },
     };
 }

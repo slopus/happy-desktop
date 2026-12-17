@@ -197,10 +197,10 @@ export type ConversationEntryViewProps = {
     /** Copies the link to one message the server holds, offered on its menu. */
     onMessageLinkCopy?: (entry: ConversationMessageEntry) => void;
     /**
-     * Lets the reader react to a sent message: a chip toggles their own
-     * reaction with its emoji, and "Add reaction" picks another.
+     * Lets the reader react to a sent message: a chip puts their own reaction
+     * with its emoji on or takes it off, and "Add reaction" puts on another.
      */
-    onReactionToggle?: (entry: ConversationMessageEntry, emoji: string) => void;
+    onReactionSet?: (entry: ConversationMessageEntry, emoji: string, on: boolean) => void;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -819,9 +819,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     const linkCopy = props.onMessageLinkCopy;
     const sent =
         entry.source === "server" && entry.pendingSend !== true && entry.delivery === "sent";
-    const reactionToggle = sent && !message.deleted ? props.onReactionToggle : undefined;
+    const reactionSet = sent && !message.deleted ? props.onReactionSet : undefined;
     const menuItems: readonly MenuItem[] = [
-        ...(reactionToggle ? [MESSAGE_REACTION_ADD] : []),
+        ...(reactionSet ? [MESSAGE_REACTION_ADD] : []),
         ...(actions ?? []).map((action) => MESSAGE_ACTIONS[action]),
         ...(linkCopy !== undefined && sent ? [MESSAGE_LINK_COPY] : []),
     ];
@@ -1074,9 +1074,16 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                           })),
                       }
                     : {})}
-                {...(reactionToggle
+                {...(reactionSet
                     ? {
-                          onReactionSelect: (emoji: string) => reactionToggle(entry, emoji),
+                          onReactionSelect: (emoji: string) =>
+                              reactionSet(
+                                  entry,
+                                  emoji,
+                                  !message.reactions.some(
+                                      (held) => held.reacted && (held.emoji ?? held.key) === emoji,
+                                  ),
+                              ),
                           onReactionAdd: (point: { readonly x: number; readonly y: number }) =>
                               setReactionPicker({ x: point.x, y: point.y }),
                       }
@@ -1137,21 +1144,15 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                 )}
             </Message>
             {fileMenu.menu}
-            {reactionPicker && reactionToggle ? (
+            {reactionPicker && reactionSet ? (
                 <ReactionPicker
                     x={reactionPicker.x}
                     y={reactionPicker.y}
                     onClose={() => setReactionPicker(undefined)}
                     onSelect={(emoji) => {
                         setReactionPicker(undefined);
-                        // A reaction the reader already has stays; picking it again is no change.
-                        if (
-                            message.reactions.some(
-                                (held) => held.reacted && (held.emoji ?? held.key) === emoji,
-                            )
-                        )
-                            return;
-                        reactionToggle(entry, emoji);
+                        // Picking puts a reaction on; one the reader already has stays.
+                        reactionSet(entry, emoji, true);
                     }}
                 />
             ) : null}

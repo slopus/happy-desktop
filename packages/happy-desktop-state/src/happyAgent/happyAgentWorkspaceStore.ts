@@ -436,6 +436,8 @@ export interface HappyAgentConversationSnapshot {
     readonly reactions?: true;
     /** A link to one of its messages was followed, and the reader may not see that message. */
     readonly messageUnavailable?: true;
+    /** The reader's last reaction here the server refused or could not be reached for. */
+    readonly reactionFailure?: { readonly key: number; readonly message: string };
     /**
      * Published as the conversation was left, standing in until it is read
      * back. Whatever it received while out of sight is not in it yet, so a
@@ -2577,11 +2579,14 @@ export interface HappyAgentWorkspaceStore {
     ): Promise<"shown" | "missing" | "superseded">;
     /** Puts away the notice that a message linked to is not available. */
     messageUnavailableDismiss(): void;
-    /** Turns the reader's own reaction with this emoji on a message of the open conversation on or off. */
-    messageReactionToggle(
+    /** Puts away what was said about a reaction that did not go through. */
+    reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
+    /** Puts the reader's own reaction with this emoji on a message of the open conversation, or takes it off. */
+    messageReactionSet(
         conversationId: HappyAgentSessionId,
         messageId: string,
         emoji: string,
+        on: boolean,
     ): void;
     /**
      * Records where one conversation is being read, so returning to it resumes
@@ -3645,6 +3650,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
             ...(client.reactionsSupported() ? { reactions: true as const } : {}),
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
+            ...(chat.reactionFailure ? { reactionFailure: chat.reactionFailure } : {}),
             ...(revealShown?.conversationId === chat.sessionId
                 ? {
                       revealKey: revealShown.nonce,
@@ -11583,9 +11589,13 @@ export function happyAgentWorkspaceStoreCreate(
                 return settle("missing");
             }
         },
-        messageReactionToggle(conversationId, messageId, emoji) {
+        messageReactionSet(conversationId, messageId, emoji, on) {
             if (disposed || openId !== conversationId) return;
-            chatStore?.messageReactionToggle(messageId, emoji);
+            chatStore?.messageReactionSet(messageId, emoji, on);
+        },
+        reactionFailureDismiss(conversationId) {
+            if (disposed || openId !== conversationId) return;
+            chatStore?.reactionFailureDismiss();
         },
         messageUnavailableDismiss() {
             if (disposed || revealMissing === undefined) return;

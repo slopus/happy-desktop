@@ -2275,7 +2275,7 @@ export function conversationRowHeight(
             height += messageReactionsHeight(
                 message.reactions.map((reaction) => reaction.count),
                 context.reactionAdd === true,
-                messageContentMeasure(context.width, treatment, people !== undefined),
+                messageContentMeasure(mediaWidth, treatment, people !== undefined),
             );
         return height;
     });
@@ -2284,7 +2284,7 @@ export function conversationRowHeight(
 /** `.happy-message__reactions`: its top margin, and the gap between chips and between lines. */
 const REACTIONS_MARGIN_TOP = 6;
 const REACTIONS_GAP = 6;
-/** `.happy-reaction-chip`: its height, and its width besides its count's digits. */
+/** `.happy-reaction-chip`: its height, its width besides its count, and each digit's set width. */
 const REACTION_CHIP_HEIGHT = 24;
 const REACTION_CHIP_CHROME = 41;
 const REACTION_COUNT_DIGIT = 7;

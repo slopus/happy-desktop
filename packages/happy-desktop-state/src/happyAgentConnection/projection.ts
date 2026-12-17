@@ -110,6 +110,8 @@ export interface SessionProjectionInput {
     messages: readonly TranscriptMessage[];
     /** The reactions on them, by message ID. */
     reactions?: ReadonlyMap<string, readonly SessionReaction[]>;
+    /** The last reaction of the reader's that did not go through. */
+    reactionFailure?: { readonly key: number; readonly message: string };
     invalidMessages?: readonly TranscriptInvalidMessage[];
     userProfiles?: ReadonlyMap<string, UserProfile>;
     currentUserId?: string;
@@ -324,6 +326,7 @@ export function projectSession(input: SessionProjectionInput): SessionState {
         ...(input.reactions === undefined || input.reactions.size === 0
             ? {}
             : { reactions: input.reactions }),
+        ...(input.reactionFailure === undefined ? {} : { reactionFailure: input.reactionFailure }),
         activity: activityOf(agent),
         ...(activeRun === undefined
             ? {}

@@ -1108,7 +1108,12 @@ export function Message(props: MessageProps) {
                                     active={reaction.active}
                                     count={reaction.count}
                                     emoji={reaction.emoji}
-                                    onSelect={() => local.onReactionSelect?.(reaction.emoji)}
+                                    {...(local.onReactionSelect
+                                        ? {
+                                              onSelect: () =>
+                                                  local.onReactionSelect?.(reaction.emoji),
+                                          }
+                                        : { readOnly: true })}
                                 />
                             </Tooltip>
                         ))}

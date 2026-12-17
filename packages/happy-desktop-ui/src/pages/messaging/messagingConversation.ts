@@ -13,7 +13,8 @@ import {
     type ConversationReaction,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
-    type HappyMessagingMessageId,
+    type HappyMessagingMessage,
+    type HappyReactionShown,
     type HappyMessagingService,
 } from "happy-desktop-state";
 import type { MessageReferences } from "../../messageReferences";
@@ -273,15 +274,26 @@ function dayLabel(day: number, now: number): string {
         : dayYearFormat.format(day);
 }
 
+/** The entry each held message last made, with what it was made from. */
+const projected = new WeakMap<
+    HappyMessagingMessage,
+    {
+        readonly entry: ConversationEntry;
+        readonly reactions: readonly HappyReactionShown[] | undefined;
+        readonly people: ChannelTranscript["people"];
+        readonly viewerId: string | undefined;
+        readonly source: HappyMessagingMediaSource | undefined;
+    }
+>();
+
 /**
  * One message's reactions as its row shows them: the reader first as "You",
  * then the others the channel knows, in the order they reacted.
  */
 function reactionsOf(
     snapshot: ChannelTranscript,
-    messageId: HappyMessagingMessageId,
+    shown: readonly HappyReactionShown[] | undefined,
 ): readonly ConversationReaction[] {
-    const shown = snapshot.reactions?.get(messageId);
     if (shown === undefined) return [];
     return shown.map((reaction) => {
         const named = reaction.reactors.flatMap((reactor) => {
@@ -390,7 +402,21 @@ export function messagingConversationEntries(
             });
             divided = true;
         }
-        entries.push({
+        // A message, its reactions, and the people and media it names unchanged
+        // keep the entry they made, so a change to one row leaves every other.
+        const shown = deleted ? undefined : snapshot.reactions?.get(message.id);
+        const held = projected.get(message);
+        if (
+            held !== undefined &&
+            held.reactions === shown &&
+            held.people === snapshot.people &&
+            held.viewerId === snapshot.viewerId &&
+            held.source === source
+        ) {
+            entries.push(held.entry);
+            continue;
+        }
+        const entry: ConversationEntry = {
             kind: "message",
             source: "server",
             delivery: "sent",
@@ -405,7 +431,7 @@ export function messagingConversationEntries(
                 text: deleted ? "" : message.text,
                 bodyFormat: "markdown",
                 mentionUserIds: message.mentions,
-                reactions: deleted ? [] : reactionsOf(snapshot, message.id),
+                reactions: reactionsOf(snapshot, shown),
                 attachments: deleted
                     ? []
                     : message.attachments.map((file, index) => attachmentOf(file, index, source)),
@@ -415,7 +441,15 @@ export function messagingConversationEntries(
                       ? { edited: true }
                       : {}),
             },
+        };
+        projected.set(message, {
+            entry,
+            reactions: shown,
+            people: snapshot.people,
+            viewerId: snapshot.viewerId,
+            source,
         });
+        entries.push(entry);
     }
     callsUpTo(Number.POSITIVE_INFINITY);
     const viewer = snapshot.viewerId === undefined ? undefined : author(snapshot.viewerId);

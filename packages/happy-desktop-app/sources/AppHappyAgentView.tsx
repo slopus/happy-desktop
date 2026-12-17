@@ -11662,20 +11662,40 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 activitySelected={panel.open && panel.activeViewId === "activity"}
                 conversation={conversation}
                 {...(workspace.fileOpenFailure === undefined
-                    ? conversation.type === "ready" && conversation.value.messageUnavailable
+                    ? conversation.type === "ready" && conversation.value.reactionFailure
                         ? {
                               notice: (
                                   <Banner
-                                      data-testid="message-link-unavailable"
-                                      onDismiss={() => props.workspace.messageUnavailableDismiss()}
-                                      title="This message isn't available"
+                                      data-testid="reaction-failure"
+                                      onDismiss={() =>
+                                          props.workspace.reactionFailureDismiss(
+                                              conversation.value
+                                                  .conversationId as HappyAgentSessionId,
+                                          )
+                                      }
+                                      title="Your reaction wasn't changed"
                                       tone="warning"
                                   >
-                                      It may have been deleted, or you may not have access to it.
+                                      {conversation.value.reactionFailure.message}
                                   </Banner>
                               ),
                           }
-                        : {}
+                        : conversation.type === "ready" && conversation.value.messageUnavailable
+                          ? {
+                                notice: (
+                                    <Banner
+                                        data-testid="message-link-unavailable"
+                                        onDismiss={() =>
+                                            props.workspace.messageUnavailableDismiss()
+                                        }
+                                        title="This message isn't available"
+                                        tone="warning"
+                                    >
+                                        It may have been deleted, or you may not have access to it.
+                                    </Banner>
+                                ),
+                            }
+                          : {}
                     : {
                           notice: (
                               <Banner
@@ -15742,11 +15762,16 @@ function HappyAgentConversationSurface(props: {
                     : { revealEntryKey: conversation.revealEntryKey })}
                 {...(conversation.reactions
                     ? {
-                          onReactionToggle: (entry: ConversationMessageEntry, emoji: string) =>
-                              workspace.messageReactionToggle(
+                          onReactionSet: (
+                              entry: ConversationMessageEntry,
+                              emoji: string,
+                              on: boolean,
+                          ) =>
+                              workspace.messageReactionSet(
                                   conversation.conversationId as HappyAgentSessionId,
                                   entry.messageId ?? entry.message.id,
                                   emoji,
+                                  on,
                               ),
                       }
                     : {})}

@@ -108,6 +108,20 @@ export function EmojiPickerPage() {
                 >
                     <EmojiPicker columns={6} emoji={emoji.slice(0, 18)} onSelect={() => {}} />
                 </Specimen>
+
+                <Specimen
+                    detail="ReactionPicker's card: the quick reactions over the whole set · 400px high from its first frame, the set scrolling under them"
+                    label="Reactions"
+                    number="EP-06"
+                    stage="surface"
+                >
+                    <EmojiPicker
+                        emoji={emoji}
+                        onSelect={() => {}}
+                        recent={["thumbsup", "heart", "tada", "eyes", "pray", "check", "fire"]}
+                        recentLabel="Quick reactions"
+                    />
+                </Specimen>
             </div>
         </ComponentPage>
     );

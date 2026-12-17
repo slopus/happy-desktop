@@ -75,19 +75,16 @@ export type ReactionChipProps = {
     count: number;
     emoji: string;
     onSelect?: () => void;
+    /** Only says who reacted, where the reader can't react: no button. */
+    readOnly?: boolean;
 };
-/** Emoji reaction pill under a message: 24px, toggles an accent active state. */
+/**
+ * Emoji reaction pill under a message: 24px, toggles an accent active state.
+ */
 export function ReactionChip(props: ReactionChipProps) {
-    return (
-        <button
-            aria-label={`${props.emoji} ${props.count}`}
-            aria-pressed={props.active ? "true" : "false"}
-            className={["happy-reaction-chip", props.className].filter(Boolean).join(" ")}
-            data-active={props.active ? "" : undefined}
-            data-happy-desktop-ui="reaction-chip"
-            onClick={() => props.onSelect?.()}
-            type="button"
-        >
+    const className = ["happy-reaction-chip", props.className].filter(Boolean).join(" ");
+    const content = (
+        <>
             <span
                 className="happy-reaction-chip__emoji"
                 data-happy-desktop-ui="reaction-chip-emoji"
@@ -99,12 +96,40 @@ export function ReactionChip(props: ReactionChipProps) {
                     {props.emoji}
                 </span>
             </span>
+            {/* As wide as its digits, so a row's chips wrap where its height was worked out. */}
             <span
                 className="happy-reaction-chip__count"
                 data-happy-desktop-ui="reaction-chip-count"
+                style={{ width: `${String(String(props.count).length * 7)}px` }}
             >
                 {props.count}
             </span>
+        </>
+    );
+    if (props.readOnly === true)
+        return (
+            <span
+                aria-label={`${props.emoji} ${props.count}`}
+                className={className}
+                data-active={props.active ? "" : undefined}
+                data-happy-desktop-ui="reaction-chip"
+                data-readonly=""
+                role="img"
+            >
+                {content}
+            </span>
+        );
+    return (
+        <button
+            aria-label={`${props.emoji} ${props.count}`}
+            aria-pressed={props.active ? "true" : "false"}
+            className={className}
+            data-active={props.active ? "" : undefined}
+            data-happy-desktop-ui="reaction-chip"
+            onClick={() => props.onSelect?.()}
+            type="button"
+        >
+            {content}
         </button>
     );
 }

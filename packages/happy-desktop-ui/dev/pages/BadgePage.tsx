@@ -111,6 +111,11 @@ export function BadgePage() {
                         <ReactionChip count={12} emoji="👩‍💻" />
                         <ReactionChip count={128} emoji="🇺🇸" />
                     </div>
+                    <div style={row}>
+                        <ReactionChip count={2} emoji="👍" readOnly />
+                        <ReactionChip active count={5} emoji="✅" readOnly />
+                    </div>
+                    <DimensionRule label="readOnly · no button, default cursor" />
                     <DimensionRule label="24 px high · 8 px x-pad" />
                 </div>
             </Specimen>

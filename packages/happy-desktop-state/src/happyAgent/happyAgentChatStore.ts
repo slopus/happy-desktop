@@ -779,6 +779,8 @@ export interface HappyAgentChatSnapshot {
      * offered Retry instead.
      */
     readonly failureSwitchSupported: boolean;
+    /** The reader's last reaction here the server refused or could not be reached for, until dismissed. */
+    readonly reactionFailure?: { readonly key: number; readonly message: string };
 }
 
 export type HappyAgentChatOutput =
@@ -811,7 +813,8 @@ export interface HappyAgentChatStore {
     /** Reads on into the newer messages a reveal left unread. */
     historyGapFill(): void;
     /** Turns the reader's own reaction with this emoji on one message on or off. */
-    messageReactionToggle(messageId: string, emoji: string): void;
+    messageReactionSet(messageId: string, emoji: string, on: boolean): void;
+    reactionFailureDismiss(): void;
     /** Whether the reader follows the newest content, which lets a growing transcript shed its oldest. */
     historyFollowingSet(following: boolean): void;
     /**
@@ -971,8 +974,8 @@ export interface HappyAgentChatTranscriptConnection {
     /** See `HappyAgentSessionConnection.messageWindowRead`; absent where history has no windows. */
     messageWindowRead?(messageId: string): Promise<"held" | "missing">;
     gapFill?(): void;
-    /** See `HappyAgentSessionConnection.reactionToggle`; absent where messages take no reactions. */
-    reactionToggle?(messageId: string, emoji: string): void;
+    /** See `HappyAgentSessionConnection.reactionSet`; absent where messages take no reactions. */
+    reactionSet?(messageId: string, emoji: string, on: boolean): void;
     /** Whether the reader follows the newest content; see `HappyAgentSessionConnection`. */
     followingSet?(following: boolean): void;
 }
@@ -1054,6 +1057,8 @@ export function happyAgentChatStoreCreate(
     let readerFollowing = false;
     let detachedBackgroundProcessIds: ReadonlySet<number> = new Set();
     let mutationRejection: MutationRejectedDelta | undefined;
+    /** The reaction failure the reader put away. */
+    let reactionFailureDismissed: number | undefined;
     const pendingMutationIds = new Set<string>();
     const pendingMutationOrder: { readonly id: string; readonly trackedAt: number }[] = [];
     /* Replaced rather than edited, so the transcript projection can settle
@@ -1345,6 +1350,11 @@ export function happyAgentChatStoreCreate(
                       ...withHistory,
                   ];
         const entries = entriesMerge(previous.entries, withMutation);
+        const reactionFailure =
+            connected?.reactionFailure !== undefined &&
+            connected.reactionFailure.key !== reactionFailureDismissed
+                ? connected.reactionFailure
+                : undefined;
         // A commit that carries a read of the conversation (its first, or one
         // catching up after a gap) brings history, not arrivals.
         const snapshotReads = connected?.snapshotReads ?? 0;
@@ -1381,6 +1391,14 @@ export function happyAgentChatStoreCreate(
                 : NO_AUTOMATON_LOG;
         const next: HappyAgentChatSnapshot = {
             sessionId,
+            ...(reactionFailure === undefined
+                ? {}
+                : {
+                      reactionFailure: {
+                          key: reactionFailure.key,
+                          message: reactionFailure.message,
+                      },
+                  }),
             connection: connected?.connection ?? "connecting",
             ...(connected?.delivery ? { delivery: connected.delivery } : {}),
             ready: connected !== undefined && connected.historyLoading !== true,
@@ -1765,8 +1783,14 @@ export function happyAgentChatStoreCreate(
         historyGapFill() {
             transcriptConnection?.gapFill?.();
         },
-        messageReactionToggle(messageId, emoji) {
-            transcriptConnection?.reactionToggle?.(messageId, emoji);
+        reactionFailureDismiss() {
+            const failure = store.getState().reactionFailure;
+            if (failure === undefined) return;
+            reactionFailureDismissed = failure.key;
+            commit();
+        },
+        messageReactionSet(messageId, emoji, on) {
+            transcriptConnection?.reactionSet?.(messageId, emoji, on);
         },
         voiceMessageSendConfirmed: (text, permissionMode) =>
             rejecting(async () => {

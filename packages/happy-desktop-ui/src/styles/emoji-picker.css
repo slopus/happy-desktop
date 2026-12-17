@@ -211,7 +211,11 @@
 /* The whole Unicode set is long: the card stops at a reasonable height and
  * its full grid scrolls under the search field and the quick reactions. */
 .happy-reaction-picker .happy-emoji-picker {
-    max-height: min(400px, calc(100vh - 16px));
+    height: min(400px, calc(100vh - 16px));
+}
+
+.happy-reaction-picker__catalog {
+    display: contents;
 }
 
 .happy-reaction-picker [data-happy-desktop-ui="emoji-picker-all-section"] {

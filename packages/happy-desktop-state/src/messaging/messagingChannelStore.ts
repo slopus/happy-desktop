@@ -246,8 +246,8 @@ export interface HappyMessagingChannelStore {
      * another took its place first.
      */
     messageReveal(messageId: HappyMessagingMessageId): Promise<"shown" | "missing" | "superseded">;
-    /** Turns the reader's own reaction with this emoji on the message on or off. */
-    messageReactionToggle(messageId: HappyMessagingMessageId, emoji: string): void;
+    /** Puts the reader's own reaction with this emoji on the message, or takes it off. */
+    messageReactionSet(messageId: HappyMessagingMessageId, emoji: string, on: boolean): void;
     [Symbol.dispose](): void;
 }
 
@@ -490,9 +490,6 @@ export function happyMessagingChannelStoreCreate(
         for (const waiter of published) waiter();
     };
 
-    /** Reactions taken with messages publish with them, not one by one. */
-    let reactionsAdopting = false;
-    let reactionsChanged = false;
     const reactionsKeeper = happyMessageReactionsKeeperCreate({
         request: deps.request,
         path: (messageId) => `${path}/messages/${encodeURIComponent(messageId)}/reactions`,
@@ -500,10 +497,9 @@ export function happyMessagingChannelStoreCreate(
             snapshot.viewerId === undefined ? undefined : { kind: "user", id: snapshot.viewerId },
         idCreate,
         onChange: () => {
-            if (reactionsAdopting) reactionsChanged = true;
-            else if (!disposed) publish({ reactions: reactionsOf() });
+            if (!disposed) publish({ reactions: reactionsOf() });
         },
-        onRefusal: (failure) => {
+        onRefusal: (_messageId, failure) => {
             if (!disposed) publish({ failure });
         },
     });
@@ -753,11 +749,11 @@ export function happyMessagingChannelStoreCreate(
         messages: readonly HappyMessagingMessage[],
         held?: ReadonlyMap<HappyMessagingMessageId, HappyMessageReactions>,
     ): boolean => {
-        reactionsAdopting = true;
-        reactionsChanged = false;
-        for (const [messageId, reactions] of held ?? [])
-            reactionsKeeper.adopt(messageId, reactions);
-        reactionsAdopting = false;
+        let reactionsChanged = false;
+        for (const message of messages)
+            if (message.channelId === channelId)
+                reactionsChanged =
+                    reactionsKeeper.adopt(message.id, held?.get(message.id)) || reactionsChanged;
         let next: Map<HappyMessagingMessageId, HappyMessagingMessage> | undefined;
         for (const message of messages) {
             if (message.channelId !== channelId) continue;
@@ -798,6 +794,7 @@ export function happyMessagingChannelStoreCreate(
         videoJobs.clear();
         authoritative = new Map();
         ordered = NO_MESSAGES;
+        reactionsKeeper.retain(() => false);
         deps.list?.channelGone(channelId);
         republish({ status: "missing", draftAttachments: [] });
     };
@@ -1075,11 +1072,12 @@ export function happyMessagingChannelStoreCreate(
                         break;
                     case "messaging.reactions.updated": {
                         const change = happyReactionsChangeRead(event.payload);
-                        if (
-                            change &&
-                            authoritative.has(change.messageId as HappyMessagingMessageId)
-                        )
-                            reactionsKeeper.changed(change);
+                        // One for a message not held yet, such as while a page is read, waits for it.
+                        if (change)
+                            reactionsKeeper.changed(
+                                change,
+                                authoritative.has(change.messageId as HappyMessagingMessageId),
+                            );
                         break;
                     }
                     default:
@@ -1130,6 +1128,9 @@ export function happyMessagingChannelStoreCreate(
         if (ordered.length > PAGE_LIMIT && queue.length === 0 && scrollPosition?.type !== "row") {
             ordered = ordered.slice(-PAGE_LIMIT);
             authoritative = new Map(ordered.map((message) => [message.id, message]));
+            reactionsKeeper.retain((messageId) =>
+                authoritative.has(messageId as HappyMessagingMessageId),
+            );
         }
         republish();
     };
@@ -1796,9 +1797,9 @@ export function happyMessagingChannelStoreCreate(
             }, 2_400);
             return "shown";
         },
-        messageReactionToggle(messageId, emoji) {
+        messageReactionSet(messageId, emoji, on) {
             if (disposed || !authoritative.has(messageId)) return;
-            reactionsKeeper.toggle(messageId, emoji);
+            reactionsKeeper.set(messageId, emoji, on);
         },
         [Symbol.dispose]() {
             if (disposed) return;
