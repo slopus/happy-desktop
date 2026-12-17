@@ -5,6 +5,10 @@ import { FormRow } from "../../FormRow";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Spinner } from "../../Spinner";
 import { TextField } from "../../TextField";
+import {
+    HappyAgentPaymentSubscriptions,
+    type HappyAgentPaymentSubscriptionsProps,
+} from "./HappyAgentPaymentSubscriptions";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 /** One line of the credit ledger, already worded. */
@@ -23,6 +27,8 @@ export interface HappyAgentPaymentsLedgerRow {
 
 export interface HappyAgentPaymentsSettingsProps {
     readonly loading: boolean;
+    readonly subscriptions?: HappyAgentPaymentSubscriptionsProps;
+    readonly subscriptionsOnly?: boolean;
     readonly error?: string;
     /** Why the last action did not go through. */
     readonly actionError?: string;
@@ -78,9 +84,8 @@ export interface HappyAgentPaymentsSettingsProps {
 /**
  * C-348 HappyAgentPaymentsSettings — Billing, a Happy Cloud team's credit and
  * adding to it, the optional card it pays with, a monthly spending cap, what
- * was spent and added, and Stripe's billing portal. Stripe hosts every page that
- * takes money or a card; this page only says where things stand and sends the
- * reader there.
+ * was spent and added, and Stripe's billing portal. Stripe hosts payments and card entry. Happy manages
+ * subscription renewals directly from the credit balance.
  */
 export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProps) {
     if (props.loading)
@@ -92,6 +97,10 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                 </Box>
             </HappyAgentSettingsSection>
         );
+    const subscriptions = props.subscriptions ? (
+        <HappyAgentPaymentSubscriptions {...props.subscriptions} />
+    ) : null;
+    if (props.subscriptionsOnly) return subscriptions;
     const busy = props.redirecting !== undefined;
     const topUp = props.topUp;
     return (
@@ -172,6 +181,7 @@ export function HappyAgentPaymentsSettings(props: HappyAgentPaymentsSettingsProp
                     layout="stacked"
                 />
             </HappyAgentSettingsSection>
+            {subscriptions}
             <HappyAgentSettingsSection title="Payment method">
                 <FormRow
                     control={

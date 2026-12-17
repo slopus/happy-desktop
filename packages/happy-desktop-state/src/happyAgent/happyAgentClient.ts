@@ -423,7 +423,7 @@ export interface HappyAgentWorkspaceClient {
     onboardingSettings(): HappyAgentOnboardingSettingsStore | undefined;
     /**
      * Settings › Billing on Happy Cloud; undefined anywhere else, and while
-     * the server's health does not say it takes payments.
+     * the server offers neither Stripe payments nor Happy credit subscriptions.
      */
     payments(): HappyAgentPaymentsStore | undefined;
     /**
@@ -1915,7 +1915,11 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (!request) return undefined;
-            if (!happyAgentHealthCapability(deps.connection.sync.health(), "payments"))
+            const health = deps.connection.sync.health();
+            if (
+                !happyAgentHealthCapability(health, "payments") &&
+                !happyAgentHealthCapability(health, "subscriptions")
+            )
                 return undefined;
             paymentsStore ??= happyAgentPaymentsStoreCreate({
                 request,

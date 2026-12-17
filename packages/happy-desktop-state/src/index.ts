@@ -307,6 +307,13 @@ export * from "./happyAgent/happyAgentPoliciesStore.js";
 export * from "./happyAgent/happyAgentRepositoriesStore.js";
 export * from "./happyAgent/happyAgentOnboardingSettingsStore.js";
 export * from "./happyAgent/happyAgentPaymentsStore.js";
+export {
+    subscriptionChangeAllowed,
+    type HappyAgentSubscription,
+    type HappyAgentSubscriptionAction,
+    type HappyAgentSubscriptionChange,
+    type HappyAgentSubscriptionsSnapshot,
+} from "./happyAgent/happyAgentSubscriptions.js";
 export * from "./happyAgent/happyAgentPromotionStore.js";
 export * from "./happyAgent/happyAgentCheckoutsStore.js";
 export * from "./happyAgent/happyAgentCloudChatAccount.js";

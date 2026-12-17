@@ -16,6 +16,7 @@ export type HappyAgentHealthCapabilityName =
     | "artifactActionResults"
     | "plugins"
     | "payments"
+    | "subscriptions"
     | "pipelines"
     | "features"
     | "providerSignIn"

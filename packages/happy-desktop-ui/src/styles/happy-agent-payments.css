@@ -93,3 +93,70 @@
     background-color: var(--text);
     color: var(--surface);
 }
+
+/* A long address wraps inside its own column. At narrow desktop widths the
+   actions move below the details as a unit instead of squeezing the words. */
+.happy-agent-payments__subscription {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 16px;
+    padding-block: 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.happy-agent-payments__service {
+    display: flex;
+    flex: 1 1 280px;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-agent-payments__terms {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-payments__identity {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.happy-agent-payments__identity strong,
+.happy-agent-payments__confirmation strong {
+    font-weight: 600;
+}
+
+.happy-agent-payments__status[data-attention] {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.happy-agent-payments__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.happy-agent-payments__confirmation {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+}

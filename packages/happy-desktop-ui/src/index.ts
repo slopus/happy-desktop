@@ -1614,6 +1614,10 @@ export {
     type HappyAgentOnboardingStepRow,
     type HappyAgentTaskAutoArchiveRow,
 } from "./pages/settings/HappyAgentOnboardingSettings";
+export type {
+    HappyAgentPaymentSubscriptionRow,
+    HappyAgentPaymentSubscriptionsProps,
+} from "./pages/settings/HappyAgentPaymentSubscriptions";
 export {
     HappyAgentPaymentsSettings,
     type HappyAgentPaymentsLedgerRow,

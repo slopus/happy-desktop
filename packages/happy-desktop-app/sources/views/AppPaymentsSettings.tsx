@@ -1,9 +1,14 @@
+import { useCallback, useSyncExternalStore } from "react";
 import {
     HAPPY_AGENT_TOP_UP_MAX,
     HAPPY_AGENT_TOP_UP_MIN,
     happyAgentMoneyExponent,
     happyAgentMoneyParse,
     happyAgentTopUpAmount,
+    subscriptionChangeAllowed,
+    type HappyAgentSubscription,
+    type HappyAgentSubscriptionAction,
+    type HappyAgentSubscriptionsSnapshot,
     type HappyAgentMoney,
     type HappyAgentPaymentMethod,
     type HappyAgentPaymentsEntry,
@@ -11,7 +16,12 @@ import {
     type HappyAgentPaymentsStore,
     type HappyAgentPaymentsTarget,
 } from "happy-desktop-state";
-import { HappyAgentPaymentsSettings, type HappyAgentPaymentsLedgerRow } from "happy-desktop-ui";
+import {
+    HappyAgentPaymentsSettings,
+    type HappyAgentPaymentsLedgerRow,
+    type HappyAgentPaymentSubscriptionRow,
+    type HappyAgentPaymentSubscriptionsProps,
+} from "happy-desktop-ui";
 
 /** Top-up presets, in major units of the team's currency. */
 export const PAYMENT_PRESETS = [10, 25, 50, 100];
@@ -102,9 +112,179 @@ function ledgerRow(
     };
 }
 
+const SUBSCRIPTION_DATE = new Intl.DateTimeFormat(undefined, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+});
+
+function reasonText(reason: string | null): string | undefined {
+    switch (reason) {
+        case "insufficient_credit":
+            return "Insufficient credit";
+        case "spending_cap":
+            return "Spending cap reached";
+        case "price_changed":
+            return "Price changed";
+        case "unavailable":
+            return "Service unavailable";
+        case "canceled":
+            return "Canceled";
+        case "expired":
+            return "Expired";
+        case "released":
+            return "Released";
+        case "missing":
+            return "No longer available";
+        default:
+            return undefined;
+    }
+}
+
+function subscriptionStatus(row: HappyAgentSubscription): string {
+    switch (row.status) {
+        case "active":
+            return "Auto-renewal on";
+        case "non_renewing":
+            return "Auto-renewal off";
+        case "needs_consent":
+            return row.reason === "price_changed" ? "Price approval needed" : "Approval needed";
+        case "grace":
+            return reasonText(row.reason) ?? "Payment overdue";
+        case "ended":
+            return ["Ended", reasonText(row.reason)].filter(Boolean).join(" · ");
+    }
+}
+
+function subscriptionDates(row: HappyAgentSubscription): string {
+    // Keep each local date and its time zone together when the row wraps.
+    const when = (date: number) => SUBSCRIPTION_DATE.format(date).replaceAll(" ", "\u00a0");
+    const dates = [`Paid through ${when(row.paidThrough)}`];
+    if (row.endedAt !== null) dates.push(`Ended ${when(row.endedAt)}`);
+    else if (row.status === "non_renewing") return `Paid through and ends ${when(row.paidThrough)}`;
+    else {
+        if (row.nextAttemptAt !== null) {
+            if (row.status === "active" && row.nextAttemptAt === row.paidThrough)
+                return `Paid through and renews ${when(row.paidThrough)}`;
+            dates.push(
+                `${row.graceEndsAt !== null ? "Next retry" : "Renews"} ${when(row.nextAttemptAt)}`,
+            );
+        }
+        if (row.graceEndsAt !== null) dates.push(`Recover by ${when(row.graceEndsAt)}`);
+    }
+    return dates.join(" · ");
+}
+
+function subscriptionActions(
+    row: HappyAgentSubscription,
+    state: HappyAgentSubscriptionsSnapshot,
+    store: HappyAgentPaymentsStore,
+): HappyAgentPaymentSubscriptionRow["actions"] {
+    const actions: HappyAgentPaymentSubscriptionRow["actions"][number][] = [];
+    const grace = row.graceEndsAt !== null;
+    const change = (action: HappyAgentSubscriptionAction) => ({
+        kind: action,
+        loading: state.pending?.row.id === row.id && state.pending.action === action,
+        onConfirm: () => store.subscriptionChange({ row, action }),
+    });
+    if (row.price && subscriptionChangeAllowed({ row, action: "enable" })) {
+        const price = moneyText(row.price);
+        const approval = row.status === "needs_consent";
+        actions.push({
+            ...change("enable"),
+            label: approval ? "Approve renewal" : "Turn on auto-renewal",
+            title: approval ? "Approve monthly renewal?" : "Turn on auto-renewal?",
+            message: `Happy will deduct ${price} per month from this server’s Happy credits for base rent until you cancel in Billing. Usage costs are separate. ${grace ? "You may be charged immediately." : `The next renewal is ${SUBSCRIPTION_DATE.format(row.nextAttemptAt ?? row.paidThrough)}.`}`,
+        });
+    }
+    if (subscriptionChangeAllowed({ row, action: "retry" })) {
+        const amount = row.authorizedPrice ? ` for ${moneyText(row.authorizedPrice)}` : "";
+        actions.push({
+            ...change("retry"),
+            label: "Retry payment",
+            title: "Retry renewal?",
+            message: `Happy will schedule another renewal attempt${amount} using this server’s Happy credits. Your subscription updates when payment succeeds.`,
+        });
+    }
+    if (subscriptionChangeAllowed({ row, action: "cancel" })) {
+        const loss =
+            row.kind === "phone"
+                ? "You may permanently lose this phone number."
+                : "You may permanently lose this inbox and its email.";
+        actions.push({
+            ...change("cancel"),
+            label: grace ? "Cancel now" : "Cancel renewal",
+            title: grace ? "End service immediately?" : "Cancel automatic renewal?",
+            message: `${grace ? "Your paid period has ended. Canceling stops service immediately." : `Happy won’t renew this subscription. Service ends ${SUBSCRIPTION_DATE.format(row.paidThrough)}.`} ${loss}`,
+        });
+    }
+    return actions;
+}
+
+function subscriptionsProject(
+    state: HappyAgentSubscriptionsSnapshot,
+    store: HappyAgentPaymentsStore,
+    offline: boolean,
+): HappyAgentPaymentSubscriptionsProps {
+    return {
+        loading: state.status === "loading" && !offline,
+        disabled: offline || state.status !== "ready" || state.pending !== undefined,
+        error: offline
+            ? "You’re offline. Changes will be available when you reconnect."
+            : (state.actionError ??
+              (state.status === "stale"
+                  ? "Happy couldn’t read the latest subscriptions. Changes are paused until it reconnects."
+                  : undefined)),
+        rows: state.rows.map((row) => {
+            const ended = row.status === "ended" || row.endedAt !== null;
+            const previous = row.authorizedPrice ? moneyText(row.authorizedPrice) : null;
+            const price = row.price ? moneyText(row.price) : null;
+            return {
+                id: row.id,
+                version: row.version,
+                kind: row.kind,
+                label: row.label,
+                price:
+                    ended && previous
+                        ? `${previous}/month`
+                        : price
+                          ? `${price}/month${row.status === "needs_consent" && previous && previous !== price ? ` (was ${previous})` : ""}`
+                          : "Price unavailable",
+                status: subscriptionStatus(row),
+                detail: subscriptionDates(row),
+                notice: row.notice ?? undefined,
+                attention: row.status === "grace" || row.status === "needs_consent",
+                ended,
+                actions: subscriptionActions(row, state, store),
+            };
+        }),
+    };
+}
+
+/** Keep one store subscription as focus and the rows change. A Stripe return
+ * also synchronizes the card, but subscriptions can exist without Stripe. */
+export function useBillingSnapshot(store: HappyAgentPaymentsStore, open: boolean) {
+    const subscribe = useCallback(
+        (listener: () => void) => {
+            const release = store.billingSubscribe(listener);
+            window.addEventListener("focus", store.billingFocus);
+            return () => {
+                window.removeEventListener("focus", store.billingFocus);
+                release();
+            };
+        },
+        [store],
+    );
+    return useSyncExternalStore(open ? subscribe : store.subscribe, store.get, store.get);
+}
+
 /** Settings › Billing on Happy Cloud, composed from its store. */
 export function AppPaymentsSettings(props: {
     readonly snapshot: HappyAgentPaymentsSnapshot;
+    readonly offline: boolean;
     readonly store: HappyAgentPaymentsStore;
     /** Where Stripe's pages open: the system browser on a desktop, this tab on the web. */
     readonly target: HappyAgentPaymentsTarget;
@@ -139,6 +319,12 @@ export function AppPaymentsSettings(props: {
     const held = account?.held.minor ?? 0;
     return (
         <HappyAgentPaymentsSettings
+            subscriptionsOnly={!snapshot.available && !!snapshot.subscriptions}
+            subscriptions={
+                snapshot.subscriptions
+                    ? subscriptionsProject(snapshot.subscriptions, store, props.offline)
+                    : undefined
+            }
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             {...(snapshot.actionError ? { actionError: snapshot.actionError.message } : {})}
             balance={account ? moneyText(account.balance) : ""}

@@ -1,3 +1,7 @@
+import type {
+    HappyAgentPaymentSubscriptionsProps,
+    HappyAgentPaymentSubscriptionRow,
+} from "../../src/pages/settings/HappyAgentPaymentSubscriptions";
 import {
     HappyAgentPaymentsSettings,
     type HappyAgentPaymentsSettingsProps,
@@ -26,6 +30,118 @@ const handlers = {
     onCapSave: noop,
     onLedgerMore: noop,
 };
+
+const renewing = {
+    id: "phone",
+    version: 1,
+    kind: "phone",
+    label: "+14155550100",
+    price: "$2.50/month",
+    status: "Auto-renewal on",
+    detail: "Paid through and renews Dec 23, 2026, 4:30 AM PST",
+    attention: false,
+    ended: false,
+    actions: [
+        {
+            kind: "cancel",
+            label: "Cancel renewal",
+            title: "Cancel automatic renewal?",
+            message:
+                "Service ends Dec 23, 2026, 4:30 AM PST. You may permanently lose this phone number.",
+            loading: false,
+            onConfirm: noop,
+        },
+    ],
+} satisfies HappyAgentPaymentSubscriptionRow;
+
+const subscriptions = {
+    loading: false,
+    disabled: false,
+    rows: [
+        renewing,
+        {
+            ...renewing,
+            id: "ending",
+            kind: "mail",
+            label: "orders@example.org",
+            price: "$1.50/month",
+            status: "Auto-renewal off",
+            detail: "Paid through and ends Dec 28, 2026, 8:00 AM PST",
+            actions: [
+                {
+                    kind: "enable",
+                    label: "Turn on auto-renewal",
+                    title: "Turn on auto-renewal?",
+                    message:
+                        "Happy will deduct $1.50 per month from this server’s Happy credits for base rent until you cancel in Billing. Usage costs are separate.",
+                    loading: false,
+                    onConfirm: noop,
+                },
+            ],
+        },
+        {
+            ...renewing,
+            id: "grace",
+            label: "+14155550101",
+            status: "Insufficient credit",
+            detail: "Paid through Dec 16, 2026 · Recover by Dec 19, 2026, 2:00 AM PST",
+            notice: "Add credit to keep this number. Happy will retry automatically.",
+            attention: true,
+            actions: [
+                {
+                    kind: "retry",
+                    label: "Retry payment",
+                    title: "Retry renewal?",
+                    message:
+                        "Happy will schedule another renewal attempt for $2.50 using this server’s Happy credits.",
+                    loading: false,
+                    onConfirm: noop,
+                },
+                {
+                    kind: "cancel",
+                    label: "Cancel now",
+                    title: "End service immediately?",
+                    message:
+                        "Canceling stops service immediately. You may permanently lose this number.",
+                    loading: false,
+                    onConfirm: noop,
+                },
+            ],
+        },
+        {
+            ...renewing,
+            id: "consent",
+            kind: "mail",
+            label: "dispatch@example.org",
+            status: "Price approval needed",
+            price: "$1.50/month (was $1.25)",
+            detail: "Paid through Dec 16, 2026 · Recover by Dec 19, 2026, 8:00 AM PST",
+            attention: true,
+            actions: [
+                {
+                    kind: "enable",
+                    label: "Approve renewal",
+                    title: "Approve monthly renewal?",
+                    message:
+                        "Happy will deduct $1.50 per month from this server’s Happy credits for base rent until you cancel in Billing. You may be charged immediately.",
+                    loading: false,
+                    onConfirm: noop,
+                },
+            ],
+        },
+        {
+            ...renewing,
+            id: "past",
+            kind: "mail",
+            label: "archive@example.org",
+            price: "$1.50/month",
+            status: "Ended · Insufficient credit",
+            detail: "Paid through Dec 10, 2026 · Ended Dec 13, 2026",
+            ended: true,
+            actions: [],
+        },
+    ],
+} satisfies HappyAgentPaymentSubscriptionsProps;
 
 const funded: HappyAgentPaymentsSettingsProps = {
     ...handlers,
@@ -88,6 +204,42 @@ const cases: readonly {
 }[] = [
     { id: "funded", label: "Card and credit, test mode", props: funded },
     {
+        id: "subscriptions",
+        label: "Renewing, ending, in grace, awaiting consent and past",
+        props: { ...funded, testMode: false, subscriptions },
+    },
+    {
+        id: "subscription-pending",
+        label: "Canceling a renewal without Stripe",
+        props: {
+            ...funded,
+            subscriptionsOnly: true,
+            subscriptions: {
+                disabled: true,
+                loading: false,
+                rows: [
+                    {
+                        ...renewing,
+                        actions: renewing.actions.map((action) => ({ ...action, loading: true })),
+                    },
+                ],
+            },
+        },
+    },
+    {
+        id: "subscription-offline",
+        label: "Offline, last known details",
+        props: {
+            ...funded,
+            subscriptionsOnly: true,
+            subscriptions: {
+                ...subscriptions,
+                disabled: true,
+                error: "You’re offline. Changes will be available when you reconnect.",
+            },
+        },
+    },
+    {
         id: "new",
         label: "Nothing on file yet",
         props: {
@@ -96,6 +248,7 @@ const cases: readonly {
             testMode: false,
             balance: "$0.00",
             balanceDetail: "No credit yet",
+            subscriptions: { loading: false, disabled: false, rows: [] },
             portal: false,
             topUp: {
                 presets,
@@ -117,6 +270,7 @@ const cases: readonly {
             testMode: false,
             pending: undefined,
             redirecting: "topUp",
+            subscriptions: { loading: true, disabled: true, rows: [] },
             cap: {
                 summary: "$200.00 of $200.00 spent this month",
                 used: 1,
@@ -140,7 +294,7 @@ export function HappyAgentPaymentsSettingsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Billing on Happy Cloud: the team's credit and adding to it, the optional card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
+            summary="Settings › Billing on Happy Cloud: the team's credit, Phone and Mail subscriptions, the optional card on file, a monthly spending cap, the ledger, and Stripe's billing portal."
             title="Billing settings"
         >
             {modes.flatMap((mode) =>
@@ -178,7 +332,13 @@ export function HappyAgentPaymentsSettingsPage() {
                                         tone: "green",
                                     },
                                 ]}
-                                description="Credit, an optional card on file and what agents spend"
+                                description={
+                                    entry.props.subscriptionsOnly
+                                        ? "Phone and Mail subscriptions"
+                                        : entry.props.subscriptions
+                                          ? "Credit, subscriptions and spending"
+                                          : "Credit, an optional card on file and what agents spend"
+                                }
                                 onCategorySelect={noop}
                                 onClose={noop}
                                 title="Billing"

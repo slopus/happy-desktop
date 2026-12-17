@@ -1,6 +1,14 @@
 import { createStore } from "zustand/vanilla";
 import { UserError } from "../types.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHealthCapability.js";
+import {
+    subscriptionChangeAllowed,
+    subscriptionChangeSend,
+    subscriptionsRead,
+    type HappyAgentSubscriptionChange,
+    type HappyAgentSubscriptionsSnapshot,
+} from "./happyAgentSubscriptions.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -83,12 +91,10 @@ export type HappyAgentPaymentsRedirect = "setup" | "topUp" | "portal";
 export interface HappyAgentPaymentsSnapshot {
     /** True until the first answer. */
     readonly loading: boolean;
-    /**
-     * Whether Payments is shown at all: the server takes payments and the
-     * reader may manage them. A server without payments, or a reader without
-     * `payments.manage`, has nothing to show.
-     */
+    /** Stripe payments are enabled and the reader holds `payments.manage`. */
     readonly available: boolean;
+    /** Happy credit subscriptions can be managed even without Stripe. */
+    readonly subscriptions?: HappyAgentSubscriptionsSnapshot;
     readonly account?: HappyAgentPaymentsAccount;
     readonly ledger: {
         readonly entries: readonly HappyAgentPaymentsEntry[];
@@ -132,6 +138,10 @@ export interface HappyAgentPaymentsTarget {
 export interface HappyAgentPaymentsStore {
     get(): HappyAgentPaymentsSnapshot;
     subscribe(listener: () => void): () => void;
+    /** Only the open Billing page needs to read phone numbers and inboxes. */
+    billingSubscribe(listener: () => void): () => void;
+    billingFocus(): void;
+    subscriptionChange(change: HappyAgentSubscriptionChange): void;
     topUpPresetSelect(minor: number): void;
     topUpCustomSelect(): void;
     /** The typed amount, in major units as the reader writes them. */
@@ -157,6 +167,7 @@ export const HAPPY_AGENT_TOP_UP_MAX = 100_000;
 const TOP_UP_DEFAULT = 2_500;
 const LEDGER_PAGE = 50;
 const MANAGE_PERMISSION = "payments.manage";
+const SUBSCRIPTIONS_LOADING: HappyAgentSubscriptionsSnapshot = { status: "loading", rows: [] };
 
 /** How many minor units a currency's major unit has, as a power of ten. */
 export function happyAgentMoneyExponent(currency: string): number {
@@ -332,11 +343,107 @@ export function happyAgentPaymentsStoreCreate(deps: {
     let reading = false;
     let readAgain = false;
     let follow: AbortController | undefined;
+    let billingReaders = 0;
+    let subscriptionRead: AbortController | undefined;
+    let subscriptionWrite: HappyAgentSubscriptionChange | undefined;
     /** One key for every attempt at the same top-up, until it goes through. */
     let topUpKey: { readonly amount: number; readonly key: string } | undefined;
 
     const set = (change: Partial<HappyAgentPaymentsSnapshot>): void => {
         if (!disposed) store.setState(change, false);
+    };
+
+    const subscriptionsHide = (): void => {
+        subscriptionRead?.abort();
+        subscriptionWrite = undefined;
+        set({ subscriptions: undefined });
+    };
+
+    // This read is independent of the card and ledger. A slow or older server
+    // must not hold up Billing, nor may an earlier GET undo a confirmed PUT.
+    const subscriptionsLoad = (): void => {
+        const current = store.getState().subscriptions;
+        if (disposed || !current || !billingReaders || subscriptionWrite) return;
+        subscriptionRead?.abort();
+        const controller = new AbortController();
+        subscriptionRead = controller;
+        void subscriptionsRead(deps.request, controller.signal).then(
+            (rows) => {
+                if (controller.signal.aborted) return;
+                set({
+                    subscriptions: {
+                        status: "ready",
+                        rows: referencesPreserve(current.rows, rows),
+                        actionError: current.actionError,
+                    },
+                });
+            },
+            (error: unknown) => {
+                if (controller.signal.aborted) return;
+                if (
+                    error instanceof HappyCloudRequestRefusal &&
+                    [401, 403, 404, 405].includes(error.status)
+                ) {
+                    subscriptionsHide();
+                    return;
+                }
+                set({ subscriptions: { ...current, pending: undefined, status: "stale" } });
+            },
+        );
+    };
+
+    const subscriptionChange = (change: HappyAgentSubscriptionChange): void => {
+        const current = store.getState().subscriptions;
+        if (
+            disposed ||
+            !billingReaders ||
+            current?.status !== "ready" ||
+            current.pending ||
+            !current.rows.includes(change.row) ||
+            !subscriptionChangeAllowed(change)
+        )
+            return;
+        subscriptionRead?.abort();
+        subscriptionWrite = change;
+        set({ subscriptions: { ...current, pending: change, actionError: undefined } });
+        void subscriptionChangeSend(deps.request, change).then(
+            (saved) => {
+                if (subscriptionWrite !== change) return;
+                subscriptionWrite = undefined;
+                set({
+                    subscriptions: {
+                        status: "ready",
+                        rows: current.rows.map((row) => (row === change.row ? saved : row)),
+                    },
+                });
+                subscriptionsLoad();
+            },
+            (error: unknown) => {
+                if (subscriptionWrite !== change) return;
+                subscriptionWrite = undefined;
+                if (
+                    error instanceof HappyCloudRequestRefusal &&
+                    (error.status === 403 || error.status === 401)
+                ) {
+                    subscriptionsHide();
+                    return;
+                }
+                const changed =
+                    error instanceof HappyCloudRequestRefusal &&
+                    (error.status === 404 || error.status === 409);
+                // Leave the old controls unavailable until a new quote arrives.
+                set({
+                    subscriptions: {
+                        ...current,
+                        status: "stale",
+                        actionError: changed
+                            ? "This subscription changed. Review the latest details before trying again."
+                            : "Happy couldn't confirm the change. Check the subscription before trying again.",
+                    },
+                });
+                subscriptionsLoad();
+            },
+        );
     };
 
     const ledgerRead = async (before: string | null, currency: string) => {
@@ -384,7 +491,18 @@ export function happyAgentPaymentsStoreCreate(deps: {
 
     const read = async (): Promise<void> => {
         const granted = recordOf(await deps.request("GET", "v0/permissions"))?.granted;
+        if (disposed) return;
         if (!Array.isArray(granted) || !granted.includes(MANAGE_PERMISSION)) {
+            subscriptionsHide();
+            set({ loading: false, available: false });
+            return;
+        }
+        const health = deps.sync?.health();
+        if (happyAgentHealthCapability(health, "subscriptions")) {
+            if (!store.getState().subscriptions) set({ subscriptions: SUBSCRIPTIONS_LOADING });
+            subscriptionsLoad();
+        } else if (store.getState().subscriptions) subscriptionsHide();
+        if (health && !happyAgentHealthCapability(health, "payments")) {
             set({ loading: false, available: false });
             return;
         }
@@ -445,6 +563,14 @@ export function happyAgentPaymentsStoreCreate(deps: {
         readAgain = false;
         void read()
             .catch((error: unknown) => {
+                if (
+                    error instanceof HappyCloudRequestRefusal &&
+                    (error.status === 401 || error.status === 403)
+                ) {
+                    subscriptionsHide();
+                    set({ loading: false, available: false });
+                    return;
+                }
                 if (store.getState().loading)
                     set({ loading: false, error: happyAgentUserError(error) });
             })
@@ -463,7 +589,13 @@ export function happyAgentPaymentsStoreCreate(deps: {
             let greeted = false;
             for await (const input of sync.follow({
                 signal: active.signal,
-                events: ["payments.updated"],
+                events: [
+                    "payments.updated",
+                    "member.updated",
+                    "member.removed",
+                    "team.updated",
+                    "team.removed",
+                ],
             })) {
                 const greeting = !greeted;
                 greeted = true;
@@ -510,26 +642,34 @@ export function happyAgentPaymentsStoreCreate(deps: {
 
     const currency = (): string => store.getState().account?.currency ?? "usd";
 
+    const subscribe = (listener: () => void, billing = false) => {
+        if (billing) billingReaders++;
+        listeners.add(listener);
+        const unsubscribe = store.subscribe(listener);
+        if (listeners.size === 1) followStart();
+        if (listeners.size === 1 || (billing && billingReaders === 1)) load();
+        let released = false;
+        return () => {
+            if (released) return;
+            released = true;
+            unsubscribe();
+            listeners.delete(listener);
+            if (billing && --billingReaders === 0) {
+                subscriptionRead?.abort();
+                subscriptionWrite = undefined;
+                if (store.getState().subscriptions) set({ subscriptions: SUBSCRIPTIONS_LOADING });
+            }
+            if (listeners.size > 0) return;
+            follow?.abort();
+            follow = undefined;
+        };
+    };
     return {
         get: () => store.getState(),
-        subscribe(listener) {
-            listeners.add(listener);
-            const unsubscribe = store.subscribe(listener);
-            if (listeners.size === 1) {
-                followStart();
-                load();
-            }
-            let released = false;
-            return () => {
-                if (released) return;
-                released = true;
-                unsubscribe();
-                listeners.delete(listener);
-                if (listeners.size > 0) return;
-                follow?.abort();
-                follow = undefined;
-            };
-        },
+        subscribe: (listener) => subscribe(listener),
+        billingSubscribe: (listener) => subscribe(listener, true),
+        billingFocus: load,
+        subscriptionChange,
         topUpPresetSelect(minor) {
             if (!Number.isInteger(minor)) return;
             const { actionError: _cleared, ...rest } = store.getState();
@@ -649,6 +789,8 @@ export function happyAgentPaymentsStoreCreate(deps: {
         },
         [Symbol.dispose]() {
             disposed = true;
+            subscriptionRead?.abort();
+            subscriptionWrite = undefined;
             follow?.abort();
             follow = undefined;
             listeners.clear();
@@ -662,6 +804,9 @@ const INERT_SNAPSHOT: HappyAgentPaymentsSnapshot = { ...EMPTY, loading: false };
 export const happyAgentPaymentsStoreNoop: HappyAgentPaymentsStore = {
     get: () => INERT_SNAPSHOT,
     subscribe: () => () => undefined,
+    billingSubscribe: () => () => undefined,
+    billingFocus: () => undefined,
+    subscriptionChange: () => undefined,
     topUpPresetSelect: () => undefined,
     topUpCustomSelect: () => undefined,
     topUpCustomUpdate: () => undefined,

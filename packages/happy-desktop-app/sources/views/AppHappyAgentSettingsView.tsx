@@ -178,7 +178,7 @@ import {
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
-import { AppPaymentsSettings } from "./AppPaymentsSettings";
+import { AppPaymentsSettings, useBillingSnapshot } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppTunnelsSettings } from "./AppTunnelsSettings";
 import { AppDevicesSettings } from "./AppDevicesSettings";
@@ -276,8 +276,8 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
     // archived, listed only where the server reports either. Billing, the
-    // server's credit and optional card, keeps its own gate: listed only where
-    // the server takes payments and the reader holds `payments.manage`, owner
+    // server's credit and subscriptions, keeps its own gate: listed only where
+    // the server offers either and the reader holds `payments.manage`, owner
     // or not. Its ID stays `payments`, which
     // happy-cluster links as `happy://settings/payments`.
     { group: "Admin", icon: "shield", id: "administration", label: "Administration", tone: "blue" },
@@ -791,14 +791,12 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
         (onboardingSettingsStore ?? happyAgentOnboardingSettingsStoreNoop).get,
     );
-    // Followed while Settings is open: Billing is listed only once the server
-    // has said it takes payments and the reader may manage them; a refusal
-    // hides it without an error.
+    // Only the open Billing page needs subscription identities. Keep the
+    // listener stable so an ordinary notification never tears down that read.
     const paymentsStore = host?.session?.payments?.();
-    const payments = useSyncExternalStore(
-        (paymentsStore ?? happyAgentPaymentsStoreNoop).subscribe,
-        (paymentsStore ?? happyAgentPaymentsStoreNoop).get,
-        (paymentsStore ?? happyAgentPaymentsStoreNoop).get,
+    const payments = useBillingSnapshot(
+        paymentsStore ?? happyAgentPaymentsStoreNoop,
+        props.section === "payments",
     );
     // Subscribing is what starts the read, so the instructions are asked for
     // only while this window is open, and only once however often it is.
@@ -818,7 +816,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         securityPolicyStore?.get ?? securityPolicyUnavailable,
         securityPolicyStore?.get ?? securityPolicyUnavailable,
     );
-    const paymentsAbsent = !paymentsStore || (!payments.loading && !payments.available);
+    const billingAvailable = payments.available || payments.subscriptions !== undefined;
+    const paymentsAbsent = !paymentsStore || (!payments.loading && !billingAvailable);
     // A link to Administration on a server that reports no onboarding gate the
     // team may set and no task auto-archive delay opens the default category,
     // once the server has said so.
@@ -890,7 +889,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (!ADMIN_CATEGORIES.has(category.id) || owner) &&
             (category.id !== "administration" ||
                 (onboardingSettingsStore !== undefined && onboardingSettings.available)) &&
-            (category.id !== "payments" || (paymentsStore !== undefined && payments.available)),
+            (category.id !== "payments" || (paymentsStore !== undefined && billingAvailable)),
     );
     const hostAvailability = host?.session
         ? happyAgentAvailabilityProject(host.session.connection.get(), true, {
@@ -1337,7 +1336,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                     ? subpageHeading.description
                     : section === "secrets" && happyCloud
                       ? "Keys and credentials agents use without seeing them"
-                      : CATEGORY_DESCRIPTIONS[section]
+                      : section === "payments" && payments.subscriptions
+                        ? payments.available
+                            ? "Credit, subscriptions and spending"
+                            : "Phone and Mail subscriptions"
+                        : CATEGORY_DESCRIPTIONS[section]
             }
             title={
                 subpageHeading?.title ??
@@ -2057,6 +2060,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : section === "payments" ? (
                 paymentsStore ? (
                     <AppPaymentsSettings
+                        key={host?.id}
+                        offline={hostAvailability?.online === false}
                         // A desktop sends Stripe's pages to the system browser and
                         // reads again on focus; a browser tab goes there itself and
                         // comes back to this page.
