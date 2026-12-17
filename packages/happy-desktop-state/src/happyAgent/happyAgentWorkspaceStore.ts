@@ -12,6 +12,7 @@ import {
     happyAgentTaskLayoutFilePathValid,
     happyAgentLayoutOwnerEntry,
     happyAgentTaskLayoutSizeClamp,
+    happyAgentTaskLayoutSizeSame,
     happyAgentTaskLayoutTabOpen,
     type HappyAgentTaskLayout,
     type HappyAgentTaskLayoutSize,
@@ -10203,14 +10204,7 @@ export function happyAgentWorkspaceStoreCreate(
         },
         panelSizeUpdate(groupId, size) {
             const next = happyAgentTaskLayoutSizeClamp(size);
-            const current = groupView(groupId).panelSize;
-            if (
-                current !== undefined &&
-                current.kind === next.kind &&
-                current.side === next.side &&
-                (current.kind === "fixed" || (next.kind === "ratio" && current.main === next.main))
-            )
-                return;
+            if (happyAgentTaskLayoutSizeSame(groupView(groupId).panelSize, next)) return;
             viewPreferencesWrite(groupId, { panelSize: next });
             recompute();
         },

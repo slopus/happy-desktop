@@ -12,9 +12,10 @@ import type {
 } from "./happyAgentTypes.js";
 import type { HappyAgentPanelChatHandle, HappyAgentPanelChatStore } from "./happyAgentPanelChat.js";
 import type { HappyAgentPanelMemory } from "./happyAgentWorkspaceMemory.js";
-import type {
-    HappyAgentTaskLayoutSize,
-    HappyAgentTaskLayoutTabId,
+import {
+    happyAgentTaskLayoutSizeSame,
+    type HappyAgentTaskLayoutSize,
+    type HappyAgentTaskLayoutTabId,
 } from "./happyAgentTaskLayout.js";
 
 declare const happyAgentPanelTabIdBrand: unique symbol;
@@ -661,10 +662,7 @@ export function happyAgentPanelStoreCreate(deps: HappyAgentPanelDeps): HappyAgen
             taskSide.shown === next.shown &&
             taskSide.front === next.front &&
             taskSide.startOpen === next.startOpen &&
-            taskSide.size?.kind === next.size?.kind &&
-            taskSide.size?.side === next.size?.side &&
-            (taskSide.size?.kind !== "ratio" ||
-                (next.size?.kind === "ratio" && taskSide.size.main === next.size.main))
+            happyAgentTaskLayoutSizeSame(taskSide.size, next.size)
         )
             return;
         taskSide = next;

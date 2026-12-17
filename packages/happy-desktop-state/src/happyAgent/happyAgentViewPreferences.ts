@@ -127,6 +127,7 @@ function panelSizeParse(value: unknown): HappyAgentTaskLayoutSize | undefined {
         return happyAgentTaskLayoutSizeClamp({ kind: "ratio", main: raw.main, side: raw.side });
     if (raw.kind === "fixed" && finite(raw.side))
         return happyAgentTaskLayoutSizeClamp({ kind: "fixed", side: raw.side });
+    if (raw.kind === "sidebar") return { kind: "sidebar" };
     return undefined;
 }
 

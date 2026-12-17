@@ -62,12 +62,14 @@ export interface HappyAgentTaskLayoutPane {
 
 /**
  * How a split shares its room: whole-number parts (1-16) that follow the
- * window, or the side pane held at a pixel width (120-4096) with main taking
- * the rest.
+ * window, the side pane held at a pixel width (120-4096) with main taking
+ * the rest, or the side pane as wide as the window's sidebar, following it
+ * as the sidebar is resized.
  */
 export type HappyAgentTaskLayoutSize =
     | { readonly kind: "ratio"; readonly main: number; readonly side: number }
-    | { readonly kind: "fixed"; readonly side: number };
+    | { readonly kind: "fixed"; readonly side: number }
+    | { readonly kind: "sidebar" };
 
 /**
  * What the reader's window on a task shows beyond its plain chat, kept on
@@ -224,12 +226,33 @@ export function happyAgentTaskLayoutSizeClamp(
     size: HappyAgentTaskLayoutSize,
 ): HappyAgentTaskLayoutSize {
     const part = (value: number) => Math.min(RATIO_PART_MAX, Math.max(1, Math.round(value)));
-    return size.kind === "ratio"
-        ? { kind: "ratio", main: part(size.main), side: part(size.side) }
-        : {
-              kind: "fixed",
-              side: Math.min(FIXED_SIDE_MAX, Math.max(FIXED_SIDE_MIN, Math.round(size.side))),
-          };
+    switch (size.kind) {
+        case "ratio":
+            return { kind: "ratio", main: part(size.main), side: part(size.side) };
+        case "fixed":
+            return {
+                kind: "fixed",
+                side: Math.min(FIXED_SIDE_MAX, Math.max(FIXED_SIDE_MIN, Math.round(size.side))),
+            };
+        case "sidebar":
+            return size;
+    }
+}
+
+/** Whether two sizes share the room the same way. */
+export function happyAgentTaskLayoutSizeSame(
+    left: HappyAgentTaskLayoutSize | undefined,
+    right: HappyAgentTaskLayoutSize | undefined,
+): boolean {
+    if (left === undefined || right === undefined) return left === right;
+    switch (left.kind) {
+        case "ratio":
+            return right.kind === "ratio" && left.main === right.main && left.side === right.side;
+        case "fixed":
+            return right.kind === "fixed" && left.side === right.side;
+        case "sidebar":
+            return right.kind === "sidebar";
+    }
 }
 
 /**
@@ -379,6 +402,7 @@ function sizeParse(value: unknown): HappyAgentTaskLayoutSize | null | undefined 
     if (size?.kind === "ratio" && wholeNumber(size.main) && wholeNumber(size.side))
         return { kind: "ratio", main: size.main, side: size.side };
     if (size?.kind === "fixed" && wholeNumber(size.side)) return { kind: "fixed", side: size.side };
+    if (size?.kind === "sidebar") return { kind: "sidebar" };
     return undefined;
 }
 

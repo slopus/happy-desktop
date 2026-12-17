@@ -6,6 +6,7 @@ import {
     useState,
     type CSSProperties,
     type ReactNode,
+    type TransitionEvent,
 } from "react";
 import { Button } from "./Button";
 import { HeaderPill, type HeaderPillAppearance } from "./HeaderPill";
@@ -20,11 +21,14 @@ import { TransferZone } from "./TransferZone";
  * A ratio follows the window, each pane keeping its share: `main` parts to
  * `side` parts, as whole numbers. A fixed split holds the side pane at a pixel
  * width and gives main whatever is left, so it is main that answers to the
- * window being resized.
+ * window being resized. A sidebar split holds the side pane at the width of
+ * the window's sidebar (`AppShell`), so the two edges of the window match and
+ * resizing the sidebar resizes the side pane with it.
  */
 export type TaskLayoutSplitSize =
     | { readonly kind: "ratio"; readonly main: number; readonly side: number }
-    | { readonly kind: "fixed"; readonly side: number };
+    | { readonly kind: "fixed"; readonly side: number }
+    | { readonly kind: "sidebar" };
 
 export type TaskLayoutPaneName = "main" | "side";
 
@@ -59,7 +63,10 @@ export type TaskLayoutProps = {
     motionScope?: string;
     /** The size a layout that keeps its own starts at. */
     defaultSize?: TaskLayoutSplitSize;
-    /** Reports the size the divider was let go at. */
+    /**
+     * Reports the size the divider was let go at, or the sidebar size a
+     * double-click on it asks for.
+     */
     onSizeChange?: (size: TaskLayoutSplitSize) => void;
     /**
      * Folds the side pane away. It stays mounted, so what it shows is there
@@ -160,6 +167,13 @@ const KEYBOARD_STEP = 16;
 const DIVIDER_WIDTH = 1;
 /** The divider's width in CSS, which every style below that places a pane reads. */
 const DIVIDER_CSS = `var(--happy-task-layout-divider, ${String(DIVIDER_WIDTH)}px)`;
+/**
+ * The sidebar's width as `AppShell` publishes it to the workspace, with its
+ * default where no shell around the layout publishes one.
+ */
+const SIDEBAR_WIDTH_PROPERTY = "--happy-app-shell-sidebar-width";
+const SIDEBAR_WIDTH_DEFAULT = 288;
+const SIDEBAR_WIDTH_CSS = `var(${SIDEBAR_WIDTH_PROPERTY}, ${String(SIDEBAR_WIDTH_DEFAULT)}px)`;
 /** On the page's root while a divider is held. */
 const DRAGGING_ROOT_ATTRIBUTE = "data-task-layout-dragging";
 
@@ -169,6 +183,20 @@ function dividerWidthRead(node: HTMLElement): number {
         getComputedStyle(node).getPropertyValue("--happy-task-layout-divider"),
     );
     return Number.isFinite(width) && width >= 0 ? width : DIVIDER_WIDTH;
+}
+
+/** The sidebar's width as the page draws it, under `node`, the layout. */
+function sidebarWidthRead(node: HTMLElement): number {
+    const width = parseFloat(getComputedStyle(node).getPropertyValue(SIDEBAR_WIDTH_PROPERTY));
+    return Number.isFinite(width) && width > 0 ? width : SIDEBAR_WIDTH_DEFAULT;
+}
+
+/** `size` with a sidebar split read as the side's width it stands at under `node`. */
+function sizeMeasured(
+    size: TaskLayoutSplitSize,
+    node: HTMLElement,
+): Exclude<TaskLayoutSplitSize, { kind: "sidebar" }> {
+    return size.kind === "sidebar" ? { kind: "fixed", side: sidebarWidthRead(node) } : size;
 }
 
 /** Main's width at a ratio, in a layout `total` wide, on the pixel grid. */
@@ -196,7 +224,7 @@ function paneFloors(
  * a size that would leave either pane under its floor stands at the floor.
  */
 function mainWidthOf(
-    size: TaskLayoutSplitSize,
+    size: Exclude<TaskLayoutSplitSize, { kind: "sidebar" }>,
     total: number,
     divider: number,
     paneMinWidth: number,
@@ -212,12 +240,30 @@ function mainWidthOf(
 }
 
 /**
+ * Where main ends with the side pane at the sidebar's width, in a layout
+ * `total` wide, or undefined where either pane could not afford it.
+ */
+function sidebarMainWidth(
+    sidebarWidth: number,
+    total: number,
+    divider: number,
+    paneMinWidth: number,
+    mainMinWidth: number,
+): number | undefined {
+    const room = total - divider;
+    const floors = paneFloors(total, divider, paneMinWidth, mainMinWidth);
+    const at = Math.round(room - sidebarWidth);
+    return at < floors.main || room - at < floors.side ? undefined : at;
+}
+
+/**
  * The size a divider standing `mainWidth` from the layout's leading edge
  * means. Within reach of a snap point both panes can afford, it is that
- * ratio; anywhere else it is the side pane held at the width it then has, so
- * the pane the reader sized keeps its size and main follows the window.
- * Both are main's widths, so the reach is the same on either side of a snap
- * point, measured from the line to the snap point's tick.
+ * ratio, or the sidebar's width where `sidebarWidth` offers that point and it
+ * is the nearest; anywhere else it is the side pane held at the width it then
+ * has, so the pane the reader sized keeps its size and main follows the
+ * window. Both are main's widths, so the reach is the same on either side of
+ * a snap point, measured from the line to the snap point's tick.
  */
 export function taskLayoutSizeAt(
     mainWidth: number,
@@ -225,21 +271,40 @@ export function taskLayoutSizeAt(
     divider: number = DIVIDER_WIDTH,
     paneMinWidth: number = PANE_MIN_WIDTH,
     mainMinWidth: number = paneMinWidth,
+    sidebarWidth?: number,
 ): TaskLayoutSplitSize {
     const room = total - divider;
     const floors = paneFloors(total, divider, paneMinWidth, mainMinWidth);
     const main = Math.min(room - floors.side, Math.max(floors.main, mainWidth));
+    let nearest: { size: TaskLayoutSplitSize; distance: number } | undefined;
     for (const snap of SNAPS) {
         const at = ratioMainWidth(snap.main, snap.side, total, divider);
         if (at < floors.main || room - at < floors.side) continue;
-        if (Math.abs(at - main) <= SNAP_DISTANCE) return { kind: "ratio", ...snap };
+        const distance = Math.abs(at - main);
+        if (distance <= SNAP_DISTANCE && (nearest === undefined || distance < nearest.distance))
+            nearest = { size: { kind: "ratio", ...snap }, distance };
     }
-    return { kind: "fixed", side: Math.round(room - main) };
+    const sidebarAt =
+        sidebarWidth === undefined
+            ? undefined
+            : sidebarMainWidth(sidebarWidth, total, divider, paneMinWidth, mainMinWidth);
+    if (sidebarAt !== undefined) {
+        const distance = Math.abs(sidebarAt - main);
+        // On a tie it is the sidebar's: it is the more particular of the two.
+        if (distance <= SNAP_DISTANCE && (nearest === undefined || distance <= nearest.distance))
+            nearest = { size: { kind: "sidebar" }, distance };
+    }
+    return nearest?.size ?? { kind: "fixed", side: Math.round(room - main) };
 }
 
 /** Main's share of the row at a ratio, as CSS: rounded to a whole pixel. */
 function ratioMainCss(size: { readonly main: number; readonly side: number }): string {
     return `round(calc((100% - ${DIVIDER_CSS}) * ${String(size.main)} / ${String(size.main + size.side)}), 1px)`;
+}
+
+/** The side pane's held width in CSS: its pixels, or the sidebar's. */
+function sideHeldCss(size: Exclude<TaskLayoutSplitSize, { kind: "ratio" }>): string {
+    return size.kind === "fixed" ? `${String(size.side)}px` : SIDEBAR_WIDTH_CSS;
 }
 
 /**
@@ -263,7 +328,7 @@ function paneStyle(
             ? { flex: `0 1 ${ratioMainCss(size)}`, minWidth: mainMin }
             : { flex: "1 1 0px", minWidth: min };
     return pane === "side"
-        ? { flex: `0 1 ${String(size.side)}px`, minWidth: min }
+        ? { flex: `0 1 ${sideHeldCss(size)}`, minWidth: min }
         : { flex: "1 1 0px", minWidth: mainMin };
 }
 
@@ -277,14 +342,19 @@ function paneStyle(
 function mainEndInset(size: TaskLayoutSplitSize, min: number, mainMin: number): string {
     if (size.kind === "ratio")
         return `calc(100% - clamp(${String(mainMin)}px, ${ratioMainCss(size)}, calc(100% - ${DIVIDER_CSS} - ${String(min)}px)))`;
-    return `min(calc(100% - ${String(mainMin)}px), calc(${DIVIDER_CSS} + ${String(Math.max(size.side, min))}px))`;
+    return `min(calc(100% - ${String(mainMin)}px), calc(${DIVIDER_CSS} + max(${sideHeldCss(size)}, ${String(min)}px)))`;
 }
 
-/** What the readout on a dragged divider says: the ratio, or the side's held width. */
+/** What the readout on a dragged divider says: the ratio, the side's held width, or the sidebar's. */
 function sizeText(size: TaskLayoutSplitSize): string {
-    return size.kind === "ratio"
-        ? `${String(size.main)}:${String(size.side)}`
-        : `${String(size.side)} px`;
+    switch (size.kind) {
+        case "ratio":
+            return `${String(size.main)}:${String(size.side)}`;
+        case "fixed":
+            return `${String(size.side)} px`;
+        case "sidebar":
+            return "sync";
+    }
 }
 
 /**
@@ -302,7 +372,9 @@ function sizeText(size: TaskLayoutSplitSize): string {
  * takes the rest, so resizing the window resizes main. While the divider is
  * held the snap points are marked along the top edge and the divider says
  * what it would settle on. Neither pane goes below 280px, and a snap
- * point one of them could not afford is not offered.
+ * point one of them could not afford is not offered. Double-clicking the
+ * divider holds the side pane at the sidebar's width, and it follows the
+ * sidebar from then on, until the divider is dragged again.
  *
  * The side pane can be folded away. Its show and hide control belongs to the
  * side pane: it stands at the leading end of that pane's top band while the
@@ -349,6 +421,8 @@ export function TaskLayout(props: TaskLayoutProps) {
          * from its tick on either side.
          */
         grab: number;
+        /** The sidebar's width, which the divider also snaps to. */
+        sidebar: number;
         size: TaskLayoutSplitSize;
         /** Stops listening for the window losing focus, which ends the drag too, and clears the root's mark. */
         unlisten: () => void;
@@ -362,7 +436,11 @@ export function TaskLayout(props: TaskLayoutProps) {
         [],
     );
     const [dragSize, setDragSize] = useState<TaskLayoutSplitSize>();
-    const [dragRoom, setDragRoom] = useState<{ total: number; divider: number }>();
+    const [dragRoom, setDragRoom] = useState<{
+        total: number;
+        divider: number;
+        sidebar: number;
+    }>();
     const min = PANE_MIN_WIDTH;
     // Main's floor beside the side pane, which the takeover below starts
     // under: the two agree, so main is never narrower than it beside one.
@@ -516,6 +594,13 @@ export function TaskLayout(props: TaskLayoutProps) {
         return () => cancelAnimationFrame(frame);
     }, [glidePending, glide.key]);
     const size = dragSize ?? (sideOpen ? glide.drawn : settled);
+    // A finished glide leaves the panes without a transition, so what moves
+    // them afterwards without a new size, such as a sidebar the side pane is
+    // held at being dragged, is followed in the same frame.
+    const glideEnd = (event: TransitionEvent<HTMLDivElement>) => {
+        if (event.target instanceof Element && event.target.parentElement === event.currentTarget)
+            setGlide((before) => (before.on ? { ...before, on: false } : before));
+    };
     const dragEnd = () => {
         const current = drag.current;
         if (!current) return;
@@ -533,9 +618,9 @@ export function TaskLayout(props: TaskLayoutProps) {
         if (!node) return;
         const total = node.getBoundingClientRect().width;
         const gap = dividerWidthRead(node);
-        const from = mainWidthOf(settled, total, gap, min, mainMin);
+        const from = mainWidthOf(sizeMeasured(settled, node), total, gap, min, mainMin);
         const to = delta === "start" ? 0 : delta === "end" ? total : from + delta;
-        sizeSet(taskLayoutSizeAt(to, total, gap, min, mainMin));
+        sizeSet(taskLayoutSizeAt(to, total, gap, min, mainMin, sidebarWidthRead(node)));
     };
     const snapAffordable = (snap: (typeof SNAPS)[number]) => {
         if (dragRoom === undefined) return true;
@@ -543,6 +628,11 @@ export function TaskLayout(props: TaskLayoutProps) {
         const floors = paneFloors(dragRoom.total, dragRoom.divider, min, mainMin);
         return at >= floors.main && dragRoom.total - dragRoom.divider - at >= floors.side;
     };
+    // The sidebar's width is a snap point only where both panes can afford it.
+    const sidebarGuide =
+        dragRoom !== undefined &&
+        sidebarMainWidth(dragRoom.sidebar, dragRoom.total, dragRoom.divider, min, mainMin) !==
+            undefined;
     // A pane's content always stands in one box, the drop zone itself when
     // the pane is one, so what lies in it is found at one depth either way.
     // Main's box is the workspace a window's find searches and its chrome
@@ -670,6 +760,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                 paneFocusRead(event.target);
             }}
             onPointerDownCapture={(event) => paneFocusRead(event.target)}
+            onTransitionEnd={glideEnd}
             ref={widthRef}
             style={local.style}
         >
@@ -756,7 +847,9 @@ export function TaskLayout(props: TaskLayoutProps) {
                     aria-valuetext={sizeText(size)}
                     className="happy-task-layout__divider"
                     data-happy-desktop-ui="task-layout-divider"
-                    data-snapped={dragging && size.kind === "ratio" ? "" : undefined}
+                    data-snapped={dragging && size.kind !== "fixed" ? "" : undefined}
+                    data-sidebar={size.kind === "sidebar" ? "" : undefined}
+                    onDoubleClick={() => sizeSet({ kind: "sidebar" })}
                     onKeyDown={(event) => {
                         if (event.key === "ArrowLeft") keyboardResize(-KEYBOARD_STEP);
                         else if (event.key === "ArrowRight") keyboardResize(KEYBOARD_STEP);
@@ -778,6 +871,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                         // Where the divider stands as drawn, and where in it
                         // the pointer took hold: pressing moves nothing.
                         const gap = dividerWidthRead(node);
+                        const sidebar = sidebarWidthRead(node);
                         const edge = event.currentTarget.getBoundingClientRect().left - bounds.left;
                         // A window that loses focus mid-drag never sees the
                         // release, so losing it lets go where the divider is.
@@ -793,13 +887,14 @@ export function TaskLayout(props: TaskLayoutProps) {
                             left: bounds.left,
                             divider: gap,
                             grab: event.clientX - bounds.left - edge,
+                            sidebar,
                             size,
                             unlisten: () => {
                                 view?.removeEventListener("blur", blur);
                                 page.documentElement.removeAttribute(DRAGGING_ROOT_ATTRIBUTE);
                             },
                         };
-                        setDragRoom({ total: bounds.width, divider: gap });
+                        setDragRoom({ total: bounds.width, divider: gap, sidebar });
                         setDragSize(size);
                     }}
                     onPointerMove={(event) => {
@@ -811,6 +906,7 @@ export function TaskLayout(props: TaskLayoutProps) {
                             current.divider,
                             min,
                             mainMin,
+                            current.sidebar,
                         );
                         current.size = at;
                         setDragSize(at);
@@ -882,6 +978,20 @@ export function TaskLayout(props: TaskLayoutProps) {
                             <span className="happy-task-layout__guide-tick" />
                         </span>
                     ))}
+                    {sidebarGuide ? (
+                        <span
+                            className="happy-task-layout__guide"
+                            data-active={size.kind === "sidebar" ? "" : undefined}
+                            data-happy-desktop-ui="task-layout-guide"
+                            data-snap="sidebar"
+                            style={{
+                                left: `calc(100% - ${DIVIDER_CSS} - ${String(dragRoom.sidebar)}px)`,
+                            }}
+                        >
+                            <span className="happy-task-layout__guide-label">sync</span>
+                            <span className="happy-task-layout__guide-tick" />
+                        </span>
+                    ) : null}
                 </div>
             ) : null}
         </div>

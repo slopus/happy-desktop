@@ -590,10 +590,16 @@ export function AppShell(props: AppShellProps) {
     const sidebarEdge = sidebarHidden ? 0 : clamp(sidebarWidth, sidebarMin, sidebarMax);
     const mainStyle: CSSProperties = {
         minWidth: `${sidebarLayoutMin + WORKSPACE_MIN_WIDTH}px`,
+        // The sidebar's width, for a split in the workspace whose side pane is
+        // held at it (`TaskLayout`), as well as for the sidebar's own lane.
+        ...(sidebarSized
+            ? ({
+                  "--happy-app-shell-sidebar-width": `${String(clamp(sidebarWidth, sidebarMin, sidebarMax))}px`,
+              } as CSSProperties)
+            : {}),
         ...(sidebarTravel
             ? ({
                   "--happy-app-shell-sidebar-edge": `${String(sidebarEdge)}px`,
-                  "--happy-app-shell-sidebar-width": `${String(clamp(sidebarWidth, sidebarMin, sidebarMax))}px`,
                   "--happy-app-shell-sidebar-controls": sidebarControlCount,
               } as CSSProperties)
             : {}),
