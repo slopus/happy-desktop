@@ -88,6 +88,11 @@ export function happyAgentConversationAgentAuthor(
 
 /** The tool an automaton's root agent replies to people with; its `text` argument is the reply. */
 export const HAPPY_AGENT_AUTOMATON_REPLY_TOOL = "automaton_reply";
+/**
+ * The root-only tool an automaton's agent keeps its log with, `{ text }`: a
+ * line of what is happening, shown in the automaton's log and never in its chat.
+ */
+export const HAPPY_AGENT_AUTOMATON_LOG_TOOL = "automaton_log";
 
 /**
  * How much of a transcript a conversation shows. `full` is everything.
@@ -448,6 +453,61 @@ function automatonReplyElements(elements: readonly ChatElement[]): readonly Chat
     });
     automatonReplyTranscripts.set(elements, kept);
     return kept;
+}
+
+/** One line of an automaton's log: what its root agent wrote with `automaton_log`. */
+export interface HappyAgentAutomatonLogLine {
+    /** The call's id, stable while its text streams in and after. */
+    readonly id: string;
+    readonly text: string;
+    /** When the call was made, in milliseconds. */
+    readonly at: number;
+}
+
+const automatonLogLines = new WeakMap<
+    Extract<ChatElement, { kind: "tool_call" }>,
+    HappyAgentAutomatonLogLine | null
+>();
+
+/** One `automaton_log` call as its line; none while it says nothing yet, or when it was refused. */
+function automatonLogLineOf(
+    call: Extract<ChatElement, { kind: "tool_call" }>,
+): HappyAgentAutomatonLogLine | null {
+    const held = automatonLogLines.get(call);
+    if (held !== undefined) return held;
+    const text =
+        typeof call.arguments === "object" && call.arguments !== null
+            ? (call.arguments as { readonly text?: unknown }).text
+            : undefined;
+    const line =
+        typeof text === "string" && text.trim() !== "" && call.status !== "failed"
+            ? { id: call.toolCallId, text, at: call.createdAt }
+            : null;
+    automatonLogLines.set(call, line);
+    return line;
+}
+
+/**
+ * An automaton's log, oldest first: the text of each `automaton_log` call in
+ * its root agent's transcript, the same transcript its chat is shown from. A
+ * line keeps its object while its call is unchanged, and the log keeps
+ * `previous` while every line does.
+ */
+export function happyAgentAutomatonLog(
+    elements: readonly ChatElement[],
+    previous: readonly HappyAgentAutomatonLogLine[],
+): readonly HappyAgentAutomatonLogLine[] {
+    const lines: HappyAgentAutomatonLogLine[] = [];
+    for (const element of elements) {
+        if (element.kind !== "tool_call" || element.name !== HAPPY_AGENT_AUTOMATON_LOG_TOOL)
+            continue;
+        const line = automatonLogLineOf(element);
+        if (line !== null) lines.push(line);
+    }
+    return lines.length === previous.length &&
+        lines.every((line, index) => line === previous[index])
+        ? previous
+        : lines;
 }
 
 /** Whether a cached turn's rows came from exactly these elements. */

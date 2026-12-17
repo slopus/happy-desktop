@@ -6,8 +6,10 @@ import {
     type HappyAgentAutomataSnapshot,
     type HappyAgentAutomaton,
     type HappyAgentAutomatonId,
+    type HappyAgentAutomatonLogLine,
     type HappyAgentClockStore,
     type HappyAgentSessionLocation,
+    type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
     EmptyState,
@@ -16,6 +18,7 @@ import {
     type SidebarSection,
 } from "happy-desktop-ui";
 import { ownerInitials } from "../agentFaces";
+import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
 /** The sidebar's Automata heading, one per window: it lists the addressed server's. */
 export const AUTOMATA_SECTION_ID = "automata";
@@ -41,6 +44,9 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     error: null,
     chatsClosed: new Set(),
 };
+
+/** The log while the automaton's conversation is still opening. */
+const AUTOMATON_LOG_NONE: readonly HappyAgentAutomatonLogLine[] = [];
 
 /** An automaton's face: its picture, or the live placeholder its id picks, as a bot's. */
 function automatonFace(automaton: HappyAgentAutomaton) {
@@ -110,6 +116,8 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly automata: HappyAgentAutomata;
     readonly automatonId: string;
     readonly clock: HappyAgentClockStore;
+    /** The window's workspace, whose open conversation is the automaton's chat. */
+    readonly workspace: HappyAgentWorkspaceStore;
     /**
      * The automaton's chat as the window composes every chat: its root agent's
      * ordinary conversation, transcript and composer, at `location`.
@@ -129,6 +137,11 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     const list = props.automata.list();
     const snapshot = useSyncExternalStore(list.subscribe, list.get, list.get);
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
+    const workspace = useSyncExternalStore(
+        reactFrameSubscribe(props.workspace),
+        props.workspace.get,
+        props.workspace.get,
+    );
     const id = happyAgentAutomatonIdRead(props.automatonId);
     const automaton =
         id === undefined ? undefined : snapshot.automata.find((entry) => entry.id === id);
@@ -146,12 +159,19 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             />
         );
     const chatOpen = !snapshot.chatsClosed.has(automaton.id);
+    // Its log is read from the same conversation its chat shows, once open.
+    const conversation =
+        workspace.conversation.type === "ready" &&
+        workspace.conversation.value.conversationId === automaton.agentId
+            ? workspace.conversation.value
+            : undefined;
     return (
         <HappyAgentAutomatonPage
             automaton={{
                 name: automaton.name,
                 face: automatonFace(automaton),
                 status: automaton.status,
+                log: conversation?.automatonLog ?? AUTOMATON_LOG_NONE,
                 subtasks: automaton.subtaskIds.length,
                 archived: automaton.archivedAt !== null,
             }}

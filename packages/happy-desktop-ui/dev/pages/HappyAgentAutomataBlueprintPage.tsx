@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import {
+    happyAgentAutomatonLog,
     happyAgentConversationAgentAuthor,
     happyAgentConversationProject,
     type ChatElement,
@@ -118,6 +119,7 @@ const automaton = (
     name: "Release watcher",
     face: { placeholderSeed: AUTOMATON_ID },
     status: state,
+    log: LOG,
     subtasks: 2,
     archived: false,
     ...rest,
@@ -174,6 +176,9 @@ const tool = (
 const reply = (groupId: string, minutesAgo: number, text: string) =>
     tool(groupId, minutesAgo, "automaton_reply", { text }, "Sent.");
 
+const log = (groupId: string, minutesAgo: number, text: string) =>
+    tool(groupId, minutesAgo, "automaton_log", { text }, "Logged.");
+
 const runEnd = (groupId: string, minutesAgo: number) =>
     element<"group_end">(groupId, minutesAgo, {
         kind: "group_end",
@@ -194,7 +199,11 @@ const TRANSCRIPT: readonly ChatElement[] = [
         text: "I should find the release workflow and follow its run.",
         complete: true,
     }),
-    tool("g1", 51, "exec_command", { cmd: "gh run list --workflow desktop-release.yml -L 1" }),
+    tool("g1", 51, "exec_command", {
+        command: "gh run list --workflow desktop-release.yml -L 1",
+        description: "Find the release run",
+    }),
+    log("g1", 51, "Release run 4821 started: desktop preview, macOS and Windows."),
     element<"agent_text">("g1", 51, {
         kind: "agent_text",
         messageId: "t1",
@@ -208,15 +217,24 @@ const TRANSCRIPT: readonly ChatElement[] = [
     ),
     runEnd("g1", 50),
     person("g2", 31, "Does it include the sidebar fix?", "ada"),
-    tool("g2", 30, "exec_command", { cmd: "git log --oneline v2026.12.3..HEAD" }),
+    tool("g2", 30, "exec_command", { command: "git log --oneline v2026.12.3..HEAD" }),
     reply(
         "g2",
         30,
         "Yes. **Sidebar rows no longer jump on drop** is in this build.\n\nIt ships with 11 other changes; the full list is in the release notes.",
     ),
+    log("g2", 30, "Confirmed the sidebar drop fix is in this build."),
     runEnd("g2", 30),
+    log("g3", 12, "Build finished on all platforms in 18m."),
+    log("g3", 9, "Signing done; submitted to Apple for notarization."),
+    tool("g3", 5, "web_fetch", { url: "https://github.com/slopus/happy/actions/runs/4821" }),
     tool("g3", 4, "create_subtask", { title: "Verify the preview on macOS" }),
-    tool("g3", 3, "exec_command", { cmd: "xcrun notarytool info 7f1c" }),
+    log("g3", 4, "Started a subtask to check the build on a Mac."),
+    tool("g3", 3, "exec_command", {
+        command: "xcrun notarytool info 7f1c",
+        description: "Check notarization",
+    }),
+    log("g3", 3, "Notarization in progress (7f1c); checking again in 5 minutes."),
     reply(
         "g3",
         2,
@@ -250,6 +268,8 @@ const conversation = (
     });
 
 const REPLIES = conversation(TRANSCRIPT, "automatonReplies");
+/** Its card's log: the same transcript's `automaton_log` lines, which the chat never shows. */
+const LOG = happyAgentAutomatonLog(TRANSCRIPT, []);
 const FULL = conversation(TRANSCRIPT, "full");
 
 function composerOf(text: string, sending: boolean): ComposerSnapshot {
@@ -487,7 +507,7 @@ export function HappyAgentAutomataBlueprintPage() {
                 screen="04-new-empty-chat-1280x720"
                 window={WINDOW}
             >
-                {page(automaton(created, { subtasks: 0 }), [], true)}
+                {page(automaton(created, { subtasks: 0, log: [] }), [], true)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same transcript twice through the same projection: in full on the left, as any agent's chat shows it, and on the right with the automatonReplies display the automaton's panel uses."
