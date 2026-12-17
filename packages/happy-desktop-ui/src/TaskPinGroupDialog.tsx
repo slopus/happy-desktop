@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
 import { Checkbox } from "./Checkbox";
@@ -6,6 +6,7 @@ import { SegmentedControl } from "./SegmentedControl";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
+import { ReactionPicker } from "./ReactionPicker";
 import { TextField } from "./TextField";
 import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
 
@@ -13,6 +14,7 @@ import { VectorGlyphIcon, type VectorGlyph } from "./vectorIcons/VectorIcon";
 export type TaskPinGroupDialogMark =
     | { readonly kind: "none" }
     | { readonly kind: "glyph"; readonly glyph: VectorGlyph }
+    | { readonly kind: "emoji"; readonly value: string }
     | { readonly kind: "image"; readonly url: string };
 
 /** Who a folder is for: its maker alone, everyone on the server, or the people chosen. */
@@ -51,6 +53,8 @@ export type TaskPinGroupDialogProps = {
     onNameChange: (value: string) => void;
     /** A glyph chosen, or null for no mark. */
     onGlyphSelect: (glyph: VectorGlyph | null) => void;
+    /** An emoji chosen for the mark; without it no emoji is offered. */
+    onEmojiSelect?: (emoji: string) => void;
     onImagePick: (file: File) => void;
     onSave: () => void;
     onClose: () => void;
@@ -107,6 +111,9 @@ function glyphSame(left: VectorGlyph, right: VectorGlyph): boolean {
  */
 export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
     const imageInput = useRef<HTMLInputElement>(null);
+    // Where the emoji picker hangs while it is open: under its button.
+    const [emojiAt, setEmojiAt] = useState<{ readonly x: number; readonly y: number }>();
+    const onEmojiSelect = props.onEmojiSelect;
     const name = props.name.trim();
     const nameLength = [...name].length;
     const tooLong = nameLength > props.nameMax;
@@ -205,6 +212,53 @@ export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
                             ))}
                         </div>
                     </div>
+                    {onEmojiSelect ? (
+                        <div className="happy-task-pin-group__field">
+                            <span className="happy-task-pin-group__label">Emoji</span>
+                            <div className="happy-task-pin-group__picture">
+                                {mark.kind === "emoji" ? (
+                                    <span
+                                        aria-hidden="true"
+                                        className="happy-task-pin-group__emoji"
+                                        data-happy-desktop-ui="task-pin-group-emoji"
+                                    >
+                                        {mark.value}
+                                    </span>
+                                ) : null}
+                                <Button
+                                    onClick={(event) => {
+                                        const bounds = event.currentTarget.getBoundingClientRect();
+                                        setEmojiAt({ x: bounds.left, y: bounds.bottom + 4 });
+                                    }}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {mark.kind === "emoji" ? "Change" : "Choose"}
+                                </Button>
+                                {mark.kind === "emoji" ? (
+                                    <Button
+                                        onClick={() => props.onGlyphSelect(null)}
+                                        size="small"
+                                        variant="ghost"
+                                    >
+                                        Remove
+                                    </Button>
+                                ) : null}
+                            </div>
+                            {emojiAt ? (
+                                <ReactionPicker
+                                    label="Choose an emoji"
+                                    onClose={() => setEmojiAt(undefined)}
+                                    onSelect={(emoji) => {
+                                        setEmojiAt(undefined);
+                                        onEmojiSelect(emoji);
+                                    }}
+                                    x={emojiAt.x}
+                                    y={emojiAt.y}
+                                />
+                            ) : null}
+                        </div>
+                    ) : null}
                     <div className="happy-task-pin-group__field">
                         <span className="happy-task-pin-group__label">Picture</span>
                         <div className="happy-task-pin-group__picture">

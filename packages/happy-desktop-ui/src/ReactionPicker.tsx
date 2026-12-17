@@ -12,6 +12,8 @@ export interface ReactionPickerProps {
     readonly onSelect: (emoji: string) => void;
     /** Dismissed without a choice: a click elsewhere or Escape. */
     readonly onClose: () => void;
+    /** What the picker is for, said to assistive technology. Defaults to adding a reaction. */
+    readonly label?: string;
 }
 
 /** How close to the window's edge the picker may sit before it is pushed back in. */
@@ -67,7 +69,7 @@ export function ReactionPicker(props: ReactionPickerProps) {
             />
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- only keeps the picker's own clicks from reaching the row it opened over, through the portal */}
             <div
-                aria-label="Add reaction"
+                aria-label={props.label ?? "Add reaction"}
                 className="happy-reaction-picker"
                 data-happy-desktop-ui="reaction-picker"
                 onClick={(event) => event.stopPropagation()}

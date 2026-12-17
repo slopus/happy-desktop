@@ -145,6 +145,8 @@ const v2Hit = Type.Union([
         type: Type.Literal("folder"),
         folderId: Type.String(),
         name: Type.String(),
+        // 1.11: the folder it is in; absent from a server without subfolders.
+        parentId: Type.Optional(Type.Union([Type.String(), Type.Null()])),
     }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
@@ -427,7 +429,13 @@ function hitProject(
                 archived: result.archived,
             };
         case "folder":
-            return { ...base, type: "folder", folderId: result.folderId, name: result.name };
+            return {
+                ...base,
+                type: "folder",
+                folderId: result.folderId,
+                name: result.name,
+                parentId: result.parentId ?? null,
+            };
     }
 }
 

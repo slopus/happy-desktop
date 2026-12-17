@@ -99,7 +99,8 @@ export type HappyCloudEventType =
     | "inbox.updated"
     | "folder.updated"
     | "folder.hidden"
-    | "folders.place.updated";
+    | "folders.place.updated"
+    | "folders.tree.updated";
 
 /**
  * Events the daemon sends that the published protocol package does not name

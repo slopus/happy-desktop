@@ -1964,7 +1964,7 @@ function remoteRow(
                     kind: "command",
                     id: hit.key,
                     title: hit.name,
-                    meta: "Folder",
+                    meta: hit.parentId === null ? "Folder" : "Subfolder",
                     glyph: { kind: "icon", name: "folder" },
                     command: { kind: "folderReveal", folderId: hit.folderId },
                 },

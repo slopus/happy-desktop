@@ -92,6 +92,13 @@ export type SidebarItem = {
     /** Nesting level. `0`/absent is top level; each level adds `SIDEBAR_ROW_INDENT` of left inset. */
     depth?: number;
     /**
+     * Takes rows as its children, in a section whose rows nest (`treeDrops`):
+     * a row carried onto it lands inside it, and a row carried between rows
+     * may land at its depth under it. Among siblings, rows that nest stand
+     * before rows that do not, as a folder's subfolders stand before its items.
+     */
+    nests?: boolean;
+    /**
      * A single emoji in the row's leading slot instead of a house glyph, for a
      * row whose mark the reader chose themselves — a folder, say.
      *
@@ -121,9 +128,10 @@ export type SidebarItem = {
     /** The row's glyph. A `person`/`agent`/`project` row paints it inside the avatar tile. */
     icon?: IconName;
     /**
-     * A `section` heading's own mark, before its title: a glyph the reader
-     * picked from either family, as a pin group wears. A heading with an
-     * `imageUrl` shows that picture in the same box instead.
+     * The reader's own mark, from either glyph family, as a pin group or a
+     * folder wears: before a `section` heading's title, or in another row's
+     * leading lane. A heading with an `imageUrl` shows that picture in the
+     * same box instead.
      */
     glyph?: VectorGlyph;
     /**
@@ -364,6 +372,18 @@ export type SidebarSection = {
     acceptsDrops?: boolean;
     /** All rows belong to heading items; do not let a row land above the first. */
     itemsRequireHeading?: boolean;
+    /**
+     * The rows here form a tree that the reader arranges by hand, as folders
+     * are: any row may be carried into a row that `nests`, beside any row at
+     * its own level, or out to the top level (unless `itemsRequireHeading`),
+     * and the carried row's own children travel with it. While a row is
+     * carried the others hold still: a line marks where it lands, indented to
+     * the depth it lands at, which the pointer's sideways travel chooses, and a
+     * row it lands inside is marked instead. A landing is reported through
+     * `onItemReorder` with the row it lands in as `parentId` (absent at the
+     * top level) and the sibling it follows as `afterId`.
+     */
+    treeDrops?: boolean;
     /** Make the label and trailing chevron one disclosure button. */
     headingDisclosure?: boolean;
     /** Plain context, visible below open and folded headings. */
@@ -691,7 +711,7 @@ function showsLeadingSlot(item: SidebarItem): boolean {
     if (item.contextAvatars?.length || item.repositories?.length) return true;
     if ((item.depth ?? 0) === 0) return true;
     if (item.kind === "person" || item.kind === "agent" || item.kind === "project") return true;
-    return item.icon !== undefined || item.emoji !== undefined;
+    return item.icon !== undefined || item.emoji !== undefined || item.glyph !== undefined;
 }
 /** One row as it is drawn: the row itself, and whether it has a tree to fold. */
 interface SidebarVisibleRow {
@@ -1022,6 +1042,12 @@ interface SidebarDrag {
     readonly startY: number;
     readonly startScrollTop: number;
     readonly deltaY: number;
+    /**
+     * Where the pointer took hold across, and the carried row's depth: its
+     * sideways travel from there picks the depth a row lands at in a tree.
+     */
+    readonly startX?: number;
+    readonly heldDepth?: number;
     /** Index into `units`, not into `items`. */
     readonly from: number;
     readonly to: number;
@@ -1071,17 +1097,140 @@ interface SidebarDropSlot {
     readonly afterId: string | null;
     /** In the body content's own coordinates. */
     readonly y: number;
+    /**
+     * In a section whose rows nest: the row it lands in (null at the top
+     * level), the depth it then stands at, and whether it is carried onto
+     * that row rather than between rows.
+     */
+    readonly tree?: {
+        readonly parentId: string | null;
+        readonly depth: number;
+        readonly into: boolean;
+    };
 }
 
-/** The slot nearest the pointer, read in the body content's coordinates. */
+/**
+ * The slot nearest the pointer, read in the body content's coordinates. Of
+ * the depths one place between rows offers, the pointer's sideways travel
+ * picks the one nearest `depth`.
+ */
 function dropSlotNearest(
     slots: readonly SidebarDropSlot[],
     y: number,
+    depth = 0,
 ): SidebarDropSlot | undefined {
     let best: SidebarDropSlot | undefined;
-    for (const slot of slots)
-        if (best === undefined || Math.abs(slot.y - y) < Math.abs(best.y - y)) best = slot;
+    for (const slot of slots) {
+        if (best === undefined) {
+            best = slot;
+            continue;
+        }
+        const distance = Math.abs(slot.y - y) - Math.abs(best.y - y);
+        if (distance < 0) best = slot;
+        else if (
+            distance === 0 &&
+            slot.tree !== undefined &&
+            best.tree !== undefined &&
+            Math.abs(slot.tree.depth - depth) < Math.abs(best.tree.depth - depth)
+        )
+            best = slot;
+    }
     return best;
+}
+
+/**
+ * Every place a carried row can land in a section whose rows nest: between
+ * two rows on screen, at each depth that keeps the rows after it where they
+ * are, and onto each row that nests. `shown` is the rows on screen with their
+ * extent, `carried` the row being carried and every row under it when it is
+ * in this section, and `held` the carried row itself.
+ */
+function treeDropSlotsOf(
+    section: SidebarSection,
+    shown: readonly { readonly id: string; readonly top: number; readonly bottom: number }[],
+    held: SidebarItem | undefined,
+    carried: ReadonlySet<string>,
+    headBottom: number | undefined,
+): SidebarDropSlot[] {
+    const items = section.items.filter((item) => !carried.has(item.id));
+    const at = new Map(items.map((item, index) => [item.id, index]));
+    const depthOf = (index: number): number => items[index]!.depth ?? 0;
+    const nesting = held?.nests === true;
+    const topAllowed = nesting || section.itemsRequireHeading !== true;
+    // Where a row put in front of `items[position]` at `depth` would stand.
+    const landing = (
+        position: number,
+        depth: number,
+    ): { readonly parentId: string | null; readonly afterId: string | null } | undefined => {
+        let afterId: string | undefined;
+        let parent = -1;
+        for (let index = position - 1; index >= 0; index -= 1) {
+            const rowDepth = depthOf(index);
+            if (rowDepth > depth) continue;
+            if (rowDepth === depth) {
+                afterId ??= items[index]!.id;
+                continue;
+            }
+            parent = index;
+            break;
+        }
+        if (depth === 0 ? !topAllowed : parent < 0 || depthOf(parent) !== depth - 1) return;
+        if (parent >= 0 && items[parent]!.nests !== true) return;
+        const previous = afterId === undefined ? undefined : items[at.get(afterId)!];
+        const next =
+            position < items.length && depthOf(position) === depth ? items[position] : undefined;
+        if (nesting ? previous !== undefined && previous.nests !== true : next?.nests === true)
+            return;
+        return { parentId: parent < 0 ? null : items[parent]!.id, afterId: afterId ?? null };
+    };
+    const slots: SidebarDropSlot[] = [];
+    const offer = (position: number, depth: number, y: number, into: boolean): void => {
+        const place = landing(position, depth);
+        if (place)
+            slots.push({
+                sectionId: section.id,
+                afterId: place.afterId,
+                y,
+                tree: { parentId: place.parentId, depth, into },
+            });
+    };
+    const rows = shown.filter((row) => !carried.has(row.id) && at.has(row.id));
+    rows.forEach((below, index) => {
+        const above = rows[index - 1];
+        const position = at.get(below.id)!;
+        const belowDepth = depthOf(position);
+        const y = above ? (above.bottom + below.top) / 2 : below.top - 1;
+        const aboveItem = above ? items[at.get(above.id)!]! : undefined;
+        // A row lands no deeper than inside the row above it, and only into
+        // one that is open: inside a shut one it would be out of sight.
+        const deepest = aboveItem
+            ? (aboveItem.depth ?? 0) + (aboveItem.collapsed === true ? 0 : 1)
+            : belowDepth;
+        for (let depth = belowDepth; depth <= deepest; depth += 1) offer(position, depth, y, false);
+    });
+    const last = rows.at(-1);
+    if (last) {
+        const lastItem = items[at.get(last.id)!]!;
+        const deepest = (lastItem.depth ?? 0) + (lastItem.collapsed === true ? 0 : 1);
+        for (let depth = 0; depth <= deepest; depth += 1)
+            offer(items.length, depth, last.bottom + 1, false);
+    } else if (headBottom !== undefined) offer(0, 0, headBottom + 2, false);
+    // Onto a row that nests: last among its children, a nesting row after
+    // the last of its own kind.
+    for (const row of rows) {
+        const index = at.get(row.id)!;
+        const parent = items[index]!;
+        if (parent.nests !== true) continue;
+        const depth = (parent.depth ?? 0) + 1;
+        let position = index + 1;
+        for (let child = index + 1; child < items.length && depthOf(child) >= depth; child += 1)
+            if (depthOf(child) === depth && (!nesting || items[child]!.nests === true)) {
+                position = child + 1;
+                while (position < items.length && depthOf(position) > depth) position += 1;
+            }
+        offer(position, depth, (row.top + row.bottom) / 2, true);
+    }
+    return slots;
 }
 
 /**
@@ -1674,6 +1823,7 @@ const SidebarListRow = memo(function SidebarListRow({
     activityPlacement?: SidebarActivityPlacement;
     foldControlPlacement?: "leading" | "trailing";
     dragging: boolean;
+    dropInto?: boolean;
     expandable: boolean;
     folded: number;
     grabbed: boolean;
@@ -1739,6 +1889,8 @@ function SidebarRow({
     dragging?: boolean;
     /** The pointer has crossed the drag threshold and is still holding this row. */
     grabbed?: boolean;
+    /** A row carried in a tree would land inside this one. */
+    dropInto?: boolean;
     item: SidebarItem;
     rename?: { initialValue: string; onSubmit: (name: string) => void; onCancel: () => void };
     onRenameRequest?: () => boolean;
@@ -2284,6 +2436,7 @@ function SidebarRow({
             data-voice-focus={item().voiceFocus ? "" : undefined}
             data-dragging={props.dragging ? "" : undefined}
             data-grabbed={props.grabbed ? "" : undefined}
+            data-drop-into={props.dropInto ? "" : undefined}
             disabled={props.disabled}
             onClick={() => {
                 if (!props.rename) props.onSelect(item().id);
@@ -2446,6 +2599,8 @@ function SidebarRow({
                                 {item().emoji}
                             </span>
                         </span>
+                    ) : item().glyph !== undefined ? (
+                        <VectorGlyphIcon glyph={item().glyph!} size={16} />
                     ) : item().tile !== undefined ? (
                         <IconTile icon={leadingIcon(item())} size="small" tone={item().tile!} />
                     ) : (
@@ -3146,7 +3301,7 @@ export function Sidebar(props: SidebarProps) {
     // The body's scrollport, and the pointer and scroll position a live drag
     // last saw, so either one moving can place the held row again.
     const bodyViewport = useRef<HTMLDivElement>(null);
-    const dragPointer = useRef({ clientY: 0, scrollTop: 0 });
+    const dragPointer = useRef({ clientX: 0, clientY: 0, scrollTop: 0 });
     const intentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [dragPaint, setDragPaint] = useState<{ listId: SidebarListId; drag: SidebarDrag }>();
     const dragSet = (next: { listId: SidebarListId; drag: SidebarDrag } | undefined): void => {
@@ -3199,7 +3354,9 @@ export function Sidebar(props: SidebarProps) {
     const sections = (() => {
         const current = dragPaint;
         const target = current?.drag.moved ? current.drag.across?.target : undefined;
-        if (!current || !target || target.sectionId === current.listId) return stableSections;
+        // A row carried in a tree leaves every row where it is; a line marks its landing.
+        if (!current || !target || target.sectionId === current.listId || target.tree)
+            return stableSections;
         const id = current.drag.peers[current.drag.from];
         const source = stableSections.find((section) => section.id === current.listId);
         const first = source?.items.findIndex((item) => item.id === id) ?? -1;
@@ -3225,6 +3382,8 @@ export function Sidebar(props: SidebarProps) {
             return { ...section, items };
         });
     })();
+    // Where a row carried in a tree lands, while it is being carried.
+    const treeTarget = dragPaint?.drag.moved ? dragPaint.drag.across?.target : undefined;
     const previewRoot = useRef<HTMLDivElement>(null);
     const [previewOffset, setPreviewOffset] = useState<{
         readonly rootId: string;
@@ -3241,6 +3400,8 @@ export function Sidebar(props: SidebarProps) {
         if (!current?.drag.across) return dragOf(listId);
         const { across, ...drag } = current.drag;
         const target = drag.moved ? across.target : undefined;
+        // In a tree the carried row follows the hand over rows that hold still.
+        if (target?.tree) return listId === current.listId ? { ...drag, to: drag.from } : undefined;
         if (!target || target.sectionId === current.listId)
             return listId === current.listId ? drag : undefined;
         if (listId !== target.sectionId) return undefined;
@@ -3289,7 +3450,8 @@ export function Sidebar(props: SidebarProps) {
         const across =
             current?.drag.moved &&
             current.drag.across?.target &&
-            current.drag.across.target.sectionId !== current.listId;
+            current.drag.across.target.sectionId !== current.listId &&
+            !current.drag.across.target.tree;
         if (across) {
             const rootId = current.drag.peers[current.drag.from]!;
             const sectionId = current.drag.across!.target!.sectionId;
@@ -3639,8 +3801,18 @@ export function Sidebar(props: SidebarProps) {
         const origin = content.getBoundingClientRect().top;
         const slots: SidebarDropSlot[] = [];
         let home: SidebarDropSlot | undefined;
+        const heldItems = local.sections.find((candidate) => candidate.id === listId)?.items ?? [];
+        const heldIndex = heldItems.findIndex((candidate) => candidate.id === heldId);
+        const heldItem = heldItems[heldIndex];
         for (const section of local.sections) {
             if (section.id !== listId && section.acceptsDrops === false) continue;
+            // Rows carried within one tree go nowhere else unless rows may
+            // cross sections, and a row that nests stays in its tree.
+            if (
+                section.id !== listId &&
+                (!local.itemDragAcrossSections || heldItem?.nests === true)
+            )
+                continue;
             const element = [
                 ...content.querySelectorAll<HTMLElement>(
                     '[data-happy-desktop-ui="sidebar-section"]',
@@ -3657,6 +3829,34 @@ export function Sidebar(props: SidebarProps) {
                       ),
                   ]
                 : [];
+            if (section.treeDrops) {
+                const head = element.querySelector<HTMLElement>(
+                    '[data-happy-desktop-ui="sidebar-section-head"]',
+                );
+                slots.push(
+                    ...treeDropSlotsOf(
+                        section,
+                        rows.map((node) => {
+                            const bounds = node.getBoundingClientRect();
+                            return {
+                                id: node.dataset.itemId ?? "",
+                                top: bounds.top - origin,
+                                bottom: bounds.bottom - origin,
+                            };
+                        }),
+                        heldItem,
+                        new Set(
+                            section.id === listId && heldIndex >= 0
+                                ? subtreeOf(heldItems, heldIndex).map(
+                                      (index) => heldItems[index]!.id,
+                                  )
+                                : [],
+                        ),
+                        head ? head.getBoundingClientRect().bottom - origin : undefined,
+                    ),
+                );
+                continue;
+            }
             // Each top-level row with the bottom of the last row it carries.
             const blocks: { id: string; top: number; bottom: number }[] = [];
             for (const node of rows) {
@@ -3724,11 +3924,14 @@ export function Sidebar(props: SidebarProps) {
         const { units, parentId } = dragUnitsOf(items, rowIndex);
         const blocks = units;
         const blockIndex = units.findIndex((unit) => unit.includes(rowIndex));
+        const tree =
+            listId !== ACTIONS_LIST &&
+            sections.find((section) => section.id === listId)?.treeDrops === true;
         dragClick.current = false;
         if (
             !reorderOf(listId) ||
             event.button !== 0 ||
-            blocks.length < (local.itemDragAcrossSections ? 1 : 2)
+            blocks.length < (local.itemDragAcrossSections || tree ? 1 : 2)
         )
             return;
         // A pointer-down on the row's own control is that control's, not a drag.
@@ -3762,7 +3965,8 @@ export function Sidebar(props: SidebarProps) {
                 : bottom(block) - top(index) + gap,
         );
         const across =
-            local.itemDragAcrossSections && listId !== ACTIONS_LIST && parentId === undefined
+            listId !== ACTIONS_LIST &&
+            (tree || (local.itemDragAcrossSections && parentId === undefined))
                 ? dropSlotsOf(event.currentTarget, listId, items[rowIndex]!.id, event.clientY)
                 : undefined;
         previewHeldTops.current.clear();
@@ -3792,11 +3996,13 @@ export function Sidebar(props: SidebarProps) {
         const held = blocks[blockIndex]!;
         const heldFirst = bounds[held[0]!];
         const scrollTop = bodyViewport.current?.scrollTop ?? 0;
-        dragPointer.current = { clientY: event.clientY, scrollTop };
+        dragPointer.current = { clientX: event.clientX, clientY: event.clientY, scrollTop };
         dragSet({
             listId,
             drag: {
                 ...(across ? { across } : {}),
+                startX: event.clientX,
+                heldDepth: items[rowIndex]!.depth ?? 0,
                 deltaY: 0,
                 from: blockIndex,
                 heights,
@@ -3826,7 +4032,11 @@ export function Sidebar(props: SidebarProps) {
     const dragMove = (event: ReactPointerEvent<HTMLElement>): void => {
         const current = dragRef.current;
         if (!current || event.pointerId !== current.drag.pointerId) return;
-        dragPointer.current = { ...dragPointer.current, clientY: event.clientY };
+        dragPointer.current = {
+            ...dragPointer.current,
+            clientX: event.clientX,
+            clientY: event.clientY,
+        };
         if (!current.drag.moved) {
             if (Math.abs(dragTravel(current.drag)) < DRAG_THRESHOLD) return;
             // Keep ordinary clicks on their row. Only a real drag transfers its
@@ -3860,13 +4070,19 @@ export function Sidebar(props: SidebarProps) {
         const pointerDeltaY = dragTravel(current.drag);
         const across = current.drag.across;
         if (across) {
-            // The row follows the hand wherever it goes; the line says where it lands.
+            // The row follows the hand wherever it goes; the line says where it
+            // lands, and in a tree the hand's sideways travel says how deep.
             let target = dropSlotNearest(
                 [...across.slots, ...(across.home ? [across.home] : [])],
                 across.startY + pointerDeltaY,
+                (current.drag.heldDepth ?? 0) +
+                    Math.round(
+                        (dragPointer.current.clientX - (current.drag.startX ?? 0)) /
+                            SIDEBAR_ROW_INDENT,
+                    ),
             );
             let to = current.drag.to;
-            if (target?.sectionId === current.listId) {
+            if (target?.sectionId === current.listId && target.tree === undefined) {
                 to = dragTargetIndex(
                     current.drag,
                     dragDeltaWithinPeers(current.drag, pointerDeltaY),
@@ -3878,13 +4094,18 @@ export function Sidebar(props: SidebarProps) {
             }
             const retargeted =
                 target?.sectionId !== across.target?.sectionId ||
-                target?.afterId !== across.target?.afterId;
+                target?.afterId !== across.target?.afterId ||
+                target?.tree?.parentId !== across.target?.tree?.parentId ||
+                target?.tree?.depth !== across.target?.tree?.depth ||
+                target?.tree?.into !== across.target?.tree?.into;
             if (current.drag.moved && !retargeted && pointerDeltaY === current.drag.deltaY) return;
             if (retargeted) {
                 haptic("selection");
                 if (
-                    (target && target.sectionId !== current.listId) ||
-                    (across.target && across.target.sectionId !== current.listId)
+                    (target && target.sectionId !== current.listId && !target.tree) ||
+                    (across.target &&
+                        across.target.sectionId !== current.listId &&
+                        !across.target.tree)
                 )
                     previewCapture();
             }
@@ -4031,6 +4252,44 @@ export function Sidebar(props: SidebarProps) {
             dragClick.current = false;
         });
         const movedId = drag.peers[drag.from];
+        if (drag.across?.target?.tree && movedId !== undefined) {
+            const target = drag.across.target;
+            const tree = drag.across.target.tree;
+            // Where the row stands now: landing there moves nothing.
+            const all =
+                current.listId === target.sectionId ? (listItemsOf(current.listId) ?? items) : [];
+            const at = all.findIndex((item) => item.id === movedId);
+            let parentId: string | null = null;
+            let afterId: string | null = null;
+            if (at >= 0) {
+                const depth = all[at]!.depth ?? 0;
+                for (let index = at - 1; index >= 0; index -= 1) {
+                    const rowDepth = all[index]!.depth ?? 0;
+                    if (rowDepth > depth) continue;
+                    if (rowDepth === depth) {
+                        afterId ??= all[index]!.id;
+                        continue;
+                    }
+                    parentId = all[index]!.id;
+                    break;
+                }
+            }
+            const stays = at >= 0 && parentId === tree.parentId && afterId === target.afterId;
+            // Every row glides once from where it is painted now, the carried
+            // one from under the hand, to where the new arrangement puts it.
+            if (!reducedMotion()) previewCapture();
+            const { across: _across, ...lifted } = drag;
+            liftFadeStart({ listId: current.listId, drag: lifted });
+            dragSet(undefined);
+            if (stays) return;
+            haptic("impact");
+            local.onItemReorder?.(target.sectionId, {
+                id: movedId,
+                afterId: target.afterId,
+                ...(tree.parentId === null ? {} : { parentId: tree.parentId }),
+            });
+            return;
+        }
         if (drag.across?.target && drag.across.target.sectionId !== current.listId) {
             const target = drag.across.target;
             if (movedId === undefined) {
@@ -4779,6 +5038,7 @@ export function Sidebar(props: SidebarProps) {
                     className="happy-sidebar__body-content"
                     data-happy-desktop-ui="sidebar-body-content"
                     data-dragging={dragPaint?.drag.moved ? "" : undefined}
+                    data-tree-drag={treeTarget?.tree ? "" : undefined}
                     onFocus={
                         local.keyboardNavigation
                             ? (event) => {
@@ -4810,6 +5070,17 @@ export function Sidebar(props: SidebarProps) {
                         if (event.target === event.currentTarget) dragCancel(event);
                     }}
                 >
+                    {treeTarget?.tree && !treeTarget.tree.into ? (
+                        <span
+                            aria-hidden="true"
+                            className="happy-sidebar__drop-line"
+                            data-happy-desktop-ui="sidebar-drop-line"
+                            style={{
+                                top: `${String(treeTarget.y)}px`,
+                                marginLeft: `${String(treeTarget.tree.depth * SIDEBAR_ROW_INDENT)}px`,
+                            }}
+                        />
+                    ) : null}
                     {local.bodyLeading ? (
                         <div
                             className="happy-sidebar__body-leading"
@@ -5349,6 +5620,11 @@ export function Sidebar(props: SidebarProps) {
                                                                 : key === dropped.key))
                                                     }
                                                     grabbed={held}
+                                                    dropInto={
+                                                        treeTarget?.sectionId === section.id &&
+                                                        treeTarget.tree?.into === true &&
+                                                        treeTarget.tree.parentId === item.id
+                                                    }
                                                     key={item.id}
                                                     item={item}
                                                     reorderable={reorderable}

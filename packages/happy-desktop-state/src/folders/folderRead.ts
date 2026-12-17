@@ -25,6 +25,8 @@ import type {
 export interface HappyAgentFolderHeld extends Omit<HappyAgentFolder, "ownedByReader"> {
     /** Opaque; moves with every change to the folder or its items. */
     readonly version: string;
+    /** Its tree's structure version, a decimal counter as `version` is (1.11). */
+    readonly treeVersion: string;
     /** The listing cut its items short; the folder's own read carries them all. */
     readonly truncated: boolean;
 }
@@ -50,6 +52,8 @@ function iconRead(
 ): HappyAgentFolderIcon | null | undefined {
     if (value === null || value === undefined) return null;
     const icon = recordOf(value);
+    if (icon?.kind === "emoji" && typeof icon.value === "string" && icon.value !== "")
+        return { kind: "emoji", value: icon.value };
     if (icon?.kind === "glyph" && typeof icon.name === "string") {
         const glyph = happyAgentTaskPinGlyphRead(icon.name);
         // A glyph no client could resolve is no mark; the app draws its own.
@@ -104,6 +108,11 @@ export function happyAgentFolderRead(
         typeof folder.canManage !== "boolean" ||
         typeof folder.version !== "string" ||
         !(folder.ownerUserId === null || typeof folder.ownerUserId === "string") ||
+        !(
+            folder.parentId === undefined ||
+            folder.parentId === null ||
+            typeof folder.parentId === "string"
+        ) ||
         !Array.isArray(folder.items)
     )
         return undefined;
@@ -116,17 +125,23 @@ export function happyAgentFolderRead(
         id: folder.id as HappyAgentFolderId,
         name: folder.name,
         icon,
+        // A server without subfolders (1.11) says nothing: every folder is at the top.
+        parentId:
+            typeof folder.parentId === "string" ? (folder.parentId as HappyAgentFolderId) : null,
         ownerUserId: folder.ownerUserId,
         audience,
         collapsed: folder.collapsed,
         canManage: folder.canManage,
+        // Before subfolders, everyone a folder is listed to changed its items.
+        canEdit: folder.canEdit !== false,
         items,
         version: folder.version,
+        treeVersion: typeof folder.treeVersion === "string" ? folder.treeVersion : "0",
         truncated: folder.truncated === true,
     };
 }
 
-function foldersRead(endpoint: string, value: unknown): readonly HappyAgentFolderHeld[] {
+export function foldersRead(endpoint: string, value: unknown): readonly HappyAgentFolderHeld[] {
     const folders = recordOf(value)?.folders;
     if (!Array.isArray(folders)) throw new Error("Happy Cloud answered without its folders.");
     return folders.flatMap((entry) => happyAgentFolderRead(endpoint, entry) ?? []);
@@ -135,8 +150,21 @@ function foldersRead(endpoint: string, value: unknown): readonly HappyAgentFolde
 /** What a folder's `PATCH` changes; a field left out stays. */
 export interface HappyAgentFolderPatch {
     readonly name?: string;
-    readonly glyph?: HappyAgentFolderGlyph | null;
+    /** A glyph or an emoji for its mark, or null to clear it. */
+    readonly mark?:
+        | { readonly kind: "glyph"; readonly glyph: HappyAgentFolderGlyph }
+        | { readonly kind: "emoji"; readonly value: string }
+        | null;
     readonly audience?: HappyAgentFolderAudience;
+}
+
+/**
+ * What a change to a tree's structure answers (1.11): the folder as the
+ * reader then sees it (null once deleted), and their whole listing.
+ */
+export interface HappyAgentFolderTreeAnswer {
+    readonly folder: HappyAgentFolderHeld | null;
+    readonly folders: readonly HappyAgentFolderHeld[];
 }
 
 /** The folder routes, each sent with the mutation ID every attempt of one change shares. */
@@ -145,17 +173,30 @@ export interface HappyAgentFoldersApi {
     list(signal: AbortSignal): Promise<readonly HappyAgentFolderHeld[] | null>;
     /** `GET /v0/folders/{id}`; `null` once it is not listed to the reader. */
     one(id: HappyAgentFolderId, signal: AbortSignal): Promise<HappyAgentFolderHeld | null>;
+    /** Answers the folder, and the whole listing for one made under a parent. */
     create(
         folder: {
             readonly id: HappyAgentFolderId;
             readonly name: string;
             readonly glyph: HappyAgentFolderGlyph | null;
+            readonly emoji?: string;
             readonly audience?: HappyAgentFolderAudience;
+            readonly parentId?: HappyAgentFolderId;
             readonly afterFolderId: HappyAgentFolderId | null;
             readonly items: readonly HappyAgentFolderItemRef[];
         },
         mutationId: string,
-    ): Promise<HappyAgentFolderHeld>;
+    ): Promise<{
+        readonly folder: HappyAgentFolderHeld;
+        readonly folders?: readonly HappyAgentFolderHeld[];
+    }>;
+    /** `POST /v0/folders/{id}/move` (1.11). */
+    move(
+        id: HappyAgentFolderId,
+        parentId: HappyAgentFolderId | null,
+        afterFolderId: HappyAgentFolderId | null,
+        mutationId: string,
+    ): Promise<HappyAgentFolderTreeAnswer>;
     update(
         id: HappyAgentFolderId,
         patch: HappyAgentFolderPatch,
@@ -168,7 +209,8 @@ export interface HappyAgentFoldersApi {
         mutationId: string,
     ): Promise<readonly HappyAgentFolderHeld[]>;
     imageSet(id: HappyAgentFolderId, image: Blob): Promise<HappyAgentFolderHeld>;
-    delete(id: HappyAgentFolderId): Promise<void>;
+    /** A subfolder's deletion answers the listing after it; a top-level one's nothing. */
+    delete(id: HappyAgentFolderId): Promise<readonly HappyAgentFolderHeld[] | undefined>;
     itemPut(
         id: HappyAgentFolderId,
         item: HappyAgentFolderItemRef,
@@ -220,39 +262,60 @@ export function happyAgentFoldersApiCreate(
             }
         },
         async create(folder, mutationId) {
-            return folderOf(
-                await request("POST", "v0/folders", {
-                    id: folder.id,
-                    name: folder.name,
-                    ...(folder.glyph === null
-                        ? {}
-                        : {
-                              icon: {
-                                  kind: "glyph",
-                                  name: happyAgentTaskPinGlyphWire(folder.glyph),
-                              },
-                          }),
-                    ...(folder.audience === undefined ? {} : { audience: folder.audience }),
-                    afterFolderId: folder.afterFolderId,
-                    items: folder.items.map(wireItem),
-                    mutationId,
-                }),
-            );
+            const answer = await request("POST", "v0/folders", {
+                id: folder.id,
+                name: folder.name,
+                ...(folder.emoji !== undefined
+                    ? { icon: { kind: "emoji", value: folder.emoji } }
+                    : folder.glyph === null
+                      ? {}
+                      : {
+                            icon: {
+                                kind: "glyph",
+                                name: happyAgentTaskPinGlyphWire(folder.glyph),
+                            },
+                        }),
+                ...(folder.audience === undefined ? {} : { audience: folder.audience }),
+                ...(folder.parentId === undefined ? {} : { parentId: folder.parentId }),
+                afterFolderId: folder.afterFolderId,
+                items: folder.items.map(wireItem),
+                mutationId,
+            });
+            return {
+                folder: folderOf(answer),
+                ...(Array.isArray(recordOf(answer)?.folders)
+                    ? { folders: foldersRead(endpoint, answer) }
+                    : {}),
+            };
+        },
+        async move(id, parentId, afterFolderId, mutationId) {
+            const answer = await request("POST", `${path(id)}/move`, {
+                parentId,
+                afterFolderId,
+                mutationId,
+            });
+            const folder = recordOf(answer)?.folder;
+            return {
+                folder: folder === null ? null : folderOf(answer),
+                folders: foldersRead(endpoint, answer),
+            };
         },
         async update(id, patch, mutationId) {
             return folderOf(
                 await request("PATCH", path(id), {
                     ...(patch.name === undefined ? {} : { name: patch.name }),
-                    ...(patch.glyph === undefined
+                    ...(patch.mark === undefined
                         ? {}
                         : {
                               icon:
-                                  patch.glyph === null
+                                  patch.mark === null
                                       ? null
-                                      : {
-                                            kind: "glyph",
-                                            name: happyAgentTaskPinGlyphWire(patch.glyph),
-                                        },
+                                      : patch.mark.kind === "emoji"
+                                        ? { kind: "emoji", value: patch.mark.value }
+                                        : {
+                                              kind: "glyph",
+                                              name: happyAgentTaskPinGlyphWire(patch.mark.glyph),
+                                          },
                           }),
                     ...(patch.audience === undefined ? {} : { audience: patch.audience }),
                     mutationId,
@@ -275,7 +338,10 @@ export function happyAgentFoldersApiCreate(
             return folderOf(await request("PUT", `${path(id)}/image`, image));
         },
         async delete(id) {
-            await request("DELETE", path(id));
+            const answer = await request("DELETE", path(id));
+            return Array.isArray(recordOf(answer)?.folders)
+                ? foldersRead(endpoint, answer)
+                : undefined;
         },
         async itemPut(id, item, afterItem, fromFolderId, mutationId) {
             return folderOf(

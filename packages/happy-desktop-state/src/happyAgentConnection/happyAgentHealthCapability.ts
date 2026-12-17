@@ -35,6 +35,7 @@ export type HappyAgentHealthCapabilityName =
     | "computeApprovalActions"
     | "calls"
     | "folders"
+    | "folderTree"
     | "conversationMentions"
     | "messageWindow"
     | "reactions"

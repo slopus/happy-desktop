@@ -1,4 +1,5 @@
 import type {
+    HappyAgentFolderEditorMark,
     HappyAgentTask,
     HappyAgentTaskId,
     HappyAgentTaskPinGlyph,
@@ -65,9 +66,10 @@ export function taskPinGroupSidebarItem(group: HappyAgentTaskPinGroup): SidebarI
 
 /** The dialog's mark, with the glyph resolved for drawing. */
 export function taskPinGroupDialogMark(
-    mark: HappyAgentTaskPinGroupEditor["mark"],
+    mark: HappyAgentTaskPinGroupEditor["mark"] | HappyAgentFolderEditorMark,
 ): TaskPinGroupDialogMark {
     if (mark.kind === "glyph") return { kind: "glyph", glyph: taskPinGlyphDrawn(mark.glyph) };
+    if (mark.kind === "emoji") return { kind: "emoji", value: mark.value };
     if (mark.kind === "image") return { kind: "image", url: mark.url };
     return { kind: "none" };
 }

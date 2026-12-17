@@ -17,6 +17,7 @@ import {
     type HappyMessagingPerson,
     type HappyAgentUserProfileStore,
     type HappyAgentUserProfileTask,
+    type HappyAgentFolder,
     type HappyAgentFolderEditor,
     type HappyAgentFolderItemRef,
     type HappyAgentFoldersSnapshot,
@@ -36,6 +37,7 @@ import {
     FOLDER_MENU_ICON_REMOVE,
     FOLDER_MENU_MOVE_NEW,
     FOLDER_MENU_NEW,
+    FOLDER_MENU_NEW_SUBFOLDER,
     FOLDER_MENU_REMOVE,
     FOLDER_MENU_REMOVE_ALL,
     FOLDER_MENU_SHARE_EVERYONE,
@@ -3687,9 +3689,11 @@ function happyAgentPinsSection(
 /** No folders: a server without them, or none addressed. */
 const FOLDERS_NONE: HappyAgentFoldersSnapshot = {
     availability: "unknown",
+    nesting: false,
     folders: [],
     failure: undefined,
     editor: undefined,
+    treeMoveConfirm: undefined,
 };
 const foldersNone = () => FOLDERS_NONE;
 const SEEN_NONE: import("happy-desktop-state").HappySeenSnapshot = { status: "loading", reads: [] };
@@ -5509,7 +5513,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   ),
                   folders.folders,
                   {
-                      afterSectionId: sidebarSectionsBase[0]?.id ?? "",
+                      // Above everything else in the sidebar.
+                      afterSectionId: null,
+                      nesting: folders.nesting,
                       rowIdOf: (ref) => folderItemRowId(active, ref),
                       rowsMissing: (ref) =>
                           folderItemRowsMissing(
@@ -5637,7 +5643,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const headingOf = folderRowParse(shown.id);
                 if (headingOf !== undefined) {
                     const folder = folders.folders.find((entry) => entry.id === headingOf);
-                    return folder ? folderMenuItems(folder, ROW_MENU_RENAME) : [];
+                    return folder
+                        ? folderMenuItems(folder, folders.folders, ROW_MENU_RENAME, folders.nesting)
+                        : [];
                 }
                 // An item's row is the same row in every folder it stands in.
                 const item = { ...shown, id: folderOccurrenceBase(shown.id) };
@@ -5795,6 +5803,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onItemMenuSelect={(shown, actionId) => {
                 const headingOf = folderRowParse(shown.id);
                 if (headingOf !== undefined) {
+                    if (actionId === FOLDER_MENU_NEW_SUBFOLDER)
+                        foldersStore?.editorOpen({ kind: "create", parentId: headingOf });
                     if (actionId === FOLDER_MENU_EDIT)
                         foldersStore?.editorOpen({ kind: "edit", folderId: headingOf });
                     if (actionId === FOLDER_MENU_ICON_REMOVE)
@@ -6012,6 +6022,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(shownId) => {
+                // A folder's row opens and shuts it.
+                const selectedFolder = folderRowParse(shownId);
+                if (selectedFolder !== undefined) {
+                    const folder = folders.folders.find((entry) => entry.id === selectedFolder);
+                    if (folder) foldersStore?.folderCollapsedUpdate(folder.id, !folder.collapsed);
+                    return;
+                }
                 const id = folderOccurrenceBase(shownId);
                 const entry = messagingEntryOf(id);
                 if (entry) {
@@ -6162,11 +6179,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
-                // A move in the folder list arranges folders, or files an item.
+                // A move in the folder tree arranges folders, or files an item.
                 if (sectionId === FOLDERS_SECTION_ID && foldersLaid && foldersStore) {
                     const resolved = folderMoveResolve(foldersLaid.layout, move, folderRefOf);
                     if (resolved?.kind === "folder")
-                        foldersStore.folderMove(resolved.folderId, resolved.afterFolderId);
+                        foldersStore.folderTreeMove(
+                            resolved.folderId,
+                            resolved.parentId,
+                            resolved.afterFolderId,
+                        );
                     if (resolved?.kind === "item")
                         foldersStore.folderItemPut(
                             resolved.folderId,
@@ -6387,7 +6408,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ? (folderId: string) => {
               const folder = folders.folders.find((entry) => entry.id === folderId);
               if (folder === undefined) return;
-              if (folder.collapsed) foldersStore.folderCollapsedUpdate(folder.id, false);
+              // Every folder it is in opens too, so its row is on screen.
+              for (
+                  let open: HappyAgentFolder | undefined = folder;
+                  open !== undefined;
+                  open =
+                      open.parentId === null
+                          ? undefined
+                          : folders.folders.find((entry) => entry.id === open!.parentId)
+              )
+                  if (open.collapsed) foldersStore.folderCollapsedUpdate(open.id, false);
               sidebarVisibilityStore.sidebarHiddenUpdate(false);
               sidebarCollapseStore.rowReveal(folderRowId(folder.id), []);
           }
@@ -7655,6 +7685,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                           folders.editor,
                                                           foldersStore,
                                                           active.session?.team?.(),
+                                                          folders,
+                                                      )
+                                                    : null}
+                                                {active && folders.treeMoveConfirm && foldersStore
+                                                    ? folderTreeMoveDialog(
+                                                          folders.treeMoveConfirm,
+                                                          folders.folders,
+                                                          foldersStore,
                                                       )
                                                     : null}
                                                 {active && messaging.dialog ? (
@@ -16425,14 +16463,14 @@ function folderDialog(
     editor: HappyAgentFolderEditor,
     store: HappyAgentFoldersStore,
     team: HappyAgentTeamRoster | undefined,
+    snapshot: HappyAgentFoldersSnapshot,
 ): ReactNode {
-    const audience = editor.audience;
-    const chosen = new Set(audience.kind === "users" ? audience.userIds : []);
-    const viewerId = team?.viewerId;
-    const people = (team?.members ?? []).filter((member) => member.id !== viewerId);
-    // The maker is always in a chosen-people folder; the server keeps them there.
-    const withViewer = (ids: Iterable<string>) =>
-        [...new Set([...ids, ...(viewerId === undefined ? [] : [viewerId])])].sort();
+    // A subfolder is shared as its tree is, and says nothing of its own (1.11).
+    const target = editor.target;
+    const subfolder =
+        target.kind === "create"
+            ? target.parentId !== undefined
+            : snapshot.folders.find((folder) => folder.id === target.folderId)?.parentId != null;
     return (
         <TaskPinGroupDialog
             {...(editor.imageError === undefined ? {} : { error: editor.imageError })}
@@ -16446,29 +16484,96 @@ function folderDialog(
             onGlyphSelect={(glyph) =>
                 store.editorGlyphUpdate(glyph === null ? null : taskPinGlyphOf(glyph))
             }
+            {...(snapshot.nesting
+                ? { onEmojiSelect: (emoji: string) => store.editorEmojiUpdate(emoji) }
+                : {})}
             onImagePick={(file) => store.editorImageUpdate(file)}
             onNameChange={(value) => store.editorNameUpdate(value)}
             onSave={() => store.editorSave()}
-            sharing={{
-                audience: audience.kind,
-                people: people.map((member) => ({
-                    id: member.id,
-                    label: member.name,
-                    chosen: chosen.has(member.id),
-                })),
-                onAudienceChange: (kind) =>
-                    store.editorAudienceUpdate(
-                        kind === "users" ? { kind, userIds: withViewer(chosen) } : { kind },
-                    ),
-                onPersonToggle: (id, on) => {
-                    const next = new Set(chosen);
-                    if (on) next.add(id);
-                    else next.delete(id);
-                    store.editorAudienceUpdate({ kind: "users", userIds: withViewer(next) });
-                },
-            }}
+            {...(subfolder ? {} : { sharing: folderDialogSharing(editor, store, team) })}
         />
     );
+}
+
+/**
+ * Asks before a top-level folder joins another tree: it takes that tree's
+ * audience, and the tree's manager manages it from then on (1.11).
+ */
+function folderTreeMoveDialog(
+    move: import("happy-desktop-state").HappyAgentFolderTreeMove,
+    folders: readonly import("happy-desktop-state").HappyAgentFolder[],
+    store: HappyAgentFoldersStore,
+): ReactNode {
+    const moved = folders.find((folder) => folder.id === move.folderId);
+    const parent = folders.find((folder) => folder.id === move.parentId);
+    if (moved === undefined || parent === undefined) return null;
+    let root = parent;
+    while (root.parentId !== null) {
+        const up = folders.find((folder) => folder.id === root.parentId);
+        if (up === undefined) break;
+        root = up;
+    }
+    const audience =
+        root.audience.kind === "private"
+            ? "only its owner"
+            : root.audience.kind === "everyone"
+              ? "everyone on this server"
+              : "the people it is shared with";
+    return (
+        <ModalOverlay onDismiss={() => store.treeMoveConfirmDismiss()}>
+            <Modal
+                footer={
+                    <>
+                        <Button onClick={() => store.treeMoveConfirmDismiss()} variant="ghost">
+                            Cancel
+                        </Button>
+                        <Button onClick={() => store.treeMoveConfirmAccept()}>Move folder</Button>
+                    </>
+                }
+                icon="folder"
+                onClose={() => store.treeMoveConfirmDismiss()}
+                size="small"
+                title={`Move ${moved.name} into ${parent.name}?`}
+            >
+                <p>
+                    {`${moved.name} and everything in it will be shared as ${root.name} is, with ${audience}, and whoever manages ${root.name} will manage it.`}
+                </p>
+            </Modal>
+        </ModalOverlay>
+    );
+}
+
+/** Who a top-level folder is for, as its dialog offers it. */
+function folderDialogSharing(
+    editor: HappyAgentFolderEditor,
+    store: HappyAgentFoldersStore,
+    team: HappyAgentTeamRoster | undefined,
+): import("happy-desktop-ui").TaskPinGroupDialogSharing {
+    const audience = editor.audience;
+    const chosen = new Set(audience.kind === "users" ? audience.userIds : []);
+    const viewerId = team?.viewerId;
+    const people = (team?.members ?? []).filter((member) => member.id !== viewerId);
+    // The maker is always in a chosen-people folder; the server keeps them there.
+    const withViewer = (ids: Iterable<string>) =>
+        [...new Set([...ids, ...(viewerId === undefined ? [] : [viewerId])])].sort();
+    return {
+        audience: audience.kind,
+        people: people.map((member) => ({
+            id: member.id,
+            label: member.name,
+            chosen: chosen.has(member.id),
+        })),
+        onAudienceChange: (kind) =>
+            store.editorAudienceUpdate(
+                kind === "users" ? { kind, userIds: withViewer(chosen) } : { kind },
+            ),
+        onPersonToggle: (id, on) => {
+            const next = new Set(chosen);
+            if (on) next.add(id);
+            else next.delete(id);
+            store.editorAudienceUpdate({ kind: "users", userIds: withViewer(next) });
+        },
+    };
 }
 
 /** The pin group dialog: a new group for the task being pinned, or one being changed. */

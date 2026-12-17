@@ -66,6 +66,18 @@
     gap: 12px;
 }
 
+/* The chosen emoji in the picture's box, so the two marks stand alike. */
+.happy-task-pin-group__emoji {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    font-size: 20px;
+    line-height: 1;
+}
+
 .happy-task-pin-group__preview {
     display: block;
     flex: none;

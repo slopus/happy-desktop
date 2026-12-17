@@ -4,7 +4,11 @@ import { happyAgentHealthCapability } from "../happyAgentConnection/happyAgentHe
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
-import type { HappyAgentFolderHeld, HappyAgentFoldersApi } from "./folderRead.js";
+import type {
+    HappyAgentFolderHeld,
+    HappyAgentFolderPatch,
+    HappyAgentFoldersApi,
+} from "./folderRead.js";
 import { HAPPY_AGENT_FOLDER_NAME_MAX } from "./folderTypes.js";
 import type {
     HappyAgentFolder,
@@ -15,6 +19,7 @@ import type {
     HappyAgentFolderItemRef,
     HappyAgentFoldersSnapshot,
     HappyAgentFoldersStore,
+    HappyAgentFolderTreeMove,
 } from "./folderTypes.js";
 
 /*
@@ -38,6 +43,7 @@ const EVENTS = [
     "folder.updated",
     "folder.hidden",
     "folders.place.updated",
+    "folders.tree.updated",
     "task.left",
     "automaton.shown",
     "automaton.hidden",
@@ -54,6 +60,12 @@ type Change =
     | {
           readonly kind: "created";
           readonly folder: HappyAgentFolder;
+          readonly afterFolderId: HappyAgentFolderId | null;
+      }
+    | {
+          readonly kind: "treeMoved";
+          readonly folderId: HappyAgentFolderId;
+          readonly parentId: HappyAgentFolderId | null;
           readonly afterFolderId: HappyAgentFolderId | null;
       }
     | {
@@ -98,16 +110,105 @@ function itemSame(left: HappyAgentFolderItemRef, right: HappyAgentFolderItemRef)
     return left.kind === right.kind && left.id === right.id;
 }
 
-function folderInsert<Folder extends { readonly id: string }>(
+/** A folder as the tree order needs it: itself and the folder it is in. */
+interface FolderNode {
+    readonly id: HappyAgentFolderId;
+    readonly parentId: HappyAgentFolderId | null;
+}
+
+/** Where the folder at `index` and everything under it end, in tree order. */
+function subtreeEnd(folders: readonly FolderNode[], index: number): number {
+    const inside = new Set<string>([folders[index]!.id]);
+    let end = index + 1;
+    while (end < folders.length && inside.has(folders[end]!.parentId ?? "")) {
+        inside.add(folders[end]!.id);
+        end += 1;
+    }
+    return end;
+}
+
+/**
+ * The folders in tree order (1.11): each top-level folder where it stands,
+ * followed by its subfolders depth-first, siblings in the order they stand.
+ * A folder whose parent is not there stands at the top level.
+ */
+function treeOrder<Folder extends FolderNode>(folders: readonly Folder[]): readonly Folder[] {
+    const ids = new Set(folders.map((folder) => folder.id));
+    const children = new Map<string | null, Folder[]>();
+    for (const folder of folders) {
+        const parent =
+            folder.parentId !== null && ids.has(folder.parentId) ? folder.parentId : null;
+        const siblings = children.get(parent);
+        if (siblings) siblings.push(folder);
+        else children.set(parent, [folder]);
+    }
+    const ordered: Folder[] = [];
+    const seen = new Set<string>();
+    const walk = (parent: string | null): void => {
+        for (const folder of children.get(parent) ?? []) {
+            // A cycle is no tree; what is left of it is dropped, not looped on.
+            if (seen.has(folder.id)) continue;
+            seen.add(folder.id);
+            ordered.push(folder);
+            walk(folder.id);
+        }
+    };
+    walk(null);
+    return ordered.length === folders.length &&
+        ordered.every((folder, index) => folder === folders[index])
+        ? folders
+        : ordered;
+}
+
+/**
+ * The folders with `folderId` and everything under it moved into `parentId`
+ * after its child `afterFolderId`, or first for null; at the top level for a
+ * null parent. Unchanged when a folder named is not there, `afterFolderId` is
+ * not in that parent, or the move would put a folder inside itself.
+ */
+function treeArrange<Folder extends FolderNode>(
     folders: readonly Folder[],
-    folder: Folder,
-    afterFolderId: string | null,
+    folderId: HappyAgentFolderId,
+    parentId: HappyAgentFolderId | null,
+    afterFolderId: HappyAgentFolderId | null,
 ): readonly Folder[] {
-    const rest = folders.filter((entry) => entry.id !== folder.id);
-    if (afterFolderId !== null && !rest.some((entry) => entry.id === afterFolderId)) return folders;
-    const at =
-        afterFolderId === null ? 0 : rest.findIndex((entry) => entry.id === afterFolderId) + 1;
-    return [...rest.slice(0, at), folder, ...rest.slice(at)];
+    const at = folders.findIndex((folder) => folder.id === folderId);
+    if (at < 0) return folders;
+    const end = subtreeEnd(folders, at);
+    const block = folders.slice(at, end);
+    if (parentId !== null && block.some((folder) => folder.id === parentId)) return folders;
+    const rest = [...folders.slice(0, at), ...folders.slice(end)];
+    let insert: number;
+    if (afterFolderId !== null) {
+        const after = rest.findIndex((folder) => folder.id === afterFolderId);
+        if (after < 0 || rest[after]!.parentId !== parentId) return folders;
+        insert = subtreeEnd(rest, after);
+    } else if (parentId === null) insert = 0;
+    else {
+        const parent = rest.findIndex((folder) => folder.id === parentId);
+        if (parent < 0) return folders;
+        insert = parent + 1;
+    }
+    const head = block[0]!.parentId === parentId ? block[0]! : { ...block[0]!, parentId };
+    return [...rest.slice(0, insert), head, ...block.slice(1), ...rest.slice(insert)];
+}
+
+/** The folders without `folderId` and everything under it. */
+function treeRemove<Folder extends FolderNode>(
+    folders: readonly Folder[],
+    folderId: HappyAgentFolderId,
+): readonly Folder[] {
+    const at = folders.findIndex((folder) => folder.id === folderId);
+    return at < 0 ? folders : [...folders.slice(0, at), ...folders.slice(subtreeEnd(folders, at))];
+}
+
+/** Every folder under `folderId`, at any depth. */
+function happyAgentFolderDescendants(
+    folders: readonly FolderNode[],
+    folderId: HappyAgentFolderId,
+): readonly HappyAgentFolderId[] {
+    const at = folders.findIndex((folder) => folder.id === folderId);
+    return at < 0 ? [] : folders.slice(at + 1, subtreeEnd(folders, at)).map((folder) => folder.id);
 }
 
 function itemsWith(
@@ -134,7 +235,14 @@ function changeApply(
         case "created":
             return folders.some((folder) => folder.id === change.folder.id)
                 ? folders
-                : folderInsert(folders, change.folder, change.afterFolderId);
+                : treeArrange(
+                      [...folders, change.folder],
+                      change.folder.id,
+                      change.folder.parentId,
+                      change.afterFolderId,
+                  );
+        case "treeMoved":
+            return treeArrange(folders, change.folderId, change.parentId, change.afterFolderId);
         case "updated":
             return edit(change.folderId, (folder) => ({
                 ...folder,
@@ -143,7 +251,7 @@ function changeApply(
                 ...(change.audience === undefined ? {} : { audience: change.audience }),
             }));
         case "deleted":
-            return folders.filter((folder) => folder.id !== change.folderId);
+            return treeRemove(folders, change.folderId);
         case "placed": {
             const folder = folders.find((entry) => entry.id === change.folderId);
             if (folder === undefined) return folders;
@@ -151,9 +259,10 @@ function changeApply(
                 change.collapsed === undefined
                     ? folder
                     : { ...folder, collapsed: change.collapsed };
-            return change.afterFolderId === undefined
-                ? edit(change.folderId, () => folded)
-                : folderInsert(folders, folded, change.afterFolderId);
+            const placed = edit(change.folderId, () => folded);
+            return change.afterFolderId === undefined || folder.parentId !== null
+                ? placed
+                : treeArrange(placed, change.folderId, null, change.afterFolderId);
         }
         case "itemPut":
             return folders.map((folder) => {
@@ -182,6 +291,7 @@ function iconSame(left: HappyAgentFolderIcon | null, right: HappyAgentFolderIcon
     if (left.kind === "glyph" && right.kind === "glyph")
         return left.glyph.family === right.glyph.family && left.glyph.name === right.glyph.name;
     if (left.kind === "image" && right.kind === "image") return left.url === right.url;
+    if (left.kind === "emoji" && right.kind === "emoji") return left.value === right.value;
     return false;
 }
 
@@ -199,8 +309,10 @@ function folderKept(held: HappyAgentFolder | undefined, next: HappyAgentFolder):
     if (
         held !== undefined &&
         held.name === next.name &&
+        held.parentId === next.parentId &&
         held.collapsed === next.collapsed &&
         held.canManage === next.canManage &&
+        held.canEdit === next.canEdit &&
         held.ownedByReader === next.ownedByReader &&
         held.ownerUserId === next.ownerUserId &&
         iconSame(held.icon, next.icon) &&
@@ -213,7 +325,12 @@ function folderKept(held: HappyAgentFolder | undefined, next: HappyAgentFolder):
 }
 
 function folderShown(folder: HappyAgentFolderHeld, viewerId: string | undefined): HappyAgentFolder {
-    const { version: _version, truncated: _truncated, ...shown } = folder;
+    const {
+        version: _version,
+        truncated: _truncated,
+        treeVersion: _treeVersion,
+        ...shown
+    } = folder;
     return {
         ...shown,
         ownedByReader: viewerId !== undefined && folder.ownerUserId === viewerId,
@@ -231,9 +348,11 @@ export function foldersStoreCreate(deps: {
     const idCreate = cuid2Create(Date.now);
     let snapshot: HappyAgentFoldersSnapshot = {
         availability: "unknown",
+        nesting: false,
         folders: FOLDERS_NONE,
         failure: undefined,
         editor: undefined,
+        treeMoveConfirm: undefined,
     };
     /** What the server last said, in the reader's order. */
     let server: readonly HappyAgentFolderHeld[] = [];
@@ -263,12 +382,19 @@ export function foldersStoreCreate(deps: {
             kept.every((folder, index) => folder === snapshot.folders[index])
                 ? snapshot.folders
                 : kept;
-        const merged = { ...snapshot, folders, ...next };
+        const merged = {
+            ...snapshot,
+            folders,
+            nesting: happyAgentHealthCapability(sync.health(), "folderTree"),
+            ...next,
+        };
         if (
             merged.folders === snapshot.folders &&
+            merged.nesting === snapshot.nesting &&
             merged.availability === snapshot.availability &&
             merged.failure === snapshot.failure &&
-            merged.editor === snapshot.editor
+            merged.editor === snapshot.editor &&
+            merged.treeMoveConfirm === snapshot.treeMoveConfirm
         )
             return;
         snapshot = merged;
@@ -288,20 +414,32 @@ export function foldersStoreCreate(deps: {
         )
             return false;
         adoptedAt.set(folder.id, started);
-        // The fold is the reader's own and moves no version: the held one stands.
-        const next = held === undefined ? folder : { ...folder, collapsed: held.collapsed };
+        // The fold is the reader's own and moves no version, and where the
+        // folder stands comes from the listings: the held ones stand.
+        const next =
+            held === undefined
+                ? folder
+                : {
+                      ...folder,
+                      parentId: held.parentId,
+                      treeVersion: held.treeVersion,
+                      collapsed: held.collapsed,
+                      canManage: held.canManage,
+                      canEdit: held.canEdit,
+                  };
         server =
             index < 0
-                ? [...server, next]
+                ? treeOrder([...server, next])
                 : server.map((entry, at) => (at === index ? next : entry));
         return true;
     };
 
     /**
-     * Every folder as a list read or a place answer that started at `started`
-     * says it is. Its contents count where they are newer than what is held;
-     * its order and folds, the reader's own, count only when no later
-     * placement has been adopted.
+     * Every folder as a list read or a structural answer that started at
+     * `started` says it is. Its contents count where they are newer than what
+     * is held; its structure (where each folder stands, in which folder, and
+     * the reader's folds and rights that follow from it) counts only when no
+     * later placement has been adopted.
      */
     const adoptList = (folders: readonly HappyAgentFolderHeld[], started: number): void => {
         const heldById = new Map(server.map((folder) => [folder.id, folder]));
@@ -316,9 +454,14 @@ export function foldersStoreCreate(deps: {
                 (versionNewer(held.version, folder.version) ||
                     (held.version === folder.version && !held.truncated && folder.truncated));
             const contents = keep ? held : folder;
+            const structure = placing || held === undefined ? folder : held;
             merged.push({
                 ...contents,
-                collapsed: placing || held === undefined ? folder.collapsed : held.collapsed,
+                parentId: structure.parentId,
+                treeVersion: structure.treeVersion,
+                collapsed: structure.collapsed,
+                canManage: structure.canManage,
+                canEdit: structure.canEdit,
             });
             if (!keep) adoptedAt.set(folder.id, started);
         }
@@ -327,25 +470,61 @@ export function foldersStoreCreate(deps: {
             if (!listed.has(held.id) && (adoptedAt.get(held.id) ?? -1) > started) merged.push(held);
         if (placing) {
             placedAt = started;
-            server = merged;
+            server = treeOrder(merged);
             return;
         }
         // An older list keeps the order the reader's later placement gave.
         const rank = new Map(server.map((folder, index) => [folder.id, index]));
-        server = merged
-            .map((folder, index) => ({ folder, index }))
-            .sort(
-                (left, right) =>
-                    (rank.get(left.folder.id) ?? server.length + left.index) -
-                    (rank.get(right.folder.id) ?? server.length + right.index),
-            )
-            .map(({ folder }) => folder);
+        server = treeOrder(
+            merged
+                .map((folder, index) => ({ folder, index }))
+                .sort(
+                    (left, right) =>
+                        (rank.get(left.folder.id) ?? server.length + left.index) -
+                        (rank.get(right.folder.id) ?? server.length + right.index),
+                )
+                .map(({ folder }) => folder),
+        );
     };
 
+    /**
+     * Whether a write's answer says less about the trees than the listing
+     * held: a top-level folder in it with a lower structure version than the
+     * one held (1.11). Its listing is dropped then; its folder still counts.
+     */
+    const treeStale = (folders: readonly HappyAgentFolderHeld[]): boolean => {
+        const roots = new Map(
+            server
+                .filter((folder) => folder.parentId === null)
+                .map((folder) => [folder.id, folder]),
+        );
+        return folders.some((folder) => {
+            const held = folder.parentId === null ? roots.get(folder.id) : undefined;
+            return held !== undefined && versionNewer(held.treeVersion, folder.treeVersion);
+        });
+    };
+
+    /** A structural write's answer: its listing unless stale, and its folder. */
+    const adoptTree = (
+        answer: {
+            readonly folder: HappyAgentFolderHeld | null;
+            readonly folders?: readonly HappyAgentFolderHeld[];
+        },
+        started: number,
+    ): void => {
+        if (answer.folders !== undefined && !treeStale(answer.folders)) {
+            adoptList(answer.folders, started);
+            truncatedRead(answer.folders, following?.signal);
+        }
+        if (answer.folder !== null) adoptOne(answer.folder, started);
+    };
+
+    /** A folder gone from the reader, and everything under it with it. */
     const hide = (folderId: HappyAgentFolderId): void => {
         tick += 1;
-        hiddenAt.set(folderId, tick);
-        server = server.filter((folder) => folder.id !== folderId);
+        for (const id of [folderId, ...happyAgentFolderDescendants(server, folderId)])
+            hiddenAt.set(id, tick);
+        server = treeRemove(server, folderId);
     };
 
     const supported = (): boolean => happyAgentHealthCapability(sync.health(), "folders");
@@ -459,13 +638,6 @@ export function foldersStoreCreate(deps: {
                     typeof payload?.folderId === "string"
                         ? (payload.folderId as HappyAgentFolderId)
                         : undefined;
-                if (event.type === "folder.hidden") {
-                    if (folderId !== undefined) {
-                        hide(folderId);
-                        publish();
-                    }
-                    continue;
-                }
                 if (event.type === "folder.updated" && folderId !== undefined) {
                     const held = server.find((folder) => folder.id === folderId);
                     // A folder newly shared with the reader takes its place from the list.
@@ -477,7 +649,10 @@ export function foldersStoreCreate(deps: {
                         void readOne(folderId, signal);
                     continue;
                 }
-                // The reader's own order, or what they may see, changed.
+                // The reader's own order, a tree's shape, or what they may see
+                // changed. A folder hidden from them is read from the listing
+                // too (1.11): a hidden event that arrives after the folder was
+                // shared again removes nothing.
                 void listRead(signal);
             }
         }
@@ -485,10 +660,15 @@ export function foldersStoreCreate(deps: {
 
     /**
      * Sends one change after every earlier one, retrying under one mutation
-     * ID; a refusal is not retried. Changes go in the order asked for, so a
-     * folder made by one exists before the next names it.
+     * ID; a refusal is not retried, but for a change to a tree's shape that
+     * met another one first (`409 conflict`, 1.11), which nothing saved.
+     * Changes go in the order asked for, so a folder made by one exists before
+     * the next names it.
      */
-    const send = <T>(attempt: (mutationId: string) => Promise<T>): Promise<T> => {
+    const send = <T>(
+        attempt: (mutationId: string) => Promise<T>,
+        conflictRetry = false,
+    ): Promise<T> => {
         const mutationId = crypto.randomUUID();
         const run = async (): Promise<T> => {
             let delay = 500;
@@ -501,7 +681,8 @@ export function foldersStoreCreate(deps: {
                         (!(error instanceof HappyCloudRequestRefusal) ||
                             error.status === 408 ||
                             error.status === 429 ||
-                            error.status >= 500);
+                            error.status >= 500 ||
+                            (conflictRetry && error.status === 409 && error.code === "conflict"));
                     if (disposed || !retryable || count >= ATTEMPTS) throw error;
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     delay *= 2;
@@ -523,6 +704,7 @@ export function foldersStoreCreate(deps: {
         attempt: (mutationId: string) => Promise<T>,
         settle: (answer: T, started: number) => Promise<void> | void,
         done?: (taken: boolean) => void,
+        conflictRetry = false,
     ): void => {
         if (disposed || snapshot.availability !== "available") {
             done?.(false);
@@ -543,7 +725,7 @@ export function foldersStoreCreate(deps: {
                 started = tick;
             }
             return attempt(mutationId);
-        })
+        }, conflictRetry)
             .then(async (answer) => {
                 if (disposed) return;
                 await settle(answer, started);
@@ -572,6 +754,34 @@ export function foldersStoreCreate(deps: {
 
     const folderOf = (folderId: HappyAgentFolderId) =>
         snapshot.folders.find((folder) => folder.id === folderId);
+
+    /**
+     * Whether the reader may rename and re-mark a folder: a top-level one's
+     * manager, and for a subfolder anyone who may change its tree (1.11).
+     */
+    const markChangeable = (folder: HappyAgentFolder | undefined): boolean =>
+        folder !== undefined && (folder.parentId === null ? folder.canManage : folder.canEdit);
+
+    const markUpdate = (
+        folderId: HappyAgentFolderId,
+        mark: NonNullable<HappyAgentFolderPatch["mark"]> | null,
+    ): void => {
+        if (!markChangeable(folderOf(folderId))) return;
+        change(
+            {
+                kind: "updated",
+                folderId,
+                icon:
+                    mark === null
+                        ? null
+                        : mark.kind === "emoji"
+                          ? { kind: "emoji", value: mark.value }
+                          : { kind: "glyph", glyph: mark.glyph },
+            },
+            (mutationId) => api.update(folderId, { mark }, mutationId),
+            adoptAnswer,
+        );
+    };
 
     const itemPut = (
         folderId: HappyAgentFolderId,
@@ -631,18 +841,31 @@ export function foldersStoreCreate(deps: {
         const name = folder.name.trim();
         if (name === "") return id;
         const items = folder.items ?? [];
+        // A subfolder is the tree's: it reads with its parent's audience and rights.
+        const parent = folder.parentId === undefined ? undefined : folderOf(folder.parentId);
+        if (folder.parentId !== undefined && parent?.canEdit !== true) {
+            done?.(false);
+            return id;
+        }
         change(
             {
                 kind: "created",
                 folder: {
                     id,
                     name,
-                    icon: folder.glyph === null ? null : { kind: "glyph", glyph: folder.glyph },
-                    ownerUserId: null,
-                    audience: folder.audience ?? { kind: "private" },
+                    icon:
+                        folder.emoji !== undefined
+                            ? { kind: "emoji", value: folder.emoji }
+                            : folder.glyph === null
+                              ? null
+                              : { kind: "glyph", glyph: folder.glyph },
+                    parentId: parent?.id ?? null,
+                    ownerUserId: parent?.ownerUserId ?? null,
+                    audience: parent?.audience ?? folder.audience ?? { kind: "private" },
                     collapsed: false,
-                    canManage: true,
-                    ownedByReader: true,
+                    canManage: parent?.canManage ?? true,
+                    canEdit: true,
+                    ownedByReader: parent?.ownedByReader ?? true,
                     items,
                 },
                 afterFolderId: folder.afterFolderId,
@@ -653,20 +876,30 @@ export function foldersStoreCreate(deps: {
                         id,
                         name,
                         glyph: folder.glyph,
-                        ...(folder.audience === undefined ? {} : { audience: folder.audience }),
+                        ...(folder.emoji === undefined ? {} : { emoji: folder.emoji }),
+                        ...(parent !== undefined
+                            ? { parentId: parent.id }
+                            : folder.audience === undefined
+                              ? {}
+                              : { audience: folder.audience }),
                         afterFolderId: folder.afterFolderId,
                         items,
                     },
                     mutationId,
                 ),
             (made, started) => {
-                const fresh = !server.some((entry) => entry.id === made.id);
-                if (!adoptOne(made, started) || !fresh) return;
+                if (made.folders !== undefined) {
+                    adoptTree({ folder: made.folder, folders: made.folders }, started);
+                    return;
+                }
+                const fresh = !server.some((entry) => entry.id === made.folder.id);
+                if (!adoptOne(made.folder, started) || !fresh) return;
                 // The answer carries no place; it stands where it was asked
                 // for until the list says otherwise.
-                server = folderInsert(server, server.at(-1)!, folder.afterFolderId);
+                server = treeArrange(server, made.folder.id, null, folder.afterFolderId);
             },
             done,
+            parent !== undefined,
         );
         if (folder.image !== undefined) imageUpload(id, folder.image);
         return id;
@@ -705,6 +938,54 @@ export function foldersStoreCreate(deps: {
         );
     };
 
+    const treeMove = (move: HappyAgentFolderTreeMove, confirmed: boolean): void => {
+        const { folderId, parentId, afterFolderId } = move;
+        const folder = folderOf(folderId);
+        if (folder === undefined || folderId === afterFolderId || folderId === parentId) return;
+        // Among the top-level folders, where one stands is the reader's own.
+        if (parentId === null && folder.parentId === null) {
+            store.folderMove(folderId, afterFolderId);
+            return;
+        }
+        if (!snapshot.nesting) return;
+        if (parentId !== null) {
+            const parent = folderOf(parentId);
+            if (
+                parent?.canEdit !== true ||
+                happyAgentFolderDescendants(snapshot.folders, folderId).includes(parentId)
+            )
+                return;
+        }
+        // A top-level folder joining another tree gives up its audience and
+        // its manager to it: the reader agrees to that first.
+        if (folder.parentId === null && !confirmed) {
+            publish({ treeMoveConfirm: { folderId, parentId, afterFolderId } });
+            return;
+        }
+        // Already standing there: nothing to send.
+        const siblings = snapshot.folders.filter(
+            (entry) => entry.parentId === parentId && entry.id !== folderId,
+        );
+        const before = snapshot.folders
+            .filter((entry) => entry.parentId === folder.parentId)
+            .findIndex((entry) => entry.id === folderId);
+        const previous =
+            before <= 0
+                ? null
+                : snapshot.folders.filter((entry) => entry.parentId === folder.parentId)[
+                      before - 1
+                  ]!.id;
+        if (folder.parentId === parentId && previous === afterFolderId) return;
+        if (afterFolderId !== null && !siblings.some((entry) => entry.id === afterFolderId)) return;
+        change(
+            { kind: "treeMoved", folderId, parentId, afterFolderId },
+            (mutationId) => api.move(folderId, parentId, afterFolderId, mutationId),
+            adoptTree,
+            undefined,
+            true,
+        );
+    };
+
     const store: HappyAgentFoldersStore & { [Symbol.dispose](): void } = {
         get: () => snapshot,
         subscribe(listener) {
@@ -725,7 +1006,7 @@ export function foldersStoreCreate(deps: {
         folderCreate: (folder) => create(folder),
         folderRename(folderId, name) {
             const trimmed = name.trim();
-            if (trimmed === "" || folderOf(folderId)?.canManage !== true) return;
+            if (trimmed === "" || !markChangeable(folderOf(folderId))) return;
             change(
                 { kind: "updated", folderId, name: trimmed },
                 (mutationId) => api.update(folderId, { name: trimmed }, mutationId),
@@ -733,20 +1014,17 @@ export function foldersStoreCreate(deps: {
             );
         },
         folderGlyphUpdate(folderId, glyph) {
-            if (folderOf(folderId)?.canManage !== true) return;
-            change(
-                {
-                    kind: "updated",
-                    folderId,
-                    icon: glyph === null ? null : { kind: "glyph", glyph },
-                },
-                (mutationId) => api.update(folderId, { glyph }, mutationId),
-                adoptAnswer,
-            );
+            markUpdate(folderId, glyph === null ? null : { kind: "glyph", glyph });
+        },
+        folderEmojiUpdate(folderId, emoji) {
+            if (emoji === "" || !snapshot.nesting) return;
+            markUpdate(folderId, { kind: "emoji", value: emoji });
         },
         folderImageUpload: imageUpload,
         folderAudienceUpdate(folderId, audience) {
-            if (folderOf(folderId)?.canManage !== true) return;
+            // A subfolder reads with its tree's audience (1.11).
+            const folder = folderOf(folderId);
+            if (folder?.canManage !== true || folder.parentId !== null) return;
             change(
                 { kind: "updated", folderId, audience },
                 (mutationId) => api.update(folderId, { audience }, mutationId),
@@ -754,11 +1032,22 @@ export function foldersStoreCreate(deps: {
             );
         },
         folderDelete(folderId) {
-            if (folderOf(folderId)?.canManage !== true) return;
+            const folder = folderOf(folderId);
+            if (folder === undefined) return;
+            // An empty subfolder is anyone's who may change the tree; one that
+            // holds anything, and a top-level folder, its manager's (1.11).
+            const empty =
+                folder.items.length === 0 &&
+                !snapshot.folders.some((entry) => entry.parentId === folderId);
+            if (!(folder.canManage || (folder.parentId !== null && folder.canEdit && empty)))
+                return;
             change(
                 { kind: "deleted", folderId },
                 () => api.delete(folderId),
-                () => hide(folderId),
+                (folders, started) => {
+                    hide(folderId);
+                    if (folders !== undefined) adoptTree({ folder: null, folders }, started);
+                },
             );
         },
         folderCollapsedUpdate(folderId, collapsed) {
@@ -773,7 +1062,7 @@ export function foldersStoreCreate(deps: {
             );
         },
         folderMove(folderId, afterFolderId) {
-            if (folderId === afterFolderId || folderOf(folderId) === undefined) return;
+            if (folderId === afterFolderId || folderOf(folderId)?.parentId !== null) return;
             change(
                 { kind: "placed", folderId, afterFolderId },
                 (mutationId) => api.place(folderId, { afterFolderId }, mutationId),
@@ -782,6 +1071,18 @@ export function foldersStoreCreate(deps: {
                     truncatedRead(folders, following?.signal);
                 },
             );
+        },
+        folderTreeMove(folderId, parentId, afterFolderId) {
+            treeMove({ folderId, parentId, afterFolderId }, false);
+        },
+        treeMoveConfirmAccept() {
+            const move = snapshot.treeMoveConfirm;
+            if (move === undefined) return;
+            publish({ treeMoveConfirm: undefined });
+            treeMove(move, true);
+        },
+        treeMoveConfirmDismiss() {
+            if (snapshot.treeMoveConfirm !== undefined) publish({ treeMoveConfirm: undefined });
         },
         folderItemPut: itemPut,
         folderItemRemove: itemRemove,
@@ -796,16 +1097,24 @@ export function foldersStoreCreate(deps: {
         editorOpen(target) {
             if (disposed || snapshot.availability !== "available") return;
             if (target.kind === "create") {
+                const parent =
+                    target.parentId === undefined ? undefined : folderOf(target.parentId);
+                if (
+                    target.parentId !== undefined &&
+                    (parent?.canEdit !== true || !snapshot.nesting)
+                )
+                    return;
                 editorSet({
                     target,
                     name: "",
                     mark: { kind: "none" },
-                    audience: { kind: "private" },
+                    // A subfolder is shown with its tree's audience, which it takes.
+                    audience: parent?.audience ?? { kind: "private" },
                 });
                 return;
             }
             const folder = folderOf(target.folderId);
-            if (folder?.canManage !== true) return;
+            if (!markChangeable(folder) || folder === undefined) return;
             editorSet({
                 target,
                 name: folder.name,
@@ -814,7 +1123,9 @@ export function foldersStoreCreate(deps: {
                         ? { kind: "none" }
                         : folder.icon.kind === "glyph"
                           ? { kind: "glyph", glyph: folder.icon.glyph }
-                          : { kind: "image", url: folder.icon.url },
+                          : folder.icon.kind === "emoji"
+                            ? { kind: "emoji", value: folder.icon.value }
+                            : { kind: "image", url: folder.icon.url },
                 audience: folder.audience,
             });
         },
@@ -831,6 +1142,12 @@ export function foldersStoreCreate(deps: {
                 ...rest,
                 mark: glyph === null ? { kind: "none" } : { kind: "glyph", glyph },
             });
+        },
+        editorEmojiUpdate(emoji) {
+            const editor = snapshot.editor;
+            if (editor === undefined || emoji === "" || !snapshot.nesting) return;
+            const { imageError: _cleared, ...rest } = editor;
+            editorSet({ ...rest, mark: { kind: "emoji", value: emoji } });
         },
         editorImageUpdate(image) {
             const editor = snapshot.editor;
@@ -865,15 +1182,20 @@ export function foldersStoreCreate(deps: {
             // The picture's URL is the dialog's; the upload sends the file itself.
             editorSet(undefined);
             if (target.kind === "create") {
-                const { item, fromFolderId } = target;
+                const { item, fromFolderId, parentId } = target;
                 let made: (taken: boolean) => void = noop;
                 const making = new Promise<boolean>((resolve) => (made = resolve));
+                // Last among the top-level folders, or among the parent's subfolders.
+                const siblings = snapshot.folders.filter(
+                    (folder) => folder.parentId === (parentId ?? null),
+                );
                 create(
                     {
                         name,
                         glyph: mark.kind === "glyph" ? mark.glyph : null,
-                        audience: editor.audience,
-                        afterFolderId: snapshot.folders.at(-1)?.id ?? null,
+                        ...(mark.kind === "emoji" ? { emoji: mark.value } : {}),
+                        ...(parentId === undefined ? { audience: editor.audience } : { parentId }),
+                        afterFolderId: siblings.at(-1)?.id ?? null,
                         ...(item === undefined ? {} : { items: [item] }),
                         ...(mark.kind === "image" && mark.blob ? { image: mark.blob } : {}),
                     },
@@ -896,8 +1218,11 @@ export function foldersStoreCreate(deps: {
                 const held = folder.icon?.kind === "glyph" ? folder.icon.glyph : undefined;
                 if (held?.family !== mark.glyph.family || held.name !== mark.glyph.name)
                     store.folderGlyphUpdate(folder.id, mark.glyph);
+            } else if (mark.kind === "emoji") {
+                if (folder.icon?.kind !== "emoji" || folder.icon.value !== mark.value)
+                    store.folderEmojiUpdate(folder.id, mark.value);
             } else if (folder.icon !== null) store.folderGlyphUpdate(folder.id, null);
-            if (!audienceSame(folder.audience, editor.audience))
+            if (folder.parentId === null && !audienceSame(folder.audience, editor.audience))
                 store.folderAudienceUpdate(folder.id, editor.audience);
         },
         editorClose() {

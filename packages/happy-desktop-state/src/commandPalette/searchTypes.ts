@@ -212,6 +212,8 @@ export type HappyAgentSearchHit =
           readonly type: "folder";
           readonly folderId: string;
           readonly name: string;
+          /** The folder it is in; null at the top level. */
+          readonly parentId: string | null;
       })
     | (HappyAgentSearchHitFields & {
           readonly type: "skill";
