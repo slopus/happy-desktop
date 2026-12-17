@@ -3,7 +3,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import { automatonFollow } from "./automatonFollow.js";
 import type { HappyAgentSessionLocation } from "../happyAgent/happyAgentSessionListStore.js";
-import type { HappyAgentAutomataApi } from "./automatonRead.js";
+import { happyAgentAutomatonMissing, type HappyAgentAutomataApi } from "./automatonRead.js";
 import type {
     HappyAgentAutomataSnapshot,
     HappyAgentAutomataStore,
@@ -18,6 +18,7 @@ const CHATS_CLOSED_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
 const MODELS_PENDING_NONE: ReadonlyMap<HappyAgentAutomatonId, HappyAgentAutomatonModel> = new Map();
 const MODEL_ERRORS_NONE: ReadonlyMap<HappyAgentAutomatonId, UserError> = new Map();
 const REPLIES_AWAITED_NONE: HappyAgentAutomataSnapshot["repliesAwaited"] = new Map();
+const HIDDEN_NONE: ReadonlySet<HappyAgentAutomatonId> = new Set();
 
 /** A map with `id` set to `value`, or left out when `value` is undefined. */
 function mapWith<Value>(
@@ -72,12 +73,23 @@ function automataKept(
 /**
  * One server's automata. Subscribing follows them: the list is read, and
  * every `automaton.*` hint, and every subtask made or removed under one, is
- * answered by reading that automaton again by id.
+ * answered by reading that automaton again by id. One that read, or the
+ * list, no longer holds is hidden from the reader, and stays in `hidden`
+ * until it is shown again.
  */
 export function automataListStoreCreate(deps: {
     readonly api: HappyAgentAutomataApi;
     readonly sync: HappyAgentSync;
-}): HappyAgentAutomataStore & { [Symbol.dispose](): void } {
+    /** Told when one held here is hidden from the reader, to let go of what else it shows. */
+    readonly hidden?: (automatonId: HappyAgentAutomatonId) => void;
+}): HappyAgentAutomataStore & {
+    /**
+     * Reads one again after another of its routes answered `404`, which says
+     * it may be hidden from the reader now, or only that what was asked for is gone.
+     */
+    automatonVerify(automatonId: HappyAgentAutomatonId): void;
+    [Symbol.dispose](): void;
+} {
     const { api, sync } = deps;
     const listeners = new Set<() => void>();
     let snapshot: HappyAgentAutomataSnapshot = {
@@ -90,6 +102,7 @@ export function automataListStoreCreate(deps: {
         modelErrors: MODEL_ERRORS_NONE,
         settings: null,
         repliesAwaited: REPLIES_AWAITED_NONE,
+        hidden: HIDDEN_NONE,
     };
     /** The latest model change sent for each automaton; an older answer is ignored. */
     const modelMutations = new Map<HappyAgentAutomatonId, string>();
@@ -109,7 +122,8 @@ export function automataListStoreCreate(deps: {
             merged.modelsPending === snapshot.modelsPending &&
             merged.modelErrors === snapshot.modelErrors &&
             merged.settings === snapshot.settings &&
-            merged.repliesAwaited === snapshot.repliesAwaited
+            merged.repliesAwaited === snapshot.repliesAwaited &&
+            merged.hidden === snapshot.hidden
         )
             return;
         // A reply awaited here is the server's to say once the automaton has changed.
@@ -134,12 +148,41 @@ export function automataListStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
 
-    /** One automaton as the server answered: it changes in place, arrives last, or leaves. */
+    /** The automata held here that `read` leaves out, now hidden from the reader. */
+    const hiddenWith = (
+        gone: readonly HappyAgentAutomatonId[],
+        shown: readonly HappyAgentAutomatonId[],
+    ): ReadonlySet<HappyAgentAutomatonId> => {
+        if (
+            !gone.some((id) => !snapshot.hidden.has(id)) &&
+            !shown.some((id) => snapshot.hidden.has(id))
+        )
+            return snapshot.hidden;
+        const next = new Set(snapshot.hidden);
+        for (const id of gone) next.add(id);
+        for (const id of shown) next.delete(id);
+        return next;
+    };
+
+    /** Lets go of what is held about automata hidden from the reader. */
+    const hiddenTell = (gone: readonly HappyAgentAutomatonId[]): void => {
+        for (const id of gone) deps.hidden?.(id);
+    };
+
+    /**
+     * One automaton as the server answered: it changes in place, arrives last,
+     * or leaves, hidden from the reader.
+     */
     const adopt = (id: HappyAgentAutomatonId, automaton: HappyAgentAutomaton | null): void => {
         const index = snapshot.automata.findIndex((entry) => entry.id === id);
         if (automaton === null) {
             if (index < 0) return;
-            publish({ automata: snapshot.automata.filter((entry) => entry.id !== id) });
+            publish({
+                automata: snapshot.automata.filter((entry) => entry.id !== id),
+                hidden: hiddenWith([id], []),
+                settings: snapshot.settings?.automatonId === id ? null : snapshot.settings,
+            });
+            hiddenTell([id]);
             return;
         }
         const held = snapshot.automata[index];
@@ -149,6 +192,7 @@ export function automataListStoreCreate(deps: {
                 index < 0
                     ? [...snapshot.automata, automaton]
                     : snapshot.automata.map((entry) => (entry.id === id ? automaton : entry)),
+            hidden: hiddenWith([], [id]),
         });
     };
 
@@ -187,12 +231,28 @@ export function automataListStoreCreate(deps: {
             publish({ availability: "unsupported", automata: AUTOMATA_NONE, loading: false });
             return;
         }
+        // Archived ones stay listed, so one the list leaves out is hidden from the reader.
+        const listed = new Set(automata.map((automaton) => automaton.id));
+        const gone = snapshot.automata.flatMap((automaton) =>
+            listed.has(automaton.id) ? [] : [automaton.id],
+        );
         publish({
             availability: "available",
             automata: automataKept(snapshot.automata, automata),
             loading: false,
             error: null,
+            hidden: hiddenWith(gone, [...listed]),
+            settings:
+                snapshot.settings && gone.includes(snapshot.settings.automatonId)
+                    ? null
+                    : snapshot.settings,
         });
+        hiddenTell(gone);
+    };
+
+    /** Reads one again while the list is followed; unfollowed, the next follow reads them all. */
+    const verify = (id: HappyAgentAutomatonId): void => {
+        if (!disposed && following) readOne(id, following.signal);
     };
 
     const followLoop = async (signal: AbortSignal): Promise<void> => {
@@ -262,6 +322,7 @@ export function automataListStoreCreate(deps: {
                 (error: unknown) => {
                     if (!latest()) return;
                     modelMutations.delete(automatonId);
+                    if (happyAgentAutomatonMissing(error)) verify(automatonId);
                     publish({
                         modelsPending: mapWith(snapshot.modelsPending, automatonId, undefined),
                         modelErrors: mapWith(
@@ -327,6 +388,7 @@ export function automataListStoreCreate(deps: {
                     if (current()) publish({ settings: null });
                 },
                 (error: unknown) => {
+                    if (happyAgentAutomatonMissing(error)) verify(automaton.id);
                     const held = snapshot.settings;
                     if (current() && held)
                         publish({
@@ -349,6 +411,7 @@ export function automataListStoreCreate(deps: {
                 }),
             });
         },
+        automatonVerify: verify,
         async automatonFind(automatonId, signal) {
             const held = snapshot.automata.find((automaton) => automaton.id === automatonId);
             if (held) return held;

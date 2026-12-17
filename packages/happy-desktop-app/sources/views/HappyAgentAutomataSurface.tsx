@@ -20,6 +20,7 @@ import {
     type HappyAgentLiveActivity,
     type HappyAgentClockStore,
     type HappyAgentSessionLocation,
+    type HappyAgentTeamRoster,
     type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
@@ -96,6 +97,7 @@ export const AUTOMATA_NONE: HappyAgentAutomataSnapshot = {
     modelErrors: new Map(),
     settings: null,
     repliesAwaited: new Map(),
+    hidden: new Set(),
 };
 
 /** The activities of a server that keeps none, or before the automaton is known. */
@@ -146,6 +148,47 @@ function automatonFace(automaton: HappyAgentAutomaton) {
     };
 }
 
+/** What its lock's tooltip says under who may see it. */
+const AUDIENCE_CHANGE = "Ask the Chief of Staff to change who can see it.";
+const AUDIENCE_LIST = new Intl.ListFormat("en", { style: "long", type: "conjunction" });
+
+/**
+ * Who may see an automaton, as its lock says it, named from the team the
+ * connection holds; undefined when everyone on the server may. Its owner
+ * sees it whoever else does.
+ */
+export function automatonAudience(
+    automaton: HappyAgentAutomaton,
+    team: HappyAgentTeamRoster | undefined,
+): { readonly label: string; readonly detail: string } | undefined {
+    const audience = automaton.audience;
+    if (audience.kind === "everyone") return undefined;
+    const ids = [...new Set([...(automaton.owner ? [automaton.owner] : []), ...audience.userIds])];
+    const viewer = team?.viewerId;
+    const others = ids.filter((id) => id !== viewer);
+    const named = others.flatMap((id) => {
+        const name = team?.members.find((member) => member.id === id)?.name;
+        return name ? [name] : [];
+    });
+    const unnamed = others.length - named.length;
+    const people = [
+        ...(viewer !== undefined && ids.includes(viewer) ? ["you"] : []),
+        ...named,
+        ...(unnamed === 0
+            ? []
+            : [unnamed === 1 ? "1 other person" : `${String(unnamed)} other people`]),
+    ];
+    const onlyYou = people.length === 1 && people[0] === "you";
+    return {
+        label: onlyYou
+            ? "Only you can see it"
+            : people.length === 0
+              ? "Nobody can see it"
+              : `Visible to ${AUDIENCE_LIST.format(people)}`,
+        detail: AUDIENCE_CHANGE,
+    };
+}
+
 /**
  * Where an automaton stands, in its row's activity lane: one blocked on a
  * person asks for the reader, as an agent waiting on a question does. Its
@@ -171,6 +214,8 @@ function automatonRowStatus(automaton: HappyAgentAutomaton): Pick<SidebarItem, "
 export function automataSections(
     snapshot: HappyAgentAutomataSnapshot,
     online: boolean,
+    /** The team the connection holds, which names who may see a private one. */
+    team?: HappyAgentTeamRoster,
 ): SidebarSection[] {
     if (snapshot.availability !== "available") return [];
     return [
@@ -180,15 +225,28 @@ export function automataSections(
             acceptsDrops: false,
             items: snapshot.automata
                 .filter((automaton) => automaton.archivedAt === null)
-                .map((automaton) => ({
-                    id: automatonRowId(automaton.id),
-                    // Drawn as a bot's row is, whose identity it shares.
-                    kind: "project",
-                    label: automaton.name,
-                    reorderable: false,
-                    ...automatonRowStatus(automaton),
-                    ...automatonFace(automaton),
-                })),
+                .map((automaton): SidebarItem => {
+                    const audience = automatonAudience(automaton, team);
+                    return {
+                        id: automatonRowId(automaton.id),
+                        // Drawn as a bot's row is, whose identity it shares.
+                        kind: "project",
+                        label: automaton.name,
+                        reorderable: false,
+                        ...automatonRowStatus(automaton),
+                        ...automatonFace(automaton),
+                        // One only some people see wears a lock.
+                        ...(audience
+                            ? {
+                                  mark: {
+                                      icon: "lock",
+                                      label: audience.label,
+                                      detail: audience.detail,
+                                  },
+                              }
+                            : {}),
+                    };
+                }),
             // Only the Chief of Staff makes automata, so the heading has no +:
             // an empty list asks it for the first one.
             emptyAction: {
@@ -204,6 +262,8 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly automata: HappyAgentAutomata;
     readonly automatonId: string;
     readonly clock: HappyAgentClockStore;
+    /** The team the connection holds, which names who may see a private automaton. */
+    readonly team?: HappyAgentTeamRoster | undefined;
     /** The window's workspace, whose open conversation is the automaton's chat. */
     readonly workspace: HappyAgentWorkspaceStore;
     /** The server's activities, whose agent listing names the automaton's tree's. */
@@ -258,6 +318,16 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     // Its canvas: the widgets and arrows its agent placed around its card.
     const canvasStore = automaton ? props.automata.canvas(automaton.id) : CANVAS_NONE_STORE;
     const canvas = useSyncExternalStore(canvasStore.subscribe, canvasStore.get, canvasStore.get);
+    // One the server stopped showing the reader, such as by narrowing who may see it.
+    if (id !== undefined && automaton === undefined && snapshot.hidden.has(id))
+        return (
+            <EmptyState
+                description="Its owner changed who can see it."
+                icon="lock"
+                size="panel"
+                title="You no longer have access"
+            />
+        );
     if (id === undefined || automaton === undefined)
         return (
             <EmptyState
@@ -289,6 +359,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         tasks: [...workspace.list.taskDirectory, ...workspace.list.tasksArchived],
     };
     const face = automatonFace(automaton);
+    const audience = automatonAudience(automaton, props.team);
     const onAgentOpen = props.onAgentOpen;
     /** An activity as its card draws it, named for the automaton's tree. */
     const activityCard = (activity: HappyAgentLiveActivity) => {
@@ -486,6 +557,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                     log: conversation?.automatonLog ?? AUTOMATON_LOG_NONE,
                     subtasks: automaton.subtaskIds.length,
                     archived: automaton.archivedAt !== null,
+                    ...(audience ? { audience } : {}),
                 }}
                 chat={props.chatConversation(location, automaton.name, {
                     pending: happyAgentAutomatonReplyPending(snapshot, automaton),

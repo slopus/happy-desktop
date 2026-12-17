@@ -107,6 +107,11 @@ export function canvasStoreCreate(deps: {
     readonly api: HappyAgentCanvasApi;
     readonly sync: HappyAgentSync;
     readonly automatonId: HappyAgentAutomatonId;
+    /**
+     * Told when one of its routes answers `404`: the automaton may be hidden
+     * from the reader now, or only what was asked for gone.
+     */
+    readonly missing?: () => void;
     readonly now?: () => number;
     readonly wait?: (ms: number) => Promise<void>;
 }): HappyAgentCanvasStore & { [Symbol.dispose](): void } {
@@ -372,6 +377,7 @@ export function canvasStoreCreate(deps: {
                 );
             }
             case "absent": {
+                deps.missing?.();
                 const message = "This form can’t be answered anymore.";
                 formUpdate(widgetId, (local) => ({
                     ...local,
@@ -397,6 +403,7 @@ export function canvasStoreCreate(deps: {
             );
             if (signal.aborted) return;
             if (canvas === null) {
+                deps.missing?.();
                 publish({
                     availability: "unsupported",
                     widgets: WIDGETS_NONE,
@@ -427,7 +434,10 @@ export function canvasStoreCreate(deps: {
                 if (!current()) return;
                 widgetsPending.delete(head.id);
                 // One gone since is named by the event that removed it.
-                if (widget === null) return;
+                if (widget === null) {
+                    deps.missing?.();
+                    return;
+                }
                 adopt(
                     {
                         widgets: merged(snapshot.widgets, [widget], []),
@@ -548,6 +558,7 @@ export function canvasStoreCreate(deps: {
                     }
                     movesLatest.delete(widgetId);
                     if (answer.type === "gone") {
+                        deps.missing?.();
                         if (following) void canvasRead(following.signal).catch(noop);
                         return;
                     }
@@ -594,6 +605,7 @@ export function canvasStoreCreate(deps: {
                     back(new UserError(answer.message, "refused"));
                     return;
                 }
+                if (answer.type === "gone") deps.missing?.();
                 const widgets = answer.type === "removed" ? answer.widgets : [widgetId];
                 const arrows = answer.type === "removed" ? answer.arrows : [];
                 const version =

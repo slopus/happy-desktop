@@ -252,6 +252,16 @@ export type SidebarItem = {
      * go without the sidebar claiming they already went there.
      */
     voiceFocus?: boolean;
+    /**
+     * A small glyph after the name for something the row's place is, such as
+     * a lock on an automaton only some people see, with what it means in a
+     * tooltip: `label`, and `detail` quieter under it.
+     */
+    mark?: {
+        icon: IconName;
+        label: string;
+        detail?: string;
+    };
 };
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
@@ -2554,6 +2564,22 @@ function SidebarRow({
                                 item().label
                             )}
                         </span>
+                        {item().mark ? (
+                            // The row's own `title` precedent: a bubble would be clipped
+                            // by the list's scrollport and drawn under the next row.
+                            <span
+                                aria-label={item().mark!.label}
+                                className="happy-sidebar__item-mark"
+                                data-happy-desktop-ui="sidebar-item-mark"
+                                data-testid="sidebar-item-mark"
+                                role="img"
+                                title={[item().mark!.label, item().mark!.detail]
+                                    .filter(Boolean)
+                                    .join("\n")}
+                            >
+                                <Icon name={item().mark!.icon} size={12} />
+                            </span>
+                        ) : null}
                         {item().voiceFocus ? (
                             <span
                                 aria-label="Voice focus"

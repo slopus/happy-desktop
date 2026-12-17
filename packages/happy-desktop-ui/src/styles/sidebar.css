@@ -1830,6 +1830,18 @@
     height: 16px;
 }
 
+/* What the row's place is, such as a lock on an automaton only some people
+   see: a quiet glyph after the name, its meaning a hover away. */
+.happy-sidebar__item-mark {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
 /* Takes the heading's free space so the microphone stands beside the label
    rather than midway between it and the heading's controls. */
 .happy-sidebar__section-voice {

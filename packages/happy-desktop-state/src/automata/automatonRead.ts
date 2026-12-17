@@ -11,6 +11,7 @@ import { happyAgentThinkingLevelRead } from "../happyAgent/happyAgentSupport.js"
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
 import type {
     HappyAgentAutomaton,
+    HappyAgentAutomatonAudience,
     HappyAgentAutomatonId,
     HappyAgentAutomatonModel,
     HappyAgentAutomatonStatus,
@@ -26,13 +27,18 @@ import type {
  * through the ordinary agent routes like any other; nothing here reads it.
  */
 
-/** The SSE events about automata. Each is a hint: what it names is read again. */
+/**
+ * The SSE events about automata. Each is a hint: what it names is read
+ * again, and one the reader may no longer see answers that read with a `404`.
+ */
 export const HAPPY_AGENT_AUTOMATON_EVENTS = [
     "automaton.created",
     "automaton.updated",
     "automaton.archived",
     "automaton.unarchived",
     "automaton.status",
+    "automaton.shown",
+    "automaton.hidden",
 ] as const;
 
 export type HappyAgentAutomatonEventType = (typeof HAPPY_AGENT_AUTOMATON_EVENTS)[number];
@@ -133,6 +139,18 @@ function userIdRead(value: unknown): string | null {
     return isString(id) ? id : null;
 }
 
+const AUDIENCE_EVERYONE: HappyAgentAutomatonAudience = { kind: "everyone" };
+
+/**
+ * Who may see it. A server from before private automata sends none, and
+ * everyone on it sees every automaton.
+ */
+function audienceRead(value: unknown): HappyAgentAutomatonAudience {
+    const audience = recordOf(value);
+    if (audience?.kind !== "users" || !Array.isArray(audience.userIds)) return AUDIENCE_EVERYONE;
+    return { kind: "users", userIds: audience.userIds.filter(isString) };
+}
+
 /** The ids of an agent's subtasks, as the automaton embeds its agent. */
 function subtaskIdsRead(agent: Record<string, unknown>): readonly string[] {
     const subtasks = agent.subtasks;
@@ -185,6 +203,8 @@ export function happyAgentAutomatonRead(
         agentId: automaton.agentId,
         subtaskIds: subtaskIdsRead(agent),
         createdByUserId: userIdRead(automaton.createdByUser),
+        owner: userIdRead(automaton.owner),
+        audience: audienceRead(automaton.audience),
         status,
         model,
         instructions: isString(automaton.instructions) ? automaton.instructions : null,
@@ -205,7 +225,9 @@ export function happyAgentAutomatonEventRead(
 ): HappyAgentAutomatonEvent | undefined {
     const body = recordOf(payload);
     const automatonId = happyAgentAutomatonIdRead(
-        type === "automaton.created" ? recordOf(body?.automaton)?.id : body?.automatonId,
+        type === "automaton.created" || type === "automaton.shown"
+            ? recordOf(body?.automaton)?.id
+            : body?.automatonId,
     );
     if (!automatonId) return undefined;
     return { automatonId };
@@ -222,18 +244,30 @@ export interface HappyAgentAutomatonChanges {
 export interface HappyAgentAutomataApi {
     /** `GET /v0/automata`: every automaton, oldest first; `null` on a server without them. */
     list(signal?: AbortSignal): Promise<readonly HappyAgentAutomaton[] | null>;
-    /** `GET /v0/automata/:id`: the automaton, or `null` when it is gone or not the reader's. */
+    /**
+     * `GET /v0/automata/:id`: the automaton, or `null` when it is gone or
+     * hidden from the reader.
+     */
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
     /**
      * `PATCH /v0/automata/:id` against the version it replaces; the automaton
      * as changed. A model the catalog refuses, or instructions over the cap,
-     * is a `400` with the server's words. Empty instructions clear them.
+     * is a `400` with the server's words. Empty instructions clear them. One
+     * hidden from the reader is a `404` (`happyAgentAutomatonMissing`).
      */
     update(
         automaton: Pick<HappyAgentAutomaton, "id" | "version">,
         changes: HappyAgentAutomatonChanges,
         mutationId: string,
     ): Promise<HappyAgentAutomaton>;
+}
+
+/**
+ * Whether a refusal from an automaton's route says it is not there for the
+ * reader: gone, or hidden from them by its audience.
+ */
+export function happyAgentAutomatonMissing(error: unknown): boolean {
+    return error instanceof HappyCloudRequestRefusal && error.status === 404;
 }
 
 export function happyAgentAutomataApiCreate(

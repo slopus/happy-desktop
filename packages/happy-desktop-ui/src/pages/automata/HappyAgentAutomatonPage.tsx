@@ -4,6 +4,8 @@ import { ScrollArea } from "../../Scrollbar";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
 import { Button } from "../../Button";
+import { Icon } from "../../Icon";
+import { Tooltip } from "../../Tooltip";
 import { Ionicon } from "../../vectorIcons/VectorIcon";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
 import { InfiniteCanvas, type InfiniteCanvasControl } from "../../InfiniteCanvas";
@@ -75,6 +77,14 @@ export interface HappyAgentAutomatonView {
     /** How many subtasks its agent delegated to. */
     readonly subtasks: number;
     readonly archived: boolean;
+    /**
+     * Who may see it, when not everyone on the server: a lock after its name,
+     * and `label`, who they are, with `detail` under it in a tooltip.
+     */
+    readonly audience?: {
+        readonly label: string;
+        readonly detail?: string;
+    };
 }
 
 export interface HappyAgentAutomatonPageProps {
@@ -216,8 +226,24 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                         type="agent"
                                     />
                                     <div className="happy-automaton__who">
-                                        <span className="happy-automaton__name">
-                                            {automaton.name}
+                                        <span className="happy-automaton__heading">
+                                            <span className="happy-automaton__name">
+                                                {automaton.name}
+                                            </span>
+                                            {automaton.audience ? (
+                                                // Only some people see it: a lock, and who they are a hover away.
+                                                <Tooltip
+                                                    className="happy-automaton__audience"
+                                                    data-testid="happy-automaton-audience"
+                                                    label={automaton.audience.label}
+                                                    placement="bottom"
+                                                    {...(automaton.audience.detail === undefined
+                                                        ? {}
+                                                        : { detail: automaton.audience.detail })}
+                                                >
+                                                    <Icon name="lock" size={14} />
+                                                </Tooltip>
+                                            ) : null}
                                         </span>
                                         <span className="happy-automaton__kind">{kind}</span>
                                     </div>

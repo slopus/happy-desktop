@@ -45,6 +45,14 @@ export interface HappyAgentAutomatonModel {
 }
 
 /**
+ * Who on the server may see an automaton: everyone, or only the people
+ * named. Only the Chief of Staff changes it (`set_automaton_audience`).
+ */
+export type HappyAgentAutomatonAudience =
+    | { readonly kind: "everyone" }
+    | { readonly kind: "users"; readonly userIds: readonly string[] };
+
+/**
  * An automaton: an agent with a bot's identity. Its chat is its root agent's
  * own conversation, shown with only people's messages and its replies.
  */
@@ -59,6 +67,10 @@ export interface HappyAgentAutomaton {
     /** The ids of the subtasks its root agent delegated to, archived ones included. */
     readonly subtaskIds: readonly string[];
     readonly createdByUserId: string | null;
+    /** The person it belongs to; `null` for one nobody owns. */
+    readonly owner: string | null;
+    /** Who may see it; `users` keeps it from everyone else on the server. */
+    readonly audience: HappyAgentAutomatonAudience;
     readonly status: HappyAgentAutomatonStatus;
     readonly model: HappyAgentAutomatonModel;
     /**
@@ -138,6 +150,12 @@ export interface HappyAgentAutomataSnapshot {
         HappyAgentAutomatonId,
         { readonly since: number; readonly version: string }
     >;
+    /**
+     * The automata this window held that the server has since hidden from the
+     * reader, such as one whose audience no longer names them, until it shows
+     * them again. Their screen says the reader no longer has access.
+     */
+    readonly hidden: ReadonlySet<HappyAgentAutomatonId>;
 }
 
 /** Since when an automaton's reply is awaited: the server's word, else this window's own send. */
@@ -152,7 +170,9 @@ export function happyAgentAutomatonReplyPending(
 
 /**
  * One server's automata, followed live while anything subscribes. Only the
- * Chief of Staff makes them; a new one arrives as `automaton.created`.
+ * Chief of Staff makes them; a new one arrives as `automaton.created`, one
+ * the reader may now see as `automaton.shown`, and one they may no longer
+ * see leaves as `automaton.hidden` or on any automaton route's `404`.
  */
 export interface HappyAgentAutomataStore {
     get(): HappyAgentAutomataSnapshot;

@@ -1077,6 +1077,12 @@ const SIDEBAR: readonly SidebarSection[] = [
                 placeholderSeed: "a1automatoninboxtriage01",
                 reorderable: false,
                 status: "awaitingInput",
+                // Only some people see it.
+                mark: {
+                    icon: "lock",
+                    label: "Visible to you and Ada Park",
+                    detail: "Ask the Chief of Staff to change who can see it.",
+                },
             },
             {
                 id: "automaton:digest",
@@ -1238,13 +1244,24 @@ export function HappyAgentAutomataBlueprintPage() {
                 </div>
             </FullScreenSpecimen>
             <FullScreenSpecimen
-                detail="Its canvas: a Gen UI checklist, a live activity, a sandboxed page, a note, a Markdown plan and a PDF in the file viewer on the 24px grid around its 12 x 16 card, with arrows of every shape, line, width, colour and head, some to its card."
+                detail="Its canvas: a Gen UI checklist, a live activity, a sandboxed page, a note, a Markdown plan and a PDF in the file viewer on the 24px grid around its 12 x 16 card, with arrows of every shape, line, width, colour and head, some to its card. Only three people see this one: its card wears a lock after its name, and who they are is a hover away."
                 label="Canvas widgets and arrows"
                 number="08"
                 screen="08-canvas-1280x720"
                 window={WINDOW}
             >
-                {page(automaton(ongoing), REPLIES, false, undefined, CANVAS)}
+                {page(
+                    automaton(ongoing, {
+                        audience: {
+                            label: "Visible to you, Ada Park and Kirill",
+                            detail: "Ask the Chief of Staff to change who can see it.",
+                        },
+                    }),
+                    REPLIES,
+                    false,
+                    undefined,
+                    CANVAS,
+                )}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="It asks through Gen UI forms: one that needs input glides into view with focus in its first field, wearing the accent rim, and answers here; the last one it asked shows answered. Its chat shows its Gen UI cards and forms among its replies."

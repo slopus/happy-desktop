@@ -284,6 +284,21 @@
     line-height: 18px;
 }
 
+/* Its name, then a lock when only some people see it. */
+.happy-automaton__heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+/* Who may see it, when not everyone: a quiet lock, who they are a hover away. */
+.happy-automaton__audience {
+    flex: none;
+    color: var(--text-secondary);
+    cursor: default;
+}
+
 /* ---- Status -------------------------------------------------------------- */
 
 .happy-automaton-status {

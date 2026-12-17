@@ -85,6 +85,8 @@ export type HappyCloudEventType =
     | "automaton.archived"
     | "automaton.unarchived"
     | "automaton.status"
+    | "automaton.shown"
+    | "automaton.hidden"
     | "automaton.canvas";
 
 /**

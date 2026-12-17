@@ -3402,7 +3402,11 @@ function happyAgentSections(
                 : []),
             // A server's automata stand under its bots, which share their identity.
             ...(automata?.connectionId === happyAgent.id
-                ? automataSections(automata.snapshot, happyAgent.status === "connected")
+                ? automataSections(
+                      automata.snapshot,
+                      happyAgent.status === "connected",
+                      happyAgent.session?.team?.(),
+                  )
                 : []),
             // The whole Bots block, including subtasks, precedes the open Spaces for this server.
             ...(spaces?.connectionId === happyAgent.id
@@ -6151,6 +6155,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 <HappyAgentAutomatonSurface
                     key={props.automatonId}
                     automata={serverAutomata}
+                    team={session.team?.()}
                     automatonId={props.automatonId}
                     chatConversation={(location, automatonName, reply) => (
                         <HappyAgentSurfaceChat

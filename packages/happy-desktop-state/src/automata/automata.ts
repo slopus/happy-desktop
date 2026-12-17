@@ -35,11 +35,26 @@ export function happyAgentAutomataCreate(deps: {
     const canvases = new Map<HappyAgentAutomatonId, ReturnType<typeof canvasStoreCreate>>();
     let disposed = false;
     return {
-        list: () => (list ??= automataListStoreCreate({ api, sync: deps.sync })),
+        list: () =>
+            (list ??= automataListStoreCreate({
+                api,
+                sync: deps.sync,
+                // What its canvas showed goes with it; shown again, it is read anew.
+                hidden(automatonId) {
+                    canvases.get(automatonId)?.[Symbol.dispose]();
+                    canvases.delete(automatonId);
+                },
+            })),
         canvas(automatonId) {
             const held = canvases.get(automatonId);
             if (held) return held;
-            const store = canvasStoreCreate({ api: canvasApi, sync: deps.sync, automatonId });
+            const store = canvasStoreCreate({
+                api: canvasApi,
+                sync: deps.sync,
+                automatonId,
+                // A `404` there may mean it is hidden now, which its own route says.
+                missing: () => list?.automatonVerify(automatonId),
+            });
             if (!disposed) canvases.set(automatonId, store);
             return store;
         },
