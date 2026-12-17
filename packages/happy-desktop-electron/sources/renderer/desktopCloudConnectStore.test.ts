@@ -31,7 +31,11 @@ function cloudCreate(passwordSignIn: DesktopHappyCloud["passwordSignIn"]) {
                 : { ok: false as const, code: "sign_in_required", message: "Sign in." },
         ),
         availability: vi.fn(),
-        serverCreate: vi.fn(),
+        serverCreate: vi.fn(async () => ({
+            ok: false as const,
+            code: "invalid_name",
+            message: "Choose a valid name.",
+        })),
         serverJoin: vi.fn(),
         serverConnect: vi.fn(),
         imageRead: vi.fn(async () => undefined),
@@ -341,7 +345,7 @@ const RESERVED = {
     waitlist: { ...STEVE, joined: true },
 };
 
-function world() {
+function world(inviting = () => false) {
     vi.useFakeTimers();
     const list = held<[], Result<"serversList">>();
     const account = held<[], Result<"accountRead">>();
@@ -366,6 +370,7 @@ function world() {
     const store = desktopCloudConnectStoreCreate({
         cloud,
         bridge: {},
+        inviting,
         servers: { ask: ask.fn, keep: keep.fn, enter: enter.fn, open, signInShow },
         inApp: (connectionId) => signedIn.has(connectionId),
         sessions: {
@@ -391,6 +396,27 @@ function world() {
         open,
         signInShow,
         reports,
+        /** Sign in from the welcome. The first list is still outstanding. */
+        async signIn() {
+            store.welcomeConnectOpen();
+            await settle();
+            list.next().answer({ ok: false, code: "sign_in_required", message: "Sign in." });
+            account.next().answer({ ok: false, code: "sign_in_required", message: "Sign in." });
+            await settle();
+            for (let press = 0; press < 10; ++press) store.logoPress();
+            store.testLoginUpdate("alice");
+            store.testPasswordUpdate("example");
+            store.testSignIn();
+            await settle();
+        },
+        async listed(
+            servers: readonly (typeof ACME)[] = [],
+            about = { ...STEVE, serverWaitlist: false },
+        ) {
+            list.next().answer({ ok: true, value: servers });
+            account.next().answer({ ok: true, value: about });
+            await settle();
+        },
         /** The sidebar's "+" on a signed-in account, whose list answers. */
         async opened(
             servers: readonly (typeof ACME)[],
@@ -591,4 +617,100 @@ it("never opens a cancelled phone login over a new QR approval while waiting for
     expect(store.get()).toMatchObject({ kind: "deviceSigningIn", serverName: "beta" });
     expect(waiting).toBe(0);
     store.connectCancel();
+});
+
+it("requests one starter and enters the generated server as its creator with the account visible", async () => {
+    const w = world();
+    await w.signIn();
+    await w.listed();
+    expect(w.store.get()).toMatchObject({
+        kind: "servers",
+        servers: { status: "loading" },
+        account: STEVE,
+    });
+    const request = w.create.next();
+    expect(request.args).toEqual(["@starter"]);
+    request.answer({ ok: true, value: ACME });
+    await settle();
+    await w.connected();
+    w.ask.next().answer({ ok: true, access: "active" });
+    await settle();
+    const enter = w.enter.next();
+    expect(enter.args).toEqual(["cloud-acme", {}]);
+    enter.answer({ ok: true });
+    await settle();
+    expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
+    expect(
+        w.reports.filter(
+            (report) => report.kind === "serverCreated" || report.kind === "serverJoined",
+        ),
+    ).toEqual([
+        {
+            kind: "serverCreated",
+            result: { ok: true, connectionId: "cloud-acme" },
+            durationMs: expect.any(Number),
+        },
+    ]);
+    expect(w.create.waiting).toHaveLength(0);
+});
+
+it.each(["starter_unavailable", "invalid_name"])(
+    "returns to ordinary naming without an error after %s",
+    async (code) => {
+        const w = world();
+        await w.signIn();
+        await w.listed();
+        w.create.next().answer({ ok: false, code, message: "Refused" });
+        await settle();
+        expect(w.list.waiting).toHaveLength(0);
+        expect(w.store.get()).toEqual({ ...FIRST_SERVER, start: true });
+    },
+);
+
+it.each([true, false])(
+    "refreshes membership once on an ambiguous result (server found: %s)",
+    async (found) => {
+        const w = world();
+        await w.signIn();
+        await w.listed();
+        const request = w.create.next();
+        if (found) await vi.advanceTimersByTimeAsync(30_000);
+        else request.answer({ ok: false, code: "failed", message: "Unavailable" });
+        await settle();
+        await w.listed(found ? [ACME] : []);
+        if (found) request.answer({ ok: true, value: ACME });
+        await settle();
+        expect(w.store.get()?.kind).toBe(found ? "servers" : "create");
+        expect(w.list.waiting).toHaveLength(0);
+        expect(w.create.waiting).toHaveLength(0);
+        expect(w.token.waiting).toHaveLength(0);
+        expect(w.reports.some((report) => report.kind === "serverCreated")).toBe(false);
+    },
+);
+
+it("leaves invitations, waitlists and existing memberships on the ordinary path", async () => {
+    for (const entry of ["invite", "waitlist", "member"]) {
+        const w = world(() => entry === "invite");
+        await w.signIn();
+        await w.listed(entry === "member" ? [ACME] : [], {
+            ...STEVE,
+            serverWaitlist: entry === "waitlist",
+        });
+        expect(w.create.waiting).toHaveLength(0);
+        expect(w.store.get()?.kind).toBe(entry === "member" ? "servers" : "create");
+    }
+});
+
+it.each(["list", "starter"])("ignores a stale %s ticket when signup is closed", async (stage) => {
+    const w = world();
+    await w.signIn();
+    if (stage === "starter") await w.listed();
+    w.store.connectCancel();
+    if (stage === "list") await w.listed();
+    else w.create.next().answer({ ok: true, value: ACME });
+    await settle();
+    expect(w.store.get()).toBeUndefined();
+    expect(w.create.waiting).toHaveLength(0);
+    expect(w.token.waiting).toHaveLength(0);
+    expect(w.reports.some((report) => report.kind === "serverCreated")).toBe(false);
 });

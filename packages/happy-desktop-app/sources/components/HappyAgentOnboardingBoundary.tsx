@@ -101,6 +101,15 @@ export function HappyAgentOnboardingBoundary(props: {
                 />
             </SetupCover>
         );
+    if (snapshot.chatFirstError)
+        return (
+            <SetupCover>
+                <SetupPage
+                    title={snapshot.chatFirstError}
+                    action={{ label: "Try again", onSelect: props.store.chatFirstRetry }}
+                />
+            </SetupCover>
+        );
     if (!snapshot.flow?.current && (snapshot.covered || snapshot.flow))
         return (
             <SetupCover>

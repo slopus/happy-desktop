@@ -14,13 +14,13 @@ import {
 
 /*
  * `happyCloudFlowStep` replayed against every trace the Lean model wrote: the
- * 30 named scenarios and the 200 random traces of `cloud_flow.json`. After
+ * 38 named scenarios and the 200 random traces of `cloud_flow.json`. After
  * every event the effects and the whole flow must be the model's, exactly.
  *
  * `cloud_flow.json` is a byte-for-byte copy of
  * `packages/happy-cloud-flow/vectors/cloud_flow.json` in the `happy`
- * repository, taken at commit b04869827171dd4b5bf30a22f6d614abd6485e96
- * (2026-12-09). It MUST be copied again, and `VECTORS_SHA256` below updated,
+ * repository, taken at commit 934b42a22e983be60316573e2b3fd316d1e0041a
+ * (2026-12-17). It MUST be copied again, and `VECTORS_SHA256` below updated,
  * whenever the model changes; it is never edited here, and the formatter
  * leaves it alone (`.oxfmtrc.json`). A client that disagrees with the vectors
  * is wrong: fix `happyCloudFlow.ts`, never the vectors or this test.
@@ -29,7 +29,7 @@ import {
  * server 17 is "s17", name 7 is "n7", pass 40 is "p40".
  */
 
-const VECTORS_SHA256 = "a7d4e39e945fe5e65f53876207f08a10196c73c0096193a88ed5212760079b28";
+const VECTORS_SHA256 = "d70725e45bc23074b4cbd6d7c9bb44d53e5f8c1897eb9edd75bd4e755078f69a";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 type JsonObject = { readonly [key: string]: Json };
@@ -105,6 +105,7 @@ function eventRead(value: JsonObject): HappyCloudFlowEvent {
                 result: resultRead(value.result as JsonObject),
             };
         case "dismissed":
+        case "signedInForStarter":
         case "signedIn":
         case "back":
         case "retry":
@@ -134,10 +135,14 @@ function screenWrite(screen: HappyCloudFlowScreen): Json {
     switch (screen.kind) {
         case "closed":
         case "signedOut":
+        case "firstLoadFailed":
         case "loadFailed":
             return { screen: screen.kind };
+        case "loadingFirst":
         case "loading":
-            return { screen: "loading", ticket: screen.ticket };
+            return { screen: screen.kind, ticket: screen.ticket };
+        case "starting":
+            return { screen: screen.kind, home: homeWrite(screen.home), ticket: screen.ticket };
         case "list":
             return { screen: "list", home: homeWrite(screen.home), reload: screen.reload ?? null };
         case "naming":
@@ -190,8 +195,9 @@ const flowWrite = (flow: HappyCloudFlow): Json => ({
 
 function effectWrite(effect: HappyCloudFlowEffect): Json {
     switch (effect.type) {
+        case "starter":
         case "load":
-            return { type: "load", ticket: effect.ticket };
+            return { type: effect.type, ticket: effect.ticket };
         case "create":
             return { type: "create", name: numberOf(effect.name, "n"), ticket: effect.ticket };
         case "ask":
@@ -235,7 +241,7 @@ it("replays the vectors the model wrote, unchanged since they were copied", asyn
     expect(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")).toBe(
         VECTORS_SHA256,
     );
-    expect(vectors.scenarios).toHaveLength(30);
+    expect(vectors.scenarios).toHaveLength(38);
     expect(vectors.random).toHaveLength(200);
     for (const trace of vectors.random) expect(trace).toHaveLength(50);
 });

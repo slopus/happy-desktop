@@ -1,6 +1,7 @@
 import {
     happyAgentOnboardingGateShown,
     happyAgentOnboardingGateStop,
+    type HappyAgentChatFirst,
     type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingGate,
 } from "./happyAgentOnboardingGates.js";
@@ -19,6 +20,8 @@ export type OnboardingEvent =
           type: "read";
           gates?: readonly HappyAgentOnboardingGate[];
           finished?: boolean;
+          chatFirst?: HappyAgentChatFirst;
+          chiefStarted?: boolean;
           owners?: readonly string[];
           desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
           /** A kept answer may draw a step but cannot authorize a write. */
@@ -130,12 +133,28 @@ function settle(flow: OnboardingFlow, last = flow.pinned): Next {
     // A paired phone finishes its own walk. A desktop that had work to
     // do still owes the write on resume, even with no step left to show.
     if (flow.handoff && (flow.handoff !== "desktop" || blocked)) return { flow: away };
+    // A starter can resume after the profile was saved but before the first
+    // turn started. Never take over the phone's pending QR exchange.
+    const handoff = answer.desktopHandoff;
+    const direct = !!answer.chatFirst && !flow.handoff;
+    if (
+        direct &&
+        (handoff?.required ||
+            handoff?.state === "pending" ||
+            handoff?.state === "waiting" ||
+            tickets > 0 ||
+            (answer.finished === true && answer.chiefStarted !== false))
+    )
+        return { flow: away };
     const ticket = tickets + 1;
     // A failed write already returned the reader to the workspace. Retry
     // there without covering it or changing the conversation they opened.
     if (flow.handoff === "desktop" && tickets > 0 && screen.kind === "away")
         return { flow: { ...away, handoff: "submitted", tickets: ticket }, complete: ticket };
-    if (joined || screen.kind === "walking" || flow.handoff === "desktop")
+    // A starter server can resume before its first Complete, with a saved profile
+    // and no step to walk. Its answer still has to choose the conversation.
+    const chatFirst = direct && (answer.finished === false || answer.chiefStarted === false);
+    if (joined || chatFirst || screen.kind === "walking" || flow.handoff === "desktop")
         return {
             flow: {
                 ...flow,
@@ -171,7 +190,7 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
             return settle({ ...flow, top: event.top });
         case "read": {
             const state = event.desktopHandoff?.state;
-            if (state === "complete") {
+            if (state === "complete" && !(event.chatFirst && event.chiefStarted === false)) {
                 return {
                     flow: {
                         ...flow,

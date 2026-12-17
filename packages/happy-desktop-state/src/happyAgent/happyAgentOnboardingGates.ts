@@ -327,15 +327,45 @@ function desktopHandoffRead(value: unknown): HappyAgentOnboardingDesktopHandoff 
     };
 }
 
+/** Assigned by Happy Cloud to the owner of a starter server. */
+export interface HappyAgentChatFirst {
+    readonly version: number;
+    readonly model: "fable" | "deepseek" | "astra_6_3";
+    readonly prompt: "ask" | "show";
+}
+
+function chatFirstRead(value: unknown): HappyAgentChatFirst | undefined {
+    const assignment = recordOf(value);
+    if (!assignment) return undefined;
+    const { version, model, prompt } = assignment;
+    if (typeof version !== "number" || !Number.isSafeInteger(version) || version <= 0)
+        return undefined;
+    if (model !== "fable" && model !== "deepseek" && model !== "astra_6_3") return undefined;
+    if (prompt !== "ask" && prompt !== "show") return undefined;
+    return { version, model, prompt };
+}
+
 /** The server's completion, handoff and owners alongside its gates. */
 export function happyAgentOnboardingSummaryRead(onboarding: unknown): {
     readonly finished: boolean | undefined;
+    readonly chatFirst?: HappyAgentChatFirst;
+    readonly chiefStarted?: boolean;
     readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly owners: readonly string[];
 } {
     const body = recordOf(onboarding);
+    const chatFirst = chatFirstRead(body?.chatFirst);
+    const personFinished = chatFirst && recordOf(body?.person)?.finished;
+    const chiefStarted = recordOf(recordOf(body?.steps)?.chiefOfStaff)?.started;
     return {
-        finished: typeof body?.finished === "boolean" ? body.finished : undefined,
+        finished:
+            typeof personFinished === "boolean"
+                ? personFinished
+                : typeof body?.finished === "boolean"
+                  ? body.finished
+                  : undefined,
+        ...(chatFirst ? { chatFirst } : {}),
+        ...(chatFirst && typeof chiefStarted === "boolean" ? { chiefStarted } : {}),
         desktopHandoff: desktopHandoffRead(body?.desktopHandoff),
         owners: (Array.isArray(body?.owners) ? body.owners : []).flatMap((owner) => {
             const name = textOf(recordOf(owner)?.name).trim();
@@ -359,6 +389,7 @@ export interface HappyAgentOnboardingCompletion {
      */
     readonly first: boolean | undefined;
     readonly landing?: HappyAgentOnboardingLanding;
+    readonly chatFirst?: HappyAgentChatFirst;
     /**
      * The server finished onboarding without sending the Chief of Staff its
      * first prompt (`chiefStarted: false`): the intro page sends it. A server
@@ -384,7 +415,13 @@ export function happyAgentOnboardingCompletion(answer: unknown): HappyAgentOnboa
         body.landingAgentId === ""
     )
         return { first, chiefWaiting };
-    return { first, chiefWaiting, landing: { agentId: body.landingAgentId } };
+    const chatFirst = body.chiefStarted === true ? chatFirstRead(body.chatFirst) : undefined;
+    return {
+        first,
+        chiefWaiting,
+        landing: { agentId: body.landingAgentId },
+        ...(chatFirst ? { chatFirst } : {}),
+    };
 }
 
 /**

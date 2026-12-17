@@ -489,3 +489,134 @@ it("resubscribes during interrupted completion and accepts a fresh durable answe
     unsubscribe();
     expect(vi.getTimerCount()).toBe(0);
 });
+
+const chatFirst = { version: 1, model: "astra_6_3", prompt: "ask" } as const;
+const sessionBinding = "b".repeat(43);
+function starter(finished = false, started = false) {
+    const before = answer(finished ? "complete" : "none", false, sessionBinding);
+    return {
+        ...before,
+        chatFirst,
+        completed: true,
+        person: { finished },
+        gates: [],
+        steps: { ...before.steps, chiefOfStaff: { started } },
+    };
+}
+const chiefAnswer = {
+    completed: true,
+    firstCompletion: true,
+    landOn: "chief",
+    landingAgentId: "chief",
+    chiefStarted: true,
+    chatFirst,
+};
+
+it("completes a fresh starter immediately, keeps the session and never requests an intro", async () => {
+    const request = vi.fn<HappyCloudRequest>().mockResolvedValue(chiefAnswer);
+    const w = windowCreate(undefined, request);
+    await w.bootstrap(starter());
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+        "POST",
+        "v0/onboarding/complete",
+        { sessionBinding },
+        { "Idempotency-Key": expect.any(String) },
+        expect.any(AbortSignal),
+    );
+    expect(w.completed).toHaveBeenCalledExactlyOnceWith({
+        first: true,
+        landing: { agentId: "chief" },
+        chatFirst,
+    });
+    expect(w.opened).toHaveBeenCalledExactlyOnceWith({ agentId: "chief" }, expect.any(AbortSignal));
+    expect(w.store.get().chiefIntro).toBeUndefined();
+    expect(w.store.get().flow?.screen).toBe("away");
+    await w.bootstrap(starter(true, true));
+    await w.bootstrap(starter());
+    expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("replays completion only if the reader finished before Chief started", async () => {
+    const request = vi
+        .fn<HappyCloudRequest>()
+        .mockResolvedValue({ ...chiefAnswer, firstCompletion: false });
+    const resumed = windowCreate(undefined, request);
+    await resumed.bootstrap(starter(true, false));
+    expect(resumed.opened).toHaveBeenCalledTimes(1);
+    expect(resumed.completed).toHaveBeenCalledWith(expect.objectContaining({ first: false }));
+    const done = windowCreate(undefined, request);
+    await done.bootstrap(starter(true, true));
+    expect(done.opened).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("holds a failed completion for explicit retry with the same key even if a completed read arrives", async () => {
+    const request = vi
+        .fn<HappyCloudRequest>()
+        .mockRejectedValueOnce(new Error("Lost reply"))
+        .mockResolvedValue({ ...chiefAnswer, firstCompletion: false });
+    const w = windowCreate(undefined, request);
+    await w.bootstrap(starter());
+    await w.bootstrap(starter(true, true));
+    expect(w.store.get().chatFirstError).toBeTruthy();
+    expect(w.completed).not.toHaveBeenCalled();
+    expect(w.opened).not.toHaveBeenCalled();
+    w.store.chatFirstRetry();
+    w.store.chatFirstRetry();
+    await flush();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls[1]?.[3]).toEqual(request.mock.calls[0]?.[3]);
+    expect(w.opened).toHaveBeenCalledTimes(1);
+    expect(w.store.get().chatFirstError).toBeUndefined();
+});
+
+it("retries only opening if the server has already started the Chief", async () => {
+    const request = vi.fn<HappyCloudRequest>().mockResolvedValue(chiefAnswer);
+    const w = windowCreate(undefined, request);
+    w.opened.mockRejectedValueOnce(new Error("Unavailable"));
+    await w.bootstrap(starter());
+    expect(w.store.get().chatFirstError).toBeTruthy();
+    w.store.chatFirstRetry();
+    await flush();
+    expect(w.opened).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(w.completed).toHaveBeenCalledTimes(1);
+    expect(w.store.get().chatFirstError).toBeUndefined();
+});
+
+it("never takes experiment fields from the GET when completion lacks a recognized assignment", async () => {
+    for (const assignment of [
+        undefined,
+        { ...chatFirst, model: "unknown" },
+        { ...chatFirst, prompt: "other" },
+        { ...chatFirst, version: 0 },
+        { ...chatFirst, version: -1 },
+        { ...chatFirst, version: 2.5 },
+        { ...chatFirst, version: "2" },
+    ]) {
+        const w = windowCreate(undefined, async () => ({ ...chiefAnswer, chatFirst: assignment }));
+        await w.bootstrap(starter());
+        expect(w.completed).toHaveBeenCalledExactlyOnceWith({
+            first: true,
+            landing: { agentId: "chief" },
+        });
+    }
+});
+
+it("retains the failed step and key when a subscriber is replaced mid-completion", async () => {
+    const request = vi
+        .fn<HappyCloudRequest>()
+        .mockImplementationOnce(() => new Promise(() => {}))
+        .mockResolvedValue(chiefAnswer);
+    const w = windowCreate(undefined, request);
+    await w.bootstrap(starter());
+    w.stop();
+    const unsubscribe = w.store.subscribe(() => undefined);
+    await w.bootstrap(starter());
+    expect(w.store.get().chatFirstError).toBeTruthy();
+    w.store.chatFirstRetry();
+    await flush();
+    expect(w.opened).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[1]?.[3]).toEqual(request.mock.calls[0]?.[3]);
+    unsubscribe();
+});

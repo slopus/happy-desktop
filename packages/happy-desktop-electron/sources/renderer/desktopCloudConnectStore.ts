@@ -181,6 +181,7 @@ const WAITLIST_POLL_MS = 5_000;
  */
 const LIMIT_MS: Record<Extract<HappyCloudFlowEffect, { ticket: number }>["type"], number> = {
     load: 20_000,
+    starter: 30_000,
     create: 30_000,
     ask: 45_000,
     enter: 30_000,
@@ -277,6 +278,8 @@ export function desktopCloudConnectStoreCreate(input: {
     readonly report?: (report: DesktopCloudConnectReport) => void;
     /** Whether this app has no account yet, read as the start page opens the screen. */
     readonly firstLaunch?: () => boolean;
+    /** An invitation can take over even while account sign-in is in flight. */
+    readonly inviting?: () => boolean;
     readonly now?: () => number;
 }): DesktopCloudConnectStore {
     const now = input.now ?? Date.now;
@@ -325,7 +328,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let said: string | undefined;
     let form: NameForm | undefined;
     let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
-    let drawnAs: "form" | "row" | "reservation" | "device" = "row";
+    let drawnAs: "form" | "row" | "reservation" | "device" | "starter" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
     const known = new Map<string, HappyCloudServer>();
     const images = new Map<string, string>();
@@ -488,8 +491,16 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (device && deviceStore) return deviceView(deviceStore.get());
                 return signInView ?? welcome();
             case "loading":
+            case "loadingFirst":
                 return { kind: "servers", servers: { status: "loading" } };
+            case "starting":
+                return {
+                    kind: "servers",
+                    servers: { status: "loading" },
+                    account: screen.home.account,
+                };
             case "loadFailed":
+            case "firstLoadFailed":
                 return {
                     kind: "servers",
                     servers: { status: "error", message: said ?? UNREACHABLE },
@@ -507,6 +518,12 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (deviceEntering()) return deviceEntering();
                 if (screen.home === undefined || drawnAs === "reservation")
                     return reservationView(screen.home, screen.server);
+                if (drawnAs === "starter")
+                    return {
+                        kind: "servers",
+                        servers: { status: "loading" },
+                        account: screen.home.account,
+                    };
                 if (drawnAs === "form" && form) return formView(screen.home, true, screen.server);
                 return listView(screen.home, screen.server);
             case "failed":
@@ -553,8 +570,9 @@ export function desktopCloudConnectStoreCreate(input: {
      * whether the load failed; an account later than `HOME_ACCOUNT_MS` only
      * leaves the email unknown and the waitlist off.
      */
-    const homeLoad = async (): Promise<Answer> => {
+    const homeLoad = async (ticket: number): Promise<Answer> => {
         await signedOut;
+        if (!live(ticket)) return failed();
         const began = now();
         const account = (cloud.accountRead?.() ?? Promise.resolve(undefined)).catch(
             () => undefined,
@@ -568,6 +586,7 @@ export function desktopCloudConnectStoreCreate(input: {
             ),
         ]);
         const about: DesktopHappyCloudAccount | undefined = read?.ok ? read.value : undefined;
+        if (!live(ticket)) return failed();
         for (const server of listed.value) known.set(server.name, server);
         return {
             result: {
@@ -586,6 +605,35 @@ export function desktopCloudConnectStoreCreate(input: {
                 },
             },
         };
+    };
+
+    /**
+     * An explicit request, never a handle. The service alone decides whether
+     * to create the account's first server. A refusal (including an older
+     * server's invalid-name response) quietly leaves naming to the reader.
+     */
+    const starterMake = async (ticket: number): Promise<Answer> => {
+        const unavailable: Answer = { result: { type: "rejected", problem: "refused" } };
+        if (!live(ticket) || input.inviting?.()) return unavailable;
+        const startedAt = now();
+        const answer = await cloud.serverCreate("@starter");
+        if (!live(ticket) || input.inviting?.()) return failed();
+        if (!answer.ok) {
+            if (answer.code === SIGN_IN_REQUIRED) return { result: EXPIRED };
+            // Only explicit refusals rule out a committed creation. Re-read
+            // memberships once for an unknown code, including on older shells.
+            return answer.code === "starter_unavailable" || answer.code === "invalid_name"
+                ? unavailable
+                : failed();
+        }
+        const { name } = answer.value;
+        known.set(name, answer.value);
+        report({
+            kind: "serverCreated",
+            result: { ok: true, connectionId: happyCloudConnectionId(name) },
+            durationMs: now() - startedAt,
+        });
+        return { result: { type: "created", server: name } };
     };
 
     /**
@@ -777,7 +825,9 @@ export function desktopCloudConnectStoreCreate(input: {
     const run = (effect: HappyCloudFlowEffect): void => {
         switch (effect.type) {
             case "load":
-                return ticketed(effect.ticket, LIMIT_MS.load, homeLoad);
+                return ticketed(effect.ticket, LIMIT_MS.load, () => homeLoad(effect.ticket));
+            case "starter":
+                return ticketed(effect.ticket, LIMIT_MS.starter, () => starterMake(effect.ticket));
             case "create":
                 return ticketed(effect.ticket, LIMIT_MS.create, () => serverMake(effect.name));
             case "ask": {
@@ -903,7 +953,10 @@ export function desktopCloudConnectStoreCreate(input: {
             if (form) picture?.pictureClear();
             form = undefined;
         }
-        if (after.kind === "connecting" && before.kind === "creating") {
+        if (after.kind === "connecting" && before.kind === "starting") {
+            drawnAs = "starter";
+            made = { server: after.server };
+        } else if (after.kind === "connecting" && before.kind === "creating") {
             drawnAs = "form";
             if (form) made = { server: after.server };
         } else if (after.kind === "connecting" && before.kind === "list") drawnAs = "row";
@@ -1005,7 +1058,9 @@ export function desktopCloudConnectStoreCreate(input: {
         begun = undefined;
         accountStarted = true;
         const signedInSurface = surface;
-        const load = send({ type: "signedIn" }).find((effect) => effect.type === "load");
+        const load = send({ type: input.inviting?.() ? "signedIn" : "signedInForStarter" }).find(
+            (effect) => effect.type === "load",
+        );
         if (!load) return;
         accountSeen = true;
         signInLoad = {

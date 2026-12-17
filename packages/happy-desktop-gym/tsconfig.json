@@ -12,6 +12,7 @@
         "sources",
         "state",
         "tests/playwright",
+        "tests/e2e",
         "perf/clusterLeave*.ts",
         "vitest.playwright.config.ts"
     ]

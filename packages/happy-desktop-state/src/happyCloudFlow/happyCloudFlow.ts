@@ -17,8 +17,9 @@ export type HappyCloudFlowProblem = "taken" | "refused" | "failed";
 type AtServer = { readonly home: HappyCloudFlowHome | undefined; readonly server: string };
 
 export type HappyCloudFlowScreen =
-    | { readonly kind: "closed" | "signedOut" | "loadFailed" }
-    | { readonly kind: "loading"; readonly ticket: number }
+    | { readonly kind: "closed" | "signedOut" | "loadFailed" | "firstLoadFailed" }
+    | { readonly kind: "loading" | "loadingFirst"; readonly ticket: number }
+    | { readonly kind: "starting"; readonly home: HappyCloudFlowHome; readonly ticket: number }
     | {
           readonly kind: "list";
           readonly home: HappyCloudFlowHome;
@@ -60,6 +61,7 @@ export type HappyCloudFlowEvent =
           readonly type:
               | "dismissed"
               | "signedIn"
+              | "signedInForStarter"
               | "back"
               | "retry"
               | "createTapped"
@@ -70,6 +72,7 @@ export type HappyCloudFlowEvent =
 
 export type HappyCloudFlowEffect =
     | { readonly type: "load"; readonly ticket: number }
+    | { readonly type: "starter"; readonly ticket: number }
     | { readonly type: "create"; readonly name: string; readonly ticket: number }
     | { readonly type: "ask"; readonly server: string; readonly ticket: number }
     | {
@@ -91,6 +94,8 @@ export const happyCloudFlowStart: HappyCloudFlow = { screen: { kind: "closed" },
 /** The ticket a screen waits for. */
 export function happyCloudFlowWaits(screen: HappyCloudFlowScreen): number | undefined {
     switch (screen.kind) {
+        case "loadingFirst":
+        case "starting":
         case "loading":
         case "creating":
         case "connecting":
@@ -127,6 +132,7 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
         [effect],
     ];
     const load = (): Out => issue({ kind: "loading", ticket }, { type: "load", ticket });
+    const loadFirst = (): Out => issue({ kind: "loadingFirst", ticket }, { type: "load", ticket });
     const reload = (home: HappyCloudFlowHome): Out =>
         issue({ kind: "list", home, reload: ticket }, { type: "load", ticket });
     const signOut = (): Out => go({ kind: "signedOut" }, { type: "signOut" });
@@ -157,6 +163,8 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
             return askAgain(undefined, event.server);
         case "dismissed":
             return go({ kind: "closed" });
+        case "signedInForStarter":
+            return screen.kind === "signedOut" ? loadFirst() : stay;
         case "signedIn":
             return screen.kind === "signedOut" ? load() : stay;
         case "back":
@@ -167,6 +175,9 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                 case "signedOut":
                     return go({ kind: "closed" }, { type: "close" });
                 case "loading":
+                case "loadingFirst":
+                case "firstLoadFailed":
+                case "starting":
                 case "loadFailed":
                 case "list":
                     return signOut();
@@ -178,6 +189,7 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                     return leave(screen.home);
             }
         case "retry":
+            if (screen.kind === "firstLoadFailed") return loadFirst();
             if (screen.kind === "loadFailed") return load();
             return screen.kind === "failed" ? connect(screen.home, screen.server) : stay;
         case "serverTapped":
@@ -195,7 +207,16 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
             );
         }
         case "anotherAccount":
-            return ["loading", "loadFailed", "list"].includes(screen.kind) ? signOut() : stay;
+            return [
+                "loading",
+                "loadFailed",
+                "list",
+                "loadingFirst",
+                "firstLoadFailed",
+                "starting",
+            ].includes(screen.kind)
+                ? signOut()
+                : stay;
         case "sessionEnded":
             switch (screen.kind) {
                 case "closed":
@@ -203,6 +224,9 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                 case "entered":
                     return stay;
                 case "loading":
+                case "loadingFirst":
+                case "firstLoadFailed":
+                case "starting":
                 case "loadFailed":
                 case "list":
                 case "naming":
@@ -226,12 +250,19 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
     const { result } = event;
     if (result.type === "expired") return signOut();
     switch (screen.kind) {
+        case "loadingFirst": {
+            if (result.type !== "home") return go({ kind: "firstLoadFailed" });
+            const { home } = result;
+            if (home.waitlist || home.servers.length) return listed(home);
+            return issue({ kind: "starting", home, ticket }, { type: "starter", ticket });
+        }
         case "loading":
             return result.type === "home" ? listed(result.home) : go({ kind: "loadFailed" });
         case "list":
             if (result.type === "home") return listed(result.home);
             // Not read again: the list stays as it was.
             return go({ kind: "list", home: screen.home, reload: undefined });
+        case "starting":
         case "creating": {
             const { home } = screen;
             if (result.type === "created") {
@@ -243,6 +274,10 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                     server,
                 );
             }
+            // A lost starter reply can mean a new membership. Read it once
+            // without requesting a second starter or guessing its handle.
+            if (screen.kind === "starting")
+                return result.type === "rejected" ? listed(home) : load();
             const problem = result.type === "rejected" ? result.problem : "failed";
             return go({ kind: "naming", home, problem });
         }

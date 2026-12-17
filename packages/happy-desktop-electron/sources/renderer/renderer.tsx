@@ -2819,6 +2819,7 @@ if (cloudWebJoinOpened) {
                       ...(serverHost ? { sessions: serverHost.sessions } : {}),
                       report: (report) => analytics.cloudConnectReport(report),
                       firstLaunch: () => !welcome.get().welcomeAcknowledged,
+                      inviting: (): boolean => cloudInvite?.get() !== undefined,
                   })
                 : undefined;
         // An invitation opened from its link: shown over whatever the window

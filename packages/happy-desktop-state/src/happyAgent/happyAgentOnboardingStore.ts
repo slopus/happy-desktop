@@ -23,6 +23,7 @@ import {
     happyAgentOnboardingChiefStarted,
     happyAgentOnboardingCompletion,
     happyAgentOnboardingSummaryRead,
+    type HappyAgentChatFirst,
     type HappyAgentOnboardingDesktopHandoff,
     type HappyAgentOnboardingFlow,
     type HappyAgentOnboardingGate,
@@ -94,6 +95,7 @@ export interface HappyAgentOnboardingProviders {
 
 export interface HappyAgentOnboardingState {
     readonly completed: boolean;
+    readonly chatFirst?: HappyAgentChatFirst;
     readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly steps: {
         readonly profile: { readonly done: boolean };
@@ -196,6 +198,8 @@ export interface HappyAgentOnboardingSnapshot {
     readonly flow?: HappyAgentOnboardingFlow;
     /** The Chief of Staff's intro, the page onboarding ends on. */
     readonly chiefIntro?: HappyAgentOnboardingChiefIntro;
+    /** A starter server could not start or open the conversation. */
+    readonly chatFirstError?: string;
     readonly covered?: boolean;
     readonly pending: boolean;
     /** Authenticated setup endpoints are ready even before protected sync starts. */
@@ -288,6 +292,8 @@ export interface HappyAgentOnboardingStore {
      * opens its conversation. Refused, the page stays and says why.
      */
     chiefStart(): void;
+    /** Retry only the failed step, keeping the same completion key. */
+    chatFirstRetry(): void;
     [Symbol.dispose](): void;
 }
 
@@ -382,6 +388,7 @@ export function happyAgentOnboardingStoreCreate(
         readonly onCompleted?: (completion: {
             readonly landing?: HappyAgentOnboardingLanding;
             readonly first: boolean;
+            readonly chatFirst?: HappyAgentChatFirst;
         }) => void;
     } = {},
 ): HappyAgentOnboardingStore {
@@ -451,6 +458,8 @@ export function happyAgentOnboardingStoreCreate(
     let chiefError: string | undefined;
     /** One key for every attempt of Start until one goes through. */
     let chiefStartKey: string | undefined;
+    let chatFirstKey: string | undefined;
+    let chatFirstError: string | undefined;
 
     function sessionChanged() {
         if (disposed || replaced) return;
@@ -466,6 +475,7 @@ export function happyAgentOnboardingStoreCreate(
     }
     function signInWait() {
         signInRequired = true;
+        chatFirstError = undefined;
         revision++;
         reading?.abort();
         authorization.abort();
@@ -524,7 +534,9 @@ export function happyAgentOnboardingStoreCreate(
         return {
             ...steps,
             screen:
-                walk.handoff === "complete" && walk.screen.kind === "finishing"
+                walk.handoff === "complete" &&
+                !walk.answer.chatFirst &&
+                walk.screen.kind === "finishing"
                     ? "away"
                     : walk.screen.kind,
             offered: !!current && (!walk.later || steps.blocked),
@@ -545,7 +557,7 @@ export function happyAgentOnboardingStoreCreate(
     function chiefIntroOf(
         state: HappyAgentOnboardingState | undefined,
     ): HappyAgentOnboardingChiefIntro | undefined {
-        if (!options.cloudRequest || chiefStarted) return undefined;
+        if (!options.cloudRequest || chiefStarted || walk.answer?.chatFirst) return undefined;
         const chief = state?.steps.chiefOfStaff;
         if (chief?.started === true) return undefined;
         const finished = state
@@ -583,6 +595,7 @@ export function happyAgentOnboardingStoreCreate(
             gate.plugins.some((entry) => entry.id === HAPPY_AGENT_PLUGIN_GITHUB && entry.active);
         snapshot = {
             ...rest,
+            chatFirstError,
             covered: walk.covered,
             ...(flow ? { flow } : {}),
             ...(chiefIntro ? { chiefIntro } : {}),
@@ -879,6 +892,8 @@ export function happyAgentOnboardingStoreCreate(
     /** A single answer even if the transport ignores cancellation. */
     async function complete(ticket: number) {
         const unfinished = walk.answer?.finished !== true;
+        const direct = !!walk.answer?.chatFirst;
+        if (direct) chatFirstKey ??= crypto.randomUUID();
         const active = controller;
         const authorized = authorization.signal;
         let agent: string | undefined;
@@ -888,14 +903,19 @@ export function happyAgentOnboardingStoreCreate(
                 active &&
                 !signInRequired &&
                 (await bounded(AbortSignal.any([active.signal, authorized]), (signal) =>
-                    // Happy Cloud opens the Chief of Staff's conversation
-                    // without its first turn: the intro page sends it.
+                    // A starter server sends the first turn itself. Only the
+                    // ordinary walk requests the separate intro page.
                     options.cloudRequest
                         ? options.cloudRequest(
                               "POST",
                               "v0/onboarding/complete",
-                              { ...(sessionBinding ? { sessionBinding } : {}), chiefIntro: true },
-                              undefined,
+                              {
+                                  ...(sessionBinding ? { sessionBinding } : {}),
+                                  ...(direct ? {} : { chiefIntro: true }),
+                              },
+                              direct && chatFirstKey
+                                  ? { "Idempotency-Key": chatFirstKey }
+                                  : undefined,
                               signal,
                           )
                         : client.completeOnboarding({ signal }),
@@ -909,18 +929,39 @@ export function happyAgentOnboardingStoreCreate(
                 !active.signal.aborted &&
                 !authorized.aborted
             ) {
-                completed = true;
                 const completion = happyAgentOnboardingCompletion(answer);
-                const { landing, first } = completion;
+                const { landing, first, chatFirst } = completion;
+                if (direct && (!landing || completion.chiefWaiting))
+                    throw new UserError("Happy couldn’t start your Chief of Staff.");
+                completed = true;
+                chatFirstKey = undefined;
                 // A waiting Chief of Staff is opened by the intro's Start, not here.
                 if (completion.chiefWaiting && !chiefStarted) chiefWaiting = true;
                 else agent = landing?.agentId;
-                options.onCompleted?.({ landing, first: first ?? unfinished });
+                options.onCompleted?.({
+                    landing,
+                    first: first ?? unfinished,
+                    ...(chatFirst ? { chatFirst } : {}),
+                });
             }
         } catch (error) {
             if (!active?.signal.aborted && !authorized.aborted) refused(error);
         }
         if (disposed || replaced || active?.signal.aborted) return;
+        if (
+            direct &&
+            !completed &&
+            !authorized.aborted &&
+            walk.screen.kind === "finishing" &&
+            walk.screen.ticket === ticket
+        ) {
+            // The response may have been lost after the server committed. A
+            // repeat returns the same landing, even if a read now says done.
+            chatFirstError = "Happy couldn’t start your Chief of Staff.";
+            publish(snapshot);
+            refresh();
+            return;
+        }
         send({ type: "completed", ticket, agent });
         if (walk.handoff === "submitted" && !completed && ticket === walk.tickets) {
             // The write may have succeeded despite a lost response. Always
@@ -939,13 +980,27 @@ export function happyAgentOnboardingStoreCreate(
         void land();
     }
     async function land() {
-        if (walk.screen.kind !== "landing" || walk.top === "other" || landing) return;
+        if (walk.screen.kind !== "landing" || walk.top === "other" || landing || chatFirstError)
+            return;
         const active = new AbortController();
         landing = active;
+        const agentId = walk.screen.agent;
         try {
-            await options.onFinished?.({ agentId: walk.screen.agent }, active.signal);
+            if (walk.answer?.chatFirst)
+                await bounded(
+                    active.signal,
+                    async (signal) => options.onFinished?.({ agentId }, signal),
+                    CHIEF_OPEN_LIMIT_MS,
+                );
+            else await options.onFinished?.({ agentId }, active.signal);
         } catch {
-            /* A failed handoff leaves the workspace open. */
+            if (walk.answer?.chatFirst && !active.signal.aborted) {
+                landing = undefined;
+                chatFirstError = "Happy couldn’t open your conversation.";
+                publish(snapshot);
+                return;
+            }
+            // An ordinary failed handoff leaves the workspace open.
         }
         if (disposed || active.signal.aborted) return;
         landing = undefined;
@@ -1259,7 +1314,12 @@ export function happyAgentOnboardingStoreCreate(
     const stop = (): void => {
         controller?.abort();
         controller = undefined;
-        if (walk.screen.kind === "finishing") {
+        if (walk.screen.kind === "finishing" && walk.answer?.chatFirst && !disposed) {
+            // The last subscriber can go away while Complete is in flight.
+            // Keep the ticket and its key for an explicit retry on return.
+            chatFirstError = "Happy couldn’t start your Chief of Staff.";
+            snapshot = { ...snapshot, chatFirstError };
+        } else if (walk.screen.kind === "finishing") {
             walk = { ...walk, screen: { kind: "away" }, covered: false, pinned: undefined };
         }
         if (walk.handoff === "submitted") handoffRetry ??= "ready";
@@ -1528,6 +1588,14 @@ export function happyAgentOnboardingStoreCreate(
             refresh();
         },
         chiefStart,
+        chatFirstRetry() {
+            if (disposed || replaced || !chatFirstError || signInRequired || walk.top === "other")
+                return;
+            chatFirstError = undefined;
+            if (walk.screen.kind === "finishing") void complete(walk.screen.ticket);
+            else void land();
+            publish(snapshot);
+        },
         subscribe(listener) {
             listeners.add(listener);
             start();

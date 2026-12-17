@@ -99,6 +99,7 @@ import {
     type ExperimentsStore,
     type GptLiveStore,
     type HappyAgentAttentionStore,
+    type HappyAgentChatFirst,
     type HappyAgentOnboardingComputerStore,
     type HappyAgentSettingsStore,
     type HappyCloudInviteStore,
@@ -271,6 +272,7 @@ export interface HappyAgentCloudObserve {
      */
     onboardingCompleted(completion: {
         readonly landing?: HappyAgentOnboardingLanding;
+        readonly chatFirst?: HappyAgentChatFirst;
         readonly first: boolean;
     }): void;
     /** Settings › Members, whose invites are counted as the server makes them. */
@@ -3423,7 +3425,7 @@ export function desktopAnalyticsCreate(options: {
                     GATE_SPEC,
                 );
             },
-            onboardingCompleted({ landing, first }) {
+            onboardingCompleted({ landing, first, chatFirst }) {
                 if (!reporting()) return;
                 const walk = walkOf(happyAgentId);
                 // A completion ends a walk this device showed, or the
@@ -3434,6 +3436,13 @@ export function desktopAnalyticsCreate(options: {
                     part: walk.organization ? "organization" : "person",
                     // Read from the answer alone: the reader's own Chief of Staff, or home.
                     lands_on: landing ? "chief_of_staff" : "home",
+                    ...(chatFirst
+                        ? {
+                              chat_first_model: chatFirst.model,
+                              chat_first_prompt: chatFirst.prompt,
+                              chat_first_version: chatFirst.version,
+                          }
+                        : {}),
                     ...(walk.startedAt === undefined
                         ? {}
                         : { duration: analyticsDuration(Date.now() - walk.startedAt) }),

@@ -1061,3 +1061,34 @@ it("attributes each event to the account it happened in, else the one on screen,
     ).toMatchObject({ happy_identity: installId, account_kind: "team_server" });
     analytics.dispose();
 });
+
+it.each([true, false])(
+    "includes the assignment only for the first successful Cloud completion (do not track: %s)",
+    (doNotTrack) => {
+        const client = clientCreate();
+        const analytics = desktopAnalyticsCreate({
+            development: false,
+            happyAgents: directoryCreate(),
+            client,
+            doNotTrack,
+        });
+        const observer = analytics.cloudObserve("cloud-acme");
+        const answer = {
+            landing: { agentId: "chief" },
+            chatFirst: { version: 2, model: "deepseek", prompt: "show" },
+        } as const;
+        observer.onboardingCompleted({ ...answer, first: true });
+        observer.onboardingCompleted({ ...answer, first: false });
+        const completed = client.captured.filter(({ event }) => event === "onboarding_completed");
+        expect(completed).toHaveLength(doNotTrack ? 0 : 1);
+        if (!doNotTrack)
+            expect(completed[0]?.properties).toMatchObject({
+                lands_on: "chief_of_staff",
+                part: "person",
+                chat_first_version: 2,
+                chat_first_model: "deepseek",
+                chat_first_prompt: "show",
+            });
+        analytics.dispose();
+    },
+);

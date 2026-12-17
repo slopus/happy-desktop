@@ -18,7 +18,8 @@ afterEach(() => {
 });
 const wait = (check: () => void) => vi.waitFor(check, { timeout: 5_000, interval: 20 });
 
-async function clusterOpen() {
+const chatFirst = { version: 1, model: "fable", prompt: "ask" } as const;
+async function clusterOpen(starter = false) {
     const fixture = fakeHappyAgentDaemonCreate();
     const bootstrap = await fixture.client.getDesktopBootstrap();
     let stream: ServerResponse | undefined;
@@ -28,6 +29,7 @@ async function clusterOpen() {
         binding: "a".repeat(43),
         required: true,
         complete: false,
+        started: false,
         failure: "none" as "before" | "after" | "hold" | "none",
         refused: false,
         streamUnavailable: false,
@@ -42,15 +44,31 @@ async function clusterOpen() {
     };
     const state = () => ({
         ...bootstrap.onboarding,
-        completed: server.complete,
+        completed: starter || server.complete,
         finished: server.complete,
-        gates: [
-            { id: "mobileApp", requirement: "optional", status: "open" },
-            { id: "inference", requirement: "required", status: server.required ? "open" : "done" },
-        ],
+        ...(starter
+            ? {
+                  chatFirst,
+                  person: { finished: server.complete },
+                  steps: {
+                      ...bootstrap.onboarding.steps,
+                      chiefOfStaff: { started: server.started },
+                  },
+              }
+            : {}),
+        gates: starter
+            ? []
+            : [
+                  { id: "mobileApp", requirement: "optional", status: "open" },
+                  {
+                      id: "inference",
+                      requirement: "required",
+                      status: server.required ? "open" : "done",
+                  },
+              ],
         desktopHandoff: {
-            state: server.complete ? "complete" : "desktop",
-            required: server.required,
+            state: server.complete ? "complete" : starter ? "none" : "desktop",
+            required: !starter && server.required,
             sessionBinding: server.binding,
         },
     });
@@ -95,8 +113,19 @@ async function clusterOpen() {
                     return json({ code: "onboarding_session_changed" }, 409);
                 if (server.failure === "hold") return;
                 if (server.failure === "before") return response.destroy();
+                const firstCompletion = !server.complete;
                 server.complete = true;
+                server.started = true;
                 if (server.failure === "after") return response.destroy();
+                if (starter)
+                    return json({
+                        completed: true,
+                        firstCompletion,
+                        chiefStarted: true,
+                        chatFirst,
+                        landOn: "chief",
+                        landingAgentId: "chief-agent",
+                    });
                 return json({ completed: true, landOn: "home" });
             }
             default:
@@ -118,6 +147,8 @@ async function clusterOpen() {
         const client = new HappyAgentClient(options);
         const connection = connectHappyAgent({ ...options, client });
         const replaced = vi.fn();
+        const opened = vi.fn();
+        const completed = vi.fn();
         const store = happyAgentOnboardingStoreCreate(client, connection.sync, {
             initialState: cached,
             cloudRequest: happyCloudRequestCreate(options),
@@ -125,6 +156,8 @@ async function clusterOpen() {
                 cached = state;
             },
             onSessionChanged: replaced,
+            onFinished: opened,
+            onCompleted: completed,
         });
         store.subscribe(() => undefined);
         store.onboardingShow(true);
@@ -135,7 +168,7 @@ async function clusterOpen() {
         };
         cleanup.push(close);
         const current = () => store.get().flow?.current;
-        return { store, current, close, replaced };
+        return { store, current, close, replaced, opened, completed };
     };
     return { server, windowOpen };
 }
@@ -245,4 +278,46 @@ it("resumes on a new connection after disposing a window during a stalled comple
         { sessionBinding: server.binding, chiefIntro: true },
         { sessionBinding: server.binding, chiefIntro: true },
     ]);
+});
+
+it("opens the starter conversation after a lost HTTP response and leaves a completed reader alone on relaunch", async () => {
+    const { server, windowOpen } = await clusterOpen(true);
+    server.failure = "after";
+    const first = windowOpen();
+    await wait(() => expect(first.store.get().chatFirstError).toBeTruthy());
+    expect(server.submissions).toEqual([{ sessionBinding: server.binding }]);
+    expect(first.opened).not.toHaveBeenCalled();
+    expect(first.completed).not.toHaveBeenCalled();
+    server.failure = "none";
+    first.store.chatFirstRetry();
+    await wait(() => expect(first.opened).toHaveBeenCalledTimes(1));
+    expect(first.completed).toHaveBeenCalledExactlyOnceWith({
+        landing: { agentId: "chief-agent" },
+        first: false,
+        chatFirst,
+    });
+    expect(first.store.get().chiefIntro).toBeUndefined();
+    first.close();
+    const next = windowOpen();
+    await wait(() => expect(next.store.get().available).toBe(true));
+    expect(next.opened).not.toHaveBeenCalled();
+    expect(server.submissions).toEqual([
+        { sessionBinding: server.binding },
+        { sessionBinding: server.binding },
+    ]);
+});
+
+it("resumes an unfinished first turn and stops when the bound session changes", async () => {
+    const { server, windowOpen } = await clusterOpen(true);
+    server.complete = true;
+    server.failure = "before";
+    const first = windowOpen();
+    await wait(() => expect(first.store.get().chatFirstError).toBeTruthy());
+    server.binding = "b".repeat(43);
+    server.failure = "none";
+    first.store.chatFirstRetry();
+    await wait(() => expect(first.replaced).toHaveBeenCalled());
+    expect(first.opened).not.toHaveBeenCalled();
+    expect(first.completed).not.toHaveBeenCalled();
+    expect(server.started).toBe(false);
 });

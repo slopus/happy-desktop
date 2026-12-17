@@ -457,6 +457,8 @@ export type AnalyticsGateBlock = (typeof ANALYTICS_GATE_BLOCKS)[number];
 /** Where a finished onboarding opens: the server's Chief of Staff, or home. */
 export const ANALYTICS_LANDINGS = ["chief_of_staff", "home"] as const;
 export type AnalyticsLanding = (typeof ANALYTICS_LANDINGS)[number];
+const CHAT_FIRST_MODELS = ["fable", "deepseek", "astra_6_3"] as const;
+const CHAT_FIRST_PROMPTS = ["ask", "show"] as const;
 
 export const ANALYTICS_INVITE_SURFACES = ["onboarding", "settings"] as const;
 export type AnalyticsInviteSurface = (typeof ANALYTICS_INVITE_SURFACES)[number];
@@ -994,6 +996,9 @@ export interface AnalyticsEvents {
               /** `organization` when the walk had a server-scope gate. */
               readonly part: AnalyticsOnboardingPart;
               readonly lands_on: AnalyticsLanding;
+              readonly chat_first_model?: (typeof CHAT_FIRST_MODELS)[number];
+              readonly chat_first_prompt?: (typeof CHAT_FIRST_PROMPTS)[number];
+              readonly chat_first_version?: number;
               /** From the walk's first gate on screen here; absent when none showed. */
               readonly duration?: AnalyticsDuration;
           };
@@ -1317,6 +1322,9 @@ export const ANALYTICS_EVENT_RULES: {
     onboarding_completed: {
         part: optional(oneOf(ANALYTICS_ONBOARDING_PARTS)),
         lands_on: optional(oneOf(ANALYTICS_LANDINGS)),
+        chat_first_model: optional(oneOf(CHAT_FIRST_MODELS)),
+        chat_first_prompt: optional(oneOf(CHAT_FIRST_PROMPTS)),
+        chat_first_version: optional(COUNT),
         duration: optional(oneOf(ANALYTICS_DURATIONS)),
     },
     onboarding_way_chosen: {

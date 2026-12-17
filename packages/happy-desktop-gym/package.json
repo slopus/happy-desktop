@@ -12,6 +12,7 @@
     "scripts": {
         "test": "pnpm test:playwright",
         "test:state": "node --import ../../scripts/test-scratch.mjs ./node_modules/vitest/vitest.mjs run state",
+        "test:cloud-signup": "node --import ../../scripts/test-scratch.mjs ./node_modules/vitest/vitest.mjs run tests/e2e/cloudSignup.test.ts",
         "test:playwright": "node ../../scripts/run-ui-alignment-tests.mjs --config vitest.playwright.config.ts",
         "test:playwright:artifacts": "VITE_HAPPY_DESKTOP_WRITE_SCREENSHOTS=1 node ../../scripts/run-ui-alignment-tests.mjs --config vitest.playwright.config.ts",
         "test:watch": "node ../../scripts/run-ui-alignment-tests.mjs --watch --config vitest.playwright.config.ts",

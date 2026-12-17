@@ -50,7 +50,7 @@ cache can draw a step but cannot start pairing or submit completion.
   after three seconds offline.
 - **Landing** waits for selection and opens the addressed conversation under the
   cover. Landed releases it. A failed handoff returns to the workspace.
-- **Intro** is the last page for every reader. Complete carries
+- **Intro** is the last page of the ordinary walk. Complete carries
   `chiefIntro: true`, so the server opens the Chief of Staff's conversation
   without its first turn and answers `chiefStarted: false`; Desktop then shows
   the intro instead of landing. It also shows whenever a read finds the
@@ -59,6 +59,18 @@ cache can draw a step but cannot start pairing or submit completion.
   retries), then opens the conversation it names. A failure keeps the page
   and says why. A server that predates the intro starts the Chief of Staff
   itself and lands as before.
+- **Chat-first Cloud signup** begins only after a fresh account sign-in returns
+  an empty server list outside invitations and the waitlist. Desktop requests
+  `@starter` once. The accounts service owns eligibility and chooses the server
+  name. A refusal leaves the reader on ordinary naming. An uncertain result
+  loads memberships once before showing the list or naming. Adding a server
+  from an existing account, paired QR sign-in and invitations keep their own paths.
+  A recognized `chatFirst` answer with no steps starts Complete without
+  `chiefIntro`. This includes resuming a saved profile whose first turn has
+  not started. Desktop opens the returned conversation directly. If Complete
+  fails, Try again reuses its key. If opening fails, Try again only opens
+  the conversation. A finished reader whose Chief started owes no write.
+  Only the successful completion response supplies analytics assignments.
 - **Exit** (✕) closes the walk and keeps the reader on this server, blocked or
   not; it never leaves the server or returns to the start screen. A blocked
   walk comes back when the server is opened again, by selecting it (even when
@@ -87,3 +99,12 @@ claim it showed. It then waits until the phone redeems, and the gate's own
 poll moves the step on. Don't match, Skip and leaving cancel the pairing.
 Where the accounts API has no pairing, or the sign-in can't add a phone, the
 step lists manual steps and the store links instead of drawing any code.
+
+### Testing Cloud signup
+
+Build the Desktop renderer with `pnpm --dir packages/happy-desktop-electron build`,
+then run `pnpm --dir packages/happy-desktop-gym test:cloud-signup` with Playwright
+Chromium installed. `HAPPY_TEST_DEPTH=full` also exercises WebKit. These tests
+use an in-memory account bridge and a local Cluster fixture. They drive email
+sign-in through the Chief conversation and exercise the feedback confirmation
+without contacting a Cloud account or sending mail.
