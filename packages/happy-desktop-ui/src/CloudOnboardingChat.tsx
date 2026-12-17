@@ -157,9 +157,10 @@ function AgentText(props: {
  * it comes and goes. The transcript is anchored to its end: new messages
  * arrive at the bottom and push the old ones up, without script.
  *
- * While the agent writes, three dots type in a bubble of their own. The
- * message they become takes that bubble's place and grows out of its size,
- * its words typed in after it; messages already there when the chat came on
+ * The dock under the transcript holds one thing at a time, in one slot of
+ * one height: the text field, the options, Complete, or three dots typing
+ * while the agent writes. The message the agent then sends grows out of a
+ * small bubble, its words typed in after it; messages already there when the chat came on
  * screen are simply there.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
@@ -168,53 +169,15 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const [present] = useState(() => new Set(messages.map((message) => message.id)));
     // Options and Complete are only ever asked after the agent spoke last, so
     // they hang under the last message, which is its.
-    const tail = (
-        <>
-            {props.working ? (
-                <div
-                    aria-label="Happy is typing"
-                    className="happy-cloud-chat__row"
-                    data-role="agent"
-                    role="status"
-                >
-                    <div className="happy-cloud-chat__bubble happy-cloud-chat__typing">
-                        <span />
-                        <span />
-                        <span />
-                    </div>
-                </div>
-            ) : null}
-            {input.kind === "options" ? (
-                <div className="happy-cloud-chat__options" role="group" aria-label="Answers">
-                    {input.options.map((option) => (
-                        <Button
-                            className="happy-cloud-chat__option"
-                            key={option.id}
-                            onClick={() => props.onOptionPick(option.id)}
-                            size="medium"
-                            variant="secondary"
-                        >
-                            {option.label}
-                        </Button>
-                    ))}
-                </div>
-            ) : null}
-            {props.complete ? (
-                <div className="happy-cloud-chat__complete">
-                    <Button
-                        autoFocus
-                        loading={props.complete.busy}
-                        onClick={props.onComplete}
-                        size="large"
-                        variant="primary"
-                        width={240}
-                    >
-                        Complete
-                    </Button>
-                </div>
-            ) : null}
-        </>
-    );
+    // The one thing the person can do now, in the dock's one slot: what the
+    // agent asks, or that it is writing. Only the slot's contents change.
+    const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
+        ? "complete"
+        : input.kind !== "none"
+          ? input.kind
+          : props.working
+            ? "typing"
+            : "none";
     return (
         <div
             className="happy-cloud-chat"
@@ -258,7 +221,6 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                             </div>
                         </div>
                     ))}
-                    {tail}
                     {props.error ? (
                         <div className="happy-cloud-chat__error" role="alert">
                             <p>{props.error.message}</p>
@@ -272,38 +234,83 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                 </div>
             </div>
             <div className="happy-cloud-chat__dock" data-happy-desktop-ui="cloud-chat-dock">
-                {input.kind === "text" ? (
-                    <form
-                        className="happy-cloud-chat__compose"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            props.onTextSubmit();
-                        }}
-                    >
-                        <TextField
-                            aria-label="Your answer"
-                            autoFocus
-                            className="happy-cloud-chat__field"
-                            focusOnType
-                            fullWidth
-                            onSubmit={props.onTextSubmit}
-                            onValueChange={props.onTextChange}
-                            placeholder={input.placeholder ?? "Type your answer"}
-                            size="large"
-                            value={input.value}
-                        />
+                <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
+                    {slot === "typing" ? (
+                        <div
+                            aria-label="Happy is typing"
+                            className="happy-cloud-chat__typing"
+                            role="status"
+                        >
+                            <span />
+                            <span />
+                            <span />
+                        </div>
+                    ) : null}
+                    {input.kind === "options" && slot === "options" ? (
+                        <div
+                            className="happy-cloud-chat__options"
+                            role="group"
+                            aria-label="Answers"
+                        >
+                            {input.options.map((option) => (
+                                <Button
+                                    className="happy-cloud-chat__option"
+                                    key={option.id}
+                                    onClick={() => props.onOptionPick(option.id)}
+                                    size="large"
+                                    variant="secondary"
+                                >
+                                    {option.label}
+                                </Button>
+                            ))}
+                        </div>
+                    ) : null}
+                    {props.complete && slot === "complete" ? (
                         <Button
-                            aria-label="Send"
-                            className="happy-cloud-chat__send"
-                            disabled={input.value.trim() === ""}
-                            icon="arrow-up"
-                            iconOnly
+                            autoFocus
+                            className="happy-cloud-chat__complete"
+                            loading={props.complete.busy}
+                            onClick={props.onComplete}
                             size="large"
-                            type="submit"
-                            variant="secondary"
-                        />
-                    </form>
-                ) : null}
+                            variant="primary"
+                            width={240}
+                        >
+                            Complete
+                        </Button>
+                    ) : null}
+                    {input.kind === "text" && slot === "text" ? (
+                        <form
+                            className="happy-cloud-chat__compose"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                props.onTextSubmit();
+                            }}
+                        >
+                            <TextField
+                                aria-label="Your answer"
+                                autoFocus
+                                className="happy-cloud-chat__field"
+                                focusOnType
+                                fullWidth
+                                onSubmit={props.onTextSubmit}
+                                onValueChange={props.onTextChange}
+                                placeholder={input.placeholder ?? "Type your answer"}
+                                size="large"
+                                value={input.value}
+                            />
+                            <Button
+                                aria-label="Send"
+                                className="happy-cloud-chat__send"
+                                disabled={input.value.trim() === ""}
+                                icon="arrow-up"
+                                iconOnly
+                                size="large"
+                                type="submit"
+                                variant="secondary"
+                            />
+                        </form>
+                    ) : null}
+                </div>
             </div>
             {props.back ? (
                 <div className="happy-cloud-chat__back">

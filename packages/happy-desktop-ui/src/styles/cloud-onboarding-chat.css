@@ -118,15 +118,20 @@
     font-weight: 700;
 }
 
-/* Three dots in a bubble of their own, one line high, while the agent writes:
-   each rises and brightens in turn. */
+/* Three dots in the dock's slot while the agent writes, each rising and
+   brightening in turn, on the bubbles' own surface. */
 .happy-cloud-chat__typing {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
     width: 72px;
-    height: 46px;
-    animation: happy-cloud-chat-typing-in 240ms ease-out both;
+    height: 44px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: var(--happy-radius-pill);
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
 }
 
 .happy-cloud-chat__typing > span {
@@ -160,13 +165,6 @@
     }
 }
 
-@keyframes happy-cloud-chat-typing-in {
-    from {
-        opacity: 0;
-        transform: scale(0.6);
-    }
-}
-
 /*
  * A message that arrives takes the typing bubble's place and grows out of its
  * size to its own, so the dots read as becoming it; its words type in after.
@@ -181,6 +179,7 @@
     from {
         width: 72px;
         height: 46px;
+        opacity: 0;
     }
 }
 
@@ -196,12 +195,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .happy-cloud-chat__typing,
     .happy-cloud-chat__typing > span,
     .happy-cloud-chat__bubble[data-arriving],
     .happy-cloud-chat__word,
-    .happy-cloud-chat__options,
-    .happy-cloud-chat__complete {
+    .happy-cloud-chat__slot {
         animation: none;
     }
 
@@ -210,20 +207,27 @@
     }
 }
 
-/* The answers on offer, under the question they answer, once it is mostly
-   typed: they fade in where they stand, moving nothing. */
+/* The dock's one slot: whatever it holds is 44px high and centred in it,
+   and a change of what it holds only crossfades. */
+.happy-cloud-chat__slot {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    animation: happy-cloud-chat-answer 200ms ease-out both;
+}
+
+.happy-cloud-chat__slot[data-slot="text"] {
+    justify-content: stretch;
+}
+
 .happy-cloud-chat__options {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    animation: happy-cloud-chat-answer 240ms ease-out 600ms both;
-}
-
-.happy-cloud-chat__complete {
-    display: flex;
     justify-content: center;
-    padding-top: 8px;
-    animation: happy-cloud-chat-answer 240ms ease-out 600ms both;
+    gap: 8px;
 }
 
 @keyframes happy-cloud-chat-answer {
@@ -338,22 +342,22 @@
 }
 
 .happy-cloud-chat__send.happy-button:not(:disabled),
-.happy-cloud-chat__complete .happy-button[data-variant="primary"] {
+.happy-cloud-chat__complete.happy-button {
     border-color: transparent;
     background: var(--onboarding-tag);
     color: var(--onboarding-tag-label);
 }
 
 .happy-cloud-chat__send.happy-button:hover:not(:disabled),
-.happy-cloud-chat__complete .happy-button[data-variant="primary"]:hover:not(:disabled) {
+.happy-cloud-chat__complete.happy-button:hover:not(:disabled) {
     background: color-mix(in srgb, var(--onboarding-foreground) 12%, var(--onboarding-tag));
 }
 
-.happy-cloud-chat__complete .happy-button[data-variant="primary"] {
+.happy-cloud-chat__complete.happy-button {
     box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
 }
 
-.happy-cloud-chat__complete .happy-button[data-variant="primary"] .happy-spinner {
+.happy-cloud-chat__complete.happy-button .happy-spinner {
     color: var(--onboarding-tag-label);
 }
 
