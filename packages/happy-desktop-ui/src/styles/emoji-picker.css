@@ -214,10 +214,6 @@
     height: min(400px, calc(100vh - 16px));
 }
 
-.happy-reaction-picker__catalog {
-    display: contents;
-}
-
 .happy-reaction-picker [data-happy-desktop-ui="emoji-picker-all-section"] {
     flex: 1 1 auto;
     min-height: 0;

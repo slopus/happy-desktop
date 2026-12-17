@@ -12,7 +12,8 @@ export type EmojiPickerProps = {
     "data-testid"?: string;
     style?: CSSProperties;
     emoji: EmojiItem[];
-    recent?: string[];
+    /** Catalog IDs, or items that can be shown before the catalog is available. */
+    recent?: readonly (string | EmojiItem)[];
     query?: string;
     onQueryChange?: (value: string) => void;
     onSelect?: (id: string) => void;
@@ -99,11 +100,11 @@ export function EmojiPicker(props: EmojiPickerProps) {
     const columns = () => local.columns ?? DEFAULT_COLUMNS;
     const searching = () => (local.query ?? "") !== "";
     const recentItems = () => {
-        const ids = local.recent;
-        if (searching() || !ids || ids.length === 0) return [];
+        const recent = local.recent;
+        if (searching() || !recent || recent.length === 0) return [];
         const byId = new Map(local.emoji.map((item) => [item.id, item]));
-        return ids
-            .map((id) => byId.get(id))
+        return recent
+            .map((item) => (typeof item === "string" ? byId.get(item) : item))
             .filter((item): item is EmojiItem => item !== undefined);
     };
     const hasRecent = () => recentItems().length > 0;

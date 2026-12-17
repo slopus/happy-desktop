@@ -1,7 +1,11 @@
-import { Suspense, use, useCallback, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 import { EmojiPicker } from "./EmojiPicker";
 import { escapeLayerRef } from "./escapeLayers";
-import { REACTION_EMOJI_QUICK, reactionEmojiCatalog } from "./reactionEmoji";
+import {
+    REACTION_EMOJI_QUICK,
+    reactionEmojiCatalog,
+    type ReactionEmojiCatalog,
+} from "./reactionEmoji";
 import { WindowOverlay } from "./WindowOverlay";
 
 export interface ReactionPickerProps {
@@ -16,6 +20,22 @@ export interface ReactionPickerProps {
 
 /** How close to the window's edge the picker may sit before it is pushed back in. */
 const VIEWPORT_MARGIN = 8;
+const QUICK_ITEMS = REACTION_EMOJI_QUICK.map((emoji) => ({ id: emoji, char: emoji, name: emoji }));
+
+// Only the grid waits for the shared catalog. The search field and quick
+// buttons must stay mounted with their selection and focus as it arrives.
+let loaded: ReactionEmojiCatalog | null | undefined;
+function catalogSubscribe(notify: () => void) {
+    let active = true;
+    const settle = (catalog: ReactionEmojiCatalog | null) => {
+        loaded = catalog;
+        if (active) notify();
+    };
+    void reactionEmojiCatalog().then(settle, () => settle(null));
+    return () => {
+        active = false;
+    };
+}
 
 /**
  * The emoji picker for reacting to a message, opened at a point as a context
@@ -26,23 +46,31 @@ const VIEWPORT_MARGIN = 8;
  */
 export function ReactionPicker(props: ReactionPickerProps) {
     const { x, y } = props;
+    const [query, setQuery] = useState("");
+    const catalog = useSyncExternalStore(catalogSubscribe, () => loaded);
     const placeRef = useCallback(
-        (node: HTMLDivElement | null): void => {
+        (node: HTMLDivElement | null) => {
             if (!node) return;
             const bounds = node.getBoundingClientRect();
             const offsetX = bounds.left - x;
             const offsetY = bounds.top - y;
-            const left = Math.max(
-                VIEWPORT_MARGIN,
-                Math.min(x, window.innerWidth - bounds.width - VIEWPORT_MARGIN),
-            );
-            const top = Math.max(
-                VIEWPORT_MARGIN,
-                Math.min(y, window.innerHeight - bounds.height - VIEWPORT_MARGIN),
-            );
-            node.style.left = `${String(left - offsetX)}px`;
-            node.style.top = `${String(top - offsetY)}px`;
+            const place = () => {
+                const { width, height } = node.getBoundingClientRect();
+                const left = Math.max(
+                    VIEWPORT_MARGIN,
+                    Math.min(x, window.innerWidth - width - VIEWPORT_MARGIN),
+                );
+                const top = Math.max(
+                    VIEWPORT_MARGIN,
+                    Math.min(y, window.innerHeight - height - VIEWPORT_MARGIN),
+                );
+                node.style.left = `${String(left - offsetX)}px`;
+                node.style.top = `${String(top - offsetY)}px`;
+            };
+            place();
             node.querySelector<HTMLInputElement>("input")?.focus();
+            window.addEventListener("resize", place);
+            return () => window.removeEventListener("resize", place);
         },
         [x, y],
     );
@@ -75,40 +103,18 @@ export function ReactionPicker(props: ReactionPickerProps) {
                 role="dialog"
                 style={{ left: x, top: y }}
             >
-                <Suspense fallback={<ReactionPickerQuick onSelect={props.onSelect} />}>
-                    <ReactionPickerCatalog onSelect={props.onSelect} />
-                </Suspense>
+                <EmojiPicker
+                    emoji={catalog ? [...catalog.search(query)] : []}
+                    {...(!catalog && {
+                        emptyLabel: catalog === null ? "Emoji unavailable" : "Loading emoji…",
+                    })}
+                    onQueryChange={setQuery}
+                    onSelect={props.onSelect}
+                    query={query}
+                    recent={catalog ? REACTION_EMOJI_QUICK : QUICK_ITEMS}
+                    recentLabel="Quick reactions"
+                />
             </div>
         </WindowOverlay>
-    );
-}
-
-function ReactionPickerQuick(props: { readonly onSelect: (emoji: string) => void }) {
-    return (
-        <EmojiPicker
-            emoji={REACTION_EMOJI_QUICK.map((emoji) => ({ id: emoji, char: emoji, name: emoji }))}
-            onSelect={props.onSelect}
-        />
-    );
-}
-
-function ReactionPickerCatalog(props: { readonly onSelect: (emoji: string) => void }) {
-    const catalog = use(reactionEmojiCatalog());
-    const [query, setQuery] = useState("");
-    return (
-        // The search field arrives with the catalog, which may be after the picker opened.
-        <div
-            className="happy-reaction-picker__catalog"
-            ref={(node) => node?.querySelector<HTMLInputElement>("input")?.focus()}
-        >
-            <EmojiPicker
-                emoji={[...catalog.search(query)]}
-                onQueryChange={setQuery}
-                onSelect={props.onSelect}
-                query={query}
-                recent={[...REACTION_EMOJI_QUICK]}
-                recentLabel="Quick reactions"
-            />
-        </div>
     );
 }
