@@ -737,6 +737,8 @@ export async function createClusterLeaveFixture(options: {
                     return json(res, { providerClis: [] });
                 case "/v0/artifacts":
                     return json(res, { artifacts: [], nextPageCursor: null, cursor: cursor() });
+                case "/v0/automata":
+                    return json(res, { automata: [] });
                 case "/v0/cloud/providers":
                     return json(res, {
                         providers: [],
