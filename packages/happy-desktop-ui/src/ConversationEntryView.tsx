@@ -1049,6 +1049,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                         />
                     ) : undefined
                 }
+                arrivedAt={Date.parse(message.createdAt)}
                 style={props.style}
                 time={conversationMessageTime(message)}
             >

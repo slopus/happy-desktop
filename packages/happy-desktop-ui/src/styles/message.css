@@ -2445,3 +2445,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* Where a message grows from as it arrives (`messageArrival.ts`): the
+   reader's own from the composer's corner, anyone else's from its start. */
+.happy-message {
+    transform-origin: left bottom;
+}
+
+.happy-message[data-own] {
+    transform-origin: right bottom;
+}

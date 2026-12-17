@@ -61,6 +61,7 @@ import { ScrollArea } from "./Scrollbar";
 import { ShimmerText } from "./ShimmerText";
 import { AgentTraceRow } from "./AgentTraceRow";
 import { MessageListRowWidthContext } from "./messageListRowWidth";
+import { useMessageArrival } from "./messageArrival";
 export type MessageSegment =
     | {
           kind: "text";
@@ -372,6 +373,12 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
      */
     peer?: MessagePeer;
     reactions?: MessageReaction[];
+    /**
+     * When the message was written, in epoch milliseconds. One drawn within a
+     * moment of it arrived while the reader watched and comes in with a short
+     * rise; an older one is simply there.
+     */
+    arrivedAt?: number;
     style?: CSSProperties;
     /**
      * Rendered send time. Optional because a producer may genuinely have none
@@ -512,6 +519,7 @@ export function Message(props: MessageProps) {
         "placeholderSeed",
         "brandAvatar",
         "agentBubble",
+        "arrivedAt",
         "imageMark",
         "images",
         "onImageOpen",
@@ -536,6 +544,7 @@ export function Message(props: MessageProps) {
     ]);
     const attachments = local.children;
     const body = useRef<HTMLDivElement>(null);
+    const arrival = useMessageArrival(local.arrivedAt, local.own === true);
     const generationMarker = useRef<HTMLSpanElement>(null);
     const segments = (): MessageSegment[] =>
         typeof local.body === "string" ? [{ kind: "text", text: local.body }] : local.body;
@@ -934,6 +943,7 @@ export function Message(props: MessageProps) {
             data-peer-leads={local.peer?.leads && !local.agent ? "" : undefined}
             data-has-body={local.body || local.emptyText !== undefined ? "" : undefined}
             data-happy-desktop-ui="message"
+            ref={arrival}
             aria-busy={
                 deliveryState() === "sending" ||
                 deliveryState() === "pending_steering" ||
