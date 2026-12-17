@@ -39,7 +39,8 @@ export interface HappyAgentArtifactCreationStore {
         image?: Blob,
     ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } | undefined;
     /**
-     * Makes an untitled document in `agentId`'s conversation. The id is the
+     * Makes an untitled document in `agentId`'s conversation, or in none for
+     * `undefined`, as a new page does. The id is the
      * artifact's at once; `created` settles once the Happy Agent has it, and
      * rejects with a displayable `UserError` if it refused, which is then
      * also kept as `refused`. While one is being made in that conversation,
@@ -47,7 +48,7 @@ export interface HappyAgentArtifactCreationStore {
      * makes one document.
      */
     documentCreate(
-        agentId: HappyAgentSessionId,
+        agentId: HappyAgentSessionId | undefined,
     ): { readonly artifactId: HappyAgentArtifactId; readonly created: Promise<void> } | undefined;
     refusedDismiss(): void;
     [Symbol.dispose](): void;
@@ -71,7 +72,7 @@ export function happyAgentArtifactCreationStoreCreate(
     let snapshot: HappyAgentArtifactCreationSnapshot = { dialog: CLOSED, refused: null };
     let disposed = false;
     /** Conversations a document is being made in, until the Happy Agent answers. */
-    const documentsMaking = new Set<HappyAgentSessionId>();
+    const documentsMaking = new Set<HappyAgentSessionId | undefined>();
     const publish = (next: Partial<HappyAgentArtifactCreationSnapshot>): void => {
         if (disposed) return;
         snapshot = { ...snapshot, ...next };
@@ -109,7 +110,14 @@ export function happyAgentArtifactCreationStoreCreate(
                 () => documentsMaking.delete(agentId),
                 (error: UserError) => {
                     documentsMaking.delete(agentId);
-                    publish({ refused: { type, title, error, agentId } });
+                    publish({
+                        refused: {
+                            type,
+                            title,
+                            error,
+                            ...(agentId === undefined ? {} : { agentId }),
+                        },
+                    });
                 },
             );
             return made;

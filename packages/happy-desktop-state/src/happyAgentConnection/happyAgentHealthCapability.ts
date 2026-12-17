@@ -39,7 +39,9 @@ export type HappyAgentHealthCapabilityName =
     | "messageWindow"
     | "reactions"
     | "hideSubtasksSetting"
-    | "messagePins";
+    | "messagePins"
+    | "pages"
+    | "searchV2";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

@@ -1059,7 +1059,7 @@ function tabRows(input: CommandPaletteInput): Ranked[] {
  * lane holds one curated glyph, so the Artifacts page's own type glyphs are
  * matched to their nearest house name.
  */
-function artifactGlyph(type: HappyAgentArtifactType): IconName {
+export function artifactGlyph(type: HappyAgentArtifactType): IconName {
     switch (type) {
         case "markdown":
             return "doc";

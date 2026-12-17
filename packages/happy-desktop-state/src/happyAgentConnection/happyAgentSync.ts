@@ -92,6 +92,7 @@ export type HappyCloudEventType =
     | "bot.access.changed"
     | "conversation.read.updated"
     | "conversation.pins.updated"
+    | "pages.updated"
     | "folder.updated"
     | "folder.hidden"
     | "folders.place.updated";
