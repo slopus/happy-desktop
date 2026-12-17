@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import "./styles.css";
 import { expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import { FileAttachment } from "./FileAttachment";
 import { AgentTraceRow } from "./AgentTraceRow";
 import {
@@ -1312,7 +1312,7 @@ it("anchors MessageList to the bottom and lays out sparse histories", async () =
     ).toEqual({
         display: "flex",
         "flex-direction": "column",
-        "overflow-y": "auto",
+        "overflow-y": server.browser === "webkit" ? "scroll" : "auto",
         "padding-bottom": "0px",
         "padding-top": "0px",
     });

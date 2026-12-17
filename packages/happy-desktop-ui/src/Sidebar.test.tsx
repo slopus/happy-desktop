@@ -1,6 +1,6 @@
 import "./styles.css";
 import { expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import { Sidebar, type SidebarSection } from "./Sidebar";
 import { createRenderer, type RenderedElement } from "./testing";
 
@@ -408,7 +408,7 @@ it("holds Sidebar geometry, row treatments, and optical alignment", async () => 
     expect(
         bodyViewport.computedStyles(["overflow-y", "padding-left", "padding-right", "padding-top"]),
     ).toEqual({
-        "overflow-y": "auto",
+        "overflow-y": server.browser === "webkit" ? "scroll" : "auto",
         "padding-left": "0px",
         "padding-right": "0px",
         "padding-top": "0px",
