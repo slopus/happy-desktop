@@ -267,7 +267,8 @@ function arrivedIn(
 
 /** The read state of a channel once everything in it is read. */
 function readAll(read: HappyMessagingReadState): HappyMessagingReadState {
-    return { ...read, readSeq: read.lastSeq, unread: 0, mentions: 0, markedUnread: false };
+    const { firstMentionId: _mention, ...rest } = read;
+    return { ...rest, readSeq: read.lastSeq, unread: 0, mentions: 0, markedUnread: false };
 }
 
 export function happyMessagingStoreCreate(deps: HappyMessagingStoreDeps): {

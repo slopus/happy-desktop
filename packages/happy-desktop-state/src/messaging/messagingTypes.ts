@@ -82,6 +82,8 @@ export interface HappyMessagingReadState {
     readonly unread: number;
     /** Of those, the ones that name the reader. */
     readonly mentions: number;
+    /** The oldest of those mentions, where the server says. */
+    readonly firstMentionId?: HappyMessagingMessageId;
     /** The reader asked to come back to it, whatever they have read. */
     readonly markedUnread: boolean;
     readonly updatedAt: number;

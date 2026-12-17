@@ -1235,6 +1235,8 @@ export interface AppHappyAgentSession {
     readonly conversationReads?: () =>
         | import("happy-desktop-state").HappyAgentConversationReadsStore
         | undefined;
+    /** Whether a conversation or channel opens around one message (`capabilities.messageWindow`). */
+    readonly messageWindowSupported?: () => boolean;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -5950,7 +5952,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onItemSelect={(shownId) => {
                 const id = folderOccurrenceBase(shownId);
                 const entry = messagingEntryOf(id);
-                if (entry) return messagingChannelOpen(entry.channel.id);
+                if (entry) {
+                    messagingChannelOpen(entry.channel.id);
+                    // A mention of the reader opens the channel at it.
+                    const mention = entry.read.firstMentionId;
+                    if (mention !== undefined && active?.session?.messageWindowSupported?.())
+                        void active.session
+                            .messagingChannel?.(entry.channel.id)
+                            ?.messageReveal(mention)
+                            .catch(() => undefined);
+                    return;
+                }
                 if (id === INBOX_ITEM) {
                     props.onInboxOpen?.();
                     return;
@@ -6385,6 +6397,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             return (
                 <HappyMessagingView
                     onSpaceOpen={spaceOpen}
+                    {...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {})}
+                    {...(active?.session?.messageWindowSupported?.()
+                        ? {
+                              onMessageLinkCopy: (messageId: string) =>
+                                  void navigator.clipboard?.writeText(
+                                      happyMessageLinkFormat({
+                                          kind: "channel",
+                                          channelId: id,
+                                          messageId,
+                                      }),
+                                  ),
+                          }
+                        : {})}
                     key={id}
                     store={store}
                     owner={messaging.owner}

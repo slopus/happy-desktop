@@ -5,6 +5,7 @@ import {
     type HappyCallId,
     type HappyCallRecordingState,
     type ComposerSnapshot,
+    type ConversationMessageEntry,
     type HappyMessagingChannelSnapshot,
     type HappyMessagingFile,
     type HappyMessagingMessageId,
@@ -87,6 +88,8 @@ export interface HappyMessagingChannelPageProps {
     /** Whether the newest row is on screen, which is when the reader has read it. */
     onBottomVisibleChange: (visible: boolean) => void;
     initialScrollPosition?: MessageListScrollPosition;
+    /** Offers "Copy link" on each message, putting a link to it on the clipboard. */
+    onMessageLinkCopy?: (messageId: string) => void;
     onScrollPositionChange?: (position: MessageListScrollPosition) => void;
     onMessageEditStart: (messageId: HappyMessagingMessageId) => void;
     onMessageEditTextChange: (text: string) => void;
@@ -379,6 +382,20 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                         viewerId={viewerId}
                         references={references}
                         scrollPosition={props.initialScrollPosition}
+                        {...(snapshot.reveal === undefined
+                            ? {}
+                            : {
+                                  revealKey: snapshot.reveal.key,
+                                  ...(snapshot.reveal.marked
+                                      ? { revealEntryKey: snapshot.reveal.messageId }
+                                      : {}),
+                              })}
+                        {...(props.onMessageLinkCopy
+                            ? {
+                                  onMessageLinkCopy: (entry: ConversationMessageEntry) =>
+                                      props.onMessageLinkCopy?.(entry.message.id),
+                              }
+                            : {})}
                         onScrollPositionChange={props.onScrollPositionChange}
                         onStartReached={snapshot.older === "more" ? props.onOlderLoad : undefined}
                         onBottomVisibleChange={props.onBottomVisibleChange}

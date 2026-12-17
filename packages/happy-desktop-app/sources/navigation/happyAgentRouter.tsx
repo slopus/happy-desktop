@@ -60,6 +60,7 @@ import type {
     HappyAgentWindowStore,
     HappyAgentWorkspaceStore,
     HappyMessagingChannelId,
+    HappyMessagingMessageId,
     HappyMessagingSideStore,
 } from "happy-desktop-state";
 import {
@@ -1634,12 +1635,16 @@ export function happyAgentRouterHappyLinkOpen(
         return;
     }
     if (message?.kind === "channel") {
-        // Only the channel opens for now: taking the reader to the message in
-        // it waits on the channel transcript reading around one.
         void router.navigate({
             params: { channelId: message.channelId, happyAgentId },
             to: "/messaging/$happyAgentId/$channelId",
         });
+        // A server that cannot read around a message opens the channel alone.
+        if (session.messageWindowSupported?.())
+            void session
+                .messagingChannel?.(message.channelId as HappyMessagingChannelId)
+                ?.messageReveal(message.messageId as HappyMessagingMessageId)
+                .catch(() => undefined);
         return;
     }
     // A handbook page link is a kind happy-agent-client doesn't read yet. It

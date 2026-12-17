@@ -160,6 +160,18 @@ export interface HappyMessagingChannelSnapshot {
     readonly failure?: UserError;
     /** The last read failed; what was held stays visible and the read is retried. */
     readonly error?: UserError;
+    /**
+     * The message the reader was last taken to (`messageReveal`): its count
+     * keys the transcript, which is laid out at it again, and it is marked
+     * for a moment while `marked`.
+     */
+    readonly reveal?: {
+        readonly key: number;
+        readonly messageId: HappyMessagingMessageId;
+        /** Where the transcript is laid out, at the message; until the channel is left. */
+        readonly position: HappyAgentScrollPosition;
+        readonly marked: boolean;
+    };
 }
 
 /**
@@ -217,6 +229,14 @@ export interface HappyMessagingChannelStore {
     memberRemove(userId: string): Promise<void>;
     /** Puts away the last refusal. */
     failureDismiss(): void;
+    /**
+     * Takes the reader to one message, as a link to it does: reads the
+     * messages around it when they are not held, then forward from them to
+     * what is held, lays the transcript out at it and marks it. `missing`
+     * when the reader can't see it, which `failure` says; `superseded` when
+     * another took its place first.
+     */
+    messageReveal(messageId: HappyMessagingMessageId): Promise<"shown" | "missing" | "superseded">;
     [Symbol.dispose](): void;
 }
 
@@ -417,6 +437,11 @@ export function happyMessagingChannelStoreCreate(
     let failed = false;
     let disposed = false;
     const life = new AbortController();
+    /** Counts the reader being taken to a message; only the latest goes on. */
+    let revealCount = 0;
+    let revealMarkTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Told of every publish, for an action waiting on the channel's first read. */
+    const published = new Set<() => void>();
     const uploads = new Map<string, { job: MessagingUploadJob; controller?: AbortController }>();
     /**
      * The local file of each recording uploaded here and not yet posted, so
@@ -450,6 +475,7 @@ export function happyMessagingChannelStoreCreate(
             if (arrivals !== snapshot.arrivals) snapshot = { ...snapshot, arrivals };
         }
         for (const listener of listeners) listener();
+        for (const waiter of published) waiter();
     };
 
     const attachmentPath = (digest: HappyMessagingFileDigest) =>
@@ -779,8 +805,9 @@ export function happyMessagingChannelStoreCreate(
         )
             return;
         readSent = newest;
+        const { firstMentionId: _mention, ...readOnly } = read;
         readTake({
-            ...read,
+            ...(newest >= read.lastSeq ? readOnly : read),
             readSeq: Math.max(read.readSeq, newest),
             markedUnread: false,
             ...(newest >= read.lastSeq ? { unread: 0, mentions: 0 } : {}),
@@ -1016,6 +1043,11 @@ export function happyMessagingChannelStoreCreate(
         channelReadAgain = false;
         if (retry) clearTimeout(retry);
         retry = undefined;
+        // The next visit opens where the reader left, not at a message they were taken to.
+        if (snapshot.reveal !== undefined) {
+            const { reveal: _reveal, ...rest } = snapshot;
+            snapshot = rest;
+        }
         // The next visit decides afresh where "New messages" stands and
         // reads to the bottom again.
         readHeld = false;
@@ -1627,9 +1659,81 @@ export function happyMessagingChannelStoreCreate(
             snapshot = rest;
             publish({});
         },
+        async messageReveal(messageId) {
+            if (disposed) return "superseded";
+            const count = ++revealCount;
+            const wanted = (): boolean => !disposed && revealCount === count;
+            const unavailable = (): "missing" => {
+                if (wanted())
+                    publish({
+                        failure: new UserError(
+                            "This message isn’t available. It may have been deleted, or you may not have access to it.",
+                        ),
+                    });
+                return "missing";
+            };
+            // The reader is usually taken here in the act that opens the channel.
+            if (snapshot.status === "loading")
+                await new Promise<void>((resolve) => {
+                    const timer = setTimeout(finish, 15_000);
+                    const waiter = (): void => {
+                        if (snapshot.status !== "loading" || !wanted()) finish();
+                    };
+                    published.add(waiter);
+                    function finish(): void {
+                        clearTimeout(timer);
+                        published.delete(waiter);
+                        resolve();
+                    }
+                });
+            if (!wanted()) return "superseded";
+            if (snapshot.status !== "ready") return unavailable();
+            if (!authoritative.has(messageId)) {
+                let page: MessagingPage | undefined;
+                try {
+                    page = messagingPageRead(
+                        await deps.request(
+                            "GET",
+                            `${path}/messages?aroundId=${encodeURIComponent(messageId)}&limit=${String(PAGE_LIMIT)}`,
+                        ),
+                    );
+                } catch (error) {
+                    if (!happyMessagingMissing(error)) {
+                        if (wanted()) publish({ failure: happyAgentUserError(error) });
+                        return "missing";
+                    }
+                }
+                if (!wanted()) return "superseded";
+                if (page === undefined || !page.messages.some((entry) => entry.id === messageId))
+                    return unavailable();
+                // The window stands before what is held; reading forward from
+                // its end closes the run between them.
+                if (messagesAdopt(page.messages)) republish();
+                forwardRead(false);
+            }
+            const position: HappyAgentScrollPosition = {
+                type: "row",
+                rowKey: messageId,
+                offset: -48,
+                viewportInset: 100_000,
+            };
+            scrollPosition = position;
+            clearTimeout(revealMarkTimer);
+            const { failure: _failure, ...rest } = snapshot;
+            snapshot = rest;
+            publish({ reveal: { key: count, messageId, position, marked: true } });
+            revealMarkTimer = setTimeout(() => {
+                revealMarkTimer = undefined;
+                const reveal = snapshot.reveal;
+                if (disposed || reveal?.key !== count) return;
+                publish({ reveal: { ...reveal, marked: false } });
+            }, 2_400);
+            return "shown";
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            clearTimeout(revealMarkTimer);
             stop();
             life.abort();
             for (const { controller } of uploads.values()) controller?.abort();

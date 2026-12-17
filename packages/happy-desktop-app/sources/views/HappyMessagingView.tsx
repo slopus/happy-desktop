@@ -410,6 +410,10 @@ export function HappyMessagingView(props: {
      */
     onPersonOpen?: (userId: string) => void;
     onSpaceOpen?: (spaceId: string, preview: boolean) => void;
+    /** Opens a `happy://` link, a link to one message among them. */
+    onHappyLinkOpen?: (url: string) => void;
+    /** Puts a link to one of the channel's messages on the clipboard; absent, none is offered. */
+    onMessageLinkCopy?: (messageId: string) => void;
     /** The window's calls and this channel's own, on a server that has calls. */
     calls?: { readonly store: HappyCallsStore; readonly history: HappyCallsHistoryStore };
 }) {
@@ -426,7 +430,7 @@ export function HappyMessagingView(props: {
         artifacts?.titles.get ?? artifactTitlesStoreNoop.get,
     );
     const references =
-        artifacts === undefined && !props.onSpaceOpen
+        artifacts === undefined && !props.onSpaceOpen && !props.onHappyLinkOpen
             ? undefined
             : messageReferencesCreate({
                   ...(artifacts?.instanceId === undefined
@@ -437,6 +441,7 @@ export function HappyMessagingView(props: {
                   titlesStore: artifacts?.titles ?? artifactTitlesStoreNoop,
                   entities: ENTITIES_NONE,
                   onSpaceOpen: props.onSpaceOpen,
+                  ...(props.onHappyLinkOpen ? { onMessageLinkOpen: props.onHappyLinkOpen } : {}),
                   // Beside the channel, in its own side pane, where Activity
                   // marks it, when the channel has one.
                   onArtifactOpen:
@@ -451,7 +456,8 @@ export function HappyMessagingView(props: {
                       }),
               });
     const { settings, channel } = snapshot;
-    const scrollPosition = store.scrollPosition();
+    // A message the reader was just taken to lays the transcript out there.
+    const scrollPosition = snapshot.reveal?.position ?? store.scrollPosition();
     // Beside the channel, in its side pane, as anything else opened from it.
     const sideStoreOf = props.side?.store;
     const personOpen = sideStoreOf
@@ -486,6 +492,7 @@ export function HappyMessagingView(props: {
                 onMessageEditCancel={store.messageEditCancel}
                 onMessageDelete={store.messageDelete}
                 onMessageUnreadMark={store.messageUnreadMark}
+                {...(props.onMessageLinkCopy ? { onMessageLinkCopy: props.onMessageLinkCopy } : {})}
                 {...(personOpen ? { onPersonOpen: personOpen } : {})}
                 onFailureDismiss={store.failureDismiss}
                 onJoin={() => void store.channelJoin().catch(() => undefined)}

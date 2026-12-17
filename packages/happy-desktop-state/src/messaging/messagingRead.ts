@@ -118,6 +118,9 @@ export function messagingReadStateRead(value: unknown): HappyMessagingReadState 
         lastSeq: countOf(read.lastSeq),
         unread: countOf(read.unread),
         mentions: countOf(read.mentions),
+        ...(typeof read.firstMentionId === "string"
+            ? { firstMentionId: read.firstMentionId as HappyMessagingMessageId }
+            : {}),
         markedUnread: read.markedUnread === true,
         updatedAt: timeOf(read.updatedAt) ?? 0,
     };

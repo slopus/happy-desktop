@@ -42,6 +42,9 @@ export function messagingConversationReferences(
         ...(server?.instanceId === undefined ? {} : { instanceId: server.instanceId }),
         ...(server?.webOrigin === undefined ? {} : { webOrigin: server.webOrigin }),
         ...(server?.spaceOpen ? { spaceOpen: server.spaceOpen } : {}),
+        ...(server?.messageLinkOpen
+            ? { messageLinkOpen: server.messageLinkOpen.bind(server) }
+            : {}),
         ...(server?.artifactPreview === undefined
             ? {}
             : { artifactPreview: server.artifactPreview.bind(server) }),
