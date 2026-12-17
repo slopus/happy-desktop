@@ -6,7 +6,15 @@ import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
 import { TextField } from "./TextField";
 
+/**
+ * Whose settings these are: a bot's, or an automaton's. An automaton runs
+ * its instructions in its own conversation and can rewrite them itself.
+ */
+export type HappyAgentBotSettingsSubject = "bot" | "automaton";
+
 export type HappyAgentBotSettingsDialogProps = {
+    /** `bot` when absent. */
+    subject?: HappyAgentBotSettingsSubject;
     /** What the bot is called now — the name the host has, not the draft. */
     name: string;
     /** The name being edited. */
@@ -28,8 +36,11 @@ export type HappyAgentBotSettingsDialogProps = {
     submitDisabledReason?: string;
     onNameChange: (name: string) => void;
     onInstructionsChange: (instructions: string) => void;
-    /** The reader picked a picture; it is sent at once rather than drafted. */
-    onAvatarChoose: (file: File) => void;
+    /**
+     * The reader picked a picture; it is sent at once rather than drafted.
+     * Without it the face is shown with no control to change it.
+     */
+    onAvatarChoose?: (file: File) => void;
     onSubmit: () => void;
     onClose: () => void;
     className?: string;
@@ -39,6 +50,23 @@ export type HappyAgentBotSettingsDialogProps = {
 
 /** The encodings the host accepts, offered as the file picker's filter. */
 const PICTURE_ACCEPT = "image/png,image/jpeg,image/webp";
+
+/** What the dialog says about whose settings these are. */
+const SUBJECT_WORDS = {
+    bot: {
+        title: "Bot settings",
+        reach: "Saved changes reach everyone's conversation with this bot at its next turn.",
+        placeholder: "What this bot is for, and how it should work.",
+    },
+    automaton: {
+        title: "Automaton settings",
+        reach: "Saved changes apply from its next run. It can rewrite them itself.",
+        placeholder: "What this automaton is for, and how it should work.",
+    },
+} as const satisfies Record<
+    HappyAgentBotSettingsSubject,
+    { title: string; reach: string; placeholder: string }
+>;
 
 function bytesLabel(bytes: number): string {
     return bytes < 1024 ? `${String(bytes)} B` : `${(bytes / 1024).toFixed(1)} KB`;
@@ -62,6 +90,8 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
     const submitting = props.submitting === true;
     const oversize = props.instructionsBytes > props.instructionsMaximumBytes;
     const committable = props.nameDraft.trim().length > 0 && !oversize;
+    const words = SUBJECT_WORDS[props.subject ?? "bot"];
+    const onAvatarChoose = props.onAvatarChoose;
     return (
         <ModalOverlay onDismiss={() => props.onClose()}>
             <Modal
@@ -91,7 +121,7 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                 onClose={() => props.onClose()}
                 size="medium"
                 style={props.style}
-                title="Bot settings"
+                title={words.title}
             >
                 <div
                     className="happy-agent-bot-settings"
@@ -117,31 +147,37 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                         <span className="happy-agent-bot-settings__identity-name">
                             {props.name}
                         </span>
-                        <Button
-                            data-testid="happy-agent-bot-settings-picture-choose"
-                            disabled={submitting || props.submitDisabledReason !== undefined}
-                            onClick={(event) => {
-                                event.currentTarget.focus();
-                                pictureInput.current?.click();
-                            }}
-                            size="small"
-                            variant="secondary"
-                        >
-                            {props.imageUrl ? "Replace picture" : "Choose picture"}
-                        </Button>
-                        <input
-                            accept={PICTURE_ACCEPT}
-                            data-testid="happy-agent-bot-settings-picture-input"
-                            hidden
-                            onChange={(event) => {
-                                const file = event.currentTarget.files?.[0];
-                                // Picking the same file again is a new choice.
-                                event.currentTarget.value = "";
-                                if (file) props.onAvatarChoose(file);
-                            }}
-                            ref={pictureInput}
-                            type="file"
-                        />
+                        {onAvatarChoose === undefined ? null : (
+                            <>
+                                <Button
+                                    data-testid="happy-agent-bot-settings-picture-choose"
+                                    disabled={
+                                        submitting || props.submitDisabledReason !== undefined
+                                    }
+                                    onClick={(event) => {
+                                        event.currentTarget.focus();
+                                        pictureInput.current?.click();
+                                    }}
+                                    size="small"
+                                    variant="secondary"
+                                >
+                                    {props.imageUrl ? "Replace picture" : "Choose picture"}
+                                </Button>
+                                <input
+                                    accept={PICTURE_ACCEPT}
+                                    data-testid="happy-agent-bot-settings-picture-input"
+                                    hidden
+                                    onChange={(event) => {
+                                        const file = event.currentTarget.files?.[0];
+                                        // Picking the same file again is a new choice.
+                                        event.currentTarget.value = "";
+                                        if (file) onAvatarChoose(file);
+                                    }}
+                                    ref={pictureInput}
+                                    type="file"
+                                />
+                            </>
+                        )}
                     </div>
                     <TextField
                         data-testid="happy-agent-bot-settings-name"
@@ -155,11 +191,11 @@ export function HappyAgentBotSettingsDialog(props: HappyAgentBotSettingsDialogPr
                         data-testid="happy-agent-bot-settings-instructions"
                         disabled={submitting}
                         fullWidth
-                        hint={`Saved changes reach everyone's conversation with this bot at its next turn. ${bytesLabel(props.instructionsBytes)} of ${bytesLabel(props.instructionsMaximumBytes)}.`}
+                        hint={`${words.reach} ${bytesLabel(props.instructionsBytes)} of ${bytesLabel(props.instructionsMaximumBytes)}.`}
                         label="Instructions"
                         multiline
                         onValueChange={props.onInstructionsChange}
-                        placeholder="What this bot is for, and how it should work."
+                        placeholder={words.placeholder}
                         rows={10}
                         value={props.instructions}
                         {...(oversize

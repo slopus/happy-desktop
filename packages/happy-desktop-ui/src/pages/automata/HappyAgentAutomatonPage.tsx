@@ -3,6 +3,7 @@ import { localClockTime } from "../../localTime";
 import { ScrollArea } from "../../Scrollbar";
 import type { CSSProperties, ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
+import { Button } from "../../Button";
 import { InfiniteCanvas } from "../../InfiniteCanvas";
 import {
     HappyAgentActivityCard,
@@ -47,6 +48,8 @@ export interface HappyAgentAutomatonPageProps {
     model?: ReactNode;
     /** Why the last model change was refused, in the server's words. */
     modelError?: string;
+    /** Opens its standing instructions in the settings editor bots use. */
+    onInstructionsOpen?: () => void;
     /**
      * The open activities of its agent and its agent's subtasks, oldest
      * first, each drawn as the Activity page draws it.
@@ -112,21 +115,30 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                                         <span className="happy-automaton__kind">{kind}</span>
                                     </div>
                                 </div>
-                                {props.model === undefined ? null : (
+                                {props.model === undefined &&
+                                props.onInstructionsOpen === undefined ? null : (
                                     <div
                                         className="happy-automaton__model"
                                         data-happy-desktop-ui="happy-automaton-model"
                                     >
                                         {props.model}
-                                        {props.modelError === undefined ? null : (
-                                            <span
-                                                className="happy-automaton__model-error"
-                                                role="alert"
+                                        {props.onInstructionsOpen === undefined ? null : (
+                                            <Button
+                                                data-happy-desktop-ui="happy-automaton-instructions"
+                                                icon="doc"
+                                                onClick={props.onInstructionsOpen}
+                                                size="small"
+                                                variant="ghost"
                                             >
-                                                {props.modelError}
-                                            </span>
+                                                Instructions
+                                            </Button>
                                         )}
                                     </div>
+                                )}
+                                {props.modelError === undefined ? null : (
+                                    <span className="happy-automaton__model-error" role="alert">
+                                        {props.modelError}
+                                    </span>
                                 )}
                             </>
                         }

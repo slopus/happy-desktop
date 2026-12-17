@@ -576,6 +576,7 @@ export {
 export {
     HappyAgentBotSettingsDialog,
     type HappyAgentBotSettingsDialogProps,
+    type HappyAgentBotSettingsSubject,
 } from "./HappyAgentBotSettingsDialog";
 export {
     HappyAgentCreateBotPage,

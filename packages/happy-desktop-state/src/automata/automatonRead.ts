@@ -187,6 +187,7 @@ export function happyAgentAutomatonRead(
         createdByUserId: userIdRead(automaton.createdByUser),
         status,
         model,
+        instructions: isString(automaton.instructions) ? automaton.instructions : null,
         version: automaton.version,
         createdAt: automaton.createdAt,
         updatedAt: automaton.updatedAt,
@@ -207,6 +208,13 @@ export function happyAgentAutomatonEventRead(
     return { automatonId };
 }
 
+/** What one change to an automaton sets; a field left out stays as it is. */
+export interface HappyAgentAutomatonChanges {
+    readonly name?: string;
+    readonly instructions?: string;
+    readonly model?: HappyAgentAutomatonModel;
+}
+
 /** The automaton routes over a connection's own, already authenticated transport. */
 export interface HappyAgentAutomataApi {
     /** `GET /v0/automata`: every automaton, oldest first; `null` on a server without them. */
@@ -214,13 +222,13 @@ export interface HappyAgentAutomataApi {
     /** `GET /v0/automata/:id`: the automaton, or `null` when it is gone or not the reader's. */
     read(id: HappyAgentAutomatonId, signal?: AbortSignal): Promise<HappyAgentAutomaton | null>;
     /**
-     * `PATCH /v0/automata/:id` with the model alone, against the version it
-     * replaces; the automaton as changed. A model the catalog refuses is a
-     * `400` with the catalog's words.
+     * `PATCH /v0/automata/:id` against the version it replaces; the automaton
+     * as changed. A model the catalog refuses, or instructions over the cap,
+     * is a `400` with the server's words. Empty instructions clear them.
      */
-    modelUpdate(
+    update(
         automaton: Pick<HappyAgentAutomaton, "id" | "version">,
-        model: HappyAgentAutomatonModel,
+        changes: HappyAgentAutomatonChanges,
         mutationId: string,
     ): Promise<HappyAgentAutomaton>;
 }
@@ -264,18 +272,27 @@ export function happyAgentAutomataApiCreate(
                 throw error;
             }
         },
-        async modelUpdate(automaton, model, mutationId) {
+        async update(automaton, changes, mutationId) {
+            const model = changes.model;
             return automatonOf(
                 await request(
                     "PATCH",
                     path(automaton.id),
                     {
-                        model: {
-                            providerId: model.providerId,
-                            modelId: model.modelId,
-                            effort: model.effort,
-                            serviceTier: model.serviceTier,
-                        },
+                        ...(changes.name === undefined ? {} : { name: changes.name }),
+                        ...(changes.instructions === undefined
+                            ? {}
+                            : { instructions: changes.instructions }),
+                        ...(model === undefined
+                            ? {}
+                            : {
+                                  model: {
+                                      providerId: model.providerId,
+                                      modelId: model.modelId,
+                                      effort: model.effort,
+                                      serviceTier: model.serviceTier,
+                                  },
+                              }),
                         mutationId,
                     },
                     { "if-match": automaton.version },

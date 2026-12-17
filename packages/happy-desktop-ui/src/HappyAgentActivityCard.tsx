@@ -1,5 +1,6 @@
 import type {
     ConversationGenUiDocument,
+    ConversationGenUiImage,
     HappyAgentActivityOutcome,
     HappyAgentActivityState,
     HappyAgentActivityStatus,
@@ -141,6 +142,11 @@ export interface HappyAgentActivityCardProps extends HappyAgentActivityCondition
     agent: HappyAgentActivityAgent;
     /** The compiled Gen UI document the agent draws its progress on. */
     render: ConversationGenUiDocument;
+    /**
+     * The pictures its `image` elements name, by `file`; one not given keeps
+     * its placeholder.
+     */
+    images?: readonly ConversationGenUiImage[];
     updatedAt: number;
     /** The moment "Updated 2m ago" is told against. */
     now: number;
@@ -155,7 +161,7 @@ export interface HappyAgentActivityCardProps extends HappyAgentActivityCondition
 }
 
 const NO_ACTIONS: ReadonlySet<GenUiActionType> = new Set();
-/* An activity card carries no pictures yet: one it names keeps its placeholder. */
+/* An address that never loads: a picture the card was not given keeps its placeholder. */
 const MISSING_FILE = "data:,";
 
 /**
@@ -166,6 +172,7 @@ const MISSING_FILE = "data:,";
  */
 export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
     const document = genUiMessageDocumentParse(props.render);
+    const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
     const who = (
         <>
             <Avatar {...props.agent.face} size="sm" />
@@ -211,7 +218,7 @@ export function HappyAgentActivityCard(props: HappyAgentActivityCardProps) {
                 <GenUiRenderView
                     actionsSupported={props.actions?.actionsSupported ?? NO_ACTIONS}
                     document={document}
-                    fileUrl={() => MISSING_FILE}
+                    fileUrl={(path) => files.get(path) ?? MISSING_FILE}
                     inCard
                     {...(props.actions ? { onAction: props.actions.onAction } : {})}
                     {...(props.still ? { still: true } : {})}
