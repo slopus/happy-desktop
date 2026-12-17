@@ -1,3 +1,5 @@
+import { HAPPY_CLOUD_NETWORK_FAILED } from "../network/happyNetworkStore.js";
+
 /**
  * Signing this computer in to Happy Cloud from a phone that already is: the
  * computer shows a QR code, the phone scans it, the person checks the four
@@ -148,7 +150,7 @@ export interface HappyCloudDeviceSignInStore {
     signInCancel(): void;
 }
 
-const UNREACHABLE = "Happy Cloud isn't reachable right now. Try again.";
+const UNREACHABLE = HAPPY_CLOUD_NETWORK_FAILED;
 
 /**
  * Follows one request at a time through the shell. A request the phone

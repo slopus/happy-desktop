@@ -1,5 +1,9 @@
 import type { DaemonConfig } from "@slopus/happy-agent-client";
 import { UserError } from "../types.js";
+import {
+    HAPPY_AGENT_NETWORK_FAILED,
+    HAPPY_AGENT_NETWORK_FAILURE_CODES,
+} from "./happyAgentSupport.js";
 
 /**
  * Where one team credential stands, as Happy Cloud reports it. `cooling` is set
@@ -421,7 +425,7 @@ export function happyCloudRequestCreate(options: {
             });
         } catch (error) {
             signal?.throwIfAborted();
-            throw new UserError("Happy couldn't reach the server.", "offline", error);
+            throw new UserError(HAPPY_AGENT_NETWORK_FAILED, "offline", error);
         }
         // A caller asking for anything but JSON is fetching a file's bytes.
         if (response.ok && headers?.accept !== undefined && headers.accept !== "application/json")
@@ -438,10 +442,18 @@ export function happyCloudRequestCreate(options: {
                 : undefined;
         const message = envelope ? envelope.message : answer?.error;
         const code = envelope ? envelope.code : answer?.code;
+        // A request the shell or a gateway could not get through is the
+        // connection's failure, whatever words came back with it.
+        const undelivered =
+            typeof code === "string"
+                ? HAPPY_AGENT_NETWORK_FAILURE_CODES.has(code)
+                : response.status === 502 || response.status === 503 || response.status === 504;
         throw new HappyCloudRequestRefusal(
-            typeof message === "string" && message.length > 0
-                ? message
-                : `The server answered ${String(response.status)}.`,
+            undelivered
+                ? HAPPY_AGENT_NETWORK_FAILED
+                : typeof message === "string" && message.length > 0
+                  ? message
+                  : `The server answered ${String(response.status)}.`,
             response.status === 404 ? "not_found" : typeof code === "string" ? code : undefined,
             response.status,
             answer,

@@ -28,6 +28,7 @@ import {
     happyAgentSpaceIdValid,
     happyAgentSurfaceCatalogStoreNoop,
     formatHappyReferenceUrl,
+    happyNetworkExplain,
     parseHappyUrl,
 } from "happy-desktop-state";
 import type {
@@ -58,6 +59,7 @@ import type {
     HappyAgentWorkspaceStore,
     HappyMessagingChannelId,
     HappyMessagingSideStore,
+    HappyNetworkExplanation,
 } from "happy-desktop-state";
 import {
     CloudServerAccessScreen,
@@ -72,6 +74,7 @@ import {
     type MediaWindowOpener,
 } from "happy-desktop-ui";
 import { artifactBesideOpen } from "../artifactOpen";
+import { happyNetworkPortalSignInOpen } from "../happyNetworkBrowser";
 import { useFeatureAvailable } from "../featureAvailable";
 import { messageReferenceEntities, messageReferenceSurfaceNames } from "../messageReferences";
 import {
@@ -114,6 +117,7 @@ import type { AppSidebarAnnouncementStore } from "../sidebarAnnouncement";
 export interface HappyAgentRouterContext {
     /** The cloud web app's session at the edge, present only in that build. */
     readonly cloudWebSession?: AppCloudWebSession;
+
     /** A remote daemon uses its own setup inside this connection's router. */
     readonly connectionOnboarding?: boolean;
     /** Native Chromium guest renderer, present only in packaged Electron. */
@@ -237,6 +241,37 @@ export interface HappyAgentRouterContext {
     readonly appVersions?: AppHappyAgentAppVersions;
 }
 
+/** A server this device could not get through to, explained by what the network probe found. */
+function HappyAgentUnreachable(props: {
+    readonly explanation: HappyNetworkExplanation;
+    readonly onRetry?: () => void;
+}) {
+    const { explanation } = props;
+    return (
+        <>
+            <WindowDragRegion />
+            <EmptyState
+                data-testid="happy-agent-unreachable"
+                description={explanation.message}
+                icon="shield"
+                size="panel"
+                title={explanation.title}
+                {...(props.onRetry
+                    ? { action: { label: "Try again", onClick: props.onRetry } }
+                    : {})}
+                {...(explanation.portalSignIn
+                    ? {
+                          secondaryAction: {
+                              label: "Open Wi‑Fi sign-in",
+                              onClick: happyNetworkPortalSignInOpen,
+                          },
+                      }
+                    : {})}
+            />
+        </>
+    );
+}
+
 const rootRoute = createRootRouteWithContext<HappyAgentRouterContext>()({
     component: HappyAgentRoot,
 });
@@ -308,27 +343,20 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             </>
         ) : entry?.session ? (
             <Outlet />
-        ) : entry?.status === "error" && entry.remoteId !== undefined ? (
+        ) : entry?.status === "error" &&
+          (entry.remoteId !== undefined || entry.webOrigin !== undefined) ? (
             // A server that failed before its first workspace says so in words
             // and offers the one thing to do; what failed is not news to a person.
-            <>
-                <WindowDragRegion />
-                <EmptyState
-                    data-testid="happy-agent-unreachable"
-                    description="Happy couldn't connect to this server. Check your connection and try again."
-                    icon="shield"
-                    size="panel"
-                    title={`Can't reach ${entry.label}`}
-                    {...(context.happyAgents.happyAgentReset
-                        ? {
-                              action: {
-                                  label: "Try again",
-                                  onClick: () => context.happyAgents.happyAgentReset?.(entry.id),
-                              },
-                          }
-                        : {})}
-                />
-            </>
+            // It is this device's network that failed, never the server.
+            <HappyAgentUnreachable
+                explanation={happyNetworkExplain(
+                    entry.network,
+                    entry.happyCloud ? "Happy Cloud" : entry.label,
+                )}
+                {...(context.happyAgents.happyAgentReset
+                    ? { onRetry: () => context.happyAgents.happyAgentReset?.(entry.id) }
+                    : {})}
+            />
         ) : (
             <SplashScreen
                 note={entry?.message ?? `Connecting to ${entry?.label ?? "Happy Agent"}…`}

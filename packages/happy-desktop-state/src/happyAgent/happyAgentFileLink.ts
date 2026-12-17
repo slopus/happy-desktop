@@ -63,7 +63,7 @@ export function happyAgentFileLinkParse(url: string): HappyAgentFileLink | undef
 export const HAPPY_AGENT_FILE_LINK_READ_ONLY_REFUSAL =
     "This file belongs to another workspace, so it opens read-only.";
 
-const FILE_LINK_OFFLINE = "Happy Agent is offline, so the file could not be read.";
+const FILE_LINK_OFFLINE = "Happy isn't connected right now, so the file could not be read.";
 
 /**
  * A failed request restated as the reader's reason. `missing` is what a `404`

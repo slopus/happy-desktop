@@ -107,7 +107,10 @@ export function conversationGenUiHostCreate(input: {
             switch (action.type) {
                 case "message":
                     if (!input.writable) return;
-                    if (!input.online()) throw new UserError("Happy Agent is offline.");
+                    if (!input.online())
+                        throw new UserError(
+                            "Happy isn't connected right now. Try again once it reconnects.",
+                        );
                     await input.workspace.messageSend(input.conversationId, action.text);
                     return;
                 case "open":

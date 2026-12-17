@@ -51,7 +51,10 @@ function serverCreate() {
                     error: "Forbidden",
                     code: "forbidden",
                 });
-            throw new UserError("Happy couldn't reach the server.", "offline");
+            throw new UserError(
+                "Happy couldn't connect. Check your internet connection and try again.",
+                "offline",
+            );
         }
         if (path === "v0/permissions") return { granted: ["compute.use", "pools.manage"] };
         if (path === "v0/profile") return { profile: { userId: "reader" } };
@@ -158,7 +161,11 @@ it("keeps a computer when the deletion never reaches the server", async () => {
     await server.answer("offline");
 
     const failed = view.getByRole("dialog", { name: "Delete build-01?" });
-    expect(within(failed).getByText("Happy couldn't reach the server.")).toBeTruthy();
+    expect(
+        within(failed).getByText(
+            "Happy couldn't connect. Check your internet connection and try again.",
+        ),
+    ).toBeTruthy();
     expect(listed(store)).toEqual(["c1", "c2"]);
     view.unmount();
     store[Symbol.dispose]();

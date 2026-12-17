@@ -1,4 +1,8 @@
-import { happyCloudWebPathParse, type HappyCloudWebLinkTarget } from "happy-desktop-state";
+import {
+    HAPPY_CLOUD_NETWORK_FAILED,
+    happyCloudWebPathParse,
+    type HappyCloudWebLinkTarget,
+} from "happy-desktop-state";
 import { CLOUD_WEB_PICKER_URL, cloudWebLogoutNext } from "./cloudWebLogout";
 import { cloudWebOrigins } from "./cloudWebOrigins";
 import { cloudWebLocked, cloudWebRefreshCreate, cloudWebStorageErase } from "./cloudWebRefresh";
@@ -85,7 +89,7 @@ export async function cloudWebPasswordSignIn(
             body: JSON.stringify({ login, password }),
         });
     } catch {
-        return "Happy Cloud isn't reachable right now.";
+        return HAPPY_CLOUD_NETWORK_FAILED;
     }
     if (response.ok) {
         window.location.reload();

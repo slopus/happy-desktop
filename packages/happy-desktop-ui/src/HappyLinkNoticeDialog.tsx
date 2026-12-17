@@ -56,7 +56,7 @@ function present(props: HappyLinkNoticeDialogProps): {
         case "unreachable":
             return {
                 title: "Couldn’t open the link",
-                body: `${props.view.label} isn’t reachable.`,
+                body: `Happy couldn’t connect to ${props.view.label}. Check your internet connection and try again.`,
             };
         case "unsupported":
             return {

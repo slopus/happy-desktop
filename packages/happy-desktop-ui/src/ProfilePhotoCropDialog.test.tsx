@@ -338,7 +338,9 @@ function Picker(props: { onCancel(): void; onConfirm(region: ImageCropRegion): v
             <button
                 data-testid="refused"
                 onClick={() =>
-                    setCrop({ error: "Happy Agent is unreachable. Try again once it is back." })
+                    setCrop({
+                        error: "Happy isn't connected right now. Try again once it reconnects.",
+                    })
                 }
                 type="button"
             />
@@ -427,7 +429,9 @@ it("keeps focus inside, cancels with Escape, holds while saving, and hands focus
     await view.ready();
     const error = view.$('[data-testid="photo-crop-error"]').element;
     expect(error.textContent).toContain("Photo not changed");
-    expect(error.textContent).toContain("Happy Agent is unreachable. Try again once it is back.");
+    expect(error.textContent).toContain(
+        "Happy isn't connected right now. Try again once it reconnects.",
+    );
     expect(
         (view.$('[data-testid="photo-crop-confirm"]').element as HTMLButtonElement).disabled,
     ).toBe(false);

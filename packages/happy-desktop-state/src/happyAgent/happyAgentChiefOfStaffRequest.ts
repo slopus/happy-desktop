@@ -88,7 +88,8 @@ const SIGN_IN_FAILURE_WORDS: Record<HappyAgentCloudSignInFailure, string> = {
     rejected: "The account service rejected the sign-in.",
     teamsUnreadable:
         "The sign-in finished, but this Happy Agent could not read the account's teams.",
-    unavailable: "The app could not reach the account service while finishing the sign-in.",
+    unavailable:
+        "Happy couldn't connect while finishing the sign-in. Check your internet connection and try again.",
     unmatched:
         "Happy received a sign-in from the browser that it did not start, so it did not use it.",
 };

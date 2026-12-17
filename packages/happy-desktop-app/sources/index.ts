@@ -100,3 +100,4 @@ export { gptLiveDropSoundConnect } from "./gptLive/gptLiveDropSound";
 export { gptLiveMediaOpen } from "./gptLive/gptLiveMedia";
 export { gptLiveBrowserTransport } from "./gptLive/gptLiveBrowserTransport";
 export { viewersActivityCreate } from "./viewersActivity";
+export { happyNetworkPortalSignInOpen, happyNetworkProbeBrowser } from "./happyNetworkBrowser";

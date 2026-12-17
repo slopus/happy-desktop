@@ -4,6 +4,7 @@ import {
     type HappyAgentContextGauge,
     happyMessagingChannelTitle,
     happyMessagingStoreNoop,
+    happyNetworkExplain,
     type HappyMessagingChannelId,
     type HappyMessagingChannelItem,
     type HappyMessagingChannelStore,
@@ -276,6 +277,7 @@ import type {
     HappyAgentSettingsStore,
     KeepAwakeMode,
     KeepAwakeStore,
+    HappyNetworkDiagnosis,
     StatusBarStore,
     DesktopNotificationsStore,
 } from "happy-desktop-state";
@@ -534,6 +536,7 @@ import {
     type CommandPaletteTab,
 } from "./commandPaletteResults";
 import { openExternalLink } from "./externalLink";
+import { happyNetworkPortalSignInOpen } from "./happyNetworkBrowser";
 import {
     TASK_PIN_GROUP_MENU_DELETE,
     TASK_PIN_GROUP_MENU_EDIT,
@@ -658,7 +661,9 @@ const sidebarDaemonStoreNoop: AppHappyAgentDaemonStore = {
  * draft stays editable underneath and nothing is sent until it is back.
  */
 const AGENT_RESTARTING_NOTICE = ["Agent is restarting. You can keep editing your draft."] as const;
-const AGENT_OFFLINE_NOTICE = ["Agent is offline. You can keep editing your draft."] as const;
+const AGENT_OFFLINE_NOTICE = [
+    "Happy isn't connected right now. You can keep editing your draft.",
+] as const;
 
 const agentUpdateStoreNoop: AppHappyAgentUpdateStore = {
     cardToggle: () => undefined,
@@ -788,6 +793,12 @@ export interface AppHappyAgentEntry {
     readonly label: string;
     readonly status: "connecting" | "connected" | "disconnected" | "error";
     readonly message?: string;
+    /**
+     * Why this device can't get through to this server, while a connection
+     * that leaves this device is failing: `message` then says so. Absent for
+     * this computer's own Happy Agent and a machine behind the host.
+     */
+    readonly network?: HappyNetworkDiagnosis;
     readonly version?: string;
     /**
      * The installation this connection reaches, as its health reports it.
@@ -4022,6 +4033,46 @@ function happyAgentEntryAvailability(
     });
 }
 
+/** What names a server reached over this device's network, in words about that network. */
+function happyAgentNetworkTarget(happyAgent: AppHappyAgentEntry): string {
+    return happyAgent.happyCloud ? "Happy Cloud" : happyAgent.label;
+}
+
+/**
+ * Why a call can't start while this server's connection is down. A failure
+ * is this device's network, as its diagnosis says, never the server.
+ */
+function happyAgentCallUnavailable(happyAgent: AppHappyAgentEntry | undefined): string {
+    if (happyAgent?.network === undefined)
+        return "Happy isn't connected right now. Calls come back once it reconnects.";
+    return happyNetworkExplain(happyAgent.network, happyAgentNetworkTarget(happyAgent)).message;
+}
+
+/**
+ * The sidebar's word on a remote whose connection is down: the network's
+ * diagnosis where this device's network is to blame, with the way through a
+ * Wi‑Fi sign-in where one may be in the way.
+ */
+function happyAgentConnectionOutage(happyAgent: AppHappyAgentEntry): {
+    readonly status: "reconnecting";
+    readonly explanation: string;
+    readonly action?: { readonly label: string; readonly onSelect: () => void };
+} {
+    if (happyAgent.network === undefined)
+        return {
+            status: "reconnecting",
+            explanation: "Trying to reach this agent. Your work stays open.",
+        };
+    const explained = happyNetworkExplain(happyAgent.network, happyAgentNetworkTarget(happyAgent));
+    return {
+        status: "reconnecting",
+        explanation: `${explained.message} Your work stays open.`,
+        ...(explained.portalSignIn
+            ? { action: { label: "Open Wi‑Fi sign-in", onSelect: happyNetworkPortalSignInOpen } }
+            : {}),
+    };
+}
+
 /** The primary Happy Agent backing window-wide settings and chrome. */
 export function hostHappyAgent(
     directory: AppHappyAgentDirectorySnapshot,
@@ -4750,10 +4801,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 location={`Happy Agent on ${active.label}`}
                 outage={
                     activeAvailability?.online === false
-                        ? {
-                              status: "reconnecting",
-                              explanation: "Trying to reach this agent. Your work stays open.",
-                          }
+                        ? happyAgentConnectionOutage(active)
                         : undefined
                 }
             />
@@ -5806,7 +5854,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                       store={callsStore}
                                       {...(active?.status === "connected"
                                           ? {}
-                                          : { unavailable: "This server is offline." })}
+                                          : { unavailable: happyAgentCallUnavailable(active) })}
                                   />
                               ),
                           }
@@ -5922,7 +5970,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : {})}
                     {...(active?.status === "connected"
                         ? {}
-                        : { unavailable: "This server is offline." })}
+                        : { unavailable: happyAgentCallUnavailable(active) })}
                     {...(active && props.onUserProfileOpen
                         ? {
                               onPersonOpen: (userId: string) =>
@@ -13158,7 +13206,7 @@ function HappyAgentFileBody(props: {
                 description={props.saveRefusal}
                 icon="link"
                 size="panel"
-                title="File unavailable while Happy Agent is offline"
+                title="File unavailable while Happy is disconnected"
             />,
         );
 

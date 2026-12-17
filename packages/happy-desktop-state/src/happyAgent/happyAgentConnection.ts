@@ -107,7 +107,7 @@ function availabilityProject(
     }
 
     if (link?.status === "disconnected") {
-        const detail = link.message ?? "This Happy Agent is offline.";
+        const detail = link.message ?? "Happy isn't connected to this Happy Agent.";
         return {
             message: materialized
                 ? `${detail} Showing the last confirmed state while reconnecting automatically.`
@@ -187,10 +187,10 @@ function availabilityProject(
     return {
         message:
             snapshot.attempt > 1
-                ? `This Happy Agent is offline. Reconnect attempt ${snapshot.attempt} is automatic.`
-                : "This Happy Agent is offline. Reconnecting automatically.",
+                ? `Happy isn't connected to this Happy Agent. Reconnect attempt ${snapshot.attempt} is automatic.`
+                : "Happy isn't connected to this Happy Agent. Reconnecting automatically.",
         online: false,
-        refusal: "This Happy Agent is offline. Reconnecting automatically.",
+        refusal: "Happy isn't connected to this Happy Agent. Reconnecting automatically.",
         stale: true,
         state: "offline",
     };

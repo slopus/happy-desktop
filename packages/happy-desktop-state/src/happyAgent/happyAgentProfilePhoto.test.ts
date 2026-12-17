@@ -173,7 +173,7 @@ it("explains each refusal in words the reader can act on", () => {
         ).message,
     ).toBe("The profile photo must be a PNG, JPEG, or WebP image.");
     expect(happyAgentProfilePhotoError(new TypeError("Failed to fetch"), "removal").message).toBe(
-        "Happy Agent is unreachable. Try again once it is back.",
+        "Happy isn't connected right now. Try again once it reconnects.",
     );
     const own = new UserError("Already displayable.");
     expect(happyAgentProfilePhotoError(own, "upload")).toBe(own);

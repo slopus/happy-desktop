@@ -53,6 +53,7 @@ import {
     type HappyAgentRouter,
     viewersActivityCreate,
     appCloudServerCreateSteps,
+    happyNetworkProbeBrowser,
 } from "happy-desktop-app";
 import {
     HAPPY_AGENT_DEFAULT_THINKING_LEVEL,
@@ -65,6 +66,7 @@ import {
     type KeepAwakeStore,
     commandPaletteStoreCreate,
     experimentsStoreCreate,
+    happyNetworkStoreCreate,
     MOBILE_PAIRING_METHOD_DEFAULT,
     mobilePairingMethodStoreCreate,
     projectsVisibilityStoreOwnedCreate,
@@ -2594,8 +2596,16 @@ if (cloudWebJoinOpened) {
                       report: (report) => analytics.cloudWaitlistReport(report),
                   })
                 : undefined;
+        // Why a connection that leaves this device failed, worked out at the
+        // network's edge: the window then blames the network, not the server.
+        // Once the device is back online, connections try again at once.
+        const network = happyNetworkStoreCreate({ probe: happyNetworkProbeBrowser() }, (output) => {
+            if (output.type === "networkRestored") happyAgents.connectionsRetry?.();
+        });
+        appDisposers.push(() => network[Symbol.dispose]());
         const happyAgents = happyAgentDirectoryStoreCreate(desktopBridge, runtimeStore, {
             cloudHostFor: auth.hostFor,
+            network,
             ...(cloudWebSession
                 ? {
                       localHappyCloud: true,
@@ -2786,6 +2796,7 @@ if (cloudWebJoinOpened) {
                 ? desktopCloudConnectStoreCreate({
                       cloud: desktopBridge.happyCloud,
                       bridge: desktopBridge,
+                      network,
                       memory: desktopCloudSignInMemoryCreate(window.localStorage),
                       photoCodec: { open: imageCropOpen },
                       inApp: cloudServerInApp,

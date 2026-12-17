@@ -122,10 +122,10 @@ const FAILURES: Record<
         title: "Sign-in was rejected",
     },
     unavailable: {
-        body: "The account service couldn’t be reached.",
+        body: "Happy couldn’t connect. Check your internet connection and try again.",
         chiefOfStaff: true,
         retry: "Try again",
-        title: "Couldn’t reach your Happy account",
+        title: "Couldn’t finish signing in",
     },
 };
 
