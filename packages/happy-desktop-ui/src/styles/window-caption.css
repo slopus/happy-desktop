@@ -1,0 +1,145 @@
+/*
+ * The Windows caption buttons, drawn by the renderer inside the card that
+ * meets the window's trailing edge rather than by Windows over its corner.
+ * They stand in the card's top-right corner: the cards' 8px gap in from the
+ * window's top and right edges (shell-cards.css), across the card's 40px band.
+ *
+ * The owner of the buttons marks an ancestor with `data-window-caption`, and
+ * every header that meets the trailing edge holds back as far as the cluster
+ * reaches into the card: its hairline, with 6px either side, and the buttons.
+ */
+[data-window-caption="native"] {
+    --happy-window-caption-right: 151px;
+}
+
+[data-window-caption="compact"] {
+    --happy-window-caption-right: 121px;
+}
+
+[data-window-caption="house"] {
+    --happy-window-caption-right: 107px;
+}
+
+.happy-window-caption {
+    position: fixed;
+    z-index: 2147483000;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    align-items: center;
+    height: var(--happy-window-controls-height, 40px);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+.happy-window-caption__rule {
+    flex: none;
+    width: 1px;
+    height: 16px;
+    margin: 0 6px;
+    background: var(--divider);
+}
+
+.happy-window-caption__button {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    background: transparent;
+    color: var(--button-secondary-tint);
+    cursor: default;
+}
+
+.happy-window-caption__glyph {
+    font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+    font-size: 10px;
+    font-weight: 400;
+    line-height: 1;
+}
+
+/* Native: the Windows buttons cell for cell, 46px wide across the band, the
+   last one rounded with the card's corner. Hover and press tint the cell with
+   the glyph's own colour; close turns red. */
+.happy-window-caption[data-variant="native"] .happy-window-caption__button {
+    width: 46px;
+    height: 100%;
+    color: var(--header-tint);
+}
+
+.happy-window-caption[data-variant="native"] .happy-window-caption__button[data-button="close"] {
+    border-top-right-radius: 10px;
+}
+
+.happy-window-caption[data-variant="native"] .happy-window-caption__button:hover {
+    background: color-mix(in srgb, var(--header-tint) 10%, transparent);
+}
+
+.happy-window-caption[data-variant="native"] .happy-window-caption__button:active {
+    background: color-mix(in srgb, var(--header-tint) 20%, transparent);
+}
+
+.happy-window-caption[data-variant="native"]
+    .happy-window-caption__button[data-button="close"]:hover {
+    background: #e81123;
+    color: #fff;
+}
+
+.happy-window-caption[data-variant="native"]
+    .happy-window-caption__button[data-button="close"]:active {
+    background: rgb(232 17 35 / 60%);
+    color: #fff;
+}
+
+/* Compact and house: buttons the height of the card's own controls, inset
+   off its edges as they are (task-layout.css), so the last one's corner runs
+   parallel to the card's. */
+.happy-window-caption[data-variant="compact"],
+.happy-window-caption[data-variant="house"] {
+    gap: 2px;
+    padding-right: 6px;
+}
+
+.happy-window-caption[data-variant="compact"] .happy-window-caption__button,
+.happy-window-caption[data-variant="house"] .happy-window-caption__button {
+    height: 28px;
+    border-radius: var(--happy-hover-radius);
+}
+
+.happy-window-caption[data-variant="compact"] .happy-window-caption__button {
+    width: 34px;
+}
+
+.happy-window-caption[data-variant="house"] .happy-window-caption__button {
+    width: 28px;
+}
+
+.happy-window-caption[data-variant="compact"] .happy-window-caption__button[data-button="close"],
+.happy-window-caption[data-variant="house"] .happy-window-caption__button[data-button="close"] {
+    border-top-right-radius: 4px;
+}
+
+.happy-window-caption[data-variant="compact"] .happy-window-caption__button:hover,
+.happy-window-caption[data-variant="house"] .happy-window-caption__button:hover {
+    background: var(--happy-hover-fill);
+    color: var(--text);
+}
+
+.happy-window-caption[data-variant="compact"]
+    .happy-window-caption__button[data-button="close"]:hover,
+.happy-window-caption[data-variant="house"]
+    .happy-window-caption__button[data-button="close"]:hover {
+    background: #c42b1c;
+    color: #fff;
+}
+
+.happy-window-caption[data-variant="compact"]
+    .happy-window-caption__button[data-button="close"]:active,
+.happy-window-caption[data-variant="house"]
+    .happy-window-caption__button[data-button="close"]:active {
+    background: rgb(196 43 28 / 90%);
+    color: #fff;
+}

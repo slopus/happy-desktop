@@ -739,6 +739,11 @@ export {
 export { type TabItem, Tabs, type TabsProps, type TabsSize } from "./Tabs";
 export { TabbedPane, type TabbedPaneProps } from "./TabbedPane";
 export { TaskLayout, type TaskLayoutPaneName, type TaskLayoutProps } from "./TaskLayout";
+export {
+    WindowCaptionButtons,
+    type WindowCaptionButtonsProps,
+    type WindowCaptionVariant,
+} from "./WindowCaptionButtons";
 export { HeaderPill, type HeaderPillAppearance, type HeaderPillProps } from "./HeaderPill";
 export {
     PaneHeader,

@@ -52,6 +52,9 @@ export function TaskWindow(props: {
     readonly tabs: TabItem[];
     readonly front: string;
     readonly side?: number;
+    /** The side pane folded away, main alone at the window's trailing edge. */
+    readonly sideCollapsed?: boolean;
+    readonly sidebarCollapsed?: boolean;
     readonly children: ReactNode;
 }) {
     return (
@@ -71,6 +74,7 @@ export function TaskWindow(props: {
             }
             sidebarCollapsedLayout="overlay"
             sidebarCollapsible
+            sidebarDefaultCollapsed={props.sidebarCollapsed}
             windowControls
         >
             <TaskLayout
@@ -101,6 +105,7 @@ export function TaskWindow(props: {
                 }}
                 mainReadableWidth={420}
                 onSideCollapsedChange={noop}
+                sideCollapsed={props.sideCollapsed}
                 side={
                     <TabbedPane
                         actions={
