@@ -2212,6 +2212,16 @@ function SidebarRow({
                 >
                     {item().label}
                 </span>
+                {(item().badge ?? 0) > 0 ? (
+                    /* What waits under a folded heading — a folder's unread
+                       items or mentions — stands at the title's end. */
+                    <CountBadge
+                        className="happy-sidebar__section-item-badge"
+                        count={item().badge!}
+                        max={99}
+                        tone={item().badgeTone ?? "accent"}
+                    />
+                ) : null}
                 {item().action && props.onAction ? (
                     /* What the heading offers — new work under it — stands just
                        before its fold, in a lane the title always keeps clear. */
@@ -3656,11 +3666,24 @@ export function Sidebar(props: SidebarProps) {
                 else if (blocks.length > 0)
                     blocks[blocks.length - 1]!.bottom = bounds.bottom - origin;
             }
+            // A heading is arranged among its own section's headings only, and
+            // a row of a section whose rows all belong to headings never lands
+            // above the first heading.
+            const held = local.sections
+                .find((candidate) => candidate.id === listId)
+                ?.items.find((candidate) => candidate.id === heldId);
+            if (held?.kind === "section" && section.id !== listId) continue;
+            const headed = section.itemsRequireHeading === true && held?.kind !== "section";
             let afterId: string | null = null;
             let previousBottom: number | undefined;
             for (const block of blocks) {
                 if (block.id === heldId) {
                     home = { sectionId: section.id, afterId, y: block.top };
+                    continue;
+                }
+                if (headed && afterId === null) {
+                    afterId = block.id;
+                    previousBottom = block.bottom;
                     continue;
                 }
                 slots.push({

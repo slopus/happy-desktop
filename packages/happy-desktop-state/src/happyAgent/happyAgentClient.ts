@@ -310,6 +310,9 @@ import { happyAgentFeedCreate, type HappyAgentFeed } from "../feed/feed.js";
 import { happyAgentActivitiesCreate } from "../activities/activities.js";
 import type { HappyAgentActivities } from "../activities/activityTypes.js";
 import { happyAgentAutomataCreate } from "../automata/automata.js";
+import { happyAgentFoldersApiCreate } from "../folders/folderRead.js";
+import { foldersStoreCreate } from "../folders/foldersStore.js";
+import type { HappyAgentFoldersStore } from "../folders/folderTypes.js";
 import type { HappyAgentAutomata } from "../automata/automatonTypes.js";
 import { happyAgentSurfaceChatGroupsCreate } from "../surfaces/surfaceChatGroups.js";
 import { happyAgentSurfacesCreate, type HappyAgentSurfaces } from "../surfaces/surfaces.js";
@@ -632,6 +635,11 @@ export interface HappyAgentWorkspaceClient {
      * list's availability.
      */
     automata(): HappyAgentAutomata | undefined;
+    /**
+     * The reader's sidebar folders on a Happy Cloud server. Undefined anywhere
+     * but Happy Cloud; a server without them says so through availability.
+     */
+    folders(): HappyAgentFoldersStore | undefined;
     /**
      * This Happy Agent's Surfaces: the catalog, the reader's sidebar of it, and
      * each todo list. Materialized on first access; a daemon too old to have
@@ -1314,6 +1322,7 @@ export function happyAgentWorkspaceClientCreate(
         }));
     };
     let automata: HappyAgentAutomata | undefined;
+    let folders: (HappyAgentFoldersStore & { [Symbol.dispose](): void }) | undefined;
     const automataOf = (): HappyAgentAutomata | undefined => {
         const request = deps.cloudRequest;
         if (!request) return undefined;
@@ -1691,6 +1700,15 @@ export function happyAgentWorkspaceClientCreate(
         automata() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             return automataOf();
+        },
+        folders() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
+            return (folders ??= foldersStoreCreate({
+                api: happyAgentFoldersApiCreate(request, deps.client.endpoint),
+                sync: deps.connection.sync,
+            }));
         },
         viewers() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2521,6 +2539,8 @@ export function happyAgentWorkspaceClientCreate(
             if (disposed) return;
             disposed = true;
             models[Symbol.dispose]();
+            folders?.[Symbol.dispose]();
+            folders = undefined;
             sessionListStore?.[Symbol.dispose]();
             sessionListStore = undefined;
             inboxStore?.[Symbol.dispose]();

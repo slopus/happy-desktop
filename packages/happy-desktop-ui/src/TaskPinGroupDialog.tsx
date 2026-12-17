@@ -1,6 +1,8 @@
 import { useRef, type CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
+import { Checkbox } from "./Checkbox";
+import { SegmentedControl } from "./SegmentedControl";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { ModalOverlay } from "./ModalOverlay";
@@ -13,7 +15,30 @@ export type TaskPinGroupDialogMark =
     | { readonly kind: "glyph"; readonly glyph: VectorGlyph }
     | { readonly kind: "image"; readonly url: string };
 
+/** Who a folder is for: its maker alone, everyone on the server, or the people chosen. */
+export type TaskPinGroupDialogAudience = "private" | "everyone" | "users";
+
+/** One person a folder can be shared with, and whether they are chosen. */
+export type TaskPinGroupDialogPerson = {
+    readonly id: string;
+    readonly label: string;
+    readonly chosen: boolean;
+};
+
+/** The sharing a folder's dialog offers; a pin group has none. */
+export type TaskPinGroupDialogSharing = {
+    readonly audience: TaskPinGroupDialogAudience;
+    /** Everyone else on the server, in the order to list them. */
+    readonly people: readonly TaskPinGroupDialogPerson[];
+    readonly onAudienceChange: (audience: TaskPinGroupDialogAudience) => void;
+    readonly onPersonToggle: (id: string, chosen: boolean) => void;
+};
+
 export type TaskPinGroupDialogProps = {
+    /** What the dialog names: a pin group, or a sidebar folder. Defaults to a group. */
+    noun?: "group" | "folder";
+    /** Who the folder is for, offered only for a folder. */
+    sharing?: TaskPinGroupDialogSharing;
     /** `create` names a new group for the task being pinned; `edit` changes one. */
     mode: "create" | "edit";
     name: string;
@@ -85,8 +110,14 @@ export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
     const name = props.name.trim();
     const nameLength = [...name].length;
     const tooLong = nameLength > props.nameMax;
-    const canSave = name !== "" && !tooLong && props.error === undefined;
+    const sharing = props.sharing;
+    const canSave =
+        name !== "" &&
+        !tooLong &&
+        props.error === undefined &&
+        !(sharing?.audience === "users" && !sharing.people.some((person) => person.chosen));
     const mark = props.mark;
+    const folder = props.noun === "folder";
     return (
         <ModalOverlay onDismiss={props.onClose}>
             <Modal
@@ -94,14 +125,26 @@ export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
                 data-testid={props["data-testid"]}
                 footer={
                     <Button disabled={!canSave} onClick={props.onSave}>
-                        {props.mode === "create" ? "Pin to group" : "Save"}
+                        {props.mode === "create"
+                            ? folder
+                                ? "Create folder"
+                                : "Pin to group"
+                            : "Save"}
                     </Button>
                 }
                 icon="folder"
                 onClose={props.onClose}
                 size="medium"
                 style={props.style}
-                title={props.mode === "create" ? "New group" : "Edit group"}
+                title={
+                    props.mode === "create"
+                        ? folder
+                            ? "New folder"
+                            : "New group"
+                        : folder
+                          ? "Edit folder"
+                          : "Edit group"
+                }
             >
                 <div className="happy-task-pin-group" data-happy-desktop-ui="task-pin-group-dialog">
                     {props.error ? (
@@ -209,6 +252,55 @@ export function TaskPinGroupDialog(props: TaskPinGroupDialogProps) {
                             PNG, JPEG, WebP or GIF, up to 8 MB. It takes the icon&apos;s place.
                         </span>
                     </div>
+                    {sharing ? (
+                        <div className="happy-task-pin-group__field">
+                            <span className="happy-task-pin-group__label">Shared with</span>
+                            <SegmentedControl
+                                aria-label="Shared with"
+                                fullWidth
+                                onChange={(value) =>
+                                    sharing.onAudienceChange(value as TaskPinGroupDialogAudience)
+                                }
+                                segments={[
+                                    { value: "private", label: "Only me" },
+                                    { value: "everyone", label: "Everyone" },
+                                    { value: "users", label: "Chosen people" },
+                                ]}
+                                size="small"
+                                value={sharing.audience}
+                            />
+                            {sharing.audience === "users" ? (
+                                <div
+                                    className="happy-task-pin-group__people"
+                                    data-happy-desktop-ui="task-pin-group-people"
+                                >
+                                    {sharing.people.length === 0 ? (
+                                        <span className="happy-task-pin-group__note">
+                                            Nobody else is on this server yet.
+                                        </span>
+                                    ) : (
+                                        sharing.people.map((person) => (
+                                            <Checkbox
+                                                checked={person.chosen}
+                                                key={person.id}
+                                                label={person.label}
+                                                onChange={(chosen) =>
+                                                    sharing.onPersonToggle(person.id, chosen)
+                                                }
+                                            />
+                                        ))
+                                    )}
+                                </div>
+                            ) : null}
+                            <span className="happy-task-pin-group__note">
+                                {sharing.audience === "private"
+                                    ? "Only you see this folder."
+                                    : sharing.audience === "everyone"
+                                      ? "Everyone on this server sees it and can arrange what is in it."
+                                      : "The people you choose see it and can arrange what is in it."}
+                            </span>
+                        </div>
+                    ) : null}
                 </div>
             </Modal>
         </ModalOverlay>

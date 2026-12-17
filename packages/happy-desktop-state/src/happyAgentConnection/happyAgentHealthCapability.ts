@@ -33,7 +33,8 @@ export type HappyAgentHealthCapabilityName =
     | "accountDevices"
     | "activities"
     | "computeApprovalActions"
-    | "calls";
+    | "calls"
+    | "folders";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

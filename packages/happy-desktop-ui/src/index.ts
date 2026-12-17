@@ -614,8 +614,11 @@ export {
 export {
     TASK_PIN_GROUP_GLYPHS,
     TaskPinGroupDialog,
+    type TaskPinGroupDialogAudience,
     type TaskPinGroupDialogMark,
+    type TaskPinGroupDialogPerson,
     type TaskPinGroupDialogProps,
+    type TaskPinGroupDialogSharing,
 } from "./TaskPinGroupDialog";
 export {
     HappyAgentActivityHeading,

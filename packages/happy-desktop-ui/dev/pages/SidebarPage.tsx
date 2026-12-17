@@ -1014,6 +1014,9 @@ const PINNED_ROWS_GROUPS: readonly SidebarItem[] = [
     },
     { id: "pin-sidebar", kind: "project", label: "Sidebar polish", placeholderSeed: "pin-sidebar" },
     {
+        // A folded folder counts what waits inside it.
+        badge: 3,
+        badgeTone: "unread",
         collapsed: true,
         glyph: { name: "git-pull-request", set: "octicons" },
         id: "group-ops",

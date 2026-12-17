@@ -106,6 +106,31 @@ export function TaskPinGroupDialogPage() {
                     />,
                 )}
             </Specimen>
+            <Specimen
+                detail="a sidebar folder: the same name and mark, and who it is shared with"
+                label="Folder, shared with chosen people"
+                number="05"
+                stage="app"
+            >
+                {frame(
+                    <TaskPinGroupDialog
+                        {...BASE}
+                        mark={{ kind: "glyph", glyph: { set: "ionicons", name: "people-outline" } }}
+                        name="Team room"
+                        noun="folder"
+                        sharing={{
+                            audience: "users",
+                            people: [
+                                { id: "mia", label: "Mia Chen", chosen: true },
+                                { id: "sam", label: "Sam Ortiz", chosen: false },
+                                { id: "ira", label: "Ira Patel", chosen: true },
+                            ],
+                            onAudienceChange: noop,
+                            onPersonToggle: noop,
+                        }}
+                    />,
+                )}
+            </Specimen>
         </ComponentPage>
     );
 }

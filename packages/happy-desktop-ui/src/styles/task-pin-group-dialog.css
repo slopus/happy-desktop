@@ -74,3 +74,12 @@
     border-radius: 6px;
     object-fit: cover;
 }
+
+/* A folder's chosen people: one checkbox per person, scrolling past eight. */
+.happy-task-pin-group__people {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 208px;
+    overflow-y: auto;
+}

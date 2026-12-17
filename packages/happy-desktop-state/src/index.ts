@@ -138,6 +138,7 @@ export type {
 export * from "./feed/feed.js";
 export * from "./activities/activities.js";
 export * from "./automata/automata.js";
+export * from "./folders/folderTypes.js";
 export type {
     HappyAgentInlineArtifact,
     HappyAgentInlineArtifactsSnapshot,

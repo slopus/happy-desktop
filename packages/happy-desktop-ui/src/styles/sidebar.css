@@ -1054,6 +1054,12 @@
     color: var(--text);
 }
 
+/* A folded heading's count sits after its title, never over the fold. */
+.happy-sidebar__section-item-badge {
+    flex: none;
+    margin-left: 6px;
+}
+
 /* The same 18px box, on the same trailing column, as a row's own fold. Like a
    row's, it is foundational: always shown, never moved. */
 .happy-sidebar__section-item-fold {

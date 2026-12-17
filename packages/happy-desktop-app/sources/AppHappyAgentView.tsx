@@ -17,7 +17,33 @@ import {
     type HappyMessagingPerson,
     type HappyAgentUserProfileStore,
     type HappyAgentUserProfileTask,
+    type HappyAgentFolderEditor,
+    type HappyAgentFolderItemRef,
+    type HappyAgentFoldersSnapshot,
+    type HappyAgentFoldersStore,
+    type HappyAgentTeamRoster,
+    type SpaceNavigation,
+    HAPPY_AGENT_FOLDER_NAME_MAX,
 } from "happy-desktop-state";
+import {
+    FOLDER_MENU_DELETE,
+    FOLDER_MENU_EDIT,
+    FOLDER_MENU_ICON_REMOVE,
+    FOLDER_MENU_MOVE_NEW,
+    FOLDER_MENU_NEW,
+    FOLDER_MENU_REMOVE,
+    FOLDER_MENU_REMOVE_ALL,
+    FOLDER_MENU_SHARE_EVERYONE,
+    FOLDER_MENU_SHARE_PRIVATE,
+    FOLDERS_SECTION_ID,
+    folderItemMenuItems,
+    folderMenuItems,
+    folderMenuTarget,
+    folderMoveResolve,
+    folderOccurrenceBase,
+    folderRowParse,
+    foldersArrange,
+} from "./foldersSidebar";
 import {
     HappyMessagingDialogs,
     HappyMessagingPane,
@@ -1198,6 +1224,11 @@ export interface AppHappyAgentSession {
      * server has them; absent or undefined elsewhere.
      */
     readonly automata?: () => import("happy-desktop-state").HappyAgentAutomata | undefined;
+    /**
+     * The reader's sidebar folders on a Happy Cloud server. The store says
+     * through its availability whether the server has them.
+     */
+    readonly folders?: () => import("happy-desktop-state").HappyAgentFoldersStore | undefined;
     /**
      * This Happy Agent's shared Surfaces, such as todo lists. A Happy Agent
      * without them says so through its catalog, and the sidebar offers none.
@@ -3610,6 +3641,94 @@ function happyAgentPinsSection(
     };
 }
 
+/** No folders: a server without them, or none addressed. */
+const FOLDERS_NONE: HappyAgentFoldersSnapshot = {
+    availability: "unknown",
+    folders: [],
+    failure: undefined,
+    editor: undefined,
+};
+const foldersNone = () => FOLDERS_NONE;
+
+/** The row id an item's own section draws it under on this server. */
+function folderItemRowId(
+    happyAgent: AppHappyAgentEntry,
+    ref: HappyAgentFolderItemRef,
+): string | undefined {
+    switch (ref.kind) {
+        case "task": {
+            const task = happyAgent.tasks?.find((entry) => entry.id === ref.id);
+            return task && happyAgentItemId(happyAgent.id, task.workspaceId);
+        }
+        case "bot": {
+            const bot = happyAgent.bots.find((entry) => entry.id === ref.id);
+            return bot && happyAgentItemId(happyAgent.id, bot.workspaceId);
+        }
+        case "automaton":
+            return automatonRowId(ref.id);
+        case "channel":
+            return messagingRowId(ref.id);
+        case "space":
+            return spaceRowId(ref.id);
+    }
+}
+
+/** The folder item a row id names, in reverse of `folderItemRowId`. */
+function folderItemRefOf(
+    happyAgent: AppHappyAgentEntry,
+    rowId: string,
+): HappyAgentFolderItemRef | undefined {
+    const automatonId = automatonRowParse(rowId);
+    if (automatonId !== undefined) return { kind: "automaton", id: automatonId };
+    if (rowId.startsWith("messaging:"))
+        return { kind: "channel", id: rowId.slice("messaging:".length) };
+    if (rowId.startsWith("space:")) return { kind: "space", id: rowId.slice("space:".length) };
+    const row = happyAgentItemParse(rowId);
+    if (row.happyAgentId !== happyAgent.id) return undefined;
+    const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+    if (task) return { kind: "task", id: task.id };
+    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+    if (bot) return { kind: "bot", id: bot.id };
+    return undefined;
+}
+
+/**
+ * The rows of a folder item no default section draws: a task the reader has
+ * not joined or that is pinned, and a Space they have not opened.
+ */
+function folderItemRowsMissing(
+    happyAgent: AppHappyAgentEntry,
+    ref: HappyAgentFolderItemRef,
+    navigation: SpaceNavigation,
+    titleShimmerEnabled: boolean,
+    subtaskUnreadShown: boolean,
+): readonly SidebarItem[] | undefined {
+    if (ref.kind === "task") {
+        const task = happyAgentSidebarTree(happyAgent).tasks.find((entry) => entry.id === ref.id);
+        if (task === undefined || task.archived === true) return undefined;
+        return taskSidebarItems(happyAgent, task, titleShimmerEnabled, subtaskUnreadShown).map(
+            (item) => ({
+                ...item,
+                id: happyAgentItemId(happyAgent.id, item.id),
+                ...happyAgentSidebarItemAvailability(item, happyAgent),
+            }),
+        );
+    }
+    if (ref.kind === "space") {
+        const label = navigation.titles.get(ref.id) || "Space";
+        return [
+            {
+                id: spaceRowId(ref.id),
+                label,
+                kind: "project",
+                icon: "space",
+                tint: "indigo",
+            },
+        ];
+    }
+    return undefined;
+}
+
 /**
  * The reader's joined tasks, under the Recent heading below the bots and any
  * pin groups, in the reader's own order, less the pinned ones. The host puts a
@@ -4662,6 +4781,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         automataStore?.get ?? automataNone,
         automataStore?.get ?? automataNone,
     );
+    // The addressed server's folders, which take the place of its pin groups.
+    const foldersStore = active?.session?.folders?.();
+    const folders = useSyncExternalStore(
+        foldersStore?.subscribe ?? SUBSCRIBE_NONE,
+        foldersStore?.get ?? foldersNone,
+        foldersStore?.get ?? foldersNone,
+    );
+    const foldersShown = active !== undefined && folders.availability === "available";
     const spaceSurface: SpacesProps | undefined =
         spaces && active?.session && props.onSpaceOpen
             ? {
@@ -4787,7 +4914,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const restart = outage?.restart;
     // This component stays mounted when the outage clears, so an open card
     // can report Connected until the person dismisses it.
-    const mutationFailure = sidebarMutationFailure(directory, props.happyAgents);
+    const mutationFailure =
+        folders.failure !== undefined
+            ? {
+                  message: `Could not change your folders. ${folders.failure.message}`,
+                  dismiss: () => foldersStore?.failureDismiss(),
+              }
+            : sidebarMutationFailure(directory, props.happyAgents);
     const announcementStore = props.sidebarAnnouncement ?? sidebarAnnouncementStoreNoop;
     const announcement = useSyncExternalStore(
         announcementStore.subscribe,
@@ -5127,6 +5260,84 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(projectsFolded ? [projectsId] : []),
         ]);
     };
+    const sidebarSectionsBase: SidebarSection[] = [
+        happyAgentTopSection(
+            active?.id ?? props.happyAgentId,
+            active,
+            surfaceCatalog,
+            feedUnread,
+            activitiesLive,
+            pipelinesAvailable,
+        ),
+        ...messagingSections(messaging),
+        ...sectionsVoiceFocused(
+            happyAgentSections(
+                directory,
+                titleShimmerEnabled,
+                projectsVisibility,
+                attention,
+                subtaskUnreadShown,
+                props.sidebarCollapse
+                    ? // A navigation into a folded-away Projects list
+                      // shows it while voice points there.
+                      voiceFocus?.reason === "navigation" &&
+                      voiceFocusInProjects(voiceFocus, directory)
+                        ? new Set(
+                              [...sidebarCollapse.collapsed].filter(
+                                  (id) =>
+                                      id !== happyAgentSectionId(voiceFocus.target.connectionId),
+                              ),
+                          )
+                        : sidebarCollapse.collapsed
+                    : undefined,
+                active ? { connectionId: active.id, navigation } : undefined,
+                active ? { connectionId: active.id, snapshot: automata } : undefined,
+            ),
+            sidebarCollapse.collapsed,
+            voiceFocus,
+            directory,
+        ),
+    ];
+    const foldersLaid =
+        foldersShown && active
+            ? foldersArrange(
+                  // Pin groups are the server's projection of private folders:
+                  // the folders themselves stand in their place.
+                  sidebarSectionsBase.filter(
+                      (section) => section.id !== happyAgentPinsSectionId(active.id),
+                  ),
+                  folders.folders,
+                  {
+                      afterSectionId: sidebarSectionsBase[0]?.id ?? "",
+                      rowIdOf: (ref) => folderItemRowId(active, ref),
+                      rowsMissing: (ref) =>
+                          folderItemRowsMissing(
+                              active,
+                              ref,
+                              navigation,
+                              titleShimmerEnabled,
+                              subtaskUnreadShown,
+                          ),
+                      mentionsOf: (ref) =>
+                          ref.kind === "channel"
+                              ? ([...messaging.channels, ...messaging.dms].find(
+                                    (entry) => entry.channel.id === ref.id,
+                                )?.read.mentions ?? 0)
+                              : 0,
+                  },
+              )
+            : undefined;
+    // Recent is left out while empty, and folders may have taken all it held.
+    const sidebarSections =
+        foldersLaid?.sections.filter(
+            (section) =>
+                section.items.length > 0 ||
+                !active ||
+                section.id !== happyAgentTasksSectionId(active.id),
+        ) ?? sidebarSectionsBase;
+    /** The folder item a row (in a folder or in its own section) is. */
+    const folderRefOf = (rowId: string): HappyAgentFolderItemRef | undefined =>
+        active ? folderItemRefOf(active, folderOccurrenceBase(rowId)) : undefined;
     const sidebar = (
         <Sidebar
             actions={pinned}
@@ -5213,55 +5424,79 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     <Banner tone="neutral">Loading sessions…</Banner>
                 ) : undefined
             }
-            itemMenuItems={(item) => {
-                const entry = messagingEntryOf(item.id);
-                if (entry) return messagingMenuItems(entry);
-                const row = happyAgentItemParse(item.id);
-                const happyAgent = happyAgentOf(row.happyAgentId);
-                if (!happyAgent) return [];
-                if (happyAgent.status !== "connected") {
-                    // Muting and hiding are this window's own record, so a
-                    // bot keeps offering them while its machine is away.
-                    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
-                    return bot && props.attention
-                        ? botAttentionMenuItems(
-                              happyAgentBotAttention(attention, happyAgent.id, bot.id),
-                          )
-                        : [];
+            itemMenuItems={(shown) => {
+                // A folder's heading offers what is done to the folder.
+                const headingOf = folderRowParse(shown.id);
+                if (headingOf !== undefined) {
+                    const folder = folders.folders.find((entry) => entry.id === headingOf);
+                    return folder ? folderMenuItems(folder, ROW_MENU_RENAME) : [];
                 }
-                // A pin group's heading offers what is done to the group.
-                const pinGroupId = taskPinGroupRowParse(row.id);
-                if (pinGroupId !== undefined) {
-                    const group = happyAgent.taskPins?.groups.find(
-                        (entry) => entry.id === pinGroupId,
+                // An item's row is the same row in every folder it stands in.
+                const item = { ...shown, id: folderOccurrenceBase(shown.id) };
+                const ref = foldersShown ? folderRefOf(shown.id) : undefined;
+                const rowMenu = ((): readonly MenuItem[] => {
+                    const entry = messagingEntryOf(item.id);
+                    if (entry) return messagingMenuItems(entry);
+                    const row = happyAgentItemParse(item.id);
+                    const happyAgent = happyAgentOf(row.happyAgentId);
+                    if (!happyAgent) return [];
+                    if (happyAgent.status !== "connected") {
+                        // Muting and hiding are this window's own record, so a
+                        // bot keeps offering them while its machine is away.
+                        const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+                        return bot && props.attention
+                            ? botAttentionMenuItems(
+                                  happyAgentBotAttention(attention, happyAgent.id, bot.id),
+                              )
+                            : [];
+                    }
+                    // A pin group's heading offers what is done to the group.
+                    const pinGroupId = taskPinGroupRowParse(row.id);
+                    if (pinGroupId !== undefined) {
+                        const group = happyAgent.taskPins?.groups.find(
+                            (entry) => entry.id === pinGroupId,
+                        );
+                        return group ? taskPinGroupMenuItems(group, ROW_MENU_RENAME) : [];
+                    }
+                    const menu = rowAgentLinkMenuItems(
+                        happyAgent,
+                        row.id,
+                        rowMenuItems(
+                            happyAgent.projects,
+                            happyAgent.bots,
+                            happyAgent.tasks ?? [],
+                            { ...item, id: row.id },
+                            happyAgentTaskCreateSupported(happyAgent),
+                            props.attention
+                                ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
+                                : undefined,
+                            happyAgent.happyCloud === true,
+                        ),
                     );
-                    return group ? taskPinGroupMenuItems(group, ROW_MENU_RENAME) : [];
-                }
-                const menu = rowAgentLinkMenuItems(
-                    happyAgent,
-                    row.id,
-                    rowMenuItems(
-                        happyAgent.projects,
-                        happyAgent.bots,
-                        happyAgent.tasks ?? [],
-                        { ...item, id: row.id },
-                        happyAgentTaskCreateSupported(happyAgent),
-                        props.attention
-                            ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
-                            : undefined,
-                        happyAgent.happyCloud === true,
-                    ),
+                    // A task is pinned from its own menu, on a server that keeps pins.
+                    const pinnable = happyAgent.tasks?.find(
+                        (entry) => entry.workspaceId === row.id,
+                    );
+                    return pinnable && happyAgent.taskPins && !foldersShown
+                        ? [...menu, ...taskPinMenuItems(happyAgent.taskPins, pinnable.id)]
+                        : menu;
+                })();
+                if (ref === undefined) return [...rowMenu];
+                const filing = folderItemMenuItems(
+                    folders.folders,
+                    ref,
+                    foldersLaid?.layout.rows.get(shown.id)?.folderId,
                 );
-                // A task is pinned from its own menu, on a server that keeps pins.
-                const pinnable = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
-                return pinnable && happyAgent.taskPins
-                    ? [...menu, ...taskPinMenuItems(happyAgent.taskPins, pinnable.id)]
-                    : menu;
+                return rowMenu.length === 0 ? filing.slice(1) : [...rowMenu, ...filing];
             }}
             // Each heading makes its own kind of thing on the Happy Agent it
             // names: a bot is named on a surface of its own, a project is chosen
             // from this machine's folders.
             onSectionAction={(sectionId, source) => {
+                if (sectionId === FOLDERS_SECTION_ID) {
+                    foldersStore?.editorOpen({ kind: "create" });
+                    return;
+                }
                 if (sectionId === "messaging-channels") {
                     if (source === "secondary") messagingStore.browseOpen();
                     else messagingStore.channelCreateOpen();
@@ -5316,7 +5551,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             itemRename={{
                 actionId: ROW_MENU_RENAME,
                 onSubmit: (item, name) => {
-                    const row = happyAgentItemParse(item.id);
+                    const renamedFolder = folderRowParse(item.id);
+                    if (renamedFolder !== undefined) {
+                        foldersStore?.folderRename(renamedFolder, name);
+                        return;
+                    }
+                    const row = happyAgentItemParse(folderOccurrenceBase(item.id));
                     const happyAgent = happyAgentOf(row.happyAgentId);
                     const workspace = happyAgent?.session?.workspace;
                     if (happyAgent?.status !== "connected" || !workspace) return;
@@ -5344,7 +5584,58 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     ).catch(() => undefined);
                 },
             }}
-            onItemMenuSelect={(item, actionId) => {
+            onItemMenuSelect={(shown, actionId) => {
+                const headingOf = folderRowParse(shown.id);
+                if (headingOf !== undefined) {
+                    if (actionId === FOLDER_MENU_EDIT)
+                        foldersStore?.editorOpen({ kind: "edit", folderId: headingOf });
+                    if (actionId === FOLDER_MENU_ICON_REMOVE)
+                        foldersStore?.folderGlyphUpdate(headingOf, null);
+                    if (actionId === FOLDER_MENU_SHARE_EVERYONE)
+                        foldersStore?.folderAudienceUpdate(headingOf, { kind: "everyone" });
+                    if (actionId === FOLDER_MENU_SHARE_PRIVATE)
+                        foldersStore?.folderAudienceUpdate(headingOf, { kind: "private" });
+                    if (actionId === FOLDER_MENU_DELETE) foldersStore?.folderDelete(headingOf);
+                    return;
+                }
+                const filed = foldersShown ? folderRefOf(shown.id) : undefined;
+                if (filed !== undefined && foldersStore) {
+                    const inFolder = foldersLaid?.layout.rows.get(shown.id)?.folderId;
+                    const target = folderMenuTarget(actionId);
+                    if (target !== undefined) {
+                        // Last in the folder, under what it already holds.
+                        const last =
+                            folders.folders
+                                .find((folder) => folder.id === target.folderId)
+                                ?.items.at(-1) ?? null;
+                        foldersStore.folderItemPut(
+                            target.folderId,
+                            filed,
+                            last,
+                            target.kind === "move" ? inFolder : undefined,
+                        );
+                        return;
+                    }
+                    if (actionId === FOLDER_MENU_NEW || actionId === FOLDER_MENU_MOVE_NEW) {
+                        foldersStore.editorOpen({
+                            kind: "create",
+                            item: filed,
+                            ...(actionId === FOLDER_MENU_MOVE_NEW && inFolder !== undefined
+                                ? { fromFolderId: inFolder }
+                                : {}),
+                        });
+                        return;
+                    }
+                    if (actionId === FOLDER_MENU_REMOVE && inFolder !== undefined) {
+                        foldersStore.folderItemRemove(inFolder, filed);
+                        return;
+                    }
+                    if (actionId === FOLDER_MENU_REMOVE_ALL) {
+                        foldersStore.folderItemRemoveAll(filed);
+                        return;
+                    }
+                }
+                const item = { ...shown, id: folderOccurrenceBase(shown.id) };
                 const entry = messagingEntryOf(item.id);
                 if (entry)
                     return messagingMenuSelect(
@@ -5512,7 +5803,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // lands back where the reader was rather than on an empty screen.
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
-            onItemSelect={(id) => {
+            onItemSelect={(shownId) => {
+                const id = folderOccurrenceBase(shownId);
                 const entry = messagingEntryOf(id);
                 if (entry) return messagingChannelOpen(entry.channel.id);
                 if (id === INBOX_ITEM) {
@@ -5556,7 +5848,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             // Pointing at a row loads the conversation it would open, so that
             // selecting it shows the conversation at once.
-            onItemIntent={(id) => {
+            onItemIntent={(shownId) => {
+                const id = folderOccurrenceBase(shownId);
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (happyAgent?.status !== "connected") return;
@@ -5573,14 +5866,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     if (happyAgent.status !== "connected") continue;
                     happyAgent.session?.workspace.sidebarRowsUpdate(
                         sidebarReadAheadRows(rows, (itemId) => {
-                            const row = happyAgentItemParse(itemId);
+                            const row = happyAgentItemParse(folderOccurrenceBase(itemId));
                             if (row.happyAgentId !== happyAgent.id) return undefined;
                             return rowDestination(happyAgent, row.id)?.chatId;
                         }),
                     );
                 }
             }}
-            onItemAction={(id) => {
+            onItemAction={(shownId) => {
+                const id = folderOccurrenceBase(shownId);
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
                 if (opened && spaces) {
                     spaces.shortcutRemove(opened.spaceId);
@@ -5615,7 +5909,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             // The cog on a project row. Only project rows carry one, and the
             // settings surface is the same one the row's menu opens.
-            onItemSecondaryAction={(id) => {
+            onItemSecondaryAction={(shownId) => {
+                const id = folderOccurrenceBase(shownId);
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5637,6 +5932,27 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
+                // A move in the folder list arranges folders, or files an item.
+                if (sectionId === FOLDERS_SECTION_ID && foldersLaid && foldersStore) {
+                    const resolved = folderMoveResolve(foldersLaid.layout, move, folderRefOf);
+                    if (resolved?.kind === "folder")
+                        foldersStore.folderMove(resolved.folderId, resolved.afterFolderId);
+                    if (resolved?.kind === "item")
+                        foldersStore.folderItemPut(
+                            resolved.folderId,
+                            resolved.item,
+                            resolved.afterItem,
+                            resolved.fromFolderId,
+                        );
+                    return;
+                }
+                // A row carried out of a folder leaves that folder: it stands in
+                // its own section again once it is in no other.
+                const leaving = foldersLaid?.layout.rows.get(move.id);
+                if (leaving !== undefined) {
+                    foldersStore?.folderItemRemove(leaving.folderId, leaving.item);
+                    return;
+                }
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 const happyAgent = happyAgentOf(section.happyAgentId);
@@ -5744,6 +6060,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // A pin group folds on the server instead, following the reader
             // to every device.
             onItemCollapseToggle={(id: string) => {
+                const foldedFolder = folderRowParse(id);
+                if (foldedFolder !== undefined) {
+                    const folder = folders.folders.find((entry) => entry.id === foldedFolder);
+                    if (folder) foldersStore?.folderCollapsedUpdate(folder.id, !folder.collapsed);
+                    return;
+                }
                 const row = happyAgentItemParse(id);
                 const pinGroupId = taskPinGroupRowParse(row.id);
                 if (pinGroupId !== undefined) {
@@ -5760,45 +6082,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
             }}
-            sections={[
-                happyAgentTopSection(
-                    active?.id ?? props.happyAgentId,
-                    active,
-                    surfaceCatalog,
-                    feedUnread,
-                    activitiesLive,
-                    pipelinesAvailable,
-                ),
-                ...messagingSections(messaging),
-                ...sectionsVoiceFocused(
-                    happyAgentSections(
-                        directory,
-                        titleShimmerEnabled,
-                        projectsVisibility,
-                        attention,
-                        subtaskUnreadShown,
-                        props.sidebarCollapse
-                            ? // A navigation into a folded-away Projects list
-                              // shows it while voice points there.
-                              voiceFocus?.reason === "navigation" &&
-                              voiceFocusInProjects(voiceFocus, directory)
-                                ? new Set(
-                                      [...sidebarCollapse.collapsed].filter(
-                                          (id) =>
-                                              id !==
-                                              happyAgentSectionId(voiceFocus.target.connectionId),
-                                      ),
-                                  )
-                                : sidebarCollapse.collapsed
-                            : undefined,
-                        active ? { connectionId: active.id, navigation } : undefined,
-                        active ? { connectionId: active.id, snapshot: automata } : undefined,
-                    ),
-                    sidebarCollapse.collapsed,
-                    voiceFocus,
-                    directory,
-                ),
-            ]}
+            // Rows are carried into and out of folders across sections.
+            itemDragAcrossSections={foldersShown && folders.folders.length > 0}
+            sections={sidebarSections}
         />
     );
 
@@ -6919,6 +7205,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                 ) : null}
                                                 {/* Making a Surface is the sidebar's, so it belongs to the window
                 like the dialogs above, on whatever route is showing. */}
+                                                {active && folders.editor && foldersStore
+                                                    ? folderDialog(
+                                                          folders.editor,
+                                                          foldersStore,
+                                                          active.session?.team?.(),
+                                                      )
+                                                    : null}
                                                 {active && messaging.dialog ? (
                                                     <HappyMessagingDialogs
                                                         store={messagingStore}
@@ -15472,6 +15765,57 @@ function HappyAgentWindowDialogs(props: {
                 ? taskPinGroupDialog(workspace.taskPinGroupEditor, props.workspace)
                 : null}
         </>
+    );
+}
+
+/** The folder dialog: a new folder, or one the reader manages, with who it is for. */
+function folderDialog(
+    editor: HappyAgentFolderEditor,
+    store: HappyAgentFoldersStore,
+    team: HappyAgentTeamRoster | undefined,
+): ReactNode {
+    const audience = editor.audience;
+    const chosen = new Set(audience.kind === "users" ? audience.userIds : []);
+    const viewerId = team?.viewerId;
+    const people = (team?.members ?? []).filter((member) => member.id !== viewerId);
+    // The maker is always in a chosen-people folder; the server keeps them there.
+    const withViewer = (ids: Iterable<string>) =>
+        [...new Set([...ids, ...(viewerId === undefined ? [] : [viewerId])])].sort();
+    return (
+        <TaskPinGroupDialog
+            {...(editor.imageError === undefined ? {} : { error: editor.imageError })}
+            glyphs={TASK_PIN_GROUP_GLYPHS}
+            mark={taskPinGroupDialogMark(editor.mark)}
+            mode={editor.target.kind}
+            name={editor.name}
+            nameMax={HAPPY_AGENT_FOLDER_NAME_MAX}
+            noun="folder"
+            onClose={() => store.editorClose()}
+            onGlyphSelect={(glyph) =>
+                store.editorGlyphUpdate(glyph === null ? null : taskPinGlyphOf(glyph))
+            }
+            onImagePick={(file) => store.editorImageUpdate(file)}
+            onNameChange={(value) => store.editorNameUpdate(value)}
+            onSave={() => store.editorSave()}
+            sharing={{
+                audience: audience.kind,
+                people: people.map((member) => ({
+                    id: member.id,
+                    label: member.name,
+                    chosen: chosen.has(member.id),
+                })),
+                onAudienceChange: (kind) =>
+                    store.editorAudienceUpdate(
+                        kind === "users" ? { kind, userIds: withViewer(chosen) } : { kind },
+                    ),
+                onPersonToggle: (id, on) => {
+                    const next = new Set(chosen);
+                    if (on) next.add(id);
+                    else next.delete(id);
+                    store.editorAudienceUpdate({ kind: "users", userIds: withViewer(next) });
+                },
+            }}
+        />
     );
 }
 
