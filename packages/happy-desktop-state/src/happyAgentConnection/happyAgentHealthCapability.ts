@@ -40,7 +40,6 @@ export type HappyAgentHealthCapabilityName =
     | "reactions"
     | "hideSubtasksSetting"
     | "messagePins"
-    | "pages"
     | "searchV2"
     | "conversationReads"
     | "typing"

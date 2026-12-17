@@ -146,14 +146,6 @@ const v2Hit = Type.Union([
         folderId: Type.String(),
         name: Type.String(),
     }),
-    Type.Object({
-        ...hitFields,
-        type: Type.Literal("page"),
-        artifactId: Type.String(),
-        title: Type.String(),
-        artifactType: Type.String(),
-        parentId: Type.Union([Type.String(), Type.Null()]),
-    }),
 ]);
 type V2Hit = Static<typeof v2Hit>;
 type WireHit = SearchResult | SpaceHit | V2Hit;
@@ -179,7 +171,6 @@ const V2_TYPES = [
     "automaton",
     "channel",
     "folder",
-    "page",
 ] as const;
 const searchAnswer = Type.Object({ results: Type.Array(Type.Unknown()), partial: Type.Boolean() });
 
@@ -437,15 +428,6 @@ function hitProject(
             };
         case "folder":
             return { ...base, type: "folder", folderId: result.folderId, name: result.name };
-        case "page":
-            return {
-                ...base,
-                type: "page",
-                artifactId: result.artifactId as HappyAgentArtifactId,
-                title: result.title,
-                artifactType: result.artifactType,
-                parentId: result.parentId,
-            };
     }
 }
 

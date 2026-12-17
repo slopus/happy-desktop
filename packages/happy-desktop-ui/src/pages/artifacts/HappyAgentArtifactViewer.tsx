@@ -135,12 +135,6 @@ export interface HappyAgentArtifactViewerProps {
      */
     onLiveOpen?: (live: HappyAgentArtifactLive) => void;
     /**
-     * Whether the artifact is one of the server's pages, the tree at the top
-     * of the sidebar, and the menu's control to add it there or take it out.
-     * Absent on a server without pages, or for a reader who cannot arrange them.
-     */
-    page?: { readonly placed: boolean; readonly onToggle: () => void };
-    /**
      * Reads and opens the `happy://` links to Happy entities a Markdown
      * version carries, as a message's do. Absent, each reads as its label.
      */
@@ -303,7 +297,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
             ? viewer.content.live
             : undefined;
     const onLiveOpen = props.onLiveOpen;
-    const pageToggle = artifact?.status === "active" ? props.page : undefined;
     const memoryActions = props.memoryAccess;
     const memoryAccess =
         artifact?.status === "active" &&
@@ -445,7 +438,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                     ? { onLiveOpen: () => onLiveOpen(live) }
                                     : {})}
                                 {...(memoryToggle ? { memory: memoryToggle } : {})}
-                                {...(pageToggle ? { page: pageToggle } : {})}
                                 onDelete={props.onDeletionRequest}
                                 pane={{
                                     chrome: props.pane,
@@ -512,7 +504,6 @@ export function HappyAgentArtifactViewer(props: HappyAgentArtifactViewerProps) {
                                                 ? { onLiveOpen: () => onLiveOpen(live) }
                                                 : {})}
                                             {...(memoryToggle ? { memory: memoryToggle } : {})}
-                                            {...(pageToggle ? { page: pageToggle } : {})}
                                             onDelete={props.onDeletionRequest}
                                         />
                                     ) : null}
@@ -677,7 +668,6 @@ const MORE_HISTORY = "artifact-history";
 const MORE_RENAME = "artifact-rename";
 const MORE_LIVE_OPEN = "artifact-live-open";
 const MORE_MEMORY = "artifact-memory";
-const MORE_PAGE = "artifact-page";
 const MORE_DELETE = "artifact-delete";
 
 /**
@@ -702,8 +692,6 @@ function ArtifactLinkAndMore(props: {
         readonly busy: boolean;
         readonly onToggle: () => void;
     };
-    /** Whether it is one of the pages, added or taken out here. */
-    readonly page?: { readonly placed: boolean; readonly onToggle: () => void };
     readonly deleting: boolean;
     readonly onDelete: () => void;
     /**
@@ -725,7 +713,6 @@ function ArtifactLinkAndMore(props: {
     const rename = props.rename;
     const onLiveOpen = props.onLiveOpen;
     const memory = props.memory;
-    const page = props.page;
     const items: MenuItem[] = [
         ...(link
             ? [
@@ -783,17 +770,7 @@ function ArtifactLinkAndMore(props: {
                   },
               ]
             : []),
-        ...(page
-            ? [
-                  {
-                      kind: "item" as const,
-                      id: MORE_PAGE,
-                      label: page.placed ? "Remove from pages" : "Add to pages",
-                      icon: "book" as const,
-                  },
-              ]
-            : []),
-        ...(link || history || rename || onLiveOpen || memory || page
+        ...(link || history || rename || onLiveOpen || memory
             ? [{ kind: "separator" as const }]
             : []),
         {
@@ -811,7 +788,6 @@ function ArtifactLinkAndMore(props: {
         else if (id === MORE_RENAME) rename?.onOpen();
         else if (id === MORE_LIVE_OPEN) onLiveOpen?.();
         else if (id === MORE_MEMORY) memory?.onToggle();
-        else if (id === MORE_PAGE) page?.onToggle();
         else if (id === MORE_DELETE) props.onDelete();
     };
     const linkButton = link ? (

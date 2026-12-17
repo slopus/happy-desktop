@@ -213,14 +213,6 @@ export type HappyAgentSearchHit =
           readonly folderId: string;
           readonly name: string;
       })
-    /** One of the server's pages, by its artifact's title. */
-    | (HappyAgentSearchHitFields & {
-          readonly type: "page";
-          readonly artifactId: HappyAgentArtifactId;
-          readonly title: string;
-          readonly artifactType: string;
-          readonly parentId: string | null;
-      })
     | (HappyAgentSearchHitFields & {
           readonly type: "skill";
           readonly skillId: string;

@@ -51,22 +51,6 @@ import {
     foldersArrange,
 } from "./foldersSidebar";
 import {
-    PAGE_MENU_ADD_INSIDE,
-    PAGE_MENU_INDENT,
-    PAGE_MENU_OUTDENT,
-    PAGE_MENU_REMOVE,
-    PAGES_SECTION_ID,
-    pageIndentPlace,
-    pageLastChild,
-    pageMenuItems,
-    pageMoveResolve,
-    pageOutdentPlace,
-    pageRowId,
-    pageRowParse,
-    pagesSection,
-    pagesVisible,
-} from "./pagesSidebar";
-import {
     HappyMessagingDialogs,
     HappyMessagingPane,
     HappyMessagingView,
@@ -1232,8 +1216,6 @@ export interface AppHappyAgentSession {
     readonly typing?: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
-    /** The server's pages, the tree of artifacts at the top of the sidebar, where it keeps one. */
-    readonly pages?: () => import("happy-desktop-state").HappyPagesStore | undefined;
     /** This connection's authenticated person's Surface membership preference. */
     readonly surfaceSettings?: () => import("happy-desktop-state").HappyAgentSurfaceSettingsStore;
     /** This Happy Agent's machine-wide instructions, as the settings window edits them. */
@@ -3710,15 +3692,6 @@ const FOLDERS_NONE: HappyAgentFoldersSnapshot = {
     editor: undefined,
 };
 const foldersNone = () => FOLDERS_NONE;
-/** No pages: a server without them, or none addressed. */
-const PAGES_NONE: import("happy-desktop-state").HappyPagesSnapshot = {
-    status: "loading",
-    nodes: [],
-    placed: new Set(),
-    editable: false,
-    making: new Set(),
-};
-const pagesNone = () => PAGES_NONE;
 const SEEN_NONE: import("happy-desktop-state").HappySeenSnapshot = { status: "loading", reads: [] };
 const seenNone = () => SEEN_NONE;
 const TYPING_NONE: import("happy-desktop-state").HappyTypingSnapshot = { typists: [] };
@@ -4977,42 +4950,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         foldersStore?.get ?? foldersNone,
     );
     const foldersShown = active !== undefined && folders.availability === "available";
-    // The server's pages, the tree of artifacts at the top of the sidebar,
-    // named by their artifacts' live titles.
-    const pagesStore = active?.session?.pages?.();
-    const pages = useSyncExternalStore(
-        pagesStore?.subscribe ?? SUBSCRIBE_NONE,
-        pagesStore?.get ?? pagesNone,
-        pagesStore?.get ?? pagesNone,
-    );
-    const pageTitlesStore = pagesStore
-        ? (active?.session?.artifacts?.titles() ?? artifactTitlesStoreNoop)
-        : artifactTitlesStoreNoop;
-    const pageTitles = useSyncExternalStore(
-        pageTitlesStore.subscribe,
-        pageTitlesStore.get,
-        pageTitlesStore.get,
-    );
-    // Only the titles of pages a fold leaves on screen are read.
-    const pageTitlesUnread = pagesVisible(pages.nodes, sidebarCollapse.collapsed).flatMap((node) =>
-        pageTitles.has(node.artifactId as HappyAgentArtifactId) || pages.making.has(node.artifactId)
-            ? []
-            : [node.artifactId as HappyAgentArtifactId],
-    );
-    if (pageTitlesUnread.length > 0) pageTitlesStore.request(pageTitlesUnread);
-    /** Makes an untitled page there and opens it once the server has it. */
-    const pageCreate = (parentId: string | null): void => {
-        if (!active || !pagesStore) return;
-        const made = pagesStore.pageCreate(parentId, pageLastChild(pages.nodes, parentId));
-        if (made === undefined) return;
-        if (parentId !== null && sidebarCollapse.collapsed.has(pageRowId(parentId)))
-            sidebarCollapseStore.rowCollapseToggle(pageRowId(parentId));
-        const happyAgentId = active.id;
-        made.created.then(
-            () => props.onArtifactOpen?.(happyAgentId, made.artifactId),
-            () => undefined,
-        );
-    };
     // The reader's mentions in agent conversations, counted on their rows.
     const conversationReadsStore = active?.session?.conversationReads?.();
     const conversationReads = useSyncExternalStore(
@@ -5164,12 +5101,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   message: `Could not change your folders. ${folders.failure.message}`,
                   dismiss: () => foldersStore?.failureDismiss(),
               }
-            : pages.failure !== undefined
-              ? {
-                    message: `Could not change the pages. ${pages.failure.message}`,
-                    dismiss: () => pagesStore?.failureDismiss(),
-                }
-              : sidebarMutationFailure(directory, props.happyAgents);
+            : sidebarMutationFailure(directory, props.happyAgents);
     const announcementStore = props.sidebarAnnouncement ?? sidebarAnnouncementStoreNoop;
     const announcement = useSyncExternalStore(
         announcementStore.subscribe,
@@ -5610,15 +5542,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 !active ||
                 section.id !== happyAgentTasksSectionId(active.id),
         ) ?? sidebarSectionsCounted;
-    // The pages stand first, right under the window's own places.
-    const sidebarSections =
-        pagesStore && pages.status === "ready"
-            ? [
-                  ...sidebarSectionsFiled.slice(0, 1),
-                  pagesSection(pages.nodes, pageTitles, sidebarCollapse.collapsed, pages.editable),
-                  ...sidebarSectionsFiled.slice(1),
-              ]
-            : sidebarSectionsFiled;
+    const sidebarSections = sidebarSectionsFiled;
     /** The folder item a row (in a folder or in its own section) is. */
     const folderRefOf = (rowId: string): HappyAgentFolderItemRef | undefined =>
         active ? folderItemRefOf(active, folderOccurrenceBase(rowId)) : undefined;
@@ -5664,9 +5588,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                               ? spaceRowId(props.spaceId)
                               : ARTIFACTS_ITEM
                           : props.artifactsOpen
-                            ? props.artifactId !== undefined && pages.placed.has(props.artifactId)
-                                ? pageRowId(props.artifactId)
-                                : ARTIFACTS_ITEM
+                            ? ARTIFACTS_ITEM
                             : props.pipelinesOpen && pipelinesAvailable
                               ? PIPELINES_ITEM
                               : props.feedOpen
@@ -5711,9 +5633,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ) : undefined
             }
             itemMenuItems={(shown) => {
-                const page = pageRowParse(shown.id);
-                if (page !== undefined)
-                    return pagesStore && pages.editable ? pageMenuItems(pages.nodes, page) : [];
                 // A folder's heading offers what is done to the folder.
                 const headingOf = folderRowParse(shown.id);
                 if (headingOf !== undefined) {
@@ -5782,10 +5701,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // names: a bot is named on a surface of its own, a project is chosen
             // from this machine's folders.
             onSectionAction={(sectionId, source) => {
-                if (sectionId === PAGES_SECTION_ID) {
-                    pageCreate(null);
-                    return;
-                }
                 if (sectionId === FOLDERS_SECTION_ID) {
                     foldersStore?.editorOpen({ kind: "create" });
                     return;
@@ -5878,19 +5793,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
             }}
             onItemMenuSelect={(shown, actionId) => {
-                const page = pageRowParse(shown.id);
-                if (page !== undefined) {
-                    if (actionId === PAGE_MENU_ADD_INSIDE) pageCreate(page);
-                    const place =
-                        actionId === PAGE_MENU_INDENT
-                            ? pageIndentPlace(pages.nodes, page)
-                            : actionId === PAGE_MENU_OUTDENT
-                              ? pageOutdentPlace(pages.nodes, page)
-                              : undefined;
-                    if (place) pagesStore?.pagePut(page, place.parentId, place.afterId);
-                    if (actionId === PAGE_MENU_REMOVE) pagesStore?.pageRemove(page);
-                    return;
-                }
                 const headingOf = folderRowParse(shown.id);
                 if (headingOf !== undefined) {
                     if (actionId === FOLDER_MENU_EDIT)
@@ -6110,11 +6012,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(shownId) => {
-                const page = pageRowParse(shownId);
-                if (page !== undefined) {
-                    if (active) props.onArtifactOpen?.(active.id, page);
-                    return;
-                }
                 const id = folderOccurrenceBase(shownId);
                 const entry = messagingEntryOf(id);
                 if (entry) {
@@ -6207,11 +6104,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
             }}
             onItemAction={(shownId) => {
-                const page = pageRowParse(shownId);
-                if (page !== undefined) {
-                    pageCreate(page);
-                    return;
-                }
                 const id = folderOccurrenceBase(shownId);
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
                 if (opened && spaces) {
@@ -6270,14 +6162,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
-                // A page moves among its siblings, and only within the pages.
-                const page = pageRowParse(move.id);
-                if (page !== undefined) {
-                    const place =
-                        sectionId === PAGES_SECTION_ID ? pageMoveResolve(move) : undefined;
-                    if (place) pagesStore?.pagePut(page, place.parentId, place.afterId);
-                    return;
-                }
                 // A move in the folder list arranges folders, or files an item.
                 if (sectionId === FOLDERS_SECTION_ID && foldersLaid && foldersStore) {
                     const resolved = folderMoveResolve(foldersLaid.layout, move, folderRefOf);
@@ -6406,10 +6290,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // A pin group folds on the server instead, following the reader
             // to every device.
             onItemCollapseToggle={(id: string) => {
-                if (pageRowParse(id) !== undefined) {
-                    sidebarCollapseStore.rowCollapseToggle(id);
-                    return;
-                }
                 const foldedFolder = folderRowParse(id);
                 if (foldedFolder !== undefined) {
                     const folder = folders.folders.find((entry) => entry.id === foldedFolder);
@@ -6859,7 +6739,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         onArtifactOpen={(artifactId) =>
                             props.onArtifactOpen?.(active.id, artifactId)
                         }
-                        {...(pagesStore ? { pages: pagesStore } : {})}
                         places={{
                             bots: active.bots,
                             projects: active.projects,
@@ -8776,8 +8655,6 @@ function HappyAgentArtifactsSurface(props: {
     /** A Happy Cloud server's web origin, whose web links name what is here. */
     webOrigin?: string;
     places: HappyAgentArtifactPlaces;
-    /** The server's pages, which an open artifact is added to or taken out of. */
-    pages?: import("happy-desktop-state").HappyPagesStore;
     onArtifactOpen(artifactId: string): void;
     onArtifactClose(): void;
 }) {
@@ -8821,7 +8698,6 @@ function HappyAgentArtifactsSurface(props: {
                               labels={labels}
                               onArtifactOpen={props.onArtifactOpen}
                               onClose={props.onArtifactClose}
-                              {...(props.pages ? { pages: props.pages } : {})}
                           />
                       ),
                   },
@@ -8921,16 +8797,8 @@ function HappyAgentArtifactViewerSurface(props: {
     /** Opens another artifact a Markdown version links to, as a step Back returns from. */
     onArtifactOpen(artifactId: string): void;
     onClose(): void;
-    /** The server's pages, which the open artifact is added to or taken out of. */
-    pages?: import("happy-desktop-state").HappyPagesStore;
 }) {
     const genUiViewerHost = useGenUiViewerHost();
-    const pagesStore = props.pages;
-    const pages = useSyncExternalStore(
-        pagesStore?.subscribe ?? SUBSCRIBE_NONE,
-        pagesStore?.get ?? pagesNone,
-        pagesStore?.get ?? pagesNone,
-    );
     const store = props.artifacts.viewer();
     const titlesStore = props.artifacts.titles();
     const titles = useSyncExternalStore(titlesStore.subscribe, titlesStore.get, titlesStore.get);
@@ -8983,21 +8851,6 @@ function HappyAgentArtifactViewerSurface(props: {
                 onCancel: store.renameCancel,
                 onSubmit: store.renameSubmit,
             }}
-            {...(pagesStore && pages.status === "ready" && pages.editable
-                ? {
-                      page: {
-                          placed: pages.placed.has(props.artifactId),
-                          onToggle: () =>
-                              pages.placed.has(props.artifactId)
-                                  ? pagesStore.pageRemove(props.artifactId)
-                                  : pagesStore.pagePut(
-                                        props.artifactId,
-                                        null,
-                                        pageLastChild(pages.nodes, null),
-                                    ),
-                      },
-                  }
-                : {})}
             onVersionSelect={store.versionSelect}
             onMarkdownViewSelect={store.markdownViewSelect}
             onVersionsLoadMore={store.versionsNextLoad}

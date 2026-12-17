@@ -1969,19 +1969,6 @@ function remoteRow(
                     command: { kind: "folderReveal", folderId: hit.folderId },
                 },
             };
-        case "page": {
-            const type = artifactTypeOf(hit.artifactType);
-            return {
-                row: {
-                    kind: "command",
-                    id: hit.key,
-                    title: hit.title || "Untitled",
-                    meta: `Page · ${happyAgentArtifactTypeLabel(type)}`,
-                    glyph: { kind: "icon", name: artifactGlyph(type) },
-                    command: artifactOpen(hit.artifactId),
-                },
-            };
-        }
         case "surface": {
             const surface = surfaceOf(hit.surfaceId);
             return {
@@ -2075,21 +2062,15 @@ function remoteSections(
         const offer = listedOf(hit);
         return offer === undefined || offer.tier === 2 ? undefined : offer;
     };
-    // One thing found under several keys, as an artifact that is also a page
-    // or a channel the window lists as its own row, is offered once.
+    // One thing found under several keys, as an artifact or a channel the
+    // window lists as its own row, is offered once.
     const keysOf = (hit: HappyAgentSearchHit): readonly string[] => {
         switch (hit.type) {
             case "channel":
                 return [hit.key, `messaging:${hit.channelId}`];
-            case "page":
             case "artifact":
             case "document":
-                return [
-                    hit.key,
-                    `page:${hit.artifactId}`,
-                    `artifact:${hit.artifactId}`,
-                    `document:${hit.artifactId}`,
-                ];
+                return [hit.key, `artifact:${hit.artifactId}`, `document:${hit.artifactId}`];
             default:
                 return [hit.key];
         }

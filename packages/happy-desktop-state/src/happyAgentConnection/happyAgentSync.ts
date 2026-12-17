@@ -92,7 +92,6 @@ export type HappyCloudEventType =
     | "bot.access.changed"
     | "conversation.read.updated"
     | "conversation.pins.updated"
-    | "pages.updated"
     | "conversation.seen"
     | "messaging.seen.updated"
     | "conversation.typing"
