@@ -17,6 +17,7 @@ import {
     type HappyMessagingPerson,
     type HappyAgentUserProfileStore,
     type HappyAgentUserProfileTask,
+    happyAgentFolderTreeMoveAllowed,
     type HappyAgentFolder,
     type HappyAgentFolderEditor,
     type HappyAgentFolderItemRef,
@@ -6332,6 +6333,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
+            }}
+            // A folder lands only where 1.11 lets the reader move it, and an
+            // item only in a folder they may change.
+            treeDropAllowed={(sectionId, id, parentId) => {
+                if (sectionId !== FOLDERS_SECTION_ID) return true;
+                const parent = parentId === null ? null : folderRowParse(parentId);
+                if (parent === undefined) return false;
+                const moved = folderRowParse(id);
+                if (moved !== undefined)
+                    return happyAgentFolderTreeMoveAllowed(
+                        folders.folders,
+                        folders.nesting,
+                        moved,
+                        parent,
+                    );
+                return (
+                    parent !== null &&
+                    folders.folders.find((folder) => folder.id === parent)?.canEdit === true
+                );
             }}
             // Rows are carried into and out of folders across sections.
             itemDragAcrossSections={foldersShown && folders.folders.length > 0}

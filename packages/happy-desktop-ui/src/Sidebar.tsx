@@ -608,6 +608,12 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     /** Returns the context-menu actions available for one row. Empty means no menu. */
     itemMenuItems?: (item: SidebarItem) => MenuItem[];
     onItemMenuSelect?: (item: SidebarItem, actionId: string) => void;
+    /**
+     * Whether a row carried in a `treeDrops` section may land in the row
+     * `parentId`, or at the top level for null. Places it may not land are
+     * not offered. Absent: anywhere the tree's shape allows.
+     */
+    treeDropAllowed?: (sectionId: string, id: string, parentId: string | null) => boolean;
     /** The menu action that edits the row's existing label in place. */
     itemRename?: {
         actionId: string;
@@ -1151,6 +1157,8 @@ function treeDropSlotsOf(
     held: SidebarItem | undefined,
     carried: ReadonlySet<string>,
     headBottom: number | undefined,
+    /** Whether the carried row may land in that row, or at the top level for null. */
+    allowed: (parentId: string | null) => boolean,
 ): SidebarDropSlot[] {
     const items = section.items.filter((item) => !carried.has(item.id));
     const at = new Map(items.map((item, index) => [item.id, index]));
@@ -1186,7 +1194,7 @@ function treeDropSlotsOf(
     const slots: SidebarDropSlot[] = [];
     const offer = (position: number, depth: number, y: number, into: boolean): void => {
         const place = landing(position, depth);
-        if (place)
+        if (place && allowed(place.parentId))
             slots.push({
                 sectionId: section.id,
                 afterId: place.afterId,
@@ -1195,18 +1203,27 @@ function treeDropSlotsOf(
             });
     };
     const rows = shown.filter((row) => !carried.has(row.id) && at.has(row.id));
+    const shownAt = new Map(shown.map((row, index) => [row.id, index]));
     rows.forEach((below, index) => {
         const above = rows[index - 1];
         const position = at.get(below.id)!;
         const belowDepth = depthOf(position);
-        const y = above ? (above.bottom + below.top) / 2 : below.top - 1;
+        // Where the carried rows stood, between these two, the landing is
+        // marked at either edge of the gap they leave, never inside it.
+        const apart = above !== undefined && shownAt.get(below.id)! - shownAt.get(above.id)! > 1;
+        const ys = above
+            ? apart
+                ? [above.bottom + 1, below.top - 1]
+                : [(above.bottom + below.top) / 2]
+            : [below.top - 1];
         const aboveItem = above ? items[at.get(above.id)!]! : undefined;
         // A row lands no deeper than inside the row above it, and only into
         // one that is open: inside a shut one it would be out of sight.
         const deepest = aboveItem
             ? (aboveItem.depth ?? 0) + (aboveItem.collapsed === true ? 0 : 1)
             : belowDepth;
-        for (let depth = belowDepth; depth <= deepest; depth += 1) offer(position, depth, y, false);
+        for (let depth = belowDepth; depth <= deepest; depth += 1)
+            for (const y of ys) offer(position, depth, y, false);
     });
     const last = rows.at(-1);
     if (last) {
@@ -3035,6 +3052,7 @@ export function Sidebar(props: SidebarProps) {
         "headerTrailing",
         "itemMenuItems",
         "itemRename",
+        "treeDropAllowed",
         "onActionReorder",
         "onBack",
         "onHeaderAction",
@@ -3853,6 +3871,7 @@ export function Sidebar(props: SidebarProps) {
                                 : [],
                         ),
                         head ? head.getBoundingClientRect().bottom - origin : undefined,
+                        (parentId) => local.treeDropAllowed?.(section.id, heldId, parentId) ?? true,
                     ),
                 );
                 continue;

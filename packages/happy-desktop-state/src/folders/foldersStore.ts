@@ -9,6 +9,7 @@ import type {
     HappyAgentFolderPatch,
     HappyAgentFoldersApi,
 } from "./folderRead.js";
+import { happyAgentFolderTreeMoveAllowed } from "./folderTree.js";
 import { HAPPY_AGENT_FOLDER_NAME_MAX } from "./folderTypes.js";
 import type {
     HappyAgentFolder,
@@ -435,62 +436,9 @@ export function foldersStoreCreate(deps: {
     };
 
     /**
-     * Every folder as a list read or a structural answer that started at
-     * `started` says it is. Its contents count where they are newer than what
-     * is held; its structure (where each folder stands, in which folder, and
-     * the reader's folds and rights that follow from it) counts only when no
-     * later placement has been adopted.
-     */
-    const adoptList = (folders: readonly HappyAgentFolderHeld[], started: number): void => {
-        const heldById = new Map(server.map((folder) => [folder.id, folder]));
-        const listed = new Set(folders.map((folder) => folder.id));
-        const placing = started >= placedAt;
-        const merged: HappyAgentFolderHeld[] = [];
-        for (const folder of folders) {
-            if ((hiddenAt.get(folder.id) ?? -1) > started) continue;
-            const held = heldById.get(folder.id);
-            const keep =
-                held !== undefined &&
-                (versionNewer(held.version, folder.version) ||
-                    (held.version === folder.version && !held.truncated && folder.truncated));
-            const contents = keep ? held : folder;
-            const structure = placing || held === undefined ? folder : held;
-            merged.push({
-                ...contents,
-                parentId: structure.parentId,
-                treeVersion: structure.treeVersion,
-                collapsed: structure.collapsed,
-                canManage: structure.canManage,
-                canEdit: structure.canEdit,
-            });
-            if (!keep) adoptedAt.set(folder.id, started);
-        }
-        // One a later read brought in is newer news than this list.
-        for (const held of server)
-            if (!listed.has(held.id) && (adoptedAt.get(held.id) ?? -1) > started) merged.push(held);
-        if (placing) {
-            placedAt = started;
-            server = treeOrder(merged);
-            return;
-        }
-        // An older list keeps the order the reader's later placement gave.
-        const rank = new Map(server.map((folder, index) => [folder.id, index]));
-        server = treeOrder(
-            merged
-                .map((folder, index) => ({ folder, index }))
-                .sort(
-                    (left, right) =>
-                        (rank.get(left.folder.id) ?? server.length + left.index) -
-                        (rank.get(right.folder.id) ?? server.length + right.index),
-                )
-                .map(({ folder }) => folder),
-        );
-    };
-
-    /**
-     * Whether a write's answer says less about the trees than the listing
-     * held: a top-level folder in it with a lower structure version than the
-     * one held (1.11). Its listing is dropped then; its folder still counts.
+     * Whether a listing says less about the trees than what is held: a
+     * top-level folder in it with a lower structure version than the one held
+     * (1.11). Such a listing is not adopted.
      */
     const treeStale = (folders: readonly HappyAgentFolderHeld[]): boolean => {
         const roots = new Map(
@@ -504,7 +452,82 @@ export function foldersStoreCreate(deps: {
         });
     };
 
-    /** A structural write's answer: its listing unless stale, and its folder. */
+    /**
+     * Every folder as a list read or a structural answer that started at
+     * `started` says it is; false, adopting nothing, when it is older than the
+     * trees held (`treeStale`) and `force` is not set. Its contents count where
+     * they are newer than what is held. Its structure (which folder each
+     * stands in, in what order, and the rights that follow) is as new as the
+     * trees held, so it counts. The order of the top-level folders and the
+     * folds are the reader's own and move no structure version: they count
+     * only when no later placement has been adopted. A folder held but not
+     * listed is gone as of `started`, so no older read or answer brings it back.
+     */
+    const adoptList = (
+        folders: readonly HappyAgentFolderHeld[],
+        started: number,
+        force = false,
+    ): boolean => {
+        if (!force && treeStale(folders)) return false;
+        const heldById = new Map(server.map((folder) => [folder.id, folder]));
+        const listed = new Set(folders.map((folder) => folder.id));
+        const placing = started >= placedAt;
+        const merged: HappyAgentFolderHeld[] = [];
+        for (const folder of folders) {
+            if ((hiddenAt.get(folder.id) ?? -1) > started) continue;
+            const held = heldById.get(folder.id);
+            const keep =
+                held !== undefined &&
+                (versionNewer(held.version, folder.version) ||
+                    (held.version === folder.version && !held.truncated && folder.truncated));
+            const contents = keep ? held : folder;
+            merged.push({
+                ...contents,
+                parentId: folder.parentId,
+                treeVersion: folder.treeVersion,
+                canManage: folder.canManage,
+                canEdit: folder.canEdit,
+                collapsed: placing || held === undefined ? folder.collapsed : held.collapsed,
+            });
+            if (!keep) adoptedAt.set(folder.id, started);
+        }
+        for (const held of server) {
+            if (listed.has(held.id)) continue;
+            // One a later read brought in is newer news than this list.
+            if ((adoptedAt.get(held.id) ?? -1) > started) merged.push(held);
+            else if ((hiddenAt.get(held.id) ?? -1) < started) hiddenAt.set(held.id, started);
+        }
+        if (placing) {
+            placedAt = started;
+            server = treeOrder(merged);
+            return true;
+        }
+        // An older list keeps the order the reader's later placement gave the
+        // top-level folders; subfolders stand in the listing's order.
+        const rank = new Map(server.map((folder, index) => [folder.id, index]));
+        const roots = merged
+            .map((folder, index) => ({ folder, index }))
+            .filter(({ folder }) => folder.parentId === null)
+            .sort(
+                (left, right) =>
+                    (rank.get(left.folder.id) ?? server.length + left.index) -
+                    (rank.get(right.folder.id) ?? server.length + right.index),
+            )
+            .map(({ folder }) => folder);
+        server = treeOrder([...roots, ...merged.filter((folder) => folder.parentId !== null)]);
+        return true;
+    };
+
+    /**
+     * A listing a write answered: adopted unless older than the trees held,
+     * in which case the listing is read again instead.
+     */
+    const adoptAnswerList = (folders: readonly HappyAgentFolderHeld[], started: number): void => {
+        if (adoptList(folders, started)) truncatedRead(folders, following?.signal);
+        else if (following) void listRead(following.signal);
+    };
+
+    /** A structural write's answer: its listing as `adoptAnswerList`, then its folder. */
     const adoptTree = (
         answer: {
             readonly folder: HappyAgentFolderHeld | null;
@@ -512,11 +535,10 @@ export function foldersStoreCreate(deps: {
         },
         started: number,
     ): void => {
-        if (answer.folders !== undefined && !treeStale(answer.folders)) {
-            adoptList(answer.folders, started);
-            truncatedRead(answer.folders, following?.signal);
-        }
-        if (answer.folder !== null) adoptOne(answer.folder, started);
+        if (answer.folders !== undefined) adoptAnswerList(answer.folders, started);
+        // A folder the listing did not take is only an update to one held.
+        if (answer.folder !== null && server.some((entry) => entry.id === answer.folder!.id))
+            adoptOne(answer.folder, started);
     };
 
     /** A folder gone from the reader, and everything under it with it. */
@@ -529,16 +551,22 @@ export function foldersStoreCreate(deps: {
 
     const supported = (): boolean => happyAgentHealthCapability(sync.health(), "folders");
 
-    /** Reads by id on their way; a read asked for meanwhile follows, and its waiters wait for it. */
-    const oneReads = new Map<HappyAgentFolderId, { again: boolean; done: Promise<boolean> }>();
+    /**
+     * Reads by id on their way, each in the subscription that asked; a read
+     * asked for meanwhile in the same one follows, and its waiters wait for it.
+     */
+    const oneReads = new Map<
+        HappyAgentFolderId,
+        { again: boolean; done: Promise<boolean>; readonly signal: AbortSignal }
+    >();
     /** Reads one folder; resolves whether the read (and any that followed it) landed. */
     const readOne = (folderId: HappyAgentFolderId, signal: AbortSignal): Promise<boolean> => {
         const held = oneReads.get(folderId);
-        if (held) {
+        if (held?.signal === signal) {
             held.again = true;
             return held.done;
         }
-        const entry = { again: false, done: Promise.resolve(true) };
+        const entry = { again: false, done: Promise.resolve(true), signal };
         oneReads.set(folderId, entry);
         tick += 1;
         const started = tick;
@@ -559,17 +587,24 @@ export function foldersStoreCreate(deps: {
                 },
             )
             .then((landed) => {
-                oneReads.delete(folderId);
+                if (oneReads.get(folderId) === entry) oneReads.delete(folderId);
                 if (entry.again && !signal.aborted) return readOne(folderId, signal);
                 return landed;
             });
         return entry.done;
     };
 
-    /** The list read on its way; one asked for meanwhile follows it, and its waiters wait for both. */
-    let listReading: { again: boolean; done: Promise<void> } | undefined;
+    /**
+     * The list read on its way, in the subscription that asked; one asked for
+     * meanwhile in the same one follows it, and its waiters wait for both.
+     */
+    let listReading:
+        | { again: boolean; done: Promise<void>; readonly signal: AbortSignal }
+        | undefined;
+    /** How many listings in a row were older than the trees held; past a few, one is taken. */
+    let staleReads = 0;
     const listRead = (signal: AbortSignal): Promise<void> => {
-        if (listReading) {
+        if (listReading?.signal === signal) {
             listReading.again = true;
             return listReading.done;
         }
@@ -577,7 +612,7 @@ export function foldersStoreCreate(deps: {
             publish({ availability: sync.health() === undefined ? "unknown" : "unsupported" });
             return Promise.resolve();
         }
-        const entry = { again: false, done: Promise.resolve() };
+        const entry = { again: false, done: Promise.resolve(), signal };
         listReading = entry;
         entry.done = (async () => {
             try {
@@ -590,11 +625,18 @@ export function foldersStoreCreate(deps: {
                     publish({ availability: "unsupported" });
                     return;
                 }
-                adoptList(folders, started);
+                // A listing served before a change this window already
+                // adopted is read again, a few times at most.
+                if (!adoptList(folders, started, staleReads >= 3)) {
+                    staleReads += 1;
+                    entry.again = true;
+                    return;
+                }
+                staleReads = 0;
                 publish({ availability: "available" });
                 truncatedRead(folders, signal);
             } finally {
-                listReading = undefined;
+                if (listReading === entry) listReading = undefined;
             }
             if (entry.again && !signal.aborted) await listRead(signal);
         })().catch(noop);
@@ -947,15 +989,12 @@ export function foldersStoreCreate(deps: {
             store.folderMove(folderId, afterFolderId);
             return;
         }
-        if (!snapshot.nesting) return;
-        if (parentId !== null) {
-            const parent = folderOf(parentId);
-            if (
-                parent?.canEdit !== true ||
-                happyAgentFolderDescendants(snapshot.folders, folderId).includes(parentId)
-            )
-                return;
-        }
+        // Rights, depth and size as 1.11 has them, so a move is not laid
+        // over the list only to be refused.
+        if (
+            !happyAgentFolderTreeMoveAllowed(snapshot.folders, snapshot.nesting, folderId, parentId)
+        )
+            return;
         // A top-level folder joining another tree gives up its audience and
         // its manager to it: the reader agrees to that first.
         if (folder.parentId === null && !confirmed) {
@@ -1055,10 +1094,7 @@ export function foldersStoreCreate(deps: {
             change(
                 { kind: "placed", folderId, collapsed },
                 (mutationId) => api.place(folderId, { collapsed }, mutationId),
-                (folders, started) => {
-                    adoptList(folders, started);
-                    truncatedRead(folders, following?.signal);
-                },
+                adoptAnswerList,
             );
         },
         folderMove(folderId, afterFolderId) {
@@ -1066,10 +1102,7 @@ export function foldersStoreCreate(deps: {
             change(
                 { kind: "placed", folderId, afterFolderId },
                 (mutationId) => api.place(folderId, { afterFolderId }, mutationId),
-                (folders, started) => {
-                    adoptList(folders, started);
-                    truncatedRead(folders, following?.signal);
-                },
+                adoptAnswerList,
             );
         },
         folderTreeMove(folderId, parentId, afterFolderId) {
