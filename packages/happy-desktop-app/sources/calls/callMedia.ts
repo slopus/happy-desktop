@@ -47,6 +47,14 @@ const AUDIO_TRACK = "audio";
 /** A level above which a voice counts as speaking, and how long it keeps counting after. */
 const SPEAKING_LEVEL = 0.04;
 const SPEAKING_HOLD_MS = 400;
+/**
+ * How often the catalog is published again, in a group of its own. A relay without FETCH
+ * (Cloudflare's draft-18 relay) starts a subscriber that joins a track others already follow at
+ * the next group, so a catalog published once never reaches anyone who asks for it later: a
+ * participant who joins after the others never hears them, and the recorder, reconnecting, never
+ * records them again. Each restatement is a group such a subscriber starts at.
+ */
+const CATALOG_RESTATE_MS = 1_000;
 /** How soon a participant's broadcast is asked for again when it is not there, doubling to the most. */
 const PEER_RETRY_MIN_MS = 250;
 const PEER_RETRY_MAX_MS = 2_000;
@@ -456,11 +464,20 @@ async function callMediaOpenWith(
         );
         if (!catalogTrack || !audioTrack)
             throw new Error("The call's broadcast could not be made.");
-        const catalog = new Json.Snapshot.Producer<Catalog.Root>({
-            track: catalogTrack,
-            deltas: false,
-        });
+        // Deltas on, so a cut followed by the same value restates it in a new group.
+        const catalog = new Json.Snapshot.Producer<Catalog.Root>({ track: catalogTrack });
         cleanups.push(() => catalog.close());
+        let catalogRoot: Catalog.Root | undefined;
+        const catalogRestate = setInterval(() => {
+            if (closed || catalogRoot === undefined) return;
+            catalog.cut();
+            try {
+                catalog.update(catalogRoot, Json.next(catalogTrack, Moq.Time.Timestamp.now()));
+            } catch {
+                // A catalog that failed or closed takes no more; what it published stands.
+            }
+        }, CATALOG_RESTATE_MS);
+        cleanups.push(() => clearInterval(catalogRestate));
         let publisher: Container.Legacy.Producer | undefined;
         cleanups.push(() => publisher?.close());
         let groupStart: number | undefined;
@@ -485,6 +502,7 @@ async function callMediaOpenWith(
                 audio: { renditions: { [AUDIO_TRACK]: rendition } },
             } as Catalog.Root);
             catalog.update(root, Json.next(catalogTrack, Moq.Time.Timestamp.now()));
+            catalogRoot = root;
             route.announce();
         };
 
