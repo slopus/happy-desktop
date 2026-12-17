@@ -1265,23 +1265,7 @@ function browserGuestAttach(window: BrowserWindow): void {
             guest.close();
             return;
         }
-        browser.register(guest);
-        guest.setUserAgent(guest.session.getUserAgent());
-        // An invite link a page follows, opens, or is redirected to is never
-        // loaded here: it goes to the window, which shows the invitation.
-        const inviteTake = browserGuestInviteTake(guest, inviteLinkOf, (url) =>
-            happyLinkOpenPublish(window, url),
-        );
-        guest.setWindowOpenHandler(({ url }) => {
-            if (!inviteTake(url) && browser.popupAllowed(guest, url))
-                browserPopupPublish(window, url, guest.id);
-            return { action: "deny" };
-        });
-        const navigationGuard = (event: Electron.Event, candidate: string) => {
-            if (inviteTake(candidate) || !browserWebUrl(candidate, true)) event.preventDefault();
-        };
-        guest.on("will-navigate", navigationGuard);
-        guest.on("will-redirect", navigationGuard);
+        browserPageAttach(window, browser, guest, guest.id);
         // Only the main process observes a guest's response code. The renderer
         // needs it to tell a served error page from a blank failed navigation.
         guest.on("did-navigate", (_navigation, url, status, statusText) => {
@@ -1312,6 +1296,74 @@ function browserGuestAttach(window: BrowserWindow): void {
             } satisfies DesktopBrowserTunnelFailure);
         });
     });
+}
+
+/**
+ * What every page of a browser profile shares, whether a tab or a window one
+ * of its pages opened: the profile owns it, links stay on the web, and an
+ * invitation goes to the app. `tabId` is the guest of the tab it came from,
+ * where a link it opens in a new tab is placed.
+ */
+function browserPageAttach(
+    window: BrowserWindow,
+    browser: HappyAgentBrowser,
+    page: Electron.WebContents,
+    tabId: number,
+): void {
+    browser.register(page);
+    page.setUserAgent(page.session.getUserAgent());
+    // An invite link a page follows, opens, or is redirected to is never
+    // loaded here: it goes to the window, which shows the invitation.
+    const inviteTake = browserGuestInviteTake(page, inviteLinkOf, (url) =>
+        happyLinkOpenPublish(window, url),
+    );
+    page.setWindowOpenHandler(({ url, disposition }) => {
+        if (inviteTake(url) || !browser.popupAllowed(page, url)) return { action: "deny" };
+        // A popup the page sized for itself, as a sign-in button opens, is a
+        // window of its own, as in Chrome: it keeps its opener, so it can hand
+        // the sign-in back and close. A link for a new tab becomes a tab.
+        if (disposition === "new-window")
+            return { action: "allow", overrideBrowserWindowOptions: browserPopupOptions(window) };
+        browserPopupPublish(window, url, tabId);
+        return { action: "deny" };
+    });
+    page.on("did-create-window", (popup) => {
+        const contents = popup.webContents;
+        // A window is not a webview, so the app-wide WebRTC rule misses it.
+        contents.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
+        browserPageAttach(window, browser, contents, tabId);
+    });
+    const navigationGuard = (event: Electron.Event, candidate: string) => {
+        if (inviteTake(candidate) || !browserWebUrl(candidate, true)) event.preventDefault();
+    };
+    page.on("will-navigate", navigationGuard);
+    page.on("will-redirect", navigationGuard);
+}
+
+/**
+ * A browser page's popup window: in the page's own profile, which Chromium
+ * keeps for an opened window, above the app's window and closed with it, and
+ * with nothing of the app's, as a tab has nothing of it.
+ */
+function browserPopupOptions(window: BrowserWindow): Electron.BrowserWindowConstructorOptions {
+    return {
+        parent: window,
+        show: !desktopWindowsHidden,
+        autoHideMenuBar: true,
+        backgroundColor: "#ffffff",
+        webPreferences: {
+            preload: undefined,
+            contextIsolation: true,
+            nodeIntegration: false,
+            nodeIntegrationInSubFrames: false,
+            nodeIntegrationInWorker: false,
+            sandbox: true,
+            webSecurity: true,
+            allowRunningInsecureContent: false,
+            webviewTag: false,
+            devTools: false,
+        },
+    };
 }
 
 /**
