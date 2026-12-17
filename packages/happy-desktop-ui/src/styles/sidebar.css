@@ -2087,8 +2087,9 @@
 }
 
 /* The call slot lays its content out on the row itself. A host may hand over a
-   slot that renders nothing between calls, so only rendered content takes the
-   free space; until then the spacer keeps the controls at the right. */
+   slot that renders nothing between calls, and a Happy call stands over the
+   row in its own cards, so only content drawn on the row takes the free space;
+   until then the spacer keeps the controls at the right. */
 .happy-sidebar__call {
     display: contents;
 }
@@ -2097,7 +2098,8 @@
     flex: 1 1 auto;
 }
 
-.happy-sidebar-footer:has(> .happy-sidebar__call > *) > .happy-sidebar__spacer {
+.happy-sidebar-footer:has(> .happy-sidebar__call > :not(.happy-call-dock, .happy-call-float))
+    > .happy-sidebar__spacer {
     display: none;
 }
 
