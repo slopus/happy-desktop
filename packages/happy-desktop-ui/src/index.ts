@@ -290,6 +290,7 @@ export {
     type ImageViewerProps,
 } from "./ImageViewer";
 export { InfiniteCanvas, type InfiniteCanvasProps } from "./InfiniteCanvas";
+export { CANVAS_GRID_UNIT } from "./canvasGrid";
 export { VideoViewer, type VideoViewerContent, type VideoViewerProps } from "./VideoViewer";
 export { ModelViewer, type ModelViewerContent, type ModelViewerProps } from "./ModelViewer";
 export { modelFormat, type ModelFormat } from "./modelViewer/modelFormat";
@@ -1126,6 +1127,12 @@ export {
     type HappyAgentAutomatonPageProps,
     type HappyAgentAutomatonView,
 } from "./pages/automata/HappyAgentAutomatonPage";
+export {
+    HappyAgentAutomatonCanvasLayer,
+    type HappyAgentAutomatonCanvasLayerProps,
+    type HappyAgentAutomatonCanvasWidgetBody,
+    type HappyAgentAutomatonCanvasWidgetView,
+} from "./pages/automata/HappyAgentAutomatonCanvasLayer";
 export {
     HappyAgentAutomatonStatusCard,
     type HappyAgentAutomatonStatusCardProps,

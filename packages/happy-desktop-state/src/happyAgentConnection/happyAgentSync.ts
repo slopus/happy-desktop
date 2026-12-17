@@ -84,7 +84,8 @@ export type HappyCloudEventType =
     | "automaton.updated"
     | "automaton.archived"
     | "automaton.unarchived"
-    | "automaton.status";
+    | "automaton.status"
+    | "automaton.canvas";
 
 /**
  * Events the daemon sends that the published protocol package does not name

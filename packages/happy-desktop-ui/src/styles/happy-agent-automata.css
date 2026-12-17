@@ -5,7 +5,7 @@
  *
  *   page        an endless dotted canvas filling the page, the window's band laid
  *               over its top; the automaton's card stands at the base
- *   card        a 360px square, 20px inside: face with name and kind beside it,
+ *   card        12 x 16 grid units (288 x 384), 16px inside: face with name and kind beside it,
  *               the status (summary clamped to two lines), then its log
  *               filling the rest: mono 11/16 lines, newest at the foot, scrolling
  *   identity    44px face · name 20/28 600 over kind 13/18, 12px apart
@@ -58,12 +58,16 @@
     pointer-events: auto;
 }
 
-/* The base: the automaton's card, then its open activities under it, one column. */
+/* The base: the automaton's card at the canvas's origin, 12 by 16 grid units,
+   then its open activities under it one unit down, in the same column. It
+   stands over the arrows, as every widget does. */
 .happy-automaton__base {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    width: 360px;
+    gap: 24px;
+    width: 288px;
 }
 
 .happy-automaton__activities {
@@ -97,9 +101,9 @@
 .happy-automaton-status.happy-automaton__card {
     flex: none;
     gap: 8px;
-    width: 360px;
-    height: 360px;
-    padding: 20px;
+    width: 288px;
+    height: 384px;
+    padding: 16px;
 }
 
 .happy-automaton__card > .happy-automaton__identity {
@@ -284,4 +288,128 @@
     color: var(--text);
     font-family: var(--happy-font-ui);
     font-synthesis: none;
+}
+
+/* ---- Canvas widgets ------------------------------------------------------ */
+
+/* The arrows: one SVG at the canvas's origin, drawn past its 0 x 0 box in
+   canvas pixels, under every card. */
+.happy-automaton-canvas__arrows {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.happy-automaton-canvas__arrow {
+    fill: none;
+    transition: d 240ms ease;
+}
+
+.happy-automaton-canvas__label {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 0;
+    max-width: 192px;
+    padding: 2px 8px;
+    overflow: hidden;
+    border: 1px solid var(--divider);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    pointer-events: none;
+    transition: transform 240ms ease;
+}
+
+/* One frame for every kind: the card's rim, radius and shadow, a small title
+   inside it when there is one, then what it holds, scrolling inside. A card
+   that moves or resizes glides there. */
+.happy-automaton-canvas__widget {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--gen-ui-card-rim);
+    border-radius: var(--happy-radius-md);
+    background: var(--gen-ui-card);
+    box-shadow: var(--gen-ui-card-shadow);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    transition:
+        transform 240ms ease,
+        width 240ms ease,
+        height 240ms ease;
+}
+
+.happy-automaton-canvas__title {
+    flex: none;
+    padding: 8px 12px;
+    overflow: hidden;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-automaton-canvas__body {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.happy-automaton-canvas__body-viewport {
+    flex: 1 1 0%;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.happy-automaton-canvas__widget[data-kind="genui"] .happy-automaton-canvas__body-viewport,
+.happy-automaton-canvas__widget[data-kind="markdown"] .happy-automaton-canvas__body-viewport {
+    padding: 12px;
+}
+
+/* A file fills the card below its title, in the app's own viewer. */
+.happy-automaton-canvas__file {
+    flex: 1 1 0%;
+    min-height: 0;
+}
+
+/* An activity is its own card; inside the widget's frame it gives up its rim. */
+.happy-automaton-canvas__widget[data-kind="activity"] .happy-agent-activity-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.happy-automaton-canvas__frame {
+    flex: 1 1 0%;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--surface);
+}
+
+.happy-automaton-canvas__note {
+    margin: 0;
+    padding: 12px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
 }

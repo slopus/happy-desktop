@@ -8,6 +8,9 @@ import {
     type ConversationEntry,
     type HappyAgentAutomatonId,
     type HappyAgentAutomatonStatus,
+    type HappyAgentCanvasArrow,
+    type HappyAgentCanvasSide,
+    type HappyAgentCanvasWidgetId,
     type HappyAgentTranscriptDisplay,
 } from "happy-desktop-state";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
@@ -25,7 +28,9 @@ import { AppShell } from "../../src/AppShell";
 import { Sidebar, type SidebarSection } from "../../src/Sidebar";
 import { releaseDocument } from "../activityFixtures";
 import coast from "../assets/genui/assets/coast.jpg?url";
+import releaseNotesPdf from "../assets/automata/release-notes.pdf?url";
 import { HappyAgentBotSettingsDialog } from "../../src/HappyAgentBotSettingsDialog";
+import type { HappyAgentAutomatonCanvasLayerProps } from "../../src/pages/automata/HappyAgentAutomatonCanvasLayer";
 import { ComponentPage, FullScreenSpecimen, Specimen } from "../kit";
 import { happyAgentMenus } from "./happyAgentChatFixtures";
 
@@ -345,6 +350,200 @@ const ACTIVITIES: readonly (HappyAgentActivityCardProps & { readonly id: string 
     },
 ];
 
+/** An arrow on the fixture canvas: a few fields, the rest as the plainest arrow. */
+const arrow = (
+    id: string,
+    from: readonly [string, HappyAgentCanvasSide, number],
+    to: readonly [string, HappyAgentCanvasSide, number],
+    rest: Partial<Omit<HappyAgentCanvasArrow, "id" | "from" | "to">>,
+): HappyAgentCanvasArrow => ({
+    id: id as HappyAgentCanvasArrow["id"],
+    from: { widget: from[0] as HappyAgentCanvasWidgetId, side: from[1], index: from[2] },
+    to: { widget: to[0] as HappyAgentCanvasWidgetId, side: to[1], index: to[2] },
+    shape: "straight",
+    line: "solid",
+    width: 2,
+    color: "muted",
+    heads: "end",
+    label: null,
+    ...rest,
+});
+
+/** A page widget's markup, as its route answers it: plain markup and styles. */
+const DOWNLOADS_HTML = `<!doctype html><html><head><style>
+body{margin:0;padding:12px;font:12px/16px system-ui,sans-serif;color:#333}
+h1{font-size:13px;margin:0 0 8px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row span{width:64px;color:#666}
+.bar{height:12px;border-radius:3px;background:#2baccc}
+</style></head><body>
+<h1>Preview downloads, last 24 h</h1>
+<div class="row"><span>macOS</span><div class="bar" style="width:70%"></div>412</div>
+<div class="row"><span>Windows</span><div class="bar" style="width:44%"></div>261</div>
+<div class="row"><span>Linux</span><div class="bar" style="width:18%"></div>104</div>
+<p style="color:#888">Updated by Release watcher every 10 minutes.</p>
+</body></html>`;
+
+/** A small Gen UI note, as the agent compiles one. */
+const NOTES_DOCUMENT = {
+    genuiRender: 1,
+    compiler: "1.0.0",
+    fallback: "Next: publish once Apple accepts the build.",
+    root: "root",
+    elements: {
+        root: { type: "box", props: { gap: "inline" }, children: ["next", "then"] },
+        next: {
+            type: "text",
+            props: {
+                role: "body",
+                spans: [
+                    { text: "Next: ", strong: true },
+                    { text: "publish once Apple accepts the build." },
+                ],
+            },
+        },
+        then: {
+            type: "text",
+            props: { role: "note", spans: [{ text: "Then smoke-test on happy-mac-1." }] },
+        },
+    },
+} as const;
+
+/**
+ * A canvas as its agent lays one out: a Gen UI checklist, a live activity
+ * and a page beside its card, a note under them, and arrows of every shape,
+ * line, width, colour and head, some to its card ("base").
+ */
+const CANVAS: HappyAgentAutomatonCanvasLayerProps = {
+    widgets: [
+        {
+            id: "checklist",
+            x: 15,
+            y: 0,
+            w: 11,
+            h: 10,
+            title: "Release checklist",
+            body: { kind: "genui", render: releaseDocument },
+        },
+        {
+            id: "mac",
+            x: 15,
+            y: 13,
+            w: 11,
+            h: 11,
+            title: null,
+            body: { kind: "activity", card: { ...ACTIVITIES[1]! } },
+        },
+        {
+            id: "downloads",
+            x: 30,
+            y: 0,
+            w: 12,
+            h: 8,
+            title: "Downloads",
+            body: { kind: "html", html: { type: "ready", digest: "d1", html: DOWNLOADS_HTML } },
+        },
+        {
+            id: "notes",
+            x: 30,
+            y: 12,
+            w: 12,
+            h: 5,
+            title: "Notes",
+            body: { kind: "genui", render: NOTES_DOCUMENT as never },
+        },
+        {
+            id: "plan",
+            x: 0,
+            y: 19,
+            w: 12,
+            h: 9,
+            title: "Rollout plan",
+            body: {
+                kind: "markdown",
+                text: "## Preview 2026.12.4\n\n1. **Notarize** the macOS build\n2. Publish to the *preview* channel\n3. Smoke-test on `happy-mac-1`\n\n> Hold Windows until the installer is signed.\n\n- [x] Build\n- [ ] Publish\n- [ ] Announce",
+            },
+        },
+        {
+            id: "pdf",
+            x: 30,
+            y: 20,
+            w: 12,
+            h: 16,
+            title: null,
+            body: {
+                kind: "file",
+                name: "release-notes.pdf",
+                mediaType: "application/pdf",
+                size: 1367,
+                file: { type: "ready", digest: "p1", url: releaseNotesPdf },
+            },
+        },
+    ],
+    arrows: [
+        arrow("a1", ["base", "right", 4], ["checklist", "left", 4], {
+            color: "accent",
+            label: "tracks",
+        }),
+        arrow("a2", ["checklist", "bottom", 5], ["mac", "top", 5], {
+            line: "dashed",
+            width: 1,
+            color: "chart-1",
+        }),
+        arrow("a3", ["base", "right", 12], ["mac", "left", 5], {
+            shape: "elbow",
+            color: "chart-2",
+            label: "subtask",
+        }),
+        arrow("a4", ["checklist", "right", 3], ["downloads", "left", 3], {
+            shape: "curved",
+            color: "chart-3",
+            label: "feeds",
+        }),
+        arrow("a5", ["downloads", "bottom", 6], ["notes", "top", 6], {
+            shape: "elbow",
+            line: "dotted",
+            color: "chart-4",
+            heads: "both",
+        }),
+        arrow("a6", ["mac", "right", 7], ["notes", "left", 3], {
+            shape: "curved",
+            line: "dashed",
+            width: 1,
+            color: "chart-5",
+            heads: "start",
+        }),
+        arrow("a7", ["notes", "bottom", 3], ["base", "bottom", 6], {
+            shape: "elbow",
+            width: 3,
+            color: "text",
+            label: "reports to",
+        }),
+        arrow("a8", ["checklist", "top", 3], ["downloads", "top", 3], {
+            shape: "curved",
+            line: "dotted",
+            width: 3,
+            color: "chart-6",
+            heads: "none",
+        }),
+        arrow("a10", ["base", "bottom", 6], ["plan", "top", 6], {
+            color: "chart-2",
+            width: 1,
+        }),
+        arrow("a11", ["notes", "bottom", 9], ["pdf", "top", 9], {
+            shape: "curved",
+            color: "accent",
+            label: "attached",
+        }),
+        arrow("a9", ["base", "top", 6], ["checklist", "top", 8], {
+            shape: "curved",
+            line: "dashed",
+            width: 1,
+            color: "muted",
+        }),
+    ],
+};
+
 /** The model it runs on, chosen on its card with the picker every composer has. */
 const MODEL = (
     <ComposerModelControl
@@ -424,6 +623,7 @@ function page(
     open: boolean,
     draft?: string,
     activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[] = ACTIVITIES,
+    canvas?: HappyAgentAutomatonCanvasLayerProps,
 ): ReactNode {
     // In the window as the app composes it, so the canvas and the chat are
     // the cards they are there, beside the sidebar.
@@ -444,6 +644,7 @@ function page(
                 <HappyAgentAutomatonPage
                     activities={activities}
                     automaton={view}
+                    {...(canvas ? { canvas } : {})}
                     model={MODEL}
                     onInstructionsOpen={noop}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
@@ -647,6 +848,15 @@ export function HappyAgentAutomataBlueprintPage() {
                         sections={[...SIDEBAR_EMPTY]}
                     />
                 </div>
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="Its canvas: a Gen UI checklist, a live activity, a sandboxed page, a note, a Markdown plan and a PDF in the file viewer on the 24px grid around its 12 x 16 card, with arrows of every shape, line, width, colour and head, some to its card."
+                label="Canvas widgets and arrows"
+                number="08"
+                screen="08-canvas-1280x720"
+                window={WINDOW}
+            >
+                {page(automaton(ongoing), REPLIES, false, undefined, [], CANVAS)}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="Instructions open in the editor a bot's settings use, said for an automaton: no picture control, and a hint that it can rewrite them itself."
