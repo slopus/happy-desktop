@@ -83,6 +83,9 @@ type Change =
           readonly item: HappyAgentFolderItemRef;
       };
 
+/** A change that waited on another and is dropped because that one was refused. */
+class FolderChangeSkipped extends Error {}
+
 function versionNewer(left: string, right: string): boolean {
     try {
         return BigInt(left) > BigInt(right);
@@ -494,10 +497,11 @@ export function foldersStoreCreate(deps: {
                     return await attempt(mutationId);
                 } catch (error) {
                     const retryable =
-                        !(error instanceof HappyCloudRequestRefusal) ||
-                        error.status === 408 ||
-                        error.status === 429 ||
-                        error.status >= 500;
+                        !(error instanceof FolderChangeSkipped) &&
+                        (!(error instanceof HappyCloudRequestRefusal) ||
+                            error.status === 408 ||
+                            error.status === 429 ||
+                            error.status >= 500);
                     if (disposed || !retryable || count >= ATTEMPTS) throw error;
                     await new Promise((resolve) => setTimeout(resolve, delay));
                     delay *= 2;
@@ -551,6 +555,11 @@ export function foldersStoreCreate(deps: {
                 if (disposed) return;
                 lift();
                 done?.(false);
+                // A change whose condition failed was never asked for.
+                if (error instanceof FolderChangeSkipped) {
+                    publish();
+                    return;
+                }
                 publish({ failure: happyAgentUserError(error) });
                 // What was refused may be what someone else changed: read it all again.
                 if (following) void listRead(following.signal);
@@ -675,7 +684,12 @@ export function foldersStoreCreate(deps: {
         publish({ editor: next });
     };
 
-    const itemRemove = (folderId: HappyAgentFolderId, item: HappyAgentFolderItemRef): void => {
+    const itemRemove = (
+        folderId: HappyAgentFolderId,
+        item: HappyAgentFolderItemRef,
+        /** Sent only once this resolves true; dropped without a word otherwise. */
+        when?: Promise<boolean>,
+    ): void => {
         const holds = (
             folder: { readonly items: readonly HappyAgentFolderItemRef[] } | undefined,
         ) => folder?.items.some((entry) => itemSame(entry, item)) === true;
@@ -683,7 +697,10 @@ export function foldersStoreCreate(deps: {
             return;
         change(
             { kind: "itemRemoved", folderId, item },
-            (mutationId) => api.itemRemove(folderId, item, mutationId),
+            async (mutationId) => {
+                if (when !== undefined && !(await when)) throw new FolderChangeSkipped();
+                return api.itemRemove(folderId, item, mutationId);
+            },
             adoptAnswer,
         );
     };
@@ -849,21 +866,8 @@ export function foldersStoreCreate(deps: {
             editorSet(undefined);
             if (target.kind === "create") {
                 const { item, fromFolderId } = target;
-                // A move into a new folder leaves the old one only once the new
-                // one is made: shown gone from it at once, it comes back there
-                // if the making is refused.
-                const leaving =
-                    item !== undefined && fromFolderId !== undefined
-                        ? {
-                              change: {
-                                  kind: "itemRemoved",
-                                  folderId: fromFolderId,
-                                  item,
-                              } as Change,
-                              waiting: 1,
-                          }
-                        : undefined;
-                if (leaving) pending.push(leaving);
+                let made: (taken: boolean) => void = noop;
+                const making = new Promise<boolean>((resolve) => (made = resolve));
                 create(
                     {
                         name,
@@ -873,14 +877,14 @@ export function foldersStoreCreate(deps: {
                         ...(item === undefined ? {} : { items: [item] }),
                         ...(mark.kind === "image" && mark.blob ? { image: mark.blob } : {}),
                     },
-                    (taken) => {
-                        if (!leaving || item === undefined || fromFolderId === undefined) return;
-                        const at = pending.indexOf(leaving);
-                        if (at >= 0) pending.splice(at, 1);
-                        if (taken) itemRemove(fromFolderId, item);
-                        publish();
-                    },
+                    made,
                 );
+                // A move into a new folder leaves the old one in its place in
+                // line, right after the making, so a later move the reader
+                // makes lands after it; but only once the new folder is made:
+                // refused, the item comes back where it was.
+                if (item !== undefined && fromFolderId !== undefined)
+                    itemRemove(fromFolderId, item, making);
                 return;
             }
             const folder = folderOf(target.folderId);
