@@ -223,11 +223,45 @@
     justify-content: stretch;
 }
 
+/* Leave room for a three-line question and the column's insets, or half of
+   a shorter window. The answers scroll in the slot with their focus rings. */
+.happy-cloud-chat__dock:has([data-slot="options"]) {
+    max-height: max(50%, 100% - 180px);
+    padding: 0 0 64px;
+}
+
+.happy-cloud-chat__slot[data-slot="options"] {
+    align-self: stretch;
+    align-items: flex-start;
+    overflow-y: auto;
+    scrollbar-gutter: stable both-edges;
+    scroll-padding-block: 4px;
+}
+
 .happy-cloud-chat__options {
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    width: 100%;
+    padding: 16px;
+}
+
+.happy-cloud-chat__option.happy-button[data-size="large"] {
+    max-width: 100%;
+    min-height: 44px;
+    height: auto;
+    padding-block: 8px;
+    border-radius: 22px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-chat__option .happy-button__content,
+.happy-cloud-chat__option .happy-button__label {
+    min-width: 0;
+    flex-shrink: 1;
 }
 
 @keyframes happy-cloud-chat-answer {
