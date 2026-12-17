@@ -480,6 +480,9 @@ function cloudStepOf(view: CloudConnectView): AnalyticsGettingInStep | null | un
             return view.servers.status === "loading" ? undefined : "servers";
         case "create":
             return view.waitlist?.joined ? "waitlist" : "create_server";
+        // The onboarding chat makes the server, in the name form's place.
+        case "chat":
+            return "create_server";
         case "deviceCode":
         case "deviceClaimed":
         case "deviceSigningIn":

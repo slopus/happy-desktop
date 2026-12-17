@@ -11,6 +11,8 @@ import type {
     HappyCloudDeviceSignInHostUpdate,
     HappyCloudInviteAcceptResult,
     HappyCloudInvitePreviewResult,
+    HappyCloudOnboardingChatCall,
+    HappyCloudOnboardingChatReply,
 } from "happy-desktop-state";
 import type { ServerSessionSnapshot } from "./serverRemoteAuthorization";
 
@@ -171,6 +173,25 @@ export interface DesktopHappyCloud {
      */
     accountRead?(): Promise<DesktopServerSignInResult<DesktopHappyCloudAccount>>;
     serversList(): Promise<DesktopServerSignInResult<readonly HappyCloudServer[]>>;
+    /**
+     * The account's servers with whether its onboarding chat is on, from the
+     * same `GET /v1/servers`. Absent on a shell from before the chat, where
+     * the window lists with `serversList` and the chat is off.
+     */
+    serversRead?(): Promise<
+        DesktopServerSignInResult<{
+            readonly servers: readonly HappyCloudServer[];
+            /** New accounts make a temporary server and chat, instead of naming one. */
+            readonly onboardingChat: boolean;
+        }>
+    >;
+    /**
+     * Sends one call of the onboarding chat with the account's bearer and
+     * answers the account API's status and body untouched; the window reads
+     * them. A server in a body is seen as the account's, for `serverConnect`.
+     * Absent with `serversRead`.
+     */
+    onboardingChatCall?(call: HappyCloudOnboardingChatCall): Promise<HappyCloudOnboardingChatReply>;
     availability(name: string): Promise<DesktopServerSignInResult<DesktopHappyCloudAvailability>>;
     serverCreate(name: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;
     serverJoin(name: string, code: string): Promise<DesktopServerSignInResult<HappyCloudServer>>;

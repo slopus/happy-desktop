@@ -61,8 +61,19 @@ const numberOf = (value: string, prefix: string): number => {
 };
 
 function homeRead(value: Json | undefined): HappyCloudFlowHome {
-    const home = value as { readonly waitlist: boolean; readonly servers: readonly number[] };
-    return { waitlist: home.waitlist, servers: home.servers.map(server) };
+    const home = value as {
+        readonly waitlist: boolean;
+        readonly servers: readonly number[];
+        readonly chat?: boolean;
+        readonly chats?: readonly number[];
+    };
+    return {
+        waitlist: home.waitlist,
+        servers: home.servers.map(server),
+        // Vectors from before the onboarding chat have neither.
+        ...(home.chat === undefined ? {} : { chat: home.chat }),
+        ...(home.chats === undefined ? {} : { chats: home.chats.map(server) }),
+    };
 }
 
 function resultRead(value: JsonObject): HappyCloudFlowResult {
@@ -98,6 +109,8 @@ function eventRead(value: JsonObject): HappyCloudFlowEvent {
             return { type: "serverTapped", server: server(value.server) };
         case "submitted":
             return { type: "submitted", name: name(value.name) };
+        case "chatCompleted":
+            return { type: "chatCompleted", server: server(value.server) };
         case "answer":
             return {
                 type: "answer",
@@ -123,7 +136,12 @@ function eventRead(value: JsonObject): HappyCloudFlowEvent {
 function homeWrite(home: HappyCloudFlowHome): Json {
     // The account is the client's, carried with the list; the model has none.
     expect(home.account).toBeUndefined();
-    return { waitlist: home.waitlist, servers: home.servers.map((s) => numberOf(s, "s")) };
+    return {
+        waitlist: home.waitlist,
+        servers: home.servers.map((s) => numberOf(s, "s")),
+        ...(home.chat === undefined ? {} : { chat: home.chat }),
+        ...(home.chats === undefined ? {} : { chats: home.chats.map((s) => numberOf(s, "s")) }),
+    };
 }
 
 const homeOptionWrite = (home: HappyCloudFlowHome | undefined): Json =>
@@ -154,6 +172,14 @@ function screenWrite(screen: HappyCloudFlowScreen): Json {
                 form,
                 name: numberOf(screen.name, "n"),
                 ticket: screen.ticket,
+            };
+        case "creatingChat":
+            return { screen: "creatingChat", home: homeWrite(screen.home), ticket: screen.ticket };
+        case "chatting":
+            return {
+                screen: "chatting",
+                home: homeWrite(screen.home),
+                server: numberOf(screen.server, "s"),
             };
         case "connecting":
         case "entering":
@@ -194,6 +220,8 @@ function effectWrite(effect: HappyCloudFlowEffect): Json {
             return { type: "load", ticket: effect.ticket };
         case "create":
             return { type: "create", name: numberOf(effect.name, "n"), ticket: effect.ticket };
+        case "createChat":
+            return { type: "createChat", ticket: effect.ticket };
         case "ask":
             return { type: "ask", server: numberOf(effect.server, "s"), ticket: effect.ticket };
         case "enter":

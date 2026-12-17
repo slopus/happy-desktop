@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Avatar } from "./Avatar";
 import { Button } from "./Button";
 import { CloudHandleField } from "./CloudHandleField";
+import { CloudOnboardingChat, type CloudOnboardingChatProps } from "./CloudOnboardingChat";
 import { CloudWaitlist } from "./CloudWaitlist";
 import {
     CLOUD_ONBOARDING_CHANGE_LATER,
@@ -191,6 +192,15 @@ export type CloudConnectView = (
               readonly joined?: true;
           };
       }
+    /**
+     * Happy Cloud's onboarding chat, drawn from the screen's `chat`; until
+     * that is given, the chat starting, with the agent typing.
+     */
+    | {
+          readonly kind: "chat";
+          /** The account has other servers: Back goes to them. */
+          readonly back?: true;
+      }
     /** Signing in to the chosen server; once in, the screen is gone. */
     | { readonly kind: "connecting"; readonly server: CloudConnectServer }
     /**
@@ -234,6 +244,8 @@ export interface CloudConnectScreenProps {
      * lists them; the create step is the one with the ID `server`.
      */
     readonly createSteps?: readonly CloudOnboardingStep[];
+    /** The onboarding chat, while the view is `chat`. */
+    readonly chat?: Omit<CloudOnboardingChatProps, "appearance">;
     /**
      * Setting Happy up on this computer, which a joined reservation offers
      * meanwhile. Absent while there is already something to work in.
@@ -274,6 +286,19 @@ export interface CloudConnectScreenProps {
     /** From the code back to the email, to send the code somewhere else. */
     onEmailChangeOpen(): void;
 }
+
+const noop = (): void => undefined;
+/** The chat before it has anything to show: the agent typing, nothing to answer. */
+const CHAT_STARTING: Omit<CloudOnboardingChatProps, "appearance"> = {
+    messages: [],
+    working: true,
+    input: { kind: "none" },
+    onTextChange: noop,
+    onTextSubmit: noop,
+    onOptionPick: noop,
+    onComplete: noop,
+    onRetry: noop,
+};
 
 /** `m:ss`, the way a countdown reads. */
 function countdown(seconds: number): string {
@@ -1168,6 +1193,13 @@ export function CloudConnectScreen(props: CloudConnectScreenProps) {
                                 </SetupPage>
                             );
                         }
+                        case "chat":
+                            return (
+                                <CloudOnboardingChat
+                                    appearance={props.appearance}
+                                    {...(props.chat ?? CHAT_STARTING)}
+                                />
+                            );
                         case "banned":
                             // The words are the phones', and the same as where a
                             // suspended server stands in its own place.

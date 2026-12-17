@@ -4,6 +4,8 @@ import {
     happyCloudFlowStart,
     happyCloudFlowStep,
     happyCloudFlowWaits,
+    happyCloudOnboardingChatCreate,
+    happyCloudOnboardingChatStoreCreate,
     type HappyAgentAvatarImage,
     type HappyAgentPicturePickStore,
     type HappyAgentProfilePhotoCodec,
@@ -13,6 +15,8 @@ import {
     type HappyCloudFlowProblem,
     type HappyCloudFlowResult,
     type HappyCloudFlowScreen,
+    type HappyCloudOnboardingChatServer,
+    type HappyCloudOnboardingChatStore,
     type HappyCloudDeviceSignInState,
     type ServerAccess,
     type ServerSessionsStore,
@@ -35,6 +39,7 @@ import {
     happyCloudConnectionId,
     happyCloudServerNameOf,
     happyCloudServerNameValid,
+    happyCloudServerUrl,
     type HappyCloudServer,
 } from "../shared/happyCloud";
 
@@ -69,6 +74,10 @@ export interface DesktopCloudConnectStore {
     serverCreate(): void;
     /** The window came back: the list on show is read again, a reservation asks again. */
     serversRefresh(): void;
+    /** The onboarding chat on show, while the view is `chat` and its server is known. */
+    chat(): HappyCloudOnboardingChatStore | undefined;
+    /** Back from the onboarding chat, to the account's other servers. */
+    chatBack(): void;
     /** `happy://cloud/servers`: the account's servers, opened or read again. */
     serversShow(): void;
     /** A press on the welcome's logo; ten within four seconds reveal test sign-in. */
@@ -182,6 +191,7 @@ const WAITLIST_POLL_MS = 5_000;
 const LIMIT_MS: Record<Extract<HappyCloudFlowEffect, { ticket: number }>["type"], number> = {
     load: 20_000,
     create: 30_000,
+    createChat: 30_000,
     ask: 45_000,
     enter: 30_000,
     keep: 10_000,
@@ -325,7 +335,7 @@ export function desktopCloudConnectStoreCreate(input: {
     let said: string | undefined;
     let form: NameForm | undefined;
     let made: { readonly server: string; picture?: HappyAgentAvatarImage } | undefined;
-    let drawnAs: "form" | "row" | "reservation" | "device" = "row";
+    let drawnAs: "form" | "row" | "reservation" | "device" | "chat" = "row";
     // What the accounts service said of each server, by handle, and their pictures by ID.
     const known = new Map<string, HappyCloudServer>();
     const images = new Map<string, string>();
@@ -343,6 +353,14 @@ export function desktopCloudConnectStoreCreate(input: {
     let signedOut: Promise<void> | undefined;
     let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
     let pollTimer: ReturnType<typeof setInterval> | undefined;
+    // The onboarding chat on show, by its server's name, and how it hears the window hide.
+    let chat:
+        | { readonly server: string; readonly store: HappyCloudOnboardingChatStore }
+        | undefined;
+    let chatShown: (() => void) | undefined;
+    const chatHost = cloud.onboardingChatCall
+        ? { call: cloud.onboardingChatCall.bind(cloud) }
+        : undefined;
 
     // The sign-in itself: its step while the flow is signed out, absent on
     // the welcome; the provider chosen; the browser's attempt; the request on
@@ -499,12 +517,24 @@ export function desktopCloudConnectStoreCreate(input: {
             case "naming":
             case "creating":
                 return formView(screen.home, screen.kind === "creating");
+            // Its server being made is the chat starting.
+            case "creatingChat":
+                return { kind: "chat" };
+            case "chatting":
+                return {
+                    kind: "chat",
+                    // Back where the account has servers besides its open chats.
+                    ...(screen.home.servers.some((server) => !screen.home.chats?.includes(server))
+                        ? { back: true as const }
+                        : {}),
+                };
             // Connecting is drawn where the person pressed; You're on the
             // waitlist shows only once its sign-in is saved.
             case "connecting":
             case "entering":
             case "keeping":
                 if (deviceEntering()) return deviceEntering();
+                if (drawnAs === "chat") return { kind: "chat" };
                 if (screen.home === undefined || drawnAs === "reservation")
                     return reservationView(screen.home, screen.server);
                 if (drawnAs === "form" && form) return formView(screen.home, true, screen.server);
@@ -559,15 +589,29 @@ export function desktopCloudConnectStoreCreate(input: {
         const account = (cloud.accountRead?.() ?? Promise.resolve(undefined)).catch(
             () => undefined,
         );
-        const listed = await cloud.serversList();
-        if (!listed.ok) return refused(listed);
-        const read = await Promise.race([
+        const read = cloud.serversRead
+            ? await cloud.serversRead()
+            : await cloud
+                  .serversList()
+                  .then((listed) =>
+                      listed.ok
+                          ? {
+                                ok: true as const,
+                                value: { servers: listed.value, onboardingChat: false },
+                            }
+                          : listed,
+                  );
+        if (!read.ok) return refused(read);
+        const listed = { value: read.value.servers };
+        const accountRead = await Promise.race([
             account,
             new Promise<undefined>((resolve) =>
                 setTimeout(resolve, Math.max(0, began + HOME_ACCOUNT_MS - now())),
             ),
         ]);
-        const about: DesktopHappyCloudAccount | undefined = read?.ok ? read.value : undefined;
+        const about: DesktopHappyCloudAccount | undefined = accountRead?.ok
+            ? accountRead.value
+            : undefined;
         for (const server of listed.value) known.set(server.name, server);
         return {
             result: {
@@ -575,6 +619,10 @@ export function desktopCloudConnectStoreCreate(input: {
                 home: {
                     waitlist: about?.serverWaitlist === true,
                     servers: listed.value.map((server) => server.name),
+                    chat: read.value.onboardingChat,
+                    chats: listed.value.flatMap((server) =>
+                        server.onboardingChatOpen ? [server.name] : [],
+                    ),
                     ...(about
                         ? {
                               account: {
@@ -620,6 +668,77 @@ export function desktopCloudConnectStoreCreate(input: {
         return problem === "failed"
             ? failed(answer.message)
             : { result: { type: "rejected", problem }, words: answer.message };
+    };
+
+    /** A server as the onboarding chat names it, known like any the account lists. */
+    const chatServerKnow = (server: HappyCloudOnboardingChatServer, open: boolean): void => {
+        const before = known.get(server.name);
+        known.set(server.name, {
+            ...before,
+            id: server.id,
+            name: server.name,
+            displayName: server.displayName,
+            url: happyCloudServerUrl(server.name),
+            ...(open ? { onboardingChatOpen: true as const } : {}),
+        });
+    };
+
+    /**
+     * `createChat`: a server with a temporary name whose chat is open. A
+     * shell without the chat, or an API that turns it down, is `rejected`,
+     * and the name form stands in its place.
+     */
+    const chatMake = async (): Promise<Answer> => {
+        await signedOut;
+        if (!chatHost) return { result: { type: "rejected", problem: "refused" } };
+        const answer = await happyCloudOnboardingChatCreate(chatHost);
+        if (answer.ok) {
+            chatServerKnow(answer.value, true);
+            return { result: { type: "created", server: answer.value.name } };
+        }
+        const { problem } = answer;
+        if (problem.kind === "expired") return { result: EXPIRED };
+        if (problem.kind === "failed") return failed(problem.message);
+        return { result: { type: "rejected", problem: "refused" }, code: problem.message };
+    };
+
+    /** The chat comes on screen for `server`, or goes when it is not on show. */
+    const chatFollow = (screen: HappyCloudFlowScreen): void => {
+        // A completed chat stays on show, Complete busy, while its server is connected.
+        const connecting = ["connecting", "entering", "keeping"].includes(screen.kind);
+        const server =
+            screen.kind === "chatting"
+                ? screen.server
+                : drawnAs === "chat" && connecting
+                  ? chat?.server
+                  : undefined;
+        if (chat && chat.server === server) return;
+        if (chat) {
+            chat.store.presenceUpdate(false);
+            chatShown?.();
+            chatShown = undefined;
+            chat = undefined;
+        }
+        const listed = server === undefined ? undefined : known.get(server);
+        if (server === undefined || !listed || !chatHost) return;
+        const store = happyCloudOnboardingChatStoreCreate({
+            host: chatHost,
+            server: { id: listed.id, name: listed.name, displayName: listed.displayName },
+            onOutput(output) {
+                if (chat?.store !== store) return;
+                if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
+                chatServerKnow(output.server, false);
+                send({ type: "chatCompleted", server: output.server.name });
+            },
+        });
+        chat = { server, store };
+        // Read only while the window shows it.
+        if (typeof document !== "undefined") {
+            const shown = () => store.presenceUpdate(windowShown());
+            document.addEventListener("visibilitychange", shown);
+            chatShown = () => document.removeEventListener("visibilitychange", shown);
+        }
+        store.presenceUpdate(windowShown());
     };
 
     /** The shell's word on a server's own sign-in; `restoring` until it has first answered. */
@@ -780,6 +899,8 @@ export function desktopCloudConnectStoreCreate(input: {
                 return ticketed(effect.ticket, LIMIT_MS.load, homeLoad);
             case "create":
                 return ticketed(effect.ticket, LIMIT_MS.create, () => serverMake(effect.name));
+            case "createChat":
+                return ticketed(effect.ticket, LIMIT_MS.createChat, chatMake);
             case "ask": {
                 const screen = flow.screen;
                 const kept = "home" in screen && screen.home === undefined;
@@ -907,6 +1028,7 @@ export function desktopCloudConnectStoreCreate(input: {
             drawnAs = "form";
             if (form) made = { server: after.server };
         } else if (after.kind === "connecting" && before.kind === "list") drawnAs = "row";
+        else if (after.kind === "connecting" && before.kind === "chatting") drawnAs = "chat";
         // A server signed in to from a phone is asked as a kept one, and
         // drawn as its confirmation until it is in or waits its turn.
         else if (after.kind === "reserved" && !(drawnAs === "device" && after.asking !== undefined))
@@ -980,6 +1102,7 @@ export function desktopCloudConnectStoreCreate(input: {
         // A sign-in whose session the accounts service would not take at once.
         if (fromSignIn && result?.type === "expired")
             signInView = { kind: "failed", message: SIGN_IN_FAILED };
+        chatFollow(next.screen);
         for (const effect of effects) run(effect);
         if (next.screen.kind === "closed" || next.screen.kind === "entered") {
             if (!quiet) deviceAccount = undefined;
@@ -1327,6 +1450,10 @@ export function desktopCloudConnectStoreCreate(input: {
             if (server !== undefined) send({ type: "serverTapped", server });
         },
         serversRetry: () => void send({ type: "retry" }),
+        chat: () => chat?.store,
+        chatBack() {
+            if (flow.screen.kind === "chatting") send({ type: "back" });
+        },
         serversRefresh: () => void send({ type: "tick" }),
         serversShow() {
             if (flow.screen.kind === "closed" || flow.screen.kind === "entered")

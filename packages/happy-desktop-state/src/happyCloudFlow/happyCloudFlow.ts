@@ -8,6 +8,10 @@
 export interface HappyCloudFlowHome {
     readonly waitlist: boolean;
     readonly servers: readonly string[];
+    /** The onboarding chat is on: an account with no server makes a temporary one and chats. */
+    readonly chat?: boolean;
+    /** The servers, by name, whose onboarding chat is still open. */
+    readonly chats?: readonly string[];
     readonly account?: { readonly email: string; readonly name?: string };
 }
 
@@ -35,6 +39,9 @@ export type HappyCloudFlowScreen =
           readonly name: string;
           readonly ticket: number;
       }
+    | { readonly kind: "creatingChat"; readonly home: HappyCloudFlowHome; readonly ticket: number }
+    /** A server's onboarding chat, open until it is completed under the server's real name. */
+    | { readonly kind: "chatting"; readonly home: HappyCloudFlowHome; readonly server: string }
     | (AtServer & { readonly kind: "connecting" | "entering" | "keeping"; readonly ticket: number })
     | (AtServer & { readonly kind: "failed" | "banned" })
     | (AtServer & { readonly kind: "reserved"; readonly asking: number | undefined })
@@ -55,6 +62,8 @@ export type HappyCloudFlowEvent =
     | { readonly type: "opened"; readonly account: boolean }
     | { readonly type: "openedKept" | "serverTapped"; readonly server: string }
     | { readonly type: "submitted"; readonly name: string }
+    /** The chat was completed: `server` is the server's real name, which it is connected by. */
+    | { readonly type: "chatCompleted"; readonly server: string }
     | { readonly type: "answer"; readonly ticket: number; readonly result: HappyCloudFlowResult }
     | {
           readonly type:
@@ -71,6 +80,8 @@ export type HappyCloudFlowEvent =
 export type HappyCloudFlowEffect =
     | { readonly type: "load"; readonly ticket: number }
     | { readonly type: "create"; readonly name: string; readonly ticket: number }
+    /** A server with a temporary name whose onboarding chat is open. */
+    | { readonly type: "createChat"; readonly ticket: number }
     | { readonly type: "ask"; readonly server: string; readonly ticket: number }
     | {
           readonly type: "enter" | "keep";
@@ -93,6 +104,7 @@ export function happyCloudFlowWaits(screen: HappyCloudFlowScreen): number | unde
     switch (screen.kind) {
         case "loading":
         case "creating":
+        case "creatingChat":
         case "connecting":
         case "entering":
         case "keeping":
@@ -111,6 +123,27 @@ export function happyCloudFlowForm(screen: HappyCloudFlowScreen): "reserve" | "c
     if (screen.kind !== "naming" && screen.kind !== "creating") return undefined;
     return screen.home.waitlist ? "reserve" : "create";
 }
+
+/** Every server the account has is one whose chat is still open. */
+const onlyChats = (home: HappyCloudFlowHome): boolean =>
+    home.servers.every((server) => home.chats?.includes(server) === true);
+
+/** `server` made for the chat: listed, and its chat open. */
+const homeChatting = (home: HappyCloudFlowHome, server: string): HappyCloudFlowHome => {
+    const chats = home.chats ?? [];
+    return {
+        ...home,
+        servers: home.servers.includes(server) ? home.servers : [...home.servers, server],
+        chats: chats.includes(server) ? chats : [...chats, server],
+    };
+};
+
+/** A completed chat's server, `from` its temporary name `to` its real one. */
+const homeRenamed = (home: HappyCloudFlowHome, from: string, to: string): HappyCloudFlowHome => ({
+    ...home,
+    servers: [...home.servers.filter((server) => server !== from), to],
+    chats: (home.chats ?? []).filter((server) => server !== from),
+});
 
 type Out = readonly [HappyCloudFlow, readonly HappyCloudFlowEffect[]];
 
@@ -142,11 +175,17 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
         if (home === undefined) return go({ kind: "closed" }, { type: "close" });
         return home.servers.length === 0 ? signOut() : reload(home);
     };
-    // A list read: never an empty list, the name form in its place.
-    const listed = (home: HappyCloudFlowHome): Out =>
-        home.servers.length === 0
-            ? go({ kind: "naming", home, problem: undefined })
+    // A list read: never an empty list, but the chat or the name form in its
+    // place; an account whose only servers are open chats, the first chat.
+    const listed = (home: HappyCloudFlowHome): Out => {
+        if (home.servers.length === 0)
+            return home.chat === true
+                ? issue({ kind: "creatingChat", home, ticket }, { type: "createChat", ticket })
+                : go({ kind: "naming", home, problem: undefined });
+        return onlyChats(home)
+            ? go({ kind: "chatting", home, server: home.servers[0]! })
             : go({ kind: "list", home, reload: undefined });
+    };
 
     switch (event.type) {
         case "opened":
@@ -173,6 +212,9 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                 // The name is the person's again; what the create answers now changes nothing.
                 case "creating":
                     return go({ kind: "naming", home: screen.home, problem: undefined });
+                // Back from a chat: the list, read again, unless the chats are all there is.
+                case "chatting":
+                    return onlyChats(screen.home) ? signOut() : reload(screen.home);
                 // The name form, and a server's screens.
                 default:
                     return leave(screen.home);
@@ -182,7 +224,12 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
             return screen.kind === "failed" ? connect(screen.home, screen.server) : stay;
         case "serverTapped":
             if (screen.kind !== "list" || !screen.home.servers.includes(event.server)) return stay;
+            if (screen.home.chats?.includes(event.server) === true)
+                return go({ kind: "chatting", home: screen.home, server: event.server });
             return connect(screen.home, event.server);
+        case "chatCompleted":
+            if (screen.kind !== "chatting") return stay;
+            return connect(homeRenamed(screen.home, screen.server, event.server), event.server);
         case "createTapped":
             if (screen.kind !== "list") return stay;
             return go({ kind: "naming", home: screen.home, problem: undefined });
@@ -207,6 +254,8 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                 case "list":
                 case "naming":
                 case "creating":
+                case "creatingChat":
+                case "chatting":
                     return signOut();
                 // A kept server's own screen has no account under it.
                 default:
@@ -243,6 +292,18 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
                     server,
                 );
             }
+            const problem = result.type === "rejected" ? result.problem : "failed";
+            return go({ kind: "naming", home, problem });
+        }
+        // Refused, or not answered: the name form, as without the chat.
+        case "creatingChat": {
+            const { home } = screen;
+            if (result.type === "created")
+                return go({
+                    kind: "chatting",
+                    home: homeChatting(home, result.server),
+                    server: result.server,
+                });
             const problem = result.type === "rejected" ? result.problem : "failed";
             return go({ kind: "naming", home, problem });
         }

@@ -863,6 +863,13 @@ export {
     type CloudConnectView,
 } from "./CloudConnectScreen";
 export {
+    CloudOnboardingChat,
+    type CloudOnboardingChatInput,
+    type CloudOnboardingChatMessage,
+    type CloudOnboardingChatOption,
+    type CloudOnboardingChatProps,
+} from "./CloudOnboardingChat";
+export {
     CloudServerAccessScreen,
     type CloudServerAccessScreenProps,
     type CloudServerAccessState,

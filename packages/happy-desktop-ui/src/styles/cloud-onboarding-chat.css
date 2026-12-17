@@ -1,0 +1,299 @@
+/*
+ * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat on the onboarding
+ * sky. One readable column, centred: the transcript scrolls in a reversed
+ * scrollport so it is anchored to its end, and the dock under it keeps its box
+ * whether or not it holds the text field. Every dimension is on the 4px grid.
+ */
+
+.happy-cloud-chat {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+    color: var(--onboarding-foreground);
+    font-family: var(--happy-font-ui);
+}
+
+.happy-cloud-chat > .happy-onboarding-sky {
+    position: absolute;
+    inset: 0;
+}
+
+.happy-cloud-chat__scroll {
+    position: relative;
+    mask-image: linear-gradient(to bottom, transparent, black 24px);
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column-reverse;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+
+.happy-cloud-chat__column {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 72px 24px 16px;
+}
+
+.happy-cloud-chat__row {
+    display: flex;
+}
+
+.happy-cloud-chat__row[data-role="agent"] {
+    justify-content: flex-start;
+}
+
+.happy-cloud-chat__row[data-role="user"] {
+    justify-content: flex-end;
+}
+
+.happy-cloud-chat__bubble {
+    box-sizing: border-box;
+    max-width: 80%;
+    padding: 12px 16px;
+    border-radius: 20px;
+    font-size: 15px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-chat__row[data-role="agent"] .happy-cloud-chat__bubble {
+    border: 1px solid var(--onboarding-panel-edge);
+    border-bottom-left-radius: 8px;
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-chat__row[data-role="user"] .happy-cloud-chat__bubble {
+    border-bottom-right-radius: 8px;
+    background: var(--onboarding-tag);
+    color: var(--onboarding-tag-label);
+}
+
+/* On its way: the same bubble in the same place, only quieter. */
+.happy-cloud-chat__row[data-sending] .happy-cloud-chat__bubble {
+    opacity: 0.6;
+}
+
+.happy-cloud-chat__bubble p,
+.happy-cloud-chat__bubble ul,
+.happy-cloud-chat__bubble ol {
+    margin: 0;
+}
+
+.happy-cloud-chat__bubble p + p,
+.happy-cloud-chat__bubble p + ul,
+.happy-cloud-chat__bubble p + ol,
+.happy-cloud-chat__bubble ul + p,
+.happy-cloud-chat__bubble ol + p {
+    margin-top: 8px;
+}
+
+.happy-cloud-chat__bubble ul,
+.happy-cloud-chat__bubble ol {
+    padding-left: 20px;
+}
+
+.happy-cloud-chat__bubble a {
+    color: var(--onboarding-handle);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.happy-cloud-chat__bubble strong {
+    font-weight: 700;
+}
+
+/* Three dots in a bubble of their own, one line high, while the agent writes:
+   each rises and brightens in turn. */
+.happy-cloud-chat__typing {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 72px;
+    height: 46px;
+    animation: happy-cloud-chat-typing-in 240ms ease-out both;
+}
+
+.happy-cloud-chat__typing > span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--onboarding-foreground);
+    opacity: 0.3;
+    animation: happy-cloud-chat-typing 1200ms ease-in-out infinite;
+}
+
+.happy-cloud-chat__typing > span:nth-child(2) {
+    animation-delay: 160ms;
+}
+
+.happy-cloud-chat__typing > span:nth-child(3) {
+    animation-delay: 320ms;
+}
+
+@keyframes happy-cloud-chat-typing {
+    0%,
+    60%,
+    100% {
+        opacity: 0.3;
+        transform: none;
+    }
+
+    30% {
+        opacity: 0.85;
+        transform: translateY(-4px);
+    }
+}
+
+@keyframes happy-cloud-chat-typing-in {
+    from {
+        opacity: 0;
+        transform: scale(0.6);
+    }
+}
+
+/*
+ * A message that arrives takes the typing bubble's place and grows out of its
+ * size to its own, so the dots read as becoming it; its words type in after.
+ */
+.happy-cloud-chat__bubble[data-arriving] {
+    overflow: hidden;
+    interpolate-size: allow-keywords;
+    animation: happy-cloud-chat-grow 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes happy-cloud-chat-grow {
+    from {
+        width: 72px;
+        height: 46px;
+    }
+}
+
+.happy-cloud-chat__word {
+    animation: happy-cloud-chat-word 220ms ease-out var(--happy-cloud-chat-delay, 0ms) both;
+}
+
+@keyframes happy-cloud-chat-word {
+    from {
+        opacity: 0;
+        filter: blur(2px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-cloud-chat__typing,
+    .happy-cloud-chat__typing > span,
+    .happy-cloud-chat__bubble[data-arriving],
+    .happy-cloud-chat__word,
+    .happy-cloud-chat__options,
+    .happy-cloud-chat__complete {
+        animation: none;
+    }
+
+    .happy-cloud-chat__typing > span {
+        opacity: 0.6;
+    }
+}
+
+/* The answers on offer, under the question they answer, once it is mostly
+   typed: they fade in where they stand, moving nothing. */
+.happy-cloud-chat__options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    animation: happy-cloud-chat-answer 240ms ease-out 600ms both;
+}
+
+.happy-cloud-chat__complete {
+    display: flex;
+    justify-content: center;
+    padding-top: 8px;
+    animation: happy-cloud-chat-answer 240ms ease-out 600ms both;
+}
+
+@keyframes happy-cloud-chat-answer {
+    from {
+        opacity: 0;
+    }
+}
+
+.happy-cloud-chat__error {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--onboarding-problem);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 16px;
+}
+
+.happy-cloud-chat__error > p {
+    margin: 0;
+}
+
+/* Held at one height, field or not, so the transcript never moves for it. */
+.happy-cloud-chat__dock {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    width: 100%;
+    max-width: 640px;
+    min-height: 92px;
+    margin: 0 auto;
+    padding: 16px 24px 32px;
+}
+
+.happy-cloud-chat__compose {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+}
+
+.happy-cloud-chat__field {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.happy-cloud-chat__back {
+    position: absolute;
+    bottom: 24px;
+    left: 24px;
+    z-index: 2;
+    display: flex;
+}
+
+/* On the sky, as on every setup page: the primary in the sky's own ink. */
+.happy-cloud-chat .happy-button[data-variant="primary"] {
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+}
+
+.happy-cloud-chat .happy-button[data-variant="primary"] .happy-spinner {
+    color: var(--onboarding-action-label);
+}
+
+.happy-cloud-chat .happy-button[data-variant="primary"]:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--onboarding-action-label) 8%, var(--onboarding-foreground));
+}
+
+.happy-cloud-chat .happy-button[data-variant="ghost"] {
+    color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
+}

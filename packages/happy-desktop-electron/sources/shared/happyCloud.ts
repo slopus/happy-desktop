@@ -36,6 +36,8 @@ export interface HappyCloudServer {
      * through `DesktopHappyCloud.imageRead`. Absent when it has none.
      */
     readonly image?: { readonly thumbhash: string };
+    /** Its onboarding chat is not completed: the chat opens instead of connecting. */
+    readonly onboardingChatOpen?: true;
 }
 
 /** Whether a server name is one Happy Cloud could have issued. */

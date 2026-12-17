@@ -117,6 +117,8 @@ import {
     type HappyAgentSessionId,
     happyCloudServerLinkParse,
     happyAgentOnboardingCovers,
+    type HappyCloudOnboardingChatSnapshot,
+    type HappyCloudOnboardingChatStore,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -135,6 +137,7 @@ import {
     ZoomIndicator,
     ConnectionShell,
     CloudConnectScreen,
+    type CloudConnectScreenProps,
     type CloudConnectView,
     CloudInviteScreen,
     imageCropOpen,
@@ -2065,6 +2068,62 @@ function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
 }
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
+
+/** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
+function desktopCloudChatProps(
+    store: HappyCloudOnboardingChatStore,
+    chat: HappyCloudOnboardingChatSnapshot,
+    back: (() => void) | undefined,
+    externalOpen: ((url: string) => void) | undefined,
+): NonNullable<CloudConnectScreenProps["chat"]> {
+    const over = chat.completing || chat.completed !== undefined;
+    return {
+        messages: [
+            ...chat.items.map((item) => ({ id: item.id, role: item.role, text: item.text })),
+            ...(chat.sending
+                ? [
+                      {
+                          id: chat.sending.key,
+                          role: "user" as const,
+                          text: chat.sending.text,
+                          sending: true as const,
+                      },
+                  ]
+                : []),
+        ],
+        // Before the first read the agent is starting; after, it is typing while it works.
+        working:
+            !over &&
+            !chat.error &&
+            (!chat.loaded || chat.status === "working" || chat.sending !== undefined),
+        input:
+            chat.input.kind === "text"
+                ? {
+                      kind: "text",
+                      value: chat.text,
+                      ...(chat.input.placeholder === null
+                          ? {}
+                          : { placeholder: chat.input.placeholder }),
+                  }
+                : chat.input,
+        ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
+        ...(chat.error
+            ? {
+                  error: {
+                      message: chat.error.message,
+                      ...(chat.error.retry ? { retry: true } : {}),
+                  },
+              }
+            : {}),
+        ...(back ? { back: { onSelect: back } } : {}),
+        ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
+        onTextChange: store.textUpdate,
+        onTextSubmit: store.textSubmit,
+        onOptionPick: store.optionPick,
+        onComplete: store.completeTap,
+        onRetry: store.errorRetry,
+    };
+}
 /**
  * Happy Cloud's screens: in the rail's "+" tab while it is selected (`tab`),
  * otherwise full window over everything else.
@@ -2108,6 +2167,12 @@ function DesktopCloudConnect(props: {
         () => props.ways.get().open,
         () => props.ways.get().open,
     );
+    const chatStore = view?.kind === "chat" ? props.store.chat() : undefined;
+    const chat = useSyncExternalStore(
+        chatStore?.subscribe ?? pictureSubscribeNone,
+        chatStore?.get ?? pictureNone,
+        chatStore?.get ?? pictureNone,
+    );
     if (!view) return null;
     // The tab draws what may stand in it while it is selected; the window, the rest.
     if ((tabSelected && desktopCloudConnectInTab(view)) !== (props.tab === true)) return null;
@@ -2116,6 +2181,16 @@ function DesktopCloudConnect(props: {
             appearance={appearance.mode}
             {...(props.tab ? { tab: true } : {})}
             createSteps={appCloudServerCreateSteps}
+            {...(chatStore && chat && view.kind === "chat"
+                ? {
+                      chat: desktopCloudChatProps(
+                          chatStore,
+                          chat,
+                          view.back ? props.store.chatBack : undefined,
+                          props.externalOpen,
+                      ),
+                  }
+                : {})}
             {...(localSetUp || remoteUsable ? {} : { local: { onOpen: props.localHappy.open } })}
             {...(props.externalOpen ? { onExternalOpen: props.externalOpen } : {})}
             {...(pictureStore && picture
