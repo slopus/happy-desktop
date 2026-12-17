@@ -11,6 +11,8 @@ export interface HappyAgentAutomatonStatusCardProps {
     now: number;
     /** What the card opens with above the status, such as whose status it is. */
     lead?: ReactNode;
+    /** What the card closes with below the status, such as a log of its work. */
+    foot?: ReactNode;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -49,6 +51,7 @@ export function HappyAgentAutomatonStatusCard(props: HappyAgentAutomatonStatusCa
             {status.summary === "" ? null : (
                 <p className="happy-automaton-status__summary">{status.summary}</p>
             )}
+            {props.foot}
         </section>
     );
 }

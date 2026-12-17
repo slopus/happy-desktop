@@ -5,9 +5,10 @@
  *
  *   page        an endless dotted canvas filling the page, the window's band laid
  *               over its top; the automaton's card stands at the base
- *   card        a 320px square, 20px inside: face, name and kind at its head,
- *               the status at its foot, the summary clamped to four lines
- *   identity    48px face over name 20/28 600 · kind 13/18, 12px apart
+ *   card        a 360px square, 20px inside: face with name and kind beside it,
+ *               the status (summary clamped to two lines), then its log
+ *               filling the rest: mono 11/16 lines, newest at the foot, scrolling
+ *   identity    44px face · name 20/28 600 over kind 13/18, 12px apart
  *   status      1px rim, 10px radius, 16px from the frame to the ink on every side;
  *               pill and updated time, title 15/20 600, summary 13/20, 8px apart
  */
@@ -57,38 +58,108 @@
     pointer-events: auto;
 }
 
-/* The automaton's own card at the base: a square tile, whose face and name
-   head it and whose status settles at its foot. */
+/* The automaton's own card at the base: a square tile, a character's, headed
+   by its face and name, then where it stands, then its log at the foot. */
 .happy-automaton-status.happy-automaton__card {
     gap: 8px;
-    width: 320px;
-    height: 320px;
+    width: 360px;
+    height: 360px;
     padding: 20px;
 }
 
-.happy-automaton__card > .happy-automaton-status__head {
-    margin-top: auto;
+.happy-automaton__card > .happy-automaton__identity {
+    margin-bottom: 8px;
+}
+
+.happy-automaton__card .happy-automaton-status__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .happy-automaton__card .happy-automaton-status__summary {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
-    -webkit-line-clamp: 4;
+    -webkit-line-clamp: 2;
+}
+
+/* The log takes the rest of the tile: quiet monospace lines, oldest at the
+   top and newest at the foot. Its scrollport runs bottom up, so it opens on the
+   newest line and keeps it in view as lines arrive. */
+.happy-automaton__log,
+.happy-automaton__log-empty {
+    flex: 1 1 0%;
+    min-height: 0;
+    margin: 4px 0 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-automaton__log {
+    display: flex;
+    flex-direction: column;
+}
+
+.happy-automaton__log-viewport {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column-reverse;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.happy-automaton__log-lines {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-automaton__log-line {
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    line-height: 16px;
+}
+
+.happy-automaton__log-time {
+    flex: none;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.happy-automaton__log-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.happy-automaton__log-empty {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 20px;
 }
 
 .happy-automaton__identity {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
     min-width: 0;
 }
 
 .happy-automaton__who {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
-    align-self: stretch;
     min-width: 0;
 }
 

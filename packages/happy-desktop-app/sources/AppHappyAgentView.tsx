@@ -6182,6 +6182,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         />
                     )}
                     clock={session.clock}
+                    workspace={session.workspace}
                 />
             );
         }

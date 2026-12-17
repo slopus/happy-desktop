@@ -24,6 +24,8 @@ import {
     happyAgentConversationProject,
     happyAgentTurnStartedAt,
     happyAgentConversationAgentAuthor,
+    happyAgentAutomatonLog,
+    type HappyAgentAutomatonLogLine,
     messageImageNameOf,
     type HappyAgentTranscriptDisplay,
 } from "./happyAgentConversationProject.js";
@@ -681,6 +683,9 @@ function chatDraftless(
     return rest;
 }
 
+/** The log of a conversation that is not an automaton's. */
+const NO_AUTOMATON_LOG: readonly HappyAgentAutomatonLogLine[] = [];
+
 export interface HappyAgentChatSnapshot {
     readonly sessionId: HappyAgentSessionId;
     /**
@@ -690,6 +695,11 @@ export interface HappyAgentChatSnapshot {
     readonly agentAuthor?: ConversationAuthor;
     /** How much of the transcript is shown; see `HappyAgentTranscriptDisplay`. */
     readonly transcriptDisplay: HappyAgentTranscriptDisplay;
+    /**
+     * An automaton's log, oldest first: its `automaton_log` lines, which its
+     * chat never shows; empty for any other conversation.
+     */
+    readonly automatonLog: readonly HappyAgentAutomatonLogLine[];
     readonly connection: SessionState["connection"];
     readonly ready: boolean;
     readonly archived: boolean;
@@ -965,6 +975,7 @@ export function happyAgentChatStoreCreate(
     const store = createStore<HappyAgentChatSnapshot>()(() => ({
         sessionId,
         transcriptDisplay: deps.transcriptDisplay?.get() ?? "full",
+        automatonLog: NO_AUTOMATON_LOG,
         connection: "connecting",
         session: { type: "loading" },
         modelLocked: false,
@@ -1279,6 +1290,10 @@ export function happyAgentChatStoreCreate(
         const retrying = happyAgentRetryingProject(connected?.activity.retrying);
         const openImage = openImageProject(entries, openImageRef);
         const fileEdits = fileEditsProject(elements, previous.fileEdits);
+        const automatonLog =
+            transcriptDisplay === "automatonReplies"
+                ? happyAgentAutomatonLog(elements, previous.automatonLog)
+                : NO_AUTOMATON_LOG;
         const next: HappyAgentChatSnapshot = {
             sessionId,
             connection: connected?.connection ?? "connecting",
@@ -1323,6 +1338,7 @@ export function happyAgentChatStoreCreate(
             detachedBackgroundProcessIds,
             modelLocked: connected?.modelLocked ?? false,
             transcriptDisplay,
+            automatonLog,
             ...(ownAgent === undefined
                 ? {}
                 : { agentAuthor: happyAgentConversationAgentAuthor(ownAgent) }),
