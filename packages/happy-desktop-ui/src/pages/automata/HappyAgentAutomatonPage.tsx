@@ -15,7 +15,7 @@ import {
     type HappyAgentAutomatonCanvasWidgetView,
 } from "./HappyAgentAutomatonCanvasLayer";
 import { PanelHeader } from "../../PanelHeader";
-import { TaskLayout } from "../../TaskLayout";
+import { TASK_LAYOUT_PANE_MIN_WIDTH, TaskLayout } from "../../TaskLayout";
 import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
 
 /** The chat panel's width as the canvas first gives it room, as a Surface's chat. */
@@ -132,9 +132,9 @@ export interface HappyAgentAutomatonPageProps {
  * person is writing elsewhere, such as in the chat, nothing takes focus: a
  * "Needs your input" chip above the card does that when pressed.
  *
- * The panel's show and hide control is the split's own, at the canvas's
- * trailing top corner, so opening and closing the chat moves nothing on the
- * canvas but its width. The chat has no header or close control of its own.
+ * The canvas can pan all the way down to the split's minimum pane width.
+ * When even that won't fit beside chat, chat covers the canvas and the
+ * split's corner toggle stays above it to bring the canvas back.
  */
 export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
     const { automaton } = props;
@@ -339,6 +339,7 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             className={["happy-automaton-layout", props.className].filter(Boolean).join(" ")}
             defaultSize={{ kind: "fixed", side: CHAT_PANEL_WIDTH }}
             main={canvas}
+            mainReadableWidth={TASK_LAYOUT_PANE_MIN_WIDTH}
             onSideCollapsedChange={(collapsed) => props.onChatOpenChange(!collapsed)}
             side={
                 <div className="happy-automaton-chat" data-happy-desktop-ui="happy-automaton-chat">

@@ -806,8 +806,9 @@ function LivePage(props: {
     readonly view: HappyAgentAutomatonView;
     readonly canvas: HappyAgentAutomatonCanvasLayerProps;
     readonly chat: ReactNode;
-    readonly open: boolean;
+    readonly defaultOpen: boolean;
 }) {
+    const [chatOpen, setChatOpen] = useState(props.defaultOpen);
     const [moved, setMoved] = useState<ReadonlyMap<string, { x: number; y: number }>>(new Map());
     const [dismissing, setDismissing] = useState<ReadonlySet<string>>(new Set());
     const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
@@ -843,9 +844,9 @@ function LivePage(props: {
             model={MODEL}
             onInstructionsOpen={noop}
             chat={props.chat}
-            chatOpen={props.open}
+            chatOpen={chatOpen}
             now={NOW}
-            onChatOpenChange={noop}
+            onChatOpenChange={setChatOpen}
         />
     );
 }
@@ -965,7 +966,7 @@ function page(
                 <LivePage
                     canvas={canvas ?? ACTIVITY_CANVAS}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
-                    open={open}
+                    defaultOpen={open}
                     view={view}
                 />
             </AppShell>
@@ -1138,6 +1139,15 @@ export function HappyAgentAutomataBlueprintPage() {
                 window={WINDOW}
             >
                 {page(automaton(ongoing), REPLIES, true)}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="At the minimum window size, chat fills the workspace. Use the top-right toggle to return to the canvas and reopen the draft."
+                label="Narrow window, chat open"
+                number="01b"
+                screen="01b-narrow-chat-open-760x670"
+                window={{ width: 760, height: 670 }}
+            >
+                {page(automaton(ongoing), REPLIES, true, "Show me both highlights.")}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same automaton with the chat folded away: the canvas takes the whole width and the split's own control at its corner opens the chat again."
