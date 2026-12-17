@@ -15,11 +15,6 @@ export type HappyAgentSurfaceChatPanelState =
 export interface HappyAgentSurfaceChatPanelProps {
     /** The Surface's name, which the panel says the chat is shared within. */
     surfaceName: string;
-    /**
-     * What the header says beside "Chat", in place of whom the chat is shared
-     * with: an automaton's chat says it shows replies alone.
-     */
-    scope?: string;
     state: HappyAgentSurfaceChatPanelState;
     onClose: () => void;
     /** The conversation itself — transcript and composer — while the chat is open. */
@@ -77,7 +72,7 @@ export function HappyAgentSurfaceChatPanel(props: HappyAgentSurfaceChatPanelProp
                 <div className="happy-agent-surface-chat__lead">
                     <h2 className="happy-agent-surface-chat__title">Chat</h2>
                     <span className="happy-agent-surface-chat__scope">
-                        {props.scope ?? `Shared with everyone in ${props.surfaceName}`}
+                        Shared with everyone in {props.surfaceName}
                     </span>
                 </div>
                 <Button

@@ -1213,8 +1213,11 @@ export function authorAvatar(author: ConversationAuthor): {
         author.imageUrl ?? (author.avatar ? thumbhashDataUrl(author.avatar.thumbhash) : undefined);
     return {
         ...(imageUrl === undefined ? {} : { imageUrl }),
-        // A team member without a photo wears the placeholder their user id picks.
-        ...(author.userId === undefined ? {} : { placeholderSeed: author.userId }),
+        // An author without a photo wears its own placeholder: a team member
+        // the one their user id picks, an agent named as a bot the one its row does.
+        ...((author.placeholderSeed ?? author.userId) === undefined
+            ? {}
+            : { placeholderSeed: author.placeholderSeed ?? author.userId }),
         brandAvatar: author.agentRole === "default",
     };
 }

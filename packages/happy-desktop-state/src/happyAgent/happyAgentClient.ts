@@ -1187,11 +1187,7 @@ export function happyAgentWorkspaceClientCreate(
         deps.cloudRequest,
     );
     let sessionListStore: HappyAgentSessionListStore | undefined;
-    /**
-     * Groups made for one agent alone and listed nowhere, which their owners
-     * learn and the conversation list accepts: a Surface chat's workspace,
-     * and an automaton's root agent's.
-     */
+    /** Surface chat workspaces, which the Surfaces learn and the conversation list accepts. */
     const surfaceChatGroups = happyAgentSurfaceChatGroupsCreate();
     let agentIdentities: HappyAgentAgentIdentitySource | undefined;
     let inboxStore: HappyAgentInboxStore | undefined;
@@ -1308,7 +1304,6 @@ export function happyAgentWorkspaceClientCreate(
             request,
             sync: deps.connection.sync,
             endpoint: deps.client.endpoint,
-            chatFound: surfaceChatGroups.add,
         }));
     };
     /**
@@ -1620,6 +1615,16 @@ export function happyAgentWorkspaceClientCreate(
                     connectMutationSubscribe: deps.connectMutationSubscribe,
                     output: deps.sessionListOutput,
                     surfaceChatGroups: surfaceChatGroups.groups,
+                    automatonGroups: {
+                        has: (groupId) =>
+                            automataOf()
+                                ?.list()
+                                .get()
+                                .automata.some((automaton) => automaton.agentId === groupId) ===
+                            true,
+                        subscribe: (listener) =>
+                            automataOf()?.list().subscribe(listener) ?? (() => undefined),
+                    },
                     agentsRead: () => agentTitles?.get(),
                     // A Happy Cloud task's and subtask's window each keep the
                     // reader's own layout, on this machine alone.
@@ -2385,6 +2390,7 @@ export function happyAgentWorkspaceClientCreate(
                         agentIdentities: (agentIdentities ??= happyAgentAgentIdentitySourceCreate({
                             client: deps.client,
                             list: workspace.sessionList(),
+                            ...(automataOf() ? { automata: automataOf()!.list() } : {}),
                         })),
                         output: deps.chatOutput
                             ? (event) => deps.chatOutput?.(sessionId, event)
