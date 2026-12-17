@@ -2954,6 +2954,10 @@ export function happyAgentWorkspaceStoreCreate(
             seenSent?: string;
             /** When that read was sent; the server keeps a reader's "here" a minute. */
             seenSentAt?: number;
+            /** The next "still here" read, while the conversation is open and on screen. */
+            beat?: ReturnType<typeof setTimeout>;
+            /** Whether the view that last showed the conversation is still on screen. */
+            live?: () => boolean;
         }
     >();
     let acquisitionGeneration = 0;
@@ -3695,7 +3699,11 @@ export function happyAgentWorkspaceStoreCreate(
      * yet read is reported as soon as the reader has seen past it, whether or
      * not the conversation counts as unread.
      */
-    const conversationRead = (conversationId: HappyAgentSessionId, knownUnread?: boolean): void => {
+    const conversationRead = (
+        conversationId: HappyAgentSessionId,
+        knownUnread?: boolean,
+        beat?: boolean,
+    ): void => {
         if (revealPending?.conversationId === conversationId) return;
         if (revealSighting?.conversationId === conversationId) return;
         const kept = conversationReadsKept();
@@ -3707,26 +3715,27 @@ export function happyAgentWorkspaceStoreCreate(
         const through = readThrough.get(conversationId);
         if (through === undefined) return;
         const read = client.conversationReads()?.get().reads.get(conversationId);
+        // Whatever is unread, a read goes whenever the newest message on screen
+        // moves on, no more often than reads are spaced, and once a minute while
+        // the reader stays (`beat`): it is how the others see how far the reader
+        // read, and that they were here. One held back by the spacing goes from
+        // the timer `conversationReadSchedule` set when the message moved on.
+        const now = Date.now();
+        const seen =
+            beat === true ||
+            (through.seenSent !== through.seen && now - through.sentAt >= READ_THROUGH_SPACING_MS);
         // A read through a message already sent is waited on, not sent again.
         const mentioned =
             read !== undefined &&
             read.mentions > 0 &&
             read.readMessageId !== through.seen &&
             through.sent !== through.seen;
-        if (mentioned) {
-            through.sentAt = Date.now();
-            through.sent = through.seen;
-        }
-        // Whatever is unread, a read goes whenever the newest message on screen
-        // moves on, and once a minute while it stands: it is how the others
-        // see how far the reader read, and that they were here.
-        const now = Date.now();
-        const seen =
-            through.seenSent !== through.seen || now - (through.seenSentAt ?? 0) >= SEEN_SPACING_MS;
+        if (mentioned) through.sent = through.seen;
         if (seen || mentioned || knownUnread === true) {
             through.seenSentAt = now;
             through.seenSent = through.seen;
             through.sentAt = now;
+            conversationReadBeat(conversationId);
         }
         list.sessionRead(conversationId, knownUnread === true || mentioned || seen, through.seen);
     };
@@ -3735,6 +3744,25 @@ export function happyAgentWorkspaceStoreCreate(
     const READ_THROUGH_SPACING_MS = 2_000;
     /** The server writes when a reader was last here at most once a minute (5). */
     const SEEN_SPACING_MS = 60_000;
+    /** Says again, a minute after the last read, that the reader is still here. */
+    const conversationReadBeat = (conversationId: HappyAgentSessionId): void => {
+        const through = readThrough.get(conversationId);
+        if (through === undefined) return;
+        clearTimeout(through.beat);
+        const wait = Math.max(0, (through.seenSentAt ?? 0) + SEEN_SPACING_MS - Date.now());
+        through.beat = setTimeout(() => {
+            through.beat = undefined;
+            // Left, or no longer on screen: the next sight of it starts again.
+            if (
+                disposed ||
+                openId !== conversationId ||
+                readThrough.get(conversationId) !== through
+            )
+                return;
+            if (through.live?.() !== true) return;
+            conversationRead(conversationId, undefined, true);
+        }, wait);
+    };
     const conversationReadSchedule = (conversationId: HappyAgentSessionId): void => {
         const through = readThrough.get(conversationId);
         if (through === undefined || through.timer !== undefined) return;
@@ -11516,13 +11544,23 @@ export function happyAgentWorkspaceStoreCreate(
                     chatStore?.historyGapFill();
                 const newest = committedNewestOf(shown.entries, entryIds);
                 const through = readThrough.get(conversationId);
+                if (through !== undefined) {
+                    through.live = viewer.live;
+                    // Back on screen after the beat lapsed: it starts again.
+                    if (through.beat === undefined && through.seenSentAt !== undefined)
+                        conversationReadBeat(conversationId);
+                }
                 if (
                     newest !== undefined &&
                     through?.seen !== newest &&
                     revealPending?.conversationId !== conversationId
                 ) {
                     if (through === undefined)
-                        readThrough.set(conversationId, { seen: newest, sentAt: 0 });
+                        readThrough.set(conversationId, {
+                            seen: newest,
+                            sentAt: 0,
+                            live: viewer.live,
+                        });
                     else through.seen = newest;
                     conversationReadSchedule(conversationId);
                 }
@@ -11543,6 +11581,7 @@ export function happyAgentWorkspaceStoreCreate(
             }
             // What was on screen before is not what the reader is taken to.
             clearTimeout(readThrough.get(conversationId)?.timer);
+            clearTimeout(readThrough.get(conversationId)?.beat);
             readThrough.delete(conversationId);
             const wanted = () =>
                 !disposed && revealPending?.nonce === nonce && openId === conversationId;
@@ -11665,7 +11704,10 @@ export function happyAgentWorkspaceStoreCreate(
             if (disposed) return;
             disposed = true;
             clearTimeout(revealGlowTimer);
-            for (const through of readThrough.values()) clearTimeout(through.timer);
+            for (const through of readThrough.values()) {
+                clearTimeout(through.timer);
+                clearTimeout(through.beat);
+            }
             readThrough.clear();
             const mark = taskPinGroupEditor?.mark;
             if (mark?.kind === "image" && mark.blob !== undefined) URL.revokeObjectURL(mark.url);

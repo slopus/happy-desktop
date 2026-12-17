@@ -59,17 +59,32 @@
 }
 
 /* Who read up to this message: faces stacked upward in the trailing padding,
-   level with the last line, laid over the row so they take no room. */
+   level with the last line, laid over the row so they take no room. The stack
+   stays inside the row: a short row shows the faces that fit, the rest behind
+   the newest one's edge. */
 .happy-message__readers {
     position: absolute;
+    top: 4px;
     right: 3px;
     bottom: 6px;
     display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
     z-index: 1;
+}
+
+/* A pinned message of the reader's own wears its pin in the same gutter, by
+   its first line; the faces take the one face's room above it. */
+.happy-message[data-own][data-pinned] .happy-message__readers {
+    top: 2px;
+    bottom: auto;
+    height: 14px;
 }
 
 .happy-message__readers-faces {
     display: flex;
+    flex: none;
     flex-direction: column-reverse;
     align-items: center;
 }
@@ -83,7 +98,7 @@
 }
 
 .happy-message__reader + .happy-message__reader {
-    margin-bottom: -4px;
+    margin-bottom: -8px;
 }
 
 /* "Seen by …" under the newest message, in the room the list keeps after it. */

@@ -185,8 +185,9 @@ export function happySeenStoreCreate(deps: {
             listeners.add(listener);
             if (following === undefined) {
                 following = new AbortController();
+                // Following answers at once with a bootstrap or a reconcile,
+                // which reads the first time.
                 const signal = AbortSignal.any([following.signal, life.signal]);
-                reread(signal);
                 void followLoop(signal).catch(noop);
             }
             return () => {

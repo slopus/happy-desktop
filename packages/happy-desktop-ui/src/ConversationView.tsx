@@ -850,8 +850,16 @@ export function ConversationView(props: ConversationViewProps) {
         newestMessageId = messageId;
         if (props.readMarks?.has(messageId)) readMarkRows.set(messageId, newestMessageRow);
     }
+    /* The label goes in the room the list keeps after its last row, so only a
+       newest message that is that last row says it: a tool row, a gap or a
+       queued message after it would be covered. */
+    const lastListEntry = listEntries[listEntries.length - 1];
     const newestSeen =
-        newestMessageId === undefined ? undefined : props.readMarks?.get(newestMessageId)?.label;
+        newestMessageId === undefined ||
+        lastListEntry === undefined ||
+        entryKey(lastListEntry) !== newestMessageRow
+            ? undefined
+            : props.readMarks?.get(newestMessageId)?.label;
     const readMarkOf = (
         entry: ConversationEntry,
     ): { readers?: readonly MessageReader[]; readersLabel?: string } => {
@@ -1561,6 +1569,7 @@ export function ConversationView(props: ConversationViewProps) {
                                         : {})}
                                     {...readMarkOf(entry)}
                                     {...(newestSeen !== undefined &&
+                                    !statusVisible &&
                                     entryKey(entry) === newestMessageRow
                                         ? { seenLabel: newestSeen }
                                         : {})}
