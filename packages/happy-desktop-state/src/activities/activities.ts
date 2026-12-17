@@ -19,8 +19,10 @@ export { happyAgentActivityIdRead } from "./activityRead.js";
 export function happyAgentActivitiesCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly sync: HappyAgentSync;
+    /** The server's public address, which activities' pictures are read from. */
+    readonly endpoint: string;
 }): HappyAgentActivities {
-    const api = happyAgentActivitiesApiCreate(deps.request);
+    const api = happyAgentActivitiesApiCreate(deps.request, deps.endpoint);
     let live: ReturnType<typeof activityLiveStoreCreate> | undefined;
     let references: ReturnType<typeof activityReferencesStoreCreate> | undefined;
     const agents = new Map<string, ReturnType<typeof activityAgentStoreCreate>>();

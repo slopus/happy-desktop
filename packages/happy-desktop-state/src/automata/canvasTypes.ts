@@ -1,5 +1,8 @@
 import type { HappyAgentActivityId } from "../activities/activityTypes.js";
-import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type {
+    ConversationGenUiDocument,
+    ConversationGenUiImage,
+} from "../conversation/conversationEntry.js";
 import type { UserError } from "../types.js";
 import type { HappyAgentAutomatonId } from "./automatonTypes.js";
 
@@ -34,8 +37,15 @@ export const HAPPY_AGENT_CANVAS_BASE: HappyAgentCanvasRect = { x: 0, y: 0, w: 12
 
 /** What a widget shows. */
 export type HappyAgentCanvasWidgetContent =
-    /** A Gen UI card, drawn as an activity's is. */
-    | { readonly kind: "genui"; readonly render: ConversationGenUiDocument }
+    /**
+     * A Gen UI card, drawn as an activity's is, with the pictures its render
+     * names as `media/<n>` at the widget's own media route.
+     */
+    | {
+          readonly kind: "genui";
+          readonly render: ConversationGenUiDocument;
+          readonly images: readonly ConversationGenUiImage[];
+      }
     /** One of the automaton's tree's activities, live. */
     | { readonly kind: "activity"; readonly activityId: HappyAgentActivityId }
     /**
@@ -130,7 +140,7 @@ export interface HappyAgentCanvasSnapshot {
     /** In the server's order; each keeps its object while its version is unchanged. */
     readonly widgets: readonly HappyAgentCanvasWidget[];
     readonly arrows: readonly HappyAgentCanvasArrow[];
-    /** The canvas's version as last read; `null` before the first read. */
+    /** The canvas's version as last read; `null` before the first read, or before its first change. */
     readonly version: string | null;
     readonly loading: boolean;
     readonly error: UserError | null;

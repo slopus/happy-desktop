@@ -1,4 +1,7 @@
-import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type {
+    ConversationGenUiDocument,
+    ConversationGenUiImage,
+} from "../conversation/conversationEntry.js";
 import type { UserError } from "../types.js";
 
 declare const happyAgentActivityIdBrand: unique symbol;
@@ -62,6 +65,8 @@ export interface HappyAgentLiveActivityHead {
 export interface HappyAgentLiveActivity extends HappyAgentLiveActivityHead {
     /** The compiled Gen UI render document, the same shape a direct card carries. */
     readonly render: ConversationGenUiDocument;
+    /** The pictures `render` names by `media/<n>`, at their bytes' addresses. */
+    readonly images: readonly ConversationGenUiImage[];
 }
 
 /**

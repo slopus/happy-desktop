@@ -1,4 +1,7 @@
-import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import type {
+    ConversationGenUiDocument,
+    ConversationGenUiImage,
+} from "../conversation/conversationEntry.js";
 import {
     HappyCloudRequestRefusal,
     type HappyCloudRequest,
@@ -166,20 +169,70 @@ export function happyAgentLiveActivityHeadRead(
     };
 }
 
-/** An activity with its card, or undefined when the value is not one. */
-export function happyAgentActivityRead(value: unknown): HappyAgentLiveActivity | undefined {
-    const head = happyAgentLiveActivityHeadRead(value);
-    const render = happyAgentGenUiRenderRead(recordOf(value)?.render);
-    return head && render ? { ...head, render } : undefined;
+/**
+ * A Gen UI card's pictures at their bytes' addresses: each `media/<n>` its
+ * `render` names is the `n`th item of the route `mediaUrl` names, addressed
+ * by the picture's ThumbHash so a changed one is read again. One this window
+ * cannot read is left out and keeps its placeholder.
+ */
+export function happyAgentGenUiImagesRead(
+    value: unknown,
+    mediaUrl: (index: number) => string,
+): readonly ConversationGenUiImage[] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry) => {
+        const image = recordOf(entry);
+        const index = isString(image?.file)
+            ? /^media\/(0|[1-9][0-9]{0,2})$/u.exec(image.file)?.[1]
+            : undefined;
+        if (
+            !image ||
+            index === undefined ||
+            !isNumber(image.width) ||
+            !isNumber(image.height) ||
+            !isString(image.thumbhash)
+        )
+            return [];
+        const url = mediaUrl(Number(index));
+        return [
+            {
+                file: image.file as string,
+                url: `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(image.thumbhash)}`,
+                width: image.width,
+                height: image.height,
+                thumbhash: image.thumbhash,
+            },
+        ];
+    });
 }
 
-function pageRead(value: unknown): HappyAgentActivityPage {
+/**
+ * An activity with its card and the pictures its card names, read from
+ * `GET /v0/activities/:id/media/:n` on `endpoint`; undefined when the value
+ * is not one.
+ */
+export function happyAgentActivityRead(
+    value: unknown,
+    endpoint: string,
+): HappyAgentLiveActivity | undefined {
+    const head = happyAgentLiveActivityHeadRead(value);
+    const render = happyAgentGenUiRenderRead(recordOf(value)?.render);
+    if (!head || !render) return undefined;
+    const base = `${endpoint.replace(/\/$/u, "")}/v0/activities/${encodeURIComponent(head.id)}/media/`;
+    const images = happyAgentGenUiImagesRead(
+        recordOf(value)?.images,
+        (index) => `${base}${String(index)}`,
+    );
+    return { ...head, render, images };
+}
+
+function pageRead(value: unknown, endpoint: string): HappyAgentActivityPage {
     const page = recordOf(value);
     if (!page || !Array.isArray(page.items))
         throw new Error("Happy Cloud answered without a list of activities.");
     return {
         // One the window cannot read is left out rather than failing the list.
-        items: page.items.flatMap((item) => happyAgentActivityRead(item) ?? []),
+        items: page.items.flatMap((item) => happyAgentActivityRead(item, endpoint) ?? []),
         nextCursor: isString(page.nextCursor) ? page.nextCursor : null,
     };
 }
@@ -241,7 +294,11 @@ export interface HappyAgentActivitiesApi {
     ): Promise<HappyAgentActivityPage>;
 }
 
-export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): HappyAgentActivitiesApi {
+export function happyAgentActivitiesApiCreate(
+    request: HappyCloudRequest,
+    /** The server's public address, which an activity's pictures are read from. */
+    endpoint: string,
+): HappyAgentActivitiesApi {
     /** One activity, and whether one of the reader's views lists it (`view`; a server without it lists all). */
     const oneRead = async (
         id: HappyAgentActivityId,
@@ -255,7 +312,7 @@ export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): Happy
                 undefined,
                 signal,
             );
-            const activity = happyAgentActivityRead(answer);
+            const activity = happyAgentActivityRead(answer, endpoint);
             if (!activity) throw new Error("Happy Cloud answered without the activity.");
             return { activity, listed: recordOf(answer)?.view !== null };
         } catch (error) {
@@ -277,6 +334,7 @@ export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): Happy
                     undefined,
                     signal,
                 ),
+                endpoint,
             ),
         read: async (id, signal) => (await oneRead(id, signal))?.activity ?? null,
         listedRead: async (id, signal) => {
@@ -292,6 +350,7 @@ export function happyAgentActivitiesApiCreate(request: HappyCloudRequest): Happy
                     undefined,
                     signal,
                 ),
+                endpoint,
             ),
     };
 }

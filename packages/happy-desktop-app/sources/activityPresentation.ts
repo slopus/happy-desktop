@@ -93,6 +93,7 @@ export function activityCardOf(
         title: activity.title,
         agent: activityAgentOf(activity, world),
         render: activity.render,
+        images: activity.images,
         state: activity.state,
         outcome: activity.outcome,
         status: activity.status,

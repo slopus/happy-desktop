@@ -292,7 +292,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             title: widget.title,
             body:
                 content.kind === "genui"
-                    ? { kind: "genui", render: content.render }
+                    ? { kind: "genui", render: content.render, images: content.images }
                     : content.kind === "activity"
                       ? { kind: "activity", card: activity ? activityCard(activity) : null }
                       : content.kind === "markdown"
