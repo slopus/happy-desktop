@@ -1,0 +1,44 @@
+/*
+ * OneTimeCode: a sign-in code, large and in two groups, with the time it has
+ * left and a copy action on the same line.
+ */
+
+.happy-one-time-code {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.happy-one-time-code__digits {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    color: var(--text);
+    font-family: var(--happy-font-mono);
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    line-height: 34px;
+    letter-spacing: 0.04em;
+    user-select: all;
+}
+
+.happy-one-time-code[data-expired] .happy-one-time-code__digits {
+    color: var(--text-secondary);
+}
+
+.happy-one-time-code__left {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    line-height: 18px;
+}
+
+.happy-one-time-code__copy {
+    margin-left: auto;
+}

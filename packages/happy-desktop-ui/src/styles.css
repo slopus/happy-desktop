@@ -149,6 +149,7 @@
 @import "./styles/person-open.css";
 @import "./styles/delegated-agent.css";
 @import "./styles/wait-ring.css";
+@import "./styles/one-time-code.css";
 @import "./styles/usage-ring.css";
 @import "./styles/pool-dial.css";
 @import "./styles/cloud-pool-summary.css";

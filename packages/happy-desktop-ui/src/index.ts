@@ -687,6 +687,8 @@ export { UsageRing, type UsageRingProps, type UsageRingTone, usageRingTone } fro
 export { PoolDial, type PoolDialProps, type PoolDialSize } from "./PoolDial";
 export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
 export { WaitRing, type WaitRingProps, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
+export { OneTimeCode, type OneTimeCodeProps } from "./OneTimeCode";
+export { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCode";
 export { WorkspaceLifecycleLane, type WorkspaceLifecycleLaneProps } from "./WorkspaceLifecycleLane";
 export {
     WorkspaceLifecycleNotice,
@@ -1788,6 +1790,11 @@ export {
     type HappyAgentClusterSecretDeleteDialogProps,
     type HappyAgentClusterSecretEditDialogProps,
 } from "./pages/settings/HappyAgentClusterSecretDialogs";
+export {
+    HappyAgentClusterSecretCodePanel,
+    type HappyAgentClusterSecretCode,
+    type HappyAgentClusterSecretCodeSource,
+} from "./pages/settings/HappyAgentClusterSecretCodePanel";
 export {
     happyAgentClusterSecretDraftCreate,
     type HappyAgentClusterSecretScope,

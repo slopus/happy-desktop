@@ -706,3 +706,195 @@ describe("secret scopes and expiry", () => {
         });
     });
 });
+
+describe("2FA secrets", () => {
+    const SEED = "JBSWY3DPEHPK3PXP";
+    const github = {
+        ...sentry,
+        id: "t1o2t3p4g5i6t7h8u9b0a1b2",
+        type: "totp",
+        name: "GitHub",
+        description: "Work account",
+        public: {
+            issuer: "GitHub",
+            account: "steve@x.com",
+            algorithm: "SHA1",
+            digits: 6,
+            period: 30,
+        },
+        uses: ["otp"],
+        version: "v-github-1",
+    };
+
+    /** The catalog over the client, and the cluster's own routes, which 2FA secrets go through, from a queue. */
+    function openTotp(routes: Record<string, unknown>, now?: () => number) {
+        const wire = cluster({ "GET /v0/cluster/secrets?limit=100": listOf(github) });
+        const client = new HappyAgentClient({ endpoint: "http://cloud.test", fetch: wire.fetch });
+        const requests: {
+            method: string;
+            path: string;
+            body: unknown;
+            headers: unknown;
+        }[] = [];
+        const store = happyAgentClusterSecretsStoreCreate({
+            client,
+            request: async (method, path, body, headers) => {
+                if (path === "v0/permissions")
+                    return { role: "admin", granted: ["secrets.own"], permissions: [] };
+                requests.push({ method, path, body, headers });
+                return routes[`${method} ${path}`];
+            },
+            ...(now ? { now } : {}),
+        });
+        opened.push(store);
+        store.subscribe(() => undefined);
+        return { store, requests, sent: wire.sent };
+    }
+
+    it("lists a 2FA secret with its code settings and nothing else", async () => {
+        const { store } = openTotp({});
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+        expect(store.get().secrets).toEqual([
+            expect.objectContaining({
+                type: "totp",
+                name: "GitHub",
+                uses: ["otp"],
+                public: {
+                    issuer: "GitHub",
+                    account: "steve@x.com",
+                    algorithm: "SHA1",
+                    digits: 6,
+                    period: 30,
+                },
+            }),
+        ]);
+    });
+
+    it("creates one from a setup key or a link through the cluster's own route", async () => {
+        const { store, requests, sent } = openTotp({
+            "POST v0/cluster/secrets": { secret: github },
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+
+        await store.secretCreate({
+            type: "totp",
+            name: "GitHub",
+            description: "Work account",
+            owner: "me",
+            uses: ["otp"],
+            public: { algorithm: "SHA1", digits: 6, period: 30 },
+            material: { seed: SEED },
+        });
+        const uri = `otpauth://totp/GitHub:steve%40x.com?secret=${SEED}&issuer=GitHub`;
+        await store.secretCreate({
+            type: "totp",
+            name: "GitHub",
+            description: "",
+            owner: "me",
+            uses: ["otp"],
+            public: {},
+            material: { uri },
+        });
+
+        expect(requests.map(({ method, path, body }) => ({ method, path, body }))).toEqual([
+            {
+                method: "POST",
+                path: "v0/cluster/secrets",
+                body: {
+                    type: "totp",
+                    name: "GitHub",
+                    description: "Work account",
+                    owner: "me",
+                    uses: ["otp"],
+                    public: { algorithm: "SHA1", digits: 6, period: 30 },
+                    material: { seed: SEED },
+                    mutationId: expect.any(String),
+                },
+            },
+            {
+                method: "POST",
+                path: "v0/cluster/secrets",
+                body: {
+                    type: "totp",
+                    name: "GitHub",
+                    description: "",
+                    owner: "me",
+                    uses: ["otp"],
+                    public: {},
+                    material: { uri },
+                    mutationId: expect.any(String),
+                },
+            },
+        ]);
+        expect(sent.some((request) => request.method === "POST")).toBe(false);
+        expect(JSON.stringify(store.get())).not.toContain(SEED);
+    });
+
+    it("changes one at its version through the cluster's own route, keeping the seed with null", async () => {
+        const { store, requests, sent } = openTotp({
+            [`PATCH v0/cluster/secrets/${github.id}`]: {
+                secret: { ...github, description: "Personal account", version: "v-github-2" },
+            },
+        });
+        await vi.waitFor(() => expect(store.get().loading).toBe(false));
+
+        await store.secretUpdate(github.id, "v-github-1", {
+            description: "Personal account",
+            material: { seed: null },
+        });
+
+        expect(requests).toEqual([
+            {
+                method: "PATCH",
+                path: `v0/cluster/secrets/${github.id}`,
+                body: {
+                    description: "Personal account",
+                    material: { seed: null },
+                    mutationId: expect.any(String),
+                },
+                headers: { "if-match": "v-github-1" },
+            },
+        ]);
+        expect(sent.some((request) => request.method === "PATCH")).toBe(false);
+        expect(store.get().secrets[0]?.version).toBe("v-github-2");
+    });
+
+    it("reads a code with its expiry moved onto this machine's clock", async () => {
+        // The cluster's clock is 4.5 seconds ahead of this one.
+        const here = 1_755_400_010_000;
+        const { store, requests } = openTotp(
+            {
+                [`GET v0/cluster/secrets/${github.id}/code`]: {
+                    code: "123456",
+                    expiresAt: 1_755_400_020_000,
+                    period: 30,
+                    serverTime: here + 4_500,
+                },
+            },
+            () => here,
+        );
+
+        expect(await store.secretCodeRead(github.id)).toEqual({
+            code: "123456",
+            expiresAt: 1_755_400_015_500,
+            startedAt: 1_755_399_985_500,
+            period: 30,
+        });
+        expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+            `GET v0/cluster/secrets/${github.id}/code`,
+        ]);
+    });
+
+    it("refuses an answer that is not a code", async () => {
+        const { store } = openTotp({
+            [`GET v0/cluster/secrets/${github.id}/code`]: {
+                code: "12ab56",
+                expiresAt: 1,
+                period: 30,
+            },
+        });
+        await expect(store.secretCodeRead(github.id)).rejects.toThrow(
+            "Happy couldn’t read the code from the server.",
+        );
+    });
+});

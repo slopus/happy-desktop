@@ -33,6 +33,37 @@ const NOW = Date.UTC(2026, 10, 24, 18, 0, 0);
 const MINUTE = 60_000;
 const clock = happyAgentClusterSecretClockAt(NOW);
 
+/** A member's own 2FA key for a site. */
+const githubTotp: HappyAgentClusterSecretRow = {
+    id: "t1o2t3p4g5i6t7h8u9b0a1b2",
+    type: "totp",
+    name: "GitHub",
+    description: "Work account",
+    public: {
+        issuer: "GitHub",
+        account: "steve@acme.dev",
+        algorithm: "SHA1",
+        digits: 6,
+        period: 30,
+    },
+    uses: ["otp"],
+    scope: "global",
+    reach: { agents: [], hidden: 0 },
+    owner: "me",
+    access: MANAGE,
+    version: "v9",
+    updatedAt: "Nov 20, 2026",
+};
+
+/** A code 18 seconds from its end at the blueprint's now; it is read only when asked again. */
+const totpCode = { code: "492039", startedAt: NOW - 12_000, expiresAt: NOW + 18_000 };
+const totpSource = {
+    clock,
+    initial: totpCode,
+    read: () => Promise.resolve(totpCode),
+};
+const totpHiddenSource = { clock, read: () => Promise.resolve(totpCode) };
+
 /** An admin's view: team secrets of every type, one the role only uses, and their own. */
 const secrets: readonly HappyAgentClusterSecretRow[] = [
     {
@@ -143,6 +174,7 @@ const secrets: readonly HappyAgentClusterSecretRow[] = [
         version: "v5",
         updatedAt: "Nov 2, 2026",
     },
+    githubTotp,
 ];
 
 /**
@@ -297,6 +329,21 @@ const expiringDraft = filled(endpointDraft, {
     },
 });
 
+const totpDraft = filled(happyAgentClusterSecretDraftCreate("totp", "me"), {
+    name: "GitHub",
+    description: "Work account",
+    value: { kind: "otp", key: "JBSW Y3DP EHPK 3PXP" },
+});
+
+const totpLinkDraft = filled(happyAgentClusterSecretDraftCreate("totp", "me"), {
+    name: "GitHub",
+    description: "steve@acme.dev",
+    value: {
+        kind: "otp",
+        key: "otpauth://totp/GitHub:steve%40acme.dev?secret=JBSWY3DPEHPK3PXP&issuer=GitHub",
+    },
+});
+
 const gitDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "team"), {
     name: "GitLab deploy token",
     shape: {
@@ -408,6 +455,18 @@ const tokenDraft = filled(happyAgentClusterSecretDraftCreate("git_credential", "
 });
 
 /** An agent's proposal opened on a stored secret, as a `request_secret` card opens it. */
+/** A 2FA secret opened from the list, its code hidden or shown. */
+function TotpDetail(props: { readonly shown: boolean }) {
+    return (
+        <HappyAgentClusterSecretEditDialog
+            code={props.shown ? totpSource : totpHiddenSource}
+            onClose={noop}
+            onSave={resolved}
+            secret={githubTotp}
+        />
+    );
+}
+
 function Proposal(props: {
     readonly secret: HappyAgentClusterSecretRow;
     readonly prefill: Parameters<typeof happyAgentClusterSecretProposalOf>[1];
@@ -429,7 +488,7 @@ export function HappyCloudSecretsFlowPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Secrets on a Happy Cloud server: the typed catalog of endpoints, git credentials, SSH keys and environment bundles, grouped by who may see them (everyone, or one agent's own), each with the agents it is given to and a countdown when it expires, creating each type with an owner and lifetime, editing one with a replacement value, and deleting it. An agent's temporary request says how long it is kept. A local Happy Agent keeps its environment-bundle page."
+            summary="Settings › Secrets on a Happy Cloud server: the typed catalog of endpoints, git credentials, SSH keys, environment bundles and 2FA keys with their live codes, grouped by who may see them (everyone, or one agent's own), each with the agents it is given to and a countdown when it expires, creating each type with an owner and lifetime, editing one with a replacement value, and deleting it. An agent's temporary request says how long it is kept. A local Happy Agent keeps its environment-bundle page."
             title="Happy Cloud secrets flow"
             width={WINDOWS[0].width + 96}
         >
@@ -470,6 +529,24 @@ export function HappyCloudSecretsFlowPage() {
             </Screen>
             <Screen detail="a new SSH key, shown" number="06b" screen="06b-create-ssh-shown">
                 <Catalog dialog={{ kind: "create", draft: sshDraft, valuesShown: true }} />
+            </Screen>
+            <Screen detail="a new 2FA code from a setup key" number="06c" screen="06c-create-totp">
+                <Catalog dialog={{ kind: "create", draft: totpDraft, valuesShown: true }} />
+            </Screen>
+            <Screen
+                detail="a new 2FA code from a setup link, which carries its settings"
+                number="06d"
+                screen="06d-create-totp-link"
+            >
+                <Catalog dialog={{ kind: "create", draft: totpLinkDraft }} />
+            </Screen>
+            <Screen detail="a 2FA secret, its code hidden" number="10c" screen="10c-totp-hidden">
+                <Catalog />
+                <TotpDetail shown={false} />
+            </Screen>
+            <Screen detail="a 2FA secret's code, counting down" number="10d" screen="10d-totp-code">
+                <Catalog />
+                <TotpDetail shown />
             </Screen>
             <Screen
                 detail="a new environment bundle, hidden"

@@ -4,7 +4,12 @@ import {
     type HappyAgentClusterSecretLifetime,
 } from "./happyAgentClusterSecretExpiry";
 
-export type HappyAgentClusterSecretType = "endpoint" | "ssh_key" | "git_credential" | "environment";
+export type HappyAgentClusterSecretType =
+    | "endpoint"
+    | "ssh_key"
+    | "git_credential"
+    | "environment"
+    | "totp";
 /** Who a person may create a secret for: the team, or only themselves. */
 export type HappyAgentClusterSecretOwner = "me" | "team";
 /**
@@ -13,9 +18,23 @@ export type HappyAgentClusterSecretOwner = "me" | "team";
  * through a grant or a share.
  */
 export type HappyAgentClusterSecretScope = "global" | "agent";
-export type HappyAgentClusterSecretUse = "egress" | "git" | "ssh" | "mcp" | "environment";
+export type HappyAgentClusterSecretUse = "egress" | "git" | "ssh" | "mcp" | "environment" | "otp";
 export type HappyAgentClusterGitOperation = "read" | "write";
 export type HappyAgentClusterGitMethod = "ssh_key" | "password" | "token";
+/** How a 2FA secret's codes are made. */
+export type HappyAgentClusterTotpAlgorithm = "SHA1" | "SHA256" | "SHA512";
+/** How many digits a 2FA code has. */
+export type HappyAgentClusterTotpDigits = 6 | 7 | 8;
+
+/** A 2FA secret's public settings: the site and account, and how its codes are made. */
+export interface HappyAgentClusterTotpPublic {
+    readonly issuer?: string;
+    readonly account?: string;
+    readonly algorithm: HappyAgentClusterTotpAlgorithm;
+    readonly digits: HappyAgentClusterTotpDigits;
+    /** Seconds each code lasts. */
+    readonly period: number;
+}
 
 /** A secret's metadata by type, as the cluster publishes it. */
 export type HappyAgentClusterSecretDetails =
@@ -78,7 +97,8 @@ export type HappyAgentClusterSecretDetails =
               readonly expiresAt?: number;
           };
       }
-    | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } };
+    | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } }
+    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic };
 
 /**
  * A new secret with its write-only value, shaped as the cluster's create
@@ -129,7 +149,17 @@ export type HappyAgentClusterSecretCreateInput = {
           readonly uses: ("environment" | "mcp")[];
           readonly material: Record<string, string>;
       }
+    | {
+          readonly type: "totp";
+          /** With a link, what this leaves out the cluster reads from the link. */
+          readonly public: Partial<HappyAgentClusterTotpPublic>;
+          readonly uses: "otp"[];
+          readonly material: HappyAgentClusterTotpSeed;
+      }
 );
+
+/** A 2FA seed as typed: a site's setup key, or the `otpauth://` link in its QR code. */
+export type HappyAgentClusterTotpSeed = { readonly seed: string } | { readonly uri: string };
 
 interface GitPublicInput {
     server: string;
@@ -142,7 +172,10 @@ export type HappyAgentClusterSecretMaterial =
     | Record<string, string>
     | { privateKey: string; passphrase?: string }
     | { password: string }
-    | { token: string };
+    | { token: string }
+    | HappyAgentClusterTotpSeed
+    /** Keeps a 2FA secret's stored seed while its settings change. */
+    | { readonly seed: null };
 
 /**
  * A secret's new public metadata, of its own type. What the cluster derives
@@ -157,7 +190,8 @@ export type HappyAgentClusterSecretPublicChange =
           readonly knownHosts?: readonly string[];
       }
     | HappyAgentClusterGitPublicChange
-    | { readonly variables: readonly string[] };
+    | { readonly variables: readonly string[] }
+    | Partial<HappyAgentClusterTotpPublic>;
 
 export interface HappyAgentClusterGitPublicChange {
     readonly server: string;
@@ -222,7 +256,9 @@ export type HappyAgentClusterSecretValueDraft =
     | {
           readonly kind: "variables";
           readonly variables: readonly HappyAgentClusterSecretVariableDraft[];
-      };
+      }
+    /** A 2FA setup key or `otpauth://` link, told apart by the link's prefix. */
+    | { readonly kind: "otp"; readonly key: string };
 
 /** The metadata a new secret is created with, by type. */
 export type HappyAgentClusterSecretShapeDraft =
@@ -252,7 +288,14 @@ export type HappyAgentClusterSecretShapeDraft =
           /** Pinned host keys for an SSH key, one `known_hosts` line each. */
           readonly knownHosts: string;
       }
-    | { readonly type: "environment"; readonly mcp: boolean };
+    | { readonly type: "environment"; readonly mcp: boolean }
+    | {
+          readonly type: "totp";
+          readonly algorithm: HappyAgentClusterTotpAlgorithm;
+          readonly digits: HappyAgentClusterTotpDigits;
+          /** Seconds each code lasts, as typed. */
+          readonly period: string;
+      };
 
 /** A new secret while its form is open. Its value stays in this draft and nowhere else. */
 export interface HappyAgentClusterSecretCreateDraft {
@@ -270,6 +313,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPES: readonly HappyAgentClusterSecretT
     "git_credential",
     "ssh_key",
     "environment",
+    "totp",
 ];
 
 export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
@@ -277,7 +321,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
     {
         readonly label: string;
         readonly description: string;
-        readonly icon: "globe" | "branch" | "terminal" | "braces";
+        readonly icon: "globe" | "branch" | "terminal" | "braces" | "shield";
     }
 > = {
     endpoint: {
@@ -303,6 +347,12 @@ export const HAPPY_AGENT_CLUSTER_SECRET_TYPE_TEXT: Record<
         description: "Named variables, such as SENTRY_DSN, for MCP servers and agents.",
         icon: "braces",
     },
+    totp: {
+        label: "2FA code",
+        description:
+            "A two-factor setup key, so Happy shows its sign-in codes like an authenticator app. Agents get a code only when you approve each one.",
+        icon: "shield",
+    },
 };
 
 export const HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT: Record<HappyAgentClusterSecretUse, string> = {
@@ -311,6 +361,7 @@ export const HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT: Record<HappyAgentClusterSecret
     ssh: "SSH",
     mcp: "MCP servers",
     environment: "Environment",
+    otp: "2FA codes",
 };
 
 const GIT_METHOD_TEXT: Record<HappyAgentClusterGitMethod, string> = {
@@ -367,7 +418,91 @@ export function happyAgentClusterSecretDraftCreate(
                 shape: { type, mcp: false },
                 value: { kind: "variables", variables: [{ id: 1, name: "", value: "" }] },
             };
+        case "totp":
+            return {
+                ...common,
+                shape: { type, ...TOTP_DEFAULTS, period: String(TOTP_DEFAULTS.period) },
+                value: { kind: "otp", key: "" },
+            };
     }
+}
+
+/** The code settings nearly every site uses, and the cluster's defaults. */
+export const TOTP_DEFAULTS = { algorithm: "SHA1", digits: 6, period: 30 } as const;
+
+const OTPAUTH = /^otpauth:\/\//iu;
+
+/** Whether a typed 2FA key is an `otpauth://` link rather than a setup key. */
+export function happyAgentClusterTotpIsLink(key: string): boolean {
+    return OTPAUTH.test(key.trim());
+}
+
+/** A typed 2FA key as the cluster takes it: a link as `uri`, a setup key as `seed`. */
+export function happyAgentClusterTotpSeed(key: string): HappyAgentClusterTotpSeed {
+    const trimmed = key.trim();
+    return happyAgentClusterTotpIsLink(trimmed) ? { uri: trimmed } : { seed: trimmed };
+}
+
+/**
+ * The site and account an `otpauth://` link names, from its `issuer`
+ * parameter and its `Issuer:account` label, to suggest a name and
+ * description. The link is the site's, so this reads it as best it can.
+ */
+export function happyAgentClusterTotpLinkLabel(key: string): {
+    readonly issuer?: string;
+    readonly account?: string;
+} {
+    if (!happyAgentClusterTotpIsLink(key)) return {};
+    let url: URL;
+    try {
+        url = new URL(key.trim());
+    } catch {
+        return {};
+    }
+    let label: string;
+    try {
+        label = decodeURIComponent(url.pathname.replace(/^\/+/u, ""));
+    } catch {
+        label = "";
+    }
+    const colon = label.indexOf(":");
+    const issuer =
+        url.searchParams.get("issuer")?.trim() || label.slice(0, Math.max(colon, 0)).trim();
+    const account = (colon >= 0 ? label.slice(colon + 1) : label).trim();
+    return { ...(issuer ? { issuer } : {}), ...(account ? { account } : {}) };
+}
+
+/** Why a typed 2FA key can't be sent; `undefined` when it can. */
+function totpKeyError(key: string): string | undefined {
+    const trimmed = key.trim();
+    if (trimmed === "") return "Paste the setup key or the setup link.";
+    if (happyAgentClusterTotpIsLink(trimmed)) {
+        if (!/^otpauth:\/\/totp\//iu.test(trimmed))
+            return "Happy makes time-based codes only. This link is for another kind.";
+        let secret: string | null = null;
+        try {
+            secret = new URL(trimmed).searchParams.get("secret");
+        } catch {
+            return "This link can’t be read. Copy it again from the site.";
+        }
+        return secret ? undefined : "This link has no key. Copy it again from the site.";
+    }
+    const base32 = trimmed
+        .replace(/[\s-]+/gu, "")
+        .replace(/=+$/u, "")
+        .toUpperCase();
+    if (!/^[A-Z2-7]+$/u.test(base32))
+        return "A setup key has only the letters A to Z and the digits 2 to 7.";
+    if (base32.length < 16) return "This key is too short. Copy the whole key from the site.";
+    return undefined;
+}
+
+/** Why a typed code lifetime can't be sent; `undefined` when it can. */
+function totpPeriodError(period: string): string | undefined {
+    const seconds = Number(period.trim());
+    return Number.isInteger(seconds) && seconds >= 10 && seconds <= 300
+        ? undefined
+        : "Use 10 to 300 seconds.";
 }
 
 /** An empty value of the shape an existing secret takes, for replacing it. */
@@ -398,6 +533,8 @@ export function happyAgentClusterSecretValueDraftOf(
                     value: "",
                 })),
             };
+        case "totp":
+            return { kind: "otp", key: "" };
     }
 }
 
@@ -507,6 +644,9 @@ export function happyAgentClusterSecretValueErrors(
                 );
             }
             break;
+        case "otp":
+            add("key", totpKeyError(value.key));
+            break;
     }
     return errors;
 }
@@ -555,6 +695,9 @@ export function happyAgentClusterSecretCreateErrors(
             break;
         case "environment":
             break;
+        case "totp":
+            add("period", totpPeriodError(shape.period));
+            break;
     }
     return errors;
 }
@@ -579,6 +722,8 @@ export function happyAgentClusterSecretMaterial(
             return Object.fromEntries(
                 value.variables.map((variable) => [variable.name, variable.value]),
             );
+        case "otp":
+            return happyAgentClusterTotpSeed(value.key);
     }
 }
 
@@ -689,6 +834,23 @@ export function happyAgentClusterSecretCreateInput(
                           )
                         : {},
             };
+        case "totp": {
+            const key = value.kind === "otp" ? value.key : "";
+            /* A link carries its own settings; the form's would override them. */
+            return {
+                ...common,
+                type: "totp",
+                public: happyAgentClusterTotpIsLink(key)
+                    ? {}
+                    : {
+                          algorithm: shape.algorithm,
+                          digits: shape.digits,
+                          period: Number(shape.period.trim()),
+                      },
+                uses: ["otp"],
+                material: happyAgentClusterTotpSeed(key),
+            };
+        }
     }
 }
 
@@ -767,7 +929,19 @@ export function happyAgentClusterSecretSummary(secret: HappyAgentClusterSecretDe
         }
         case "environment":
             return secret.public.variables.join(", ");
+        case "totp":
+            return [secret.public.issuer, secret.public.account].filter(Boolean).join(" · ");
     }
+}
+
+/** How a 2FA secret's codes are made, in words, such as "6 digits, every 30 seconds". */
+export function happyAgentClusterTotpSettingsText(totp: HappyAgentClusterTotpPublic): string {
+    return [
+        `${String(totp.digits)} digits, every ${String(totp.period)} seconds`,
+        totp.algorithm === TOTP_DEFAULTS.algorithm ? "" : totp.algorithm,
+    ]
+        .filter(Boolean)
+        .join(", ");
 }
 
 /**
@@ -865,5 +1039,17 @@ export function happyAgentClusterSecretDraftFromPrefill(
                 nextId: names.length + 1,
             };
         }
+        case "totp":
+            return {
+                ...common,
+                // A 2FA secret is usually for one person's own account.
+                owner: prefill.owner ?? "me",
+                shape: {
+                    type: "totp",
+                    algorithm: prefill.public?.algorithm ?? TOTP_DEFAULTS.algorithm,
+                    digits: prefill.public?.digits ?? TOTP_DEFAULTS.digits,
+                    period: String(prefill.public?.period ?? TOTP_DEFAULTS.period),
+                },
+            };
     }
 }

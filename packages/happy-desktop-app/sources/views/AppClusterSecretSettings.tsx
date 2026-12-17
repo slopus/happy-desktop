@@ -43,6 +43,7 @@ export function AppClusterSecretSettings(props: {
             loading={snapshot.loading}
             {...(snapshot.error ? { error: snapshot.error.message } : {})}
             {...(props.unavailable === undefined ? {} : { unavailable: props.unavailable })}
+            onSecretCodeRead={(secretId) => store.secretCodeRead(secretId)}
             onSecretCreate={(input) => store.secretCreate(input)}
             onSecretDelete={(secretId, version) => store.secretDelete(secretId, version)}
             onSecretOwnerChange={(secretId, version, owner) =>

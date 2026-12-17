@@ -3,7 +3,9 @@ import {
     endpointHeaders,
     gitValueDraft,
     HAPPY_AGENT_CLUSTER_SECRET_USE_TEXT,
+    happyAgentClusterTotpIsLink,
     type HappyAgentClusterGitPublicChange,
+    type HappyAgentClusterTotpPublic,
     type HappyAgentClusterSecretDetails,
     type HappyAgentClusterSecretShapeDraft,
     type HappyAgentClusterSecretTargetDraft,
@@ -33,7 +35,8 @@ export type HappyAgentClusterSecretPublicDraft =
     | { readonly type: "endpoint"; readonly public: EndpointPublic }
     | { readonly type: "ssh_key"; readonly public: SshPublic }
     | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitPublicChange }
-    | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } };
+    | { readonly type: "environment"; readonly public: { readonly variables: readonly string[] } }
+    | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic };
 
 /** What an agent proposed to change on a stored secret, merged over what is stored. */
 export interface HappyAgentClusterSecretProposal {
@@ -143,6 +146,13 @@ export function happyAgentClusterSecretProposalOf(
                 public: variables ? { type: "environment", public: { variables } } : stored,
             };
         }
+        case "totp": {
+            if (stored.type !== "totp") break;
+            return {
+                ...common,
+                public: { type: "totp", public: { ...stored.public, ...prefill.public } },
+            };
+        }
     }
     return { ...common, public: stored };
 }
@@ -192,6 +202,13 @@ export function happyAgentClusterSecretShapeDraftOf(
         }
         case "environment":
             return { type: "environment", mcp: uses.includes("mcp") };
+        case "totp":
+            return {
+                type: "totp",
+                algorithm: current.public.algorithm,
+                digits: current.public.digits,
+                period: String(current.public.period),
+            };
     }
 }
 
@@ -277,6 +294,21 @@ export function happyAgentClusterSecretPublicFrom(
                               : [],
                 },
             };
+        case "totp": {
+            if (base.type !== "totp") return base;
+            /* A link brings its own settings, which the cluster reads from it. */
+            if (value?.kind === "otp" && happyAgentClusterTotpIsLink(value.key)) return base;
+            const period = Number(shape.period.trim());
+            return {
+                type: "totp",
+                public: {
+                    ...base.public,
+                    algorithm: shape.algorithm,
+                    digits: shape.digits,
+                    period: Number.isInteger(period) && period > 0 ? period : base.public.period,
+                },
+            };
+        }
     }
 }
 
@@ -353,6 +385,13 @@ export function happyAgentClusterSecretNeedsValue(
             [...next.public.variables].sort().join("\n")
             ? undefined
             : "Variables";
+    if (stored.type === "totp" && next.type === "totp") {
+        /* The issuer and account only name it; the seed makes codes by these. */
+        if (stored.public.algorithm !== next.public.algorithm) return "Algorithm";
+        if (stored.public.digits !== next.public.digits) return "Digits";
+        if (stored.public.period !== next.public.period) return "Period";
+        return undefined;
+    }
     return "Type";
 }
 
@@ -384,6 +423,8 @@ export function happyAgentClusterSecretValueDraftFor(
                     value: "",
                 })),
             };
+        case "totp":
+            return { kind: "otp", key: "" };
     }
 }
 
@@ -480,6 +521,14 @@ function publicRows(
     }
     if (a.type === "environment" && b.type === "environment")
         return [["Variables", list(a.public.variables), list(b.public.variables)]];
+    if (a.type === "totp" && b.type === "totp")
+        return [
+            ["Issuer", text(a.public.issuer ?? ""), text(b.public.issuer ?? "")],
+            ["Account", text(a.public.account ?? ""), text(b.public.account ?? "")],
+            ["Algorithm", text(a.public.algorithm), text(b.public.algorithm)],
+            ["Digits", text(String(a.public.digits)), text(String(b.public.digits))],
+            ["Period", text(`${String(a.public.period)}s`), text(`${String(b.public.period)}s`)],
+        ];
     return [];
 }
 

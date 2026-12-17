@@ -205,6 +205,18 @@ export type GenUiClusterSecretPrefill = GenUiClusterSecretCommon &
               /** Names from `public.variables` whose value is a file's contents. */
               readonly files?: readonly string[];
           }
+        | {
+              /** A 2FA setup key the person pastes, for codes like an authenticator app's. */
+              readonly type: "totp";
+              readonly uses?: readonly "otp"[];
+              readonly public?: {
+                  readonly issuer?: string;
+                  readonly account?: string;
+                  readonly algorithm?: "SHA1" | "SHA256" | "SHA512";
+                  readonly digits?: 6 | 7 | 8;
+                  readonly period?: number;
+              };
+          }
     );
 
 export type GenUiAction =
@@ -926,6 +938,34 @@ function clusterSecretPrefill(value: unknown): GenUiClusterSecretPrefill | undef
                     files: strings(source.files, 1, 256),
                 }),
             };
+        case "totp": {
+            const period = pub?.period;
+            return {
+                ...common,
+                type: "totp",
+                ...defined({
+                    uses: bounded(source.uses, (use) => oneOf(use, ["otp"] as const), 1, 1),
+                    public: pub
+                        ? defined({
+                              issuer: text(pub.issuer),
+                              account: text(pub.account),
+                              algorithm: oneOf(pub.algorithm, [
+                                  "SHA1",
+                                  "SHA256",
+                                  "SHA512",
+                              ] as const),
+                              digits: ([6, 7, 8] as const).find((count) => count === pub.digits),
+                              period:
+                                  Number.isInteger(period) &&
+                                  (period as number) >= 10 &&
+                                  (period as number) <= 300
+                                      ? (period as number)
+                                      : undefined,
+                          })
+                        : undefined,
+                }),
+            };
+        }
         default:
             return undefined;
     }

@@ -13,6 +13,7 @@ import {
     HappyAgentClusterSecretMoveDialog,
     type HappyAgentClusterSecretOwnerMove,
 } from "./HappyAgentClusterSecretDialogs";
+import type { HappyAgentClusterSecretCode } from "./HappyAgentClusterSecretCodePanel";
 import {
     happyAgentClusterSecretExpirySoon,
     happyAgentClusterSecretExpiryText,
@@ -115,11 +116,13 @@ export interface HappyAgentClusterSecretSettingsProps {
         version: string,
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
+    /** A 2FA secret's current code, on the reader's clock; without it no code is offered. */
+    onSecretCodeRead?(secretId: string): Promise<HappyAgentClusterSecretCode>;
 }
 
 /**
  * Settings › Secrets on Happy Cloud: the organization's typed catalog of
- * endpoints, git credentials, SSH keys and environment bundles, grouped by
+ * endpoints, git credentials, SSH keys, environment bundles and 2FA keys, grouped by
  * who may see each, the whole cluster or one agent, with the agents each is
  * given to.
  */
@@ -177,7 +180,7 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     <EmptyState
                         description={
                             canCreate
-                                ? "Store an API key, git credential, SSH key, or environment variables for agents. Values are write-only."
+                                ? "Store an API key, git credential, SSH key, environment variables, or a 2FA key. Values are write-only."
                                 : "Nobody has shared a secret with you yet, and your role can’t create one."
                         }
                         icon="lock"
@@ -244,6 +247,16 @@ export function HappyAgentClusterSecretSettings(props: HappyAgentClusterSecretSe
                     }
                     onSave={(version, input) => props.onSecretUpdate(opened.id, version, input)}
                     secret={opened}
+                    {...(props.onSecretCodeRead
+                        ? {
+                              code: {
+                                  clock: props.clock,
+                                  read: () =>
+                                      props.onSecretCodeRead?.(opened.id) ??
+                                      Promise.reject(new Error("No codes here.")),
+                              },
+                          }
+                        : {})}
                     {...(props.onSecretOwnerChange && move
                         ? {
                               ownerMove: move,
@@ -435,4 +448,5 @@ const TYPE_TONE = {
     git_credential: "orange",
     ssh_key: "gray",
     environment: "green",
+    totp: "indigo",
 } as const;

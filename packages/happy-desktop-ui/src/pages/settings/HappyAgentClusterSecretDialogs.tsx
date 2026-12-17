@@ -32,6 +32,9 @@ import {
     happyAgentClusterSecretDraftCreate,
     happyAgentClusterSecretMaterial,
     happyAgentClusterSecretValueErrors,
+    happyAgentClusterTotpIsLink,
+    happyAgentClusterTotpLinkLabel,
+    happyAgentClusterTotpSettingsText,
     type HappyAgentClusterGitMethod,
     type HappyAgentClusterGitOperation,
     type HappyAgentClusterSecretCreateDraft,
@@ -42,7 +45,13 @@ import {
     type HappyAgentClusterSecretUpdateInput,
     type HappyAgentClusterSecretValueDraft,
     type HappyAgentClusterSecretVariableDraft,
+    type HappyAgentClusterTotpAlgorithm,
+    type HappyAgentClusterTotpDigits,
 } from "./happyAgentClusterSecretDraft";
+import {
+    HappyAgentClusterSecretCodePanel,
+    type HappyAgentClusterSecretCodeSource,
+} from "./HappyAgentClusterSecretCodePanel";
 import {
     agentName,
     happyAgentClusterSecretOwnerText,
@@ -109,6 +118,9 @@ export function HappyAgentClusterSecretCreateDialog(
     props: HappyAgentClusterSecretCreateDialogProps,
 ) {
     const owner = props.owners[0] ?? "team";
+    /* A 2FA key is usually for the person's own account, so it starts personal where it may be. */
+    const ownerFor = (candidate: HappyAgentClusterSecretType): HappyAgentClusterSecretOwner =>
+        candidate === "totp" && props.owners.includes("me") ? "me" : owner;
     const [type, setType] = useState<HappyAgentClusterSecretType>("endpoint");
     const [draft, setDraft] = useState(props.initialDraft);
     const [attempted, setAttempted] = useState(props.initialAttempted ?? false);
@@ -157,7 +169,7 @@ export function HappyAgentClusterSecretCreateDialog(
                             <Button
                                 disabled={props.unavailable !== undefined}
                                 onClick={() =>
-                                    change(happyAgentClusterSecretDraftCreate(type, owner))
+                                    change(happyAgentClusterSecretDraftCreate(type, ownerFor(type)))
                                 }
                             >
                                 Continue
@@ -215,7 +227,12 @@ export function HappyAgentClusterSecretCreateDialog(
                                     key={candidate}
                                     onClick={() => setType(candidate)}
                                     onDoubleClick={() =>
-                                        change(happyAgentClusterSecretDraftCreate(candidate, owner))
+                                        change(
+                                            happyAgentClusterSecretDraftCreate(
+                                                candidate,
+                                                ownerFor(candidate),
+                                            ),
+                                        )
                                     }
                                     role="radio"
                                     type="button"
@@ -285,7 +302,11 @@ export function HappyAgentClusterSecretCreateDialog(
                                 label="Description"
                                 onSubmit={submit}
                                 onValueChange={(description) => change({ ...draft, description })}
-                                placeholder="Optional"
+                                placeholder={
+                                    draft.shape.type === "totp"
+                                        ? "Which account, such as Work account"
+                                        : "Optional"
+                                }
                                 value={draft.description}
                             />
                             {props.temporary ? null : (
@@ -395,6 +416,7 @@ const NEW_TITLE: Record<HappyAgentClusterSecretType, string> = {
     git_credential: "New git credential",
     ssh_key: "New SSH key",
     environment: "New environment",
+    totp: "New 2FA code",
 };
 
 const NAME_PLACEHOLDER: Record<HappyAgentClusterSecretType, string> = {
@@ -402,6 +424,7 @@ const NAME_PLACEHOLDER: Record<HappyAgentClusterSecretType, string> = {
     git_credential: "GitLab deploy token",
     ssh_key: "Bastion",
     environment: "Sentry",
+    totp: "GitHub",
 };
 
 interface ShapeFieldsProps {
@@ -430,8 +453,19 @@ function ShapeFields(props: ShapeFieldsProps) {
         props.change ? <Modified change={props.change(label)} /> : null;
     const diff = (label: string) => <FieldChange change={props.change?.(label)} />;
     const fixedTargets = disabled || props.fixedTargets === true;
-    const value = (next: HappyAgentClusterSecretValueDraft, nextId = draft.nextId) =>
-        props.onChange({ ...draft, value: next, nextId });
+    const value = (next: HappyAgentClusterSecretValueDraft, nextId = draft.nextId) => {
+        /* A pasted 2FA link names its site and account; an empty name or description takes them. */
+        const label = next.kind === "otp" ? happyAgentClusterTotpLinkLabel(next.key) : {};
+        props.onChange({
+            ...draft,
+            ...(draft.name.trim() === "" && label.issuer ? { name: label.issuer } : {}),
+            ...(draft.description.trim() === "" && label.account
+                ? { description: label.account }
+                : {}),
+            value: next,
+            nextId,
+        });
+    };
     const valueFields =
         props.valueSlot !== undefined ? (
             props.valueSlot
@@ -754,7 +788,99 @@ function ShapeFields(props: ShapeFieldsProps) {
                     />
                 </>
             );
+        case "totp": {
+            /* A link carries its own settings, so they can't be set beside it. */
+            const linked =
+                draft.value.kind === "otp" && happyAgentClusterTotpIsLink(draft.value.key);
+            return (
+                <>
+                    {valueFields}
+                    <fieldset
+                        className="happy-agent-cluster-secret-form__group"
+                        data-happy-desktop-ui="happy-agent-cluster-secret-totp-advanced"
+                    >
+                        <legend>Advanced</legend>
+                        <p>
+                            {linked
+                                ? "Read from the setup link."
+                                : "Most sites use these. Change them only if the site says to."}
+                        </p>
+                        <Box className="happy-agent-cluster-secret-form__settings">
+                            <Select
+                                disabled={disabled || linked}
+                                fullWidth
+                                label="Algorithm"
+                                onValueChange={(next) => {
+                                    const algorithm = TOTP_ALGORITHMS.find(
+                                        (candidate) => candidate === next,
+                                    );
+                                    if (algorithm)
+                                        props.onChange({
+                                            ...draft,
+                                            shape: { ...shape, algorithm },
+                                        });
+                                }}
+                                options={TOTP_ALGORITHMS.map((algorithm) => ({
+                                    value: algorithm,
+                                    label: algorithm,
+                                }))}
+                                size="small"
+                                value={shape.algorithm}
+                            />
+                            <Select
+                                disabled={disabled || linked}
+                                fullWidth
+                                label="Digits"
+                                onValueChange={(next) => {
+                                    const digits = TOTP_DIGITS.find(
+                                        (candidate) => String(candidate) === next,
+                                    );
+                                    if (digits)
+                                        props.onChange({ ...draft, shape: { ...shape, digits } });
+                                }}
+                                options={TOTP_DIGITS.map((digits) => ({
+                                    value: String(digits),
+                                    label: String(digits),
+                                }))}
+                                size="small"
+                                value={String(shape.digits)}
+                            />
+                            <Select
+                                disabled={disabled || linked}
+                                error={error("period")}
+                                fullWidth
+                                label="Seconds per code"
+                                onValueChange={(period) =>
+                                    props.onChange({ ...draft, shape: { ...shape, period } })
+                                }
+                                options={totpPeriods(shape.period).map((period) => ({
+                                    value: period,
+                                    label: period,
+                                }))}
+                                size="small"
+                                value={shape.period}
+                            />
+                        </Box>
+                        {diff("Algorithm")}
+                        {diff("Digits")}
+                        {diff("Period")}
+                    </fieldset>
+                </>
+            );
+        }
     }
+}
+
+const TOTP_ALGORITHMS: readonly HappyAgentClusterTotpAlgorithm[] = ["SHA1", "SHA256", "SHA512"];
+const TOTP_DIGITS: readonly HappyAgentClusterTotpDigits[] = [6, 7, 8];
+/** The code lifetimes sites use; one a link or an agent set otherwise is offered too. */
+const TOTP_PERIODS: readonly number[] = [15, 30, 60, 90, 120, 300];
+
+function totpPeriods(current: string): readonly string[] {
+    const typed = Number(current);
+    return [...new Set([...TOTP_PERIODS, ...(Number.isInteger(typed) ? [typed] : [])])]
+        .sort((a, b) => a - b)
+        .map(String);
 }
 
 const GIT_METHODS: readonly HappyAgentClusterGitMethod[] = ["token", "password", "ssh_key"];
@@ -916,6 +1042,8 @@ interface ValueFieldsProps {
     readonly fixedHeaders?: boolean;
     readonly nextId: number;
     readonly value: HappyAgentClusterSecretValueDraft;
+    /** Said under a 2FA key that may stay empty to keep the stored one. */
+    readonly keptHint?: string;
     onChange(value: HappyAgentClusterSecretValueDraft, nextId?: number): void;
     onSubmit(): void;
 }
@@ -1161,6 +1289,27 @@ function ValueFields(props: ValueFieldsProps) {
                     })}
                 </DotEnvDrop>
             );
+        case "otp":
+            return (
+                <SecretValueField
+                    initialShown={props.initialShown}
+                    autoComplete="off"
+                    disabled={disabled}
+                    error={error("key")}
+                    fullWidth
+                    hint={
+                        happyAgentClusterTotpIsLink(value.key)
+                            ? "A setup link. The site, account and code settings come from it."
+                            : (props.keptHint ??
+                              "The key the site shows when you can’t scan its QR code, or the otpauth:// link inside the code.")
+                    }
+                    label="Setup key or link"
+                    onSubmit={props.onSubmit}
+                    onValueChange={(key) => props.onChange({ ...value, key })}
+                    placeholder="JBSW Y3DP EHPK 3PXP"
+                    value={value.key}
+                />
+            );
     }
 }
 
@@ -1207,6 +1356,8 @@ export interface HappyAgentClusterSecretEditDialogProps {
     readonly unavailable?: string;
     /** Now on the reader's clock, for an expiring secret's countdown. */
     readonly now?: number;
+    /** Where a 2FA secret's codes come from; without it the form shows none. */
+    readonly code?: HappyAgentClusterSecretCodeSource;
     onClose(): void;
     /** Saves what changed against `version`, the one the form stands on; rejects with the reason to show. */
     onSave(version: string, input: HappyAgentClusterSecretUpdateInput): Promise<void>;
@@ -1277,14 +1428,22 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
     }
     const changedMeanwhile = !rebase && base.version !== secret.version;
     const stored = happyAgentClusterSecretPublicOf(base);
+    /*
+     * A 2FA secret's key field is always there: left empty it keeps the
+     * stored seed, unless a change to how codes are made needs it again.
+     */
+    const totp = secret.type === "totp";
     /* What saving `draft` would leave, and whether its value is typed again. */
     const nextOf = (draft: HappyAgentClusterSecretCreateDraft) => {
+        const keyTyped = draft.value.kind === "otp" && draft.value.key.trim() !== "";
         const kept = happyAgentClusterSecretPublicFrom(
             draft.shape,
-            replacing ? draft.value : undefined,
+            replacing || totp ? draft.value : undefined,
             keptBase,
         );
-        const typing = replacing || happyAgentClusterSecretNeedsValue(stored, kept) !== undefined;
+        const typing =
+            (totp ? keyTyped : replacing) ||
+            happyAgentClusterSecretNeedsValue(stored, kept) !== undefined;
         const next = typing
             ? happyAgentClusterSecretPublicFrom(draft.shape, draft.value, keptBase)
             : kept;
@@ -1359,7 +1518,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
             ...(description === base.description ? {} : { description }),
             ...(publicChanged ? { public: next.public.public } : {}),
             ...(usesChanged ? { uses: next.uses } : {}),
-            ...(next.typing ? { material: happyAgentClusterSecretMaterial(form.value) } : {}),
+            ...(next.typing
+                ? { material: happyAgentClusterSecretMaterial(form.value) }
+                : totp && publicChanged
+                  ? /* New settings over the stored seed. */
+                    { material: { seed: null } }
+                  : {}),
         };
         if (Object.keys(input).length === 0) {
             props.onClose();
@@ -1448,6 +1612,12 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                             </Box>
                         ))}
                     </Box>
+                    {secret.type === "totp" && secret.access.use && props.code ? (
+                        <HappyAgentClusterSecretCodePanel
+                            digits={secret.public.digits}
+                            source={props.code}
+                        />
+                    ) : null}
                     {secret.policy ? (
                         <HappyAgentPolicySection
                             names={secret.policy.names}
@@ -1491,7 +1661,22 @@ export function HappyAgentClusterSecretEditDialog(props: HappyAgentClusterSecret
                                 valueSlot={
                                     /* An endpoint that adds no credential has no value. */
                                     stored.type === "endpoint" &&
-                                    stored.public.algorithm.kind === "none" ? null : next.typing ? (
+                                    stored.public.algorithm.kind === "none" ? null : totp ? (
+                                        <ValueFields
+                                            attempted={attempted}
+                                            disabled={disabled}
+                                            errors={errors}
+                                            keptHint={
+                                                next.needsValue === undefined
+                                                    ? "Leave it empty to keep the current key. The key is never shown again."
+                                                    : `Changing ${next.needsValue.toLowerCase()} needs the key again.`
+                                            }
+                                            nextId={form.nextId}
+                                            onChange={(value) => edit({ ...form, value })}
+                                            onSubmit={save}
+                                            value={form.value}
+                                        />
+                                    ) : next.typing ? (
                                         <>
                                             <ValueFields
                                                 attempted={attempted}
@@ -1637,6 +1822,8 @@ const CONTEXT_FACTS: ReadonlySet<string> = new Set([
     "Expires",
     "Tunnel",
     "Fingerprint",
+    "Issuer",
+    "Account",
     "You can",
 ]);
 
@@ -1765,6 +1952,11 @@ function allFacts(
         }
         case "environment":
             facts.push(["Variables", secret.public.variables.join(", ")]);
+            break;
+        case "totp":
+            if (secret.public.issuer) facts.push(["Issuer", secret.public.issuer]);
+            if (secret.public.account) facts.push(["Account", secret.public.account]);
+            facts.push(["Codes", happyAgentClusterTotpSettingsText(secret.public)]);
             break;
     }
     facts.push(

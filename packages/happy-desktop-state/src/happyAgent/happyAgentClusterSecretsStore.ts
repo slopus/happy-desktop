@@ -152,7 +152,7 @@ interface HappyAgentClusterSecretFields {
     readonly access: HappyAgentClusterSecretAccess;
     /** What a policy decided about it, where one applies to it. */
     readonly policy?: HappyAgentPolicyStatus;
-    readonly uses: readonly ClusterSecretUse[];
+    readonly uses: readonly HappyAgentClusterSecretUse[];
     /** Sent as `If-Match` by every change. */
     readonly version: string;
     readonly createdAt: number;
@@ -196,6 +196,44 @@ export type HappyAgentClusterEndpointPublic = Omit<ClusterEndpointPublic, "algor
     readonly via?: HappyAgentClusterEndpointVia;
 };
 
+/**
+ * What a secret is for. `otp`, a 2FA secret's only use, is the cluster's but
+ * not yet `@slopus/happy-agent-client`'s.
+ */
+export type HappyAgentClusterSecretUse = ClusterSecretUse | "otp";
+
+/** How a 2FA secret's codes are made. */
+export type HappyAgentClusterTotpAlgorithm = "SHA1" | "SHA256" | "SHA512";
+
+/** How many digits a 2FA code has. */
+export type HappyAgentClusterTotpDigits = 6 | 7 | 8;
+
+/**
+ * A 2FA (TOTP) secret's public data: the site and account it signs in to,
+ * when the cluster knows them, and how its codes are made. The seed is never
+ * part of it. `@slopus/happy-agent-client` does not carry the type yet, so it
+ * is read here until it does.
+ */
+export interface HappyAgentClusterTotpPublic {
+    readonly issuer?: string;
+    readonly account?: string;
+    readonly algorithm: HappyAgentClusterTotpAlgorithm;
+    readonly digits: HappyAgentClusterTotpDigits;
+    /** Seconds each code lasts. */
+    readonly period: number;
+}
+
+/**
+ * A 2FA secret's seed as typed: the setup key a site shows, or the
+ * `otpauth://` link in its QR code, from which the cluster also reads the
+ * issuer, account and code settings that `public` leaves out. On an edit,
+ * `{ seed: null }` keeps the stored seed.
+ */
+export type HappyAgentClusterTotpMaterial =
+    | { readonly seed: string }
+    | { readonly seed: null }
+    | { readonly uri: string };
+
 /** One catalog secret as metadata. Its value is write-only and never enters this shape. */
 export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
     (
@@ -203,7 +241,23 @@ export type HappyAgentClusterSecret = HappyAgentClusterSecretFields &
         | { readonly type: "ssh_key"; readonly public: ClusterSshKeyPublic }
         | { readonly type: "git_credential"; readonly public: HappyAgentClusterGitCredentialPublic }
         | { readonly type: "environment"; readonly public: ClusterEnvironmentPublic }
+        | { readonly type: "totp"; readonly public: HappyAgentClusterTotpPublic }
     );
+
+/**
+ * One 2FA code as the cluster made it. `expiresAt` and `startedAt` are moved
+ * onto this machine's clock by the cluster's `serverTime`, so a countdown
+ * reaches zero when the cluster starts making the next code.
+ */
+export interface HappyAgentClusterSecretCode {
+    readonly code: string;
+    /** When this code stops working, in epoch milliseconds on this machine's clock. */
+    readonly expiresAt: number;
+    /** When it started working, `period` seconds before it expires, on this machine's clock. */
+    readonly startedAt: number;
+    /** Seconds each code lasts. */
+    readonly period: number;
+}
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -213,12 +267,26 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
  * seconds from when the cluster stores it, is measured on the cluster's clock
  * and so needs no correction for this one's.
  */
-export type HappyAgentClusterSecretCreateInput = DistributiveOmit<
-    CreateClusterSecretRequest,
-    "mutationId" | "roles"
-> & {
+export type HappyAgentClusterSecretCreateInput = (
+    | DistributiveOmit<CreateClusterSecretRequest, "mutationId" | "roles">
+    | HappyAgentClusterTotpCreateInput
+) & {
     readonly expiresIn?: number;
 };
+
+/**
+ * A new 2FA secret, which `@slopus/happy-agent-client` cannot send yet. With
+ * a link, what `public` leaves out is read from the link.
+ */
+export interface HappyAgentClusterTotpCreateInput {
+    readonly type: "totp";
+    readonly name: string;
+    readonly description?: string;
+    readonly owner?: HappyAgentClusterSecretOwner;
+    readonly uses: readonly "otp"[];
+    readonly public: Partial<HappyAgentClusterTotpPublic>;
+    readonly material: { readonly seed: string } | { readonly uri: string };
+}
 
 /**
  * A secret's new public metadata, of its own type. What the cluster derives
@@ -260,7 +328,8 @@ export type HappyAgentClusterSecretPublicChange =
           readonly operations: readonly ("read" | "write")[];
           readonly expiresAt?: number;
       }
-    | { readonly variables: readonly string[] };
+    | { readonly variables: readonly string[] }
+    | Partial<HappyAgentClusterTotpPublic>;
 
 /**
  * What an edit changes; an omitted field stays as it is. Material replaces the
@@ -271,8 +340,8 @@ export interface HappyAgentClusterSecretUpdateInput {
     readonly name?: string;
     readonly description?: string;
     readonly public?: HappyAgentClusterSecretPublicChange;
-    readonly uses?: readonly ClusterSecretUse[];
-    readonly material?: ClusterSecretMaterial;
+    readonly uses?: readonly HappyAgentClusterSecretUse[];
+    readonly material?: ClusterSecretMaterial | HappyAgentClusterTotpMaterial;
 }
 
 export interface HappyAgentClusterSecretsSnapshot {
@@ -322,6 +391,11 @@ export interface HappyAgentClusterSecretsStore {
         version: string,
         owner: HappyAgentClusterSecretOwner,
     ): Promise<void>;
+    /**
+     * A 2FA secret's current code, for a reader who may use it. Read only
+     * while the code is on screen; the seed never leaves the cluster.
+     */
+    secretCodeRead(secretId: string): Promise<HappyAgentClusterSecretCode>;
     [Symbol.dispose](): void;
 }
 
@@ -465,7 +539,9 @@ export function happyAgentClusterSecretsStoreCreate(
             const serverTime = serverTimeOf(page);
             if (serverClockOffset === undefined && serverTime !== undefined)
                 serverClockOffset = serverTime - now();
-            secrets.push(...page.secrets.map(happyAgentClusterSecretProject));
+            // A 2FA secret is listed too, though the protocol package's page type has none.
+            const listed: readonly HappyAgentClusterSecretWire[] = page.secrets;
+            secrets.push(...listed.map(happyAgentClusterSecretProject));
             const next = page.nextCursor ?? undefined;
             if (next !== undefined && next === cursor)
                 throw new Error("Happy Cloud returned a repeating secrets cursor.");
@@ -600,8 +676,9 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 
     /**
-     * A change that names `public` or `uses`, which `@slopus/happy-agent-client`
-     * does not carry yet, sent as the cluster's own `PATCH`, as an owner move is.
+     * A change that names `public` or `uses`, or changes a 2FA secret, which
+     * `@slopus/happy-agent-client` does not carry yet, sent as the cluster's
+     * own `PATCH`, as an owner move is.
      */
     const metadataUpdate = async (
         secretId: string,
@@ -658,6 +735,24 @@ export function happyAgentClusterSecretsStoreCreate(
         },
         secretCreate: (input) =>
             mutate(async (signal) => {
+                if (input.type === "totp") {
+                    const answer = await deps
+                        .request(
+                            "POST",
+                            "v0/cluster/secrets",
+                            { ...input, mutationId: globalThis.crypto.randomUUID() },
+                            undefined,
+                            signal,
+                        )
+                        .catch((error: unknown) => {
+                            throw happyAgentUserError(error);
+                        });
+                    const secret = happyAgentClusterSecretRead(
+                        (answer as { readonly secret?: unknown } | undefined)?.secret,
+                    );
+                    if (secret && !disposed) secretAdopt(happyAgentClusterSecretProject(secret));
+                    return;
+                }
                 try {
                     const response = await deps.client.createClusterSecret(
                         { ...input, mutationId: globalThis.crypto.randomUUID() },
@@ -670,7 +765,10 @@ export function happyAgentClusterSecretsStoreCreate(
             }),
         secretUpdate: (secretId, version, input) =>
             mutate(async (signal) => {
-                if (input.public !== undefined || input.uses !== undefined) {
+                const totp =
+                    store.getState().secrets.find((secret) => secret.id === secretId)?.type ===
+                    "totp";
+                if (totp || input.public !== undefined || input.uses !== undefined) {
                     await metadataUpdate(secretId, version, input, signal);
                     return;
                 }
@@ -743,6 +841,30 @@ export function happyAgentClusterSecretsStoreCreate(
                     throw happyAgentUserError(error);
                 }
             }),
+        async secretCodeRead(secretId) {
+            if (disposed) throw new UserError("The secrets store is no longer available.");
+            let answer: unknown;
+            try {
+                answer = await deps.request(
+                    "GET",
+                    `v0/cluster/secrets/${encodeURIComponent(secretId)}/code`,
+                );
+            } catch (error) {
+                if (error instanceof HappyCloudRequestRefusal && error.status === 404)
+                    throw new UserError(
+                        "This secret is gone, or this server can’t make 2FA codes yet.",
+                        "not_found",
+                        error,
+                    );
+                throw happyAgentUserError(error);
+            }
+            const code = happyAgentClusterSecretCodeRead(answer, now());
+            if (code === undefined)
+                throw new UserError(
+                    "Happy couldn’t read the code from the server. Update Happy and try again.",
+                );
+            return code;
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
@@ -754,23 +876,102 @@ export function happyAgentClusterSecretsStoreCreate(
     };
 }
 
+/** A 2FA secret as the cluster sends it; `@slopus/happy-agent-client` does not know the type yet. */
+type ClusterTotpSecret = Omit<
+    Extract<ClusterSecret, { readonly type: "environment" }>,
+    "type" | "public" | "uses"
+> & {
+    readonly type: "totp";
+    readonly public: HappyAgentClusterTotpPublic;
+    readonly uses: readonly HappyAgentClusterSecretUse[];
+};
+
+/** One secret as the cluster sends it, of a type the protocol package knows or a 2FA secret. */
+export type HappyAgentClusterSecretWire = ClusterSecret | ClusterTotpSecret;
+
 /**
  * One secret off the wire, or `undefined` when it is not one. The protocol
  * package requires `reach.workspaces`, which clusters before workspace grants
- * never send, so a reach without it reads as one with none.
+ * never send, so a reach without it reads as one with none. A 2FA secret's
+ * shared fields are checked against the protocol's schema as an empty
+ * environment's would be, and its own public data here.
  */
-export function happyAgentClusterSecretRead(value: unknown): ClusterSecret | undefined {
+export function happyAgentClusterSecretRead(
+    value: unknown,
+): HappyAgentClusterSecretWire | undefined {
     if (typeof value !== "object" || value === null) return undefined;
     const reach = fieldOf(value, "reach");
     const read =
         typeof reach === "object" && reach !== null && fieldOf(reach, "workspaces") === undefined
             ? { ...value, reach: { ...reach, workspaces: [] } }
             : value;
+    if (fieldOf(read, "type") === "totp") {
+        const uses = fieldOf(read, "uses");
+        const shared = {
+            ...read,
+            type: "environment",
+            uses: ["environment"],
+            public: { variables: [] },
+        };
+        return Value.Check(clusterSecretSchema, shared) &&
+            totpPublicRead(fieldOf(read, "public")) !== undefined &&
+            Array.isArray(uses) &&
+            uses.every((use: unknown) => use === "otp")
+            ? (read as ClusterTotpSecret)
+            : undefined;
+    }
     return Value.Check(clusterSecretSchema, read) ? read : undefined;
 }
 
+/** A 2FA secret's public data, copied field by field, or `undefined` when it is not one. */
+function totpPublicRead(value: unknown): HappyAgentClusterTotpPublic | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const issuer = fieldOf(value, "issuer");
+    const account = fieldOf(value, "account");
+    const algorithm = fieldOf(value, "algorithm");
+    const digits = fieldOf(value, "digits");
+    const period = fieldOf(value, "period");
+    if (algorithm !== "SHA1" && algorithm !== "SHA256" && algorithm !== "SHA512") return undefined;
+    if (digits !== 6 && digits !== 7 && digits !== 8) return undefined;
+    if (typeof period !== "number" || !Number.isInteger(period) || period <= 0) return undefined;
+    if (!optionalOf(issuer, (text) => typeof text === "string")) return undefined;
+    if (!optionalOf(account, (text) => typeof text === "string")) return undefined;
+    return {
+        ...(typeof issuer === "string" ? { issuer } : {}),
+        ...(typeof account === "string" ? { account } : {}),
+        algorithm,
+        digits,
+        period,
+    };
+}
+
+/**
+ * A code read's answer with its times moved onto this machine's clock, or
+ * `undefined` when it is not one. `now` is this machine's clock as the answer
+ * arrived; the cluster's `serverTime` beside it says how far the two differ.
+ */
+export function happyAgentClusterSecretCodeRead(
+    answer: unknown,
+    now: number,
+): HappyAgentClusterSecretCode | undefined {
+    if (typeof answer !== "object" || answer === null) return undefined;
+    const code = fieldOf(answer, "code");
+    const expiresAt = fieldOf(answer, "expiresAt");
+    const period = fieldOf(answer, "period");
+    const serverTime = fieldOf(answer, "serverTime");
+    if (typeof code !== "string" || !/^[0-9]{6,8}$/u.test(code)) return undefined;
+    if (typeof expiresAt !== "number" || !Number.isFinite(expiresAt)) return undefined;
+    if (typeof period !== "number" || !Number.isInteger(period) || period <= 0) return undefined;
+    const offset =
+        typeof serverTime === "number" && Number.isFinite(serverTime) ? serverTime - now : 0;
+    const local = expiresAt - offset;
+    return { code, expiresAt: local, startedAt: local - period * 1_000, period };
+}
+
 /** Copies the metadata field by field, so a value the cluster ever sent would not be kept. */
-export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgentClusterSecret {
+export function happyAgentClusterSecretProject(
+    secret: HappyAgentClusterSecretWire,
+): HappyAgentClusterSecret {
     const scoped: object = secret;
     if (!isClusterSecretScopeFields(scoped))
         throw new Error("Happy Cloud sent a secret with an unreadable scope.");
@@ -809,6 +1010,11 @@ export function happyAgentClusterSecretProject(secret: ClusterSecret): HappyAgen
             };
         case "environment":
             return { ...fields, type: secret.type, public: secret.public };
+        case "totp": {
+            const totp = totpPublicRead(secret.public);
+            if (totp === undefined) throw new Error("Happy Cloud sent an unreadable 2FA secret.");
+            return { ...fields, type: secret.type, public: totp };
+        }
     }
 }
 
@@ -897,6 +1103,7 @@ export function happyAgentClusterSecretOwnersRead(
     ];
 }
 
+/** The client's update request; a 2FA secret's change never comes here, but through `metadataUpdate`. */
 function updateRequest(
     input: HappyAgentClusterSecretUpdateInput,
 ): UpdateClusterSecretRequest | undefined {
@@ -904,7 +1111,7 @@ function updateRequest(
     const { name, description, material } = input;
     if (material !== undefined)
         return {
-            material,
+            material: material as ClusterSecretMaterial,
             mutationId,
             ...(name === undefined ? {} : { name }),
             ...(description === undefined ? {} : { description }),
@@ -930,5 +1137,6 @@ export const happyAgentClusterSecretsStoreNoop: HappyAgentClusterSecretsStore = 
     secretUpdate: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretDelete: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     secretOwnerChange: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
+    secretCodeRead: () => Promise.reject(new UserError("Happy Cloud is unavailable.")),
     [Symbol.dispose]: () => undefined,
 };
