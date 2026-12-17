@@ -1,4 +1,3 @@
-import { Icon } from "./Icon";
 import { Avatar } from "./Avatar";
 import type { SidebarItem } from "./Sidebar";
 
@@ -9,12 +8,12 @@ export interface SidebarTargets {
 
 export function SidebarAttention({
     targets,
+    clear,
     reveal,
-    edge,
 }: {
     targets: SidebarTargets;
+    clear: () => void;
     reveal: (id: string) => void;
-    edge: "top" | "bottom";
 }) {
     if (!targets.people && !targets.agent) return null;
     const button = (row: SidebarItem, human: boolean) => {
@@ -23,7 +22,7 @@ export function SidebarAttention({
         return (
             <button
                 type="button"
-                aria-label={`Scroll ${edge === "top" ? "up" : "down"} to ${row.label}. ${label}. ${ask ?? ""}`}
+                aria-label={`Scroll to ${row.label}. ${label}. ${ask ?? ""}`}
                 title={`${row.label} · ${ask ?? label}`}
                 data-happy-desktop-ui="sidebar-new-messages"
                 data-group={human ? "people" : "agents"}
@@ -31,7 +30,6 @@ export function SidebarAttention({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => reveal(row.id)}
             >
-                <Icon name={edge === "top" ? "arrow-up" : "arrow-down"} size={14} />
                 <Avatar
                     size="xs"
                     type={human ? "human" : "agent"}
@@ -47,7 +45,17 @@ export function SidebarAttention({
         );
     };
     return (
-        <div className="happy-sidebar__messages-anchor" data-edge={edge}>
+        <div className="happy-sidebar__messages-anchor">
+            <button
+                type="button"
+                aria-label="Clear requests"
+                title="Clear requests without marking them read"
+                className="happy-sidebar__clear-requests"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={clear}
+            >
+                Clear
+            </button>
             {targets.people && button(targets.people, true)}
             {targets.agent && button(targets.agent, false)}
         </div>

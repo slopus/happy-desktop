@@ -252,7 +252,33 @@
 
 /* ---- Body ------------------------------------------------------------- */
 
-/* The asks overlay the native viewport without moving the list or the rail. */
+/* Keep the plain Clear label legible on the first row's avatar lane.
+   Clip only the ink immediately underneath it without moving the scrollport. */
+.happy-sidebar__body-viewport:has(~ .happy-sidebar__messages-anchor) {
+    clip-path: polygon(40px 0, 100% 0, 100% 100%, 0 100%, 0 30px, 40px 30px);
+}
+.happy-sidebar__clear-requests {
+    pointer-events: auto;
+    padding: 0;
+    border: 0;
+    height: 24px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: 600 12px/16px var(--happy-font-ui);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+.happy-sidebar__clear-requests:hover {
+    color: var(--text);
+    text-decoration: underline;
+}
+.happy-sidebar__clear-requests:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 1px;
+}
+/* The 4px inside the pill (border plus padding) finishes the same leading
+   inset that puts a row's avatar on the sidebar icon column. */
 .happy-sidebar__messages-anchor {
     position: absolute;
     left: 0;
@@ -260,16 +286,11 @@
     z-index: 3;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: 5px;
-    padding: 10px 12px 14px;
+    padding: 4px 12px 14px calc(var(--happy-panel-inset) + var(--happy-sidebar-row-leading) - 4px);
     pointer-events: none;
     top: 1px;
-}
-.happy-sidebar__messages-anchor[data-edge="bottom"] {
-    top: auto;
-    bottom: 0;
-    padding: 14px 12px 10px;
 }
 .happy-sidebar__new-messages {
     display: flex;
@@ -277,7 +298,7 @@
     gap: 7px;
     max-width: 100%;
     height: 28px;
-    padding: 0 12px 0 8px;
+    padding: 0 12px 0 3px;
     border: 1px solid var(--divider);
     border-radius: 999px;
     background: var(--surface-high);
@@ -308,13 +329,8 @@
     border-radius: 50%;
     background: var(--surface);
 }
-.happy-sidebar__messages-anchor[data-edge="top"] ~ .happy-sidebar__active-arrow[data-edge="top"] {
-    top: 88px;
-}
-
-.happy-sidebar__messages-anchor[data-edge="bottom"]
-    ~ .happy-sidebar__active-arrow[data-edge="bottom"] {
-    bottom: 88px;
+.happy-sidebar__messages-anchor ~ .happy-sidebar__active-arrow[data-edge="top"] {
+    top: 104px;
 }
 
 /* Scrollport: edge-to-edge, no padding of its own. */

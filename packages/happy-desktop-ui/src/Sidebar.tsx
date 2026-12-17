@@ -3482,12 +3482,15 @@ export function Sidebar(props: SidebarProps) {
      * Imperative because the scroll offset is DOM state; the identity is
      * stable so the scrollport's ref is set once.
      */
-    const [targets, setTargets] = useState<{ top: SidebarTargets; bottom: SidebarTargets }>({
-        top: { people: undefined, agent: undefined },
-        bottom: { people: undefined, agent: undefined },
-    });
+    const [targets, setTargets] = useState<SidebarTargets>({ people: undefined, agent: undefined });
     const [
-        { rowsReportSet, revealMessages: messagesReveal, ref: viewportMount, scroll: floorScroll },
+        {
+            clearMessages,
+            rowsReportSet,
+            revealMessages: messagesReveal,
+            ref: viewportMount,
+            scroll: floorScroll,
+        },
     ] = useState(() => {
         let observer: ResizeObserver | undefined;
         let mutations: MutationObserver | undefined;
@@ -3505,7 +3508,8 @@ export function Sidebar(props: SidebarProps) {
         const messages = sidebarNewMessages();
         // Agent row IDs are scoped to the connection. Remember only the
         // unread interval and count, never the text of a previous request.
-        const seenAgents = new Map<string, { since: number; count: number }>();
+        const seenByAccount = new Map<string, Map<string, { since: number; count: number }>>();
+        let seenAgents = new Map<string, { since: number; count: number }>();
         const destinations = new Map<string, HTMLElement>();
         let rows: readonly SidebarSection[] | undefined;
         const attentionRows = new Map<string, SidebarItem>();
@@ -3521,8 +3525,7 @@ export function Sidebar(props: SidebarProps) {
                 sightFrame = 0;
                 const report = sightReport;
                 if (!report && !enabled) return;
-                const top: SidebarTargets = { people: undefined, agent: undefined };
-                const bottom: SidebarTargets = { people: undefined, agent: undefined };
+                const next: SidebarTargets = { people: undefined, agent: undefined };
                 destinations.clear();
                 const shown = enabled && viewport.checkVisibility({ visibilityProperty: true });
                 const view = viewport.getBoundingClientRect();
@@ -3539,25 +3542,17 @@ export function Sidebar(props: SidebarProps) {
                     const index = itemIds.push(id) - 1;
                     const item = attentionRows.get(id);
                     if (shown && item) {
-                        const edge =
-                            box.bottom <= view.top
-                                ? top
-                                : box.top >= view.bottom
-                                  ? bottom
-                                  : undefined;
-                        if (messages.unseen(id, !edge) && edge && !edge.people) {
-                            edge.people = item;
+                        const visible = box.bottom > view.top && box.top < view.bottom;
+                        if (messages.unseen(id, visible)) {
+                            next.people ??= item;
                             destinations.set(id, row);
                         }
                         if (item.agentMention) {
                             const prior = seenAgents.get(id);
                             const { since, count } = item.agentMention;
-                            if (!edge) seenAgents.set(id, { since, count });
-                            else if (
-                                !edge.agent &&
-                                (prior?.since !== since || count > prior.count)
-                            ) {
-                                edge.agent = item;
+                            if (visible) seenAgents.set(id, { since, count });
+                            else if (prior?.since !== since || count > prior.count) {
+                                next.agent ??= item;
                                 destinations.set(id, row);
                             }
                         }
@@ -3568,12 +3563,9 @@ export function Sidebar(props: SidebarProps) {
                     }
                 }
                 setTargets((previous) =>
-                    previous.top.people === top.people &&
-                    previous.top.agent === top.agent &&
-                    previous.bottom.people === bottom.people &&
-                    previous.bottom.agent === bottom.agent
+                    previous.people === next.people && previous.agent === next.agent
                         ? previous
-                        : { top, bottom },
+                        : next,
                 );
                 if (!report) return;
                 const key = `${String(firstVisible)}:${String(lastVisible)}:${itemIds.join(" ")}`;
@@ -3583,6 +3575,17 @@ export function Sidebar(props: SidebarProps) {
             });
         };
         return {
+            clearMessages: () => {
+                // Acknowledge every pending row, including those queued behind
+                // the two on screen. The unread state stays with its owner.
+                for (const id of destinations.keys()) {
+                    const mention = attentionRows.get(id)?.agentMention;
+                    if (mention) seenAgents.set(id, { since: mention.since, count: mention.count });
+                    else messages.unseen(id, true);
+                }
+                destinations.clear();
+                setTargets({ people: undefined, agent: undefined });
+            },
             revealMessages: (id: string) => {
                 const destination = destinations.get(id);
                 if (!sightViewport || !destination || !sightViewport.contains(destination)) return;
@@ -3599,6 +3602,10 @@ export function Sidebar(props: SidebarProps) {
                 sections: readonly SidebarSection[],
             ) => {
                 enabled = !!news;
+                if (news) {
+                    seenAgents = seenByAccount.get(news.scope) ?? new Map();
+                    seenByAccount.set(news.scope, seenAgents);
+                }
                 const changed = messages.update(news) || rows !== sections;
                 if (rows !== sections) {
                     attentionRows.clear();
@@ -4793,18 +4800,11 @@ export function Sidebar(props: SidebarProps) {
                 overlay={
                     <>
                         {local.newMessages ? (
-                            <>
-                                <SidebarAttention
-                                    targets={targets.top}
-                                    reveal={messagesReveal}
-                                    edge="top"
-                                />
-                                <SidebarAttention
-                                    targets={targets.bottom}
-                                    reveal={messagesReveal}
-                                    edge="bottom"
-                                />
-                            </>
+                            <SidebarAttention
+                                targets={targets}
+                                reveal={messagesReveal}
+                                clear={clearMessages}
+                            />
                         ) : null}
                         <div
                             className="happy-sidebar__active-arrow"

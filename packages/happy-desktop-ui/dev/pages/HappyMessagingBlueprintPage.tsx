@@ -1392,7 +1392,13 @@ function restoreSidebar(node: HTMLDivElement | null) {
     if (list) list.scrollTop = 435;
 }
 
-function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
+function NewMessagesWindow({
+    edge,
+    generation,
+}: {
+    edge: "top" | "bottom" | "both";
+    generation: number;
+}) {
     const sections = [
         ...sidebarSections.map((section) => ({
             ...section,
@@ -1401,6 +1407,7 @@ function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
                     ? {
                           ...row,
                           unreadMentioned: true,
+                          badge: generation + 1,
                           messagePreview: "Can you review the launch?",
                           imageUrl: new URL(
                               "../../src/assets/people/kirill-founder.jpg",
@@ -1423,7 +1430,7 @@ function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
                         import.meta.url,
                     ).href,
                     unread: true,
-                    agentMention: { count: 1, since: 1, preview: "Ship the iOS build today?" },
+                    agentMention: { count: generation, since: 1, preview: "Ship the build?" },
                 },
             ],
         },
@@ -1536,9 +1543,9 @@ function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
                                         [
                                             "design",
                                             {
-                                                unread: 2,
-                                                mentions: 1,
-                                                lastSeq: 8,
+                                                unread: generation + 1,
+                                                mentions: generation,
+                                                lastSeq: generation + 7,
                                                 counter: "unread",
                                             },
                                         ],
@@ -1593,6 +1600,7 @@ function NewMessagesWindow({ edge }: { edge: "top" | "bottom" | "both" }) {
 }
 
 export function HappyMessagingBlueprintPage() {
+    const [generation, receive] = useState(1);
     return (
         <ComponentPage
             contract="Props only"
@@ -1620,16 +1628,17 @@ export function HappyMessagingBlueprintPage() {
                     <Channel channel={snapshot} />
                 </AppShell>
             </FullScreenSpecimen>
+            <Button onClick={() => receive(generation + 1)}>Receive new requests</Button>
             {(["top", "bottom", "both"] as const).map((edge) => (
                 <FullScreenSpecimen
                     key={edge}
                     detail="One human message and a personal agent request beyond the viewport."
-                    label={`Requests at the ${edge}`}
+                    label={`Requests from ${edge === "both" ? "both directions" : edge === "top" ? "above" : "below"}`}
                     number={edge === "top" ? "01b" : edge === "bottom" ? "01c" : "01d"}
                     screen={`asks-${edge}`}
                     window={{ width: 2018, height: 1152 }}
                 >
-                    <NewMessagesWindow edge={edge} />
+                    <NewMessagesWindow edge={edge} generation={generation} />
                 </FullScreenSpecimen>
             ))}
             <FullScreenSpecimen
