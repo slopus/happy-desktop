@@ -446,6 +446,11 @@ export interface HappyAgentWorkspaceClient {
     genUiActionResults(): HappyAgentGenUiActionResultsStore | undefined;
     /** Gen UI forms' local answers and their submission; undefined but on Happy Cloud with `forms`. */
     genUiForms(): HappyAgentGenUiFormsStore | undefined;
+    /**
+     * The same forms store for an automaton's chat, whose root agent asks
+     * through forms on any Happy Cloud server, `forms` or not; undefined anywhere else.
+     */
+    automatonGenUiForms(): HappyAgentGenUiFormsStore | undefined;
     /** Settings › Compute on Happy Cloud: its machines and join requests; undefined anywhere else. */
     compute(): HappyAgentComputeStore | undefined;
     /** Settings › Tunnels on Happy Cloud: its tunnels and their routes; undefined anywhere else. */
@@ -1981,6 +1986,13 @@ export function happyAgentWorkspaceClientCreate(
             if (!request) return undefined;
             if (!happyAgentHealthCapability(deps.connection.sync.health(), "forms"))
                 return undefined;
+            genUiForms ??= happyAgentGenUiFormsStoreCreate({ request });
+            return genUiForms;
+        },
+        automatonGenUiForms() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request) return undefined;
             genUiForms ??= happyAgentGenUiFormsStoreCreate({ request });
             return genUiForms;
         },

@@ -1,13 +1,15 @@
 import type { HappyAgentAutomatonLogLine, HappyAgentAutomatonStatus } from "happy-desktop-state";
 import { localClockTime } from "../../localTime";
 import { ScrollArea } from "../../Scrollbar";
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar, type AvatarProps } from "../../Avatar";
 import { Button } from "../../Button";
-import { InfiniteCanvas } from "../../InfiniteCanvas";
+import { CANVAS_GRID_UNIT } from "../../canvasGrid";
+import { InfiniteCanvas, type InfiniteCanvasControl } from "../../InfiniteCanvas";
 import {
     HappyAgentAutomatonCanvasLayer,
     type HappyAgentAutomatonCanvasLayerProps,
+    type HappyAgentAutomatonCanvasWidgetView,
 } from "./HappyAgentAutomatonCanvasLayer";
 import {
     HappyAgentActivityCard,
@@ -21,6 +23,48 @@ import { HappyAgentAutomatonStatusCard } from "./HappyAgentAutomatonStatusCard";
 const CHAT_PANEL_WIDTH = 420;
 /** The window's band laid over the canvas's top, which the base stands clear of. */
 const PANEL_HEADER_HEIGHT = 56;
+
+/** A form's first answer, else its first control, such as a choice that sends. */
+const FIELD_SELECTOR = [
+    ".gen-ui-field input:not([disabled]):not([type='hidden'])",
+    ".gen-ui-field textarea:not([disabled])",
+    ".gen-ui-field select:not([disabled])",
+    ".gen-ui-field button:not([disabled])",
+    ".gen-ui-field [tabindex='0']",
+].join(", ");
+const CONTROL_SELECTOR = ".gen-ui button:not([disabled])";
+
+/**
+ * Whether the person is writing somewhere other than the canvas, such as in
+ * the chat's composer: a field outside it holds focus and has words in it.
+ */
+function writingElsewhere(canvas: HTMLElement | null): boolean {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || canvas?.contains(active)) return false;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)
+        return active.value.trim() !== "";
+    return active.isContentEditable && (active.textContent ?? "").trim() !== "";
+}
+
+/** Glides the canvas to a widget and puts focus in its form's first field. */
+function widgetBring(
+    control: InfiniteCanvasControl | null,
+    canvas: HTMLElement | null,
+    widget: HappyAgentAutomatonCanvasWidgetView,
+): void {
+    control?.glideTo({
+        x: widget.x * CANVAS_GRID_UNIT,
+        y: widget.y * CANVAS_GRID_UNIT,
+        width: widget.w * CANVAS_GRID_UNIT,
+        height: widget.h * CANVAS_GRID_UNIT,
+    });
+    const card = canvas?.querySelector(`[data-canvas-widget="${CSS.escape(widget.id)}"]`);
+    const field =
+        card?.querySelector<HTMLElement>(FIELD_SELECTOR) ??
+        card?.querySelector<HTMLElement>(CONTROL_SELECTOR);
+    // The glide moves the canvas; focus must not scroll it, or anything in it, as well.
+    field?.focus({ preventScroll: true });
+}
 
 /** An automaton as its canvas shows it. */
 export interface HappyAgentAutomatonView {
@@ -74,10 +118,15 @@ export interface HappyAgentAutomatonPageProps {
  * square card at the base, a character's: its face with its name beside it,
  * its model, where it stands, and its log, the plain lines its agent writes
  * about what is happening; under it its tree's open activities as their own
- * cards; and its chat in the
- * collapsible panel beside it. The canvas is otherwise empty on purpose; what
- * an automaton draws there is for later, and anyone can drag and zoom it. The chat is its agent's own conversation, which the app shows
- * with people's messages and its replies alone.
+ * cards; around it the widgets and arrows its agent placed; and its chat in
+ * the collapsible panel beside it. Anyone can drag and zoom the canvas. The
+ * chat is its agent's own conversation, which the app shows with people's
+ * messages, its replies, and its Gen UI cards and forms alone.
+ *
+ * When a widget begins to need input, or needs it when the page opens, the
+ * canvas glides to it and focus goes to its form's first field. While the
+ * person is writing elsewhere, such as in the chat, nothing takes focus: a
+ * "Needs your input" chip above the card does that when pressed.
  *
  * The panel's show and hide control is the split's own, at the canvas's
  * trailing top corner, so opening and closing the chat moves nothing on the
@@ -85,6 +134,34 @@ export interface HappyAgentAutomatonPageProps {
  */
 export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
     const { automaton } = props;
+    const canvasRoot = useRef<HTMLDivElement>(null);
+    const canvasControl = useRef<InfiniteCanvasControl>(null);
+    // The widgets already brought to the person, or left waiting on the chip, since each began to need input.
+    const served = useRef(new Set<string>());
+    // Those that began to need input while the person was writing elsewhere, oldest first.
+    const [waiting, setWaiting] = useState<readonly string[]>([]);
+    const widgets = props.canvas?.widgets;
+    const needing = (widgets ?? []).filter((widget) => widget.needsInput);
+    const waitingNow = waiting.filter((id) => needing.some((widget) => widget.id === id));
+
+    // eslint-disable-next-line happy-react/no-layout-effect -- a widget that begins to need input moves live browser focus into its committed form and glides the view, unless the person is writing elsewhere; nothing is held open, so there is nothing to clean up
+    useLayoutEffect(() => {
+        const needing = (widgets ?? []).filter((widget) => widget.needsInput);
+        const ids = new Set(needing.map((widget) => widget.id));
+        for (const id of served.current) if (!ids.has(id)) served.current.delete(id);
+        const fresh = needing.filter((widget) => !served.current.has(widget.id));
+        if (fresh.length === 0) return;
+        for (const widget of fresh) served.current.add(widget.id);
+        const [first, ...rest] = fresh;
+        const left = writingElsewhere(canvasRoot.current) ? fresh : rest;
+        if (left.length !== fresh.length && first)
+            widgetBring(canvasControl.current, canvasRoot.current, first);
+        if (left.length > 0)
+            setWaiting((current) => [
+                ...current.filter((id) => ids.has(id)),
+                ...left.map((widget) => widget.id),
+            ]);
+    }, [widgets]);
     const subtasks =
         automaton.subtasks === 0
             ? undefined
@@ -100,14 +177,39 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             className="happy-automaton"
             data-happy-desktop-ui="happy-automaton"
             data-testid={props["data-testid"]}
+            ref={canvasRoot}
         >
-            <InfiniteCanvas className="happy-automaton__canvas" insetTop={PANEL_HEADER_HEIGHT}>
+            <InfiniteCanvas
+                className="happy-automaton__canvas"
+                control={canvasControl}
+                insetTop={PANEL_HEADER_HEIGHT}
+            >
                 {props.canvas ? <HappyAgentAutomatonCanvasLayer {...props.canvas} /> : null}
                 <div
                     className="happy-automaton__base"
                     data-canvas-item=""
                     data-happy-desktop-ui="happy-automaton-base"
                 >
+                    {waitingNow.length === 0 ? null : (
+                        // Above the card, out of its flow, so its arrival moves nothing.
+                        <Button
+                            className="happy-automaton__needs"
+                            data-testid="happy-automaton-needs-input"
+                            icon="edit"
+                            onClick={() => {
+                                const widget = needing.find(
+                                    (candidate) => candidate.id === waitingNow[0],
+                                );
+                                if (!widget) return;
+                                setWaiting((current) => current.filter((id) => id !== widget.id));
+                                widgetBring(canvasControl.current, canvasRoot.current, widget);
+                            }}
+                            size="small"
+                            variant="secondary"
+                        >
+                            Needs your input
+                        </Button>
+                    )}
                     <HappyAgentAutomatonStatusCard
                         className="happy-automaton__card"
                         lead={

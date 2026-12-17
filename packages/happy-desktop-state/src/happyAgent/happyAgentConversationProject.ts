@@ -93,13 +93,19 @@ export const HAPPY_AGENT_AUTOMATON_REPLY_TOOL = "automaton_reply";
  * line of what is happening, shown in the automaton's log and never in its chat.
  */
 export const HAPPY_AGENT_AUTOMATON_LOG_TOOL = "automaton_log";
+/**
+ * The tool any agent shows a Gen UI card or form with. An automaton's root
+ * agent asks people through its forms, so its chat shows these calls as a
+ * normal chat does.
+ */
+export const HAPPY_AGENT_GEN_UI_TOOL = "gen_ui";
 
 /**
  * How much of a transcript a conversation shows. `full` is everything.
  * `automatonReplies` is an automaton's root agent's conversation as people
- * read it: their own messages, and each `automaton_reply` call as the agent's
- * message in its words; its other text, thinking, tool calls, results, and
- * run rows are left out. It is the same conversation either way, read and
+ * read it: their own messages, each `automaton_reply` call as the agent's
+ * message in its words, and each `gen_ui` call as the card or form it shows;
+ * its other text, thinking, tool calls, results, and run rows are left out. It is the same conversation either way, read and
  * written through the same routes.
  */
 export type HappyAgentTranscriptDisplay = "full" | "automatonReplies";
@@ -248,8 +254,8 @@ export function happyAgentConversationProject(
 ): readonly ConversationEntry[] {
     const display = given.display ?? "full";
     // An automaton's replies are projected from the elements they keep: the
-    // person's messages and each reply as the agent's text. Questions are
-    // calls too, so none is shown.
+    // person's messages, each reply as the agent's text, and its Gen UI cards
+    // and forms. It asks through those forms; question calls are not kept.
     const input: HappyAgentConversationInput =
         display === "automatonReplies"
             ? {
@@ -447,8 +453,9 @@ function automatonReplyElements(elements: readonly ChatElement[]): readonly Chat
         // A message another agent put in the user slot is the agent's work, not a person's.
         if (element.kind === "user_message")
             return element.senderAgent === undefined ? [element] : [];
-        if (element.kind !== "tool_call" || element.name !== HAPPY_AGENT_AUTOMATON_REPLY_TOOL)
-            return [];
+        if (element.kind !== "tool_call") return [];
+        if (element.name === HAPPY_AGENT_GEN_UI_TOOL) return [element];
+        if (element.name !== HAPPY_AGENT_AUTOMATON_REPLY_TOOL) return [];
         return automatonReplyOf(element);
     });
     automatonReplyTranscripts.set(elements, kept);

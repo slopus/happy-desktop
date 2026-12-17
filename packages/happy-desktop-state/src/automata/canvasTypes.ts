@@ -3,6 +3,12 @@ import type {
     ConversationGenUiDocument,
     ConversationGenUiImage,
 } from "../conversation/conversationEntry.js";
+import type {
+    HappyAgentGenUiForm,
+    HappyAgentGenUiFormAnswers,
+    HappyAgentGenUiFormDraft,
+} from "../happyAgent/happyAgentGenUiForm.js";
+import type { HappyAgentGenUiFormLocal } from "../happyAgent/happyAgentGenUiFormsStore.js";
 import type { UserError } from "../types.js";
 import type { HappyAgentAutomatonId } from "./automatonTypes.js";
 
@@ -45,6 +51,11 @@ export type HappyAgentCanvasWidgetContent =
           readonly kind: "genui";
           readonly render: ConversationGenUiDocument;
           readonly images: readonly ConversationGenUiImage[];
+          /**
+           * Set when the card is a form: open until someone answers it, then
+           * `submitted` with what they sent. A replaced widget's form opens again.
+           */
+          readonly form: HappyAgentGenUiForm | null;
       }
     /** One of the automaton's tree's activities, live. */
     | { readonly kind: "activity"; readonly activityId: HappyAgentActivityId }
@@ -72,6 +83,8 @@ export interface HappyAgentCanvasWidget extends HappyAgentCanvasRect {
     /** A small header inside the card; `null` for none. */
     readonly title: string | null;
     readonly content: HappyAgentCanvasWidgetContent;
+    /** Whether the automaton waits on a person here, such as for its form's answers. */
+    readonly needsInput: boolean;
     /** New on every write; compared for equality only. */
     readonly version: string;
     readonly createdAt: number;
@@ -148,14 +161,36 @@ export interface HappyAgentCanvasSnapshot {
     readonly html: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetHtml>;
     /** Each file widget's bytes, by widget. */
     readonly files: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetFile>;
+    /** Each form widget's local answers and submission, by widget; absent until touched. */
+    readonly forms: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentGenUiFormLocal>;
 }
 
 /**
  * One automaton's canvas, followed live while anything subscribes: read
- * once, then kept current from `automaton.canvas`. People do not edit it.
+ * once, then kept current from `automaton.canvas`. People do not edit it;
+ * they answer its widgets' forms, which stay on this client until sent.
  */
 export interface HappyAgentCanvasStore {
     readonly automatonId: HappyAgentAutomatonId;
     get(): HappyAgentCanvasSnapshot;
     subscribe(listener: () => void): () => void;
+    /** Sets one input's local value on a widget's form, and clears that input's mark. */
+    formDraftUpdate(
+        widgetId: HappyAgentCanvasWidgetId,
+        name: string,
+        draft: HappyAgentGenUiFormDraft,
+    ): void;
+    /** Marks the inputs the client's own checks refused; an empty map clears every mark. */
+    formErrorsUpdate(widgetId: HappyAgentCanvasWidgetId, errors: ReadonlyMap<string, string>): void;
+    /**
+     * Sends a widget's answers once, for the version shown. Resolves when the
+     * server recorded them, or had an answer already, or replaced the widget,
+     * each of which the canvas then shows; rejects with a `UserError` when it
+     * refused the fields (now marked) or could not be reached.
+     */
+    formSubmit(
+        widgetId: HappyAgentCanvasWidgetId,
+        element: string,
+        answers: HappyAgentGenUiFormAnswers,
+    ): Promise<void>;
 }

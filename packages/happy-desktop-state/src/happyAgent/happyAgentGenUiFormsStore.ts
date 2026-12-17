@@ -80,13 +80,26 @@ const record = (value: unknown) =>
         ? (value as Readonly<Record<string, unknown>>)
         : undefined;
 
-const retriable = (error: unknown): boolean =>
+/** Whether a submission that failed so may not have reached the server, and goes again. */
+export const happyAgentGenUiFormRetriable = (error: unknown): boolean =>
     error instanceof HappyCloudRequestRefusal
         ? error.status >= 500
         : error instanceof UserError && error.code === "offline";
 
+/** Why a submission not known to have arrived did not go through, in words for its form. */
+export function happyAgentGenUiFormFailureText(error: unknown): string {
+    return error instanceof UserError && error.code === "offline"
+        ? "Couldn’t reach the server. Try again."
+        : error instanceof Error && error.message !== ""
+          ? error.message
+          : "Couldn’t send. Try again.";
+}
+
+/** Retries of a form submission the server may not have seen, after the first attempt. */
+export const HAPPY_AGENT_GEN_UI_FORM_RETRY_DELAYS_MS: readonly number[] = RETRY_DELAYS_MS;
+
 /** The inputs a 422 names, with the server's reason for each. */
-function fieldErrorsRead(body: unknown): ReadonlyMap<string, string> {
+export function happyAgentGenUiFormFieldErrorsRead(body: unknown): ReadonlyMap<string, string> {
     const errors = new Map<string, string>();
     const fields = record(body)?.fields;
     if (!Array.isArray(fields)) return errors;
@@ -133,7 +146,8 @@ export function happyAgentGenUiFormsStoreCreate(deps: {
                 return await deps.request("POST", path, body);
             } catch (error) {
                 const delay = RETRY_DELAYS_MS[attempt];
-                if (disposed || delay === undefined || !retriable(error)) throw error;
+                if (disposed || delay === undefined || !happyAgentGenUiFormRetriable(error))
+                    throw error;
                 await wait(delay);
             }
         }
@@ -190,7 +204,7 @@ export function happyAgentGenUiFormsStoreCreate(deps: {
                 if (error instanceof HappyCloudRequestRefusal && error.status === 422) {
                     // Refused outright, nothing recorded: a corrected answer goes as a new submission.
                     ids.delete(key);
-                    const errors = fieldErrorsRead(error.body);
+                    const errors = happyAgentGenUiFormFieldErrorsRead(error.body);
                     update(call, (local) => ({
                         ...local,
                         sending: undefined,
@@ -204,12 +218,7 @@ export function happyAgentGenUiFormsStoreCreate(deps: {
                     );
                 }
                 // Not known to have arrived: the same ID goes again on the next try.
-                const message =
-                    error instanceof UserError && error.code === "offline"
-                        ? "Couldn’t reach the server. Try again."
-                        : error instanceof Error && error.message !== ""
-                          ? error.message
-                          : "Couldn’t send. Try again.";
+                const message = happyAgentGenUiFormFailureText(error);
                 update(call, (local) => ({ ...local, sending: undefined, failure: message }));
                 throw error instanceof UserError ? error : new UserError(message, undefined, error);
             }

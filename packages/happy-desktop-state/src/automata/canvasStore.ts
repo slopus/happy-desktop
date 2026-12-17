@@ -1,4 +1,17 @@
+import type {
+    HappyAgentGenUiForm,
+    HappyAgentGenUiFormAnswers,
+} from "../happyAgent/happyAgentGenUiForm.js";
+import {
+    HAPPY_AGENT_GEN_UI_FORM_EMPTY,
+    HAPPY_AGENT_GEN_UI_FORM_RETRY_DELAYS_MS,
+    happyAgentGenUiFormFailureText,
+    happyAgentGenUiFormRetriable,
+    type HappyAgentGenUiFormLocal,
+} from "../happyAgent/happyAgentGenUiFormsStore.js";
 import { happyAgentUserError } from "../happyAgent/happyAgentSupport.js";
+import { UserError } from "../types.js";
+import { cuid2Create } from "../utils/cuid2Create.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
 import type { HappyAgentAutomatonId } from "./automatonTypes.js";
@@ -23,6 +36,7 @@ const WIDGETS_NONE: readonly HappyAgentCanvasWidget[] = [];
 const ARROWS_NONE: readonly HappyAgentCanvasArrow[] = [];
 const HTML_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetHtml> = new Map();
 const FILES_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentCanvasWidgetFile> = new Map();
+const FORMS_NONE: ReadonlyMap<HappyAgentCanvasWidgetId, HappyAgentGenUiFormLocal> = new Map();
 
 /** Lets an object URL go, where the platform makes them. */
 function urlRevoke(entry: HappyAgentCanvasWidgetFile | undefined): void {
@@ -85,12 +99,15 @@ function merged<Entry extends { readonly id: string }>(
  * showed and is read from its own route; and an event this window cannot
  * read, or one after the stream lost its place, reads the canvas again. Each page widget's markup is read
  * from its route whenever its digest changes, and each file widget's bytes
- * likewise, as an object URL.
+ * likewise, as an object URL. A form widget's answers stay here until sent,
+ * once under one id across retries, and what the server answers is shown.
  */
 export function canvasStoreCreate(deps: {
     readonly api: HappyAgentCanvasApi;
     readonly sync: HappyAgentSync;
     readonly automatonId: HappyAgentAutomatonId;
+    readonly now?: () => number;
+    readonly wait?: (ms: number) => Promise<void>;
 }): HappyAgentCanvasStore & { [Symbol.dispose](): void } {
     const { api, sync, automatonId } = deps;
     const mediaUrl = api.mediaUrl(automatonId);
@@ -104,7 +121,12 @@ export function canvasStoreCreate(deps: {
         error: null,
         html: HTML_NONE,
         files: FILES_NONE,
+        forms: FORMS_NONE,
     };
+    const idCreate = cuid2Create(deps.now ?? Date.now);
+    const wait = deps.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+    // Each form's submission id, kept until the server answers it for good.
+    const submissionIds = new Map<HappyAgentCanvasWidgetId, string>();
     let following: AbortController | undefined;
     let disposed = false;
     let reading = false;
@@ -211,17 +233,147 @@ export function canvasStoreCreate(deps: {
         publish({ files });
     };
 
-    const adopt = (read: HappyAgentCanvasRead, signal: AbortSignal): void => {
+    const adopt = (read: HappyAgentCanvasRead, signal: AbortSignal | undefined): void => {
+        const widgets = widgetsKept(snapshot.widgets, read.widgets);
+        // A widget that is gone lets its answers go.
+        const present = new Set(widgets.map((widget) => widget.id));
+        let forms = snapshot.forms;
+        if ([...forms.keys()].some((id) => !present.has(id))) {
+            forms = new Map([...forms].filter(([id]) => present.has(id)));
+            for (const id of submissionIds.keys()) if (!present.has(id)) submissionIds.delete(id);
+        }
         publish({
             availability: "available",
-            widgets: widgetsKept(snapshot.widgets, read.widgets),
+            widgets,
+            forms,
             arrows: arrowsKept(snapshot.arrows, read.arrows),
             version: read.version,
             loading: false,
             error: null,
         });
+        // Without a subscriber nothing is read; the next one reads what is missing.
+        if (!signal) return;
         htmlFollow(signal);
         filesFollow(signal);
+    };
+
+    /** Shows one widget as the server just answered it. */
+    const widgetPut = (widget: HappyAgentCanvasWidget): void => {
+        adopt(
+            {
+                widgets: merged(snapshot.widgets, [widget], []),
+                arrows: snapshot.arrows,
+                version: snapshot.version,
+            },
+            following?.signal,
+        );
+    };
+
+    const formUpdate = (
+        widgetId: HappyAgentCanvasWidgetId,
+        change: (local: HappyAgentGenUiFormLocal) => HappyAgentGenUiFormLocal,
+    ): void => {
+        if (disposed) return;
+        publish({
+            forms: new Map(snapshot.forms).set(
+                widgetId,
+                change(snapshot.forms.get(widgetId) ?? HAPPY_AGENT_GEN_UI_FORM_EMPTY),
+            ),
+        });
+    };
+
+    /** Shows a widget's form as answered, until the canvas says the same. */
+    const formAnswered = (widgetId: HappyAgentCanvasWidgetId, form: HappyAgentGenUiForm): void => {
+        const widget = snapshot.widgets.find((candidate) => candidate.id === widgetId);
+        if (widget?.content.kind !== "genui") return;
+        widgetPut({
+            ...widget,
+            content: { ...widget.content, form },
+            needsInput: form.state === "open" ? widget.needsInput : false,
+        });
+    };
+
+    /** Sends a submission, again under the same id while it may not have arrived. */
+    const formPost = async (
+        widgetId: HappyAgentCanvasWidgetId,
+        submission: Parameters<HappyAgentCanvasApi["formSubmit"]>[2],
+    ) => {
+        for (let attempt = 0; ; attempt += 1) {
+            try {
+                return await api.formSubmit(automatonId, widgetId, submission);
+            } catch (error) {
+                const delay = HAPPY_AGENT_GEN_UI_FORM_RETRY_DELAYS_MS[attempt];
+                if (disposed || delay === undefined || !happyAgentGenUiFormRetriable(error))
+                    throw error;
+                await wait(delay);
+            }
+        }
+    };
+
+    const formSubmit = async (
+        widgetId: HappyAgentCanvasWidgetId,
+        element: string,
+        values: HappyAgentGenUiFormAnswers,
+    ): Promise<void> => {
+        const widget = snapshot.widgets.find((candidate) => candidate.id === widgetId);
+        if (!widget || snapshot.forms.get(widgetId)?.sending !== undefined) return;
+        let id = submissionIds.get(widgetId);
+        if (id === undefined) {
+            id = idCreate();
+            submissionIds.set(widgetId, id);
+        }
+        formUpdate(widgetId, (local) => ({
+            ...local,
+            errors: new Map(),
+            sending: element,
+            failure: undefined,
+        }));
+        let answer: Awaited<ReturnType<typeof formPost>>;
+        try {
+            answer = await formPost(widgetId, { id, element, values, version: widget.version });
+        } catch (error) {
+            // Not known to have arrived: the same id goes again on the next try.
+            const message = happyAgentGenUiFormFailureText(error);
+            formUpdate(widgetId, (local) => ({ ...local, sending: undefined, failure: message }));
+            throw error instanceof UserError ? error : new UserError(message, undefined, error);
+        }
+        submissionIds.delete(widgetId);
+        switch (answer.type) {
+            case "recorded":
+            case "answered":
+            case "replaced": {
+                // Answered, or replaced by a form open again: what was typed is spent.
+                formUpdate(widgetId, () => HAPPY_AGENT_GEN_UI_FORM_EMPTY);
+                if (answer.type !== "answered" && answer.widget) widgetPut(answer.widget);
+                else if (answer.type !== "replaced" && answer.form)
+                    formAnswered(widgetId, answer.form);
+                // A replacement the answer did not carry arrives with its event.
+                return;
+            }
+            case "invalid": {
+                // Refused outright, nothing recorded: a corrected answer goes as a new submission.
+                const errors = answer.errors;
+                formUpdate(widgetId, (local) => ({
+                    ...local,
+                    sending: undefined,
+                    errors,
+                    failure: errors.size === 0 ? answer.message : undefined,
+                }));
+                throw new UserError(
+                    errors.size === 0 ? answer.message : "Check the marked answers.",
+                    "invalid",
+                );
+            }
+            case "absent": {
+                const message = "This form can’t be answered anymore.";
+                formUpdate(widgetId, (local) => ({
+                    ...local,
+                    sending: undefined,
+                    failure: message,
+                }));
+                throw new UserError(message, "invalid");
+            }
+        }
     };
 
     const canvasRead = async (signal: AbortSignal): Promise<void> => {
@@ -303,7 +455,8 @@ export function canvasStoreCreate(deps: {
             widgetRead(head, signal);
             if (!known || known.content.kind !== head.kind) return [];
             const { kind: _kind, version: _version, ...place } = head;
-            return [{ ...known, ...place }];
+            // It asks for input once what it shows is current, never on what it showed before.
+            return [{ ...known, ...place, needsInput: head.needsInput && known.needsInput }];
         });
         adopt(
             {
@@ -345,6 +498,19 @@ export function canvasStoreCreate(deps: {
     return {
         automatonId,
         get: () => snapshot,
+        formDraftUpdate(widgetId, name, draft) {
+            formUpdate(widgetId, (local) => {
+                const drafts = new Map(local.drafts).set(name, draft);
+                if (!local.errors.has(name)) return { ...local, drafts };
+                const errors = new Map(local.errors);
+                errors.delete(name);
+                return { ...local, drafts, errors };
+            });
+        },
+        formErrorsUpdate(widgetId, errors) {
+            formUpdate(widgetId, (local) => ({ ...local, errors: new Map(errors) }));
+        },
+        formSubmit,
         subscribe(listener) {
             if (disposed) return noop;
             listeners.add(listener);

@@ -12,6 +12,7 @@ import {
 } from "happy-desktop-state";
 import { useId, type CSSProperties } from "react";
 import { CANVAS_GRID_UNIT } from "../../canvasGrid";
+import type { GenUiFormHost } from "../../genUi/genUiFormContext";
 import { genUiMessageDocumentParse } from "../../genUi/genUiMessageDocument";
 import { GenUiRenderView } from "../../genUi/GenUiRenderView";
 import { genUiPlotPaint } from "../../genUi/genUiTheme";
@@ -27,11 +28,15 @@ import { canvasAnchorPoint, canvasArrowRoute } from "./canvasArrowGeometry";
 
 /** What one widget's card holds, as the host resolved it. */
 export type HappyAgentAutomatonCanvasWidgetBody =
-    /** A Gen UI card, drawn as an activity's body is, with the pictures it names. */
+    /**
+     * A Gen UI card, drawn as an activity's body is, with the pictures it
+     * names; a form takes answers through `form` as a chat's does.
+     */
     | {
           readonly kind: "genui";
           readonly render: ConversationGenUiDocument;
           readonly images?: readonly ConversationGenUiImage[];
+          readonly form?: GenUiFormHost;
       }
     /** One of the tree's activities, as its own card draws it; `null` when it is gone. */
     | { readonly kind: "activity"; readonly card: HappyAgentActivityCardProps | null }
@@ -52,6 +57,8 @@ export interface HappyAgentAutomatonCanvasWidgetView extends HappyAgentCanvasRec
     readonly id: string;
     readonly title: string | null;
     readonly body: HappyAgentAutomatonCanvasWidgetBody;
+    /** Whether the automaton waits on a person here; the card wears the accent rim. */
+    readonly needsInput: boolean;
 }
 
 export interface HappyAgentAutomatonCanvasLayerProps {
@@ -200,8 +207,10 @@ export function HappyAgentAutomatonCanvasLayer(props: HappyAgentAutomatonCanvasL
                     aria-label={widget.title ?? undefined}
                     className="happy-automaton-canvas__widget"
                     data-canvas-item=""
+                    data-canvas-widget={widget.id}
                     data-happy-desktop-ui="happy-automaton-canvas-widget"
                     data-kind={widget.body.kind}
+                    data-needs-input={widget.needsInput ? "" : undefined}
                     key={widget.id}
                     style={{
                         transform: `translate(${String(widget.x * unit)}px, ${String(widget.y * unit)}px)`,
@@ -296,6 +305,7 @@ function WidgetBody(props: { body: HappyAgentAutomatonCanvasWidgetBody; title: s
                     actionsSupported={NO_ACTIONS}
                     document={genUiMessageDocumentParse(body.render)}
                     fileUrl={(path) => files.get(path) ?? MISSING_FILE}
+                    {...(body.form ? { form: body.form } : {})}
                     inCard
                 />
             ) : null}
