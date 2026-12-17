@@ -1614,6 +1614,7 @@ export function happyAgentRouterHappyLinkOpen(
     happyAgentId: string | undefined = router.options.context?.happyAgents?.get()
         .activeHappyAgentId,
 ): void {
+    agentReadToken += 1;
     const context = router.options.context;
     const directory = context?.happyAgents?.get();
     const target = directory?.happyAgents.find((entry) => entry.id === happyAgentId);
@@ -1745,8 +1746,14 @@ export function happyAgentRouterHappyLinkOpen(
                 if (open()) return;
                 // Not read yet: it opens once it is, or not at all when the read
                 // fails, which the store does not say, so the wait is bounded.
+                // Anything opened meanwhile, by a link or any other way, wins.
+                const token = ++agentReadToken;
+                const from = router.state.location.href;
+                const superseded = (): boolean =>
+                    token !== agentReadToken || router.state.location.href !== from;
                 const unsubscribe = titles.subscribe(() => {
-                    if (open()) stop();
+                    if (superseded()) stop();
+                    else if (open()) stop();
                 });
                 const timer = setTimeout(() => stop(), AGENT_READ_WAIT_MS);
                 const stop = (): void => {
@@ -1787,6 +1794,8 @@ export function happyAgentRouterHappyLinkOpen(
 
 /** How long a link to an agent no listing holds waits for its read. */
 const AGENT_READ_WAIT_MS = 10_000;
+/** Counts links opened, so a link still waiting on its read gives way to a later one. */
+let agentReadToken = 0;
 
 /**
  * Addresses one local session: the single place that turns a session's location

@@ -371,24 +371,30 @@ export function happyPagesStoreCreate(deps: {
     };
 
     /** Holds what a request sent after everything held answered; false when it came too late. */
-    const adopt = (held: Held, sent: number, read: boolean): boolean => {
+    const adopt = (held: Held, sent: number): boolean => {
         if (sent <= adoptedStamp) return false;
         adoptedStamp = sent;
         confirmed = held;
-        if (read) settling = settling.filter((entry) => entry.after >= sent);
+        // Anything sent after a change settled holds it, a write's answer as well as a read.
+        settling = settling.filter((entry) => entry.after >= sent);
         return true;
     };
 
     const permissionsRead = async (signal: AbortSignal): Promise<void> => {
         if (!permissionsStale) return;
+        // Cleared first, so a policy change heard while this is read asks again.
+        permissionsStale = false;
         try {
             const granted = recordOf(
-                await request("GET", "v0/permissions", undefined, undefined, signal),
+                await happyAgentSyncRead(
+                    signal,
+                    () => request("GET", "v0/permissions", undefined, undefined, signal),
+                    noop,
+                ),
             )?.granted;
-            permissionsStale = false;
             editable = Array.isArray(granted) && granted.includes("content.write");
         } catch {
-            // Arranged as before until the next read says otherwise.
+            permissionsStale = true;
         }
     };
 
@@ -397,7 +403,7 @@ export function happyPagesStoreCreate(deps: {
         const sent = (stamp += 1);
         try {
             const held = pagesRead(await request("GET", "v0/pages", undefined, undefined, signal));
-            return held !== undefined && adopt(held, sent, true);
+            return held !== undefined && adopt(held, sent);
         } catch {
             return undefined;
         }
@@ -424,7 +430,7 @@ export function happyPagesStoreCreate(deps: {
                         noop,
                     );
                     if (signal.aborted) return;
-                    if (held !== undefined) adopt(held, sent, true);
+                    if (held !== undefined) adopt(held, sent);
                     publish({ status: "ready", editable: editable === true });
                 }
             } finally {
@@ -441,7 +447,11 @@ export function happyPagesStoreCreate(deps: {
         deleted.has(op.artifactId) ||
         (op.kind === "put" &&
             op.move &&
-            !(confirmed?.nodes ?? NODES_NONE).some((node) => node.artifactId === op.artifactId));
+            !(confirmed?.nodes ?? NODES_NONE).some((node) => node.artifactId === op.artifactId) &&
+            // A page whose own adding settles still counts as there.
+            !settling.some(
+                (entry) => entry.op.kind === "put" && entry.op.artifactId === op.artifactId,
+            ));
 
     /** Sends the queued changes one at a time, in the order they were made. */
     const write = async (): Promise<void> => {
@@ -475,8 +485,10 @@ export function happyPagesStoreCreate(deps: {
                     // failure the tree is read first, and a change it no longer
                     // has room for is let go rather than sent again.
                     if (attempt > 0) {
-                        await readOnce(life.signal);
+                        // Not sent again without knowing the tree it would land in.
+                        const read = await readOnce(life.signal);
                         if (life.signal.aborted) return;
+                        if (read === undefined) break;
                     }
                     if (stale(op)) {
                         skipped = true;
@@ -521,7 +533,7 @@ export function happyPagesStoreCreate(deps: {
                 const held = pagesRead(answer);
                 // An answer that lost to a read sent before the change landed
                 // stays laid over the tree until a read sent from now on holds it.
-                if (held !== undefined && !adopt(held, sent, false)) {
+                if (held !== undefined && !adopt(held, sent)) {
                     settling = [...settling, { op, after: stamp }];
                     if (following !== undefined) reread(following.signal);
                 }
@@ -550,6 +562,7 @@ export function happyPagesStoreCreate(deps: {
         for await (const input of sync.follow({ signal, events: [...EVENTS] })) {
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
+                permissionsStale = true;
                 reread(signal);
                 continue;
             }
@@ -557,7 +570,10 @@ export function happyPagesStoreCreate(deps: {
             const update = input.update;
             if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
             else if (update.kind === "connected") {
-                if (dropped) reread(signal);
+                if (dropped) {
+                    permissionsStale = true;
+                    reread(signal);
+                }
                 dropped = false;
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
@@ -594,6 +610,7 @@ export function happyPagesStoreCreate(deps: {
             if (following === undefined) {
                 following = new AbortController();
                 const signal = AbortSignal.any([following.signal, life.signal]);
+                permissionsStale = true;
                 reread(signal);
                 void followLoop(signal).catch(noop);
             }

@@ -1736,7 +1736,10 @@ function workHitRow(hit: WorkHit, input: CommandPaletteInput): FoundRow | undefi
                     title: hit.snippet,
                     meta: hit.role === "agent" ? "Message from an agent" : "Message",
                     glyph: { kind: "icon", name: "chat" },
-                    command: open(hit.agentId, hit.messageId),
+                    // At the message where the server reads around one; else the chat.
+                    command: input.messageReveal
+                        ? open(hit.agentId, hit.messageId)
+                        : open(hit.agentId),
                 },
             };
         case "project":
@@ -1914,7 +1917,9 @@ function remoteRow(
                     command: { kind: "automatonOpen", happyAgentId, automatonId: hit.automatonId },
                 },
             };
+        // An archived channel has no page to open on, so none is offered.
         case "channel":
+            if (hit.archived) return undefined;
             return {
                 row: {
                     kind: "command",
@@ -1922,7 +1927,7 @@ function remoteRow(
                     title: hit.kind === "dm" ? hit.name : `#${hit.name}`,
                     meta: [
                         hit.kind === "dm" ? "Direct message" : "Channel",
-                        hit.archived ? "Archived" : hit.joined ? undefined : "Not joined",
+                        hit.joined ? undefined : "Not joined",
                     ]
                         .filter((part) => part !== undefined)
                         .join(" · "),

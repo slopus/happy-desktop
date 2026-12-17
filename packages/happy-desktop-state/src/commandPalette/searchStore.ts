@@ -204,15 +204,27 @@ async function search(
     const answer = await deps.spaceRequest("POST", "v0/search", body, undefined, signal);
     if (!Value.Check(searchAnswer, answer)) throw new Error("Invalid search response");
     return {
-        results: answer.results.filter(
-            (hit): hit is WireHit =>
-                Value.Check(searchResultSchema, hit) ||
-                Value.Check(spaceHit, hit) ||
-                (v2 && Value.Check(v2Hit, hit)),
-        ),
+        results: answer.results
+            .map(workspaceStated)
+            .filter(
+                (hit): hit is WireHit =>
+                    Value.Check(searchResultSchema, hit) ||
+                    Value.Check(spaceHit, hit) ||
+                    (v2 && Value.Check(v2Hit, hit)),
+            ),
         partial: answer.partial,
         openable: v2,
     };
+}
+
+/**
+ * Happy Cloud leaves `workspaceId` out of its `agent` and `message` results,
+ * where the protocol says `null` for "unknown": stated, so they are read.
+ */
+function workspaceStated(hit: unknown): unknown {
+    if (typeof hit !== "object" || hit === null || "workspaceId" in hit) return hit;
+    const type = (hit as { readonly type?: unknown }).type;
+    return type === "agent" || type === "message" ? { ...hit, workspaceId: null } : hit;
 }
 
 /** Whether a result is something the desktop shows at all: no vault items or hidden Surfaces. */

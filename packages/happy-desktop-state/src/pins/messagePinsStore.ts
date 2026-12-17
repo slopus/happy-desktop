@@ -307,15 +307,16 @@ export function happyMessagePinsStoreCreate(deps: {
     const bodyOf = (op: PinOp, mutationId: string): Record<string, unknown> =>
         op.kind === "move" ? { afterMessageId: op.after, mutationId } : { mutationId };
 
-    /** One read of the pins, held as any read is; nothing when it fails. */
-    const readOnce = async (signal: AbortSignal): Promise<void> => {
+    /** One read of the pins, held as any read is; false when it fails. */
+    const readOnce = async (signal: AbortSignal): Promise<boolean> => {
         try {
             const held = happyMessagePinsRead(
                 await request("GET", `${base}/pins`, undefined, undefined, signal),
             );
             if (held !== undefined) adopt(held);
+            return held !== undefined;
         } catch {
-            // The attempt goes ahead against the pins already held.
+            return false;
         }
     };
 
@@ -334,8 +335,10 @@ export function happyMessagePinsStoreCreate(deps: {
                     // a failure they are read first, and a move whose pin or
                     // anchor went meanwhile is let go rather than sent again.
                     if (attempt > 0) {
-                        await readOnce(life.signal);
+                        // Not sent again without knowing the pins it would land on.
+                        const read = await readOnce(life.signal);
                         if (life.signal.aborted) return;
+                        if (!read) break;
                     }
                     if (stale(head.op)) {
                         skipped = true;
