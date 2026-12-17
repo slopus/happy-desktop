@@ -405,6 +405,7 @@ export * from "./happyAgent/happyAgentSecurityPolicyStore.js";
 export * from "./happyAgent/happyAgentSecretsStore.js";
 export * from "./happyAgent/happyAgentClusterSecretsStore.js";
 export * from "./happyAgent/happyAgentGlobalSkillsStore.js";
+export * from "./happyAgent/happyAgentSkillsStore.js";
 export * from "./happyAgent/happyAgentSessionListStore.js";
 export * from "./happyAgent/happyAgentSettingsStore.js";
 export * from "./happyAgent/happyAgentModelPreferences.js";

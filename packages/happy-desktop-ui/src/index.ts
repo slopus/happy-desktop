@@ -1687,6 +1687,16 @@ export {
     type HappyAgentDevicesSettingsProps,
 } from "./pages/settings/HappyAgentDevicesSettings";
 export {
+    HappyAgentSkillPage,
+    HappyAgentSkillsSettings,
+    type HappyAgentSkillFileRow,
+    type HappyAgentSkillFilesView,
+    type HappyAgentSkillPageProps,
+    type HappyAgentSkillRow,
+    type HappyAgentSkillsSection,
+    type HappyAgentSkillsSettingsProps,
+} from "./pages/settings/HappyAgentSkillsSettings";
+export {
     HappyAgentThisComputerSettings,
     type HappyAgentThisComputerSettingsProps,
     type HappyAgentThisComputerSettingsState,

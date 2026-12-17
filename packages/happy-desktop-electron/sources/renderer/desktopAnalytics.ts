@@ -929,6 +929,7 @@ const SETTINGS_SCREENS: Readonly<Record<string, AnalyticsScreen | null>> = {
     usage: "settings_usage",
     secrets: "settings_secrets",
     plugins: "plugins",
+    skills: null,
     administration: "settings_administration",
     payments: "settings_billing",
     danger: "settings_danger_zone",

@@ -70,6 +70,7 @@ import {
     happyAgentPoliciesStoreNoop,
     happyAgentRepositoriesStoreNoop,
     happyAgentPluginsStoreNone,
+    happyAgentSkillsStoreNone,
     happyAgentComputeStoreNoop,
     happyAgentTunnelsStoreNoop,
     happyAgentSandboxesStoreNoop,
@@ -178,6 +179,7 @@ import {
 } from "happy-desktop-ui";
 import { HappyAgentVersionProvider } from "../HappyAgentVersionProvider";
 import { AppOnboardingSettings } from "./AppOnboardingSettings";
+import { AppSkillsSettings, appSkillsHeading } from "./AppSkillsSettings";
 import { AppPaymentsSettings, useBillingSnapshot } from "./AppPaymentsSettings";
 import { AppComputeSettings } from "./AppComputeSettings";
 import { AppTunnelsSettings } from "./AppTunnelsSettings";
@@ -272,6 +274,9 @@ export const HAPPY_AGENT_SETTINGS_CATEGORIES: readonly HappyAgentSettingsCategor
     // The tools a machine offers agents and the server installed; listed only
     // where the machine serves plugins.
     { group: "Agents", icon: "plugin", id: "plugins", label: "Plugins", tone: "orange" },
+    // What agents know how to do, beside the plugins that bring some of it;
+    // listed once the server says it serves skills.
+    { group: "Agents", icon: "spark", id: "skills", label: "Skills", tone: "teal" },
     // A Happy Cloud server's own setup. Administration and Danger are listed
     // only to its owners; Administration is what each person is asked for when
     // they first join and how long a task everyone left waits before it is
@@ -547,6 +552,7 @@ const CATEGORY_DESCRIPTIONS: Record<string, string> = {
     instructions: "Agent guidance and permission review for this machine",
     secrets: "Environment variables for agents",
     plugins: "Tools agents use, and the services they connect to",
+    skills: "What agents know how to do, as folders under /skills",
     providers: "The models agents run on, and the accounts behind them",
     members: "Who is on this server, and their teams",
     teams: "Who holds which permissions on this server",
@@ -835,6 +841,10 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
     const owner = members.owner;
     // Plugins is listed only where the machine serves them.
     const pluginsStore = host?.session?.plugins?.();
+    // Skills is followed while Settings is open, since only its first read
+    // says whether the server serves them at all; it is listed once it has.
+    const skillsStore = host?.session?.skills?.() ?? happyAgentSkillsStoreNone;
+    const skills = useSyncExternalStore(skillsStore.subscribe, skillsStore.get, skillsStore.get);
     const adminAbsent = !membersStore || (!members.loading && !owner);
     // The system monitor is listed once the Happy Agent says it serves its
     // machine's telemetry, directly or through a System Monitor Surface.
@@ -855,6 +865,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         !(props.section === "administration" && onboardingAbsent) &&
         !(props.section === "payments" && paymentsAbsent) &&
         !(props.section === "plugins" && pluginsStore === undefined) &&
+        !(props.section === "skills" && skills.support === "unsupported") &&
         !(props.section === "policies" && host?.session?.policies?.() === undefined) &&
         !(props.section === "teams" && host?.session?.cloudTeams?.() === undefined) &&
         !(props.section === "devices" && host?.session?.cloudDevices?.() === undefined) &&
@@ -882,6 +893,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             (category.id !== "tunnels" || tunnelsStore !== undefined) &&
             (category.id !== "devices" || devicesStore !== undefined) &&
             (category.id !== "plugins" || pluginsStore !== undefined) &&
+            (category.id !== "skills" || skills.support === "supported") &&
             (category.id !== "teams" || teamsStore !== undefined) &&
             (category.id !== "handbook" || handbookPresent) &&
             (category.id !== "system-monitor" || systemMonitorShown) &&
@@ -1298,6 +1310,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ? undefined
             : computerMonitorHeadingOf(compute, props.computerMonitorId);
     const subpageHeading = teamHeading ?? pluginHeading ?? computerMonitorHeading;
+    // A skill's page is a page inside Skills, its files beside the one shown.
+    const skillHeading = section === "skills" ? appSkillsHeading(skills, skillsStore) : undefined;
     // The shell every category stands in. Handbook draws it itself, since its
     // header names the open page and carries that page's controls.
     const shell = {
@@ -1306,9 +1320,11 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
         // rather than the column.
         ...(section === "handbook" ||
         section === "system-monitor" ||
-        computerMonitorStore !== undefined
+        computerMonitorStore !== undefined ||
+        skillHeading !== undefined
             ? { body: "fill" as const }
             : {}),
+        ...(skillHeading ? { parent: skillHeading.parent } : {}),
         categories,
         onCategorySelect: props.onCategorySelect,
         onClose: props.onClose,
@@ -1343,6 +1359,7 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         : CATEGORY_DESCRIPTIONS[section]
             }
             title={
+                skillHeading?.title ??
                 subpageHeading?.title ??
                 categories.find((category) => category.id === section)?.label ??
                 "Settings"
@@ -2029,6 +2046,8 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
                         store={pluginsShown}
                     />
                 ) : null
+            ) : section === "skills" ? (
+                <AppSkillsSettings snapshot={skills} store={skillsStore} />
             ) : section === "repositories" ? (
                 repositoriesShown ? (
                     <AppRepositoriesSettings

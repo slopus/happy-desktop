@@ -1,0 +1,164 @@
+/*
+ * Settings › Skills: the skills agents see, by where they come from, and one
+ * skill's page, its files beside the one shown.
+ */
+
+.happy-agent-skills__list {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A skill's row, a button that opens its page. It stands on the group's own
+   16px inset, 12px from the card's top and bottom as a settings row is. */
+.happy-agent-skills__row {
+    box-sizing: border-box;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    width: 100%;
+    min-height: 56px;
+    margin: 0;
+    padding: 12px 0;
+    border: 0;
+    border-bottom: 1px solid var(--divider);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-agent-skills__row:focus-visible {
+    outline: 2px solid var(--text-link);
+    outline-offset: 2px;
+}
+
+.happy-agent-skills__text {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-agent-skills__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 20px;
+}
+
+.happy-agent-skills__name {
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-skills__row:hover .happy-agent-skills__name {
+    color: var(--text-link);
+}
+
+/* Where the skill comes from, a word in a quiet pill. */
+.happy-agent-skills__tag {
+    flex: none;
+    padding: 0 6px;
+    border: 1px solid var(--radio-inactive);
+    border-radius: var(--happy-radius-pill);
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+}
+
+.happy-agent-skills__description {
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-skills__problem {
+    color: var(--text-destructive);
+    font-size: 12px;
+    line-height: 16px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-skills__row-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 20px;
+    color: var(--text-secondary);
+}
+
+.happy-agent-skills__none {
+    margin: 0;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--divider);
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+}
+
+/* A skill's page: its files beside the one shown, across the whole lane. */
+.happy-agent-skill {
+    display: flex;
+    flex: 1 1 0%;
+    min-width: 0;
+    min-height: 0;
+}
+
+.happy-agent-skill__aside {
+    flex: none;
+    width: clamp(200px, 32%, 280px);
+    min-height: 0;
+    border-right: 1px solid var(--divider);
+}
+
+.happy-agent-skill__aside-content {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px 8px;
+}
+
+/* The words above the tree stand on its rows' own text inset. */
+.happy-agent-skill__about {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-inline: 8px;
+}
+
+.happy-agent-skill__description {
+    margin: 0;
+    color: var(--text);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+}
+
+.happy-agent-skill__folder {
+    overflow: hidden;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-mono);
+    font-size: 11px;
+    line-height: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-agent-skill__preview {
+    display: flex;
+    flex: 1 1 0%;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}

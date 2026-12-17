@@ -219,6 +219,7 @@ export interface HappyAgentSession {
         | import("happy-desktop-state").HappyAgentTaskRepositoriesStore
         | undefined;
     readonly plugins: () => import("happy-desktop-state").HappyAgentPluginsStore | undefined;
+    readonly skills: () => import("happy-desktop-state").HappyAgentSkillsStore;
     readonly genUiActions: () => import("happy-desktop-state").HappyAgentGenUiActions | undefined;
     readonly genUiActionResults: () =>
         | import("happy-desktop-state").HappyAgentGenUiActionResultsStore
@@ -1015,6 +1016,7 @@ export function happyAgentConnectionOpen(input: {
                         configObserved("onboardingSettings", client.onboardingSettings()),
                     payments: () => configObserved("payments", client.payments()),
                     plugins: () => configObserved("plugins", client.plugins()),
+                    skills: () => client.skills(),
                     genUiActions: () => client.genUiActions(),
                     genUiActionResults: () => client.genUiActionResults(),
                     dailyUsage: () => client.dailyUsage(),

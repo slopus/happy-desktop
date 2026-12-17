@@ -1048,6 +1048,8 @@ export interface AppHappyAgentSession {
         | undefined;
     /** The plugins this machine offers and its team installed; absent or undefined where it offers none. */
     readonly plugins?: () => import("happy-desktop-state").HappyAgentPluginsStore | undefined;
+    /** Settings › Skills: the skills agents see; it says itself whether the server serves them. */
+    readonly skills?: () => import("happy-desktop-state").HappyAgentSkillsStore;
     /**
      * Which features are available to the person, by the feature plugins their
      * account has installed, on Happy Cloud; absent or undefined elsewhere,

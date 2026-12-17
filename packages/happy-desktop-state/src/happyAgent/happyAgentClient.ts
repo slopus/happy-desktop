@@ -117,6 +117,10 @@ import {
     type HappyAgentGlobalSkillsStore,
 } from "./happyAgentGlobalSkillsStore.js";
 import {
+    happyAgentSkillsStoreCreate,
+    type HappyAgentSkillsStore,
+} from "./happyAgentSkillsStore.js";
+import {
     happyAgentProviderUsageStoreCreate,
     type HappyAgentProviderUsageSource,
     type HappyAgentProviderUsageStore,
@@ -595,6 +599,12 @@ export interface HappyAgentWorkspaceClient {
      * exists to answer for its own catalog. Materialized on first access.
      */
     globalSkills(): HappyAgentGlobalSkillsStore;
+    /**
+     * Settings › Skills: every skill agents see, ready or not, and the files
+     * of the one open. Materialized on first access; a server without
+     * `/v0/skills` says so through its `support`.
+     */
+    skills(): HappyAgentSkillsStore;
     /**
      * This Happy Agent's published artifacts: the catalog, the list beside a
      * chat, and the viewer. Materialized on first access; a daemon too old to
@@ -1291,6 +1301,7 @@ export function happyAgentWorkspaceClientCreate(
     let clusterSecretsStore: HappyAgentClusterSecretsStore | undefined;
     let policiesStore: HappyAgentPoliciesStore | undefined;
     let globalSkillsStore: HappyAgentGlobalSkillsStore | undefined;
+    let skillsStore: HappyAgentSkillsStore | undefined;
     let artifacts: HappyAgentArtifacts | undefined;
     let activities: HappyAgentActivities | undefined;
     const activitiesOf = (): HappyAgentActivities | undefined => {
@@ -2378,6 +2389,14 @@ export function happyAgentWorkspaceClientCreate(
             });
             return globalSkillsStore;
         },
+        skills() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            skillsStore ??= happyAgentSkillsStoreCreate({
+                client: deps.client,
+                sync: deps.connection.sync,
+            });
+            return skillsStore;
+        },
         async chat(sessionId) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             let binding = chats.get(sessionId);
@@ -2612,6 +2631,8 @@ export function happyAgentWorkspaceClientCreate(
             policiesStore = undefined;
             globalSkillsStore?.[Symbol.dispose]();
             globalSkillsStore = undefined;
+            skillsStore?.[Symbol.dispose]();
+            skillsStore = undefined;
             artifacts?.[Symbol.dispose]();
             toolMediaDocument?.[Symbol.dispose]();
             agentTitles?.[Symbol.dispose]();
