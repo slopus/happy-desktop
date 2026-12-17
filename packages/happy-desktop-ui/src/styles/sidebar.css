@@ -2082,7 +2082,22 @@
    build menu, which otherwise fills it, steps aside until the call is put away,
    so a development window shows the call as a person's window does and the
    call is never drawn under the branch name. */
-.happy-sidebar-footer:has(> .happy-gpt-live-call) > .happy-sidebar__dev-build {
+.happy-sidebar-footer:has(> .happy-sidebar__call > .happy-gpt-live-call) > .happy-sidebar__dev-build {
+    display: none;
+}
+
+/* The call slot lays its content out on the row itself. A host may hand over a
+   slot that renders nothing between calls, so only rendered content takes the
+   free space; until then the spacer keeps the controls at the right. */
+.happy-sidebar__call {
+    display: contents;
+}
+
+.happy-sidebar__spacer {
+    flex: 1 1 auto;
+}
+
+.happy-sidebar-footer:has(> .happy-sidebar__call > *) > .happy-sidebar__spacer {
     display: none;
 }
 

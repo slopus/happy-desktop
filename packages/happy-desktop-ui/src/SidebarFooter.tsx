@@ -147,7 +147,11 @@ export function SidebarFooter(props: SidebarFooterProps) {
                     </span>
                 )
             ) : null}
-            {props.call}
+            {props.call !== undefined ? (
+                <span className="happy-sidebar__call" data-happy-desktop-ui="sidebar-call">
+                    {props.call}
+                </span>
+            ) : null}
             {props.actions}
             {props.devMenu !== undefined ? (
                 <span
@@ -157,8 +161,8 @@ export function SidebarFooter(props: SidebarFooterProps) {
                     {props.devMenu}
                 </span>
             ) : null}
-            {identity === undefined && props.devMenu === undefined && props.call === undefined ? (
-                <span style={{ flex: "1 1 auto" }} />
+            {identity === undefined && props.devMenu === undefined ? (
+                <span className="happy-sidebar__spacer" />
             ) : null}
             {props.voice}
             {props.bugReport}
