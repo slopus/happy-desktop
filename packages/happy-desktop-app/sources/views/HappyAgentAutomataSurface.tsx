@@ -12,6 +12,8 @@ import {
     type HappyAgentAutomatonId,
     type HappyAgentAutomatonLogLine,
     type HappyAgentAutomatonModel,
+    type HappyAgentCanvasSnapshot,
+    type HappyAgentLiveActivity,
     type HappyAgentClockStore,
     type HappyAgentSessionLocation,
     type HappyAgentWorkspaceStore,
@@ -21,6 +23,7 @@ import {
     EmptyState,
     HappyAgentAutomatonPage,
     HappyAgentBotSettingsDialog,
+    type HappyAgentAutomatonCanvasWidgetView,
     happyAgentComposerModelControlProps,
     type SidebarItem,
     type SidebarSection,
@@ -70,6 +73,22 @@ const ACTIVITIES_NONE: HappyAgentActivitiesAgentSnapshot = {
 };
 const ACTIVITIES_NONE_STORE = {
     get: () => ACTIVITIES_NONE,
+    subscribe: () => () => undefined,
+};
+
+/** The canvas before the automaton is known. */
+const CANVAS_NONE: HappyAgentCanvasSnapshot = {
+    availability: "unknown",
+    widgets: [],
+    arrows: [],
+    version: null,
+    loading: false,
+    error: null,
+    html: new Map(),
+    files: new Map(),
+};
+const CANVAS_NONE_STORE = {
+    get: () => CANVAS_NONE,
     subscribe: () => () => undefined,
 };
 
@@ -189,6 +208,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         activityStore.get,
         activityStore.get,
     );
+    // Its canvas: the widgets and arrows its agent placed around its card.
+    const canvasStore = automaton ? props.automata.canvas(automaton.id) : CANVAS_NONE_STORE;
+    const canvas = useSyncExternalStore(canvasStore.subscribe, canvasStore.get, canvasStore.get);
     if (id === undefined || automaton === undefined)
         return (
             <EmptyState
@@ -221,35 +243,71 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
     };
     const face = automatonFace(automaton);
     const onAgentOpen = props.onAgentOpen;
+    /** An activity as its card draws it, named for the automaton's tree. */
+    const activityCard = (activity: HappyAgentLiveActivity) => {
+        const card = activityCardOf(activity, world, now, {
+            ...(onAgentOpen
+                ? {
+                      onAgentOpen: (agentId: string) =>
+                          onAgentOpen({
+                              ...location,
+                              sessionId: agentId as HappyAgentSessionLocation["sessionId"],
+                          }),
+                  }
+                : {}),
+        });
+        // No bot or task owns an automaton's tree, so it names its own agents.
+        const own = activity.agentId === automaton.agentId;
+        return {
+            ...card,
+            agent: own
+                ? {
+                      name: automaton.name,
+                      place: "Automaton",
+                      face: { type: "agent" as const, ...face },
+                  }
+                : { ...card.agent, place: `Subtask of ${automaton.name}` },
+        };
+    };
     const activityCards = [...activities.own, ...activities.subagents]
         // Oldest first, so a new card arrives under the ones already there.
         .sort((left, right) => left.createdAt - right.createdAt)
-        .map((activity) => {
-            const card = activityCardOf(activity, world, now, {
-                ...(onAgentOpen
-                    ? {
-                          onAgentOpen: (agentId: string) =>
-                              onAgentOpen({
-                                  ...location,
-                                  sessionId: agentId as HappyAgentSessionLocation["sessionId"],
-                              }),
-                      }
-                    : {}),
-            });
-            // No bot or task owns an automaton's tree, so it names its own agents.
-            const own = activity.agentId === automaton.agentId;
-            return {
-                id: activity.id,
-                ...card,
-                agent: own
-                    ? {
-                          name: automaton.name,
-                          place: "Automaton",
-                          face: { type: "agent" as const, ...face },
-                      }
-                    : { ...card.agent, place: `Subtask of ${automaton.name}` },
-            };
-        });
+        .map((activity) => ({ id: activity.id, ...activityCard(activity) }));
+    const activityById = new Map(
+        [...activities.own, ...activities.subagents, ...activities.history].map((activity) => [
+            activity.id,
+            activity,
+        ]),
+    );
+    const canvasWidgets = canvas.widgets.map((widget): HappyAgentAutomatonCanvasWidgetView => {
+        const content = widget.content;
+        const activity =
+            content.kind === "activity" ? activityById.get(content.activityId) : undefined;
+        return {
+            id: widget.id,
+            x: widget.x,
+            y: widget.y,
+            w: widget.w,
+            h: widget.h,
+            title: widget.title,
+            body:
+                content.kind === "genui"
+                    ? { kind: "genui", render: content.render }
+                    : content.kind === "activity"
+                      ? { kind: "activity", card: activity ? activityCard(activity) : null }
+                      : content.kind === "markdown"
+                        ? { kind: "markdown", text: content.text }
+                        : content.kind === "file"
+                          ? {
+                                kind: "file",
+                                name: content.name,
+                                mediaType: content.mediaType,
+                                size: content.size,
+                                file: canvas.files.get(widget.id),
+                            }
+                          : { kind: "html", html: canvas.html.get(widget.id) },
+        };
+    });
     const modelError = snapshot.modelErrors.get(automaton.id);
     // Its settings, in the editor a bot's use; an untouched field follows the
     // automaton's own value, so a rewrite it makes itself shows at once.
@@ -282,6 +340,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             <HappyAgentAutomatonPage
                 onInstructionsOpen={() => list.settingsOpen(automaton.id)}
                 activities={activityCards}
+                canvas={{ widgets: canvasWidgets, arrows: canvas.arrows }}
                 {...(menus
                     ? {
                           model: (

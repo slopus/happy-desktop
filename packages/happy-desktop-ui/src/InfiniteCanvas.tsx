@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Button } from "./Button";
+import { CANVAS_GRID_UNIT } from "./canvasGrid";
 import { Icon } from "./Icon";
 import { Ionicon, Octicon } from "./vectorIcons/VectorIcon";
 
@@ -54,6 +55,8 @@ export interface InfiniteCanvasProps {
     /**
      * What stands on the canvas, laid out from its base: the world's origin,
      * which "Focus on base" brings back to the frame's top left at 100%.
+     * "Show everything" fits every descendant marked `data-canvas-item`, or
+     * the world's own children when none is.
      */
     children?: ReactNode;
     /**
@@ -146,17 +149,24 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         const content = world.current;
         if (!content) return;
         const size = frameSize();
-        // The world's children are laid out from the base at 100%, so their
-        // own box is everything's extent in canvas units.
+        // Everything marked as standing on the canvas, else the world's own
+        // children, measured as drawn and taken back to canvas units at 100%.
+        const marked = content.querySelectorAll<HTMLElement>("[data-canvas-item]");
+        const items =
+            marked.length > 0
+                ? Array.from(marked)
+                : (Array.from(content.children) as HTMLElement[]);
+        const origin = content.getBoundingClientRect();
         let left = 0;
         let top = 0;
         let right = 0;
         let bottom = 0;
-        for (const child of Array.from(content.children) as HTMLElement[]) {
-            left = Math.min(left, child.offsetLeft);
-            top = Math.min(top, child.offsetTop);
-            right = Math.max(right, child.offsetLeft + child.offsetWidth);
-            bottom = Math.max(bottom, child.offsetTop + child.offsetHeight);
+        for (const item of items) {
+            const box = item.getBoundingClientRect();
+            left = Math.min(left, (box.left - origin.left) / view.scale);
+            top = Math.min(top, (box.top - origin.top) / view.scale);
+            right = Math.max(right, (box.right - origin.left) / view.scale);
+            bottom = Math.max(bottom, (box.bottom - origin.top) / view.scale);
         }
         const width = Math.max(1, right - left);
         const height = Math.max(1, bottom - top);
@@ -174,7 +184,7 @@ export function InfiniteCanvas(props: InfiniteCanvasProps) {
         });
     };
 
-    const grid = 24 * view.scale;
+    const grid = CANVAS_GRID_UNIT * view.scale;
     return (
         <div
             className={["happy-infinite-canvas", props.className].filter(Boolean).join(" ")}

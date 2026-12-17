@@ -2,10 +2,17 @@ import type { HappyCloudRequest } from "../happyAgent/happyAgentProviderCredenti
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import { automataListStoreCreate } from "./automataListStore.js";
 import { happyAgentAutomataApiCreate } from "./automatonRead.js";
+import { happyAgentCanvasApiCreate } from "./canvasRead.js";
+import { canvasStoreCreate } from "./canvasStore.js";
 import type { HappyAgentMenusSnapshot } from "../happyAgent/happyAgentTypes.js";
-import type { HappyAgentAutomata, HappyAgentAutomatonModel } from "./automatonTypes.js";
+import type {
+    HappyAgentAutomata,
+    HappyAgentAutomatonId,
+    HappyAgentAutomatonModel,
+} from "./automatonTypes.js";
 
 export * from "./automatonTypes.js";
+export * from "./canvasTypes.js";
 export { happyAgentAutomatonIdRead } from "./automatonRead.js";
 export { happyAgentAutomatonLocation } from "./automataListStore.js";
 
@@ -23,14 +30,25 @@ export function happyAgentAutomataCreate(deps: {
     readonly endpoint: string;
 }): HappyAgentAutomata {
     const api = happyAgentAutomataApiCreate(deps.request, deps.endpoint);
+    const canvasApi = happyAgentCanvasApiCreate(deps.request);
     let list: ReturnType<typeof automataListStoreCreate> | undefined;
+    const canvases = new Map<HappyAgentAutomatonId, ReturnType<typeof canvasStoreCreate>>();
     let disposed = false;
     return {
         list: () => (list ??= automataListStoreCreate({ api, sync: deps.sync })),
+        canvas(automatonId) {
+            const held = canvases.get(automatonId);
+            if (held) return held;
+            const store = canvasStoreCreate({ api: canvasApi, sync: deps.sync, automatonId });
+            if (!disposed) canvases.set(automatonId, store);
+            return store;
+        },
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
             list?.[Symbol.dispose]();
+            for (const store of canvases.values()) store[Symbol.dispose]();
+            canvases.clear();
         },
     };
 }

@@ -82,7 +82,7 @@ function statusRead(value: unknown): HappyAgentActivityStatus | null {
  * A compiled Gen UI render document, checked to its envelope: the renderer
  * checks each element's props itself and draws an unknown one leniently.
  */
-function renderRead(value: unknown): ConversationGenUiDocument | undefined {
+export function happyAgentGenUiRenderRead(value: unknown): ConversationGenUiDocument | undefined {
     const document = recordOf(value);
     const elements = recordOf(document?.elements);
     if (
@@ -169,7 +169,7 @@ export function happyAgentLiveActivityHeadRead(
 /** An activity with its card, or undefined when the value is not one. */
 export function happyAgentActivityRead(value: unknown): HappyAgentLiveActivity | undefined {
     const head = happyAgentLiveActivityHeadRead(value);
-    const render = renderRead(recordOf(value)?.render);
+    const render = happyAgentGenUiRenderRead(recordOf(value)?.render);
     return head && render ? { ...head, render } : undefined;
 }
 

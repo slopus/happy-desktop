@@ -6,6 +6,10 @@ import { Avatar, type AvatarProps } from "../../Avatar";
 import { Button } from "../../Button";
 import { InfiniteCanvas } from "../../InfiniteCanvas";
 import {
+    HappyAgentAutomatonCanvasLayer,
+    type HappyAgentAutomatonCanvasLayerProps,
+} from "./HappyAgentAutomatonCanvasLayer";
+import {
     HappyAgentActivityCard,
     type HappyAgentActivityCardProps,
 } from "../../HappyAgentActivityCard";
@@ -55,6 +59,8 @@ export interface HappyAgentAutomatonPageProps {
      * first, each drawn as the Activity page draws it.
      */
     activities: readonly (HappyAgentActivityCardProps & { readonly id: string })[];
+    /** The widgets and arrows its agent placed on the canvas, around its card. */
+    canvas?: HappyAgentAutomatonCanvasLayerProps;
     /** Whether the chat panel is open; it stays mounted while folded away. */
     chatOpen: boolean;
     onChatOpenChange: (open: boolean) => void;
@@ -96,7 +102,12 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
             data-testid={props["data-testid"]}
         >
             <InfiniteCanvas className="happy-automaton__canvas" insetTop={PANEL_HEADER_HEIGHT}>
-                <div className="happy-automaton__base" data-happy-desktop-ui="happy-automaton-base">
+                {props.canvas ? <HappyAgentAutomatonCanvasLayer {...props.canvas} /> : null}
+                <div
+                    className="happy-automaton__base"
+                    data-canvas-item=""
+                    data-happy-desktop-ui="happy-automaton-base"
+                >
                     <HappyAgentAutomatonStatusCard
                         className="happy-automaton__card"
                         lead={

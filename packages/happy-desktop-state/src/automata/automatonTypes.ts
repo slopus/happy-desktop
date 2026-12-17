@@ -6,6 +6,7 @@ import type {
 import type { HappyAgentThinkingLevel } from "../happyAgent/happyAgentTypes.js";
 import type { HappyAgentServiceTier } from "../happyAgentServiceTier.js";
 import type { UserError } from "../types.js";
+import type { HappyAgentCanvasStore } from "./canvasTypes.js";
 
 declare const happyAgentAutomatonIdBrand: unique symbol;
 
@@ -165,5 +166,7 @@ export interface HappyAgentAutomataStore {
  */
 export interface HappyAgentAutomata {
     list(): HappyAgentAutomataStore;
+    /** One automaton's canvas: its widgets and arrows, followed live. */
+    canvas(automatonId: HappyAgentAutomatonId): HappyAgentCanvasStore;
     [Symbol.dispose](): void;
 }
