@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Avatar } from "../../Avatar";
 import { Banner } from "../../Banner";
+import { Button } from "../../Button";
 import { EmptyState } from "../../EmptyState";
 import type { IconName } from "../../Icon";
 import type { LocalTimeZone } from "../../localTime";
@@ -52,10 +53,30 @@ export interface HappyAgentFeedPageProps {
      * activities live now. Absent, the page is the Feed alone.
      */
     leading?: ReactNode;
+    /**
+     * The reader's own inbox, what concerns them directly. With it, the page
+     * opens on it as "For you", and "Everything" is the Feed above.
+     */
+    forYou?: HappyAgentFeedForYou;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
 }
+
+/** The reader's inbox, as the Activity page's "For you" shows it. */
+export interface HappyAgentFeedForYou {
+    /** Mentions, reactions, pins and shares, newest first, each a row in the Feed's words. */
+    readonly list: HappyAgentFeedListState<HappyAgentFeedEntry>;
+    /** How many are unread, as the server counts them; 99 means 99 or more. */
+    readonly unread: number;
+    /** Opens what an entry is about, which reads it. */
+    onOpen(entryId: string): void;
+    onLoadMore(): void;
+    /** Marks every entry read. */
+    onAllRead(): void;
+}
+
+type FeedView = "forYou" | "everything";
 
 /**
  * HappyAgentFeedPage — what happened on the installation, for one reader:
@@ -73,6 +94,10 @@ export interface HappyAgentFeedPageProps {
  * when the owner's store does, which it does on its own as things happen.
  */
 export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
+    // Which view the reader is on is theirs alone, for as long as the page is kept.
+    const [chosen, viewSet] = useState<FeedView>("forYou");
+    const forYou = props.forYou;
+    const view: FeedView = forYou === undefined ? "everything" : chosen;
     return (
         <div
             className={["happy-agent-feed", props.className].filter(Boolean).join(" ")}
@@ -84,8 +109,55 @@ export function HappyAgentFeedPage(props: HappyAgentFeedPageProps) {
                 className="happy-agent-feed__header"
                 mark={<Avatar icon="feed" initials="A" size="xs" tint="red" type="agent" />}
                 title="Activity"
+                {...(forYou === undefined
+                    ? {}
+                    : {
+                          views: {
+                              label: "Activity view",
+                              value: view,
+                              segments: [
+                                  {
+                                      value: "forYou",
+                                      label: "For you",
+                                      ...(forYou.unread > 0
+                                          ? {
+                                                badge:
+                                                    forYou.unread >= 99
+                                                        ? "99+"
+                                                        : String(forYou.unread),
+                                            }
+                                          : {}),
+                                  },
+                                  { value: "everything", label: "Everything" },
+                              ],
+                              onChange: (value: string) =>
+                                  viewSet(value === "everything" ? "everything" : "forYou"),
+                          },
+                          ...(view === "forYou" && forYou.unread > 0
+                              ? {
+                                    trailing: (
+                                        <Button
+                                            data-testid="activity-all-read"
+                                            onClick={forYou.onAllRead}
+                                            size="small"
+                                            variant="ghost"
+                                        >
+                                            Mark all read
+                                        </Button>
+                                    ),
+                                }
+                              : {}),
+                      })}
             />
-            <FeedActivity {...props} />
+            {forYou !== undefined && view === "forYou" ? (
+                <FeedForYou
+                    forYou={forYou}
+                    now={props.now}
+                    {...(props.zone ? { zone: props.zone } : {})}
+                />
+            ) : (
+                <FeedActivity {...props} />
+            )}
         </div>
     );
 }
@@ -191,12 +263,40 @@ function FeedEntryCards(props: {
     );
 }
 
+function FeedForYou(props: { forYou: HappyAgentFeedForYou; now: number; zone?: LocalTimeZone }) {
+    const list = props.forYou.list;
+    return (
+        <>
+            <FeedNotice error={list.error} title="For you may be out of date" />
+            <FeedEntryCards
+                // Its own list, never the Feed's: switching views keeps each one's place.
+                key="forYou"
+                empty={{
+                    loading: "Reading what concerns you.",
+                    title: "Nothing for you yet",
+                    icon: "at",
+                    description:
+                        "Mentions of you, reactions to your messages, your messages pinned, and folders shared with you appear here.",
+                }}
+                label="For you"
+                list={list}
+                loadingTitle="Loading…"
+                now={props.now}
+                onLoadMore={props.forYou.onLoadMore}
+                onOpen={props.forYou.onOpen}
+                {...(props.zone ? { zone: props.zone } : {})}
+            />
+        </>
+    );
+}
+
 function FeedActivity(props: HappyAgentFeedPageProps) {
     const feed = props.feed;
     return (
         <>
             <FeedNotice error={feed.error} title="Activity may be out of date" />
             <FeedEntryCards
+                key="everything"
                 empty={{
                     loading: "Reading what happened on this Happy Agent.",
                     title: "Nothing has happened yet",

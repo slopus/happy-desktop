@@ -96,6 +96,8 @@ export type HappyCloudEventType =
     | "conversation.seen"
     | "messaging.seen.updated"
     | "conversation.typing"
+    | "inbox.created"
+    | "inbox.updated"
     | "folder.updated"
     | "folder.hidden"
     | "folders.place.updated";

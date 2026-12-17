@@ -424,6 +424,7 @@ export {
 export {
     messageFileLinkFromHref,
     messageReferenceFromHref,
+    messageReferencesPlainText,
     type MessageArtifactPreview,
     type MessageHandbookPages,
     type MessageHandbookPageView,
@@ -1258,7 +1259,11 @@ export {
     type HappyAgentFeedListState,
     type HappyAgentFeedSubjectKind,
 } from "./pages/feed/feedPresentation";
-export { HappyAgentFeedPage, type HappyAgentFeedPageProps } from "./pages/feed/HappyAgentFeedPage";
+export {
+    HappyAgentFeedPage,
+    type HappyAgentFeedForYou,
+    type HappyAgentFeedPageProps,
+} from "./pages/feed/HappyAgentFeedPage";
 export type { FeedScrollPosition } from "./pages/feed/FeedVirtualList";
 export { REORDERING_LIST_STATIC, ReorderingList, type ReorderingListProps } from "./ReorderingList";
 export {

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { SegmentedControl } from "../../SegmentedControl";
+import { SegmentedControl, type SegmentedControlSegment } from "../../SegmentedControl";
 import { PanelHeader } from "../../PanelHeader";
 import { paneHeaderScrollWatch } from "../../PaneControls";
 
@@ -20,6 +20,13 @@ export interface ArtifactHeaderProps {
     compact?: boolean;
     /** The two collections kept together on servers with Spaces. */
     collection?: { value: "library" | "spaces"; onSwitch(): void };
+    /** Two views of the same surface, switched where `collection` is: Activity's "For you" and "Everything". */
+    views?: {
+        readonly label: string;
+        readonly value: string;
+        readonly segments: readonly SegmentedControlSegment[];
+        onChange(value: string): void;
+    };
 }
 
 /**
@@ -79,6 +86,17 @@ export function ArtifactHeader(props: ArtifactHeaderProps) {
                     onChange={(value) => {
                         if (props.collection && value !== props.collection.value)
                             props.collection.onSwitch();
+                    }}
+                />
+            )}
+            {props.views && (
+                <SegmentedControl
+                    aria-label={props.views.label}
+                    size="small"
+                    segments={[...props.views.segments]}
+                    value={props.views.value}
+                    onChange={(value) => {
+                        if (props.views && value !== props.views.value) props.views.onChange(value);
                     }}
                 />
             )}

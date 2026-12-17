@@ -271,6 +271,7 @@ export interface HappyAgentSession {
     readonly typing: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
+    readonly activityInbox: () => import("happy-desktop-state").HappyInboxStore | undefined;
     /** Gen UI forms in chats, where the server serves them (`capabilities.forms`); undefined elsewhere. */
     readonly genUiForms: () => import("happy-desktop-state").HappyAgentGenUiFormsStore | undefined;
     /** Gen UI forms for automata's chats, on any Happy Cloud server; undefined elsewhere. */
@@ -1087,6 +1088,7 @@ export function happyAgentConnectionOpen(input: {
                     pages: () => client.pages(),
                     seenBy: (conversation) => client.seenBy(conversation),
                     typing: (conversation) => client.typing(conversation),
+                    activityInbox: () => client.activityInbox(),
                     genUiForms: () => client.genUiForms(),
                     automatonGenUiForms: () => client.automatonGenUiForms(),
                     surfaces: client.surfaces(),

@@ -26,6 +26,8 @@ import {
     type HappyAgentFoldersStore,
     type HappyAgentTeamRoster,
     type SpaceNavigation,
+    type HappyInboxConversation,
+    type HappyInboxEntry,
     HAPPY_AGENT_FOLDER_NAME_MAX,
 } from "happy-desktop-state";
 import {
@@ -1219,6 +1221,8 @@ export interface AppHappyAgentSession {
     readonly seenBy?: (
         conversation: import("happy-desktop-state").HappySeenConversation,
     ) => import("happy-desktop-state").HappySeenStore | undefined;
+    /** The reader's inbox, Activity's "For you", where the server keeps one. */
+    readonly activityInbox?: () => import("happy-desktop-state").HappyInboxStore | undefined;
     /** Who is typing in a channel, and the reader's own typing, where the server relays it. */
     readonly typing?: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
@@ -4921,6 +4925,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         () => feedUnreadStore.get().unread,
         () => feedUnreadStore.get().unread,
     );
+    // Where the server keeps an inbox, the row counts what concerns the reader
+    // directly, Activity's "For you", rather than everything new on the team.
+    const activityInboxStore = active?.session?.activityInbox?.();
+    const inboxUnread = useSyncExternalStore(
+        activityInboxStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
+        () => activityInboxStore?.get().unread,
+        () => activityInboxStore?.get().unread,
+    );
     // The Activity row says how many bots' and tasks' activities are live, on a server that keeps them.
     const activitiesLiveStore = active?.session?.activities?.()?.live();
     const activitiesLiveCount = () => {
@@ -5497,7 +5509,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             active?.id ?? props.happyAgentId,
             active,
             surfaceCatalog,
-            feedUnread,
+            inboxUnread ?? feedUnread,
             activitiesLive,
             pipelinesAvailable,
         ),
@@ -6469,6 +6481,16 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ).projectsHidden,
         },
     };
+    // Shows a folder in the sidebar: unfolded, with the sidebar out.
+    const folderReveal = foldersStore
+        ? (folderId: string) => {
+              const folder = folders.folders.find((entry) => entry.id === folderId);
+              if (folder === undefined) return;
+              if (folder.collapsed) foldersStore.folderCollapsedUpdate(folder.id, false);
+              sidebarVisibilityStore.sidebarHiddenUpdate(false);
+              sidebarCollapseStore.rowReveal(folderRowId(folder.id), []);
+          }
+        : undefined;
     const paletteActions: HappyAgentPaletteActions = {
         appearance: props.appearance,
         attention: attentionStore,
@@ -6486,17 +6508,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(props.onUserProfileOpen ? { onUserProfileOpen: props.onUserProfileOpen } : {}),
         ...(props.onHappyLinkOpen ? { onHappyLinkOpen: props.onHappyLinkOpen } : {}),
         ...(props.onAutomatonOpen ? { onAutomatonOpen: props.onAutomatonOpen } : {}),
-        ...(foldersStore
-            ? {
-                  onFolderReveal: (folderId: string) => {
-                      const folder = folders.folders.find((entry) => entry.id === folderId);
-                      if (folder === undefined) return;
-                      if (folder.collapsed) foldersStore.folderCollapsedUpdate(folder.id, false);
-                      sidebarVisibilityStore.sidebarHiddenUpdate(false);
-                      sidebarCollapseStore.rowReveal(folderRowId(folder.id), []);
-                  },
-              }
-            : {}),
+        ...(folderReveal ? { onFolderReveal: folderReveal } : {}),
         ...(props.onSurfaceOpen && active?.session?.surfaces
             ? {
                   onVaultItemOpen: (happyAgentId: string, surfaceId: string, itemId: string) => {
@@ -7233,6 +7245,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         const id = `feed:${active.id}`;
         if (!routed) return <RetainedViews views={[{ id }]} />;
         const activities = session.activities?.();
+        const activityInbox = session.activityInbox?.();
+        const activityPeople = session.artifacts?.people();
         // An activity card opens links and copies text; it sends no messages from here.
         const activityActions = genUiInlineHostCreate({
             linkOpen: (url) =>
@@ -7249,6 +7263,63 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         content: (
                             <HappyAgentFeedSurface
                                 {...(activities ? { activities } : {})}
+                                {...(activityInbox
+                                    ? {
+                                          inbox: activityInbox,
+                                          ...(activityPeople ? { people: activityPeople } : {}),
+                                          inboxPlace: (conversation: HappyInboxConversation) => {
+                                              if (conversation.kind === "channel") {
+                                                  const entry = messagingEntries.find(
+                                                      ({ channel }) =>
+                                                          channel.id === conversation.channelId,
+                                                  );
+                                                  return entry === undefined
+                                                      ? undefined
+                                                      : happyMessagingChannelTitle(
+                                                            entry.channel,
+                                                            messaging.people,
+                                                            messaging.viewerId,
+                                                        );
+                                              }
+                                              return (
+                                                  active.bots.find(
+                                                      (bot) => bot.id === conversation.botId,
+                                                  )?.name ??
+                                                  active.tasks?.find(
+                                                      (task) => task.id === conversation.taskId,
+                                                  )?.name
+                                              );
+                                          },
+                                          folderName: (folderId: string) =>
+                                              folders.folders.find((entry) => entry.id === folderId)
+                                                  ?.name,
+                                          onInboxOpen: (entry: HappyInboxEntry) => {
+                                              if (entry.kind === "folder_shared") {
+                                                  if (entry.folderId !== null)
+                                                      folderReveal?.(entry.folderId);
+                                                  return;
+                                              }
+                                              const conversation = entry.conversation;
+                                              if (conversation === null || entry.messageId === null)
+                                                  return;
+                                              props.onHappyLinkOpen?.(
+                                                  happyMessageLinkFormat(
+                                                      conversation.kind === "agent"
+                                                          ? {
+                                                                kind: "agent",
+                                                                agentId: conversation.agentId,
+                                                                messageId: entry.messageId,
+                                                            }
+                                                          : {
+                                                                kind: "channel",
+                                                                channelId: conversation.channelId,
+                                                                messageId: entry.messageId,
+                                                            },
+                                                  ),
+                                              );
+                                          },
+                                      }
+                                    : {})}
                                 activityActions={activityActions}
                                 clock={session.clock}
                                 feed={session.feed}

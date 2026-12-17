@@ -87,6 +87,7 @@ import {
     type HappyMessagePinsStore,
 } from "../pins/messagePinsStore.js";
 import { happyPagesStoreCreate, type HappyPagesStore } from "../pages/pagesStore.js";
+import { happyInboxStoreCreate, type HappyInboxStore } from "../inbox/inboxStore.js";
 import {
     happySeenStoreCreate,
     type HappySeenConversation,
@@ -616,6 +617,12 @@ export interface HappyAgentWorkspaceClient {
      * Undefined on a server without `capabilities.pages`.
      */
     pages(): HappyPagesStore | undefined;
+    /**
+     * The reader's activity inbox, what concerns them directly (Activity's
+     * "For you"); undefined without `capabilities.inbox`. Not `inbox()`, the
+     * questions agents wait on.
+     */
+    activityInbox(): HappyInboxStore | undefined;
     /**
      * Who has seen one conversation and how far each read, on a server that
      * says `capabilities.conversationReads`.
@@ -1359,6 +1366,7 @@ export function happyAgentWorkspaceClientCreate(
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
     const messagePinsId = cuid2Create(Date.now);
     let pagesStore: HappyPagesStore | undefined;
+    let activityInboxStore: HappyInboxStore | undefined;
     const seenStores = new Map<string, HappySeenStore>();
     const typingStores = new Map<string, HappyTypingStore>();
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
@@ -2451,6 +2459,17 @@ export function happyAgentWorkspaceClientCreate(
                 documentCreate: () => workspace.artifacts().creation().documentCreate(undefined),
             }));
         },
+        activityInbox() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request || !happyAgentHealthCapability(deps.connection.sync.health(), "inbox"))
+                return undefined;
+            return (activityInboxStore ??= happyInboxStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                idCreate: messagePinsId,
+            }));
+        },
         seenBy(conversation) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2810,6 +2829,8 @@ export function happyAgentWorkspaceClientCreate(
             for (const store of typingStores.values()) store[Symbol.dispose]();
             typingStores.clear();
             pagesStore = undefined;
+            activityInboxStore?.[Symbol.dispose]();
+            activityInboxStore = undefined;
             surfaceSettingsStore?.[Symbol.dispose]();
             surfaceSettingsStore = undefined;
             instructionsStore?.[Symbol.dispose]();

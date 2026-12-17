@@ -25,6 +25,11 @@ import {
     type HappyAgentTask,
     type HappyAgentWorkspaceStore,
     type FeedSubject,
+    type HappyAgentArtifactPeopleStore,
+    type HappyInboxConversation,
+    type HappyInboxEntry,
+    type HappyInboxSnapshot,
+    type HappyInboxStore,
 } from "happy-desktop-state";
 import {
     EmptyState,
@@ -32,6 +37,7 @@ import {
     HappyAgentActivityLive,
     happyAgentActivityOutcomeText,
     HappyAgentFeedPage,
+    messageReferencesPlainText,
     type HappyAgentActivityCardActions,
     type HappyAgentFeedActor,
     type HappyAgentFeedEntry,
@@ -56,6 +62,89 @@ const LIVE_NONE: HappyAgentActivitiesLiveSnapshot = {
 const SUBSCRIBE_NONE = () => () => undefined;
 const activityReferencesNone = () => ACTIVITY_REFERENCES_NONE;
 const liveNone = () => LIVE_NONE;
+const INBOX_NONE: HappyInboxSnapshot = {
+    status: "loading",
+    entries: [],
+    unread: 0,
+    hasMore: false,
+    loadingMore: false,
+};
+const inboxNone = () => INBOX_NONE;
+const PEOPLE_NONE: ReadonlyMap<string, string> = new Map();
+const peopleNone = () => PEOPLE_NONE;
+
+/** What an inbox entry needs named: who did it, where, and which folder. */
+interface InboxWorld {
+    readonly bots: readonly HappyAgentBot[];
+    readonly people: HappyAgentArtifactPeopleStore | undefined;
+    readonly place: ((conversation: HappyInboxConversation) => string | undefined) | undefined;
+    readonly folderName: ((folderId: string) => string | undefined) | undefined;
+}
+
+/** "Mia", or an agent's name; a person not known yet is asked for. */
+function inboxActorOf(
+    entry: HappyInboxEntry,
+    world: InboxWorld,
+): { readonly name: string; readonly face: HappyAgentFeedFace } {
+    const actor = entry.actor;
+    if (actor.kind === "user") {
+        const person = world.people?.person(actor.id);
+        const name = person?.name ?? world.people?.get().get(actor.id);
+        if (name === undefined) world.people?.userNameRequest(actor.id);
+        const shown = name ?? "Someone";
+        return {
+            name: shown,
+            face: {
+                type: "human",
+                initials: ownerInitials(shown),
+                placeholderSeed: actor.id,
+                ...(person?.imageUrl === undefined ? {} : { imageUrl: person.imageUrl }),
+            },
+        };
+    }
+    const bot = world.bots.find((candidate) => candidate.conversation.id === actor.id);
+    if (bot !== undefined)
+        return {
+            name: bot.name,
+            face: { type: "agent", initials: ownerInitials(bot.name), ...botFace(bot) },
+        };
+    return {
+        name: "An agent",
+        face: { type: "agent", initials: "A", placeholderSeed: actor.id },
+    };
+}
+
+/** One inbox entry in the Feed's words: who did what to the reader, and where. */
+function inboxFeedEntryOf(entry: HappyInboxEntry, world: InboxWorld): HappyAgentFeedEntry {
+    const actor = inboxActorOf(entry, world);
+    const place = entry.conversation === null ? undefined : world.place?.(entry.conversation);
+    const where = place === undefined ? "" : ` in ${place}`;
+    const title =
+        entry.kind === "mention"
+            ? `${actor.name} mentioned you${where}`
+            : entry.kind === "reaction"
+              ? `${actor.name} reacted ${entry.emoji ?? ""} to your message${where}`
+              : entry.kind === "pin"
+                ? `${actor.name} pinned your message${where}`
+                : `${actor.name} shared ${
+                      (entry.folderId === null ? undefined : world.folderName?.(entry.folderId)) ??
+                      "a folder"
+                  } with you`;
+    return {
+        id: entry.id,
+        subject: "unknown",
+        title,
+        face: actor.face,
+        actors: [],
+        actorCount: 0,
+        created: false,
+        updates: 0,
+        // The excerpt is the message's own text: its links read as their words.
+        detail: entry.excerpt === null ? "" : messageReferencesPlainText(entry.excerpt, undefined),
+        lastAt: entry.createdAt,
+        unread: !entry.read,
+    };
+}
 
 /**
  * Everything a name or a face on the feed is read from: the stores that sync
@@ -323,7 +412,32 @@ export function HappyAgentFeedSurface(props: {
     onAgentOpen?: (agentId: string) => void;
     /** What an activity card's buttons can do here. */
     activityActions?: HappyAgentActivityCardActions;
+    /**
+     * The reader's activity inbox, on a server that keeps one: the page opens
+     * on it as "For you".
+     */
+    inbox?: HappyInboxStore;
+    /** Who the people acting in the inbox are. */
+    people?: HappyAgentArtifactPeopleStore;
+    /** A conversation's name as an inbox row says where: "#humans", "Mia", a bot's name. */
+    inboxPlace?: (conversation: HappyInboxConversation) => string | undefined;
+    /** A shared folder's name. */
+    folderName?: (folderId: string) => string | undefined;
+    /** Goes to what an inbox entry is about: its message, or its folder. */
+    onInboxOpen?: (entry: HappyInboxEntry) => void;
 }) {
+    const inboxStore = props.inbox;
+    const inbox = useSyncExternalStore(
+        inboxStore?.subscribe ?? SUBSCRIBE_NONE,
+        inboxStore?.get ?? inboxNone,
+        inboxStore?.get ?? inboxNone,
+    );
+    // Names arrive as they are read; each is a new snapshot.
+    useSyncExternalStore(
+        props.people?.subscribe ?? SUBSCRIBE_NONE,
+        props.people?.get ?? peopleNone,
+        props.people?.get ?? peopleNone,
+    );
     const pageStore = props.feed.page();
     const page = useSyncExternalStore(pageStore.subscribe, pageStore.get, pageStore.get);
     const referencesStore = props.feed.references();
@@ -403,8 +517,36 @@ export function HappyAgentFeedSurface(props: {
     const entries = page.items.flatMap(
         (item) => feedEntryOf(item, item.seenAt === null || page.newIds.has(item.id), world) ?? [],
     );
+    const inboxWorld: InboxWorld = {
+        bots: list.bots,
+        people: props.people,
+        place: props.inboxPlace,
+        folderName: props.folderName,
+    };
+    const forYou =
+        inboxStore === undefined
+            ? undefined
+            : {
+                  list: {
+                      items: inbox.entries.map((entry) => inboxFeedEntryOf(entry, inboxWorld)),
+                      loading: inbox.status === "loading",
+                      hasMore: inbox.hasMore,
+                      loadingMore: inbox.loadingMore,
+                      ...(inbox.failure ? { error: inbox.failure.message } : {}),
+                  },
+                  unread: inbox.unread,
+                  onOpen: (entryId: string) => {
+                      const entry = inbox.entries.find((candidate) => candidate.id === entryId);
+                      if (entry === undefined) return;
+                      inboxStore.entriesRead([entry.id]);
+                      props.onInboxOpen?.(entry);
+                  },
+                  onLoadMore: inboxStore.olderLoad,
+                  onAllRead: inboxStore.allRead,
+              };
     return (
         <HappyAgentFeedPage
+            {...(forYou === undefined ? {} : { forYou })}
             feed={{
                 items: entries,
                 loading: page.loading,
