@@ -5,7 +5,10 @@
  */
 export { customThemeEmpty } from "./appearance/customTheme.js";
 export { ProjectRegistrationError } from "./happyAgentConnection/projectRegistrationError.js";
-export { happyCloudDeviceSignInEmoji } from "./happyCloudFlow/happyCloudDeviceSignIn.js";
+export {
+    happyCloudDeviceSignInEmoji,
+    happyCloudDeviceSignInMagicPages,
+} from "./happyCloudFlow/happyCloudDeviceSignIn.js";
 export {
     happyCloudInviteLinkFormat,
     happyCloudInviteLinkParse,

@@ -153,7 +153,8 @@ const bridge: HappyDesktopBridge = {
                           ipcRenderer.invoke(desktopIpc.happyCloudPhonePairingCancel, attemptId),
                   },
                   deviceSignIn: {
-                      begin: () => ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInBegin),
+                      begin: (magic: boolean) =>
+                          ipcRenderer.invoke(desktopIpc.happyCloudDeviceSignInBegin, magic),
                       wait: (attemptId: string, version: number) =>
                           ipcRenderer.invoke(
                               desktopIpc.happyCloudDeviceSignInWait,

@@ -2584,7 +2584,7 @@ void app
                     throw new Error("Happy asked about an invalid sign-in.");
                 return value;
             };
-            ipcMain.handle(desktopIpc.happyCloudDeviceSignInBegin, (event) => {
+            ipcMain.handle(desktopIpc.happyCloudDeviceSignInBegin, (event, magic: unknown) => {
                 const owner = deviceSignInOwner(event);
                 if (!deviceSignInWatched.has(owner)) {
                     deviceSignInWatched.add(owner);
@@ -2596,7 +2596,7 @@ void app
                         gone();
                     });
                 }
-                return deviceSignIn.begin(owner);
+                return deviceSignIn.begin(owner, magic === true);
             });
             ipcMain.handle(
                 desktopIpc.happyCloudDeviceSignInWait,

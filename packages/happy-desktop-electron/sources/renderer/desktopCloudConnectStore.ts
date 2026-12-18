@@ -37,7 +37,6 @@ import type {
     DesktopHappyCloudAccount,
     HappyDesktopBridge,
 } from "../shared/desktopContract";
-import { desktopPrismEnable, desktopPrismListen } from "./desktopPrism";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
 import {
@@ -405,8 +404,6 @@ export function desktopCloudConnectStoreCreate(input: {
     const deviceHost = cloud.deviceSignIn;
     const deviceStore = deviceHost
         ? happyCloudDeviceSignInStoreCreate({
-              prismEnable: desktopPrismEnable,
-              prismListen: desktopPrismListen,
               host: { ...deviceHost, confirm: (id) => deviceConfirm(id) },
               onSignedIn: (connectionId) => deviceSignedIn(connectionId),
           })
@@ -415,6 +412,8 @@ export function desktopCloudConnectStoreCreate(input: {
     let device = false;
     let homepageClaim = false;
     let homepageWaiting = false;
+    /** The shell answered without the H: it is from before it, so Home keeps the plain logo. */
+    let homepageUnsupported = false;
     const homeListeners = new Set<() => void>();
     let renewal: ReturnType<typeof setTimeout> | undefined;
     const homeNotify = () => {
@@ -433,6 +432,7 @@ export function desktopCloudConnectStoreCreate(input: {
             !deviceStore ||
             !homeListeners.size ||
             homepageWaiting ||
+            homepageUnsupported ||
             device ||
             view ||
             document.hidden
@@ -445,6 +445,22 @@ export function desktopCloudConnectStoreCreate(input: {
         if (document.hidden) homeStop();
         else homeBegin();
     };
+    /**
+     * The QR code is let go while the window is hidden, so no code is made
+     * every four minutes for nobody, and a fresh one is shown on return.
+     */
+    let deviceHidden = false;
+    if (deviceStore && typeof document !== "undefined")
+        document.addEventListener("visibilitychange", () => {
+            if (!device || homepageClaim) return;
+            if (document.hidden && deviceStore.get().kind === "waiting") {
+                deviceHidden = true;
+                deviceStore.signInCancel();
+            } else if (!document.hidden && deviceHidden) {
+                deviceHidden = false;
+                deviceStore.codeShow();
+            }
+        });
     const homepagePrism = {
         get() {
             const state = deviceStore?.get();
@@ -1051,6 +1067,7 @@ export function desktopCloudConnectStoreCreate(input: {
         signInView = undefined;
         if (device) {
             device = false;
+            deviceHidden = false;
             homepageClaim = false;
             deviceFailure = undefined;
             deviceWait?.abort();
@@ -1495,11 +1512,13 @@ export function desktopCloudConnectStoreCreate(input: {
                 device = true;
                 homepageClaim = true;
                 signInBegin("qr_code");
+            } else if (state.kind === "prism" && state.unavailable) {
+                homepageUnsupported = true;
+                homeStop();
             } else if (
                 state.kind === "expired" ||
                 state.kind === "cancelled" ||
-                state.kind === "failed" ||
-                (state.kind === "prism" && state.unavailable)
+                state.kind === "failed"
             ) {
                 homeStop();
                 renewal = setTimeout(homeBegin, state.kind === "expired" ? 0 : 60_000);
