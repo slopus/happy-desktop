@@ -146,6 +146,7 @@ try {
     assert.ok(token);
     client = new HappyAgentDaemonClient({ socketPath: paths.socketPath, token });
     const health = await client.health(AbortSignal.timeout(30_000));
+    assert.ok("healthy" in health);
     assert.equal(health.healthy, true);
     assert.equal(health.version.daemon, release.version);
     console.log(
