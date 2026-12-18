@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { cpus, machine, release } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud";
 import { execFileHiddenAsync } from "./childProcess";
 
@@ -57,10 +59,34 @@ async function systemVersion(): Promise<string> {
     return /^PRETTY_NAME=["']?([^"'\r\n]+)/mu.exec(info)?.[1] ?? "";
 }
 
+const INSTALL_ID = /^[A-Za-z0-9._:-]{1,64}$/u;
+
+/**
+ * This installation's ID: made once, kept in `path`, and named as `deviceId` in
+ * every sign-in so the server can tell this app from the person's others. A
+ * file that cannot be kept only makes this run name a new installation.
+ */
+export function happyCloudInstallIdRead(path: string): string {
+    try {
+        const stored = readFileSync(path, "utf8").trim();
+        if (INSTALL_ID.test(stored)) return stored;
+    } catch {
+        // Made below.
+    }
+    const created = randomUUID();
+    try {
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, `${created}\n`, { mode: 0o600 });
+    } catch {
+        // This run still names one installation.
+    }
+    return created;
+}
+
 const PLACEHOLDER =
     /^(?:unknown|default string|not specified|system product name|to be filled by o\.e\.m\.)$/iu;
 
-async function deviceHeader(appVersion: string): Promise<string> {
+async function deviceHeader(appVersion: string, installId: string | undefined): Promise<string> {
     const [product, version] = await Promise.all([
         hardwareModel().catch(() => ""),
         systemVersion().catch(() => ""),
@@ -76,13 +102,18 @@ async function deviceHeader(appVersion: string): Promise<string> {
             appVersion,
             model,
             osVersion,
+            ...(installId ? { deviceId: installId } : {}),
         }),
         "utf8",
     ).toString("base64url");
 }
 
 /** Only the cluster's own token endpoints receive the native device details. */
-export function happyCloudDeviceCreate(version: string, send: typeof globalThis.fetch) {
+export function happyCloudDeviceCreate(
+    version: string,
+    send: typeof globalThis.fetch,
+    installId?: string,
+) {
     const appVersion = label(version, 40);
     let header: Promise<string> | undefined;
     const fetch: typeof globalThis.fetch = async (input, init) => {
@@ -100,7 +131,7 @@ export function happyCloudDeviceCreate(version: string, send: typeof globalThis.
             return send(input, init);
         // Concurrent refreshes on restore share a single hardware lookup.
         const headers = new Headers(init.headers);
-        headers.set("Happy-Device", await (header ??= deviceHeader(appVersion)));
+        headers.set("Happy-Device", await (header ??= deviceHeader(appVersion, installId)));
         return send(url, { ...init, headers, redirect: "error" });
     };
     return { appVersion, fetch };
