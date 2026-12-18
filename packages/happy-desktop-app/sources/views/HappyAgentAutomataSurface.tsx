@@ -148,7 +148,7 @@ const CANVAS_NONE_STORE = {
 };
 
 /** The usage before the automaton is known. */
-const USAGE_NONE: HappyAgentAutomatonUsageSnapshot = { usage: null, error: null };
+const USAGE_NONE: HappyAgentAutomatonUsageSnapshot = { usage: null, running: null, error: null };
 const USAGE_NONE_STORE = {
     get: () => USAGE_NONE,
     subscribe: () => () => undefined,
@@ -566,8 +566,9 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
         });
     const modelError = snapshot.modelErrors.get(automaton.id);
     const stopError = snapshot.stopErrors.get(automaton.id);
-    // Whether its tree is working, from its chat once open; until then Stop stays live.
-    const running = conversation ? conversation.running || conversation.subagentsRunning : true;
+    // Whether any agent in its tree has a run going, as the server last said;
+    // until it has, Stop stays live.
+    const running = usage.running ?? true;
     // Its settings, in the editor a bot's use; an untouched field follows the
     // automaton's own value, so a rewrite it makes itself shows at once.
     const settings = snapshot.settings?.automatonId === automaton.id ? snapshot.settings : null;

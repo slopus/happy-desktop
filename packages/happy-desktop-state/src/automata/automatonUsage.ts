@@ -40,7 +40,10 @@ function countsRead(value: unknown): HappyAgentProviderTokenCounts | undefined {
     };
 }
 
-/** `{ [provider]: { [model]: { input, output, cacheRead, cacheWrite, reasoning } } }`. */
+/**
+ * `{ [provider]: { [model]: { input?, output?, cacheRead?, cacheWrite?, ... } } }`;
+ * a field not recorded counts nothing, and `{}` is a span that spent nothing.
+ */
 function spanRead(value: unknown): HappyAgentAutomatonSpanUsage {
     const models: HappyAgentAutomatonModelUsage[] = [];
     for (const [providerId, byModel] of Object.entries(recordOf(value) ?? {}))
@@ -63,17 +66,26 @@ function spanRead(value: unknown): HappyAgentAutomatonSpanUsage {
 
 /**
  * `GET /v0/automata/{id}/usage` as the client models it: `{ usage: { hour,
- * day, week, total } }`, each span the usage tree the other usage routes
- * answer, for the automaton's root agent and its whole tree.
+ * day, week, total }, running }`, each span the usage tree the other usage
+ * routes answer, for the automaton's root agent and its whole tree, and
+ * whether any agent in that tree has a run going.
  */
-export function happyAgentAutomatonUsageRead(answer: unknown): HappyAgentAutomatonUsage {
-    const usage = recordOf(recordOf(answer)?.usage);
-    if (!usage) throw new Error("Happy Cloud answered without the automaton's usage.");
+export function happyAgentAutomatonUsageRead(answer: unknown): {
+    readonly usage: HappyAgentAutomatonUsage;
+    readonly running: boolean;
+} {
+    const body = recordOf(answer);
+    const usage = recordOf(body?.usage);
+    if (!body || !usage || typeof body.running !== "boolean")
+        throw new Error("Happy Cloud answered without the automaton's usage.");
     return {
-        hour: spanRead(usage.hour),
-        day: spanRead(usage.day),
-        week: spanRead(usage.week),
-        total: spanRead(usage.total),
+        usage: {
+            hour: spanRead(usage.hour),
+            day: spanRead(usage.day),
+            week: spanRead(usage.week),
+            total: spanRead(usage.total),
+        },
+        running: body.running,
     };
 }
 
@@ -121,9 +133,15 @@ export function automatonUsageStoreCreate(deps: {
     readonly request: HappyCloudRequest;
     readonly automatonId: HappyAgentAutomatonId;
     readonly missing?: () => void;
-}): HappyAgentAutomatonUsageStore & { [Symbol.dispose](): void } {
+}): HappyAgentAutomatonUsageStore & {
+    /** Reads it again now while followed, such as right after a stop. */
+    refresh(): void;
+    [Symbol.dispose](): void;
+} {
     const listeners = new Set<() => void>();
-    let snapshot: HappyAgentAutomatonUsageSnapshot = { usage: null, error: null };
+    let snapshot: HappyAgentAutomatonUsageSnapshot = { usage: null, running: null, error: null };
+    /** A read on its way, and whether another was asked for meanwhile. */
+    let reading: { again: boolean } | undefined;
     let following: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let unsupported = false;
@@ -131,7 +149,12 @@ export function automatonUsageStoreCreate(deps: {
     const path = `v0/automata/${encodeURIComponent(deps.automatonId)}/usage`;
 
     const publish = (next: HappyAgentAutomatonUsageSnapshot): void => {
-        if (next.usage === snapshot.usage && next.error === snapshot.error) return;
+        if (
+            next.usage === snapshot.usage &&
+            next.running === snapshot.running &&
+            next.error === snapshot.error
+        )
+            return;
         snapshot = next;
         for (const listener of listeners) listener();
     };
@@ -146,32 +169,51 @@ export function automatonUsageStoreCreate(deps: {
     };
 
     function read(signal: AbortSignal): void {
+        if (reading) {
+            reading.again = true;
+            return;
+        }
+        const entry = { again: false };
+        reading = entry;
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        const settled = () => {
+            if (reading === entry) reading = undefined;
+            if (signal.aborted) return;
+            if (entry.again) read(signal);
+            else schedule(signal);
+        };
         void deps.request("GET", path, undefined, undefined, signal).then(
             (answer) => {
-                if (signal.aborted) return;
+                if (signal.aborted) return settled();
                 try {
-                    const usage = happyAgentAutomatonUsageRead(answer);
+                    const read = happyAgentAutomatonUsageRead(answer);
                     publish({
                         usage:
-                            snapshot.usage && usageSame(snapshot.usage, usage)
+                            snapshot.usage && usageSame(snapshot.usage, read.usage)
                                 ? snapshot.usage
-                                : usage,
+                                : read.usage,
+                        running: read.running,
                         error: null,
                     });
                 } catch (error) {
-                    publish({ usage: snapshot.usage, error: happyAgentUserError(error) });
+                    publish({ ...snapshot, error: happyAgentUserError(error) });
                 }
-                schedule(signal);
+                settled();
             },
             (error: unknown) => {
-                if (signal.aborted) return;
-                if (error instanceof HappyCloudRequestRefusal && error.status === 404) {
+                if (
+                    !signal.aborted &&
+                    error instanceof HappyCloudRequestRefusal &&
+                    error.status === 404
+                ) {
                     unsupported = true;
+                    if (reading === entry) reading = undefined;
                     deps.missing?.();
                     return;
                 }
-                publish({ usage: snapshot.usage, error: happyAgentUserError(error) });
-                schedule(signal);
+                if (!signal.aborted) publish({ ...snapshot, error: happyAgentUserError(error) });
+                settled();
             },
         );
     }
@@ -191,9 +233,13 @@ export function automatonUsageStoreCreate(deps: {
                 // Nobody shows it: it is read again when someone does.
                 following?.abort();
                 following = undefined;
+                reading = undefined;
                 if (timer !== undefined) clearTimeout(timer);
                 timer = undefined;
             };
+        },
+        refresh() {
+            if (!disposed && !unsupported && following) read(following.signal);
         },
         [Symbol.dispose]() {
             disposed = true;

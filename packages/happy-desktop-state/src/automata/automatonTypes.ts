@@ -248,6 +248,8 @@ export type HappyAgentAutomatonUsage = Readonly<
 export interface HappyAgentAutomatonUsageSnapshot {
     /** `null` until first read, and where the server does not count it. */
     readonly usage: HappyAgentAutomatonUsage | null;
+    /** Whether any agent in its tree has a run going; `null` until first read. */
+    readonly running: boolean | null;
     /** The last read that failed, until the next one succeeds. */
     readonly error: UserError | null;
 }

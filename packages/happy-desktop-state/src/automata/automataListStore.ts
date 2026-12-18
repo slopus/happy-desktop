@@ -84,6 +84,8 @@ export function automataListStoreCreate(deps: {
     readonly sync: HappyAgentSync;
     /** Told when one held here is hidden from the reader, to let go of what else it shows. */
     readonly hidden?: (automatonId: HappyAgentAutomatonId) => void;
+    /** Told when the server has taken a stop, to read again what it changed. */
+    readonly stopped?: (automatonId: HappyAgentAutomatonId) => void;
 }): HappyAgentAutomataStore & {
     /**
      * Reads one again after another of its routes answered `404`, which says
@@ -424,7 +426,10 @@ export function automataListStoreCreate(deps: {
                 });
             };
             void api.stop(automaton, crypto.randomUUID()).then(
-                () => settle(undefined),
+                () => {
+                    settle(undefined);
+                    if (!disposed) deps.stopped?.(automatonId);
+                },
                 (error: unknown) => settle(happyAgentUserError(error)),
             );
         },

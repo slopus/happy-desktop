@@ -48,6 +48,10 @@ export function happyAgentAutomataCreate(deps: {
                     usages.get(automatonId)?.[Symbol.dispose]();
                     usages.delete(automatonId);
                 },
+                // A stop ends its runs: read whether any still goes, so Stop settles.
+                stopped(automatonId) {
+                    usages.get(automatonId)?.refresh();
+                },
             })),
         canvas(automatonId) {
             const held = canvases.get(automatonId);
