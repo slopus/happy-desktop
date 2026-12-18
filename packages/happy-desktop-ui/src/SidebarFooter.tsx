@@ -45,6 +45,8 @@ export type SidebarFooterProps = {
         /** The appearance on screen; picks the sun or moon glyph. */
         readonly appearance: "dark" | "light";
         readonly supportedModes?: readonly SidebarThemeMode[];
+        /** The person's saved themes, listed by name after the built-in ones. */
+        readonly themes?: readonly SidebarThemeOption[];
         readonly onModeSelect: (mode: SidebarThemeMode) => void;
     };
     /** The keep-awake menu; omit it where hidden or where the host cannot hold the machine awake. */
@@ -68,16 +70,30 @@ export type SidebarFooterProps = {
     style?: CSSProperties;
 };
 
-export type SidebarThemeMode = "system" | "dark" | "light" | "midnight" | "custom";
+export type SidebarThemeMode = "system" | "dark" | "light" | "midnight" | `custom:${string}`;
+export interface SidebarThemeOption {
+    readonly mode: SidebarThemeMode;
+    readonly label: string;
+}
 
-/** Theme choices, in the order the status bar menu and Settings both show them. */
-export const SIDEBAR_THEME_OPTIONS: readonly { mode: SidebarThemeMode; label: string }[] = [
+/** Built-in theme choices, in the order the status bar menu and Settings both show them. */
+export const SIDEBAR_THEME_OPTIONS: readonly SidebarThemeOption[] = [
     { mode: "system", label: "System" },
     { mode: "dark", label: "Dark" },
     { mode: "light", label: "Light" },
     { mode: "midnight", label: "Midnight" },
-    { mode: "custom", label: "Custom" },
 ];
+
+/** The built-in choices a host supports, then the person's saved themes. */
+export function sidebarThemeOptions(
+    supportedModes: readonly SidebarThemeMode[] | undefined,
+    themes: readonly SidebarThemeOption[] | undefined,
+): readonly SidebarThemeOption[] {
+    return [
+        ...SIDEBAR_THEME_OPTIONS.filter((option) => supportedModes?.includes(option.mode) ?? true),
+        ...(themes ?? []),
+    ];
+}
 
 /**
  * SidebarFooter — the identity strip pinned to the bottom of a navigation
@@ -171,8 +187,9 @@ export function SidebarFooter(props: SidebarFooterProps) {
                     <MenuButton
                         align="end"
                         icon={props.theme.appearance === "dark" ? "moon" : "sun"}
-                        items={SIDEBAR_THEME_OPTIONS.filter(
-                            (option) => props.theme?.supportedModes?.includes(option.mode) ?? true,
+                        items={sidebarThemeOptions(
+                            props.theme.supportedModes,
+                            props.theme.themes,
                         ).map((option) => ({
                             kind: "item" as const,
                             id: option.mode,
@@ -185,7 +202,10 @@ export function SidebarFooter(props: SidebarFooterProps) {
                         menuLabel="Theme"
                         menuWidth={160}
                         onSelect={(id) => {
-                            const option = SIDEBAR_THEME_OPTIONS.find((entry) => entry.mode === id);
+                            const option = sidebarThemeOptions(
+                                props.theme?.supportedModes,
+                                props.theme?.themes,
+                            ).find((entry) => entry.mode === id);
                             if (option) props.theme?.onModeSelect(option.mode);
                         }}
                         overlay

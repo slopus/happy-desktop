@@ -15,7 +15,10 @@ export const ThemeAppearanceContext = createContext<"dark" | "light" | "system" 
 export type ThemeScopeProps = {
     children: ReactNode;
     mode: ThemeMode;
-    /** The hand-made theme `custom` renders; an untouched midnight when absent. */
+    /**
+     * The saved theme a `custom:<id>` mode renders; the system palette when
+     * absent, as for a theme missing from the library.
+     */
     customTheme?: CustomTheme;
     scrollbarVisibility?: ScrollbarVisibility;
     /** Animated avatars: placeholders move as their shaders instead of showing their stills. */
@@ -27,7 +30,7 @@ export type ThemeScopeProps = {
 /**
  * Applies one user-selected appearance to a stable product subtree while
  * retaining the system palette when no explicit override is selected. The
- * custom theme is its base palette's class with the replaced roles declared on
+ * saved theme is its base palette's class with the replaced roles declared on
  * the same element, so every descendant inherits them as it would the base.
  *
  * The scope also declares the window's device pixel, `--happy-device-pixel`,
@@ -36,8 +39,11 @@ export type ThemeScopeProps = {
  * close cross and the boxes it is centred in — rounds to it.
  */
 export function ThemeScope(props: ThemeScopeProps) {
-    const palette = props.mode === "custom" ? (props.customTheme?.base ?? "midnight") : props.mode;
-    const colors = props.mode === "custom" ? props.customTheme?.colors : undefined;
+    const custom = props.mode.startsWith("custom:");
+    const palette = custom
+        ? (props.customTheme?.base ?? "system")
+        : (props.mode as "dark" | "light" | "midnight" | "system");
+    const colors = custom ? props.customTheme?.colors : undefined;
     const devicePixel = 1 / useDevicePixelRatio();
     return (
         <ThemeAppearanceContext value={palette === "midnight" ? "dark" : palette}>
@@ -70,5 +76,11 @@ function themeColorsStyle(colors: CustomTheme["colors"]): CSSProperties {
     const style: Record<string, string> = {};
     for (const [role, value] of Object.entries(colors) as [ThemeColorRole, string][])
         style[`--${role}`] = value;
+    // The reader's own bubbles paint from the messaging colours, which are not
+    // roles; a theme that recolours the person's bubbles recolours those too.
+    if (colors["user-message-background"])
+        style["--happy-messaging-own-background"] = colors["user-message-background"];
+    if (colors["user-message-text"])
+        style["--happy-messaging-own-text"] = colors["user-message-text"];
     return style;
 }

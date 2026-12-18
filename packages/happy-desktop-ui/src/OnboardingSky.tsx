@@ -13,14 +13,18 @@ const systemDarkSubscribe = (listener: () => void) => {
 
 /**
  * Whether the onboarding sky is light or dark: the theme scope's, else the
- * one asked for, with midnight and custom drawn dark and system following
+ * one asked for, with midnight drawn dark and system (or a saved theme) following
  * the machine. Pictures that sit on the sky follow it with this too.
  */
 export function useOnboardingAppearance(requested: ThemeMode): "light" | "dark" {
     const scopeAppearance = useContext(ThemeAppearanceContext);
     const requestedAppearance =
         scopeAppearance ??
-        (requested === "midnight" || requested === "custom" ? "dark" : requested);
+        (requested === "midnight"
+            ? "dark"
+            : requested.startsWith("custom:")
+              ? "system"
+              : (requested as "dark" | "light" | "system"));
     const systemDark = useSyncExternalStore(systemDarkSubscribe, systemDarkGet, () => false);
     return requestedAppearance === "system" ? (systemDark ? "dark" : "light") : requestedAppearance;
 }

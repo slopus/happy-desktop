@@ -470,7 +470,12 @@ export {
     type WorkCoordinationSummaryProps,
 } from "./WorkCoordinationSummary";
 export { SidebarBugReport, type SidebarBugReportProps } from "./SidebarBugReport";
-export { SidebarFooter, type SidebarFooterProps } from "./SidebarFooter";
+export {
+    SidebarFooter,
+    type SidebarFooterProps,
+    type SidebarThemeMode,
+    type SidebarThemeOption,
+} from "./SidebarFooter";
 export { SidebarSetupAction, type SidebarSetupActionProps } from "./SidebarSetupAction";
 export {
     SidebarConnectionAction,

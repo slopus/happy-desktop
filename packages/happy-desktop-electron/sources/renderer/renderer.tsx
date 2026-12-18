@@ -60,7 +60,7 @@ import {
     appearanceStoreCreate,
     appearanceStoreOwnedCreate,
     appearanceThemeSyncCreate,
-    customThemeEmpty,
+    hostModeOf,
     type ThemeMode,
     keepAwakeStoreOwnedCreate,
     type KeepAwakeStore,
@@ -163,6 +163,7 @@ import {
     happyArtifactPartition,
     happyHtmlPreviewPartition,
     mediaPreviewView,
+    type DesktopAppearanceMode,
     type DesktopConfig,
     type DesktopGuestKeyEvent,
     type DesktopRuntimeSnapshot,
@@ -184,7 +185,10 @@ import {
 import { happyAgentListedConversations } from "./happyAgentListed";
 import { completionChimePlay, completionChimeWanted } from "./completionChime";
 import { humanChimePlay, humanChimeWanted } from "./humanChime";
-import { desktopAppearanceThemePersistence } from "./desktopAppearanceTheme";
+import {
+    desktopAppearanceThemePersistence,
+    desktopCustomThemeMigrationPersistence,
+} from "./desktopAppearanceTheme";
 import { desktopAttentionPersistence } from "./desktopAttention";
 import { happyAgentDirectoryAgentWorking, keepAwakePublish } from "./keepAwake";
 import { desktopRuntimeStoreCreate, type DesktopRuntimeStore } from "./runtimeStore";
@@ -468,9 +472,10 @@ function desktopAppearanceSynchronize(
     appearance: AppearanceStore,
     bridge: HappyDesktopBridge,
 ): void {
-    let published: ThemeMode | undefined;
+    let published: DesktopAppearanceMode | undefined;
     const publish = () => {
-        const mode = appearance.get().mode;
+        // A saved theme reaches Chromium as its scheme.
+        const mode = hostModeOf(appearance.get());
         if (mode === published) return;
         published = mode;
         bridge.appearanceSet(mode);
@@ -2483,35 +2488,58 @@ if (cloudWebJoinOpened) {
         let appearanceReceive: ((config: DesktopConfig) => void) | undefined;
         // Appearance is chosen for the window and shared by all connection UIs.
         shell ??= ((): DesktopShellStores => {
-            // System, light and dark are the person's choice on each server, so
-            // one made on another device or by an agent reaches this window; a
-            // confirmed value enters as private input and is never sent back.
+            // The person's themes live on each server: the saved ones, the
+            // default, and the choices for a platform or one device. What the
+            // active server decides reaches this window, from another device or
+            // an agent too; a confirmed value enters as private input and is
+            // never sent back. The config's own hand-made theme is saved to each
+            // server's library once, as "Custom".
             const appearanceTheme = appearanceThemeSyncCreate({
                 persistence: desktopAppearanceThemePersistence(),
-                themeReceived: (theme) => writer.modeReceived(theme),
+                migrationPersistence: desktopCustomThemeMigrationPersistence(),
+                platform: cloudWeb ? "web" : "desktop",
+                ...(desktopBridge.installId ? { installId: desktopBridge.installId } : {}),
+                ...(config.customTheme
+                    ? {
+                          localCustomTheme: {
+                              theme: config.customTheme,
+                              selected: config.appearance === "custom",
+                          },
+                      }
+                    : {}),
+                themeReceived: (theme) => writer.themeReceived(theme),
             });
+            // The config keeps a saved theme as its scheme; its older "custom"
+            // names the hand-made theme, which the library keeps as `custom`.
+            const configMode = (mode: DesktopAppearanceMode): ThemeMode =>
+                mode === "custom" ? "custom:custom" : mode;
             const { store: created, writer } = appearanceStoreOwnedCreate({
-                mode: preferences.initialAppearance,
-                customTheme: config.customTheme ?? customThemeEmpty,
+                mode: configMode(preferences.initialAppearance),
                 supportedModes:
                     desktopBridge.desktopConfigSubscribe && desktopBridge.desktopConfigUpdate
-                        ? ["system", "dark", "light", "midnight", "custom"]
+                        ? ["system", "dark", "light", "midnight"]
                         : ["system", "dark", "light"],
                 scrollbarVisibility: preferences.initialScrollbarVisibility,
                 avatarsAnimated: desktopAvatarsAnimated.read(),
                 toolCallsGrouped: desktopToolCallsGrouped.read(),
-                onOutput: (output) => appearanceTheme.themeUpdate(output.mode),
+                onOutput: (output) => {
+                    if (output.type === "modeSelected") appearanceTheme.themeUpdate(output.mode);
+                    else appearanceTheme.themeDeviceOnlyUpdate(output.deviceOnly);
+                },
             });
             appearanceReceive = (next) =>
                 writer.configReceived({
-                    mode: next.appearance,
-                    customTheme: next.customTheme ?? customThemeEmpty,
+                    mode: configMode(next.appearance),
                     scrollbarVisibility: next.scrollbarVisibility,
                 });
             desktopAppearanceSynchronize(created, desktopBridge);
+            // A saved theme not yet in the library leaves the config's mode as it was.
+            let configAppearance: DesktopAppearanceMode = preferences.initialAppearance;
             created.subscribe(() => {
                 const snapshot = created.get();
-                preferences.appearanceChanged(snapshot.mode, snapshot.scrollbarVisibility);
+                if (!snapshot.mode.startsWith("custom:") || snapshot.customTheme)
+                    configAppearance = hostModeOf(snapshot);
+                preferences.appearanceChanged(configAppearance, snapshot.scrollbarVisibility);
                 if (snapshot.avatarsAnimated !== desktopAvatarsAnimated.read())
                     desktopAvatarsAnimated.write(snapshot.avatarsAnimated);
                 if (snapshot.toolCallsGrouped !== desktopToolCallsGrouped.read())
@@ -2810,6 +2838,13 @@ if (cloudWebJoinOpened) {
                 );
             },
         });
+        // The theme follows the server on screen: switching servers switches it.
+        const appearanceActivate = (): void =>
+            appearanceTheme.connectionActivate(
+                happyAgents.get().activeHappyAgentId ?? LOCAL_HAPPY_AGENT_ID,
+            );
+        appearanceActivate();
+        appDisposers.push(happyAgents.subscribe(appearanceActivate));
         const cloudConnectAction = happyAgents.happyAgentCloudConnect;
         const cloudServerInApp = (connectionId: string): boolean =>
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);

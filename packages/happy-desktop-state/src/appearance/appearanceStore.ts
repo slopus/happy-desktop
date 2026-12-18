@@ -1,9 +1,10 @@
+import { customThemeEqual, type CustomTheme, type ThemePalette } from "./customTheme.js";
 import {
-    customThemeEmpty,
-    customThemeEqual,
-    type CustomTheme,
-    type ThemePalette,
-} from "./customTheme.js";
+    libraryThemeCustom,
+    type LibraryTheme,
+    type ThemeChoice,
+    type ThemeLevel,
+} from "./themeLibrary.js";
 
 /**
  * The appearance surface: the selected and resolved theme, the window's
@@ -19,18 +20,46 @@ import {
  * appearance is observed only while the store has a subscriber and only while
  * the mode actually depends on it, so a backgrounded surface does no work.
  */
-export type ThemeMode = "custom" | "dark" | "light" | "midnight" | "system";
+export type ThemeMode = "dark" | "light" | "midnight" | "system" | `custom:${string}`;
+
+/** A saved theme of the active server's library, as theme pickers list it. */
+export interface AppearanceThemeOption {
+    readonly mode: `custom:${string}`;
+    readonly label: string;
+}
+
+/**
+ * Which of the person's theme settings decided what this window shows, so the
+ * appearance setting can say when a platform or device choice overrides the default.
+ */
+export interface AppearanceThemeDecision {
+    readonly level: ThemeLevel;
+    /** What `ui.theme` alone would show, as a picker label. */
+    readonly defaultLabel: string;
+}
 export type ScrollbarVisibility = "always" | "automatic";
 
 export interface AppearanceSnapshot {
     /** The user's selection. `system` defers to the platform appearance. */
     readonly mode: ThemeMode;
-    /** The colour scheme actually rendered: midnight is dark, custom is its base's. */
+    /** The colour scheme actually rendered: midnight is dark, a saved theme is its base's. */
     readonly appearance: "dark" | "light";
-    /** The built-in palette rendered, after resolving `system` and `custom`. */
+    /** The built-in palette rendered, after resolving `system` and saved themes. */
     readonly palette: ThemePalette;
-    /** The hand-made fourth theme, rendered only while `mode` is `custom`. */
-    readonly customTheme: CustomTheme;
+    /**
+     * The saved theme `mode` names, from the active server's library; absent
+     * otherwise, and while the library lacks it, when the window renders `system`.
+     */
+    readonly customTheme?: CustomTheme;
+    /** The active server's saved themes, in library order. */
+    readonly themes: readonly AppearanceThemeOption[];
+    /** Which setting decided the theme; absent where no server keeps one. */
+    readonly themeDecision?: AppearanceThemeDecision;
+    /**
+     * Whether the theme is kept for this device alone; absent where this app
+     * has no install ID for the server to know this device by.
+     */
+    readonly themeDeviceOnly?: boolean;
     /** Whether overflowing surfaces keep their scrollbar visible at rest. */
     readonly scrollbarVisibility: ScrollbarVisibility;
     /**
@@ -60,6 +89,8 @@ export interface AppearanceStore {
     appearanceToggle(): void;
     /** Selects a mode directly, including returning to `system`. */
     appearanceSelect(mode: ThemeMode): void;
+    /** Keeps the shown theme for this device alone, or returns it to the shared choice. */
+    themeDeviceOnlyUpdate(deviceOnly: boolean): void;
     scrollbarVisibilitySelect(visibility: ScrollbarVisibility): void;
     avatarsAnimatedUpdate(animated: boolean): void;
     toolCallsGroupedUpdate(grouped: boolean): void;
@@ -70,17 +101,27 @@ export interface AppearanceStore {
  * What the person chose, for the owner to carry elsewhere (such as the
  * person's servers). Authoritative input through the writer never emits it.
  */
-export type AppearanceOutput = { readonly type: "modeSelected"; readonly mode: ThemeMode };
+export type AppearanceOutput =
+    | { readonly type: "modeSelected"; readonly mode: ThemeMode }
+    | { readonly type: "themeDeviceOnlyUpdated"; readonly deviceOnly: boolean };
 
-/** Private input from the host that owns the custom theme document. */
+/** The person's theme settings on the active server, resolved for this window. */
+export interface AppearanceThemeReceived {
+    /** What the settings decide; absent when no level decides, which keeps the window's mode. */
+    readonly choice?: ThemeChoice;
+    readonly library: readonly LibraryTheme[];
+    readonly decision?: AppearanceThemeDecision;
+    readonly deviceOnly?: boolean;
+}
+
+/** Private input from the host's config document and the person's servers. */
 export interface AppearanceWriter {
     configReceived(config: {
         readonly mode: ThemeMode;
-        readonly customTheme: CustomTheme;
         readonly scrollbarVisibility: ScrollbarVisibility;
     }): void;
-    /** A mode the person chose elsewhere, such as on another device or through an agent. */
-    modeReceived(mode: ThemeMode): void;
+    /** The active server's theme settings, chosen there, on another device or by an agent. */
+    themeReceived(theme: AppearanceThemeReceived): void;
 }
 
 /** Media query the `system` mode resolves against. */
@@ -90,8 +131,6 @@ export interface AppearanceStoreOptions {
     readonly supportedModes?: readonly ThemeMode[];
     /** Initial selection; defaults to following the platform. */
     readonly mode?: ThemeMode;
-    /** Initial custom theme; defaults to an untouched midnight. */
-    readonly customTheme?: CustomTheme;
     /** Initial scrollbar behavior; defaults to automatic. */
     readonly scrollbarVisibility?: ScrollbarVisibility;
     /** Initial Animated avatars; defaults to on. */
@@ -119,7 +158,11 @@ function browserSystemAppearanceSubscribe(listener: () => void): () => void {
     return () => query.removeEventListener("change", listener);
 }
 
-/** Creates an appearance store whose custom theme no host delivers. */
+function libraryThemeOption(theme: LibraryTheme): AppearanceThemeOption {
+    return { mode: `custom:${theme.id}`, label: theme.name };
+}
+
+/** Creates an appearance store whose saved themes no server delivers. */
 export function appearanceStoreCreate(options: AppearanceStoreOptions = {}): AppearanceStore {
     return appearanceStoreOwnedCreate(options).store;
 }
@@ -139,29 +182,44 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
     const systemSubscribe = options.systemAppearanceSubscribe ?? browserSystemAppearanceSubscribe;
 
     const listeners = new Set<() => void>();
-    const supportedModes = options.supportedModes ?? [
-        "system",
-        "dark",
-        "light",
-        "midnight",
-        "custom",
-    ];
-    let mode: ThemeMode =
-        options.mode && supportedModes.includes(options.mode) ? options.mode : "system";
+    const supportedModes = options.supportedModes ?? ["system", "dark", "light", "midnight"];
+    // A saved theme is offered wherever a server keeps one; the library decides which.
+    const modeSupported = (candidate: ThemeMode): boolean =>
+        candidate.startsWith("custom:") || supportedModes.includes(candidate);
+    let mode: ThemeMode = options.mode && modeSupported(options.mode) ? options.mode : "system";
     let toggleReturn: ThemeMode | undefined;
-    let customTheme = options.customTheme ?? customThemeEmpty;
+    let library: readonly LibraryTheme[] = [];
+    let themes: readonly AppearanceThemeOption[] = [];
+    let themeDecision: AppearanceThemeDecision | undefined;
+    let themeDeviceOnly: boolean | undefined;
+    let customTheme: CustomTheme | undefined;
+    const customThemeResolve = (): CustomTheme | undefined => {
+        const id = mode.startsWith("custom:") ? mode.slice("custom:".length) : undefined;
+        const theme = id === undefined ? undefined : library.find((entry) => entry.id === id);
+        if (theme === undefined) return undefined;
+        const next = libraryThemeCustom(theme);
+        return customTheme && customThemeEqual(customTheme, next) ? customTheme : next;
+    };
     let scrollbarVisibility: ScrollbarVisibility = options.scrollbarVisibility ?? "automatic";
     let avatarsAnimated = options.avatarsAnimated ?? true;
     let toolCallsGrouped = options.toolCallsGrouped ?? false;
     const paletteResolve = (): ThemePalette =>
-        mode === "system" ? systemAppearance() : mode === "custom" ? customTheme.base : mode;
+        mode.startsWith("custom:")
+            ? (customTheme?.base ?? systemAppearance())
+            : mode === "system"
+              ? systemAppearance()
+              : (mode as ThemePalette);
     const resolve = (): AppearanceSnapshot => {
+        customTheme = customThemeResolve();
         const palette = paletteResolve();
         return {
             mode,
             appearance: palette === "light" ? "light" : "dark",
             palette,
-            customTheme,
+            ...(customTheme ? { customTheme } : {}),
+            themes,
+            ...(themeDecision ? { themeDecision } : {}),
+            ...(themeDeviceOnly === undefined ? {} : { themeDeviceOnly }),
             scrollbarVisibility,
             avatarsAnimated,
             toolCallsGrouped,
@@ -177,6 +235,9 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
             snapshot.mode === next.mode &&
             snapshot.palette === next.palette &&
             snapshot.customTheme === next.customTheme &&
+            snapshot.themes === next.themes &&
+            snapshot.themeDecision === next.themeDecision &&
+            snapshot.themeDeviceOnly === next.themeDeviceOnly &&
             snapshot.scrollbarVisibility === next.scrollbarVisibility &&
             snapshot.avatarsAnimated === next.avatarsAnimated &&
             snapshot.toolCallsGrouped === next.toolCallsGrouped
@@ -189,7 +250,10 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
     // The platform is only worth observing while a subscriber exists and the
     // current mode actually resolves against it.
     const systemWatchSync = (): void => {
-        const wanted = mode === "system" && listeners.size > 0 && !disposed;
+        const wanted =
+            (mode === "system" || (mode.startsWith("custom:") && customTheme === undefined)) &&
+            listeners.size > 0 &&
+            !disposed;
         if (wanted && systemUnsubscribe === undefined) systemUnsubscribe = systemSubscribe(publish);
         else if (!wanted && systemUnsubscribe !== undefined) {
             systemUnsubscribe();
@@ -198,14 +262,14 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
     };
 
     const modeSet = (next: ThemeMode): void => {
-        if (!supportedModes.includes(next)) return;
+        if (!modeSupported(next)) return;
         if (mode === next) return;
         mode = next;
         publish();
         systemWatchSync();
     };
     const modeSelect = (next: ThemeMode): void => {
-        if (!supportedModes.includes(next)) return;
+        if (!modeSupported(next)) return;
         modeSet(next);
         options.onOutput?.({ type: "modeSelected", mode: next });
     };
@@ -232,13 +296,19 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
                 toggleReturn = undefined;
                 modeSelect(target);
             } else {
-                if (mode === "custom" || mode === "midnight") toggleReturn = mode;
+                if (mode.startsWith("custom:") || mode === "midnight") toggleReturn = mode;
                 modeSelect(opposite);
             }
         },
         appearanceSelect(next) {
             toggleReturn = undefined;
             modeSelect(next);
+        },
+        themeDeviceOnlyUpdate(deviceOnly) {
+            if (themeDeviceOnly === undefined || themeDeviceOnly === deviceOnly) return;
+            themeDeviceOnly = deviceOnly;
+            publish();
+            options.onOutput?.({ type: "themeDeviceOnlyUpdated", deviceOnly });
         },
         scrollbarVisibilitySelect(next) {
             if (scrollbarVisibility === next) return;
@@ -264,20 +334,64 @@ export function appearanceStoreOwnedCreate(options: AppearanceStoreOptions = {})
     };
     const writer: AppearanceWriter = {
         configReceived(config) {
-            mode = supportedModes.includes(config.mode) ? config.mode : "system";
-            customTheme = customThemeEqual(customTheme, config.customTheme)
-                ? customTheme
-                : config.customTheme;
+            // The document keeps a saved theme as its scheme, so its own echo of
+            // that scheme leaves the saved theme showing.
+            const kept = mode.startsWith("custom:") && config.mode === hostModeOf(snapshot);
+            if (!kept) mode = modeSupported(config.mode) ? config.mode : "system";
             scrollbarVisibility = config.scrollbarVisibility;
             toggleReturn = undefined;
             publish();
             systemWatchSync();
         },
-        modeReceived(next) {
-            if (!supportedModes.includes(next) || mode === next) return;
-            toggleReturn = undefined;
-            modeSet(next);
+        themeReceived(theme) {
+            if (theme.library !== library) {
+                library = theme.library;
+                const options = library.map(libraryThemeOption);
+                themes =
+                    options.length === themes.length &&
+                    options.every(
+                        (option, index) =>
+                            option.mode === themes[index]!.mode &&
+                            option.label === themes[index]!.label,
+                    )
+                        ? themes
+                        : options;
+            }
+            if (
+                theme.decision?.level.kind !== themeDecision?.level.kind ||
+                theme.decision?.defaultLabel !== themeDecision?.defaultLabel ||
+                (theme.decision?.level.kind === "platform" &&
+                    themeDecision?.level.kind === "platform" &&
+                    theme.decision.level.platform !== themeDecision.level.platform)
+            )
+                themeDecision = theme.decision;
+            themeDeviceOnly = theme.deviceOnly;
+            // Midnight is this window's own dark, so a server's dark leaves it showing.
+            const choice = theme.choice;
+            if (
+                choice !== undefined &&
+                choice !== mode &&
+                !(choice === "dark" && mode === "midnight")
+            ) {
+                toggleReturn = undefined;
+                mode = choice;
+            }
+            publish();
+            systemWatchSync();
         },
     };
     return { store, writer };
+}
+
+/**
+ * The mode the host's config document and Chromium hear: a saved theme is
+ * neither, so they hear its scheme, or `system` while its theme is missing.
+ */
+export function hostModeOf(
+    snapshot: Pick<AppearanceSnapshot, "customTheme" | "mode">,
+): "dark" | "light" | "midnight" | "system" {
+    if (!snapshot.mode.startsWith("custom:"))
+        return snapshot.mode as "dark" | "light" | "midnight" | "system";
+    if (snapshot.customTheme === undefined) return "system";
+    return snapshot.customTheme.base === "light" ? "light" : "dark";
 }

@@ -5158,6 +5158,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       theme: {
                           appearance: appearance.appearance,
                           supportedModes: props.appearance.supportedModes,
+                          themes: appearance.themes,
                           mode: appearance.mode,
                           onModeSelect: (mode: ThemeMode) =>
                               props.appearance.appearanceSelect(mode),
@@ -7573,6 +7574,7 @@ function HappyAgentCommandPalette(
         scrollbarVisibility: appearance.scrollbarVisibility,
         themeMode: appearance.mode,
         themeModes: props.appearance.supportedModes,
+        themes: appearance.themes,
         linkOpenPlacement: settings.linkOpenPlacement,
         titleShimmerEnabled: titleShimmer.titleShimmerEnabled,
     });

@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import type {
+    AppearanceSnapshot,
     AppearanceStore,
     DesktopNotificationsStore,
     HappyAgentAttentionStore,
@@ -316,6 +317,38 @@ export const HAPPY_AGENT_SETTINGS_MOVED_CATEGORIES: Readonly<Record<string, stri
  * The category a `happy://settings/<page>` link opens here, or nothing when
  * this window has no such page. Import lives on the Inference page.
  */
+
+/**
+ * When a platform or device choice decides the theme instead of the default,
+ * the Theme row says so, naming what the default would show.
+ */
+function appearanceSourceProps(appearance: AppearanceSnapshot): { appearanceSource?: string } {
+    const decision = appearance.themeDecision;
+    if (decision === undefined) return {};
+    const level = decision.level;
+    if (level.kind !== "device" && level.kind !== "platform") return {};
+    const shown =
+        appearance.themes.find((theme) => theme.mode === appearance.mode)?.label ??
+        BUILT_IN_THEME_LABELS[appearance.mode as keyof typeof BUILT_IN_THEME_LABELS] ??
+        "System";
+    const where =
+        level.kind === "device"
+            ? "This device"
+            : level.platform === "web"
+              ? "The web app"
+              : level.platform === "desktop"
+                ? "Desktop"
+                : level.platform;
+    return { appearanceSource: `${where} uses ${shown}; the default is ${decision.defaultLabel}` };
+}
+
+const BUILT_IN_THEME_LABELS = {
+    system: "System",
+    light: "Light",
+    dark: "Dark",
+    midnight: "Midnight",
+} as const;
+
 export function happyAgentSettingsSectionOf(page: string): string | undefined {
     const section =
         page === "providers/import" || happyAgentProviderAddLinkParse(page) !== undefined
@@ -2340,6 +2373,15 @@ export function AppHappyAgentSettingsView(props: AppHappyAgentSettingsViewProps)
             ) : (
                 <HappyAgentGeneralSettings
                     appearanceModes={props.appearance.supportedModes}
+                    appearanceThemes={appearance.themes}
+                    {...appearanceSourceProps(appearance)}
+                    {...(appearance.themeDeviceOnly === undefined
+                        ? {}
+                        : {
+                              appearanceDeviceOnly: appearance.themeDeviceOnly,
+                              onAppearanceDeviceOnlyChange: (deviceOnly: boolean) =>
+                                  props.appearance.themeDeviceOnlyUpdate(deviceOnly),
+                          })}
                     {...(props.appVersions || props.daemon || happyCloud
                         ? {
                               versions: {

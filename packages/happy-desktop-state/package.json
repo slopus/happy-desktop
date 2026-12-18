@@ -17,7 +17,7 @@
         "typecheck": "tsc --project tsconfig.json",
         "format": "oxfmt --write .",
         "format:check": "oxfmt --check .",
-        "lint": "oxlint . && node --import tsx scripts/messageCheckGenerate.mts --check",
+        "lint": "oxlint . && node --import tsx scripts/messageCheckGenerate.mts --check && node --import tsx scripts/themeRolesCheck.mts",
         "architecture:check": "node --import tsx scripts/architecture-check.mts",
         "message-check:generate": "node --import tsx scripts/messageCheckGenerate.mts",
         "clean": "rm -rf coverage"
