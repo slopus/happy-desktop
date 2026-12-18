@@ -22,6 +22,7 @@ import {
 import {
     HAPPY_AGENT_HANDBOOK_FOLDER_DEPTH_MAX,
     HAPPY_AGENT_HANDBOOK_SECURITY_BYTES_MAX,
+    type HappyAgentHandbookAccess,
     type HappyAgentHandbookDraftStore,
     type HappyAgentHandbookFolder,
     type HappyAgentHandbookFolderEdit,
@@ -309,6 +310,7 @@ export function happyAgentHandbookStoreCreate(
     const listRead = async (): Promise<{
         folders: HappyAgentHandbookFolder[];
         items: HappyAgentHandbookItem[];
+        access: HappyAgentHandbookAccess;
     }> => {
         // One answer holds the whole handbook. Its `cursor` is the journal position the
         // list was read at, not a next page.
@@ -328,24 +330,27 @@ export function happyAgentHandbookStoreCreate(
                 removed.set(read.item.id, read.item.folderId);
         }
         removedFolders = removed;
-        return { folders: folders.sort(itemOrder), items: items.sort(itemOrder) };
+        // What the handbook's policies let the reader do in the team's tree.
+        const rights = recordOf(answer?.access);
+        return {
+            folders: folders.sort(itemOrder),
+            items: items.sort(itemOrder),
+            access: {
+                edit: rights?.edit === true,
+                apply: rights?.apply === true,
+                security: rights?.security === true,
+            },
+        };
     };
 
     const read = async (): Promise<void> => {
         viewerRead ??= (deps.selfUserId?.() ?? Promise.resolve(null)).catch(() => null);
-        const [{ folders, items }, permissions, viewerId] = await Promise.all([
+        const [{ folders, items, access: read }, viewerId] = await Promise.all([
             listRead(),
-            deps.request("GET", "v0/permissions"),
             viewerRead,
         ]);
         if (disposed) return;
-        const granted = listOf(recordOf(permissions)?.granted);
         const current = store.getState();
-        const read = {
-            edit: granted.includes("handbook.edit"),
-            apply: granted.includes("handbook.apply"),
-            security: granted.includes("policy.edit"),
-        };
         const access =
             current.access.edit === read.edit &&
             current.access.apply === read.apply &&

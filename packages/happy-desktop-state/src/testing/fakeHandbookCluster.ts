@@ -112,7 +112,7 @@ export interface FakeHandbookCluster {
     /** Applies an item at its current draft, as someone else would. */
     applyNow(itemId: string, by?: string): void;
     draftText(itemId: string): string;
-    /** The permissions the reader is granted. */
+    /** What the reader may do, as the handbook's policies answer it with the list. */
     granted: string[];
     /** The next request to the route is refused or never answered. */
     refuseNext(method: string, pathStart: string, status: number, body: unknown): void;
@@ -527,6 +527,13 @@ export function fakeHandbookClusterCreate(
                     items: [...items.values()].map(wireItem),
                     // As the cluster does: the journal position the list was read at.
                     cursor: "c0",
+                    // The handbook policies' answer, from the rights the reader is granted.
+                    access: {
+                        edit: fake.granted.includes("handbook.edit"),
+                        organize: fake.granted.includes("handbook.edit"),
+                        apply: fake.granted.includes("handbook.apply"),
+                        security: fake.granted.includes("policy.edit"),
+                    },
                 };
             }
             allowed(

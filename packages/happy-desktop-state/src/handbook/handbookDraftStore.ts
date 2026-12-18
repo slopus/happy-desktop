@@ -70,8 +70,8 @@ function frameItemId(data: unknown): string | undefined {
  * The constructor opens nothing. While something shows it, the connection's
  * stream is subscribed to the draft through `/v0/handbook/:id/subscribe`, and
  * the collaborative document driver merges everyone's changes and sends the
- * reader's, exactly as it does for a document Surface. Without
- * `handbook.edit` the editor is read-only, so nothing is written here; the
+ * reader's, exactly as it does for a document Surface. Without the
+ * handbook's `edit` right the editor is read-only, so nothing is written here; the
  * draft is still followed live.
  */
 export function happyAgentHandbookDraftStoreCreate(

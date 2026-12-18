@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Banner } from "../../Banner";
 import { MarkdownDiff } from "../../MarkdownDiff";
 import { markdownDiffCompute } from "../../markdownDiffModel";
@@ -24,12 +25,20 @@ export function HandbookComparison({
             ) : comparison.before === comparison.after ? (
                 <p className="happy-handbook-review__same">The text is unchanged.</p>
             ) : (
-                <MarkdownDiff
-                    diff={markdownDiffCompute(comparison.before, comparison.after)}
-                    flow="inline"
-                    unchangedContext={1}
-                />
+                <ComparisonDiff after={comparison.after} before={comparison.before} />
             )}
         </div>
     );
+}
+
+/**
+ * The diff of two texts, computed once per pair. Performance contract: the
+ * page around it re-renders every second (its clock) with a fresh comparison
+ * object, and a long page takes hundreds of milliseconds to diff and lay out,
+ * so the model is keyed by the texts themselves and `MarkdownDiff` keeps the
+ * same `diff` until either text changes.
+ */
+function ComparisonDiff({ before, after }: { readonly before: string; readonly after: string }) {
+    const diff = useMemo(() => markdownDiffCompute(before, after), [before, after]);
+    return <MarkdownDiff diff={diff} flow="inline" unchangedContext={1} />;
 }
