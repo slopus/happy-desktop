@@ -84,6 +84,8 @@ export interface HappyAgentSidebarShared {
     readonly at: number;
     readonly message: string | null;
     readonly new: boolean;
+    /** What the item is called, for a row this window has not loaded; `null` when the server did not say. */
+    readonly title: string | null;
 }
 
 /** The member's whole layout, in the server's order, and the revision it was read at. */
@@ -131,6 +133,7 @@ function sharedRead(value: unknown): HappyAgentSidebarShared | undefined {
         at: shared.at,
         message: shared.message,
         new: shared.new,
+        title: typeof shared.title === "string" && shared.title !== "" ? shared.title : null,
     };
 }
 

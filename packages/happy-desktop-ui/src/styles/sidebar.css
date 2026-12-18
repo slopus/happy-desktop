@@ -1844,6 +1844,23 @@
     color: var(--text-secondary);
 }
 
+/* A row's news about itself, such as "New" on something just shared with the
+   reader: a small teal pill after the name, as tall as the mark beside it. */
+.happy-sidebar__item-tag {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 16px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--surface-selected);
+    color: var(--text-link);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+}
+
 /* Takes the heading's free space so the microphone stands beside the label
    rather than midway between it and the heading's controls. */
 .happy-sidebar__section-voice {

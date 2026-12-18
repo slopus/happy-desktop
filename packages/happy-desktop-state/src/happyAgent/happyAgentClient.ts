@@ -1809,6 +1809,13 @@ export function happyAgentWorkspaceClientCreate(
                     target.type === "space" ||
                     target.type === "automaton" ||
                     chats.has(target.id as HappyAgentSessionId),
+                // A Space or an automaton on screen, however it was opened, is
+                // a share of it seen: the sidebar stops calling it new, if it
+                // is drawn at all, and tells the server.
+                shown: (target) => {
+                    if (target.type === "space" || target.type === "automaton")
+                        sidebarLayoutStore?.itemSeen(`${target.type}:${target.id}`);
+                },
             }));
         },
         teammates: () => deps.connection.teammates(),

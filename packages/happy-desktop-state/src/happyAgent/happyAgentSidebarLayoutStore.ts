@@ -191,7 +191,8 @@ const sharedSame = (
             other.byUserId === share.byUserId &&
             other.at === share.at &&
             other.message === share.message &&
-            other.new === share.new
+            other.new === share.new &&
+            other.title === share.title
         );
     });
 
@@ -224,6 +225,8 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     const idOf = (id: string): string => named.get(id) ?? id;
     /** The shares the reader opened here, by item and when each was made. */
     const seen = new Map<HappyAgentSidebarItemKey, number>();
+    /** Items seen before the server's layout was first read, to settle once it is. */
+    const seenEarly = new Set<HappyAgentSidebarItemKey>();
 
     const layoutShown = (): HappyAgentSidebarLayout =>
         happyAgentSidebarSharesSeen(
@@ -272,6 +275,15 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     const adopt = (held: HappyAgentSidebarLayout): void => {
         if (confirmed !== undefined && held.revision < confirmed.revision) return;
         confirmed = held;
+        // What was opened before the layout was known is seen now that it is.
+        for (const item of seenEarly) {
+            const share = held.shared.get(item);
+            if (share?.new) {
+                seen.set(item, share.at);
+                void seenSend(item);
+            }
+        }
+        seenEarly.clear();
     };
 
     /** Reads the layout once more, and on until it holds the newest revision announced. */
@@ -520,6 +532,10 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         },
         itemSeen(item) {
             if (life.signal.aborted) return;
+            if (confirmed === undefined) {
+                seenEarly.add(item);
+                return;
+            }
             const share = snapshot.shared.get(item);
             if (!share?.new) return;
             seen.set(item, share.at);

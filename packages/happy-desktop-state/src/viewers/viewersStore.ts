@@ -100,6 +100,8 @@ export interface HappyAgentViewersDeps {
      * Absent, a list is forgotten when its view leaves the screen.
      */
     readonly kept?: (target: HappyAgentViewerTarget) => boolean;
+    /** Hears that a target was put on screen, where nothing showed it a moment before. */
+    readonly shown?: (target: HappyAgentViewerTarget) => void;
     readonly now?: () => number;
 }
 
@@ -500,7 +502,10 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
                 }
                 entry.listeners.add(listener);
                 follow();
-                if (first) changeSend();
+                if (first) {
+                    changeSend();
+                    deps.shown?.(target);
+                }
                 let released = false;
                 return () => {
                     if (released) return;

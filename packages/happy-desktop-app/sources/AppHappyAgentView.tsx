@@ -26,6 +26,7 @@ import {
     happyAgentSidebarLayoutStoreNone,
     type HappyAgentSidebarItemKey,
     type HappyAgentShareItem,
+    type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
 } from "happy-desktop-state";
 import {
@@ -3904,6 +3905,8 @@ function sidebarLayoutEntriesOf(
     navigation: import("happy-desktop-state").SpaceNavigation,
     /** Every item the shown space holds, so a Happy Space kept there draws even when not open here. */
     placed: readonly HappyAgentSidebarItemKey[],
+    /** What people shared with the reader, whose titles name what is not loaded here. */
+    shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
 ): SidebarLayoutEntries {
     const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
     const listed: HappyAgentSidebarItemKey[] = [];
@@ -3956,13 +3959,35 @@ function sidebarLayoutEntriesOf(
             if (item.id.startsWith("space:")) add(item.id as `space:${string}`, [item], false);
     for (const key of placed) {
         if (!key.startsWith("space:") || blocks.has(key)) continue;
-        const label = navigation.titles.get(key.slice("space:".length)) || "Space";
+        const label =
+            navigation.titles.get(key.slice("space:".length)) || shared.get(key)?.title || "Space";
         add(key, [{ id: key, label, kind: "project", icon: "space", tint: "indigo" }], false);
     }
     // Automata join recents once opened, each a row of its own.
     for (const item of automataSidebarItems(automata, true, happyAgent.session?.team?.()).slice(1))
         if (item.id.startsWith("automaton:"))
             add(item.id as `automaton:${string}`, [{ ...item, depth: 0 }], false);
+    // One shared with the reader that the list has not read yet is named as
+    // the share names it, and wears its placeholder face.
+    for (const key of placed) {
+        if (!key.startsWith("automaton:") || blocks.has(key)) continue;
+        const title = shared.get(key)?.title;
+        if (!title) continue;
+        const automatonId = key.slice("automaton:".length);
+        add(
+            key,
+            [
+                {
+                    id: key,
+                    label: title,
+                    kind: "project",
+                    initials: ownerInitials(title),
+                    placeholderSeed: automatonId,
+                },
+            ],
+            false,
+        );
+    }
     return { blocks, listed };
 }
 
@@ -5411,6 +5436,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                           ...sidebarLayout.space.widgets.flatMap((widget) => widget.items),
                           ...sidebarLayout.space.recents,
                       ],
+                      sidebarLayout.shared,
                   ),
                   sidebarLayout.shared,
                   (userId) =>

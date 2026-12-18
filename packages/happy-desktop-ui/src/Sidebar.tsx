@@ -272,6 +272,12 @@ export type SidebarItem = {
         label: string;
         detail?: string;
     };
+    /**
+     * A small pill after the name, in a word or two, for news about the row
+     * itself rather than inside it, such as "New" on something just shared
+     * with the reader. Absent shows nothing.
+     */
+    tag?: string;
 };
 /**
  * Left inset of the row content at depth 0: `--happy-sidebar-row-leading`,
@@ -2618,6 +2624,15 @@ function SidebarRow({
                                     .join("\n")}
                             >
                                 <Icon name={item().mark!.icon} size={12} />
+                            </span>
+                        ) : null}
+                        {item().tag ? (
+                            <span
+                                className="happy-sidebar__item-tag"
+                                data-happy-desktop-ui="sidebar-item-tag"
+                                data-testid="sidebar-item-tag"
+                            >
+                                {item().tag}
                             </span>
                         ) : null}
                         {item().voiceFocus ? (

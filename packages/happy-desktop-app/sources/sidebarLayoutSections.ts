@@ -32,7 +32,7 @@ export interface SidebarLayoutView {
 
 /**
  * The entries with what people shared with the reader marked on their rows:
- * one not opened since wears the unread dot, and each says who shared it, with
+ * one not opened since wears the unread dot and a "New" pill, and each says who shared it, with
  * their note, in its mark. A row's own mark, such as an automaton's lock,
  * stands once the share has been seen.
  */
@@ -55,7 +55,7 @@ export function sidebarLayoutEntriesShared(
         blocks.set(key, [
             {
                 ...row,
-                ...(share.new ? { unread: true, mark } : { mark: row.mark ?? mark }),
+                ...(share.new ? { unread: true, tag: "New", mark } : { mark: row.mark ?? mark }),
             },
             ...block.slice(1),
         ]);
