@@ -1,4 +1,4 @@
-import { paletteResolve } from "./palette";
+import { paletteResolve, themeBuiltIn } from "./palette";
 import { mockupColors, type MockupElement, type ThemeMap } from "./themeMap";
 import type { Theme } from "./themeValidate";
 
@@ -21,6 +21,14 @@ export type ContrastPair = {
     readonly ratio: number;
     readonly minimum: number;
     readonly pass: boolean;
+    /** The same pair under the base's defaults (a theme with no colours). */
+    readonly baseRatio: number;
+    /**
+     * `fail` only for a problem the theme caused. A pair that is already below
+     * its minimum in the base's defaults, and that the theme did not make worse,
+     * is `base`: the app's own default, not this theme's doing.
+     */
+    readonly status: "pass" | "fail" | "base";
 };
 
 export type PanelContrast = {
@@ -49,7 +57,7 @@ const DESKTOP_PAIRS: readonly PairSpec<string>[] = [
     ["Accent link on surface", "text-link", "surface", TEXT],
     ["Accent on the floor", "text-link", "groupped-background", QUIET],
     ["Header text on header", "header-tint", "header-background", TEXT],
-    ["User bubble text", "user-message-text", "user-message-background", TEXT],
+    ["Own bubble text", "own-bubble-text", "own-bubble-background", TEXT],
     ["Composer text", "input-text", "input-background", TEXT],
     ["Composer placeholder", "input-placeholder", "input-background", QUIET],
     ["Send arrow on send button", "composer-send-icon", "composer-send-background", QUIET],
@@ -96,58 +104,93 @@ const PHONE_PAIRS: readonly PairSpec<MockupElement>[] = [
     ["Switch on against card", "switchOn", "settingsCard", QUIET],
 ];
 
+/** Desktop's own chat bubble when the theme leaves it alone (`--happy-messaging-own-*`). */
+export const DESKTOP_OWN_BUBBLE = { background: "#006ee6", text: "#ffffff" } as const;
+
+/**
+ * Every colour Desktop paints, by role, plus its own bubble: the messaging
+ * colours, which follow `user-message-background` and `user-message-text`
+ * only when the theme sets them (happy-desktop-ui `ThemeScope`).
+ */
+export function desktopColors(theme: Theme): Readonly<Record<string, string>> {
+    return {
+        ...paletteResolve(theme),
+        "own-bubble-background":
+            theme.colors["user-message-background"] ?? DESKTOP_OWN_BUBBLE.background,
+        "own-bubble-text": theme.colors["user-message-text"] ?? DESKTOP_OWN_BUBBLE.text,
+    };
+}
+
 export function desktopContrast(theme: Theme): PanelContrast {
-    const palette = paletteResolve(theme);
-    const floor = flatten(palette["groupped-background"], theme.base === "dark" ? BLACK : WHITE);
+    const measure = (candidate: Theme) => {
+        const colors = desktopColors(candidate);
+        const floor = flatten(
+            colors["groupped-background"]!,
+            candidate.base === "dark" ? BLACK : WHITE,
+        );
+        return DESKTOP_PAIRS.map(([, fg, bg]) => ({
+            foreground: colors[fg]!,
+            background: colors[bg]!,
+            ratio: ratioOn(colors[fg]!, colors[bg]!, floor),
+        }));
+    };
+    const base = measure(themeBuiltIn(theme.base));
     return {
         panel: "desktop",
-        pairs: DESKTOP_PAIRS.map(([label, fg, bg, minimum]) =>
-            pairMeasure(label, palette[fg], palette[bg], fg, bg, minimum, floor),
-        ),
+        pairs: measure(theme).map((measured, index) => {
+            const [label, fg, bg, minimum] = DESKTOP_PAIRS[index]!;
+            return pairBuild(label, measured, fg, bg, minimum, base[index]!.ratio);
+        }),
     };
 }
 
 export function phoneContrast(theme: Theme, map: ThemeMap): PanelContrast {
+    const measure = (candidate: Theme) => {
+        const colors = mockupColors(candidate, map);
+        const floor = flatten(colors.floor.color, candidate.base === "dark" ? BLACK : WHITE);
+        return PHONE_PAIRS.map(([, fg, bg]) => ({
+            foreground: colors[fg].color,
+            background: colors[bg].color,
+            ratio: ratioOn(colors[fg].color, colors[bg].color, floor),
+        }));
+    };
     const colors = mockupColors(theme, map);
-    const floor = flatten(colors.floor.color, theme.base === "dark" ? BLACK : WHITE);
     const name = (element: MockupElement) => `${element} (${colors[element].role})`;
+    const base = measure(themeBuiltIn(theme.base));
     return {
         panel: map.platform,
-        pairs: PHONE_PAIRS.map(([label, fg, bg, minimum]) =>
-            pairMeasure(
-                label,
-                colors[fg].color,
-                colors[bg].color,
-                name(fg),
-                name(bg),
-                minimum,
-                floor,
-            ),
-        ),
+        pairs: measure(theme).map((measured, index) => {
+            const [label, fg, bg, minimum] = PHONE_PAIRS[index]!;
+            return pairBuild(label, measured, name(fg), name(bg), minimum, base[index]!.ratio);
+        }),
     };
 }
 
-function pairMeasure(
+function ratioOn(foreground: string, background: string, floor: Rgb): number {
+    const under = flatten(background, floor);
+    return contrastRatio(flatten(foreground, under), under);
+}
+
+function pairBuild(
     label: string,
-    foreground: string,
-    background: string,
+    measured: { foreground: string; background: string; ratio: number },
     foregroundName: string,
     backgroundName: string,
     minimum: number,
-    floor: Rgb,
+    baseRatio: number,
 ): ContrastPair {
-    const under = flatten(background, floor);
-    const over = flatten(foreground, under);
-    const ratio = contrastRatio(over, under);
+    const pass = measured.ratio >= minimum;
+    // Rounded to the report's two places, so an untouched pair always matches its base.
+    const notWorse = Math.round(measured.ratio * 100) >= Math.round(baseRatio * 100);
     return {
         label,
-        foreground,
-        background,
+        ...measured,
         foregroundName,
         backgroundName,
-        ratio,
         minimum,
-        pass: ratio >= minimum,
+        pass,
+        baseRatio,
+        status: pass ? "pass" : baseRatio < minimum && notWorse ? "base" : "fail",
     };
 }
 
@@ -190,41 +233,62 @@ export function contrastRatio(a: Rgb, b: Rgb): number {
 
 /** The Markdown report written next to the PNG. */
 export function contrastReport(
-    panels: readonly { contrast: PanelContrast; title: string }[],
+    panels: readonly { contrast: PanelContrast; title: string; untokened?: readonly string[] }[],
 ): string {
     const lines: string[] = ["# Theme contrast report", ""];
-    const failures = panels.flatMap((panel) =>
-        panel.contrast.pairs.filter((pair) => !pair.pass).map((pair) => ({ panel, pair })),
-    );
+    const pick = (status: ContrastPair["status"]) =>
+        panels.flatMap((panel) =>
+            panel.contrast.pairs
+                .filter((pair) => pair.status === status)
+                .map((pair) => ({ panel, pair })),
+        );
+    const failures = pick("fail");
+    const base = pick("base");
+    const describe = ({ panel, pair }: (typeof failures)[number]) =>
+        `${panel.contrast.panel}: ${pair.label}: ${pair.ratio.toFixed(2)} < ${pair.minimum} ` +
+        `(\`${pair.foregroundName}\` ${pair.foreground} on \`${pair.backgroundName}\` ${pair.background})`;
     lines.push(
         failures.length === 0
-            ? "**All pairs pass.**"
-            : `**${failures.length} pair${failures.length === 1 ? "" : "s"} below the minimum:**`,
+            ? "**This theme causes no contrast failures.**"
+            : `**${failures.length} pair${failures.length === 1 ? "" : "s"} below the minimum because of this theme:**`,
         "",
     );
-    for (const { panel, pair } of failures)
+    for (const failure of failures)
         lines.push(
-            `- FAIL ${panel.contrast.panel}: ${pair.label}: ${pair.ratio.toFixed(2)} < ${pair.minimum} ` +
-                `(\`${pair.foregroundName}\` ${pair.foreground} on \`${pair.backgroundName}\` ${pair.background})`,
+            `- FAIL ${describe(failure)} (base default ${failure.pair.baseRatio.toFixed(2)})`,
         );
     if (failures.length > 0) lines.push("");
+    if (base.length > 0) {
+        lines.push(
+            `${base.length} pair${base.length === 1 ? " is" : "s are"} already below the minimum in the base's own defaults, and this theme does not make ${base.length === 1 ? "it" : "them"} worse. Not your theme's doing; fix only if you want to:`,
+            "",
+            ...base.map((entry) => `- base ${describe(entry)}`),
+            "",
+        );
+    }
     lines.push(
         "Minimums: 4.5 for reading text (WCAG AA), 3 for quiet text (placeholders, comments, section titles, line numbers) and controls.",
+        "`base` marks a pair that fails the same way with no theme at all.",
         "",
     );
     for (const panel of panels) {
         lines.push(
             `## ${panel.title}`,
             "",
-            "| | Pair | Ratio | Min | Foreground | Background |",
-            "|---|---|---|---|---|---|",
+            "| | Pair | Ratio | Base | Min | Foreground | Background |",
+            "|---|---|---|---|---|---|---|",
         );
         for (const pair of panel.contrast.pairs)
             lines.push(
-                `| ${pair.pass ? "pass" : "**FAIL**"} | ${pair.label} | ${pair.ratio.toFixed(2)} | ${pair.minimum} | ` +
+                `| ${pair.status === "fail" ? "**FAIL**" : pair.status} | ${pair.label} | ${pair.ratio.toFixed(2)} | ${pair.baseRatio.toFixed(2)} | ${pair.minimum} | ` +
                     `\`${pair.foregroundName}\` ${pair.foreground} | \`${pair.backgroundName}\` ${pair.background} |`,
             );
         lines.push("");
+        if (panel.untokened && panel.untokened.length > 0)
+            lines.push(
+                `Drawn from the role because the app has no token for it yet: ${panel.untokened.map((role) => `\`${role}\``).join(", ")}.`,
+                "",
+            );
     }
     return lines.join("\n");
 }

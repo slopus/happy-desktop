@@ -26,8 +26,6 @@ export type ThemeMap = {
     readonly platform: MockupPlatform;
     /** Where it was read from, for the panel label. */
     readonly source: string;
-    /** A stand-in shipped with the harness until the app exports its own. */
-    readonly placeholder: boolean;
     readonly tokens: Readonly<Record<string, ThemeMapToken>>;
     /** Entries that could not be read; the rest still apply. */
     readonly issues: readonly string[];
@@ -78,185 +76,201 @@ export function themeMapRead(
                     issues.push(`${source}: roles.${role}.tokens has an unreadable entry; ignored`);
             }
         }
-    return { platform, source, placeholder: root.placeholder === true, tokens, issues };
+    return { platform, source, tokens, issues };
 }
 
 /**
- * Every element the phone mockups paint, with the token each app paints it
- * with and the role it falls back to when the app's map does not name that
- * token. The mockup CSS reads them as `--el-<element>`.
+ * Every element the phone mockups paint: the role it stands for, and the token
+ * each app paints it with (`null` where the app has no token for that role
+ * yet). The mockup CSS reads them as `--el-<element>`.
  */
 export const MOCKUP_ELEMENTS = {
     floor: {
         role: "groupped-background",
         ios: "Palette.background",
-        android: "grouped.background",
+        android: "HappyColors.grouped.background",
     },
-    rowText: { role: "text-secondary", ios: "Palette.rowText", android: "textSecondary" },
-    rowTextActive: { role: "text", ios: "Palette.rowTextActive", android: "text" },
+    rowText: {
+        role: "text-secondary",
+        ios: "Palette.rowText",
+        android: "HappyColors.textSecondary",
+    },
+    rowTextActive: { role: "text", ios: "Palette.rowTextActive", android: "HappyColors.text" },
     rowSelected: {
         role: "surface-selected",
         ios: "Palette.rowSelected",
-        android: "surfaceSelected",
+        android: "HappyColors.surfaceSelected",
     },
     sectionTitle: {
         role: "groupped-section-title",
         ios: "Palette.groupedSectionTitle",
-        android: "grouped.sectionTitle",
+        android: "HappyColors.grouped.sectionTitle",
     },
     chevron: {
         role: "groupped-chevron",
         ios: "Palette.groupedChevron",
-        android: "grouped.chevron",
+        android: "HappyColors.grouped.chevron",
     },
-    divider: { role: "divider", ios: "Palette.divider", android: "divider" },
-    accent: { role: "text-link", ios: "Palette.textLink", android: "textLink" },
+    divider: { role: "divider", ios: "Palette.divider", android: "HappyColors.divider" },
+    accent: { role: "text-link", ios: "Palette.textLink", android: "HappyColors.textLink" },
     statusConnected: {
         role: "status-connected",
         ios: "Palette.statusConnected",
-        android: "status.connected",
+        android: "HappyColors.status.connected",
     },
     headerBackground: {
         role: "header-background",
         ios: "Palette.headerBackground",
-        android: "header.background",
+        android: "HappyColors.header.background",
     },
-    headerTint: { role: "header-tint", ios: "Palette.headerTint", android: "header.tint" },
-    chatGround: { role: "surface", ios: "Palette.surface", android: "surface" },
-    agentText: {
-        role: "agent-message-text",
-        ios: "Palette.text",
-        android: "chat.agentMessageText",
+    headerTint: {
+        role: "header-tint",
+        ios: "Palette.headerTint",
+        android: "HappyColors.header.tint",
     },
+    chatGround: { role: "surface", ios: "Palette.surface", android: "HappyColors.surface" },
+    agentText: { role: "agent-message-text", ios: null, android: "ChatColors.agentMessageText" },
     agentEvent: {
         role: "agent-event-text",
         ios: "Palette.agentEventText",
-        android: "chat.agentEventText",
+        android: "ChatColors.agentEventText",
     },
     userBubble: {
         role: "user-message-background",
         ios: "Palette.userBubble",
-        android: "chat.userMessageBackground",
+        android: "ChatColors.userMessageBackground",
     },
     userText: {
         role: "user-message-text",
         ios: "Palette.userMessageText",
-        android: "chat.userMessageText",
+        android: "ChatColors.userMessageText",
     },
     composerFill: {
         role: "input-background",
         ios: "Palette.inputBackground",
-        android: "input.background",
+        android: "HappyColors.input.background",
     },
-    composerText: { role: "input-text", ios: "Palette.inputText", android: "input.text" },
+    composerText: {
+        role: "input-text",
+        ios: "Palette.inputText",
+        android: "HappyColors.input.text",
+    },
     composerPlaceholder: {
         role: "input-placeholder",
         ios: "Palette.inputPlaceholder",
-        android: "input.placeholder",
+        android: "HappyColors.input.placeholder",
     },
-    sendFill: {
-        role: "composer-send-background",
-        ios: "Palette.composerSendFill",
-        android: "composer.sendBackground",
-    },
-    sendIcon: {
-        role: "composer-send-icon",
-        ios: "Palette.composerSendIcon",
-        android: "composer.sendIcon",
-    },
+    sendFill: { role: "composer-send-background", ios: "Palette.composerSendFill", android: null },
+    sendIcon: { role: "composer-send-icon", ios: "Palette.composerSendIcon", android: null },
     primaryFill: {
         role: "button-primary-background",
         ios: "Palette.primaryButton",
-        android: "button.primaryBackground",
+        android: "HappyColors.button.primaryBackground",
     },
     primaryInk: {
         role: "button-primary-tint",
         ios: "Palette.primaryButtonInk",
-        android: "button.primaryTint",
+        android: "HappyColors.button.primaryTint",
     },
     settingsGround: {
         role: "groupped-background",
         ios: "Palette.settingsGround",
-        android: "grouped.background",
+        android: "HappyColors.grouped.background",
     },
-    settingsCard: { role: "surface", ios: "Palette.settingsCard", android: "surface" },
-    settingsText: { role: "text", ios: "Palette.settingsText", android: "text" },
+    settingsCard: { role: "surface", ios: "Palette.settingsCard", android: "HappyColors.surface" },
+    settingsText: { role: "text", ios: "Palette.settingsText", android: "HappyColors.text" },
     settingsSecondary: {
         role: "text-secondary",
         ios: "Palette.settingsSecondary",
-        android: "textSecondary",
+        android: "HappyColors.textSecondary",
     },
-    settingsSeparator: { role: "divider", ios: "Palette.settingsSeparator", android: "divider" },
+    settingsSeparator: {
+        role: "divider",
+        ios: "Palette.settingsSeparator",
+        android: "HappyColors.divider",
+    },
     destructive: {
         role: "text-destructive",
         ios: "Palette.settingsDestructive",
-        android: "textDestructive",
+        android: "HappyColors.textDestructive",
     },
     switchOn: {
         role: "switch-track-active",
-        ios: "Palette.switchTrackActive",
-        android: "switch.trackActive",
+        ios: "Palette.switchOn",
+        android: "HappyColors.switch.trackActive",
     },
     switchOff: {
         role: "switch-track-inactive",
-        ios: "Palette.switchTrackInactive",
-        android: "switch.trackInactive",
+        ios: null,
+        android: "HappyColors.switch.trackInactive",
     },
     switchThumb: {
         role: "switch-thumb-active",
-        ios: "Palette.switchThumbActive",
-        android: "switch.thumbActive",
+        ios: null,
+        android: "HappyColors.switch.thumbActive",
     },
-    codeGround: { role: "surface-high", ios: "Palette.surfaceHigh", android: "surfaceHigh" },
+    codeGround: {
+        role: "surface-high",
+        ios: "Palette.toolCode",
+        android: "HappyColors.surfaceHigh",
+    },
     syntaxKeyword: {
         role: "syntax-keyword",
         ios: "Palette.syntaxKeyword",
-        android: "syntax.keyword",
+        android: "ChatColors.syntaxKeyword",
     },
-    syntaxString: { role: "syntax-string", ios: "Palette.syntaxString", android: "syntax.string" },
+    syntaxString: {
+        role: "syntax-string",
+        ios: "Palette.syntaxString",
+        android: "ChatColors.syntaxString",
+    },
     syntaxComment: {
         role: "syntax-comment",
         ios: "Palette.syntaxComment",
-        android: "syntax.comment",
+        android: "ChatColors.syntaxComment",
     },
     syntaxDefault: {
         role: "syntax-default",
         ios: "Palette.syntaxDefault",
-        android: "syntax.default",
+        android: "ChatColors.syntaxDefault",
     },
-    diffAddedBg: { role: "diff-added-bg", ios: "Palette.diffRowAdded", android: "diff.addedBg" },
-    diffAddedText: { role: "diff-added-text", ios: "Palette.diffText", android: "diff.addedText" },
+    diffAddedBg: {
+        role: "diff-added-bg",
+        ios: "DiffPalette.rowAdded",
+        android: "ChatColors.diffAddedBg",
+    },
+    diffAddedText: {
+        role: "diff-added-text",
+        ios: "DiffPalette.addedText",
+        android: "ChatColors.diffAddedText",
+    },
     diffAddedMark: {
         role: "diff-added-border",
-        ios: "Palette.diffMarkerAdded",
-        android: "diff.addedBorder",
+        ios: "DiffPalette.markerAdded",
+        android: "ChatColors.diffAddedBorder",
     },
     diffRemovedBg: {
         role: "diff-removed-bg",
-        ios: "Palette.diffRowRemoved",
-        android: "diff.removedBg",
+        ios: "DiffPalette.rowRemoved",
+        android: "ChatColors.diffRemovedBg",
     },
     diffRemovedText: {
         role: "diff-removed-text",
-        ios: "Palette.diffText",
-        android: "diff.removedText",
+        ios: "DiffPalette.removedText",
+        android: "ChatColors.diffRemovedText",
     },
     diffRemovedMark: {
         role: "diff-removed-border",
-        ios: "Palette.diffMarkerRemoved",
-        android: "diff.removedBorder",
+        ios: "DiffPalette.markerRemoved",
+        android: "ChatColors.diffRemovedBorder",
     },
-    diffContextBg: {
-        role: "diff-context-bg",
-        ios: "Palette.surfaceHigh",
-        android: "diff.contextBg",
-    },
+    diffContextBg: { role: "diff-context-bg", ios: null, android: null },
     diffContextText: {
         role: "diff-context-text",
-        ios: "Palette.diffSectionText",
-        android: "diff.contextText",
+        ios: "DiffPalette.contextText",
+        android: "ChatColors.diffContextText",
     },
-} as const satisfies Record<string, { role: string; ios: string; android: string }>;
+} as const satisfies Record<string, { role: string; ios: string | null; android: string | null }>;
 
 export type MockupElement = keyof typeof MOCKUP_ELEMENTS;
 
@@ -266,6 +280,8 @@ export type MockupColor = {
     readonly role: string;
     /** How the colour was reached, for the contrast report. */
     readonly via: "theme" | "token" | "role default";
+    /** The app's token, or none when the app has no token for this role yet. */
+    readonly token?: string;
 };
 
 /**
@@ -275,12 +291,14 @@ export type MockupColor = {
  */
 export function mockupColor(element: MockupElement, theme: Theme, map: ThemeMap): MockupColor {
     const spec = MOCKUP_ELEMENTS[element];
-    const token = map.tokens[spec[map.platform]];
+    const name = spec[map.platform];
+    const token = name === null ? undefined : map.tokens[name];
     const role = token?.role ?? spec.role;
+    const tokenName = token ? (name ?? undefined) : undefined;
     const themed = theme.colors[role];
-    if (themed) return { color: themed, role, via: "theme" };
+    if (themed) return { color: themed, role, via: "theme", token: tokenName };
     const own = token?.[theme.base];
-    if (own) return { color: own, role, via: "token" };
+    if (own) return { color: own, role, via: "token", token: tokenName };
     return { color: roleDefault(role, theme.base) ?? "#ff00ff", role, via: "role default" };
 }
 
@@ -289,4 +307,17 @@ export function mockupColors(theme: Theme, map: ThemeMap): Record<MockupElement,
     for (const element of Object.keys(MOCKUP_ELEMENTS) as MockupElement[])
         colors[element] = mockupColor(element, theme, map);
     return colors;
+}
+
+/**
+ * The roles a mockup paints that the app's map gives no token, so the mockup
+ * draws them from the role itself. Not an error: the app has not themed them yet.
+ */
+export function mockupRolesWithoutToken(map: ThemeMap): readonly string[] {
+    const roles = new Set<string>();
+    for (const spec of Object.values(MOCKUP_ELEMENTS)) {
+        const name = spec[map.platform];
+        if (name === null || !map.tokens[name]) roles.add(spec.role);
+    }
+    return [...roles].sort();
 }

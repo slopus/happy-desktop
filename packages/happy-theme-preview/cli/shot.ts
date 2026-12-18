@@ -5,6 +5,7 @@ import { dirname, relative, resolve } from "node:path";
 import { chromium } from "playwright";
 import { contrastReport, desktopContrast, phoneContrast } from "../src/core/contrast";
 import { previewBuild, type PreviewInput } from "../src/core/previewInput";
+import { mockupRolesWithoutToken } from "../src/core/themeMap";
 import { pageEnsure, pagePath } from "./build";
 import { callerRoot, cliRead, packageRoot, USAGE } from "./request";
 
@@ -81,10 +82,12 @@ const panels = [
     {
         title: panelTitle("iPhone", "ios"),
         contrast: phoneContrast(input.panels.ios.theme, input.maps.ios),
+        untokened: mockupRolesWithoutToken(input.maps.ios),
     },
     {
         title: panelTitle("Android", "android"),
         contrast: phoneContrast(input.panels.android.theme, input.maps.android),
+        untokened: mockupRolesWithoutToken(input.maps.android),
     },
 ];
 writeFileSync(reportPath, contrastReport(panels) + notesSection());
@@ -93,14 +96,17 @@ const show = (path: string) => relative(callerRoot, path);
 console.log(`PNG:      ${show(out)}`);
 console.log(`Contrast: ${show(reportPath)}`);
 for (const panel of panels) {
-    const failures = panel.contrast.pairs.filter((pair) => !pair.pass);
+    const count = (status: string) =>
+        panel.contrast.pairs.filter((pair) => pair.status === status).length;
     console.log(
-        `  ${panel.title}: ${panel.contrast.pairs.length - failures.length}/${panel.contrast.pairs.length} pass`,
+        `  ${panel.title}: ${count("pass")} pass, ${count("fail")} fail, ${count("base")} already below in the base defaults`,
     );
-    for (const pair of failures)
+    for (const pair of panel.contrast.pairs.filter((candidate) => candidate.status === "fail"))
         console.log(
-            `    FAIL ${pair.label}: ${pair.ratio.toFixed(2)} < ${pair.minimum} (${pair.foregroundName} on ${pair.backgroundName})`,
+            `    FAIL ${pair.label}: ${pair.ratio.toFixed(2)} < ${pair.minimum} (${pair.foregroundName} on ${pair.backgroundName}; base ${pair.baseRatio.toFixed(2)})`,
         );
+    if (panel.untokened && panel.untokened.length > 0)
+        console.log(`    drawn from the role (no app token yet): ${panel.untokened.join(", ")}`);
 }
 for (const note of input.notes) console.log(`note: ${note}`);
 for (const error of errors) console.error(`page error: ${error}`);

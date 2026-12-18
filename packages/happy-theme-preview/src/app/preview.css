@@ -186,6 +186,11 @@ body {
     color: #32d74b;
 }
 
+.contrast__base {
+    color: #aeaeb2;
+    font-weight: 400;
+}
+
 .contrast__failure {
     align-items: center;
     display: flex;
