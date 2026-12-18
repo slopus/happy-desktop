@@ -57,6 +57,11 @@
     app-region: no-drag;
 }
 
+/* Focused only when it has no control to take the focus; its controls show their own rings. */
+.happy-pinned-messages__list:focus {
+    outline: none;
+}
+
 .happy-pinned-messages__heading {
     flex: none;
     padding: 6px 8px;
