@@ -32,31 +32,43 @@ it("counts comment heartbeats with jitter but cancels a silent stream", async ()
     expect(cancel).toHaveBeenCalledOnce();
 });
 
-it("hands off after wake, foreground and online without cycling a healthy feed on every focus", () => {
+it("hands off after wake, foreground and online without cycling a healthy feed", () => {
     vi.useFakeTimers();
     const host = Object.assign(new EventTarget(), {
         document: Object.assign(new EventTarget(), { hidden: false }),
     });
     const reconnect = vi.fn();
-    const stop = desktopCloudNetworkWatch(host as unknown as Window, () => true, reconnect);
+    let connected = true;
+    const stop = desktopCloudNetworkWatch(host as unknown as Window, () => connected, reconnect);
     host.dispatchEvent(new Event("focus"));
     expect(reconnect).not.toHaveBeenCalled();
+    // A hidden window's late timers and a return to it leave a healthy feed alone.
     vi.setSystemTime(Date.now() + 30_000);
     vi.advanceTimersByTime(5_000);
-    host.dispatchEvent(new Event("online"));
-    expect(reconnect).toHaveBeenCalledOnce();
-    vi.advanceTimersByTime(1_200);
-    host.dispatchEvent(new Event("online"));
     host.document.hidden = true;
     host.document.dispatchEvent(new Event("visibilitychange"));
     vi.advanceTimersByTime(35_000);
     host.document.hidden = false;
     host.document.dispatchEvent(new Event("visibilitychange"));
+    host.dispatchEvent(new Event("focus"));
+    expect(reconnect).not.toHaveBeenCalled();
+    host.dispatchEvent(new Event("online"));
+    expect(reconnect).toHaveBeenCalledOnce();
+    vi.advanceTimersByTime(1_200);
+    host.dispatchEvent(new Event("online"));
+    expect(reconnect).toHaveBeenCalledTimes(2);
+    // A feed that is down skips its backoff on return and on wake.
+    connected = false;
+    vi.advanceTimersByTime(1_200);
+    host.dispatchEvent(new Event("focus"));
     expect(reconnect).toHaveBeenCalledTimes(3);
+    vi.setSystemTime(Date.now() + 30_000);
+    vi.advanceTimersByTime(5_000);
+    expect(reconnect).toHaveBeenCalledTimes(4);
     stop();
     vi.advanceTimersByTime(10_000);
     host.dispatchEvent(new Event("online"));
-    expect(reconnect).toHaveBeenCalledTimes(3);
+    expect(reconnect).toHaveBeenCalledTimes(4);
     expect(vi.getTimerCount()).toBe(0);
 });
 

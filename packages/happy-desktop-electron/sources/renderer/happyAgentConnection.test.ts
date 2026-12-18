@@ -278,9 +278,12 @@ it("follows a daemon restarted behind the same endpoint onto its version and mod
     });
     // Until the replacement's own health admits it, nothing of it is taken:
     // the last confirmed version and models stay while the window reconnects.
+    // A drop this short is not told: the store keeps saying connected meanwhile.
     const healthRelease = daemon.pause("getHealth");
+    const healthReads = daemon.callCount("getHealth");
     daemon.daemonReplace({ version: "0.4.75" });
-    await vi.waitFor(() => expect(session.connection.get().connection).toBe("disconnected"));
+    await vi.waitFor(() => expect(daemon.callCount("getHealth")).toBeGreaterThan(healthReads));
+    expect(session.connection.get().connection).toBe("connected");
     expect(daemon.callCount("getDesktopBootstrap")).toBe(1);
     expect(session.connection.get().version).toBe("0.4.73-preview.4");
     expect(modelIds()).toEqual(["test-provider/test-model"]);

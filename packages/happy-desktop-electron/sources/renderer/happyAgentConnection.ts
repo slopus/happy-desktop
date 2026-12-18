@@ -389,14 +389,28 @@ function daemonVersionOf(connection: HappyAgentConnection): string | undefined {
 }
 
 /**
+ * How long a connection that was live may be out before anything says so. Most drops, a
+ * deploy, a network handover or a window coming back from out of sight, are over well within
+ * it; the feed reconnects underneath and writes wait for it, so saying "reconnecting" for each
+ * would only be noise.
+ */
+const RECONNECT_QUIET_MS = 30_000;
+
+/**
  * Projects the connection's managed update-feed lifecycle into the host
  * availability store. It opens no transport of its own: `/health` remains the
  * one startup gate inside `connectHappyAgent`, and the shared client owns
  * reconnect state. The version is the one the connection last read from the
  * daemon itself, which it reads again whenever a replacement starts answering.
+ *
+ * Once live, a drop is told only after it outlasts `RECONNECT_QUIET_MS`: until
+ * then the store keeps saying connected, and `live()` is what says the feed is
+ * actually down.
  */
 function streamConnectionStoreCreate(connection: HappyAgentConnection): {
     readonly store: HappyAgentConnectionStore;
+    /** Whether the feed is up right now, whatever the store still says. */
+    readonly live: () => boolean;
     /** The connection read the daemon's health again. */
     readonly versionChanged: () => void;
 } {
@@ -407,17 +421,56 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
         const version = daemonVersionOf(connection);
         return version === undefined ? next : { ...next, version };
     };
-    let snapshot = versioned({ attempt: 0, connection: "connecting", daemon: "unknown" });
+    // What the feed reports, and what the store says: the two differ only
+    // while a drop is still within its quiet window.
+    let actual: Omit<HappyAgentConnectionSnapshot, "version"> = {
+        attempt: 0,
+        connection: "connecting",
+        daemon: "unknown",
+    };
+    let snapshot = versioned(actual);
     let sourceState: ReturnType<
         ReturnType<HappyAgentConnection["connectGroups"]>["state"]
     >["connection"] = "connecting";
     let disposed = false;
+    let wasLive = false;
+    let quietTimer: ReturnType<typeof setTimeout> | undefined;
+    let quietSpent = false;
 
-    const publish = (state: Omit<HappyAgentConnectionSnapshot, "version">): void => {
-        const next = versioned(state);
+    const quietClear = (): void => {
+        if (quietTimer !== undefined) clearTimeout(quietTimer);
+        quietTimer = undefined;
+    };
+
+    const present = (): void => {
+        let shown = actual;
+        if (actual.connection === "connected" || sourceState === "closed" || !wasLive) {
+            quietClear();
+            quietSpent = false;
+        } else if (!quietSpent) {
+            quietTimer ??= setTimeout(() => {
+                quietTimer = undefined;
+                quietSpent = true;
+                present();
+            }, RECONNECT_QUIET_MS);
+            // Still connected as far as anyone can tell, though a drain is said at once.
+            shown = {
+                attempt: 0,
+                connection: "connected",
+                daemon: "ready",
+                ...(actual.admitting === false ? { admitting: false as const } : {}),
+                ...(actual.drain === undefined ? {} : { drain: actual.drain }),
+            };
+        }
+        const next = versioned(shown);
         if (snapshotsEqual(snapshot, next)) return;
         snapshot = next;
         for (const listener of listeners) listener();
+    };
+
+    const publish = (state: Omit<HappyAgentConnectionSnapshot, "version">): void => {
+        actual = state;
+        present();
     };
 
     const source = connection.connectGroups({
@@ -434,6 +487,7 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
                       }
                     : {};
             if (state.connection === "live") {
+                wasLive = true;
                 publish({ attempt: 0, connection: "connected", daemon: "ready", ...admitting });
                 return;
             }
@@ -443,8 +497,8 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
             }
             const attempt =
                 state.connection === "reconnecting" && previous !== "reconnecting"
-                    ? snapshot.attempt + 1
-                    : snapshot.attempt;
+                    ? actual.attempt + 1
+                    : actual.attempt;
             publish({
                 attempt,
                 connection: "disconnected",
@@ -461,11 +515,11 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
         },
         onError: (error) => {
             publish({
-                attempt: Math.max(1, snapshot.attempt),
+                attempt: Math.max(1, actual.attempt),
                 connection: "disconnected",
                 daemon: "unknown",
-                ...(snapshot.admitting === false ? { admitting: false as const } : {}),
-                ...(snapshot.drain === undefined ? {} : { drain: snapshot.drain }),
+                ...(actual.admitting === false ? { admitting: false as const } : {}),
+                ...(actual.drain === undefined ? {} : { drain: actual.drain }),
                 message: error instanceof Error ? error.message : String(error),
             });
         },
@@ -482,14 +536,16 @@ function streamConnectionStoreCreate(connection: HappyAgentConnection): {
         [Symbol.dispose]() {
             if (disposed) return;
             disposed = true;
+            quietClear();
             source.close();
             listeners.clear();
         },
     };
     return {
         store,
+        live: () => actual.connection === "connected",
         versionChanged: () => {
-            if (!disposed) publish(snapshot);
+            if (!disposed) present();
         },
     };
 }
@@ -608,7 +664,7 @@ export function happyAgentConnectionOpen(input: {
         input.happyCloud && window.document
             ? desktopCloudNetworkWatch(
                   window,
-                  () => sessionConnection?.store.get().connection === "connected",
+                  () => sessionConnection?.live() === true,
                   () => agentConnection.retry(),
               )
             : undefined;
