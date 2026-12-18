@@ -1,0 +1,164 @@
+/*
+ * Sidebar spaces: the strip of spaces at the sidebar's foot, and the
+ * icon-only tiles a widget pins.
+ */
+
+/* ---- Space strip ------------------------------------------------------- */
+
+.happy-sidebar__space-bar {
+    display: flex;
+    flex: none;
+    border-top: 1px solid var(--divider);
+}
+
+.happy-sidebar-space-bar {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 36px;
+    padding: 0 calc(var(--happy-panel-inset) + 4px) 0
+        calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
+}
+
+.happy-sidebar-space-bar__name,
+.happy-sidebar-space-bar__name-input {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.happy-sidebar-space-bar__name-input {
+    height: 22px;
+    padding: 0 4px;
+    border: 1px solid var(--divider);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    outline: none;
+}
+
+.happy-sidebar-space-bar__dots {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+.happy-sidebar-space-bar__dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: transparent;
+    cursor: default;
+}
+
+.happy-sidebar-space-bar__dot:hover {
+    background: var(--happy-hover-fill);
+}
+
+.happy-sidebar-space-bar__dot-mark {
+    width: 6px;
+    height: 6px;
+    border-radius: var(--happy-radius-pill);
+    background: var(--text-secondary);
+    opacity: 0.45;
+}
+
+.happy-sidebar-space-bar__dot[aria-selected="true"] .happy-sidebar-space-bar__dot-mark {
+    width: 8px;
+    height: 8px;
+    background: var(--text);
+    opacity: 1;
+}
+
+/* ---- Icon tiles -------------------------------------------------------- */
+
+.happy-sidebar-icon-grid {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- a genuine two-dimensional grid: four equal tiles to a row, whose rows and columns both align */
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 2px var(--happy-panel-inset) 4px;
+}
+
+.happy-sidebar-icon-grid__cell {
+    display: flex;
+    min-width: 0;
+}
+
+.happy-sidebar-icon-grid__tile {
+    position: relative;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text-secondary);
+    cursor: default;
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+    touch-action: none;
+}
+
+.happy-sidebar-icon-grid__tile:hover {
+    background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.happy-sidebar-icon-grid__tile[data-active] {
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-sidebar-icon-grid__tile[data-held] {
+    z-index: 1;
+    transition: none;
+    box-shadow: 0 4px 12px var(--shadow-subtle);
+}
+
+.happy-sidebar-icon-grid[data-settling] .happy-sidebar-icon-grid__tile {
+    transition: none;
+}
+
+.happy-sidebar-icon-grid__unread {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: var(--happy-sidebar-corner-dot);
+    height: var(--happy-sidebar-corner-dot);
+    border-radius: var(--happy-radius-pill);
+    background: var(--status-error);
+    pointer-events: none;
+}
+
+.happy-sidebar-icon-grid__unread[data-mention] {
+    background: var(--happy-unread-mention-background);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .happy-sidebar-icon-grid__tile {
+        transition: none;
+    }
+}
+
+.happy-sidebar-icon-grid__empty {
+    padding: 6px calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
+    color: var(--text-secondary);
+    font-size: 12px;
+}

@@ -44,6 +44,7 @@ import { ScrollArea } from "./Scrollbar";
 import { useDevicePixelRatio } from "./devicePixelRatio";
 import { SidebarSectionContext, SidebarSectionTail } from "./SidebarSectionDetails";
 import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
+import { SidebarIconGrid } from "./SidebarIconGrid";
 /** One control on a row: its glyph, what it does, and when it shows. */
 export type SidebarItemAction = {
     icon: IconName;
@@ -357,6 +358,12 @@ export type SidebarSectionActionSource = "heading" | "secondary" | "empty";
 
 export type SidebarSection = {
     /**
+     * `icons` draws the section's rows as a grid of icon-only tiles, as Arc
+     * pins its favourites, reordered among themselves with `onItemReorder`.
+     * Such a section takes no rows dragged from elsewhere.
+     */
+    layout?: "icons";
+    /**
      * Whether a row dragged from another section may land here. Only read when
      * `itemDragAcrossSections` is set; a section that refuses keeps its rows'
      * own order arrangeable but takes none from elsewhere.
@@ -481,6 +488,13 @@ export interface SidebarRowsVisible {
 }
 
 export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
+    /**
+     * The strip of spaces at the foot of the sidebar, above `footer`, for a
+     * window whose sidebar has several (`SidebarSpaceBar`).
+     */
+    spaceBar?: ReactNode;
+    /** A sideways swipe over the sidebar: `1` towards the next space, `-1` the previous. */
+    onSpaceSwipe?: (direction: 1 | -1) => void;
     /** Gesture attention ends outside this surface too, and on disposal. */
     onInteractionChange?: (interacting: boolean) => void;
     /** The pointer gesture's lifetime, independent of hover and menus. */
@@ -2893,6 +2907,8 @@ export function Sidebar(props: SidebarProps) {
         "onSectionTailToggle",
         "onSectionMenuSelect",
         "sections",
+        "spaceBar",
+        "onSpaceSwipe",
         "style",
         "subtitle",
         "titleChevron",
@@ -2900,6 +2916,7 @@ export function Sidebar(props: SidebarProps) {
     ]);
     const interactionEnabled = props.interactionEnabled !== false;
     const menuRoot = useRef<HTMLDivElement>(null);
+    const spaceSwipe = useRef({ at: 0, distance: 0, spent: false });
     const createRowNode = useRef<HTMLElement | null>(null);
     // The item that last had focus, which stays the list's Tab stop until
     // another item comes on screen, as going back or forward brings one.
@@ -4593,6 +4610,26 @@ export function Sidebar(props: SidebarProps) {
             data-fold-control-reveal={local.foldControlReveal}
             data-happy-desktop-ui="sidebar"
             data-scrolled={scrolled ? "" : undefined}
+            onWheel={
+                local.onSpaceSwipe
+                    ? (event) => {
+                          rest.onWheel?.(event);
+                          // One sideways swipe is one step, however long its tail runs.
+                          if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+                          const swipe = spaceSwipe.current;
+                          if (event.timeStamp - swipe.at > 250) {
+                              swipe.distance = 0;
+                              swipe.spent = false;
+                          }
+                          swipe.at = event.timeStamp;
+                          swipe.distance += event.deltaX;
+                          if (!swipe.spent && Math.abs(swipe.distance) > 60) {
+                              swipe.spent = true;
+                              local.onSpaceSwipe?.(swipe.distance > 0 ? 1 : -1);
+                          }
+                      }
+                    : rest.onWheel
+            }
             style={
                 {
                     "--happy-device-pixel": `${devicePixel}px`,
@@ -5220,7 +5257,24 @@ export function Sidebar(props: SidebarProps) {
                                         {section.error}
                                     </p>
                                 ) : null}
-                                {!section.headingOnly && !section.collapsed ? (
+                                {!section.headingOnly &&
+                                !section.collapsed &&
+                                section.layout === "icons" ? (
+                                    <SidebarIconGrid
+                                        activeItemId={local.activeItemId}
+                                        items={section.items}
+                                        onContextMenu={openItemMenu}
+                                        onReorder={
+                                            local.onItemReorder
+                                                ? (move) => local.onItemReorder?.(section.id, move)
+                                                : undefined
+                                        }
+                                        onSelect={local.onItemSelect}
+                                    />
+                                ) : null}
+                                {!section.headingOnly &&
+                                !section.collapsed &&
+                                section.layout !== "icons" ? (
                                     <div
                                         className="happy-sidebar__tree"
                                         data-connector-dragging={surfaceLift ? "" : undefined}
@@ -5468,6 +5522,14 @@ export function Sidebar(props: SidebarProps) {
                         </ScrollArea>
                     ) : null}
                 </section>
+            ) : null}
+            {local.spaceBar ? (
+                <div
+                    className="happy-sidebar__space-bar"
+                    data-happy-desktop-ui="sidebar-space-bar-slot"
+                >
+                    {local.spaceBar}
+                </div>
             ) : null}
             {local.footer ? (
                 <footer className="happy-sidebar__footer" data-happy-desktop-ui="sidebar-footer">

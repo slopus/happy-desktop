@@ -23,6 +23,9 @@ import {
     type HappyAgentConversationReadsSnapshot,
     type HappyInboxConversation,
     type HappyInboxEntry,
+    happyAgentSidebarLayoutStoreNone,
+    type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarLayoutStore,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -449,6 +452,7 @@ import {
     SegmentedControl,
     Sidebar,
     SidebarFooter,
+    SidebarSpaceBar,
     SidebarConnectionAction,
     SidebarAnnouncement,
     LiquidMetalMark,
@@ -607,6 +611,21 @@ import {
     type TaskRepositories,
 } from "./taskRepositories";
 import { sidebarReadAheadRows } from "./sidebarReadAhead";
+import {
+    SIDEBAR_LAYOUT_RECENTS_SECTION,
+    SPACE_MENU_ICONS_ADD,
+    SPACE_MENU_LIST_ADD,
+    SPACE_MENU_REMOVE,
+    sidebarLayoutBlocksOf,
+    sidebarLayoutMenuItems,
+    sidebarLayoutMenuSelect,
+    sidebarLayoutPlaceOf,
+    sidebarLayoutSectionIs,
+    sidebarLayoutSpaceMenuItems,
+    sidebarLayoutView,
+    sidebarLayoutWidgetOfSection,
+    type SidebarLayoutEntries,
+} from "./sidebarLayoutSections";
 import type {
     AppHappyAgentDaemonSnapshot,
     AppHappyAgentDaemonStore,
@@ -1152,6 +1171,10 @@ export interface AppHappyAgentSession {
     readonly taskSettings?: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, on a server that keeps them. */
     readonly sidebarSettings?: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
+    /** The person's new sidebar on this server, where it lays one out. */
+    readonly sidebarLayout?: () =>
+        | import("happy-desktop-state").HappyAgentSidebarLayoutStore
+        | undefined;
     /** Whether the reader shares their read receipts, kept with their account. */
     readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages, on a server that keeps them. */
@@ -3858,6 +3881,86 @@ function happyAgentTopSection(
 }
 
 /**
+ * Every entry the new sidebar can draw for the addressed server, by layout
+ * key, built from the same rows the old sidebar's sections hold, so a row
+ * looks and behaves the same wherever it stands.
+ */
+function sidebarLayoutEntriesOf(
+    happyAgent: AppHappyAgentEntry,
+    titleShimmerEnabled: boolean,
+    projectsVisibility: ProjectsVisibilitySnapshot,
+    attention: HappyAgentAttentionSnapshot,
+    subtasks: SubtaskRows,
+    top: SidebarSection,
+    messaging: HappyMessagingSnapshot,
+    automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
+    navigation: import("happy-desktop-state").SpaceNavigation,
+    /** Every item the shown space holds, so a Happy Space kept there draws even when not open here. */
+    placed: readonly HappyAgentSidebarItemKey[],
+): SidebarLayoutEntries {
+    const blocks = new Map<HappyAgentSidebarItemKey, readonly SidebarItem[]>();
+    const listed: HappyAgentSidebarItemKey[] = [];
+    const add = (key: HappyAgentSidebarItemKey, block: readonly SidebarItem[], lists: boolean) => {
+        if (blocks.has(key)) return;
+        blocks.set(key, block);
+        if (lists) listed.push(key);
+    };
+    // The window's own places, which every space starts with pinned.
+    for (const item of top.items) {
+        if ((item.depth ?? 0) > 0) continue;
+        if (item.id === FEED_ITEM) add("nav:activity", [item], false);
+        else if (item.id === ARTIFACTS_ITEM) add("nav:artifacts", [item], false);
+        else if (item.id === AUTOMATA_ITEM) add("nav:automations", [item], false);
+        else if (item.id === PIPELINES_ITEM) add("nav:pipelines", [item], false);
+    }
+    const bots = sidebarBots(happyAgent);
+    for (const block of sidebarLayoutBlocksOf(
+        happyAgentBotsSection(
+            happyAgent,
+            bots,
+            titleShimmerEnabled,
+            projectsVisibility,
+            attention,
+            subtasks,
+        ).items,
+    )) {
+        const workspaceId = happyAgentItemParse(block[0]!.id).id;
+        const bot = bots.find((entry) => entry.workspaceId === workspaceId);
+        if (bot) add(`bot:${bot.id}`, block, true);
+    }
+    if (happyAgentTasksSupported(happyAgent)) {
+        const tasks = tasksShown(happyAgent);
+        for (const block of sidebarLayoutBlocksOf(
+            happyAgentTasksSection(happyAgent, titleShimmerEnabled, subtasks).items,
+        )) {
+            const workspaceId = happyAgentItemParse(block[0]!.id).id;
+            const task = tasks.find((entry) => entry.workspaceId === workspaceId);
+            if (task) add(`task:${task.id}`, block, true);
+        }
+    }
+    for (const section of messagingSections(messaging))
+        for (const item of section.items) {
+            const channelId = item.id.startsWith("messaging:")
+                ? item.id.slice("messaging:".length)
+                : undefined;
+            if (channelId) add(`channel:${channelId}`, [item], true);
+        }
+    for (const section of openedSpaceSections(navigation))
+        for (const item of section.items)
+            if (item.id.startsWith("space:")) add(item.id as `space:${string}`, [item], false);
+    for (const key of placed) {
+        if (!key.startsWith("space:") || blocks.has(key)) continue;
+        const label = navigation.titles.get(key.slice("space:".length)) || "Space";
+        add(key, [{ id: key, label, kind: "project", icon: "space", tint: "indigo" }], false);
+    }
+    // Automata join recents once opened, each a row of its own.
+    for (const item of automataSidebarItems(automata, true, happyAgent.session?.team?.()).slice(1))
+        if (item.id.startsWith("automaton:"))
+            add(item.id as `automaton:${string}`, [{ ...item, depth: 0 }], false);
+    return { blocks, listed };
+}
+
+/**
  * Opens the conversation of the agent an activity belongs to: a bot's, a
  * task's, or a subtask's the sidebar lists. Any other agent, such as a
  * helper, has no conversation to open here.
@@ -4796,6 +4899,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             : undefined;
     const subtaskRows = (happyAgentId: string): SubtaskRows =>
         happyAgentId === subtasksHiddenOn ? "hidden" : subtaskUnreadShown ? "unread" : "shown";
+    // The new sidebar: the addressed server's spaces, each with its own pins
+    // and recents, kept with the reader's account. The old one stays a switch
+    // away in Settings › Experiments, and reads none of this.
+    const sidebarLayoutStore: HappyAgentSidebarLayoutStore =
+        (experimental.sidebarSpaces && active ? active.session?.sidebarLayout?.() : undefined) ??
+        happyAgentSidebarLayoutStoreNone;
+    const sidebarLayout = useSyncExternalStore(
+        sidebarLayoutStore.subscribe,
+        sidebarLayoutStore.get,
+        sidebarLayoutStore.get,
+    );
     const spaceSurface: SpacesProps | undefined =
         spaces && active?.session && props.onSpaceOpen
             ? {
@@ -4804,7 +4918,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   preview: false,
                   team: active.session.team?.() ?? { members: [] },
                   online: active.status === "connected",
-                  onSpaceOpen: (id, preview) => props.onSpaceOpen?.(active.id, id, preview),
+                  onSpaceOpen: (id, preview) => {
+                      // A Space opened anywhere joins the top of this space's
+                      // recents, unless it already stands in it.
+                      if (sidebarLayoutShown) sidebarLayoutStore.itemOpened(`space:${id}`);
+                      props.onSpaceOpen?.(active.id, id, preview);
+                  },
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
                   onAsk: (request) => active.session?.workspace.chiefOfStaffDraftAppend(request),
@@ -5170,8 +5289,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         />
                     ) : null}
                     <SidebarErrorNotice
-                        message={mutationFailure?.message}
-                        onDismiss={() => mutationFailure?.dismiss()}
+                        message={mutationFailure?.message ?? sidebarLayout.failure?.message}
+                        onDismiss={() =>
+                            mutationFailure
+                                ? mutationFailure.dismiss()
+                                : sidebarLayoutStore.failureDismiss()
+                        }
                     />
                     {announcement && !mutationFailure ? (
                         <SidebarAnnouncement
@@ -5258,45 +5381,104 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             ...(projectsFolded ? [projectsId] : []),
         ]);
     };
-    const sidebarSectionsBase: SidebarSection[] = [
-        happyAgentTopSection(
-            active?.id ?? props.happyAgentId,
-            active,
-            surfaceCatalog,
-            inboxUnread ?? feedUnread,
-            activitiesLive,
-            pipelinesAvailable,
-            automata,
-            props.automatonId !== undefined,
-        ),
-        ...messagingSections(messaging),
-        ...sectionsVoiceFocused(
-            happyAgentSections(
-                directory,
-                titleShimmerEnabled,
-                projectsVisibility,
-                attention,
-                subtaskRows,
-                props.sidebarCollapse
-                    ? // A navigation into a folded-away Projects list
-                      // shows it while voice points there.
-                      voiceFocus?.reason === "navigation" &&
-                      voiceFocusInProjects(voiceFocus, directory)
-                        ? new Set(
-                              [...sidebarCollapse.collapsed].filter(
-                                  (id) =>
-                                      id !== happyAgentSectionId(voiceFocus.target.connectionId),
-                              ),
-                          )
-                        : sidebarCollapse.collapsed
-                    : undefined,
-                active ? { connectionId: active.id, navigation } : undefined,
-            ),
-            sidebarCollapse.collapsed,
-            voiceFocus,
-            directory,
-        ),
-    ];
+    const sidebarLayoutTop = happyAgentTopSection(
+        active?.id ?? props.happyAgentId,
+        active,
+        surfaceCatalog,
+        inboxUnread ?? feedUnread,
+        activitiesLive,
+        pipelinesAvailable,
+        automata,
+        false,
+    );
+    const sidebarLayoutEntries =
+        sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone && active
+            ? sidebarLayoutEntriesOf(
+                  active,
+                  titleShimmerEnabled,
+                  projectsVisibility,
+                  attention,
+                  subtaskRows(active.id),
+                  sidebarLayoutTop,
+                  messaging,
+                  automata,
+                  navigation,
+                  [
+                      ...sidebarLayout.space.widgets.flatMap((widget) => widget.items),
+                      ...sidebarLayout.space.recents,
+                  ],
+              )
+            : undefined;
+    const sidebarLayoutShown = sidebarLayoutEntries
+        ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries)
+        : undefined;
+    const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
+        sidebarLayoutShown?.keyOfRow.get(rowId);
+    /** An entry was opened from the sidebar: it joins this space's recents unless it stands somewhere. */
+    const sidebarLayoutOpened = (rowId: string): void => {
+        const key = sidebarLayoutKeyOf(rowId);
+        // What the server keeps in recents on its own is already there.
+        if (key && sidebarLayoutEntries && !sidebarLayoutEntries.listed.includes(key))
+            sidebarLayoutStore.itemOpened(key);
+    };
+    const sidebarSectionsBase: SidebarSection[] =
+        sidebarLayoutShown && active
+            ? [
+                  ...sidebarLayoutShown.sections,
+                  // Projects stay their own section below, and other machines keep
+                  // the sections they always had.
+                  ...happyAgentSections(
+                      directory,
+                      titleShimmerEnabled,
+                      projectsVisibility,
+                      attention,
+                      subtaskRows,
+                      props.sidebarCollapse ? sidebarCollapse.collapsed : undefined,
+                  ).filter((section) => {
+                      const parsed = happyAgentSectionParse(section.id);
+                      return parsed?.happyAgentId !== active.id || parsed.kind === "projects";
+                  }),
+              ]
+            : [
+                  happyAgentTopSection(
+                      active?.id ?? props.happyAgentId,
+                      active,
+                      surfaceCatalog,
+                      inboxUnread ?? feedUnread,
+                      activitiesLive,
+                      pipelinesAvailable,
+                      automata,
+                      props.automatonId !== undefined,
+                  ),
+                  ...messagingSections(messaging),
+                  ...sectionsVoiceFocused(
+                      happyAgentSections(
+                          directory,
+                          titleShimmerEnabled,
+                          projectsVisibility,
+                          attention,
+                          subtaskRows,
+                          props.sidebarCollapse
+                              ? // A navigation into a folded-away Projects list
+                                // shows it while voice points there.
+                                voiceFocus?.reason === "navigation" &&
+                                voiceFocusInProjects(voiceFocus, directory)
+                                  ? new Set(
+                                        [...sidebarCollapse.collapsed].filter(
+                                            (id) =>
+                                                id !==
+                                                happyAgentSectionId(voiceFocus.target.connectionId),
+                                        ),
+                                    )
+                                  : sidebarCollapse.collapsed
+                              : undefined,
+                          active ? { connectionId: active.id, navigation } : undefined,
+                      ),
+                      sidebarCollapse.collapsed,
+                      voiceFocus,
+                      directory,
+                  ),
+              ];
     const taskMentions = taskMentionsOf(conversationReads);
     const sidebarSectionsCounted =
         active && conversationReads.availability === "available"
@@ -5305,9 +5487,310 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               )
             : sidebarSectionsBase;
     const sidebarSections = sidebarSectionsCounted;
+    const rowMenuItemsOf = (item: SidebarItem): MenuItem[] => {
+        const entry = messagingEntryOf(item.id);
+        if (entry) return messagingMenuItems(entry);
+        const row = happyAgentItemParse(item.id);
+        const happyAgent = happyAgentOf(row.happyAgentId);
+        if (!happyAgent) return [];
+        if (happyAgent.status !== "connected") {
+            // Muting and hiding are this window's own record, so a
+            // bot keeps offering them while its machine is away.
+            const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
+            return bot && props.attention
+                ? botAttentionMenuItems(happyAgentBotAttention(attention, happyAgent.id, bot.id))
+                : [];
+        }
+        return rowAgentLinkMenuItems(
+            happyAgent,
+            row.id,
+            rowMenuItems(
+                happyAgent.projects,
+                happyAgent.bots,
+                happyAgent.tasks ?? [],
+                { ...item, id: row.id },
+                happyAgentTaskCreateSupported(happyAgent),
+                props.attention
+                    ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
+                    : undefined,
+                happyAgent.happyCloud === true,
+            ),
+        );
+    };
+    const rowMenuSelect = (item: SidebarItem, actionId: string): void => {
+        const entry = messagingEntryOf(item.id);
+        if (entry)
+            return messagingMenuSelect(
+                messagingStore,
+                entry.channel.id,
+                actionId,
+                messagingSettingsOpen,
+            );
+        const row = happyAgentItemParse(item.id);
+        const happyAgent = happyAgentOf(row.happyAgentId);
+        if (!happyAgent) return;
+        const attentionBot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
+        if (attentionBot && actionId === ROW_MENU_MUTE) {
+            attentionStore.botMutedUpdate(
+                happyAgent.id,
+                attentionBot.id,
+                happyAgentBotAttention(attention, happyAgent.id, attentionBot.id) !== "muted",
+            );
+            return;
+        }
+        // The open conversation stays open: a hidden bot only leaves
+        // the list, so hiding the one being read moves nobody.
+        if (attentionBot && actionId === ROW_MENU_HIDE) {
+            attentionStore.botHiddenUpdate(happyAgent.id, attentionBot.id, true);
+            return;
+        }
+        if (happyAgent.status !== "connected") return;
+        if (actionId === MENU_AGENT_LINK_COPY) {
+            const tasks = happyAgent.tasks ?? [];
+            const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
+            const link =
+                agentId === undefined
+                    ? undefined
+                    : agentLink(
+                          happyAgent,
+                          agentId,
+                          agentNounOf(happyAgent.bots, tasks, agentId, false),
+                      );
+            if (link !== undefined) void navigator.clipboard?.writeText(link);
+            return;
+        }
+        const workspace = happyAgent.session?.workspace;
+        if (!workspace) return;
+        const subtask = happyAgentBotSubtasks([
+            ...happyAgent.bots,
+            ...(happyAgent.tasks ?? []),
+        ]).find((task) => task.conversation.id === row.id);
+        if (subtask) {
+            // No navigation, for the reason the archive below gives.
+            if (actionId === ROW_MENU_ARCHIVE)
+                void workspace
+                    .subtaskArchive(subtask.conversation.id as HappyAgentSessionId)
+                    .catch(() => undefined);
+            return;
+        }
+        const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
+        if (task) {
+            // No navigation here either way: the row goes at once, and
+            // the workspace reports that so the reader leaves with it.
+            if (actionId === ROW_MENU_LEAVE)
+                void workspace.taskLeave(task.id).catch(() => undefined);
+            if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
+                void workspace.taskArchive(task.id).catch(() => undefined);
+            return;
+        }
+        const bot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
+        if (bot) {
+            if (actionId === ROW_MENU_ARCHIVE)
+                void workspace.botArchive(bot.id).catch(() => undefined);
+            if (actionId === ROW_MENU_BOT_SETTINGS) workspace.botSettingsOpen(bot.id);
+            if (actionId === ROW_MENU_BOT_PICTURE_CHANGE)
+                filePick(PICTURE_PICKER_ACCEPT, (file) => {
+                    void workspace.botPictureChoose(bot.id, file);
+                });
+            if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
+            return;
+        }
+        const owner = rowOwnerFind(happyAgent.projects, row.id);
+        if (!owner) return;
+        if (actionId === ROW_MENU_SESSION_CREATE) {
+            // Checked again on the click, as "+" checks it: the
+            // checkout or the connection may have changed since the
+            // menu opened.
+            if (rowSessionCreateRefused(owner) || !happyAgentEntryAvailability(happyAgent)?.online)
+                return;
+            const group = openGroupFind(happyAgent.projects, [], [], [], row.id);
+            if (group?.create)
+                void workspace
+                    .conversationCreate(group.id, group.create, "workspace")
+                    .catch(() => undefined);
+            return;
+        }
+        if (actionId === ROW_MENU_SETTINGS) {
+            workspace.renameOpen(owner.project.id, undefined);
+            return;
+        }
+        if (actionId !== ROW_MENU_ARCHIVE) return;
+        // Deliberately no navigation here. A worktree's row goes at
+        // once and the workspace reports its closing, so the reader
+        // leaves with it; a project stays until the host's catalog no
+        // longer holds it, which is reported the same way as an
+        // archive performed from another window or machine.
+        void (
+            owner.worktreeId
+                ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
+                : workspace.projectArchive(owner.project.id)
+        ).catch(() => undefined);
+    };
+    const rowSelect = (id: string): void => {
+        const entry = messagingEntryOf(id);
+        if (entry) {
+            messagingChannelOpen(entry.channel.id);
+            // A mention of the reader opens the channel at it.
+            const mention = entry.read.firstMentionId;
+            if (mention !== undefined && active?.session?.messageWindowSupported?.())
+                void active.session
+                    .messagingChannel?.(entry.channel.id)
+                    ?.messageReveal(mention)
+                    .catch(() => undefined);
+            return;
+        }
+        if (id === INBOX_ITEM) {
+            props.onInboxOpen?.();
+            return;
+        }
+        const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
+        if (opened && spaceSurface) {
+            spaceSurface.onSpaceOpen(opened.spaceId, opened.preview);
+            return;
+        }
+        // A Happy Space the new sidebar keeps but this window has not opened.
+        if (id.startsWith("space:") && spaceSurface && sidebarLayoutKeyOf(id)) {
+            spaceSurface.onSpaceOpen(id.slice("space:".length), false);
+            return;
+        }
+        if (id === ARTIFACTS_ITEM) {
+            props.onArtifactsOpen?.();
+            return;
+        }
+        if (id === FEED_ITEM) {
+            props.onFeedOpen?.();
+            return;
+        }
+        if (id === PIPELINES_ITEM) {
+            props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
+            return;
+        }
+        // Automations opens the first automaton, which unfolds the
+        // rest under it. Only the Chief of Staff makes automata: with
+        // none, the row writes the request into that conversation's
+        // draft and opens it.
+        if (id === AUTOMATA_ITEM) {
+            const first = automataShown(automata)[0];
+            if (first) sidebarLayoutOpened(automatonRowId(first.id));
+            if (first) props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, first.id);
+            else
+                void active?.session?.workspace
+                    .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
+                    .catch(() => undefined);
+            return;
+        }
+        const automatonId = automatonRowParse(id);
+        if (automatonId !== undefined) {
+            props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, automatonId);
+            return;
+        }
+        const row = happyAgentItemParse(id);
+        const happyAgent = happyAgentOf(row.happyAgentId);
+        if (!happyAgent) return;
+        // A row holding a mention of the reader opens at the oldest one.
+        const mention =
+            happyAgent.id === active?.id
+                ? rowMentionTarget(happyAgent, row.id, conversationReads)
+                : undefined;
+        if (mention) {
+            props.onChatSelect(happyAgent.id, mention.groupId, mention.chatId);
+            void happyAgent.session?.workspace
+                .messageReveal(mention.chatId as HappyAgentSessionId, mention.messageId)
+                .catch(() => undefined);
+            return;
+        }
+        const destination = rowDestination(happyAgent, row.id);
+        workspaceChangesShowOnOpen(
+            happyAgent.session?.workspace,
+            happyAgent.projects
+                .flatMap((project) => [project, ...project.worktrees])
+                .find((group) => group.id === row.id),
+        );
+        if (destination) props.onChatSelect(happyAgent.id, destination.groupId, destination.chatId);
+    };
     const sidebar = (
         <Sidebar
             actions={pinned}
+            {...(sidebarLayoutShown
+                ? {
+                      itemDragAcrossSections: true,
+                      onSpaceSwipe: sidebarLayoutStore.spaceStep,
+                      spaceBar: (
+                          <SidebarSpaceBar
+                              activeId={sidebarLayout.space.id}
+                              createItems={[
+                                  { kind: "item", id: "space", label: "New space", icon: "plus" },
+                                  ...(active?.session &&
+                                  (active.happyCloud || happyAgentBotCreateOffered(active))
+                                      ? [
+                                            { kind: "separator" } as const,
+                                            {
+                                                kind: "item",
+                                                id: "bot",
+                                                label: "New bot",
+                                                icon: "plus",
+                                            } as const,
+                                        ]
+                                      : []),
+                                  ...(messaging.status === "ready"
+                                      ? [
+                                            ...(messaging.channelCreate
+                                                ? [
+                                                      {
+                                                          kind: "item",
+                                                          id: "channel",
+                                                          label: "New channel",
+                                                          icon: "hash",
+                                                      } as const,
+                                                  ]
+                                                : []),
+                                            {
+                                                kind: "item",
+                                                id: "browse",
+                                                label: "Browse channels",
+                                                icon: "search",
+                                            } as const,
+                                            {
+                                                kind: "item",
+                                                id: "dm",
+                                                label: "New direct message",
+                                                icon: "plus",
+                                            } as const,
+                                        ]
+                                      : []),
+                              ]}
+                              onActivate={sidebarLayoutStore.spaceActivate}
+                              onCreateSelect={(id) => {
+                                  if (id === "space") sidebarLayoutStore.spaceCreate();
+                                  else if (id === "channel") messagingStore.channelCreateOpen();
+                                  else if (id === "browse") messagingStore.browseOpen();
+                                  else if (id === "dm") messagingStore.dmCreateOpen();
+                                  else if (id === "bot" && active) {
+                                      const workspace = active.session?.workspace;
+                                      if (active.status !== "connected" || !workspace)
+                                          props.onSettingsOpen();
+                                      else if (active.happyCloud)
+                                          void workspace
+                                              .chiefOfStaffDraftAppend({ kind: "botCreate" })
+                                              .catch(() => undefined);
+                                      else props.onBotCreateOpen?.(active.id);
+                                  }
+                              }}
+                              onRename={sidebarLayoutStore.spaceRename}
+                              onSpaceMenuSelect={(id) => {
+                                  if (id === SPACE_MENU_LIST_ADD)
+                                      sidebarLayoutStore.widgetCreate("list");
+                                  else if (id === SPACE_MENU_ICONS_ADD)
+                                      sidebarLayoutStore.widgetCreate("icons");
+                                  else if (id === SPACE_MENU_REMOVE)
+                                      sidebarLayoutStore.spaceRemove(sidebarLayout.space.id);
+                              }}
+                              spaceMenuItems={sidebarLayoutSpaceMenuItems(sidebarLayout)}
+                              spaces={sidebarLayout.spaces}
+                          />
+                      ),
+                  }
+                : {})}
             {...(sidebarCollapse.reveal
                 ? {
                       revealRequest: {
@@ -5392,41 +5875,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 ) : undefined
             }
             itemMenuItems={(item) => {
-                const entry = messagingEntryOf(item.id);
-                if (entry) return messagingMenuItems(entry);
-                const row = happyAgentItemParse(item.id);
-                const happyAgent = happyAgentOf(row.happyAgentId);
-                if (!happyAgent) return [];
-                if (happyAgent.status !== "connected") {
-                    // Muting and hiding are this window's own record, so a
-                    // bot keeps offering them while its machine is away.
-                    const bot = happyAgent.bots.find((entry) => entry.workspaceId === row.id);
-                    return bot && props.attention
-                        ? botAttentionMenuItems(
-                              happyAgentBotAttention(attention, happyAgent.id, bot.id),
-                          )
+                // In the new sidebar a row's menu leads with where it stands.
+                const layoutKey = sidebarLayoutKeyOf(item.id);
+                const layoutItems =
+                    layoutKey && sidebarLayoutEntries && (item.depth ?? 0) === 0
+                        ? sidebarLayoutMenuItems(sidebarLayout, sidebarLayoutEntries, layoutKey)
                         : [];
-                }
-                return rowAgentLinkMenuItems(
-                    happyAgent,
-                    row.id,
-                    rowMenuItems(
-                        happyAgent.projects,
-                        happyAgent.bots,
-                        happyAgent.tasks ?? [],
-                        { ...item, id: row.id },
-                        happyAgentTaskCreateSupported(happyAgent),
-                        props.attention
-                            ? (bot) => happyAgentBotAttention(attention, happyAgent.id, bot.id)
-                            : undefined,
-                        happyAgent.happyCloud === true,
-                    ),
-                );
+                const own = rowMenuItemsOf(item);
+                return layoutItems.length === 0
+                    ? own
+                    : [
+                          ...layoutItems,
+                          ...(own.length > 0 ? ([{ kind: "separator" }] as const) : []),
+                          ...own,
+                      ];
             }}
             // Each heading makes its own kind of thing on the Happy Agent it
             // names: a bot is named on a surface of its own, a project is chosen
             // from this machine's folders.
             onSectionAction={(sectionId, source) => {
+                // An empty pinned list offers to go.
+                const widgetId = sidebarLayoutWidgetOfSection(sectionId);
+                if (widgetId !== undefined) {
+                    if (source === "empty") sidebarLayoutStore.widgetRemove(widgetId);
+                    return;
+                }
                 if (sectionId === "messaging-channels") {
                     if (source === "secondary") messagingStore.browseOpen();
                     else messagingStore.channelCreateOpen();
@@ -5497,119 +5970,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 },
             }}
             onItemMenuSelect={(item, actionId) => {
-                const entry = messagingEntryOf(item.id);
-                if (entry)
-                    return messagingMenuSelect(
-                        messagingStore,
-                        entry.channel.id,
-                        actionId,
-                        messagingSettingsOpen,
-                    );
-                const row = happyAgentItemParse(item.id);
-                const happyAgent = happyAgentOf(row.happyAgentId);
-                if (!happyAgent) return;
-                const attentionBot = happyAgent.bots.find(
-                    (candidate) => candidate.workspaceId === row.id,
-                );
-                if (attentionBot && actionId === ROW_MENU_MUTE) {
-                    attentionStore.botMutedUpdate(
-                        happyAgent.id,
-                        attentionBot.id,
-                        happyAgentBotAttention(attention, happyAgent.id, attentionBot.id) !==
-                            "muted",
-                    );
+                const layoutKey = sidebarLayoutKeyOf(item.id);
+                if (layoutKey && sidebarLayoutMenuSelect(sidebarLayoutStore, layoutKey, actionId))
                     return;
-                }
-                // The open conversation stays open: a hidden bot only leaves
-                // the list, so hiding the one being read moves nobody.
-                if (attentionBot && actionId === ROW_MENU_HIDE) {
-                    attentionStore.botHiddenUpdate(happyAgent.id, attentionBot.id, true);
-                    return;
-                }
-                if (happyAgent.status !== "connected") return;
-                if (actionId === MENU_AGENT_LINK_COPY) {
-                    const tasks = happyAgent.tasks ?? [];
-                    const agentId = rowAgentId(happyAgent.bots, tasks, row.id);
-                    const link =
-                        agentId === undefined
-                            ? undefined
-                            : agentLink(
-                                  happyAgent,
-                                  agentId,
-                                  agentNounOf(happyAgent.bots, tasks, agentId, false),
-                              );
-                    if (link !== undefined) void navigator.clipboard?.writeText(link);
-                    return;
-                }
-                const workspace = happyAgent.session?.workspace;
-                if (!workspace) return;
-                const subtask = happyAgentBotSubtasks([
-                    ...happyAgent.bots,
-                    ...(happyAgent.tasks ?? []),
-                ]).find((task) => task.conversation.id === row.id);
-                if (subtask) {
-                    // No navigation, for the reason the archive below gives.
-                    if (actionId === ROW_MENU_ARCHIVE)
-                        void workspace
-                            .subtaskArchive(subtask.conversation.id as HappyAgentSessionId)
-                            .catch(() => undefined);
-                    return;
-                }
-                const task = happyAgent.tasks?.find((entry) => entry.workspaceId === row.id);
-                if (task) {
-                    // No navigation here either way: the row goes at once, and
-                    // the workspace reports that so the reader leaves with it.
-                    if (actionId === ROW_MENU_LEAVE)
-                        void workspace.taskLeave(task.id).catch(() => undefined);
-                    if (actionId === ROW_MENU_ARCHIVE && task.canArchive)
-                        void workspace.taskArchive(task.id).catch(() => undefined);
-                    return;
-                }
-                const bot = happyAgent.bots.find((candidate) => candidate.workspaceId === row.id);
-                if (bot) {
-                    if (actionId === ROW_MENU_ARCHIVE)
-                        void workspace.botArchive(bot.id).catch(() => undefined);
-                    if (actionId === ROW_MENU_BOT_SETTINGS) workspace.botSettingsOpen(bot.id);
-                    if (actionId === ROW_MENU_BOT_PICTURE_CHANGE)
-                        filePick(PICTURE_PICKER_ACCEPT, (file) => {
-                            void workspace.botPictureChoose(bot.id, file);
-                        });
-                    if (actionId === ROW_MENU_BOT_PICTURE_REMOVE) workspace.botAvatarRemove(bot.id);
-                    return;
-                }
-                const owner = rowOwnerFind(happyAgent.projects, row.id);
-                if (!owner) return;
-                if (actionId === ROW_MENU_SESSION_CREATE) {
-                    // Checked again on the click, as "+" checks it: the
-                    // checkout or the connection may have changed since the
-                    // menu opened.
-                    if (
-                        rowSessionCreateRefused(owner) ||
-                        !happyAgentEntryAvailability(happyAgent)?.online
-                    )
-                        return;
-                    const group = openGroupFind(happyAgent.projects, [], [], [], row.id);
-                    if (group?.create)
-                        void workspace
-                            .conversationCreate(group.id, group.create, "workspace")
-                            .catch(() => undefined);
-                    return;
-                }
-                if (actionId === ROW_MENU_SETTINGS) {
-                    workspace.renameOpen(owner.project.id, undefined);
-                    return;
-                }
-                if (actionId !== ROW_MENU_ARCHIVE) return;
-                // Deliberately no navigation here. A worktree's row goes at
-                // once and the workspace reports its closing, so the reader
-                // leaves with it; a project stays until the host's catalog no
-                // longer holds it, which is reported the same way as an
-                // archive performed from another window or machine.
-                void (
-                    owner.worktreeId
-                        ? workspace.worktreeArchive(owner.project.id, owner.worktreeId)
-                        : workspace.projectArchive(owner.project.id)
-                ).catch(() => undefined);
+                rowMenuSelect(item, actionId);
             }}
             // The Bots heading's menu of hidden bots puts one, or all, back.
             onSectionMenuSelect={(sectionId, _source, actionId) => {
@@ -5634,81 +5998,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(id) => {
-                const entry = messagingEntryOf(id);
-                if (entry) {
-                    messagingChannelOpen(entry.channel.id);
-                    // A mention of the reader opens the channel at it.
-                    const mention = entry.read.firstMentionId;
-                    if (mention !== undefined && active?.session?.messageWindowSupported?.())
-                        void active.session
-                            .messagingChannel?.(entry.channel.id)
-                            ?.messageReveal(mention)
-                            .catch(() => undefined);
-                    return;
-                }
-                if (id === INBOX_ITEM) {
-                    props.onInboxOpen?.();
-                    return;
-                }
-                const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
-                if (opened && spaceSurface) {
-                    spaceSurface.onSpaceOpen(opened.spaceId, opened.preview);
-                    return;
-                }
-                if (id === ARTIFACTS_ITEM) {
-                    props.onArtifactsOpen?.();
-                    return;
-                }
-                if (id === FEED_ITEM) {
-                    props.onFeedOpen?.();
-                    return;
-                }
-                if (id === PIPELINES_ITEM) {
-                    props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
-                    return;
-                }
-                // Automations opens the first automaton, which unfolds the
-                // rest under it. Only the Chief of Staff makes automata: with
-                // none, the row writes the request into that conversation's
-                // draft and opens it.
-                if (id === AUTOMATA_ITEM) {
-                    const first = automataShown(automata)[0];
-                    if (first) props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, first.id);
-                    else
-                        void active?.session?.workspace
-                            .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
-                            .catch(() => undefined);
-                    return;
-                }
-                const automatonId = automatonRowParse(id);
-                if (automatonId !== undefined) {
-                    props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, automatonId);
-                    return;
-                }
-                const row = happyAgentItemParse(id);
-                const happyAgent = happyAgentOf(row.happyAgentId);
-                if (!happyAgent) return;
-                // A row holding a mention of the reader opens at the oldest one.
-                const mention =
-                    happyAgent.id === active?.id
-                        ? rowMentionTarget(happyAgent, row.id, conversationReads)
-                        : undefined;
-                if (mention) {
-                    props.onChatSelect(happyAgent.id, mention.groupId, mention.chatId);
-                    void happyAgent.session?.workspace
-                        .messageReveal(mention.chatId as HappyAgentSessionId, mention.messageId)
-                        .catch(() => undefined);
-                    return;
-                }
-                const destination = rowDestination(happyAgent, row.id);
-                workspaceChangesShowOnOpen(
-                    happyAgent.session?.workspace,
-                    happyAgent.projects
-                        .flatMap((project) => [project, ...project.worktrees])
-                        .find((group) => group.id === row.id),
-                );
-                if (destination)
-                    props.onChatSelect(happyAgent.id, destination.groupId, destination.chatId);
+                sidebarLayoutOpened(id);
+                rowSelect(id);
             }}
             // Pointing at a row loads the conversation it would open, so that
             // selecting it shows the conversation at once.
@@ -5737,11 +6028,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
             }}
             onItemAction={(id) => {
+                const layoutKey = sidebarLayoutKeyOf(id);
+                if (layoutKey?.startsWith("space:")) sidebarLayoutStore.itemRemove(layoutKey);
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
                 if (opened && spaces) {
                     spaces.shortcutRemove(opened.spaceId);
                     return;
                 }
+                if (layoutKey?.startsWith("space:")) return;
                 const row = happyAgentItemParse(id);
                 const happyAgent = happyAgentOf(row.happyAgentId);
                 if (!happyAgent) return;
@@ -5793,6 +6087,32 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             onItemReorder={(sectionId, move) => {
+                if (sidebarLayoutSectionIs(sectionId)) {
+                    // A nested row still travels among its siblings, as before.
+                    if (move.parentId) {
+                        const workspace =
+                            active?.status === "connected" ? active.session?.workspace : undefined;
+                        if (!workspace) return;
+                        void workspace
+                            .subtaskReorder(
+                                happyAgentItemParse(move.id).id as HappyAgentSessionId,
+                                move.afterId === null
+                                    ? null
+                                    : (happyAgentItemParse(move.afterId).id as HappyAgentSessionId),
+                            )
+                            .catch(() => undefined);
+                        return;
+                    }
+                    const key = sidebarLayoutKeyOf(move.id);
+                    const widgetId = sidebarLayoutPlaceOf(sectionId);
+                    if (!key || widgetId === undefined) return;
+                    sidebarLayoutStore.itemMove(
+                        key,
+                        widgetId,
+                        move.afterId === null ? null : (sidebarLayoutKeyOf(move.afterId) ?? null),
+                    );
+                    return;
+                }
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 const happyAgent = happyAgentOf(section.happyAgentId);

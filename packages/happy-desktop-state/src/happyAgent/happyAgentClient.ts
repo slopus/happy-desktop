@@ -102,6 +102,10 @@ import {
     type HappyAgentSidebarSettingsStore,
 } from "./happyAgentSidebarSettingsStore.js";
 import {
+    happyAgentSidebarLayoutStoreCreate,
+    type HappyAgentSidebarLayoutStore,
+} from "./happyAgentSidebarLayoutStore.js";
+import {
     happyAgentReceiptsSettingsStoreCreate,
     type HappyAgentReceiptsSettingsStore,
 } from "./happyAgentReceiptsSettingsStore.js";
@@ -604,6 +608,11 @@ export interface HappyAgentWorkspaceClient {
     taskSettings(): HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, such as hiding subtasks. */
     sidebarSettings(): HappyAgentSidebarSettingsStore;
+    /**
+     * The person's new sidebar on this server, laid out and ordered by it;
+     * undefined without `capabilities.sidebarLayout`.
+     */
+    sidebarLayout(): HappyAgentSidebarLayoutStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
     receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
@@ -1353,6 +1362,7 @@ export function happyAgentWorkspaceClientCreate(
     let voiceSettingsStore: HappyAgentVoiceSettingsStore | undefined;
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
+    let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
     let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -2491,6 +2501,21 @@ export function happyAgentWorkspaceClientCreate(
             });
             return sidebarSettingsStore;
         },
+        sidebarLayout() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (
+                !request ||
+                !happyAgentHealthCapability(deps.connection.sync.health(), "sidebarLayout")
+            )
+                return undefined;
+            sidebarLayoutStore ??= happyAgentSidebarLayoutStoreCreate({
+                request,
+                sync: deps.connection.sync,
+                idCreate: () => globalThis.crypto.randomUUID(),
+            });
+            return sidebarLayoutStore;
+        },
         receiptsSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             receiptsSettingsStore ??= happyAgentReceiptsSettingsStoreCreate({
@@ -2799,6 +2824,8 @@ export function happyAgentWorkspaceClientCreate(
             taskSettingsStore = undefined;
             sidebarSettingsStore?.[Symbol.dispose]();
             sidebarSettingsStore = undefined;
+            sidebarLayoutStore?.[Symbol.dispose]();
+            sidebarLayoutStore = undefined;
             receiptsSettingsStore?.[Symbol.dispose]();
             receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();

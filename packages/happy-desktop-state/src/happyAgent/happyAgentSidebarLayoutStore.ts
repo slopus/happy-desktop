@@ -1,0 +1,507 @@
+import { happyAgentSyncRead } from "../happyAgentConnection/happyAgentSyncRead.js";
+import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import type { UserError } from "../types.js";
+import {
+    HappyCloudRequestRefusal,
+    type HappyCloudRequest,
+} from "./happyAgentProviderCredentials.js";
+import {
+    happyAgentSidebarLayoutRead,
+    happyAgentSidebarOpApply,
+    happyAgentSidebarOpRequest,
+    type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarLayout,
+    type HappyAgentSidebarOp,
+    type HappyAgentSidebarSpace,
+    type HappyAgentSidebarWidgetKind,
+} from "./happyAgentSidebarLayout.js";
+import { happyAgentUserError } from "./happyAgentSupport.js";
+
+export interface HappyAgentSidebarLayoutSnapshot {
+    /** `loading` until the server's layout has been read; a default Home is drawn meanwhile. */
+    readonly status: "loading" | "ready";
+    /**
+     * Every space, in the order they are swiped through, with the reader's own
+     * changes not yet answered laid over the server's. Never empty.
+     */
+    readonly spaces: readonly HappyAgentSidebarSpace[];
+    /** The space this window shows: its own choice, never kept anywhere. */
+    readonly space: HappyAgentSidebarSpace;
+    /** The last change the server refused or could not be reached for. */
+    readonly failure?: UserError;
+}
+
+/**
+ * One member's new sidebar on one server, as the server lays it out and
+ * orders it (happy-cluster `docs/sidebar-layout.md`). Every action applies to
+ * the shown space; it shows at once, is sent in order under one mutation ID
+ * for all its attempts, and the server's answer settles it. Raising what the
+ * person writes in is the server's: nothing here does it.
+ */
+export interface HappyAgentSidebarLayoutStore {
+    get(): HappyAgentSidebarLayoutSnapshot;
+    subscribe(listener: () => void): () => void;
+    spaceActivate(spaceId: string): void;
+    /** Shows the next space, or the previous one; a swipe past either end goes nowhere. */
+    spaceStep(direction: 1 | -1): void;
+    /** Adds a space and shows it. */
+    spaceCreate(): void;
+    spaceRename(spaceId: string, name: string): void;
+    spaceMove(spaceId: string, afterSpaceId: string | null): void;
+    spaceRemove(spaceId: string): void;
+    widgetCreate(kind: HappyAgentSidebarWidgetKind): void;
+    widgetRemove(widgetId: string): void;
+    widgetMove(widgetId: string, afterWidgetId: string | null): void;
+    /**
+     * Pins an item at the end of the shown space's first widget of `kind`,
+     * adding one when it has none.
+     */
+    itemPin(key: HappyAgentSidebarItemKey, kind: HappyAgentSidebarWidgetKind): void;
+    /** To the top of the shown space's recents. */
+    itemUnpin(key: HappyAgentSidebarItemKey): void;
+    itemRemove(key: HappyAgentSidebarItemKey): void;
+    /** Into a widget, or the recents for `null`, after another item or first for `null`. */
+    itemMove(
+        key: HappyAgentSidebarItemKey,
+        widgetId: string | null,
+        afterKey: HappyAgentSidebarItemKey | null,
+    ): void;
+    /** An item was opened: it joins the top of the recents unless it already stands in the space. */
+    itemOpened(key: HappyAgentSidebarItemKey): void;
+    failureDismiss(): void;
+    [Symbol.dispose](): void;
+}
+
+interface Queued {
+    readonly op: HappyAgentSidebarOp;
+    readonly mutationId: string;
+}
+
+const EVENTS = ["sidebar.updated"] as const;
+const RETRIES = 3;
+/** IDs given to a space or widget made here, until the server names it. */
+const LOCAL_PREFIX = "local-";
+const noop = () => undefined;
+
+/** What is drawn before the server has answered: the Home every member starts with. */
+const LAYOUT_LOADING: HappyAgentSidebarLayout = {
+    revision: -1,
+    spaces: [
+        {
+            id: "home",
+            name: "Home",
+            widgets: [
+                {
+                    id: "home-pinned",
+                    kind: "list",
+                    items: ["nav:activity", "nav:artifacts", "nav:automations"],
+                },
+            ],
+            recents: [],
+        },
+    ],
+};
+
+function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+        const timer = setTimeout(finish, milliseconds);
+        signal.addEventListener("abort", finish, { once: true });
+        function finish(): void {
+            clearTimeout(timer);
+            signal.removeEventListener("abort", finish);
+            resolve();
+        }
+    });
+}
+
+/**
+ * An op with the IDs it names read through `idOf`, so one queued before a
+ * creation was answered names what the server made.
+ */
+function opRenamed(op: HappyAgentSidebarOp, idOf: (id: string) => string): HappyAgentSidebarOp {
+    switch (op.kind) {
+        case "spaceCreate":
+            return op;
+        case "spaceMove":
+            return {
+                ...op,
+                spaceId: idOf(op.spaceId),
+                afterSpaceId: op.afterSpaceId === null ? null : idOf(op.afterSpaceId),
+            };
+        case "widgetMove":
+            return {
+                ...op,
+                spaceId: idOf(op.spaceId),
+                widgetId: idOf(op.widgetId),
+                afterWidgetId: op.afterWidgetId === null ? null : idOf(op.afterWidgetId),
+            };
+        case "widgetRemove":
+            return { ...op, spaceId: idOf(op.spaceId), widgetId: idOf(op.widgetId) };
+        case "itemMove":
+            return {
+                ...op,
+                spaceId: idOf(op.spaceId),
+                widgetId: op.widgetId === null ? null : idOf(op.widgetId),
+            };
+        default:
+            return { ...op, spaceId: idOf(op.spaceId) };
+    }
+}
+
+/** Whether an op still names something made here that the server never named. */
+function opUnnamed(op: HappyAgentSidebarOp): boolean {
+    if (op.kind === "spaceCreate") return false;
+    const ids = [
+        op.spaceId,
+        ...(op.kind === "widgetMove" || op.kind === "widgetRemove" ? [op.widgetId] : []),
+        ...(op.kind === "itemMove" && op.widgetId !== null ? [op.widgetId] : []),
+    ];
+    return ids.some((id) => id.startsWith(LOCAL_PREFIX));
+}
+
+const spacesSame = (left: HappyAgentSidebarSpace, right: HappyAgentSidebarSpace): boolean =>
+    JSON.stringify(left) === JSON.stringify(right);
+
+/**
+ * The constructor opens nothing. The first subscriber follows
+ * `sidebar.updated` and reads `GET /v0/sidebar`, again whenever an event names
+ * a newer revision; every answer, a change's included, is kept only when its
+ * revision is not older than what is held.
+ */
+export function happyAgentSidebarLayoutStoreCreate(deps: {
+    readonly request: HappyCloudRequest;
+    readonly sync: HappyAgentSync;
+    readonly idCreate: () => string;
+}): HappyAgentSidebarLayoutStore {
+    const { request, sync } = deps;
+    const listeners = new Set<() => void>();
+    const life = new AbortController();
+    let confirmed: HappyAgentSidebarLayout | undefined;
+    /** The newest revision the server announced; reads go on until they hold it. */
+    let announced = -1;
+    let refresh = false;
+    let queue: Queued[] = [];
+    let writing = false;
+    let reading: AbortSignal | undefined;
+    let following: AbortController | undefined;
+    let spaceChosen: string | undefined;
+    let failure: UserError | undefined;
+    /** What the server named the things made here, by the ID they were shown under. */
+    const named = new Map<string, string>();
+    const idOf = (id: string): string => named.get(id) ?? id;
+
+    const layoutShown = (): HappyAgentSidebarLayout =>
+        queue.reduce(
+            (layout, { op }) => happyAgentSidebarOpApply(layout, op),
+            confirmed ?? LAYOUT_LOADING,
+        );
+
+    let snapshot: HappyAgentSidebarLayoutSnapshot = {
+        status: "loading",
+        spaces: LAYOUT_LOADING.spaces,
+        space: LAYOUT_LOADING.spaces[0]!,
+    };
+
+    /** Recomputes the snapshot; spaces that did not change keep their identity, so nothing showing them redraws. */
+    const publish = (): void => {
+        const before = new Map(snapshot.spaces.map((space) => [space.id, space]));
+        const kept = layoutShown().spaces.map((space) => {
+            const was = before.get(space.id);
+            return was && spacesSame(was, space) ? was : space;
+        });
+        const spaces =
+            kept.length === snapshot.spaces.length &&
+            kept.every((space, index) => space === snapshot.spaces[index])
+                ? snapshot.spaces
+                : kept;
+        const space = spaces.find((entry) => entry.id === spaceChosen) ?? spaces[0]!;
+        const status = confirmed ? "ready" : "loading";
+        if (
+            spaces === snapshot.spaces &&
+            space === snapshot.space &&
+            status === snapshot.status &&
+            failure === snapshot.failure
+        )
+            return;
+        snapshot = { status, spaces, space, ...(failure ? { failure } : {}) };
+        for (const listener of listeners) listener();
+    };
+
+    const adopt = (held: HappyAgentSidebarLayout): void => {
+        if (confirmed !== undefined && held.revision < confirmed.revision) return;
+        confirmed = held;
+    };
+
+    /** Reads the layout once more, and on until it holds the newest revision announced. */
+    const reread = (signal: AbortSignal): void => {
+        refresh = true;
+        if (reading === signal) return;
+        reading = signal;
+        void (async () => {
+            let wait = 1_000;
+            try {
+                do {
+                    refresh = false;
+                    const before = confirmed?.revision ?? -1;
+                    const held = await happyAgentSyncRead(
+                        signal,
+                        async () =>
+                            happyAgentSidebarLayoutRead(
+                                await request("GET", "v0/sidebar", undefined, undefined, signal),
+                            ),
+                        noop,
+                    );
+                    if (signal.aborted) return;
+                    if (held !== undefined) adopt(held);
+                    publish();
+                    // A read from before the change announced: once more, a little later.
+                    if (
+                        (confirmed?.revision ?? -1) <= before &&
+                        (confirmed?.revision ?? -1) < announced
+                    ) {
+                        await pause(wait, signal);
+                        wait = Math.min(wait * 2, 30_000);
+                    }
+                } while (!signal.aborted && (refresh || (confirmed?.revision ?? -1) < announced));
+            } finally {
+                if (reading === signal) reading = undefined;
+            }
+        })().catch(noop);
+    };
+
+    /** Sends the queued changes one at a time, in the order they were made. */
+    const write = async (): Promise<void> => {
+        if (writing) return;
+        writing = true;
+        try {
+            while (queue.length > 0 && !life.signal.aborted) {
+                const head = queue[0]!;
+                if (opUnnamed(head.op)) {
+                    // It names a space or widget the server refused to make: nowhere to send it.
+                    queue = queue.slice(1);
+                    publish();
+                    continue;
+                }
+                const sent = happyAgentSidebarOpRequest(head.op, head.mutationId, idOf);
+                let answer: unknown;
+                let error: unknown;
+                for (let attempt = 0; ; attempt += 1) {
+                    try {
+                        answer = await request(sent.method, sent.path, sent.body);
+                        error = undefined;
+                        break;
+                    } catch (caught) {
+                        error = caught;
+                        if (caught instanceof HappyCloudRequestRefusal || attempt + 1 >= RETRIES)
+                            break;
+                        await pause(500 * 2 ** attempt, life.signal);
+                        if (life.signal.aborted) return;
+                    }
+                }
+                if (life.signal.aborted) return;
+                const held = happyAgentSidebarLayoutRead(answer);
+                if (held !== undefined) adopt(held);
+                // A creation answers with what the server named it; later changes follow it.
+                const answered = answer as { spaceId?: unknown; widgetId?: unknown } | null;
+                if (head.op.kind === "spaceCreate" && typeof answered?.spaceId === "string") {
+                    named.set(head.op.spaceId, answered.spaceId);
+                    if (spaceChosen === head.op.spaceId) spaceChosen = answered.spaceId;
+                }
+                if (head.op.kind === "widgetCreate" && typeof answered?.widgetId === "string")
+                    named.set(head.op.widgetId, answered.widgetId);
+                queue = queue
+                    .slice(1)
+                    .map((entry) => ({ ...entry, op: opRenamed(entry.op, idOf) }));
+                if (error !== undefined) {
+                    failure = happyAgentUserError(error);
+                    // What the server holds after a change it refused or did not answer is read again.
+                    if (following !== undefined) reread(following.signal);
+                }
+                publish();
+            }
+        } finally {
+            writing = false;
+        }
+    };
+
+    const enqueue = (op: HappyAgentSidebarOp): boolean => {
+        // Nothing is changed before the server's layout is known.
+        if (life.signal.aborted || confirmed === undefined) return false;
+        const shown = layoutShown();
+        // A change that would change nothing is not sent.
+        if (happyAgentSidebarOpApply(shown, op) === shown) return false;
+        queue = [...queue, { op, mutationId: deps.idCreate() }];
+        failure = undefined;
+        publish();
+        void write();
+        return true;
+    };
+
+    const followLoop = async (signal: AbortSignal): Promise<void> => {
+        let dropped = false;
+        for await (const input of sync.follow({ signal, events: [...EVENTS] })) {
+            if (input.kind === "bootstrap" || input.kind === "reconcile") {
+                dropped = false;
+                reread(signal);
+                continue;
+            }
+            if (input.kind !== "update") continue;
+            const update = input.update;
+            if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
+            else if (update.kind === "connected") {
+                if (dropped) reread(signal);
+                dropped = false;
+            } else if (update.kind === "event") {
+                const event = update.event as { readonly type: string; readonly payload: unknown };
+                if (event.type !== "sidebar.updated") continue;
+                const revision = (event.payload as { revision?: unknown } | null)?.revision;
+                if (typeof revision === "number") {
+                    if (revision <= (confirmed?.revision ?? -1)) continue;
+                    announced = Math.max(announced, revision);
+                }
+                reread(signal);
+            }
+        }
+    };
+
+    const shownSpace = (): HappyAgentSidebarSpace => snapshot.space;
+    const activate = (id: string): void => {
+        if (spaceChosen === id) return;
+        spaceChosen = id;
+        publish();
+    };
+
+    return {
+        get: () => snapshot,
+        subscribe(listener) {
+            if (life.signal.aborted) return noop;
+            listeners.add(listener);
+            if (!following) {
+                following = new AbortController();
+                void followLoop(following.signal).catch(noop);
+                reread(following.signal);
+            }
+            return () => {
+                listeners.delete(listener);
+                if (listeners.size === 0) {
+                    following?.abort();
+                    following = undefined;
+                }
+            };
+        },
+        spaceActivate(spaceId) {
+            if (snapshot.spaces.some((space) => space.id === spaceId)) activate(spaceId);
+        },
+        spaceStep(direction) {
+            const next = snapshot.spaces[snapshot.spaces.indexOf(snapshot.space) + direction];
+            if (next) activate(next.id);
+        },
+        spaceCreate() {
+            const spaceId = `${LOCAL_PREFIX}${deps.idCreate()}`;
+            const name = `Space ${snapshot.spaces.length + 1}`;
+            if (enqueue({ kind: "spaceCreate", spaceId, name })) activate(spaceId);
+        },
+        spaceRename(spaceId, name) {
+            const trimmed = name.trim().slice(0, 64);
+            if (trimmed) enqueue({ kind: "spaceRename", spaceId, name: trimmed });
+        },
+        spaceMove: (spaceId, afterSpaceId) => {
+            enqueue({ kind: "spaceMove", spaceId, afterSpaceId });
+        },
+        spaceRemove(spaceId) {
+            const { spaces, space } = snapshot;
+            if (spaces.length <= 1) return;
+            // The window steps to a neighbour before its space goes.
+            if (space.id === spaceId) {
+                const index = spaces.indexOf(space);
+                const neighbour = spaces[index + 1] ?? spaces[index - 1];
+                if (neighbour) spaceChosen = neighbour.id;
+            }
+            enqueue({ kind: "spaceRemove", spaceId });
+        },
+        widgetCreate(widgetKind) {
+            enqueue({
+                kind: "widgetCreate",
+                spaceId: shownSpace().id,
+                widgetId: `${LOCAL_PREFIX}${deps.idCreate()}`,
+                widgetKind,
+            });
+        },
+        widgetRemove(widgetId) {
+            enqueue({ kind: "widgetRemove", spaceId: shownSpace().id, widgetId });
+        },
+        widgetMove(widgetId, afterWidgetId) {
+            enqueue({ kind: "widgetMove", spaceId: shownSpace().id, widgetId, afterWidgetId });
+        },
+        itemPin(item, kind) {
+            const space = shownSpace();
+            let widgetId = space.widgets.find((widget) => widget.kind === kind)?.id;
+            if (widgetId === undefined) {
+                widgetId = `${LOCAL_PREFIX}${deps.idCreate()}`;
+                if (
+                    !enqueue({
+                        kind: "widgetCreate",
+                        spaceId: space.id,
+                        widgetId,
+                        widgetKind: kind,
+                    })
+                )
+                    return;
+            }
+            enqueue({ kind: "itemMove", spaceId: space.id, item, widgetId });
+        },
+        itemUnpin(item) {
+            enqueue({ kind: "itemMove", spaceId: shownSpace().id, item, widgetId: null });
+        },
+        itemRemove(item) {
+            enqueue({ kind: "itemRemove", spaceId: shownSpace().id, item });
+        },
+        itemMove(item, widgetId, afterItem) {
+            enqueue({ kind: "itemMove", spaceId: shownSpace().id, item, widgetId, afterItem });
+        },
+        itemOpened(item) {
+            enqueue({ kind: "itemOpen", spaceId: shownSpace().id, item });
+        },
+        failureDismiss() {
+            if (failure === undefined) return;
+            failure = undefined;
+            publish();
+        },
+        [Symbol.dispose]() {
+            if (life.signal.aborted) return;
+            life.abort();
+            following?.abort();
+            following = undefined;
+            listeners.clear();
+        },
+    };
+}
+
+/** The layout store of a server without the new sidebar: Home as it starts, which nothing changes. */
+export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = (() => {
+    const snapshot: HappyAgentSidebarLayoutSnapshot = {
+        status: "loading",
+        spaces: LAYOUT_LOADING.spaces,
+        space: LAYOUT_LOADING.spaces[0]!,
+    };
+    return {
+        get: () => snapshot,
+        subscribe: () => noop,
+        spaceActivate: noop,
+        spaceStep: noop,
+        spaceCreate: noop,
+        spaceRename: noop,
+        spaceMove: noop,
+        spaceRemove: noop,
+        widgetCreate: noop,
+        widgetRemove: noop,
+        widgetMove: noop,
+        itemPin: noop,
+        itemUnpin: noop,
+        itemRemove: noop,
+        itemMove: noop,
+        itemOpened: noop,
+        failureDismiss: noop,
+        [Symbol.dispose]: noop,
+    };
+})();

@@ -471,6 +471,12 @@ export {
 } from "./WorkCoordinationSummary";
 export { SidebarBugReport, type SidebarBugReportProps } from "./SidebarBugReport";
 export { SidebarFooter, type SidebarFooterProps } from "./SidebarFooter";
+export { SidebarIconGrid, type SidebarIconGridProps } from "./SidebarIconGrid";
+export {
+    SidebarSpaceBar,
+    type SidebarSpaceBarProps,
+    type SidebarSpaceBarSpace,
+} from "./SidebarSpaceBar";
 export { SidebarSetupAction, type SidebarSetupActionProps } from "./SidebarSetupAction";
 export {
     SidebarConnectionAction,
