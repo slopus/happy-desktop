@@ -32,6 +32,8 @@
        stays at its end, the newest message right above the dock. */
     overflow-x: hidden;
     overflow-y: auto;
+    /* The window's height, for the room the answers may take. */
+    container-type: size;
 }
 
 /*
@@ -280,11 +282,52 @@
     justify-content: flex-start;
 }
 
+/* Many or long answers leave room for a three-line question over them, or
+   half of a shorter window: past that they scroll in the slot, and the
+   question stays in view. */
+.happy-cloud-chat__slot[data-slot="options"] {
+    align-items: flex-start;
+    max-height: max(50cqh - 84px, 100cqh - 240px);
+    overflow-y: auto;
+    scroll-padding-block: 4px 16px;
+}
+
+/* The slot reaches out by the answers' focus rings and shadows, so it clips
+   neither, and the answers stand where they would without it. */
+.happy-cloud-chat__dock:has(> .happy-cloud-chat__glide-inner > [data-slot="options"]) {
+    --happy-cloud-chat-glide-room: 12px;
+}
+
+.happy-cloud-chat__dock > .happy-cloud-chat__glide-inner:has(> [data-slot="options"]) {
+    margin: 0 -8px;
+    padding-bottom: 64px;
+}
+
 .happy-cloud-chat__options {
+    box-sizing: border-box;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
+    width: 100%;
+    padding: 4px 8px 16px;
+}
+
+/* A long answer wraps inside its pill at its own size. */
+.happy-cloud-chat__option.happy-button[data-size="large"] {
+    max-width: 100%;
+    min-height: 44px;
+    height: auto;
+    padding-block: 11px;
+    border-radius: 22px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.happy-cloud-chat__option .happy-button__content,
+.happy-cloud-chat__option .happy-button__label {
+    min-width: 0;
+    flex-shrink: 1;
 }
 
 @keyframes happy-cloud-chat-answer {
