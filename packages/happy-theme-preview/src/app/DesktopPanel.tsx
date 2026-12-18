@@ -9,7 +9,6 @@ import { PanelHeader } from "happy-desktop-ui/src/PanelHeader";
 import { Sidebar } from "happy-desktop-ui/src/Sidebar";
 import { Switch } from "happy-desktop-ui/src/Switch";
 import { ThemeScope } from "happy-desktop-ui/src/ThemeScope";
-import type { CSSProperties } from "react";
 import type { Theme } from "../core/themeValidate";
 
 const noop = () => {};
@@ -50,13 +49,9 @@ export function DesktopPanel(props: { theme: Theme }) {
     return (
         <ThemeScope
             customTheme={{ base: props.theme.base, colors: props.theme.colors }}
-            mode="custom"
+            mode={`custom:${props.theme.id}`}
         >
-            <div
-                className="desktop-window"
-                data-panel="desktop"
-                style={ownBubbleStyle(props.theme)}
-            >
+            <div className="desktop-window" data-panel="desktop">
                 <div className="desktop-window__shell">
                     <AppShell
                         sidebar={
@@ -204,19 +199,4 @@ export function DesktopPanel(props: { theme: Theme }) {
             </div>
         </ThemeScope>
     );
-}
-
-/**
- * Desktop's rule for the reader's own bubble (happy-desktop-ui `ThemeScope` on
- * the custom-themes-desktop branch): it paints from the messaging colours, and
- * a theme that sets `user-message-background` or `user-message-text` recolours
- * those too. Applied here until that ThemeScope reaches this branch.
- */
-function ownBubbleStyle(theme: Theme): CSSProperties {
-    const style: Record<string, string> = {};
-    const background = theme.colors["user-message-background"];
-    const text = theme.colors["user-message-text"];
-    if (background) style["--happy-messaging-own-background"] = background;
-    if (text) style["--happy-messaging-own-text"] = text;
-    return style as CSSProperties;
 }
