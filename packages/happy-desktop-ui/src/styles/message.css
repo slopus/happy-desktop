@@ -1809,6 +1809,13 @@
     align-self: flex-start;
 }
 
+/* The reader's own files and recordings stand on the bubble's side. */
+.happy-message[data-own]
+    .happy-message__attachments
+    > :is(.happy-file-attachment, .happy-conversation-video) {
+    align-self: flex-end;
+}
+
 .happy-conversation-video {
     display: flex;
     align-items: stretch;
