@@ -87,6 +87,9 @@
     margin: 0;
     padding: 0;
     overflow-y: auto;
+    /* Tabbing to a control the window has scrolled out of view stops short
+       of the edge, so its focus ring stays inside the scrollport. */
+    scroll-padding-block: 8px;
 }
 
 /*
