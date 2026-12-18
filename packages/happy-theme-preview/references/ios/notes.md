@@ -20,17 +20,23 @@ Figtree-Bold size=17.0 xHeight=8.5 capHeight=11.9 ascender=16.15 descender=-4.25
 is `SidebarLineChanges.font`, the home rows' +/- line counts, which these
 shots don't show.)
 
-Faces in these screens (`Sources/HappyUI/Agents/Fonts.swift`):
+Faces in these screens, as the view dumps (`views/`) record them:
 
-- Interface text, nav titles ("Appearance", "Landing page copy"), the
-  server picker, rows, section headers, messages, the composer: **Figtree**
-  (`Figtree-Regular` / `-Medium` / `-SemiBold` / `-Bold`), bundled from
-  desktop's woff2.
-- Code blocks, the "Hide traces · 1 tool" control and the file name in
-  "Edit theme.ts +2 −1": **JetBrains Mono** (`JetBrainsMono-Regular` /
-  `-Bold`).
-- System font (SF Pro, `.SFUI`): only the status bar (9:41, signal, battery),
-  drawn by iOS. Nothing in the app's own UI in these shots falls back to SF.
+- Home rows (drawn bitmaps): titles `Figtree-Medium` 17 (`Figtree-Bold` when
+  unread or new, `-SemiBold` when selected); section headings
+  `Figtree-Medium` 13, uppercased, kern 0.26 pt (0.02 em). The server picker in the header: `IBMPlexSans-SemiBold` 16.
+- Nav titles ("Landing page copy", "Appearance"): `IBMPlexSans-SemiBold` 17;
+  the chat's "online" subtitle: `IBMPlexSans-Regular` 13.
+- Chat messages, "Done.", "Completed in 10s": `Figtree-Regular` 16 on a 24 pt
+  line (bold runs `Figtree-Bold` 16); "Edit": `Figtree-Medium` 14.
+- Code block, "Hide traces · 1 tool", "theme.ts", "+2 −1", the "ts" label:
+  **IBM Plex Mono** (`IBMPlexMono-Regular` / `-SemiBold`, 11–14), not
+  JetBrains Mono.
+- Composer: placeholder `IBMPlexSans-Regular` 16, "Opus 5 · Medium"
+  `IBMPlexSans-Regular` 14.
+- Settings › Appearance rows: `Figtree-Regular` 17, footers `Figtree-Regular` 13.
+- System font (SF, `.SFUI-*`): the status bar, and the bubble's time
+  "9:40 AM" (`.SFUI-Regular` 11). A few hidden or empty UIKit labels are SF too.
 
 ## Determinism
 
@@ -52,3 +58,29 @@ Faces in these screens (`Sources/HappyUI/Agents/Fonts.swift`):
   toggles keep iOS green: that is the app as built, not a capture artefact.
 - The diff tool call shows as one line ("Edit theme.ts +2 −1"); tapping it
   pushes a separate tool screen, so no inline open-diff state exists.
+
+## View dumps (`views/`)
+
+`views-<screen>.json` for home-light, chat-light, appearance-light and
+chat-gruvbox-dark, written by the harness's `-dumpViews <name>` six seconds
+after launch (same flags as the screenshots; the screen at that moment was
+checked pixel-identical to the committed PNG). Each node: `class`, `frame`
+in window points `[x, y, w, h]`, `alpha`, `hidden`, `clips`, corner radius /
+curve / masked corners, border, shadow, `backgroundColor` / `tintColor`
+resolved for that view's traits as `#rrggbbaa` (sRGB), text with font
+(name, size, metrics), text colour and attributed runs (kern, paragraph line
+heights, baseline offset), image size, sublayers (shapes, gradients), then
+`subviews`.
+
+Drawn content has no subviews, so the drawing's values are added:
+- Home rows (`SidebarItemView`): `drawing.origin` (window point of the row's
+  slot) and `drawing.entry` (`SidebarItemDrawing`: the row and its
+  `frame` rects, relative to `origin`), plus `title` runs, the section
+  heading's font/kern/colour, separator colour and detail font.
+- Chat rows (`AgentChatRowView` / `ChatPlanView`): `plan.origin` and
+  `plan.items`: boxes (frame, radius/radii, fill, border, depth shadow
+  colour, all resolved, with their theme role), texts (`[layout, frame]`,
+  the layout carrying runs and each laid-out line's rect, baseline and
+  words), icons (glyph name, size, frame, tint) and the code block's
+  `scroller` (a nested plan). Frames are relative to `plan.origin`.
+  `ChatOffMainTextView` nodes repeat their text as `textLayout`.
