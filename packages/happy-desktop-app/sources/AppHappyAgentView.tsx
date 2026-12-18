@@ -8016,6 +8016,12 @@ function HappyAgentCommandPalette(
     // The list's own flat order, so the index the reader arrows through and the
     // order they are looking at cannot come apart.
     const length = commandPaletteResultsRows(sections).length;
+    // Nothing found here is no answer yet while the Happy Agent is still looking.
+    const paletteEmpty = !palette.query.trim()
+        ? { emptyLabel: "Nothing recent yet" }
+        : search.status === "searching" && search.query === palette.query.trim()
+          ? { emptyLabel: "Searching…" }
+          : { emptyDescription: "Try a different search.", emptyLabel: "No results" };
     // A chat that stays highlighted for a moment is loaded ahead of Enter, as one whose sidebar
     // row the pointer rests on is, so committing it shows the conversation at once.
     const highlighted = useRef<CommandPaletteRow | undefined>(undefined);
@@ -8080,9 +8086,7 @@ function HappyAgentCommandPalette(
             >
                 <CommandPaletteResults
                     activeIndex={palette.activeIndex}
-                    {...(palette.query.trim()
-                        ? { emptyDescription: "Try a different search.", emptyLabel: "No results" }
-                        : { emptyLabel: "Nothing recent yet" })}
+                    {...paletteEmpty}
                     label="Search results"
                     onActiveIndexChange={(index) => {
                         props.store.activeIndexUpdate(index);
