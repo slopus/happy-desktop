@@ -1606,6 +1606,13 @@ export type HappyAgentWorkspaceOutput =
           readonly removed: readonly HappyAgentSessionLocation[];
           readonly open?: HappyAgentSessionLocation;
       }
+    /**
+     * A new thread was asked for and the reader's empty draft task opened
+     * instead. It is new to the reader, so the owner puts it where a new
+     * draft stands: on top of the sidebar's recents, as the host does with
+     * the one it makes.
+     */
+    | { readonly type: "taskDraftReopened"; readonly taskId: string }
     /** A reader-initiated act finished; the owner decides whether anyone hears of it. */
     | { readonly type: "activityRecorded"; readonly activity: HappyAgentActivity };
 
@@ -7493,6 +7500,7 @@ export function happyAgentWorkspaceStoreCreate(
                 groupId: existing.workspaceId,
                 sessionId: existing.conversation.id as HappyAgentSessionId,
             };
+            output({ type: "taskDraftReopened", taskId: existing.id });
         } else {
             const models = client.models.get();
             const selection = models.type === "ready" ? models.defaultSelection : undefined;

@@ -68,6 +68,7 @@ import {
     userEnvironmentReportRead,
     happyAgentProfileRead,
     happyAgentProfileWireSaved,
+    happyAgentSidebarWidgetOf,
 } from "happy-desktop-state";
 import { composerTypingFocusAtEnd, imageCropOpen } from "happy-desktop-ui";
 import { desktopDeviceId, desktopEnvironmentWatch } from "./desktopEnvironment";
@@ -1010,6 +1011,21 @@ export function happyAgentConnectionOpen(input: {
                         case "subtasksRemoved":
                             input.deps.subtasksForget(event.removed, event.open);
                             return;
+                        case "taskDraftReopened": {
+                            // On top of the shown space's recents, where a new
+                            // draft stands; a pinned one stays in its widget.
+                            const layout = disposed ? undefined : client.sidebarLayout();
+                            const key = `task:${event.taskId}` as const;
+                            const space = layout?.get().space;
+                            if (
+                                layout &&
+                                space &&
+                                space.recents[0] !== key &&
+                                !happyAgentSidebarWidgetOf(space, key)
+                            )
+                                layout.itemMove(key, null, null);
+                            return;
+                        }
                         case "activityRecorded":
                             input.deps.activity?.(event.activity);
                             return;
