@@ -126,6 +126,8 @@
     --qr-code-mark: #6e6e73;
     /* A QR code's modules, black in every theme so a camera always reads them. */
     --qr-code-module: #000000;
+    /* Around a streamed screen's picture: black in every theme, as a player is. */
+    --video-letterbox: #000000;
     /* The QR tile's edge: a hairline on a light page, where a shadow reads as
        smudge, and a lifting shadow in the dark, where a white tile needs no line. */
     --qr-code-border: var(--divider);

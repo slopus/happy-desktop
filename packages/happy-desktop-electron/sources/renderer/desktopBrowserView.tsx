@@ -433,6 +433,18 @@ export class DesktopBrowserGuest extends Component<
             }, failed);
             return;
         }
+        // A web preview's profile is the preview's own; main reads its port
+        // from the preview's server and admits nothing else.
+        if (target.preview) {
+            if (!desktop.browserPreviewProfileOpen) {
+                failed(new Error("Update Happy to open previews."));
+                return;
+            }
+            void desktop.browserPreviewProfileOpen(target.preview).then(({ partition }) => {
+                if (generation === this.proxyGeneration) this.setState({ partition });
+            }, failed);
+            return;
+        }
         // A live artifact's network is fixed when the artifact is made.
         if (target.artifactId !== undefined) {
             this.profileOpen(target.connectionId, target.networkId, generation, failed);
@@ -483,7 +495,7 @@ export class DesktopBrowserGuest extends Component<
             ?.browserNetworkProfileOpen?.(
                 artifactId !== undefined
                     ? { connectionId, networkId, artifactId }
-                    : target && target.artifactId === undefined && !target.local
+                    : target && target.artifactId === undefined && !target.local && !target.preview
                       ? {
                             connectionId,
                             networkId,
@@ -631,9 +643,11 @@ function browserTargetKey(target: BrowserContentTarget | undefined): string {
     return JSON.stringify(
         target.local
             ? ["local"]
-            : target.artifactId === undefined
-              ? ["tab", target.connectionId, target.workspaceId, target.agentId, target.networkId]
-              : ["artifact", target.connectionId, target.artifactId, target.networkId],
+            : target.preview
+              ? ["preview", target.preview.connectionId, target.preview.previewId]
+              : target.artifactId === undefined
+                ? ["tab", target.connectionId, target.workspaceId, target.agentId, target.networkId]
+                : ["artifact", target.connectionId, target.artifactId, target.networkId],
     );
 }
 

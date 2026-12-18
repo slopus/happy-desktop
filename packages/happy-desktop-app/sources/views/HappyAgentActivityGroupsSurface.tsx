@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import type {
+    HappyAgentActivitiesAgentSnapshot,
     HappyAgentActivitiesAgentStore,
     HappyAgentClockStore,
     HappyAgentWorkspaceStore,
@@ -8,20 +9,41 @@ import { HappyAgentActivityGroups, type HappyAgentActivityCardActions } from "ha
 import { activityCardOf } from "../activityPresentation";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
 
+const ACTIVITIES_NONE: HappyAgentActivitiesAgentSnapshot = {
+    availability: "unsupported",
+    own: [],
+    subagents: [],
+    history: [],
+    historyHasMore: false,
+    historyLoadingMore: false,
+    loading: false,
+    error: null,
+};
+const activitiesNoneGet = () => ACTIVITIES_NONE;
+const activitiesNoneSubscribe = () => () => undefined;
+
 /**
  * One conversation's activities in its side panel's Activity tab: its own
  * open cards, its subagents', and what it finished. On a server without
  * `capabilities.activities` nothing is drawn, and the tab reads as before.
  */
 export function HappyAgentActivityGroupsSurface(props: {
-    store: HappyAgentActivitiesAgentStore;
+    /** Absent on a server without `capabilities.activities`, where only previews lead. */
+    store: HappyAgentActivitiesAgentStore | undefined;
+    /** The previews its agent has open, leading the groups. */
+    previews?: ReactNode;
     workspace: HappyAgentWorkspaceStore;
     clock: HappyAgentClockStore;
     /** Opens a subagent's conversation from its card's header. */
     onAgentOpen?: (agentId: string) => void;
     actions?: HappyAgentActivityCardActions;
 }) {
-    const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    const store = props.store;
+    const snapshot = useSyncExternalStore(
+        store?.subscribe ?? activitiesNoneSubscribe,
+        store?.get ?? activitiesNoneGet,
+        store?.get ?? activitiesNoneGet,
+    );
     // The workspace repaints as a transcript streams; its list is read once a frame.
     const workspace = useSyncExternalStore(
         reactFrameSubscribe(props.workspace),
@@ -29,7 +51,15 @@ export function HappyAgentActivityGroupsSurface(props: {
         props.workspace.get,
     );
     const now = useSyncExternalStore(props.clock.subscribe, props.clock.get, props.clock.get);
-    if (snapshot.availability !== "available") return null;
+    if (snapshot.availability !== "available" || store === undefined)
+        return props.previews === undefined ? null : (
+            <HappyAgentActivityGroups
+                history={[]}
+                own={[]}
+                previews={props.previews}
+                subagents={[]}
+            />
+        );
     const list = workspace.list;
     const world = { bots: list.bots, tasks: [...list.taskDirectory, ...list.tasksArchived] };
     const host = { ...(props.actions ? { actions: props.actions } : {}) };
@@ -41,7 +71,8 @@ export function HappyAgentActivityGroupsSurface(props: {
             }))}
             historyHasMore={snapshot.historyHasMore}
             historyLoadingMore={snapshot.historyLoadingMore}
-            onHistoryMore={props.store.historyNextLoad}
+            onHistoryMore={store.historyNextLoad}
+            {...(props.previews === undefined ? {} : { previews: props.previews })}
             own={snapshot.own.map((activity) => ({
                 id: activity.id,
                 ...activityCardOf(activity, world, now, host),

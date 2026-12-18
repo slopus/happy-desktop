@@ -8,6 +8,7 @@ import { Value } from "@sinclair/typebox/value";
 import type {
     DesktopBrowserCommand,
     DesktopBrowserNetwork,
+    DesktopBrowserPreviewRequest,
     DesktopBrowserProfileRequest,
     DesktopBrowserProxyTarget,
 } from "../shared/desktopContract";
@@ -103,6 +104,19 @@ export function desktopBrowserProfileRequestValidate(value: unknown): DesktopBro
             ),
             agentId: boundedString(asked.agentId, "The Happy Agent browser agent identity", 256),
         },
+    };
+}
+
+export function desktopBrowserPreviewRequestValidate(value: unknown): DesktopBrowserPreviewRequest {
+    if (typeof value !== "object" || value === null)
+        throw new Error("The browser preview is invalid.");
+    const asked = value as { readonly connectionId?: unknown; readonly previewId?: unknown };
+    const previewId = boundedString(asked.previewId, "The browser preview identity", 64);
+    // A preview's id is the server's CUID2.
+    if (!/^[a-z][a-z0-9]{23}$/u.test(previewId)) throw new Error("The browser preview is invalid.");
+    return {
+        connectionId: boundedString(asked.connectionId, "The browser preview server", 256),
+        previewId,
     };
 }
 

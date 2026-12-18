@@ -1,4 +1,6 @@
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import { happyAgentPreviewIdRead } from "../previews/previewRead.js";
+import type { HappyAgentPreviewId } from "../previews/previewTypes.js";
 import { cuid2Create } from "../utils/cuid2Create.js";
 import type {
     HappyAgentBotSubtask,
@@ -36,6 +38,14 @@ export type HappyAgentTaskLayoutTab =
           readonly kind: "browser";
           readonly agentId: HappyAgentSessionId;
           readonly url: string;
+      }
+    | {
+          readonly id: HappyAgentTaskLayoutTabId;
+          readonly kind: "preview";
+          /** A web page or screen stream an agent opened on its computer. */
+          readonly previewId: HappyAgentPreviewId;
+          /** The agent that opened it. */
+          readonly agentId: HappyAgentSessionId;
       }
     | {
           readonly id: HappyAgentTaskLayoutTabId;
@@ -180,8 +190,8 @@ export function happyAgentTaskLayoutSizeShown(
 
 /**
  * What a tab points at, for the one-of-each rules: one chat per
- * agent, one tab per artifact, one Files per agent, one tab per file. A
- * browser page may be open twice.
+ * agent, one tab per artifact, one Files per agent, one tab per file, one
+ * tab per preview. A browser page may be open twice.
  */
 function targetOf(tab: HappyAgentTaskLayoutTab): string | undefined {
     switch (tab.kind) {
@@ -191,6 +201,8 @@ function targetOf(tab: HappyAgentTaskLayoutTab): string | undefined {
             return `artifact:${tab.artifactId}`;
         case "files":
             return `files:${tab.agentId}`;
+        case "preview":
+            return `preview:${tab.previewId}`;
         case "file":
             return `file:${tab.agentId}:${tab.path}`;
         case "browser":
@@ -371,6 +383,9 @@ function tabParse(value: unknown): HappyAgentTaskLayoutTab | undefined {
         };
     if (tab.kind === "browser" && agentId !== undefined && typeof tab.url === "string")
         return { id, kind: "browser", agentId, url: tab.url };
+    const previewId = happyAgentPreviewIdRead(tab.previewId);
+    if (tab.kind === "preview" && agentId !== undefined && previewId !== undefined)
+        return { id, kind: "preview", previewId, agentId };
     if (
         tab.kind === "file" &&
         agentId !== undefined &&

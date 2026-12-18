@@ -78,6 +78,7 @@ export type HappyCloudEventType =
     | "activity.updated"
     | "activity.completed"
     | "activity.removed"
+    | "previews.preview.updated"
     | "automaton.created"
     | "automaton.updated"
     | "automaton.archived"

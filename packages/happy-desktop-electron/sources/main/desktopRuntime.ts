@@ -44,7 +44,7 @@ import type { DeviceBridgeHost } from "./deviceBridgeHost";
 import { happyAgentRendererOrigin, type HappyAgentRendererProxy } from "./happyAgentRendererProxy";
 import { happyAgentHttpProxyCreate, type HappyAgentHttpProxyHandle } from "./happyAgentHttpProxy";
 import type { Duplex } from "node:stream";
-import type { HappyCloudBrowser } from "./happyCloudBrowser";
+import type { HappyCloudBrowser, HappyCloudWebPreview } from "./happyCloudBrowser";
 import { happyCloudServerNameOf } from "../shared/happyCloud";
 
 export type HappyAgentHttpProxyStart = (
@@ -349,6 +349,42 @@ export class DesktopRuntime implements AsyncDisposable {
         if (!this.browserNetworkCloud(network.connectionId) || !this.happyCloudBrowser)
             return () => undefined;
         return this.happyCloudBrowser.idleReclaimRegister(network.connectionId!, reclaim);
+    }
+
+    /**
+     * Reads a web preview of a Happy Cloud server: the port its page is on.
+     * Previews exist only on Happy Cloud.
+     */
+    async browserPreviewRead(
+        connectionId: string,
+        previewId: string,
+        signal?: AbortSignal,
+    ): Promise<HappyCloudWebPreview> {
+        if (!this.browserNetworkCloud(connectionId))
+            throw new Error("Only a Happy Cloud server keeps previews.");
+        return await this.happyCloudBrowserRequire().previewRead(connectionId, previewId, signal);
+    }
+
+    /** Opens one raw stream to a web preview's port, which only its server names. */
+    async browserPreviewTunnelOpen(
+        connectionId: string,
+        previewId: string,
+        signal: AbortSignal,
+    ): Promise<Duplex> {
+        if (!this.browserNetworkCloud(connectionId))
+            throw new Error("Only a Happy Cloud server keeps previews.");
+        return await this.happyCloudBrowserRequire().previewTunnelOpen(
+            connectionId,
+            previewId,
+            signal,
+        );
+    }
+
+    /** Has a preview profile's unused kept tunnels given back when the server's limit is reached. */
+    browserPreviewReclaimRegister(connectionId: string, reclaim: () => void): () => void {
+        if (!this.browserNetworkCloud(connectionId) || !this.happyCloudBrowser)
+            return () => undefined;
+        return this.happyCloudBrowser.idleReclaimRegister(connectionId, reclaim);
     }
 
     private happyCloudBrowserRequire(): HappyCloudBrowser {

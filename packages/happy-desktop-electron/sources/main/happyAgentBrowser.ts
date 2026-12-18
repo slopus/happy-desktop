@@ -145,6 +145,68 @@ export class HappyAgentBrowser {
         }
     }
 
+    /**
+     * A web preview's profile: kept only in memory and the preview's alone,
+     * so nothing a page stores outlives the app or reaches another preview.
+     */
+    static previewPartition(connectionId: string, previewId: string): string {
+        const identity = createHash("sha256")
+            .update(JSON.stringify(["preview", connectionId, previewId]))
+            .digest("hex");
+        return `happy-preview-${identity}`;
+    }
+
+    /**
+     * A web preview's profile: its pages reach only `localhost:<port>` of the
+     * agent's computer, each connection a raw stream the preview's server
+     * opens to that port. Every other address is refused before it leaves.
+     */
+    static async preview(
+        session: Session,
+        preview: {
+            readonly connectionId: string;
+            readonly previewId: string;
+            readonly port: number;
+        },
+        runtime: Pick<DesktopRuntime, "browserPreviewTunnelOpen" | "browserPreviewReclaimRegister">,
+    ): Promise<HappyAgentBrowser> {
+        const port = String(preview.port);
+        const proxy = await happyAgentBrowserProxyCreate({
+            destinations: new Set([`localhost:${port}`, `127.0.0.1:${port}`]),
+            openDestination: (_authority, signal) =>
+                runtime.browserPreviewTunnelOpen(preview.connectionId, preview.previewId, signal),
+        });
+        const browser = new HappyAgentBrowser(session, proxy, false, {
+            origin: `http://localhost:${port}`,
+            port,
+        });
+        browser.#reclaimEnd = runtime.browserPreviewReclaimRegister(preview.connectionId, () =>
+            proxy.idleClose(),
+        );
+        try {
+            browser.requestGuardInstall();
+            const route = `PROXY 127.0.0.1:${proxy.port}`;
+            await session.setProxy({
+                mode: "fixed_servers",
+                proxyRules: `http://127.0.0.1:${proxy.port}`,
+                // Chromium otherwise sends loopback directly to the desktop.
+                proxyBypassRules: "<-loopback>",
+            });
+            await session.closeAllConnections();
+            const routes = await Promise.all(
+                [`http://localhost:${port}/`, `ws://127.0.0.1:${port}/`].map((address) =>
+                    session.resolveProxy(address),
+                ),
+            );
+            if (routes.some((resolved) => resolved !== route))
+                throw new Error("Chromium could not establish the preview's route.");
+            return browser;
+        } catch (error) {
+            browser.close();
+            throw error;
+        }
+    }
+
     /** The person's own profile, in `localPartition`'s session: no proxy, no network. */
     static async local(session: Session): Promise<HappyAgentBrowser> {
         return await HappyAgentBrowser.directCreate(session);
@@ -177,18 +239,40 @@ export class HappyAgentBrowser {
         readonly proxy: HappyAgentBrowserProxyHandle | undefined,
         /** A live artifact's profile, whose pages are the artifact's author's to inspect. */
         readonly artifact: boolean,
+        /** A web preview's one origin, the only place its pages may be. */
+        readonly pinned?: { readonly origin: string; readonly port: string },
     ) {}
+
+    /** Whether an address is on this profile's pinned origin; any address when none is. */
+    onOrigin(candidate: string): boolean {
+        if (!this.pinned) return true;
+        try {
+            const address = new URL(candidate);
+            return (
+                ["http:", "ws:"].includes(address.protocol) &&
+                ["localhost", "127.0.0.1"].includes(address.hostname) &&
+                address.port === this.pinned.port &&
+                !address.username &&
+                !address.password
+            );
+        } catch {
+            return false;
+        }
+    }
 
     /** Only web addresses load, and nothing at all once the profile is closed. */
     private requestGuardInstall(): void {
         this.session.webRequest.onBeforeRequest((details, callback) => {
             const protocol = new URL(details.url).protocol;
+            const inline = ["about:", "data:", "blob:"].includes(protocol);
             callback({
                 cancel:
                     this.#closed ||
                     !["http:", "https:", "ws:", "wss:", "about:", "data:", "blob:"].includes(
                         protocol,
-                    ),
+                    ) ||
+                    // A preview's pages load nothing from anywhere but its origin.
+                    (!inline && !this.onOrigin(details.url)),
             });
         });
     }
@@ -210,7 +294,12 @@ export class HappyAgentBrowser {
     }
 
     popupAllowed(guest: WebContents, candidate: string): boolean {
-        return !this.#closed && this.owns(guest) && browserAddress(candidate) !== undefined;
+        return (
+            !this.#closed &&
+            this.owns(guest) &&
+            browserAddress(candidate) !== undefined &&
+            this.onOrigin(candidate)
+        );
     }
 
     async command(contents: WebContents, command: DesktopBrowserCommand): Promise<void> {
@@ -226,6 +315,8 @@ export class HappyAgentBrowser {
         else if (command.action === "load") {
             const address = browserAddress(command.url);
             if (!address) throw new Error("The browser address is invalid.");
+            if (address !== "about:blank" && !this.onOrigin(address))
+                throw new Error("A preview shows only its own page.");
             await contents.loadURL(address);
         } else {
             const history = contents.navigationHistory;

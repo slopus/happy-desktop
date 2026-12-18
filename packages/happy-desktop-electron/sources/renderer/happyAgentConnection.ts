@@ -253,6 +253,8 @@ export interface HappyAgentSession {
     readonly feed: import("happy-desktop-state").HappyAgentFeed;
     /** Agents' live activities, on Happy Cloud; undefined elsewhere. */
     readonly activities: () => import("happy-desktop-state").HappyAgentActivities | undefined;
+    /** What agents opened on their computers, on Happy Cloud; undefined elsewhere. */
+    readonly previews: () => import("happy-desktop-state").HappyAgentPreviews | undefined;
     readonly automata: () => import("happy-desktop-state").HappyAgentAutomata | undefined;
     readonly conversationReads: () =>
         | import("happy-desktop-state").HappyAgentConversationReadsStore
@@ -1155,6 +1157,7 @@ export function happyAgentConnectionOpen(input: {
                     spaces: () => client.spaces(),
                     feed: client.feed(),
                     activities: () => client.activities(),
+                    previews: () => client.previews(),
                     automata: () => client.automata(),
                     conversationReads: () => client.conversationReads(),
                     messageWindowSupported: () => client.messageWindowSupported(),

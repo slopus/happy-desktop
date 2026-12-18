@@ -99,6 +99,7 @@ export type BrowserContentTarget =
           readonly networkId?: string;
           readonly artifactId?: undefined;
           readonly local?: undefined;
+          readonly preview?: undefined;
       }
     /**
      * A page in the person's own profile: loaded directly from this computer,
@@ -110,6 +111,18 @@ export type BrowserContentTarget =
           readonly local: true;
           readonly artifactId?: undefined;
           readonly networkId?: undefined;
+          readonly preview?: undefined;
+      }
+    /**
+     * A web preview an agent opened on a port of its computer, on a Happy
+     * Cloud server: the page reaches only that port, through the server's
+     * tunnel for the preview, in a profile of the preview's own.
+     */
+    | {
+          readonly preview: { readonly connectionId: string; readonly previewId: string };
+          readonly artifactId?: undefined;
+          readonly networkId?: undefined;
+          readonly local?: undefined;
       }
     /**
      * A live artifact's page, on the network the artifact was made on, through
@@ -121,6 +134,7 @@ export type BrowserContentTarget =
           readonly artifactId: string;
           readonly networkId: string;
           readonly local?: undefined;
+          readonly preview?: undefined;
           /**
            * The agent asked again for the network when Happy Agent no longer
            * knows it; the page is retried only if that agent names the same

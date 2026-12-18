@@ -28,6 +28,8 @@ import {
     type HappyAgentShareItem,
     type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutStore,
+    type HappyAgentPreviewId,
+    type HappyAgentPreviewsAgentSnapshot,
 } from "happy-desktop-state";
 import {
     HappyMessagingDialogs,
@@ -599,6 +601,11 @@ import {
 } from "./views/HappyAgentUserProfileSurface";
 import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentActivityGroupsSurface } from "./views/HappyAgentActivityGroupsSurface";
+import {
+    ComputerPreviewGroupSurface,
+    ComputerPreviewHeaderButtonSurface,
+    ComputerPreviewTabView,
+} from "./views/ComputerPreviewSurfaces";
 import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
 import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
@@ -654,6 +661,15 @@ import { agentUpdateCardView, type AgentUpdateCatalog } from "./agentUpdateCardV
 const PEOPLE_NONE: ReadonlyMap<string, string> = new Map();
 const peopleNoop = () => PEOPLE_NONE;
 const peopleSubscribeNoop = () => () => undefined;
+/** No previews, where the server keeps none or no conversation is open. */
+const PREVIEWS_NONE: HappyAgentPreviewsAgentSnapshot = {
+    availability: "unsupported",
+    items: [],
+    loading: false,
+    error: null,
+};
+const previewsNoneGet = () => PREVIEWS_NONE;
+const previewsNoneSubscribe = () => () => undefined;
 
 const sidebarDaemonUnavailable: AppHappyAgentDaemonSnapshot = {
     install: { phase: "idle" },
@@ -1241,6 +1257,12 @@ export interface AppHappyAgentSession {
      * (`capabilities.activities`); absent or undefined elsewhere.
      */
     readonly activities?: () => import("happy-desktop-state").HappyAgentActivities | undefined;
+    /**
+     * What agents opened on their computers for people to see, on a Happy
+     * Cloud server: each store says through its availability whether the
+     * server keeps them (`capabilities.previews`); absent or undefined elsewhere.
+     */
+    readonly previews?: () => import("happy-desktop-state").HappyAgentPreviews | undefined;
     /**
      * Automata on a Happy Cloud server: their status and visible chat, never
      * their transcript. The list says through its availability whether the
@@ -7153,6 +7175,9 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     {...(active.session.activities?.()
                         ? { activities: active.session.activities() }
                         : {})}
+                    {...(active.session.previews?.()
+                        ? { previews: active.session.previews() }
+                        : {})}
                     onActivityAgentOpen={(agentId) => activityAgentOpen(active, agentId)}
                     {...(active.taskRepositories
                         ? { taskRepositories: active.taskRepositories }
@@ -10220,6 +10245,8 @@ interface HappyAgentWorkspaceSurfaceProps {
      * tab lists for the open conversation's agent.
      */
     activities?: import("happy-desktop-state").HappyAgentActivities;
+    /** What agents opened on their computers, which the Activity tab and the header offer. */
+    previews?: import("happy-desktop-state").HappyAgentPreviews;
     /** Opens the conversation of the agent an activity belongs to. */
     onActivityAgentOpen?: (agentId: string) => void;
     /** Shows an HTML artifact opened beside the conversation as a site of its own. */
@@ -11347,12 +11374,39 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         props.activities?.availability() === "available" && props.chatId
             ? props.activities.agent(props.chatId)
             : undefined;
+    // The open conversation's agent's previews, on a server that keeps them.
+    // They open as tabs of a task's side pane, so only a task offers them.
+    const previewOpen = (previewId: HappyAgentPreviewId) => {
+        if (props.chatId === undefined) return;
+        taskTabOpen({
+            kind: "preview",
+            previewId,
+            agentId: props.chatId as HappyAgentSessionId,
+        });
+    };
+    const previewStore =
+        props.previews && props.chatId ? props.previews.agent(props.chatId) : undefined;
+    const previewItems = useSyncExternalStore(
+        previewStore?.subscribe ?? previewsNoneSubscribe,
+        previewStore?.get ?? previewsNoneGet,
+        previewStore?.get ?? previewsNoneGet,
+    ).items;
+    // Previews lead the Activity tab only while there are some to open.
+    const previewsLead =
+        previewStore !== undefined && taskPanes !== undefined && previewItems.length > 0;
     const activityGroupsOf = (
-        store: import("happy-desktop-state").HappyAgentActivitiesAgentStore,
+        store: import("happy-desktop-state").HappyAgentActivitiesAgentStore | undefined,
     ) => (
         <HappyAgentActivityGroupsSurface
             clock={props.clock}
             {...(props.onActivityAgentOpen ? { onAgentOpen: props.onActivityAgentOpen } : {})}
+            {...(previewsLead && previewStore
+                ? {
+                      previews: (
+                          <ComputerPreviewGroupSurface onOpen={previewOpen} store={previewStore} />
+                      ),
+                  }
+                : {})}
             store={store}
             workspace={props.workspace}
         />
@@ -12446,6 +12500,17 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     icon: fileTabIcon(tab.path, "file"),
                     label: tab.path.split("/").at(-1) ?? tab.path,
                 };
+            case "preview": {
+                const listed = previewItems.find((preview) => preview.id === tab.previewId);
+                const read = listed ? undefined : props.previews?.preview(tab.previewId).get();
+                const preview = listed ?? (read?.type === "ready" ? read.value : undefined);
+                return {
+                    id,
+                    closable,
+                    icon: preview?.kind === "screen" ? "laptop" : "globe",
+                    label: preview?.title ?? "Preview",
+                };
+            }
         }
     };
     const taskArtifactLive = props.browserContent
@@ -12459,7 +12524,15 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         <EmptyState
             action={{ label: "Close tab", onClick: () => taskTabClose(tab.id) }}
             description="The agent it belongs to was archived or is not part of this task."
-            icon={tab.kind === "chat" ? "chat" : tab.kind === "files" ? "files" : "doc"}
+            icon={
+                tab.kind === "chat"
+                    ? "chat"
+                    : tab.kind === "files"
+                      ? "files"
+                      : tab.kind === "preview"
+                        ? "globe"
+                        : "doc"
+            }
             size="panel"
             title={tab.kind === "chat" ? "Chat unavailable" : "Files unavailable"}
         />
@@ -12614,6 +12687,27 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     />
                 );
             }
+            case "preview":
+                return props.previews ? (
+                    <ComputerPreviewTabView
+                        {...(props.browserContent ? { browserContent: props.browserContent } : {})}
+                        browserConnectionId={props.browserConnectionId}
+                        chrome={chrome}
+                        onClose={() => taskTabClose(tab.id)}
+                        previewId={tab.previewId}
+                        previews={props.previews}
+                    />
+                ) : (
+                    framed(
+                        <EmptyState
+                            action={{ label: "Close tab", onClick: () => taskTabClose(tab.id) }}
+                            description="This Happy Agent does not keep previews."
+                            icon="globe"
+                            size="panel"
+                            title="No previews"
+                        />,
+                    )
+                );
         }
     };
     /**
@@ -13063,6 +13157,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             : props.workspace.receipts(props.chatId as HappyAgentSessionId);
     const taskHeaderPeople = (
         <>
+            {previewStore !== undefined && taskPanes !== undefined ? (
+                <ComputerPreviewHeaderButtonSurface onOpen={previewOpen} store={previewStore} />
+            ) : null}
             {activityStore !== undefined ? (
                 <HappyAgentActivityHeaderStatusSurface
                     onOpen={taskActivityShow}
@@ -13272,7 +13369,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                   }
                                 : {})}
                             {...(workList ? { work: workList } : {})}
-                            {...(activityStore
+                            {...(activityStore || previewsLead
                                 ? { activityGroups: activityGroupsOf(activityStore) }
                                 : {})}
                             canStartBrowser={

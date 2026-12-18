@@ -78,6 +78,8 @@ import {
     liveWindowArgument,
     mediaPreviewView,
     type DesktopBrowserPopup,
+    type DesktopBrowserPreviewProfile,
+    type DesktopBrowserPreviewRequest,
     type DesktopBrowserProfileRequest,
     type DesktopBrowserNetworkMissing,
     type DesktopBrowserStatus,
@@ -115,6 +117,7 @@ import { WindowsSandbox } from "./windowsSandbox";
 import {
     desktopBrowserCommandValidate,
     desktopBrowserProfileRequestValidate,
+    desktopBrowserPreviewRequestValidate,
     desktopBrowserProxyTargetValidate,
 } from "./happyAgentIpcValidation";
 import { htmlPreviewProxyCreate, type HtmlPreviewProxyHandle } from "./htmlPreviewProxy";
@@ -144,6 +147,7 @@ import {
     type HappyAgentRendererSession,
 } from "./happyAgentRendererSession";
 import { HappyAgentBrowser } from "./happyAgentBrowser";
+import { previewPageAttach } from "./previewBrowser";
 import { guestFitHeight, guestFitScript } from "../shared/guestFitScript";
 import { desktopConfigPath, DesktopConfigStore } from "./desktopConfig";
 import { customThemeEmpty, happyCloudInviteTokenValid } from "happy-desktop-state/host";
@@ -957,6 +961,46 @@ async function browserProxyApply(request: DesktopBrowserProfileRequest): Promise
 }
 
 /**
+ * Opens a web preview's profile: in memory and the preview's alone, its pages
+ * reaching only the preview's port on its agent's computer. The port is read
+ * here from the preview's server, never taken from the renderer, and the
+ * person's token stays in main.
+ */
+async function browserPreviewProfileOpen(
+    request: DesktopBrowserPreviewRequest,
+): Promise<DesktopBrowserPreviewProfile> {
+    const partition = HappyAgentBrowser.previewPartition(request.connectionId, request.previewId);
+    const held = browserProxies.get(partition)?.pinned;
+    if (held) return { partition, origin: held.origin };
+    const preview = await runtime.browserPreviewRead(
+        request.connectionId,
+        request.previewId,
+        AbortSignal.timeout(10_000),
+    );
+    if (!preview.open) throw new Error("This preview is closed.");
+    return browserProxySerial(async () => {
+        const opened = browserProxies.get(partition)?.pinned;
+        if (opened) return { partition, origin: opened.origin };
+        if (browserProxies.size >= 128)
+            throw new Error("Too many workspace browser profiles are open.");
+        const browserSession = electronSession.fromPartition(partition, { cache: true });
+        await browserSessionConfigure(browserSession);
+        try {
+            const browser = await HappyAgentBrowser.preview(
+                browserSession,
+                { ...request, port: preview.port },
+                runtime,
+            );
+            browserProxies.set(partition, browser);
+            return { partition, origin: browser.pinned!.origin };
+        } catch (error) {
+            await browserProxyFailClosed(browserSession);
+            throw error;
+        }
+    });
+}
+
+/**
  * Opens the person's own profile, which web links opened from Happy load in:
  * kept on disk, direct from this computer, and never any agent's network, so
  * a site signed in to once stays signed in.
@@ -1273,7 +1317,11 @@ function browserGuestAttach(window: BrowserWindow): void {
             guest.close();
             return;
         }
-        browserPageAttach(window, browser, guest, guest.id);
+        // A web preview's page stays on its one origin; links elsewhere open
+        // in the default browser.
+        if (browser.pinned)
+            previewPageAttach(guest, browser, (url) => void shell.openExternal(url));
+        else browserPageAttach(window, browser, guest, guest.id);
         // Only the main process observes a guest's response code. The renderer
         // needs it to tell a served error page from a blank failed navigation.
         guest.on("did-navigate", (_navigation, url, status, statusText) => {
@@ -2805,6 +2853,12 @@ void app
             if (event.senderFrame !== event.sender.mainFrame)
                 throw new Error("Only Happy can configure a browser profile.");
             return browserProxyApply(desktopBrowserProfileRequestValidate(network));
+        });
+        ipcMain.handle(desktopIpc.browserPreviewProfileOpen, (event, preview: unknown) => {
+            desktopDaemonSenderRequire(event.sender);
+            if (event.senderFrame !== event.sender.mainFrame)
+                throw new Error("Only Happy can configure a browser profile.");
+            return browserPreviewProfileOpen(desktopBrowserPreviewRequestValidate(preview));
         });
         ipcMain.handle(desktopIpc.browserLocalProfileOpen, (event) => {
             desktopDaemonSenderRequire(event.sender);

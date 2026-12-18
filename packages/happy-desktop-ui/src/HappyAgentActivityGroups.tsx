@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { HappyAgentActivityCard, type HappyAgentActivityCardProps } from "./HappyAgentActivityCard";
 
@@ -5,6 +6,8 @@ import { HappyAgentActivityCard, type HappyAgentActivityCardProps } from "./Happ
 export type HappyAgentActivityGroupCard = HappyAgentActivityCardProps & { readonly id: string };
 
 export interface HappyAgentActivityGroupsProps {
+    /** The previews the agent has open on its computer, leading the groups. */
+    previews?: ReactNode;
     /** The conversation's own agent's open activities. */
     own: readonly HappyAgentActivityGroupCard[];
     /** Its subagents' open activities. */
@@ -54,7 +57,12 @@ function CardGroup(props: {
  * with nothing at all, nothing is.
  */
 export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
-    if (props.own.length === 0 && props.subagents.length === 0 && props.history.length === 0)
+    if (
+        !props.previews &&
+        props.own.length === 0 &&
+        props.subagents.length === 0 &&
+        props.history.length === 0
+    )
         return null;
     const finished = `${String(props.history.length)}${props.historyHasMore ? "+" : ""} finished`;
     return (
@@ -62,6 +70,7 @@ export function HappyAgentActivityGroups(props: HappyAgentActivityGroupsProps) {
             className="happy-agent-activity-groups"
             data-happy-desktop-ui="happy-agent-activity-groups"
         >
+            {props.previews}
             <CardGroup cards={props.own} label="This agent" part="own" />
             <CardGroup cards={props.subagents} label="Subagents" part="subagents" />
             {props.history.length === 0 ? null : (

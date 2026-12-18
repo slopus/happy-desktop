@@ -26,7 +26,32 @@ export interface HappyAgentBrowserProxyHandle {
     close(): void;
 }
 
-export interface HappyAgentBrowserProxyOptions {
+/**
+ * Where the proxy carries pages: into a network through its forwarding proxy
+ * (`openHttpProxy`, with a nested `CONNECT` per destination), or straight to
+ * a few fixed destinations (`openDestination`), refusing every other.
+ */
+export type HappyAgentBrowserProxyOptions =
+    | HappyAgentBrowserProxyNetworkOptions
+    | HappyAgentBrowserProxyDestinationOptions;
+
+/**
+ * A web preview's way in: each connection is a raw stream to the one
+ * destination the preview shows, and nothing else is reachable.
+ */
+export interface HappyAgentBrowserProxyDestinationOptions {
+    /** The `host:port`s a page may name; anything else is refused. */
+    readonly destinations: ReadonlySet<string>;
+    /** Opens one raw byte stream to an admitted destination. */
+    readonly openDestination: (authority: string, signal: AbortSignal) => Promise<Duplex>;
+    readonly openHttpProxy?: undefined;
+    readonly pooled?: undefined;
+    readonly nestedRefused?: undefined;
+}
+
+export interface HappyAgentBrowserProxyNetworkOptions {
+    readonly destinations?: undefined;
+    readonly openDestination?: undefined;
     readonly openHttpProxy: (signal: AbortSignal) => Promise<Duplex>;
     /**
      * Keep plain `http://` connections open between requests: each one is a
@@ -90,7 +115,11 @@ export function happyAgentBrowserProxyCreate(
         for (const socket of sockets) socket.destroy();
         sockets.clear();
     };
-    const openHttpProxy = async (signal: AbortSignal) => {
+    /** Opens one stream with `open`, abandoned when the proxy closes or resets meanwhile. */
+    const streamOpen = async (
+        open: (signal: AbortSignal) => Promise<Duplex>,
+        signal: AbortSignal,
+    ): Promise<Duplex> => {
         const openingGeneration = generation;
         if (closed) throw new Error("The Happy Agent browser proxy is closed.");
         const controller = new AbortController();
@@ -102,7 +131,7 @@ export function happyAgentBrowserProxyCreate(
                 AbortSignal.timeout(10_000),
             ]);
             openingSignal.throwIfAborted();
-            const tunnel = await options.openHttpProxy(openingSignal);
+            const tunnel = await open(openingSignal);
             if (closed || openingGeneration !== generation || openingSignal.aborted) {
                 tunnel.destroy();
                 throw new Error(
@@ -114,6 +143,22 @@ export function happyAgentBrowserProxyCreate(
             operations.delete(controller);
         }
     };
+    const openHttpProxy = (signal: AbortSignal): Promise<Duplex> => {
+        if (!options.openHttpProxy) throw new Error("This browser proxy opens no network.");
+        return streamOpen(options.openHttpProxy, signal);
+    };
+    const destinationOpen = (authority: string): Promise<Duplex> => {
+        const open = options.openDestination;
+        if (!open) throw new Error("This browser proxy opens no destination.");
+        return streamOpen((signal) => open(authority, signal), AbortSignal.timeout(10_000)).then(
+            (stream) => {
+                sockets.add(stream);
+                stream.once("close", () => sockets.delete(stream));
+                stream.on("error", () => stream.destroy());
+                return stream;
+            },
+        );
+    };
     // A page may upload or stream for as long as it likes; only a request whose
     // headers never finish arriving is cut off. Node derives the headers limit
     // from the request limit, so it is named here or it would vanish with it.
@@ -124,7 +169,15 @@ export function happyAgentBrowserProxyCreate(
                 proxyAuthenticationRequired(response);
                 return;
             }
-            if (options.pooled) proxyPooledRequest(poolGet, request, response);
+            if (options.destinations) {
+                // Only the preview's own address; anything else never leaves here.
+                const authority = requestAuthority(request.url);
+                if (authority === undefined || !options.destinations.has(authority)) {
+                    response.writeHead(403).end();
+                    return;
+                }
+                proxyPooledRequest(poolGet, request, response);
+            } else if (options.pooled) proxyPooledRequest(poolGet, request, response);
             else void proxyRequest(openHttpProxy, request, response, sockets);
         },
     );
@@ -132,7 +185,9 @@ export function happyAgentBrowserProxyCreate(
         const existing = pools.get(authority);
         if (existing) return existing;
         const pool = new Pool(() =>
-            nestedOpen(openHttpProxy, authority, sockets, options.nestedRefused),
+            options.destinations
+                ? destinationOpen(authority)
+                : nestedOpen(openHttpProxy, authority, sockets, options.nestedRefused),
         );
         pools.set(authority, pool);
         return pool;
@@ -146,6 +201,21 @@ export function happyAgentBrowserProxyCreate(
         if (!proxyAuthorized(request, authorization)) {
             client.end(
                 'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="Happy"\r\nConnection: close\r\n\r\n',
+            );
+            return;
+        }
+        if (options.destinations) {
+            const authority = request.url ?? "";
+            if (!options.destinations.has(authority.toLowerCase())) {
+                client.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+                return;
+            }
+            void proxyDestinationConnect(
+                () => destinationOpen(authority.toLowerCase()),
+                authority,
+                client,
+                head,
+                failureRecord,
             );
             return;
         }
@@ -334,6 +404,53 @@ async function proxyConnect(
             502,
             error instanceof Error ? error.message : "The Happy Agent browser tunnel failed.",
         );
+    }
+}
+
+/** Carries one `CONNECT` straight to its destination, as a raw stream. */
+async function proxyDestinationConnect(
+    open: () => Promise<Duplex>,
+    authority: string,
+    client: Duplex,
+    head: Buffer,
+    failureRecord: TunnelFailureRecord,
+): Promise<void> {
+    const startedAt = Date.now();
+    let upstream: Duplex | undefined;
+    let gone = false;
+    client.once("close", () => {
+        gone = true;
+        upstream?.destroy();
+    });
+    try {
+        upstream = await open();
+        if (gone) {
+            upstream.destroy();
+            return;
+        }
+        upstream.allowHalfOpen = true;
+        client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+        if (head.length > 0) upstream.write(head);
+        relay(client, upstream);
+    } catch (error) {
+        upstream?.destroy();
+        failureRecord(
+            authority,
+            startedAt,
+            error instanceof Error ? error.message : "The preview could not be reached.",
+        );
+        client.end("HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n");
+    }
+}
+
+/** `host:port` of an absolute `http://` request target, lowercased. */
+function requestAuthority(url: string | undefined): string | undefined {
+    try {
+        const target = new URL(url ?? "");
+        if (target.protocol !== "http:") return undefined;
+        return `${target.hostname}:${target.port || "80"}`;
+    } catch {
+        return undefined;
     }
 }
 

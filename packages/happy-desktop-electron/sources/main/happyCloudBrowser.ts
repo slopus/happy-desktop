@@ -26,11 +26,57 @@ export interface HappyCloudBrowser {
     /** Opens one tunnel into a network: a byte stream to its forwarding proxy. */
     tunnelOpen(connectionId: string, networkId: string, signal: AbortSignal): Promise<Duplex>;
     /**
+     * Reads a web preview as its server keeps it: the port of the agent's
+     * computer it shows, and whether it is still open. The renderer never
+     * names the port; main learns it here.
+     */
+    previewRead(
+        connectionId: string,
+        previewId: string,
+        signal?: AbortSignal,
+    ): Promise<HappyCloudWebPreview>;
+    /**
+     * Opens one raw TCP stream to a web preview's port on its agent's
+     * computer. The server picks the host and port from the preview; it
+     * refuses one that is not open with 409 `preview_closed`.
+     */
+    previewTunnelOpen(
+        connectionId: string,
+        previewId: string,
+        signal: AbortSignal,
+    ): Promise<Duplex>;
+    /**
      * Asks to be told when an opening for this server waits because all of
      * the person's tunnels are open, so tunnels kept open unused can be given
      * back. Returns the way to stop being asked.
      */
     idleReclaimRegister(connectionId: string, reclaim: () => void): () => void;
+}
+
+/** A web preview, as much of it as main needs to carry its page. */
+export interface HappyCloudWebPreview {
+    readonly port: number;
+    readonly open: boolean;
+}
+
+/** Reads the parts of a server's preview that main relies on. */
+function happyCloudWebPreviewRead(body: unknown): HappyCloudWebPreview {
+    const preview =
+        typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+    const web =
+        typeof preview.web === "object" && preview.web !== null
+            ? (preview.web as Record<string, unknown>)
+            : undefined;
+    const port = web?.port;
+    if (
+        preview.kind !== "web" ||
+        typeof port !== "number" ||
+        !Number.isInteger(port) ||
+        port < 1 ||
+        port > 65535
+    )
+        throw new HappyCloudBrowserError(502, "The server's preview is not a web page.");
+    return { port, open: preview.state === "open" || preview.state === "starting" };
 }
 
 export interface HappyCloudBrowserLimits {
@@ -139,6 +185,35 @@ export function happyCloudBrowserCreate(input: {
         throw new HappyCloudBrowserError(401, "Sign in to this server to use it.");
     };
 
+    /**
+     * Opens one twin at `path` within the person's tunnel limits, which every
+     * twin to this server shares, waiting its turn when they are reached.
+     */
+    const twinBudgeted = async (
+        connectionId: string,
+        path: string,
+        signal: AbortSignal,
+    ): Promise<Duplex> => {
+        const budget = budgetOf(connectionId);
+        for (;;) {
+            const release = await budget.acquire(signal);
+            try {
+                const tunnel = await authorized(connectionId, (serverUrl, token) =>
+                    twinOpen(serverUrl, token, path, signal),
+                );
+                tunnel.once("close", release);
+                budget.succeeded();
+                return tunnel;
+            } catch (error) {
+                release();
+                if (!(error instanceof HappyCloudBrowserError) || error.statusCode !== 429)
+                    throw error;
+                // Too many: wait, then take a turn again.
+                budget.refused();
+            }
+        }
+    };
+
     return {
         async networkResolve(target, signal) {
             if (target.connectionId === null) throw new Error("This is not a Happy Cloud agent.");
@@ -167,25 +242,37 @@ export function happyCloudBrowserCreate(input: {
             budget.reclaimers.add(reclaim);
             return () => budget.reclaimers.delete(reclaim);
         },
-        async tunnelOpen(connectionId, networkId, signal) {
-            const budget = budgetOf(connectionId);
-            for (;;) {
-                const release = await budget.acquire(signal);
-                try {
-                    const tunnel = await authorized(connectionId, (serverUrl, token) =>
-                        twinOpen(serverUrl, token, networkId, signal),
-                    );
-                    tunnel.once("close", release);
-                    budget.succeeded();
-                    return tunnel;
-                } catch (error) {
-                    release();
-                    if (!(error instanceof HappyCloudBrowserError) || error.statusCode !== 429)
-                        throw error;
-                    // Too many: wait, then take a turn again.
-                    budget.refused();
+        async previewRead(connectionId, previewId, signal) {
+            return await authorized(connectionId, async (serverUrl, token) => {
+                const url = new URL(`v0/previews/${encodeURIComponent(previewId)}`, serverUrl);
+                const response = await fetch(url, {
+                    headers: { authorization: `Bearer ${token}`, accept: "application/json" },
+                    // A redirect would carry the token to an address it was not issued for.
+                    redirect: "error",
+                    ...(signal ? { signal } : {}),
+                });
+                if (response.status === 401) {
+                    await response.body?.cancel();
+                    return "unauthorized";
                 }
-            }
+                const body: unknown = await response.json().catch(() => undefined);
+                if (!response.ok) throw refusalRead(response.status, body);
+                return happyCloudWebPreviewRead(body);
+            });
+        },
+        previewTunnelOpen(connectionId, previewId, signal) {
+            return twinBudgeted(
+                connectionId,
+                `v0/previews/${encodeURIComponent(previewId)}/tunnel/websocket`,
+                signal,
+            );
+        },
+        tunnelOpen(connectionId, networkId, signal) {
+            return twinBudgeted(
+                connectionId,
+                `v0/networks/${encodeURIComponent(networkId)}/proxy/websocket`,
+                signal,
+            );
         },
     };
 }
@@ -235,19 +322,16 @@ function refusalRead(statusCode: number, body: unknown): HappyCloudBrowserError 
     );
 }
 
-/** Opens one network tunnel's twin, resolving once the server accepts it. */
+/** Opens one twin at `path` of the server, resolving once the server accepts it. */
 function twinOpen(
     serverUrl: string,
     token: string,
-    networkId: string,
+    path: string,
     signal: AbortSignal,
 ): Promise<TwinStream | "unauthorized"> {
     return new Promise((resolve, reject) => {
         signal.throwIfAborted();
-        const url = new URL(
-            `v0/networks/${encodeURIComponent(networkId)}/proxy/websocket`,
-            serverUrl,
-        );
+        const url = new URL(path, serverUrl);
         url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
         const websocket = new WebSocket(url, {
             headers: { authorization: `Bearer ${token}` },
