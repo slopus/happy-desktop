@@ -89,7 +89,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
     const [hidden, setHidden] = useState<readonly SidebarItem[]>([]);
     const [drafts, setDrafts] = useState(0);
     const sections: SidebarSection[] = [
-        { id: "icons", layout: "icons", acceptsDrops: false, items: lists.icons.map(removable) },
+        { id: "icons", layout: "icons", acceptsDrops: true, items: lists.icons.map(removable) },
         { id: "pinned", acceptsDrops: true, items: lists.pinned.map(removable) },
         // An empty pinned list: drawn as nothing, still a place to drop a row.
         { id: "later", acceptsDrops: true, items: lists.later.map(removable) },

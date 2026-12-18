@@ -374,7 +374,9 @@ export type SidebarSection = {
     /**
      * `icons` draws the section's rows as a grid of icon-only tiles, as Arc
      * pins its favourites, reordered among themselves with `onItemReorder`.
-     * Such a section takes no rows dragged from elsewhere.
+     * With `itemDragAcrossSections`, a tile carried out lands among the rows of
+     * a section that takes drops, and a row carried over the grid lands as a
+     * tile when `acceptsDrops` is true.
      */
     layout?: "icons";
     /**
@@ -3195,7 +3197,7 @@ export function Sidebar(props: SidebarProps) {
     // The body's scrollport, and the pointer and scroll position a live drag
     // last saw, so either one moving can place the held row again.
     const bodyViewport = useRef<HTMLDivElement>(null);
-    const dragPointer = useRef({ clientY: 0, scrollTop: 0 });
+    const dragPointer = useRef({ clientX: 0, clientY: 0, scrollTop: 0 });
     const intentTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
     const [dragPaint, setDragPaint] = useState<{ listId: SidebarListId; drag: SidebarDrag }>();
     const dragSet = (next: { listId: SidebarListId; drag: SidebarDrag } | undefined): void => {
@@ -3270,7 +3272,8 @@ export function Sidebar(props: SidebarProps) {
                     : items.findIndex((item) => item.id === target.afterId);
             let at = after + 1;
             while (after >= 0 && at < items.length && (items[at]!.depth ?? 0) > 0) at++;
-            items.splice(at, 0, ...block);
+            // A grid shows a block as one tile: its top row.
+            items.splice(at, 0, ...(section.layout === "icons" ? block.slice(0, 1) : block));
             return { ...section, items };
         });
     })();
@@ -3760,6 +3763,8 @@ export function Sidebar(props: SidebarProps) {
         let home: SidebarDropSlot | undefined;
         for (const section of local.sections) {
             if (section.id !== listId && section.acceptsDrops === false) continue;
+            // A grid of tiles is aimed at in two dimensions; see `gridTargetAt`.
+            if (section.layout === "icons") continue;
             const element = [
                 ...content.querySelectorAll<HTMLElement>(
                     '[data-happy-desktop-ui="sidebar-section"]',
@@ -3822,6 +3827,54 @@ export function Sidebar(props: SidebarProps) {
             if (end !== undefined) slots.push({ sectionId: section.id, afterId, y: end });
         }
         return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
+    };
+
+    /**
+     * Where a row carried over a grid of tiles that takes drops would land: the
+     * cell under the pointer, counted among the other tiles, so the tile the
+     * preview opens for the row never moves the cell it is aimed at.
+     */
+    const gridTargetAt = (
+        heldId: string,
+        clientX: number,
+        clientY: number,
+    ): SidebarDropSlot | undefined => {
+        for (const section of local.sections) {
+            if (section.layout !== "icons" || section.acceptsDrops !== true) continue;
+            const grid = previewRoot.current?.querySelector<HTMLElement>(
+                `[data-happy-desktop-ui="sidebar-section"][data-section-id="${CSS.escape(section.id)}"] [data-happy-desktop-ui="sidebar-icon-grid"]`,
+            );
+            const tile = grid?.querySelector<HTMLElement>(
+                '[data-happy-desktop-ui="sidebar-icon-grid-tile"]',
+            );
+            const bounds = grid?.getBoundingClientRect();
+            if (!grid || !bounds) continue;
+            if (
+                clientX < bounds.left ||
+                clientX > bounds.right ||
+                clientY < bounds.top ||
+                clientY > bounds.bottom
+            )
+                continue;
+            const others = section.items.filter((item) => item.id !== heldId);
+            const style = getComputedStyle(grid);
+            const columns = style.gridTemplateColumns.split(" ").length;
+            const gap = Number.parseFloat(style.rowGap) || 0;
+            const inner = bounds.top + (Number.parseFloat(style.paddingTop) || 0);
+            const step = (tile?.getBoundingClientRect().height ?? bounds.height) + gap;
+            const row = Math.max(0, Math.floor((clientY - inner) / step));
+            const column = Math.min(
+                columns - 1,
+                Math.max(0, Math.floor(((clientX - bounds.left) / bounds.width) * columns)),
+            );
+            const at = Math.min(others.length, row * columns + column);
+            return {
+                sectionId: section.id,
+                afterId: at === 0 ? null : others[at - 1]!.id,
+                y: 0,
+            };
+        }
+        return undefined;
     };
 
     // A pinned tile carried out of its grid lands between rows, as a carried
@@ -3942,7 +3995,7 @@ export function Sidebar(props: SidebarProps) {
         const held = blocks[blockIndex]!;
         const heldFirst = bounds[held[0]!];
         const scrollTop = bodyViewport.current?.scrollTop ?? 0;
-        dragPointer.current = { clientY: event.clientY, scrollTop };
+        dragPointer.current = { clientX: event.clientX, clientY: event.clientY, scrollTop };
         dragSet({
             listId,
             drag: {
@@ -3976,7 +4029,11 @@ export function Sidebar(props: SidebarProps) {
     const dragMove = (event: ReactPointerEvent<HTMLElement>): void => {
         const current = dragRef.current;
         if (!current || event.pointerId !== current.drag.pointerId) return;
-        dragPointer.current = { ...dragPointer.current, clientY: event.clientY };
+        dragPointer.current = {
+            ...dragPointer.current,
+            clientX: event.clientX,
+            clientY: event.clientY,
+        };
         if (!current.drag.moved) {
             if (Math.abs(dragTravel(current.drag)) < DRAG_THRESHOLD) return;
             // Keep ordinary clicks on their row. Only a real drag transfers its
@@ -4011,10 +4068,16 @@ export function Sidebar(props: SidebarProps) {
         const across = current.drag.across;
         if (across) {
             // The row follows the hand wherever it goes; the line says where it lands.
-            let target = dropSlotNearest(
-                [...across.slots, ...(across.home ? [across.home] : [])],
-                across.startY + pointerDeltaY,
-            );
+            let target =
+                gridTargetAt(
+                    current.drag.peers[current.drag.from]!,
+                    dragPointer.current.clientX,
+                    dragPointer.current.clientY,
+                ) ??
+                dropSlotNearest(
+                    [...across.slots, ...(across.home ? [across.home] : [])],
+                    across.startY + pointerDeltaY,
+                );
             let to = current.drag.to;
             if (target?.sectionId === current.listId) {
                 to = dragTargetIndex(
@@ -4191,7 +4254,8 @@ export function Sidebar(props: SidebarProps) {
             const shown = section
                 ? sectionRows(section, local.activeItemId).map((row) => row.item)
                 : [];
-            const visual = sectionDragOf(target.sectionId, shown);
+            const visual =
+                section?.layout === "icons" ? undefined : sectionDragOf(target.sectionId, shown);
             if (visual && !reducedMotion()) {
                 settleCapture({
                     carried: true,
@@ -5599,6 +5663,13 @@ export function Sidebar(props: SidebarProps) {
                                     section.layout === "icons" ? (
                                         <SidebarIconGrid
                                             activeItemId={local.activeItemId}
+                                            {...(dragPaint?.drag.moved &&
+                                            dragPaint.drag.across?.target?.sectionId === section.id
+                                                ? {
+                                                      carriedId:
+                                                          dragPaint.drag.peers[dragPaint.drag.from],
+                                                  }
+                                                : {})}
                                             items={section.items}
                                             onContextMenu={openItemMenu}
                                             {...(local.onItemAction

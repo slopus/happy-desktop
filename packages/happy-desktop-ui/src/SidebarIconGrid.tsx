@@ -1,6 +1,13 @@
-import { useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import {
+    useLayoutEffect,
+    useRef,
+    useState,
+    type MouseEvent,
+    type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Avatar } from "./Avatar";
 import { Icon } from "./Icon";
+import { reducedMotionGet } from "./reducedMotion";
 import type { SidebarItem, SidebarReorder } from "./Sidebar";
 
 export interface SidebarIconGridProps {
@@ -22,6 +29,8 @@ export interface SidebarIconGridProps {
     readonly onCarry?: (id: string, clientX: number, clientY: number) => boolean;
     /** The carry ended; `commit` lands the tile where `onCarry` last showed. */
     readonly onCarryEnd?: (id: string, commit: boolean) => void;
+    /** A row carried in from elsewhere, shown lifted where it would land. */
+    readonly carriedId?: string;
 }
 
 /** How far the pointer travels before a press becomes a drag. */
@@ -78,6 +87,36 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     // room stay where they stand as the new order arrives in their place.
     const [settling, setSettling] = useState(false);
     const suppressClick = useRef(false);
+    // Where each tile stood last frame, so a tile that moves because a row was
+    // carried in, or out again, glides to its new cell instead of jumping.
+    const lastBoxes = useRef(new Map<string, DOMRect>());
+    // eslint-disable-next-line happy-react/no-layout-effect -- a tile pushed to a new cell by another arriving must be measured after layout and animated before paint; the animations end on their own
+    useLayoutEffect(() => {
+        const last = lastBoxes.current;
+        const next = new Map<string, DOMRect>();
+        for (const [id, node] of tileNodes.current) {
+            // Against the grid's own corner, so scrolling the sidebar moves nothing.
+            const box = node.getBoundingClientRect();
+            const grid = node.closest(".happy-sidebar-icon-grid")?.getBoundingClientRect();
+            const now = new DOMRect(
+                box.left - (grid?.left ?? 0),
+                box.top - (grid?.top ?? 0),
+                box.width,
+                box.height,
+            );
+            const was = last.get(id);
+            next.set(id, now);
+            if (!was || drag || node.hasAttribute("data-held") || reducedMotionGet()) continue;
+            const dx = was.left - now.left;
+            const dy = was.top - now.top;
+            if (dx === 0 && dy === 0) continue;
+            node.animate(
+                [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
+                { duration: 160, easing: "cubic-bezier(0.22, 1, 0.36, 0.95)" },
+            );
+        }
+        lastBoxes.current = next;
+    });
     const pointerDown = (event: ReactPointerEvent<HTMLButtonElement>, index: number) => {
         if (!props.onReorder || event.button !== 0) return;
         const slots = props.items.map(
@@ -152,7 +191,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             role="list"
         >
             {props.items.map((item, index) => {
-                const held = drag?.moved === true && drag.id === item.id;
+                const held =
+                    (drag?.moved === true && drag.id === item.id) || item.id === props.carriedId;
                 let transform: string | undefined;
                 if (drag?.moved) {
                     if (held) transform = `translate(${drag.dx}px, ${drag.dy}px)`;

@@ -132,7 +132,7 @@ export function sidebarLayoutView(
             return {
                 id,
                 layout: "icons",
-                acceptsDrops: false,
+                acceptsDrops: true,
                 items: blocks.map((block) => rowArranged(block[0]!)),
             };
         // An empty widget draws nothing: no placeholder, no gap. It is still a
