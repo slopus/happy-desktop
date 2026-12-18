@@ -842,12 +842,13 @@ function LivePage(props: {
     readonly view: HappyAgentAutomatonView;
     readonly canvas: HappyAgentAutomatonCanvasLayerProps;
     readonly chat: ReactNode;
-    readonly open: boolean;
+    readonly defaultOpen: boolean;
     /** What its tree spent; `null` shows it not read yet. */
     readonly usage?: HappyAgentAutomatonUsage | null;
     /** Why the stop was refused, which a press of Stop shows here instead of stopping. */
     readonly stopError?: string;
 }) {
+    const [chatOpen, setChatOpen] = useState(props.defaultOpen);
     // Stop answers after a moment, as a server would, and leaves nothing running.
     const [running, setRunning] = useState(props.view.status.state === "ongoing");
     const [stopping, setStopping] = useState(false);
@@ -902,9 +903,9 @@ function LivePage(props: {
             model={MODEL}
             onInstructionsOpen={noop}
             chat={props.chat}
-            chatOpen={props.open}
+            chatOpen={chatOpen}
             now={NOW}
-            onChatOpenChange={noop}
+            onChatOpenChange={setChatOpen}
         />
     );
 }
@@ -1025,7 +1026,7 @@ function page(
                 <LivePage
                     canvas={canvas ?? ACTIVITY_CANVAS}
                     chat={<AutomatonChat entries={entries} {...(draft ? { draft } : {})} />}
-                    open={open}
+                    defaultOpen={open}
                     view={view}
                     {...usage}
                 />
@@ -1229,6 +1230,15 @@ export function HappyAgentAutomataBlueprintPage() {
                     usage: null,
                     stopError: "Happy Cloud is offline. Try again in a moment.",
                 })}
+            </FullScreenSpecimen>
+            <FullScreenSpecimen
+                detail="At the minimum window size, chat fills the workspace. Use the top-right toggle to return to the canvas, reach Stop, and reopen the draft."
+                label="Narrow window, chat open"
+                number="01c"
+                screen="01c-narrow-chat-open-760x670"
+                window={{ width: 760, height: 670 }}
+            >
+                {page(automaton(ongoing), REPLIES, true, "Show me both highlights.")}
             </FullScreenSpecimen>
             <FullScreenSpecimen
                 detail="The same automaton with the chat folded away: the canvas takes the whole width and the split's own control at its corner opens the chat again."

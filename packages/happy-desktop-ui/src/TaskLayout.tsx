@@ -155,7 +155,7 @@ const SNAPS: readonly { readonly main: number; readonly side: number }[] = [
 ];
 /** What a split is before anyone has sized it. */
 const TASK_LAYOUT_DEFAULT_SIZE: TaskLayoutSplitSize = { kind: "ratio", main: 2, side: 1 };
-const PANE_MIN_WIDTH = 280;
+export const TASK_LAYOUT_PANE_MIN_WIDTH = 280;
 /** How near a snap point the divider is taken to it, in CSS pixels. */
 const SNAP_DISTANCE = 12;
 const KEYBOARD_STEP = 16;
@@ -269,7 +269,7 @@ export function taskLayoutSizeAt(
     mainWidth: number,
     total: number,
     divider: number = DIVIDER_WIDTH,
-    paneMinWidth: number = PANE_MIN_WIDTH,
+    paneMinWidth: number = TASK_LAYOUT_PANE_MIN_WIDTH,
     mainMinWidth: number = paneMinWidth,
     sidebarWidth?: number,
 ): TaskLayoutSplitSize {
@@ -441,7 +441,7 @@ export function TaskLayout(props: TaskLayoutProps) {
         divider: number;
         sidebar: number;
     }>();
-    const min = PANE_MIN_WIDTH;
+    const min = TASK_LAYOUT_PANE_MIN_WIDTH;
     // Main's floor beside the side pane, which the takeover below starts
     // under: the two agree, so main is never narrower than it beside one.
     const mainMin = Math.max(min, local.mainReadableWidth ?? min);
@@ -524,6 +524,7 @@ export function TaskLayout(props: TaskLayoutProps) {
     const lastFocus = useRef<HTMLElement | null>(null);
     const takeoverFocus = useRef<{ element: HTMLElement | null } | undefined>(undefined);
     const sideNode = useRef<HTMLDivElement>(null);
+    const sideKeepsFocus = local.focus === undefined && split && !collapsed;
     // eslint-disable-next-line happy-react/no-layout-effect -- a takeover changes real browser focus after inert commits; the prior focused node is recorded by focus events before that commit so the mounted draft and selection can be restored
     useLayoutEffect(() => {
         const side = sideNode.current;
@@ -541,9 +542,12 @@ export function TaskLayout(props: TaskLayoutProps) {
         }
         const restore = takeoverFocus.current?.element;
         takeoverFocus.current = undefined;
+        // Widening an open chat leaves its editor on screen. When this layout
+        // owns focus, don't send it back to the toggle that opened the chat.
+        if (sideKeepsFocus && side?.contains(document.activeElement)) return;
         if (restore?.isConnected && !restore.closest("[inert]"))
             restore.focus({ preventScroll: true });
-    }, [takeover]);
+    }, [takeover, sideKeepsFocus]);
     // Where the owner does not keep the size, the layout does.
     const [sizeLocal, setSizeLocal] = useState(local.defaultSize ?? TASK_LAYOUT_DEFAULT_SIZE);
     const sizeOwned = local.size === undefined;
