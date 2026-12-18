@@ -239,6 +239,11 @@ export function happyReceiptsStoreCreate(deps: {
     const shown = new Map<string, number>();
     /** Shown again and not asked about since. */
     const fresh = new Set<string>();
+    /**
+     * Released by their last row in this turn: a row re-rendering releases and
+     * shows again at once, which is not coming back, so leaving waits a microtask.
+     */
+    const leaving = new Set<string>();
     let following: AbortController | undefined;
     /** The signal of the subscription now following; an ask belongs to one. */
     let followSignal: AbortSignal | undefined;
@@ -416,6 +421,7 @@ export function happyReceiptsStoreCreate(deps: {
             if (signal.aborted) return;
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
+                readsDrop();
                 askAllNow();
                 continue;
             }
@@ -423,7 +429,10 @@ export function happyReceiptsStoreCreate(deps: {
             const update = input.update;
             if (update.kind === "disconnected" || update.kind === "state_lost") dropped = true;
             else if (update.kind === "connected") {
-                if (dropped) askAllNow();
+                if (dropped) {
+                    readsDrop();
+                    askAllNow();
+                }
                 dropped = false;
             } else if (update.kind === "event") {
                 const event = update.event as { readonly type: string; readonly payload: unknown };
@@ -491,17 +500,21 @@ export function happyReceiptsStoreCreate(deps: {
                 followSignal = undefined;
                 clearTimeout(hintTimer);
                 hintTimer = undefined;
+                // Who read what may change while nobody watches, a reader's
+                // sharing among it, so nothing of it is kept for the next look.
+                readsDrop();
             };
         },
         messageShow(messageId) {
             if (life.signal.aborted) return noop;
             const count = shown.get(messageId) ?? 0;
+            const staying = leaving.delete(messageId);
             // A row shown again moves to the newest end.
             shown.delete(messageId);
             shown.set(messageId, count + 1);
             // A row coming back keeps its last state on screen until the
             // server says what it is now.
-            if (count === 0) {
+            if (count === 0 && !staying) {
                 fresh.add(messageId);
                 if (showTimer === undefined)
                     showTimer = setTimeout(() => {
@@ -514,19 +527,25 @@ export function happyReceiptsStoreCreate(deps: {
                 if (released) return;
                 released = true;
                 const left = (shown.get(messageId) ?? 1) - 1;
-                if (left > 0) shown.set(messageId, left);
-                else {
+                if (left > 0) {
+                    shown.set(messageId, left);
+                    return;
+                }
+                shown.set(messageId, 0);
+                leaving.add(messageId);
+                queueMicrotask(() => {
+                    if (!leaving.delete(messageId) || shown.get(messageId) !== 0) return;
                     shown.delete(messageId);
                     fresh.delete(messageId);
-                }
+                });
             };
         },
         messageReadsOpen(messageId) {
             if (life.signal.aborted || snapshot.policy?.enabled !== true) return;
             const ticket = ++readsAsk;
-            // The same message's last answer stays while the new one comes;
-            // anything that could make it wrong has already dropped it.
-            if (snapshot.reads?.messageId !== messageId)
+            // Every hover waits for its own answer: names and times from an
+            // earlier one may no longer be the reader's to see.
+            if (snapshot.reads?.messageId !== messageId || snapshot.reads.value !== undefined)
                 publish({ ...snapshot, reads: { messageId } });
             void (async () => {
                 try {
@@ -626,6 +645,7 @@ export function happyReceiptsStoreCreate(deps: {
             listeners.clear();
             shown.clear();
             fresh.clear();
+            leaving.clear();
         },
     };
 }
