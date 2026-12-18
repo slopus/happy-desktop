@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { HappyAgentGroupId, HappyAgentSessionId } from "happy-desktop-state";
-import { HappyAgentApiError } from "happy-desktop-client";
+import { HappyAgentApiError } from "happy-desktop-state";
 import { fakeHappyAgentDaemonCreate } from "happy-desktop-state/testing";
 import type {
     DesktopRuntimeSnapshot,
