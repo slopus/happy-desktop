@@ -118,10 +118,9 @@
     background: var(--box-warning-text);
 }
 
-.happy-agent-activity__dot[data-tone="error"] {
-    background: var(--status-error);
-}
-
+/* A call that failed or stopped is told by its words, "Failed" or "Stopped",
+   not by alarm colours: an agent recovers from most failed calls on its own. */
+.happy-agent-activity__dot[data-tone="error"],
 .happy-agent-activity__dot[data-tone="neutral"] {
     background: var(--text-secondary);
 }
@@ -264,10 +263,6 @@
     white-space: nowrap;
 }
 
-.happy-agent-activity__child[data-tone="error"] {
-    color: var(--status-error);
-}
-
 .happy-agent-activity__source {
     color: var(--text-link);
     text-decoration: none;
@@ -357,10 +352,6 @@
     font-family: var(--happy-font-mono);
     font-size: 11px;
     color: var(--text-secondary);
-}
-
-.happy-agent-activity__status[data-failed="true"] {
-    color: var(--text-destructive);
 }
 
 /* Compact prose bodies: the model's own thinking, and a message another agent
@@ -568,10 +559,10 @@
     flex: 0 1 auto;
 }
 
-/* How a row says what happened to it, in colour alone. The three treatments
+/* How a row says what happened to it, in colour alone. The two treatments
    live together and after the variant rules above, because each one overrides
-   an ink colour those rules set. Loudest last: a failure outranks elevation,
-   and elevation outranks a plain review.
+   an ink colour those rules set. Elevation outranks a plain review. A failed
+   call wears neither: it keeps the plain ink and says "Failed" in words.
 
    A call that went through a permission review turns its glyph and verb amber
    — worth spotting in a scan down the transcript, and no further, because the
@@ -591,19 +582,6 @@
 .happy-agent-activity[data-elevated]:not([data-failed]) .happy-agent-activity__verb,
 .happy-agent-activity[data-elevated]:not([data-failed]) .happy-agent-activity__text {
     color: var(--activity-elevated-line);
-}
-
-/* A failure is the loudest fact a row carries, and the whole line is what
-   failed — the verb and its subject together. It outranks both marks above,
-   and like elevation it stays near the text ink: the row's dot is already
-   full-strength red, so the line only has to say which row is the failed one. */
-.happy-agent-activity[data-failed] .happy-agent-activity__glyph,
-.happy-agent-activity[data-failed] .happy-agent-activity__verb,
-.happy-agent-activity[data-failed] .happy-agent-activity__text,
-.happy-agent-activity[data-presentation="shell"][data-tone="error"] .happy-agent-activity__glyph,
-.happy-agent-activity[data-presentation="shell"][data-tone="error"] .happy-agent-activity__verb,
-.happy-agent-activity[data-presentation="shell"][data-tone="error"] .happy-agent-activity__text {
-    color: var(--activity-failed-line);
 }
 
 /* Focused conversation rows spend their resting width on the tool subject.

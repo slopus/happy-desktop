@@ -206,12 +206,21 @@ it("renders each tool presentation and status with the correct dot tone", async 
             .computedStyle("color"),
     ).toBe("rgb(255, 59, 48)");
 
-    // Failed: error dot (red) + verb Failed.
+    // Failed: a quiet grey dot, not an alarm, and the line keeps its plain ink.
     expect(
         view
             .$('[data-testid="failed"] [data-happy-desktop-ui="agent-activity-dot"]')
             .computedStyle("background-color"),
-    ).toBe("rgb(255, 59, 48)");
+    ).toBe("rgb(73, 69, 79)");
+    expect(
+        view
+            .$('[data-testid="failed"] [data-happy-desktop-ui="agent-activity-verb"]')
+            .computedStyle("color"),
+    ).toBe(
+        view
+            .$('[data-testid="diff"] [data-happy-desktop-ui="agent-activity-verb"]')
+            .computedStyle("color"),
+    );
     expect(
         view.$('[data-testid="failed"] [data-happy-desktop-ui="agent-activity-verb"]').element
             .textContent,

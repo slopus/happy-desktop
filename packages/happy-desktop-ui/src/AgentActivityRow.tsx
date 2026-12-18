@@ -354,8 +354,8 @@ function toolVerbFocused(verb: string): string {
 }
 
 /**
- * Tool → the glyph saying what kind of work it was. Commands use Octicons
- * `code`, failed tools use Octicons `alert`, and file edits use Ionicons
+ * Tool → the glyph saying what kind of work it was, whether or not it
+ * succeeded. Commands use Octicons `code`, and file edits use Ionicons
  * `document-outline`; the remaining tool families use the curated vocabulary.
  */
 type ToolGlyph =
@@ -364,14 +364,12 @@ type ToolGlyph =
           set: "ionicons";
           name: "document-outline" | "film-outline" | "terminal-outline" | "layers-outline";
       }
-    | { set: "octicons"; name: "alert" | "code" };
+    | { set: "octicons"; name: "code" };
 
 function toolGlyph(
     name: string,
     presentation: ConversationActivityPresentation | undefined,
-    failed: boolean,
 ): ToolGlyph {
-    if (failed) return { set: "octicons", name: "alert" };
     const still = toolCallStillGlyph(name);
     if (still !== undefined) return { set: "house", name: still };
     if (presentation?.type === "agentSpawn") return { set: "house", name: "agents" };
@@ -1301,13 +1299,9 @@ function AgentToolActivity(props: {
                 ) : (
                     <ToolIcon
                         glyph={
-                            tool.plugin !== undefined && !tool.failed && tool.status !== "failed"
+                            tool.plugin !== undefined
                                 ? { set: "house", name: "plugin" }
-                                : toolGlyph(
-                                      tool.toolName,
-                                      presentation,
-                                      tool.failed || tool.status === "failed",
-                                  )
+                                : toolGlyph(tool.toolName, presentation)
                         }
                     />
                 )}
@@ -2169,11 +2163,7 @@ function AgentShellActivity(props: {
                     className="happy-agent-activity__glyph"
                     data-happy-desktop-ui="agent-activity-glyph"
                 >
-                    {failed ? (
-                        <Octicon name="alert" size={12} />
-                    ) : (
-                        <Octicon name="code" size={12} />
-                    )}
+                    <Octicon name="code" size={12} />
                 </span>
                 <span
                     className="happy-agent-activity__verb"

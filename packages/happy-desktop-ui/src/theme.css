@@ -213,7 +213,6 @@
        it holds in both themes from the ink each one already defines — and so
        the row's status dot stays the one full-strength colour. */
     --activity-elevated-line: color-mix(in srgb, var(--review-accent) 40%, var(--text));
-    --activity-failed-line: color-mix(in srgb, var(--status-error) 40%, var(--text));
 
     /* A calendar event wears a tint of Happy teal on the surface it sits on,
        mixed from the ink each theme already defines; chosen and today are the
