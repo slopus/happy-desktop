@@ -9,7 +9,6 @@ import {
     happyAgentGenUiSecretRequestTermsOf,
 } from "../happyAgent/happyAgentGenUiActions.js";
 import type { ConversationGenUiImage } from "../conversation/conversationEntry.js";
-import { happyAgentPreviewResultRead } from "../happyAgent/happyAgentPreviewsStore.js";
 import { happyAgentSpaceResultRead } from "../spaces/spaceResult.js";
 import { happyAgentToolCheckoutsRead } from "../happyAgent/happyAgentCheckoutsStore.js";
 import { happyAgentCloudAccountNoticeRead } from "../happyAgent/happyAgentCloudChatAccount.js";
@@ -2127,10 +2126,6 @@ function messageElementsProject(
                 complete: runStatus !== "running",
             });
         } else if (block.type === "tool_call") {
-            const preview =
-                block.status === "completed"
-                    ? happyAgentPreviewResultRead(block.name, block.result)
-                    : undefined;
             const space =
                 block.status === "completed"
                     ? happyAgentSpaceResultRead(block.name, block.result)
@@ -2141,8 +2136,7 @@ function messageElementsProject(
                     ? undefined
                     : happyAgentToolCheckoutsRead(block.name, block.result);
             let presentation: ToolPresentation | undefined;
-            if (preview) presentation = { kind: "preview", ...preview };
-            else if (space) presentation = { kind: "space", space };
+            if (space) presentation = { kind: "space", space };
             else if (checkouts?.checkout)
                 presentation = { kind: "checkout", ...checkouts.checkout };
             else if (block.presentation !== undefined)
@@ -2167,7 +2161,7 @@ function messageElementsProject(
                 arguments: block.arguments ?? {},
                 argumentsComplete: true,
                 status: projectToolStatus(block.status, runStatus),
-                ...(block.result === undefined || preview
+                ...(block.result === undefined
                     ? {}
                     : { result: stringify(block.result), resultValue: block.result }),
                 ...(presentation === undefined ? {} : { presentation }),

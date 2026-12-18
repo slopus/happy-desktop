@@ -34,7 +34,6 @@ import type { HappyAgentDeviceBridgesStore } from "./happyAgentDeviceBridgesStor
 import type { HappyAgentDeviceBridgeSupportStore } from "./happyAgentDeviceBridgeSupportStore.js";
 import type { HappyAgentToolMediaDocumentStore } from "./happyAgentToolMediaDocumentStore.js";
 import type { HappyAgentAgentTitlesStore } from "./happyAgentAgentTitlesStore.js";
-import type { HappyAgentPreviewsStore } from "./happyAgentPreviewsStore.js";
 import type { HappyAgentGlobalSkill } from "./happyAgentGlobalSkillsStore.js";
 import { createStore } from "zustand/vanilla";
 import {
@@ -1675,8 +1674,6 @@ export interface HappyAgentBrowsersLiveStore {
 export interface HappyAgentWorkspaceStore {
     get(): HappyAgentWorkspaceSnapshot;
     subscribe(listener: () => void): () => void;
-    /** The connection's cloud preview surface, when supported. */
-    previews(): HappyAgentPreviewsStore | undefined;
 
     /**
      * The workspace's right-hand tool panel. It is a store of its own, not part of
@@ -9171,7 +9168,6 @@ export function happyAgentWorkspaceStoreCreate(
 
     return {
         get: () => snapshotStore.getState(),
-        previews: () => client.previews(),
         panel,
         changeTiers,
         attachmentCompressions: compressions?.store ?? happyAgentAttachmentCompressionsNone,

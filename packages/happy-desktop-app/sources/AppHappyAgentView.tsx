@@ -122,11 +122,6 @@ import { AppGptLiveCallBar, AppGptLivePhone } from "./gptLive/AppGptLivePhone";
 import { artifactBesideOpen } from "./artifactOpen";
 import { activityIsRoot } from "./activityPresentation";
 import {
-    conversationPreviewOpen,
-    useConversationPreviews,
-    type ConversationPreviewContext,
-} from "./conversationPreviews";
-import {
     artifactLiveRendererCreate,
     conversationInlinePagesCreate,
     genUiInlineHostCreate,
@@ -8681,14 +8676,6 @@ function HappyAgentSurfaceChat(props: {
             onFileOpen={props.onFileOpen ?? (() => undefined)}
             onFileLinkOpen={props.onFileLinkOpen ?? (() => undefined)}
             onLinkOpen={(url) => props.onExternalLinkOpen(url)}
-            onPreviewOpen={(previewId) =>
-                conversationPreviewOpen({
-                    workspace: props.workspace,
-                    previewId,
-                    platform: props.platform,
-                    externalOpen: props.onExternalLinkOpen,
-                })
-            }
             linkOpenDefault="browser"
             canAbort
             readOnly={false}
@@ -11556,14 +11543,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     if (placement === "browser") props.onExternalLinkOpen(url);
                     else props.workspace.panel.browserLinkAdd(url);
                 }}
-                onPreviewOpen={(previewId) =>
-                    conversationPreviewOpen({
-                        workspace: props.workspace,
-                        previewId,
-                        platform: props.platform,
-                        externalOpen: props.onExternalLinkOpen,
-                    })
-                }
                 linkOpenDefault={props.linkOpenDefault}
                 canAbort={conversationCanAbort}
                 readOnly={conversationReadOnly}
@@ -11591,11 +11570,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             ? browserComputerContextOf(conversation.value.compute)
             : undefined;
     const mainToolContext: HappyAgentToolBodyContext = {
-        previewContext: {
-            workspace: props.workspace,
-            platform: props.platform,
-            externalOpen: props.onExternalLinkOpen,
-        },
+        externalOpen: props.onExternalLinkOpen,
         store: props.workspace.panel,
         browsersLive: props.workspace.browsersLive,
         browserConnectionId: props.browserConnectionId,
@@ -11812,11 +11787,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 };
         }
     };
-    const taskPreviewContext: ConversationPreviewContext = {
-        workspace: props.workspace,
-        platform: props.platform,
-        externalOpen: props.onExternalLinkOpen,
-    };
     const taskArtifactLive = props.browserContent
         ? artifactLiveRendererCreate(props.browserContent, props.browserConnectionId)
         : undefined;
@@ -11861,7 +11831,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                 artifactOpen={(artifactId, version) =>
                                     taskArtifactBeside?.(artifactId, version)
                                 }
-                                previewContext={taskPreviewContext}
+                                externalOpen={props.onExternalLinkOpen}
                                 workspace={props.workspace}
                             />,
                         );
@@ -12352,7 +12322,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     artifactOpen={(artifactId, version) =>
                         placeStore.peekOpen(peekArtifact(artifactId, version))
                     }
-                    previewContext={taskPreviewContext}
+                    externalOpen={props.onExternalLinkOpen}
                     workspace={props.workspace}
                 />
             );
@@ -12580,11 +12550,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                             {...(startRefused ? { startRefused } : {})}
                             {...filesView}
                             {...(openGroup ? { groupId: openGroup.id } : {})}
-                            previewContext={{
-                                workspace: props.workspace,
-                                platform: props.platform,
-                                externalOpen: props.onExternalLinkOpen,
-                            }}
+                            externalOpen={props.onExternalLinkOpen}
                             {...(panelCloseTarget ? { closeShortcut: APP_SHORTCUTS.tabClose } : {})}
                             {...(props.artifacts && props.onArtifactOpen
                                 ? {
@@ -14193,7 +14159,6 @@ function HappyAgentConversationBody(props: {
     onFileLinkOpen: FileLinkOpenHandler;
     /** Opens a web link a message carries where its context menu asked for it. */
     onLinkOpen: LinkOpenHandler;
-    onPreviewOpen: (previewId: string) => void;
     /** Which of the two places a plain click on a link goes, marked in its menu. */
     linkOpenDefault: LinkOpenPlacement;
     readOnly: boolean;
@@ -14269,7 +14234,6 @@ function HappyAgentConversationBody(props: {
                 onFileOpen={props.onFileOpen}
                 onFileLinkOpen={props.onFileLinkOpen}
                 onLinkOpen={props.onLinkOpen}
-                onPreviewOpen={props.onPreviewOpen}
                 linkOpenDefault={props.linkOpenDefault}
                 canAbort={props.canAbort}
                 readOnly={props.readOnly}
@@ -15063,7 +15027,6 @@ function HappyAgentConversationSurface(props: {
     onFileLinkOpen: FileLinkOpenHandler;
     /** Opens a web link a message carries where its context menu asked for it. */
     onLinkOpen: LinkOpenHandler;
-    onPreviewOpen: (previewId: string) => void;
     /** Which of the two places a plain click on a link goes, marked in its menu. */
     linkOpenDefault: LinkOpenPlacement;
     readOnly: boolean;
@@ -15127,12 +15090,6 @@ function HappyAgentConversationSurface(props: {
     );
     const genUiMachine = useGenUiMachine();
     const linkPreviews = useLinkPreviews();
-    const previewBindings = useConversationPreviews({
-        workspace,
-        entries: conversation.entries,
-        onOpen: props.onPreviewOpen,
-    });
-    const previews = previewBindings.pages;
     // The one subscription the transcript's references read through: every
     // reference row fans out from this snapshot rather than subscribing itself.
     const titlesStore = props.artifacts?.titles() ?? artifactTitlesStoreNoop;
@@ -15304,7 +15261,6 @@ function HappyAgentConversationSurface(props: {
         spaceOpen,
         artifacts: inlineArtifacts,
         store: inlineStore,
-        ...(previews ? { previews } : {}),
         artifactOpen: (artifactId, version) =>
             props.onArtifactBeside
                 ? props.onArtifactBeside(artifactId, version)
@@ -15725,10 +15681,9 @@ function HappyAgentConversationSurface(props: {
                 }
                 onTraceToggle={(turnId) => workspace.turnTraceToggle(turnId)}
                 onTracesSeen={(viewer, turnIds) => workspace.turnTracesSeen(viewer, turnIds)}
-                onEntriesSeen={(viewer, entryIds) => {
-                    workspace.conversationEntriesSeen(viewer, entryIds);
-                    previewBindings.entriesSeen(viewer, entryIds);
-                }}
+                onEntriesSeen={(viewer, entryIds) =>
+                    workspace.conversationEntriesSeen(viewer, entryIds)
+                }
                 overlay={
                     openImage ? (
                         <ConversationMediaLightbox
@@ -16981,7 +16936,8 @@ interface HappyAgentFilesViewProps {
 
 function HappyAgentPanelBody(
     props: HappyAgentFilesViewProps & {
-        previewContext: ConversationPreviewContext;
+        /** Opens a web page in the machine's browser. */
+        externalOpen: (url: string) => void;
         /** The workspace whose views the panel's tabs live and are let go with. */
         workspace: HappyAgentWorkspaceStore;
         /** A task's shared side pane, ahead of this viewer's own views. */
@@ -17436,7 +17392,7 @@ function HappyAgentPanelBody(
                               }
                             : {})}
                         context={{
-                            previewContext: props.previewContext,
+                            externalOpen: props.externalOpen,
                             store: props.store,
                             browsersLive: props.workspace.browsersLive,
                             browserConnectionId: props.browserConnectionId,
@@ -17733,18 +17689,12 @@ function HappyAgentPanelChatSurface(props: {
     readonly chat: HappyAgentPanelChatStore | undefined;
     /** Where an artifact the transcript shows opens beside it. */
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
-    readonly previewContext: ConversationPreviewContext;
+    readonly externalOpen: (url: string) => void;
 }) {
     const chat = props.chat ?? happyAgentPanelChatNone;
     const spaceOpen = use(SpaceOpenContext)?.openInChat;
     const snapshot = useSyncExternalStore(chat.subscribe, chat.get, chat.get);
     const chatSnapshot = snapshot.type === "ready" ? snapshot.chat : undefined;
-    const previewBindings = useConversationPreviews({
-        workspace: props.previewContext.workspace,
-        entries: chatSnapshot?.entries ?? NO_ENTRIES,
-        onOpen: (previewId) => conversationPreviewOpen({ ...props.previewContext, previewId }),
-    });
-    const previews = previewBindings.pages;
     const linkPreviews = useLinkPreviews();
     if (snapshot.type === "error")
         return (
@@ -17758,15 +17708,14 @@ function HappyAgentPanelChatSurface(props: {
     return (
         <ConversationView
             {...linkPreviews}
-            {...(previews || spaceOpen
+            {...(spaceOpen
                 ? {
                       inlinePages: {
-                          previews,
                           spaceOpen,
                           artifacts: inlineArtifactsStoreNoop.get(),
                           artifactsRequest: inlineArtifactsStoreNoop.request,
                           artifactOpen: props.artifactOpen,
-                          pageOpen: props.previewContext.externalOpen,
+                          pageOpen: props.externalOpen,
                       },
                   }
                 : {})}
@@ -17780,7 +17729,6 @@ function HappyAgentPanelChatSurface(props: {
             loading={chatSnapshot === undefined}
             onTraceToggle={chat.turnTraceToggle}
             onTracesSeen={chat.turnTracesSeen}
-            onEntriesSeen={previewBindings.entriesSeen}
             running={chatSnapshot?.runStatus === "running"}
         />
     );
@@ -17810,7 +17758,7 @@ function HappyAgentTaskChatView(props: {
     readonly agentId: HappyAgentSessionId;
     readonly workspace: HappyAgentWorkspaceStore;
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
-    readonly previewContext: ConversationPreviewContext;
+    readonly externalOpen: (url: string) => void;
 }) {
     const chat = useDisposableLease(props.agentId, () =>
         props.workspace.conversationWatch(props.agentId),
@@ -17819,7 +17767,7 @@ function HappyAgentTaskChatView(props: {
         <HappyAgentPanelChatSurface
             artifactOpen={props.artifactOpen}
             chat={chat}
-            previewContext={props.previewContext}
+            externalOpen={props.externalOpen}
         />
     );
 }
@@ -18109,11 +18057,7 @@ function HappyAgentAutomatonPeekHost(props: {
                     artifactOpen={(artifactId, version) =>
                         placeStore.peekOpen(peekArtifact(artifactId, version))
                     }
-                    previewContext={{
-                        workspace: props.workspace,
-                        platform: props.platform,
-                        externalOpen: props.onExternalLinkOpen,
-                    }}
+                    externalOpen={props.onExternalLinkOpen}
                     workspace={props.workspace}
                 />
             );
@@ -18254,7 +18198,8 @@ function HappyAgentTaskBrowserView(props: {
 
 /** What a tab's body needs besides the tab, the same in either strip. */
 type HappyAgentToolBodyContext = {
-    readonly previewContext: ConversationPreviewContext;
+    /** Opens a web page in the machine's browser. */
+    readonly externalOpen: (url: string) => void;
     readonly store: HappyAgentPanelStore;
     /**
      * The pages kept live, which owns every guest: a page let go with the
@@ -18326,7 +18271,7 @@ function happyAgentToolTabBody(
                     : context.browserComputer === undefined
                       ? {}
                       : { context: context.browserComputer })}
-                onExternalOpen={context.previewContext.externalOpen}
+                onExternalOpen={context.externalOpen}
                 capture={context.pageCapture ?? PAGE_CAPTURE_SAVE}
                 {...(tab.closed === undefined ? {} : { closed: browserClosureOf(tab.closed) })}
                 onLocationChange={(url) => context.store.browserUpdate(tab.id, { url })}
@@ -18427,7 +18372,7 @@ function happyAgentToolTabBody(
             <HappyAgentPanelChatSurface
                 artifactOpen={context.store.artifactViewOpen}
                 chat={context.store.chat(tab.id)}
-                previewContext={context.previewContext}
+                externalOpen={context.externalOpen}
             />
         );
     if (tab.kind === "terminal")

@@ -1551,7 +1551,6 @@ function happyAgentConnectGroupProject(
                     entry.activity.tool.presentation?.type === "gen_ui" ||
                     entry.activity.tool.presentation?.type === "artifact" ||
                     entry.activity.tool.presentation?.type === "space" ||
-                    entry.activity.tool.presentation?.type === "preview" ||
                     entry.activity.tool.presentation?.type === "page")) ||
             (entry.kind === "notice" && !noticeInformational(entry)),
     );
@@ -1882,14 +1881,6 @@ function presentationProject(
     switch (presentation.kind) {
         case "space":
             return { type: "space", space: presentation.space };
-        case "preview":
-            return {
-                type: "preview",
-                previewId: presentation.previewId,
-                agentId: presentation.agentId,
-                port: presentation.port,
-                url: presentation.url,
-            };
         case "checkout":
             return {
                 type: "checkout",

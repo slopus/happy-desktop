@@ -61,7 +61,6 @@ function toolSectionCall(
         presentation !== "artifact" &&
         presentation !== "space" &&
         presentation !== "page" &&
-        presentation !== "preview" &&
         tool.brief === undefined &&
         toolCheckoutFailureLines(tool).length === 0
     );

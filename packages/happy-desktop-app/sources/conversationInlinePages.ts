@@ -62,10 +62,8 @@ export function conversationInlinePagesCreate(input: {
     readonly artifactOpen: (artifactId: HappyAgentArtifactId, version?: number) => void;
     readonly spaceOpen?: (spaceId: string, preview: boolean) => void;
     readonly pageOpen: (url: string) => void;
-    readonly previews?: ConversationInlinePages["previews"];
 }): ConversationInlinePages {
     return {
-        ...(input.previews ? { previews: input.previews } : {}),
         artifacts: input.artifacts,
         artifactsRequest: (artifactIds) => input.store.request(artifactIds),
         artifactOpen: input.artifactOpen,

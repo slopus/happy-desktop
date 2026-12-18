@@ -402,13 +402,6 @@ export function conversationMediaOrder(
 /** The rich body an activity expands into, when the producer knows its shape. */
 export type ConversationActivityPresentation =
     | { readonly type: "space"; readonly space: HappyAgentSpaceResult }
-    | {
-          readonly type: "preview";
-          readonly previewId: string;
-          readonly agentId: string;
-          readonly port: number;
-          readonly url: string;
-      }
     /** A repository checkout the call ran or queued, and how it went. */
     | {
           readonly type: "checkout";

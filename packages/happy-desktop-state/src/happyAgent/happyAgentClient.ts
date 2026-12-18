@@ -256,10 +256,6 @@ import {
     type PipelineNodeLogStore,
 } from "../pipelines/pipelineNodeLogStore.js";
 import {
-    happyAgentPreviewsStoreCreate,
-    type HappyAgentPreviewsStore,
-} from "./happyAgentPreviewsStore.js";
-import {
     linkPreviewsStoreCreate,
     type LinkPreviewsStore,
 } from "../linkPreviews/linkPreviewsStore.js";
@@ -531,8 +527,6 @@ export interface HappyAgentWorkspaceClient {
     handbook(): HappyAgentHandbookStore | undefined;
     /** The catalog and viewer on a server advertising Spaces. */
     spaces(): HappyAgentSpaces | undefined;
-    /** Cloud development previews; undefined on ordinary Happy Agent connections. */
-    previews(): HappyAgentPreviewsStore | undefined;
     /**
      * Previews of the links in people's messages, one cache for every
      * transcript on this server; undefined anywhere but Happy Cloud.
@@ -1323,7 +1317,6 @@ export function happyAgentWorkspaceClientCreate(
                 }),
         }));
     const pipelineNodeLogStores = new Map<string, PipelineNodeLogStore>();
-    let previewsStore: HappyAgentPreviewsStore | undefined;
     let linkPreviewsStore: LinkPreviewsStore | undefined;
     let dailyUsageStore: HappyAgentDailyUsageStore | undefined;
     let membersStore: HappyAgentMembersStore | undefined;
@@ -2246,13 +2239,6 @@ export function happyAgentWorkspaceClientCreate(
             }
             return store;
         },
-        previews() {
-            if (disposed) throw new Error("The Happy Agent client is disposed.");
-            const request = deps.cloudRequest;
-            if (!request) return undefined;
-            previewsStore ??= happyAgentPreviewsStoreCreate({ request });
-            return previewsStore;
-        },
         linkPreviews() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
@@ -2763,8 +2749,6 @@ export function happyAgentWorkspaceClientCreate(
             pipelineRunCache = undefined;
             for (const store of pipelineNodeLogStores.values()) store[Symbol.dispose]();
             pipelineNodeLogStores.clear();
-            previewsStore?.[Symbol.dispose]();
-            previewsStore = undefined;
             linkPreviewsStore?.[Symbol.dispose]();
             linkPreviewsStore = undefined;
             dailyUsageStore?.[Symbol.dispose]();
