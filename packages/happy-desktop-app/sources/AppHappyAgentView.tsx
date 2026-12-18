@@ -11179,6 +11179,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
         titlesStore: artifactTitlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
         agentTitles: agentTitlesStore,
+        onAgentNoAccess: () => props.workspace.agentNoAccessShow(),
         entities: messageReferenceEntities(workspace.list),
         onGroupOpen: (groupId, agentId) => {
             if (happyAgentOnline()) referenceGroupOpen(groupId, agentId);
@@ -11533,7 +11534,21 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                       </Banner>
                                   ),
                               }
-                            : {}
+                            : conversation.type === "ready" && conversation.value.agentNoAccess
+                              ? {
+                                    notice: (
+                                        <Banner
+                                            data-testid="agent-link-no-access"
+                                            onDismiss={() => props.workspace.agentNoAccessDismiss()}
+                                            title="You don't have access to that agent"
+                                            tone="warning"
+                                        >
+                                            Its conversation belongs to someone else, or the
+                                            server's policies keep it from you.
+                                        </Banner>
+                                    ),
+                                }
+                              : {}
                     : {
                           notice: (
                               <Banner
@@ -15285,6 +15300,7 @@ function HappyAgentConversationSurface(props: {
         titlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
         agentTitles: agentTitlesStore,
+        onAgentNoAccess: () => workspace.agentNoAccessShow(),
         entities: props.referenceEntities,
         subagents: conversation.subagents,
         onGroupOpen: (groupId, agentId) => {
@@ -18060,6 +18076,7 @@ function HappyAgentAutomatonPeekHost(props: {
         titlesStore,
         ...(peopleStore ? { people: peopleStore } : {}),
         agentTitles: agentTitlesStore,
+        onAgentNoAccess: () => props.workspace.agentNoAccessShow(),
         entities: listed,
         onGroupOpen: (groupId, agentId) => {
             if (agentId !== undefined)

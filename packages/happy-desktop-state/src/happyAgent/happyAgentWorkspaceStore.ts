@@ -431,6 +431,11 @@ export interface HappyAgentConversationSnapshot {
     readonly reactions?: true;
     /** A link to one of its messages was followed, and the reader may not see that message. */
     readonly messageUnavailable?: true;
+    /**
+     * A link in it to another agent was followed, and that agent's
+     * conversation is there but not the reader's to see.
+     */
+    readonly agentNoAccess?: true;
     /** The reader's last reaction here the server refused or could not be reached for. */
     readonly reactionFailure?: { readonly key: number; readonly message: string };
     /**
@@ -2525,6 +2530,13 @@ export interface HappyAgentWorkspaceStore {
     ): Promise<"shown" | "missing" | "superseded">;
     /** Puts away the notice that a message linked to is not available. */
     messageUnavailableDismiss(): void;
+    /**
+     * Says, in the conversation on screen, that an agent a link in it names
+     * is one the reader does not have access to, until put away or left.
+     */
+    agentNoAccessShow(): void;
+    /** Puts away the notice that an agent linked to is not the reader's to see. */
+    agentNoAccessDismiss(): void;
     /** Puts away what was said about a reaction that did not go through. */
     reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
     /** A conversation's pinned messages, on a server that keeps them. */
@@ -2878,6 +2890,8 @@ export function happyAgentWorkspaceStoreCreate(
     let revealGlowTimer: ReturnType<typeof setTimeout> | undefined;
     /** The conversation whose linked message could not be shown, until dismissed or left. */
     let revealMissing: string | undefined;
+    /** The conversation a link to an inaccessible agent was followed in, until dismissed or left. */
+    let agentNoAccessIn: string | undefined;
     /**
      * A message just laid out for the reader: until a view reports it on
      * screen, what views report is from before it moved them, and reads none.
@@ -3602,6 +3616,7 @@ export function happyAgentWorkspaceStoreCreate(
             ...(client.messageWindowSupported() ? { messageLinks: true as const } : {}),
             ...(client.reactionsSupported() ? { reactions: true as const } : {}),
             ...(revealMissing === chat.sessionId ? { messageUnavailable: true as const } : {}),
+            ...(agentNoAccessIn === chat.sessionId ? { agentNoAccess: true as const } : {}),
             ...(chat.reactionFailure ? { reactionFailure: chat.reactionFailure } : {}),
             ...(revealShown?.conversationId === chat.sessionId
                 ? {
@@ -6910,6 +6925,7 @@ export function happyAgentWorkspaceStoreCreate(
         if (conversationId !== undefined && addressedGroupId !== undefined)
             conversationGroups.set(conversationId, addressedGroupId);
         if (revealMissing !== conversationId) revealMissing = undefined;
+        if (agentNoAccessIn !== conversationId) agentNoAccessIn = undefined;
         openId = conversationId;
         releaseConversation();
         if (!conversationId) {
@@ -11497,6 +11513,16 @@ export function happyAgentWorkspaceStoreCreate(
         messageUnavailableDismiss() {
             if (disposed || revealMissing === undefined) return;
             revealMissing = undefined;
+            recompute();
+        },
+        agentNoAccessShow() {
+            if (disposed || openId === undefined || agentNoAccessIn === openId) return;
+            agentNoAccessIn = openId;
+            recompute();
+        },
+        agentNoAccessDismiss() {
+            if (disposed || agentNoAccessIn === undefined) return;
+            agentNoAccessIn = undefined;
             recompute();
         },
         conversationScrollUpdate(conversationId, position) {
