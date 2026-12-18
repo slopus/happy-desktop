@@ -218,6 +218,15 @@
     width: var(--happy-shell-card-gap);
 }
 
+/* Main's corner controls are laid over the layout, not in main's card, so
+   beside an open side pane nothing clips their pill's shadow: cut it at the
+   card's top and trailing edges and round corner, so it never spills into
+   the gap or over the side pane. Down and back toward main it reaches as far
+   as anything there could, so their tooltips still show whole. */
+.happy-task-layout[data-header-pill] > .happy-task-layout__toggle {
+    clip-path: inset(0 0 -100vmax -100vmax round 0 var(--happy-shell-card-radius) 0 0);
+}
+
 /* Main's trailing controls stand in the card's top-right corner, inset off
    both its edges by the toggle's inset (a 28px button centred in the 40px
    band), so the last one's trailing top corner runs parallel to the card's.

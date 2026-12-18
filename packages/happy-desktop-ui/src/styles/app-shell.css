@@ -1103,10 +1103,10 @@
     > .happy-desktop-app-shell__sidebar-pill::before {
     position: absolute;
     z-index: -1;
-    inset: -2px;
+    inset: 0;
     border-radius: inherit;
     background: var(--surface);
-    box-shadow: 0 0 16px 10px var(--surface);
+    box-shadow: 0 0 var(--happy-header-pill-feather) var(--surface);
     content: "";
     pointer-events: none;
 }
