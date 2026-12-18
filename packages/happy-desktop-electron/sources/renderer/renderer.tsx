@@ -2080,15 +2080,26 @@ function desktopCloudChatProps(
     externalOpen: ((url: string) => void) | undefined,
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
+    // An answer and the item it becomes share one row, keyed by what it
+    // answers, so the bubble on its way turns into the item in place.
+    const pending =
+        chat.pending &&
+        !chat.items.some((item) => item.role === "user" && item.replyTo === chat.pending?.replyTo)
+            ? chat.pending
+            : undefined;
     return {
         messages: [
-            ...chat.items.map((item) => ({ id: item.id, role: item.role, text: item.text })),
-            ...(chat.pending
+            ...chat.items.map((item) => ({
+                id: item.role === "user" && item.replyTo !== null ? `answer-${item.replyTo}` : item.id,
+                role: item.role,
+                text: item.text,
+            })),
+            ...(pending
                 ? [
                       {
-                          id: `pending-${chat.pending.replyTo}`,
+                          id: `answer-${pending.replyTo}`,
                           role: "user" as const,
-                          text: chat.pending.text,
+                          text: pending.text,
                           sending: true as const,
                       },
                   ]
@@ -2098,7 +2109,7 @@ function desktopCloudChatProps(
         working:
             !over &&
             !chat.error &&
-            (!chat.loaded || chat.status === "working" || chat.pending !== undefined),
+            (!chat.loaded || chat.status === "working" || pending !== undefined),
         input:
             chat.input.kind === "text"
                 ? {

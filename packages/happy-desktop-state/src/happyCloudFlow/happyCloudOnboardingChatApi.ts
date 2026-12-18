@@ -16,6 +16,8 @@ export interface HappyCloudOnboardingChatItem {
     readonly text: string;
     /** The option a user item was sent by picking; `null` for typed text. */
     readonly optionId: string | null;
+    /** The agent item a user item answers; `null` for agent items, or where the server leaves it out. */
+    readonly replyTo: string | null;
     readonly createdAt: string;
 }
 
@@ -166,6 +168,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         role,
         text,
         optionId: stringOf(item?.option_id) ?? null,
+        replyTo: stringOf(item?.reply_to) ?? null,
         createdAt: stringOf(item?.created_at) ?? "",
     };
 }

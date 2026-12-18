@@ -46,6 +46,13 @@ export interface FakeHappyCloudAccount {
     onboardingChat: boolean;
     /** The real name a completed chat gives its server. */
     chatName: string;
+    /**
+     * How many answers next are taken, or found taken already, and then
+     * answered `503`, as a server failing after its commit does.
+     */
+    chatAnswerFailAfterTaking: number;
+    /** User items leave out `reply_to`, as the API did before it named it. */
+    chatReplyToHidden: boolean;
 }
 
 export interface FakeHappyCloudAccountRequest {
@@ -113,12 +120,19 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                 role: "agent" | "user";
                 text: string;
                 option_id: string | null;
+                reply_to: string | null;
                 created_at: string;
             }[];
             answered: Map<string, number>;
             status: "working" | "waiting" | "completable" | "completed";
         }
     >();
+    /** An item as the API sends it: without `reply_to` while it is hidden. */
+    const itemView = <T extends { readonly reply_to: string | null }>(item: T) => {
+        if (!fake.chatReplyToHidden) return item;
+        const { reply_to: _replyTo, ...rest } = item;
+        return rest;
+    };
     /** A chat's read, the items after `after`. */
     const chatRead = (serverId: string, after: string | null) => {
         const chat = chats.get(serverId)!;
@@ -127,7 +141,9 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         const asking = chat.status === "waiting";
         return {
             status: chat.status,
-            items: chat.items.slice(Number.isFinite(from) ? from : 0),
+            items: chat.items
+                .slice(Number.isFinite(from) ? from : 0)
+                .map((item) => itemView(item)),
             input: asking ? { kind: "text", placeholder: "Your team's name" } : { kind: "none" },
             awaiting: asking ? chat.items[chat.items.length - 1]!.id : null,
             server: serverView(server),
@@ -277,6 +293,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                         role: "agent",
                         text: "What's your team called?",
                         option_id: null,
+                        reply_to: null,
                         created_at: at,
                     });
                     chat.status = "waiting";
@@ -289,10 +306,18 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                 const replyTo = typeof body.reply_to === "string" ? body.reply_to : "";
                 const after = typeof body.after === "string" ? body.after : null;
                 const done = chat.answered.get(replyTo);
+                if (done !== undefined && fake.chatAnswerFailAfterTaking > 0) {
+                    fake.chatAnswerFailAfterTaking -= 1;
+                    return Response.json({ error: "internal" }, { status: 503 });
+                }
                 if (done !== undefined)
                     return Response.json({
                         ...chatRead(serverId, after),
-                        answer: { reply_to: replyTo, outcome: "accepted", item: chat.items[done] },
+                        answer: {
+                            reply_to: replyTo,
+                            outcome: "accepted",
+                            item: itemView(chat.items[done]!),
+                        },
                     });
                 if (!chat.items.some((item) => item.id === replyTo))
                     return Response.json({ error: "unknown_message" }, { status: 404 });
@@ -310,6 +335,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     role: "user",
                     text: typeof body.text === "string" ? body.text : String(optionId),
                     option_id: optionId,
+                    reply_to: replyTo,
                     created_at: at,
                 });
                 chat.items.push({
@@ -317,15 +343,20 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     role: "agent",
                     text: "All set. Press Complete.",
                     option_id: null,
+                    reply_to: null,
                     created_at: at,
                 });
                 chat.status = "completable";
+                if (fake.chatAnswerFailAfterTaking > 0) {
+                    fake.chatAnswerFailAfterTaking -= 1;
+                    return Response.json({ error: "internal" }, { status: 503 });
+                }
                 return Response.json({
                     ...chatRead(serverId, after),
                     answer: {
                         reply_to: replyTo,
                         outcome: "accepted",
-                        item: chat.items[chat.items.length - 2],
+                        item: itemView(chat.items[chat.items.length - 2]!),
                     },
                 });
             }
@@ -365,6 +396,8 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         failing: false,
         onboardingChat: false,
         chatName: "acme",
+        chatAnswerFailAfterTaking: 0,
+        chatReplyToHidden: false,
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = new URL(input instanceof Request ? input.url : input.toString());
             if (url.origin !== origin)

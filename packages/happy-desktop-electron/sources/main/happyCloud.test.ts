@@ -14,6 +14,7 @@ import {
     happyCloudOnboardingChatCreate,
     happyCloudOnboardingChatRead,
     happyCloudOnboardingChatSend,
+    happyCloudOnboardingChatStoreCreate,
 } from "happy-desktop-state";
 import { happyCloudCreate, happyCloudOnboardingChatCallRead } from "./happyCloud";
 import { fakeHappyCloudAccountCreate } from "../testing/fakeHappyCloudAccount";
@@ -764,3 +765,53 @@ it("never sends again a call the shell refused, or one the account API refused f
         problem: { kind: "failed", cause: "server" },
     });
 });
+
+it.each([
+    ["names what it answers", false],
+    ["does not yet name what it answers", true],
+])(
+    "shows an answer the server took before failing once, when its item %s",
+    async (_, replyToHidden) => {
+        const { account, cloud } = inviteCloudCreate();
+        account.onboardingChat = true;
+        account.chatReplyToHidden = replyToHidden;
+        const host = {
+            // A long poll here answers at once: it waits a moment, as the server's would.
+            call: async (call: Parameters<typeof cloud.onboardingChatCall>[0]) => {
+                if (call.kind === "read" && call.wait > 0)
+                    await new Promise((resolve) => setTimeout(resolve, 5));
+                return cloud.onboardingChatCall(call);
+            },
+        };
+        const made = await happyCloudOnboardingChatCreate(host);
+        if (!made.ok) throw new Error("not made");
+        const store = happyCloudOnboardingChatStoreCreate({
+            host,
+            server: made.value,
+            sleep: () => new Promise((resolve) => setTimeout(() => resolve(true), 1)),
+        });
+        // However the answer stands, the person's words show once.
+        let most = 0;
+        store.subscribe(() => {
+            const chat = store.get();
+            const answers = chat.items.filter((item) => item.role === "user").length;
+            most = Math.max(most, answers + (chat.pending ? 1 : 0));
+        });
+        store.presenceUpdate(true);
+        await vi.waitFor(() => expect(store.get().input.kind).toBe("text"));
+        account.chatAnswerFailAfterTaking = 100;
+        store.textUpdate("Acme");
+        store.textSubmit();
+        await vi.waitFor(() => expect(store.get().status).toBe("completable"));
+        store.presenceUpdate(false);
+        expect(store.get().pending).toBeUndefined();
+        expect(store.get().items.filter((item) => item.role === "user")).toMatchObject([
+            { text: "Acme", replyTo: replyToHidden ? null : "chat-1-1" },
+        ]);
+        expect(most).toBe(1);
+        // Taken the first time: whatever was sent again found it taken.
+        expect(
+            account.requests.filter((r) => r.path.endsWith("/messages")).length,
+        ).toBeLessThanOrEqual(2);
+    },
+);

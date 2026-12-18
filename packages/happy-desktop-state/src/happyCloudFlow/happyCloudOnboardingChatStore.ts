@@ -186,6 +186,38 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         };
     };
 
+    /**
+     * A read joined as `merge` does, with the answer on its way let go once
+     * the read shows what became of it: its item, which names what it
+     * answers, is in the transcript, or the chat no longer waits on it. Its
+     * bubble goes in the same snapshot that brings the item, so the two never
+     * show at once. One the chat moved past is sent once more to settle it,
+     * and what that send comes to is left to the reads.
+     */
+    const reconciled = (
+        read: HappyCloudOnboardingChatRead,
+        extra?: HappyCloudOnboardingChatItem,
+    ): HappyCloudOnboardingChatSnapshot => {
+        const next = merge(read, extra);
+        const answer = pending;
+        if (!answer) return next;
+        const taken = next.items.some(
+            (item) => item.role === "user" && item.replyTo === answer.replyTo,
+        );
+        if (!taken && read.awaiting === answer.replyTo) return next;
+        pendingSet(undefined);
+        if (!taken)
+            void happyCloudOnboardingChatSend(
+                host,
+                serverId,
+                answer.replyTo,
+                answer.content,
+                undefined,
+            );
+        const { pending: _pending, ...rest } = next;
+        return { ...rest, input: read.input };
+    };
+
     /** Completed, wherever that was learned: the server under its real name, told once. */
     const finish = (server: HappyCloudOnboardingChatServer): void => {
         if (over()) return;
@@ -270,7 +302,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             set({ ...snapshot, error: { message: problem?.refused ?? "" } });
             return "done";
         }
-        set(merge(read.value));
+        set(reconciled(read.value));
         if (read.value.status === "completed") {
             finish(read.value.server);
             return "done";
@@ -303,7 +335,18 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         const problem = problemOf(sent);
         if (problem === "expired") return expired();
         if (problem === undefined) return "done";
-        if ("failed" in problem) return problem;
+        if ("failed" in problem) {
+            // The server may have taken it before failing: a read shows whether it did.
+            const read = await happyCloudOnboardingChatRead(host, serverId, cursor, 0);
+            if (!live() || pending !== answer) return "done";
+            if (!read.ok) return problem;
+            set(reconciled(read.value));
+            if (read.value.status === "completed") {
+                finish(read.value.server);
+                return "done";
+            }
+            return pending === answer ? problem : "done";
+        }
         // Final: the words go back where they were typed, and the chat reads on.
         pendingSet(undefined);
         set({
