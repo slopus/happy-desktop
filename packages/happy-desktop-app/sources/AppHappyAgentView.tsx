@@ -5424,7 +5424,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarSectionsBase: SidebarSection[] =
         sidebarLayoutShown && active
             ? [
-                  ...sidebarLayoutShown.sections,
+                  // A task or bot folds its subtasks here as it does anywhere else.
+                  ...(props.sidebarCollapse
+                      ? sectionsCollapsed(sidebarLayoutShown.sections, sidebarCollapse.collapsed)
+                      : sidebarLayoutShown.sections),
                   // Projects stay their own section below, and other machines keep
                   // the sections they always had.
                   ...happyAgentSections(
