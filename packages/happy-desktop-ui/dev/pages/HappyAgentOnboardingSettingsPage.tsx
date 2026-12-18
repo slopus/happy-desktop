@@ -43,8 +43,18 @@ const cases: readonly {
             loading: false,
             steps,
             taskAutoArchive: { minutes: 1440, editable: true, saving: false },
+            receipts: {
+                enabled: true,
+                readTimesDays: 30,
+                smallGroupMaxMembers: 100,
+                editable: true,
+                saving: false,
+            },
             onStepRequirementChange: noop,
             onTaskAutoArchiveChange: noop,
+            onReceiptsEnabledChange: noop,
+            onReceiptsReadTimesDaysChange: noop,
+            onReceiptsSmallGroupChange: noop,
         },
     },
     {
@@ -54,6 +64,13 @@ const cases: readonly {
             loading: false,
             steps: steps.map((step) => ({ ...step, editable: false })),
             taskAutoArchive: { minutes: 1440, editable: false, saving: false },
+            receipts: {
+                enabled: false,
+                readTimesDays: 30,
+                smallGroupMaxMembers: 100,
+                editable: false,
+                saving: false,
+            },
             onStepRequirementChange: noop,
         },
     },
@@ -95,7 +112,7 @@ export function HappyAgentOnboardingSettingsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Settings › Administration on Happy Cloud, shown to owners: each step a joining person is asked for, off, optional or required. Organization onboarding is the operator's and is not listed. Below, how long a task everyone has left waits before it is archived."
+            summary="Settings › Administration on Happy Cloud, shown to owners: each step a joining person is asked for, off, optional or required. Organization onboarding is the operator's and is not listed. Below, how long a task everyone has left waits before it is archived, and the server's read receipts: on or off, how long read times are kept, and up to how many members a conversation shows them."
             title="Administration settings"
         >
             {modes.flatMap((mode) =>
