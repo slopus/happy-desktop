@@ -1,0 +1,36 @@
+{
+    "name": "happy-theme-preview",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Dev tooling, never shipped: renders a Happy Theme v1 theme on Desktop, iOS and Android side by side, with a contrast report.",
+    "type": "module",
+    "scripts": {
+        "shot": "tsx cli/shot.ts",
+        "dev": "tsx cli/dev.ts",
+        "build": "tsx cli/build.ts",
+        "check:resolve": "tsx src/core/themeResolve.check.ts",
+        "typecheck": "tsc --project tsconfig.json",
+        "format": "oxfmt --write . '!happy-theme-v1.json'",
+        "format:check": "oxfmt --check . '!happy-theme-v1.json'",
+        "lint": "oxlint .",
+        "clean": "rm -rf dist"
+    },
+    "dependencies": {
+        "happy-desktop-state": "workspace:*",
+        "happy-desktop-ui": "workspace:*",
+        "react": "19.2.7",
+        "react-dom": "19.2.7"
+    },
+    "devDependencies": {
+        "@rolldown/plugin-babel": "0.2.3",
+        "@types/node": "^26.1.1",
+        "@types/react": "19.2.14",
+        "@types/react-dom": "19.2.3",
+        "@vitejs/plugin-react": "^6.0.3",
+        "babel-plugin-react-compiler": "1.0.0",
+        "playwright": "^1.61.1",
+        "tsx": "^4.21.0",
+        "typescript": "^7.0.2",
+        "vite": "^8.1.4"
+    }
+}

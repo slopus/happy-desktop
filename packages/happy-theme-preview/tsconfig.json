@@ -1,0 +1,12 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "lib": ["ES2024", "DOM", "DOM.Iterable"],
+        "types": ["vite/client", "node"],
+        "resolveJsonModule": true,
+        "paths": {
+            "happy-desktop-ui/src/*": ["../happy-desktop-ui/src/*"]
+        }
+    },
+    "include": ["src", "cli", "vite.config.ts"]
+}

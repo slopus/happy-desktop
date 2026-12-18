@@ -1,0 +1,312 @@
+/* The harness's own frame: a fixed neutral grey so no theme bleeds into it
+   and every panel reads against the same ground. */
+
+html,
+body {
+    background: #8a8a8e;
+    margin: 0;
+}
+
+.preview {
+    display: flex;
+    flex-direction: column;
+    font-family: "happy Figtree", system-ui, sans-serif;
+    width: max-content;
+}
+
+.preview__frame {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding: 24px;
+}
+
+.preview__row {
+    align-items: flex-start;
+    display: flex;
+    gap: 24px;
+}
+
+.preview__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.panel-label {
+    align-items: baseline;
+    color: #ffffff;
+    display: flex;
+    flex-wrap: wrap;
+    font-size: 14px;
+    gap: 4px 12px;
+    max-width: 1000px;
+}
+
+.panel-label__platform {
+    background: #1c1c1e;
+    border-radius: 6px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.panel-label__theme {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.panel-label__level {
+    background: #ffffff;
+    border-radius: 6px;
+    color: #1c1c1e;
+    font-family: "happy Mono", ui-monospace, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+}
+
+.panel-label__quiet {
+    color: #ececf0;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+/* Desktop: a 1200 × 940 window, the shell at its 640 minimum over a strip of settings and a diff. */
+.desktop-window {
+    border-radius: 12px;
+    box-shadow:
+        0 0 0 1px #3a3a3c,
+        0 12px 40px rgb(0 0 0 / 0.35);
+    display: flex;
+    flex-direction: column;
+    height: 940px;
+    overflow: hidden;
+    width: 1200px;
+}
+
+.desktop-window__shell {
+    display: flex;
+    flex: none;
+    height: 640px;
+    overflow: hidden;
+}
+
+.desktop-conversation {
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+}
+
+.desktop-conversation__messages {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: flex-end;
+    min-height: 0;
+    overflow: hidden;
+    padding: 16px 0;
+}
+
+.desktop-conversation__composer {
+    padding: 0 20px 16px;
+}
+
+.desktop-window__strip {
+    background: var(--groupped-background);
+    border-top: 1px solid var(--divider);
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: 16px;
+    padding: 16px;
+}
+
+.desktop-card {
+    background: var(--surface);
+    border: 1px solid var(--divider);
+    border-radius: 10px;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    padding: 0 16px;
+}
+
+.desktop-card--code {
+    overflow: hidden;
+    padding: 12px;
+}
+
+.desktop-card__actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 12px 0 16px;
+}
+
+.preview__side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 32px;
+}
+
+/* The contrast summary beside Desktop. */
+.contrast {
+    background: #1c1c1e;
+    border-radius: 12px;
+    color: #f2f2f7;
+    display: flex;
+    flex-direction: column;
+    font-size: 13px;
+    gap: 14px;
+    padding: 16px;
+    width: 562px;
+}
+
+.contrast__title {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.contrast__panel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.contrast__panel-title {
+    color: #ff9f0a;
+    font-weight: 700;
+}
+
+.contrast__panel-title[data-pass] {
+    color: #32d74b;
+}
+
+.contrast__failure {
+    align-items: center;
+    display: flex;
+    gap: 8px;
+}
+
+.contrast__swatch {
+    border: 1px solid #48484a;
+    border-radius: 4px;
+    flex: none;
+    font-weight: 700;
+    padding: 0 6px;
+}
+
+.contrast__notes {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.contrast__note {
+    color: #c7c7cc;
+    font-family: "happy Mono", ui-monospace, monospace;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+/* The standalone page's paste box. */
+.paste {
+    display: flex;
+    gap: 12px;
+    padding: 24px 24px 0;
+}
+
+.paste__text {
+    border: 0;
+    border-radius: 8px;
+    font-family: "happy Mono", ui-monospace, monospace;
+    font-size: 12px;
+    height: 120px;
+    padding: 10px;
+    resize: vertical;
+    width: 900px;
+}
+
+.paste__side {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 800px;
+}
+
+.paste__button {
+    align-self: flex-start;
+    background: #1c1c1e;
+    border: 0;
+    border-radius: 8px;
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    padding: 8px 16px;
+}
+
+.paste__problem {
+    color: #ffffff;
+    font-family: "happy Mono", ui-monospace, monospace;
+    font-size: 12px;
+}
+
+/* The key roles of each theme shown. */
+.roles {
+    background: #1c1c1e;
+    border-radius: 12px;
+    color: #f2f2f7;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    width: 562px;
+}
+
+.roles__title {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.roles__grid {
+    display: grid;
+    gap: 8px 12px;
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.roles__role {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+}
+
+.roles__swatch {
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px #48484a;
+    flex: none;
+    height: 24px;
+    width: 24px;
+}
+
+.roles__swatch[data-set] {
+    box-shadow: 0 0 0 2px #ffffff;
+}
+
+.roles__name {
+    font-family: "happy Mono", ui-monospace, monospace;
+    font-size: 9px;
+    line-height: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.roles__quiet {
+    color: #aeaeb2;
+    font-weight: 400;
+}

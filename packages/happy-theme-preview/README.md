@@ -1,0 +1,113 @@
+# happy-theme-preview
+
+Dev tooling, never shipped in the app. It shows a Happy Theme v1 theme (see happy-cluster
+`docs/themes/README.md`) on Desktop, iPhone and Android side by side in one PNG, with a
+contrast report. Use it to check a theme before saving it with `personal_save_theme`.
+
+```bash
+# From the repository root. Paths are relative to where you run the command.
+pnpm --dir packages/happy-theme-preview shot theme.json --out .context/theme.png
+```
+
+That writes `.context/theme.png` and `.context/theme.contrast.md`, and prints each panel's
+pass count and every failing pair. Look at the PNG (an agent's image reader works), read the
+failures, adjust the theme and run it again. The first run builds the page (about 30
+seconds). Later runs reuse it until a source changes.
+
+A theme that is invalid under the contract (bad `id`, `name` or `base`, an unknown role, a
+`permission-*`, `box-error-*` or `box-warning-*` role, a non-hex colour) renders nothing. The
+command prints every problem as `file: path: message` and exits 1. Contrast failures do not
+change the exit code: they are a report, not a refusal.
+
+## Commands
+
+| Command                     | What it does                                                                                                                                  |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shot [theme.json] --out p` | Headless Chromium. Writes the PNG and `<p without .png>.contrast.md`.                                                                         |
+| `dev [theme.json]`          | Live page on `http://127.0.0.1:5199` (`--port`). Reloads when a named file changes. An invalid theme shows its problems in the error overlay. |
+| `build [--out p.html]`      | One self-contained HTML file (`dist/index.html`) with a paste box for a theme or a settings snapshot.                                         |
+| `check:resolve`             | Checks the resolver against the contract's examples.                                                                                          |
+
+`shot` and `dev` take the same options:
+
+| Option                                                 | Meaning                                                                                                                                              |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme.json`                                           | The theme every panel shows unless something more specific is given.                                                                                 |
+| `--base light\|dark`                                   | No theme: render that base's defaults.                                                                                                               |
+| `--desktop a.json`, `--ios b.json`, `--android c.json` | A theme for one panel. Each panel defaults to the positional theme.                                                                                  |
+| `--settings s.json`                                    | A settings snapshot, `{"ui.themes", "ui.theme", "ui.theme.overrides"}`. Each panel is resolved as that platform would resolve it, with no device ID. |
+| `--system light\|dark`                                 | What a `"system"` choice is drawn as (default light).                                                                                                |
+| `--ios-map`, `--android-map`                           | The app's role → token map (default `maps/theme-map.<platform>.json`).                                                                               |
+| `--scale 1\|2\|3`                                      | Device pixel ratio of the PNG (default 1).                                                                                                           |
+
+Each panel is labelled with the theme it shows, its `ui.theme`-style choice, and the level
+that decided it: `theme <file>`, `--ios <file>`, `--base dark (defaults)`, or a settings level
+(`devices[<id>]`, `platforms.ios`, `platforms.mobile`, `ui.theme`, `fallback (system)`). A
+panel's own file beats `--settings`, and `--settings` beats the positional theme.
+
+## What the panels are
+
+- **Desktop**: the real `happy-desktop-ui` components (`AppShell`, `Sidebar`, `Message`,
+  `Composer`, `FormRow`, `Switch`, `Button`, `CodeEditor`, `DiffSnippet`) inside a
+  `ThemeScope` of the theme's base with its colours as `--<role>`, exactly as the app's Custom
+  appearance paints.
+- **iPhone and Android**: HTML mockups of the sidebar list, a conversation (bubbles, code,
+  a diff, the composer) and settings. Each element names the app token it is painted with
+  (`MOCKUP_ELEMENTS` in `src/core/themeMap.ts`). Its colour is the theme's colour for that
+  token's role when the theme sets it, else the token's own light or dark value from the map,
+  else the role's default. This is how the apps resolve colours under the contract.
+
+## The maps
+
+`maps/theme-map.ios.json` and `maps/theme-map.android.json` are placeholders until the apps
+export their own (`"placeholder": true`, shown in the panel label). Their token values come
+from `happy-ios` (`HappyLayout/Tokens`, `DesignTokens.swift`) and `HappyColors.kt`; the roles
+are the harness's guesses. Pass an app's real export with `--ios-map` / `--android-map`, or
+replace the file. The shape:
+
+```json
+{
+    "version": 1,
+    "platform": "ios",
+    "roles": {
+        "surface": { "tokens": ["Palette.surface"], "light": "#ffffff", "dark": "#161616" },
+        "text": {
+            "tokens": [{ "name": "Palette.settingsText", "light": "#000000", "dark": "#ffffff" }]
+        }
+    }
+}
+```
+
+A token may be a name (it takes the role entry's `light` and `dark`) or an object with its own.
+
+## Contrast
+
+The report measures the text-on-surface pairs each app paints (WCAG 2 ratio, translucent
+colours laid over what is under them). The minimum is 4.5 for reading text and 3 for quiet
+text (placeholders, comments, section titles, line numbers) and for controls against their
+surroundings.
+
+## Examples
+
+`examples/` holds `gruvbox-dark.json`, `solarized-light.json`, `high-contrast-dark.json`
+(all pass every pair) and `settings-per-platform.json`, a snapshot with a different theme per
+platform and an `ios` override that names a missing theme, so iOS falls through to `mobile`:
+
+```bash
+pnpm --dir packages/happy-theme-preview shot --settings packages/happy-theme-preview/examples/settings-per-platform.json --out .context/settings.png
+```
+
+## Files
+
+- `happy-theme-v1.json`: byte-identical copy of happy-cluster `docs/themes/happy-theme-v1.json`.
+  Replace it, never edit it (formatting skips it).
+- `src/core/`: validation (`themeValidate.ts`), resolution (`themeResolve.ts`), palettes,
+  maps and contrast. Shared by the CLI and the page.
+- `src/app/`: the page. `cli/`: `shot`, `dev`, `build`.
+
+## Known gaps
+
+- Desktop's own chat bubble paints from `--happy-messaging-own-background`, not the
+  `user-message-background` role, so a theme does not recolour it yet. The preview shows
+  Desktop as it renders.
+- The single HTML file is large (about 27 MB): the UI package's renderers come along.
