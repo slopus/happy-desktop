@@ -977,6 +977,22 @@ export interface AppHappyAgentSetup {
     readonly payments?: () => import("happy-desktop-state").HappyAgentPaymentsStore | undefined;
     /** The team's own providers, which onboarding's AI step adds a custom one to. */
     readonly providers?: () => import("happy-desktop-state").HappyAgentProvidersStore;
+    /**
+     * The onboarding chat this server was made in, as it stood when it was
+     * completed: the server's setup goes on in it. Absent for a server whose
+     * setup was not started in the chat here.
+     */
+    readonly onboardingChat?: () => AppCloudOnboardingChatKept | undefined;
+}
+
+/** A completed onboarding chat's transcript, kept for the setup that goes on in it. */
+export interface AppCloudOnboardingChatKept {
+    readonly messages: readonly {
+        readonly id: string;
+        readonly role: "agent" | "user";
+        readonly text: string;
+    }[];
+    readonly avatar?: import("happy-desktop-state").HappyCloudOnboardingChatAvatar;
 }
 
 export interface AppHappyAgentSession {

@@ -368,6 +368,18 @@ export function happyAgentOnboardingStoreCreate(
          * of this window: shown in the setup progress bar.
          */
         readonly creator?: () => boolean;
+        /**
+         * Setup went on in the onboarding chat, which lands in the Chief of
+         * Staff's conversation by itself: its first prompt is sent without
+         * the intro page.
+         */
+        readonly chiefStartsBySelf?: () => boolean;
+        /**
+         * Setup goes on in the onboarding chat, whose steps follow the server's
+         * gates: a step the server counts as done moves on by itself, as it
+         * would on any other device.
+         */
+        readonly stepsMoveOnBySelf?: () => boolean;
         /** Route the selected connection to the server’s conversation. */
         readonly onFinished?: (
             landing: HappyAgentOnboardingLanding,
@@ -591,6 +603,13 @@ export function happyAgentOnboardingStoreCreate(
         poll();
         for (const listener of listeners) listener();
         completeOwedSynchronize();
+        if (
+            chiefIntro &&
+            !chiefIntro.starting &&
+            !chiefIntro.error &&
+            options.chiefStartsBySelf?.()
+        )
+            queueMicrotask(chiefStart);
         computer.gateUpdate(
             flow?.gates.find((gate) => gate.kind === "computer"),
             walk.top !== "other" && gate?.kind === "computer",

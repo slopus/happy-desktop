@@ -875,3 +875,23 @@
     width: 24px;
     height: 24px;
 }
+
+/* What a look at this computer found, offered before the providers: one row
+   each, its provider's mark, what it is, where it was kept, and its Import. */
+.happy-cloud-discovered-rows {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+}
+
+.happy-cloud-discovered-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    border-bottom: 1px solid color-mix(in srgb, var(--onboarding-foreground) 10%, transparent);
+}
+
+.happy-cloud-discovered-row:last-child {
+    border-bottom: 0;
+}

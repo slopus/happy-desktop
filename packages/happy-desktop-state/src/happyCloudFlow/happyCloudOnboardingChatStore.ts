@@ -3,6 +3,7 @@ import {
     happyCloudOnboardingChatComplete,
     happyCloudOnboardingChatRead,
     happyCloudOnboardingChatSend,
+    type HappyCloudOnboardingChatAvatar,
     type HappyCloudOnboardingChatContent,
     type HappyCloudOnboardingChatHost,
     type HappyCloudOnboardingChatInput,
@@ -58,6 +59,8 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly error?: { readonly message: string };
     /** Completed: the server under its real name. */
     readonly completed?: HappyCloudOnboardingChatServer;
+    /** The face beside the agent's messages, once a read named one. */
+    readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
 
 export type HappyCloudOnboardingChatOutput =
@@ -183,6 +186,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             // An answer on its way hides the input it answers.
             input: pending ? { kind: "none" } : read.input,
             awaiting: read.awaiting,
+            ...(read.avatar ? { avatar: read.avatar } : {}),
         };
     };
 

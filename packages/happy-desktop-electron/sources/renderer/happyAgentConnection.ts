@@ -76,6 +76,7 @@ import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
+import { desktopCloudOnboardingChatKept } from "./desktopCloudOnboardingChatKept";
 import {
     desktopCloudServerCreated,
     desktopCloudServerCreatedUpdate,
@@ -680,6 +681,10 @@ export function happyAgentConnectionOpen(input: {
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
+                  chiefStartsBySelf: () =>
+                      desktopCloudOnboardingChatKept(input.happyAgentId) !== undefined,
+                  stepsMoveOnBySelf: () =>
+                      desktopCloudOnboardingChatKept(input.happyAgentId) !== undefined,
                   ...(input.deps.cloudObserve
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
                       : {}),
@@ -889,6 +894,7 @@ export function happyAgentConnectionOpen(input: {
                         plugins: () => configObserved("plugins", client.plugins()),
                         payments: () => configObserved("payments", client.payments()),
                         providers: () => configObserved("providers", client.providers()),
+                        onboardingChat: () => desktopCloudOnboardingChatKept(input.happyAgentId),
                     }
                   : {}),
           }

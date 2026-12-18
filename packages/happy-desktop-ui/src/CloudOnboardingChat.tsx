@@ -1,6 +1,13 @@
 import { useState } from "react";
 import Markdown, { type Components } from "react-markdown";
+import kirillFounder from "./assets/people/kirill-founder.jpg?inline";
+import { happyLogoBlackUrl } from "./assets";
+import { Avatar } from "./Avatar";
 import { Button } from "./Button";
+import {
+    CloudOnboardingChatStep,
+    type CloudOnboardingChatStepProps,
+} from "./CloudOnboardingChatStep";
 import { OnboardingSky } from "./OnboardingSky";
 import { TextField } from "./TextField";
 import type { ThemeMode } from "./ThemeScope";
@@ -27,8 +34,16 @@ export type CloudOnboardingChatInput =
     | { readonly kind: "text"; readonly value: string; readonly placeholder?: string }
     | { readonly kind: "options"; readonly options: readonly CloudOnboardingChatOption[] };
 
+/**
+ * Who the agent's messages are from, as the server assigned them: `founder`,
+ * Kirill's portrait; `happy`, Happy's mark.
+ */
+export type CloudOnboardingChatAvatar = "founder" | "happy";
+
 export interface CloudOnboardingChatProps {
     readonly appearance: ThemeMode;
+    /** The face beside the agent's messages; none without it. */
+    readonly avatar?: CloudOnboardingChatAvatar;
     readonly messages: readonly CloudOnboardingChatMessage[];
     /** The agent is writing: the typing indicator under the last message. */
     readonly working: boolean;
@@ -38,6 +53,11 @@ export interface CloudOnboardingChatProps {
      * message, and nothing else may be answered. `busy` once it was tapped.
      */
     readonly complete?: { readonly busy?: boolean };
+    /**
+     * A setup step the server asks for after the conversation, as a card in
+     * the dock; it takes the dock's slot over everything else.
+     */
+    readonly step?: CloudOnboardingChatStepProps;
     /** What went wrong, inline; `retry` offers Try again. */
     readonly error?: { readonly message: string; readonly retry?: boolean };
     /**
@@ -154,6 +174,20 @@ function AgentText(props: {
     );
 }
 
+/** The agent's face, beside the last of its messages in a row and its typing. */
+function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefined }) {
+    if (!props.avatar) return null;
+    return (
+        <span aria-hidden className="happy-cloud-chat__face" data-avatar={props.avatar}>
+            {props.avatar === "founder" ? (
+                <Avatar imageUrl={kirillFounder} initials="K" size="sm" />
+            ) : (
+                <Avatar imageTheme="brand" imageUrl={happyLogoBlackUrl} initials="H" size="sm" />
+            )}
+        </span>
+    );
+}
+
 /**
  * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat, full window on
  * the onboarding sky: the agent's messages on the left, the person's on the
@@ -177,17 +211,20 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     // they hang under the last message, which is its.
     // The one thing the person can do now, in the dock's one slot: what the
     // agent asks, or that it is writing. Only the slot's contents change.
-    const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
-        ? "complete"
-        : input.kind !== "none"
-          ? input.kind
-          : props.working
-            ? "typing"
-            : "none";
+    const slot: "step" | "typing" | "text" | "options" | "complete" | "none" = props.step
+        ? "step"
+        : props.complete
+          ? "complete"
+          : input.kind !== "none"
+            ? input.kind
+            : props.working
+              ? "typing"
+              : "none";
     return (
         <div
             className="happy-cloud-chat"
             data-appearance={props.appearance}
+            data-avatar={props.avatar}
             data-backdrop="sky"
             data-happy-desktop-ui="cloud-onboarding-chat"
             data-testid="cloud-onboarding-chat"
@@ -197,13 +234,21 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
                 {/* The scrollport is reversed, so it starts and stays at its end. */}
                 <div className="happy-cloud-chat__column" role="log" aria-label="Onboarding chat">
-                    {messages.map((message) => (
+                    {messages.map((message, index) => (
                         <div
                             className="happy-cloud-chat__row"
                             data-role={message.role}
                             data-sending={message.sending ? "" : undefined}
                             key={message.id}
                         >
+                            {message.role === "agent" && props.avatar ? (
+                                // The face stands by the last of the agent's messages in a row.
+                                messages[index + 1]?.role === "agent" ? (
+                                    <span aria-hidden className="happy-cloud-chat__face" />
+                                ) : (
+                                    <AgentFace avatar={props.avatar} />
+                                )
+                            ) : null}
                             <div
                                 className="happy-cloud-chat__bubble"
                                 data-arriving={
@@ -249,15 +294,21 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             <div className="happy-cloud-chat__dock" data-happy-desktop-ui="cloud-chat-dock">
                 <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
                     {slot === "typing" ? (
-                        <div
-                            aria-label="Happy is typing"
-                            className="happy-cloud-chat__typing"
-                            role="status"
-                        >
-                            <span />
-                            <span />
-                            <span />
-                        </div>
+                        <>
+                            <AgentFace avatar={props.avatar} />
+                            <div
+                                aria-label="Happy is typing"
+                                className="happy-cloud-chat__typing"
+                                role="status"
+                            >
+                                <span />
+                                <span />
+                                <span />
+                            </div>
+                        </>
+                    ) : null}
+                    {props.step && slot === "step" ? (
+                        <CloudOnboardingChatStep key={props.step.id} {...props.step} />
                     ) : null}
                     {input.kind === "options" && slot === "options" ? (
                         <div

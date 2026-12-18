@@ -1,5 +1,6 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
+    HAPPY_CLOUD_ONBOARDING_CHAT_LANDING,
     happyAgentMobileConnectorStoreUnfollowed,
     happyAgentOnboardingCovers,
     type AppearanceStore,
@@ -14,6 +15,7 @@ import {
 } from "happy-desktop-state";
 import {
     ChiefOfStaffIntroScreen,
+    CloudOnboardingChat,
     LocalOnboardingScreen,
     ProfileSetupScreen,
     SetupCover,
@@ -22,8 +24,11 @@ import {
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
-import { AppCloudOnboarding } from "./AppCloudOnboarding";
+import type { AppCloudOnboardingChatKept } from "../AppHappyAgentView";
+import { AppCloudOnboarding, appCloudOnboardingChatMessages } from "./AppCloudOnboarding";
 import { useAppMobilePairingOptions } from "./AppMobilePairing";
+
+const noop = () => undefined;
 
 export function HappyAgentOnboardingBoundary(props: {
     readonly store: HappyAgentOnboardingStore;
@@ -46,6 +51,8 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly plugins?: () => HappyAgentPluginsStore | undefined;
     readonly payments?: () => HappyAgentPaymentsStore | undefined;
     readonly providers?: () => HappyAgentProvidersStore;
+    /** The onboarding chat this server was made in, which its setup goes on in. */
+    readonly onboardingChat?: () => AppCloudOnboardingChatKept | undefined;
     readonly children: ReactNode;
 }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
@@ -87,8 +94,38 @@ export function HappyAgentOnboardingBoundary(props: {
     // Cloud member is in once their profile is saved; the server's own setup,
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
-    // Onboarding ends on the Chief of Staff's intro, unless a step came back.
+    const chat = props.onboardingChat?.();
     const intro = snapshot.chiefIntro;
+    // Setup in the chat ends in it: Happy writes while the server completes
+    // and the Chief of Staff's first prompt goes, then its conversation opens.
+    // An intro that failed to start falls back to the intro page, which says why.
+    if (chat && !snapshot.flow?.current && !intro?.error)
+        return (
+            <SetupCover>
+                <CloudOnboardingChat
+                    appearance={appearance.mode}
+                    {...(chat.avatar ? { avatar: chat.avatar } : {})}
+                    input={{ kind: "none" }}
+                    messages={[
+                        ...(snapshot.flow
+                            ? appCloudOnboardingChatMessages(
+                                  chat,
+                                  snapshot.flow,
+                                  props.store.computer.thisComputer !== undefined,
+                              )
+                            : chat.messages),
+                        { id: "landing", role: "agent", text: HAPPY_CLOUD_ONBOARDING_CHAT_LANDING },
+                    ]}
+                    working
+                    onComplete={noop}
+                    onOptionPick={noop}
+                    onTextChange={noop}
+                    onTextSubmit={noop}
+                    {...(props.onExternalOpen ? { onLinkOpen: props.onExternalOpen } : {})}
+                />
+            </SetupCover>
+        );
+    // Onboarding ends on the Chief of Staff's intro, unless a step came back.
     if (intro && !snapshot.flow?.current)
         return (
             <SetupCover>
@@ -125,6 +162,7 @@ export function HappyAgentOnboardingBoundary(props: {
                     {...(props.providers ? { providers: props.providers } : {})}
                     {...(props.serverLabel ? { serverLabel: props.serverLabel } : {})}
                     {...(props.onExternalOpen ? { onExternalOpen: props.onExternalOpen } : {})}
+                    {...(chat ? { chat } : {})}
                 />
             </SetupCover>
         );

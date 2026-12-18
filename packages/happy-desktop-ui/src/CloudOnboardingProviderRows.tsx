@@ -353,6 +353,46 @@ function Found(props: {
 }
 
 /**
+ * What a look at this computer found, each with its provider's mark, what it
+ * is, where it was kept, and its Import: for a surface that offers the
+ * findings before the providers, as the onboarding chat does.
+ */
+export function CloudOnboardingDiscoveredRows(props: {
+    readonly items: readonly CloudOnboardingDiscoveredItem[];
+    onErrorOpen?: (id: string) => void;
+}) {
+    return (
+        <div
+            className="happy-cloud-discovered-rows"
+            data-happy-desktop-ui="cloud-onboarding-discovered-rows"
+        >
+            {props.items.map((item) => (
+                <div className="happy-cloud-discovered-row" key={item.id}>
+                    <span aria-hidden className="happy-cloud-provider-row__mark">
+                        <CloudOnboardingProviderMark provider={item.provider} size={24} />
+                    </span>
+                    <span className="happy-cloud-provider-row__text">
+                        <span className="happy-cloud-provider-row__name" title={item.label}>
+                            {item.label}
+                        </span>
+                        <span className="happy-cloud-provider-row__line" title={item.detail}>
+                            {item.detail}
+                        </span>
+                    </span>
+                    {item.state.kind === "connected" ? (
+                        <span className="happy-cloud-discovered__status">
+                            <Icon name="check" size={14} /> Connected
+                        </span>
+                    ) : (
+                        <DiscoveredEnd item={item} onErrorOpen={props.onErrorOpen} />
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/**
  * The control above the step's action: asks for a look at this computer, then
  * imports everything the look found. Nothing is looked at before the press.
  */

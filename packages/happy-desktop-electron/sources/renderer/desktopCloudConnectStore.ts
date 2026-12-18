@@ -39,6 +39,7 @@ import type {
 } from "../shared/desktopContract";
 import type { DesktopCloudSignInMemory } from "./desktopCloudSignInMemory";
 import { desktopCloudServerLeft } from "./desktopCloudInviteStore";
+import { desktopCloudOnboardingChatKeep } from "./desktopCloudOnboardingChatKept";
 import {
     HAPPY_CLOUD_ACCOUNT_ID,
     HAPPY_CLOUD_API_URL,
@@ -755,6 +756,11 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
                 chatServerKnow(output.server, false);
+                // The server's setup goes on in this chat once it is connected.
+                desktopCloudOnboardingChatKeep(
+                    happyCloudConnectionId(output.server.name),
+                    store.get(),
+                );
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });

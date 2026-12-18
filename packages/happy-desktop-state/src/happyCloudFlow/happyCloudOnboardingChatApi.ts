@@ -33,6 +33,12 @@ export type HappyCloudOnboardingChatInput =
     | { readonly kind: "options"; readonly options: readonly HappyCloudOnboardingChatOption[] };
 
 /** The server the chat belongs to, under its current name. */
+/**
+ * Who the agent's messages are from, as the server assigned this signup:
+ * `founder`, the founder's portrait; `happy`, Happy's mark.
+ */
+export type HappyCloudOnboardingChatAvatar = "founder" | "happy";
+
 export interface HappyCloudOnboardingChatServer {
     readonly id: string;
     /** Its handle: the temporary `new-…` until the chat is completed. */
@@ -49,6 +55,8 @@ export interface HappyCloudOnboardingChatRead {
     readonly awaiting: string | null;
     readonly server: HappyCloudOnboardingChatServer;
     readonly cursor: string;
+    /** The face beside the agent's messages; absent where the server assigns none. */
+    readonly avatar?: HappyCloudOnboardingChatAvatar;
 }
 
 /** What became of an answer: taken as `item`, or no longer asked for. */
@@ -202,6 +210,8 @@ const STATUSES: readonly HappyCloudOnboardingChatStatus[] = [
     "completed",
 ];
 
+const AVATARS: readonly HappyCloudOnboardingChatAvatar[] = ["founder", "happy"];
+
 /** A read's body, or `undefined` when it is not one. */
 export function happyCloudOnboardingChatReadParse(
     body: unknown,
@@ -212,6 +222,7 @@ export function happyCloudOnboardingChatReadParse(
     const server = serverRead(json?.server);
     const cursor = stringOf(json?.cursor);
     const input = inputRead(json?.input);
+    const avatar = AVATARS.find((avatar) => avatar === json?.avatar);
     if (!json || !status || !server || cursor === undefined || !input) return undefined;
     if (!Array.isArray(json.items)) return undefined;
     const items = json.items.flatMap((value) => {
@@ -226,6 +237,7 @@ export function happyCloudOnboardingChatReadParse(
         awaiting: status === "waiting" ? awaiting : null,
         server,
         cursor,
+        ...(avatar ? { avatar } : {}),
     };
 }
 

@@ -387,6 +387,7 @@ function HappyAgentRootContent({ context }: { readonly context: HappyAgentRouter
             {...(setup.plugins ? { plugins: setup.plugins } : {})}
             {...(setup.payments ? { payments: setup.payments } : {})}
             {...(setup.providers ? { providers: setup.providers } : {})}
+            {...(setup.onboardingChat ? { onboardingChat: setup.onboardingChat } : {})}
             {...(context.externalLinkOpen ? { onExternalOpen: context.externalLinkOpen } : {})}
         >
             {content}

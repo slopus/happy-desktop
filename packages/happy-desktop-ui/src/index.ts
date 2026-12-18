@@ -850,6 +850,7 @@ export {
 } from "./ChiefOfStaffIntroScreen";
 export {
     CloudOnboardingDiscoverControl,
+    CloudOnboardingDiscoveredRows,
     CloudOnboardingProviderMark,
     CloudOnboardingProviderRows,
     type CloudOnboardingDiscover,
@@ -877,11 +878,16 @@ export {
 } from "./CloudConnectScreen";
 export {
     CloudOnboardingChat,
+    type CloudOnboardingChatAvatar,
     type CloudOnboardingChatInput,
     type CloudOnboardingChatMessage,
     type CloudOnboardingChatOption,
     type CloudOnboardingChatProps,
 } from "./CloudOnboardingChat";
+export {
+    CloudOnboardingChatStep,
+    type CloudOnboardingChatStepProps,
+} from "./CloudOnboardingChatStep";
 export {
     CloudServerAccessScreen,
     type CloudServerAccessScreenProps,

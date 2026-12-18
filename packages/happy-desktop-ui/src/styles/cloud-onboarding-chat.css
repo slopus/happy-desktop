@@ -378,3 +378,272 @@
 .happy-cloud-chat .happy-button[data-variant="ghost"] {
     color: color-mix(in srgb, var(--onboarding-foreground) 78%, transparent);
 }
+
+/*
+ * The agent's face, beside the last of its messages in a row and beside its
+ * typing; every agent row keeps the face's room, so bubbles line up.
+ */
+.happy-cloud-chat__face {
+    display: flex;
+    flex: 0 0 auto;
+    align-self: flex-end;
+    width: 28px;
+    height: 28px;
+    margin-right: 8px;
+}
+
+.happy-cloud-chat__face .happy-avatar {
+    width: 28px;
+    height: 28px;
+}
+
+/* A setup step: a card on the bubbles' surface, as wide as the column, under
+   the agent's line that leads to it. */
+.happy-cloud-chat__slot[data-slot="step"] {
+    align-items: flex-end;
+    justify-content: stretch;
+}
+
+.happy-cloud-chat[data-avatar] .happy-cloud-chat__slot[data-slot="step"] {
+    padding-left: 36px;
+}
+
+.happy-cloud-chat__card {
+    box-sizing: border-box;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid var(--onboarding-panel-edge);
+    border-radius: 20px;
+    border-bottom-left-radius: 8px;
+    background: var(--onboarding-panel);
+    box-shadow: 0 8px 24px -16px var(--onboarding-panel-shadow);
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-chat__card-head {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.happy-cloud-chat__card-art {
+    display: flex;
+    flex: 0 0 auto;
+    max-width: 96px;
+    max-height: 96px;
+}
+
+.happy-cloud-chat__card-art img {
+    max-width: 96px;
+    max-height: 96px;
+    object-fit: contain;
+}
+
+.happy-cloud-chat__card-words {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.happy-cloud-chat__card-title {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 24px;
+}
+
+.happy-cloud-chat__card-copy,
+.happy-cloud-chat__card-footnote {
+    margin: 0;
+    color: var(--onboarding-muted);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-cloud-chat__card-row {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+
+.happy-cloud-chat__card[data-inline] .happy-cloud-chat__card-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-cloud-chat__card[data-inline] .happy-cloud-chat__card-actions {
+    margin-left: auto;
+}
+
+/* The walkthrough's bodies are centred on their page; in a card they read
+   from the card's edge, as its title does. */
+.happy-cloud-chat__card-body {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    text-align: start;
+}
+
+.happy-cloud-chat__card-body:empty {
+    display: none;
+}
+
+.happy-cloud-chat__card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-cloud-chat__card-error {
+    margin: 0;
+    color: var(--onboarding-problem);
+    font-size: 13px;
+    line-height: 20px;
+}
+
+.happy-cloud-chat__ai {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.happy-cloud-chat__ai > .happy-cloud-provider-rows {
+    align-self: stretch;
+}
+
+/* ChatGPT's own button: its ink on the sky, black in the light and white in
+   the dark, the label and its mark in the sky's own colour. */
+.happy-cloud-chat__brand {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 44px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: var(--onboarding-foreground);
+    color: var(--onboarding-action-label);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.happy-cloud-chat__brand:hover {
+    background: color-mix(
+        in srgb,
+        var(--onboarding-foreground) 86%,
+        var(--onboarding-action-label)
+    );
+}
+
+.happy-cloud-chat__brand:focus-visible {
+    outline: 2px solid var(--onboarding-tag);
+    outline-offset: 2px;
+}
+
+.happy-cloud-chat__done-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.happy-cloud-chat__done {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 22px;
+}
+
+.happy-cloud-chat__done > .happy-icon {
+    color: var(--onboarding-tag);
+}
+
+.happy-cloud-chat__done-detail {
+    color: var(--onboarding-muted);
+    font-weight: 400;
+}
+
+.happy-cloud-chat__card .happy-computer-step {
+    align-items: stretch;
+    text-align: start;
+}
+
+.happy-cloud-chat__card .happy-computer-step[data-setup="app"] {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.happy-cloud-chat__card .happy-computer-step__aside {
+    align-self: flex-start;
+}
+
+.happy-cloud-chat__card .happy-device-setup__status {
+    text-align: start;
+}
+
+.happy-cloud-chat__ai {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.happy-cloud-chat__ai > .happy-cloud-provider-rows,
+.happy-cloud-chat__ai > .happy-cloud-chat__done-list,
+.happy-cloud-chat__ai > .happy-cloud-chat__card-error {
+    flex: 1 0 100%;
+}
+
+.happy-cloud-chat__card[data-inline] .happy-cloud-chat__card-body {
+    flex: 1 1 auto;
+}
+
+.happy-cloud-chat__card .happy-computer-step[data-setup="app"] {
+    width: auto;
+    align-self: flex-start;
+}
+
+.happy-cloud-chat__waiting {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--onboarding-muted);
+    font-size: 14px;
+    line-height: 20px;
+}
+
+.happy-cloud-chat__waiting[data-tone="attention"] {
+    color: var(--onboarding-problem);
+}
+
+/* After an import on offer, ChatGPT's sign-in is the other way, not the first. */
+.happy-cloud-chat__brand[data-quiet] {
+    border: 1px solid var(--onboarding-panel-edge);
+    background: var(--onboarding-panel);
+    color: var(--onboarding-foreground);
+}
+
+.happy-cloud-chat__brand[data-quiet]:hover {
+    background: color-mix(in srgb, var(--onboarding-tag) 8%, var(--onboarding-panel));
+}
+
+.happy-cloud-chat__ai > .happy-cloud-discovered-rows {
+    flex: 1 0 100%;
+}

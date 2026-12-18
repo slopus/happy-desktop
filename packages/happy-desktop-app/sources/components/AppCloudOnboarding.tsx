@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import {
+    happyCloudOnboardingChatSteps,
     type HappyAgentOnboardingComputerSnapshot,
     type HappyAgentThisComputerSnapshot,
     type HappyAgentCloudProvidersStore,
@@ -13,6 +14,8 @@ import {
     type HappyAgentProfileStore,
 } from "happy-desktop-state";
 import {
+    CloudOnboardingChat,
+    type CloudOnboardingChatMessage,
     type CloudOnboardingComputerCommand,
     type CloudOnboardingComputerOs,
     type CloudOnboardingComputerProgress,
@@ -24,6 +27,7 @@ import {
     type CloudOnboardingStepGroup,
     type ThemeMode,
 } from "happy-desktop-ui";
+import type { AppCloudOnboardingChatKept } from "../AppHappyAgentView";
 import { AppCustomProviderDialog } from "../views/AppHappyAgentSettingsView";
 import {
     appCloudDiscovered,
@@ -200,6 +204,25 @@ function computerCommand(
 }
 
 /**
+ * The onboarding chat's transcript with the setup so far: the conversation it
+ * was completed with, then the steps as the server's gates say they stand.
+ */
+export function appCloudOnboardingChatMessages(
+    kept: AppCloudOnboardingChatKept,
+    flow: NonNullable<HappyAgentOnboardingSnapshot["flow"]>,
+    pairsHere: boolean,
+): CloudOnboardingChatMessage[] {
+    const steps = happyCloudOnboardingChatSteps({
+        gates: flow.gates,
+        ...(flow.current ? { currentId: flow.current.id } : {}),
+        pairsHere,
+    });
+    return [...kept.messages, ...steps.messages];
+}
+
+const chatNoop = () => undefined;
+
+/**
  * A Happy Cloud server's onboarding: the gate the server puts on screen, drawn
  * by `CloudOnboardingScreen`, with each step's action handed to the store that
  * owns it. Which gate shows and whether it may be skipped is the server's.
@@ -217,6 +240,11 @@ export function AppCloudOnboarding(props: {
     readonly serverLabel?: string;
     readonly placeholderSeed: string;
     readonly onExternalOpen?: (url: string) => void;
+    /**
+     * The onboarding chat this server was made in: each gate is a card in
+     * it, instead of a page of its own.
+     */
+    readonly chat?: AppCloudOnboardingChatKept;
 }) {
     const flow = props.snapshot.flow!;
     const gate = flow.current!;
@@ -635,6 +663,65 @@ export function AppCloudOnboarding(props: {
                 };
         }
     })();
+    const dialogs = (
+        <>
+            {tools
+                ? cloudOnboardingToolsDialog({
+                      view: tools,
+                      plugins,
+                      snapshot: props.snapshot,
+                      store,
+                      open,
+                  })
+                : null}
+            {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
+            {customStore && custom ? (
+                <AppCustomProviderDialog snapshot={custom} store={customStore} />
+            ) : null}
+        </>
+    );
+    if (props.chat) {
+        // The app's own runner pairs this computer by itself; the chat still
+        // lets the person leave it for later where the server allows.
+        const later = screen.skip ?? (gate.kind === "computer" ? skip : undefined);
+        return (
+            <>
+                <CloudOnboardingChat
+                    appearance={props.appearance}
+                    {...(props.chat.avatar ? { avatar: props.chat.avatar } : {})}
+                    input={{ kind: "none" }}
+                    messages={appCloudOnboardingChatMessages(
+                        props.chat,
+                        flow,
+                        thisComputerStore !== undefined,
+                    )}
+                    // Moving on: Happy is writing until the next step or the landing.
+                    working={finishing || pending}
+                    {...(finishing || pending
+                        ? {}
+                        : {
+                              step: {
+                                  id: gate.id,
+                                  view: screen.view,
+                                  ...(props.serverLabel ? { serverLabel: props.serverLabel } : {}),
+                                  ...(screen.action ? { action: screen.action } : {}),
+                                  ...(later ? { later } : {}),
+                                  ...(screen.alternative
+                                      ? { alternative: screen.alternative }
+                                      : {}),
+                                  ...(screen.footnote ? { footnote: screen.footnote } : {}),
+                              },
+                          })}
+                    onComplete={chatNoop}
+                    onOptionPick={chatNoop}
+                    onTextChange={chatNoop}
+                    onTextSubmit={chatNoop}
+                    {...(props.onExternalOpen ? { onLinkOpen: props.onExternalOpen } : {})}
+                />
+                {dialogs}
+            </>
+        );
+    }
     return (
         <>
             <CloudOnboardingScreen
@@ -670,19 +757,7 @@ export function AppCloudOnboarding(props: {
                       }
                     : {})}
             />
-            {tools
-                ? cloudOnboardingToolsDialog({
-                      view: tools,
-                      plugins,
-                      snapshot: props.snapshot,
-                      store,
-                      open,
-                  })
-                : null}
-            {pluginDialog ? <HappyAgentPluginProviderDialog {...pluginDialog} /> : null}
-            {customStore && custom ? (
-                <AppCustomProviderDialog snapshot={custom} store={customStore} />
-            ) : null}
+            {dialogs}
         </>
     );
 }
