@@ -630,7 +630,11 @@ export {
     HappyAgentPrivateTaskBar,
     type HappyAgentPrivateTaskBarProps,
 } from "./HappyAgentPrivateTaskBar";
-export { PrivateToggle, type PrivateToggleProps } from "./PrivateToggle";
+export {
+    TaskAudienceSwitch,
+    type TaskAudience,
+    type TaskAudienceSwitchProps,
+} from "./TaskAudienceSwitch";
 export { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 export {
     HappyAgentProjectCloneDialog,

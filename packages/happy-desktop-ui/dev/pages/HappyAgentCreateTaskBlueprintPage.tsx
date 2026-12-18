@@ -121,7 +121,7 @@ export function taskCreationSpecimen(
     );
 }
 
-/** The page with its Private switch live, so flipping it plays the monkey once. */
+/** The page with its Shared | Private choice live, so choosing Private plays the monkey once. */
 function PrivateSpecimen(props: { initial: boolean; selfDestruct?: TaskSelfDestructChoice }) {
     const [isPrivate, setPrivate] = useState(props.initial);
     const [selfDestruct, setSelfDestruct] = useState<TaskSelfDestructChoice>(
@@ -206,15 +206,15 @@ export function HappyAgentCreateTaskBlueprintPage() {
                 )}
             </Specimen>
             <Specimen
-                detail="where the server makes private tasks · the Private switch 16px from the page's top right · the timer's row held, unseen, so the title does not move when it flips"
-                label="Private offered, off"
+                detail="where the server makes private tasks · the Shared | Private choice 16px from the page's top right, Shared by default · the timer's row held, unseen, so the title does not move when the mode changes"
+                label="Private offered, Shared chosen"
                 number="06"
                 stage="app"
             >
                 {region(taskCreationSpecimen(<PrivateSpecimen initial={false} />, ""))}
             </Specimen>
             <Specimen
-                detail="Private on · the hear-no-evil monkey in the wand's place, played once on the switch · its title and lede · the self-destruct timer under the lede"
+                detail="Private chosen · the hear-no-evil monkey in the wand's place, played once on the choice · its title and lede · the self-destruct timer under the lede"
                 label="Private thread"
                 number="07"
                 stage="app"
@@ -223,7 +223,7 @@ export function HappyAgentCreateTaskBlueprintPage() {
                 <DimensionRule label="timer: 12px label, 8px over a small 5-segment control · 24px under the lede" />
             </Specimen>
             <Specimen
-                detail="Private on in the 720×640 minimum window · its Happy Agent away, so neither can be changed"
+                detail="Private chosen in the 720×640 minimum window · its Happy Agent away, so neither can be changed"
                 label="Private, minimum, disabled"
                 number="08"
                 stage="app"

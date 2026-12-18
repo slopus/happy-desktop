@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { LottieScene } from "./LottieScene";
-import { PrivateToggle } from "./PrivateToggle";
 import { SegmentedControl } from "./SegmentedControl";
+import { TaskAudienceSwitch } from "./TaskAudienceSwitch";
 import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 import magicWandStill from "./assets/animations/stills/magic-wand-start.webp?inline";
 
@@ -28,9 +28,9 @@ export type HappyAgentCreateTaskPageProps = {
     /** Why the task cannot currently be made on its Happy Agent. */
     submitDisabledReason?: string;
     /**
-     * Offered where the server makes private tasks: the "Private" switch at
-     * the page's top right and, while it is on, the self-destruct timer under
-     * the lede. Absent, the page has neither.
+     * Offered where the server makes private tasks: the Shared | Private
+     * choice at the page's top right and, while Private is chosen, the
+     * self-destruct timer under the lede. Absent, the page has neither.
      */
     privacy?: HappyAgentCreateTaskPrivacy;
     className?: string;
@@ -53,10 +53,11 @@ export type HappyAgentCreateTaskPageProps = {
  * A bug report is a task with its own draft, so the same panel heads it: the
  * crow in place of the magic wand, and a word on why reports matter.
  *
- * Where the server makes private tasks, a "Private" switch stands at the top
- * right. On, the hear-no-evil monkey takes the wand's place and plays once,
- * the page says what private means, and the self-destruct timer shows under
- * it. Its row is held either way, so the title does not move when it flips.
+ * Where the server makes private tasks, a Shared | Private choice stands at
+ * the top right, Shared by default. With Private, the hear-no-evil monkey
+ * takes the wand's place and plays once, the page says what private means,
+ * and the self-destruct timer shows under it. Its row is held either way, so
+ * the title does not move when the mode changes.
  *
  * Props only, and every state is directly renderable: fresh, one the machine
  * refused, one whose Happy Agent is away, a bug report, and a private thread.
@@ -107,10 +108,10 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                     className="happy-agent-create-task__corner"
                     data-happy-desktop-ui="happy-agent-create-task-corner"
                 >
-                    <PrivateToggle
-                        checked={privacy.private}
+                    <TaskAudienceSwitch
                         {...(privacy.disabled ? { disabled: true } : {})}
-                        onChange={privacy.onPrivateChange}
+                        onChange={(value) => privacy.onPrivateChange(value === "private")}
+                        value={privacy.private ? "private" : "shared"}
                     />
                 </span>
             ) : null}
@@ -126,7 +127,7 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                         pointer enters it: one whole play each time, then back
                         to that frame. The crow plays once as the bug report
                         opens, then replays on click. The monkey is a scene of
-                        its own, so turning Private on plays it once. */}
+                        its own, so choosing Private plays it once. */}
                     <LottieScene
                         key={purpose.scene}
                         name={purpose.scene}
@@ -149,7 +150,7 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                 </p>
             </header>
             {privacy ? (
-                // Held while Private is off, unseen and out of reach, so the
+                // Held while the thread is shared, unseen and out of reach, so the
                 // column keeps its height and nothing above it moves.
                 <div
                     aria-hidden={!privacy.private}

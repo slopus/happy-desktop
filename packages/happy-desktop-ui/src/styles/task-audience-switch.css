@@ -1,0 +1,76 @@
+/*
+ * C-410 TaskAudienceSwitch — "Shared" | "Private".
+ *
+ * A 28px track of two equal segments, each as wide as the wider label, so the
+ * chosen mode changes colours and never geometry. The chosen segment is the
+ * raised one, as in a segmented control: a choice of mode, not a switch.
+ */
+
+.happy-task-audience,
+.happy-task-audience * {
+    box-sizing: border-box;
+}
+
+.happy-task-audience {
+    /* eslint-disable-next-line happy-layout/use-flex-layout -- two equal 1fr tracks must each be as wide as the wider label; flexbox cannot size auto-width columns equally */
+    display: inline-grid;
+    flex: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    height: 28px;
+    padding: 2px;
+    border-radius: calc(var(--happy-radius-sm) + 2px);
+    background: var(--surface-selected);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-task-audience__mode {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 100%;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid transparent;
+    border-radius: var(--happy-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition:
+        background 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.happy-task-audience__mode[data-chosen] {
+    border-color: var(--modal-border);
+    background: var(--surface);
+    box-shadow: 0 1px 2px var(--shadow-color);
+    color: var(--text);
+}
+
+.happy-task-audience__mode:not([data-chosen]):hover:not(:disabled) {
+    color: var(--text);
+}
+
+.happy-task-audience__mode:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 1px;
+}
+
+.happy-task-audience__mode:disabled {
+    cursor: not-allowed;
+}
+
+.happy-task-audience[data-disabled] {
+    opacity: 0.48;
+}

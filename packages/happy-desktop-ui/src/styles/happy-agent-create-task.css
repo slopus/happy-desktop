@@ -96,8 +96,8 @@
     text-align: center;
 }
 
-/* The "Private" switch at the page's top right, out of the column's flow so
-   the centred column is where it is with the switch and without it. */
+/* The Shared | Private choice at the page's top right, out of the column's
+   flow so the centred column is where it is with the choice and without it. */
 .happy-agent-create-task__corner {
     position: absolute;
     top: 16px;
@@ -106,7 +106,7 @@
 }
 
 /* The self-destruct timer under the lede while the thread is private. Its row
-   is held while it is not, unseen, so the title above never moves. */
+   is held while it is shared, unseen, so the title above never moves. */
 .happy-agent-create-task__timer {
     display: flex;
     flex: none;
