@@ -1,0 +1,277 @@
+{
+  "device": "iPhone 17 Pro",
+  "os": "iOS 27.2 (simulator runtime 24B8117)",
+  "osNote": "No iOS 26.x simulator runtime is installed on the capture Macs; iOS 27.2 is the only one available.",
+  "xcode": "27.2 (27B52)",
+  "width": 402,
+  "height": 874,
+  "scale": 3,
+  "pixelWidth": 1206,
+  "pixelHeight": 2622,
+  "statusBar": {
+    "time": "9:41",
+    "dataNetwork": "wifi",
+    "wifiMode": "active",
+    "wifiBars": 3,
+    "cellularMode": "active",
+    "cellularBars": 4,
+    "batteryState": "charged",
+    "batteryLevel": 100
+  },
+  "capture": "xcrun simctl io <udid> screenshot --type=png, after the status bar override, launch, 8 s, then repeated every 3 s until two consecutive shots were byte-identical; each screen captured in two separate full passes and compared pixel for pixel. Optimized losslessly with oxipng -o 4 --strip safe (pixels verified unchanged).",
+  "app": {
+    "repo": "happy",
+    "package": "packages/happy-ios",
+    "target": "HappyChatHarness (Debug)",
+    "branch": "ios-reference-captures",
+    "commit": "b7867eb573297d47678d8b30a0c5a48a357187dc",
+    "harnessDiff": [
+      "packages/happy-ios/Harness/GroupedHomeHarness.swift",
+      "packages/happy-ios/Sources/HappyUI/Agents/ChatViewController.swift",
+      "packages/happy-ios/Sources/HappyUI/Agents/WorkingView.swift"
+    ]
+  },
+  "customTheme": {
+    "source": "packages/happy-theme-preview/examples/gruvbox-dark.json",
+    "id": "gruvbox-dark",
+    "name": "Gruvbox Dark",
+    "base": "dark",
+    "roles": 68,
+    "note": "-customTheme stores exactly the example's colors (all 68 roles it holds) as the person's saved theme ui.themes and chooses it (ui.theme = custom:gruvbox-dark)."
+  },
+  "fixture": {
+    "chat": {
+      "agent": "landing-agent",
+      "title": "Landing page copy",
+      "flags": [
+        "-themeChat",
+        "-openTraces"
+      ],
+      "times": "user message at today 09:40 local, reply +5 s, run ends +10 s ('Completed in 10s')",
+      "openTraces": "The finished turn is shown open ('Hide traces · 1 tool'), as after tapping 'View traces'; folded, only 'Done.' would show of the agent's reply.",
+      "messages": [
+        {
+          "role": "user",
+          "text": "Make me a theme and put it on my phone."
+        },
+        {
+          "role": "agent",
+          "content": [
+            {
+              "type": "text",
+              "text": "Saved **Gruvbox Dark** and switched to it. The [contrast report](https://happy.engineering) passes.\n\n```ts\nconst accent = theme.colors[\"text-link\"]\n// falls back to the base\n```"
+            },
+            {
+              "type": "tool_call",
+              "name": "apply_patch",
+              "presentation": {
+                "type": "file_diff",
+                "files": [
+                  {
+                    "path": "src/theme.ts",
+                    "kind": "update",
+                    "added": 2,
+                    "deleted": 1,
+                    "language": "ts",
+                    "hunks": [
+                      {
+                        "oldStart": 3,
+                        "newStart": 3,
+                        "lines": [
+                          {
+                            "kind": "context",
+                            "text": "  base: \"dark\","
+                          },
+                          {
+                            "kind": "delete",
+                            "text": "  surface: \"#212121\","
+                          },
+                          {
+                            "kind": "add",
+                            "text": "  surface: \"#282828\","
+                          },
+                          {
+                            "kind": "add",
+                            "text": "  \"text-link\": \"#d79921\","
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "type": "text",
+              "text": "Done."
+            }
+          ]
+        }
+      ]
+    },
+    "home": "GroupedHomeHarness's fixed bots, tasks and projects; working rows' braille loaders held at phase 0 by -shimmerPhase 0.",
+    "appearance": "Settings › Appearance pushed over Settings. Light/dark list Adaptive (checked), Light, Dark; with -customTheme Gruvbox Dark is listed and checked."
+  },
+  "screens": [
+    {
+      "file": "home-light.png",
+      "screen": "home",
+      "theme": "light",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-light",
+        "-shimmerPhase",
+        "0"
+      ],
+      "simulatorAppearance": "light",
+      "deterministic": false,
+      "variance": "Repeat launches alternate between two renderings that differ by 1/255 on 136 pixels in the header's glass buttons (y 184-349 px); everything else is identical. This file is one of the two (each came up in 2 of 4 runs)."
+    },
+    {
+      "file": "home-dark.png",
+      "screen": "home",
+      "theme": "dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-dark",
+        "-shimmerPhase",
+        "0"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    },
+    {
+      "file": "home-gruvbox-dark.png",
+      "screen": "home",
+      "theme": "gruvbox-dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-customTheme",
+        "-shimmerPhase",
+        "0"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    },
+    {
+      "file": "chat-light.png",
+      "screen": "chat",
+      "theme": "light",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-light",
+        "-shimmerPhase",
+        "0",
+        "-openChat",
+        "landing-agent",
+        "-themeChat",
+        "-openTraces"
+      ],
+      "simulatorAppearance": "light",
+      "deterministic": true
+    },
+    {
+      "file": "chat-dark.png",
+      "screen": "chat",
+      "theme": "dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-dark",
+        "-shimmerPhase",
+        "0",
+        "-openChat",
+        "landing-agent",
+        "-themeChat",
+        "-openTraces"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    },
+    {
+      "file": "chat-gruvbox-dark.png",
+      "screen": "chat",
+      "theme": "gruvbox-dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-customTheme",
+        "-shimmerPhase",
+        "0",
+        "-openChat",
+        "landing-agent",
+        "-themeChat",
+        "-openTraces"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    },
+    {
+      "file": "appearance-light.png",
+      "screen": "appearance",
+      "theme": "light",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-light",
+        "-shimmerPhase",
+        "0",
+        "-openAppearance"
+      ],
+      "simulatorAppearance": "light",
+      "deterministic": true
+    },
+    {
+      "file": "appearance-dark.png",
+      "screen": "appearance",
+      "theme": "dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-dark",
+        "-shimmerPhase",
+        "0",
+        "-openAppearance"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    },
+    {
+      "file": "appearance-gruvbox-dark.png",
+      "screen": "appearance",
+      "theme": "gruvbox-dark",
+      "width": 1206,
+      "height": 2622,
+      "launchArguments": [
+        "-screen",
+        "groupedHome",
+        "-customTheme",
+        "-shimmerPhase",
+        "0",
+        "-openAppearance"
+      ],
+      "simulatorAppearance": "dark",
+      "deterministic": true
+    }
+  ]
+}
