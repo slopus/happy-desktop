@@ -109,10 +109,10 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
-    /* Edge to edge with the search field and the rows' pill above and below,
-       and a section's gap clear of each: the field's margin and this padding
-       above, the next section's margin below. */
-    padding: 4px 0 0;
+    /* Edge to edge with the search field and the rows' pill above and below.
+       The field's margin above is the tiles' own gap; the next section's
+       margin clears the rows below. */
+    padding: 0;
 }
 
 .happy-sidebar-icon-grid__cell {
@@ -265,7 +265,8 @@
 .happy-sidebar__search {
     display: flex;
     flex: none;
-    margin-bottom: 8px;
+    /* The pinned tiles' gap, so the field reads as the grid's first row. */
+    margin-bottom: 6px;
 }
 
 .happy-sidebar-search {
