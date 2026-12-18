@@ -66,11 +66,11 @@ panel's own file beats `--settings`, and `--settings` beats the positional theme
   or dark value. What the app keeps fixed (its own bubble, UIKit switches, the settings tiles,
   bar glyphs) is fixed there too. `compare ios` holds it to the real app's pixels.
 
-  Fonts: the app bundles Figtree and IBM Plex Sans / Mono (SIL OFL), and the replica uses the
-  same files (Plex in `src/app/ios/fonts/` with its licence, Figtree from `happy-desktop-ui`),
-  so the faces and metrics are the app's own. SF Pro is not redistributable and is not
-  shipped: the few SF texts (the status bar, the bubble's time, the search placeholder) fall
-  back to `system-ui`, and the status bar is masked in the comparison.
+    Fonts: the app bundles Figtree and IBM Plex Sans / Mono (SIL OFL), and the replica uses the
+    same files (Plex in `src/app/ios/fonts/` with its licence, Figtree from `happy-desktop-ui`),
+    so the faces and metrics are the app's own. SF Pro is not redistributable and is not
+    shipped: the few SF texts (the status bar, the bubble's time, the search placeholder) fall
+    back to `system-ui`, and the status bar is masked in the comparison.
 
 ## The maps
 
