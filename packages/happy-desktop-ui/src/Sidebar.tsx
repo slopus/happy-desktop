@@ -579,6 +579,11 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
      */
     searchField?: SidebarSearchFieldConfig;
     /**
+     * `roomy` draws every row 40px tall with a soft 11px pill, as Arc's
+     * sidebar does; geometry is measured, so drags follow either size.
+     */
+    rowSize?: "regular" | "roomy";
+    /**
      * A quiet row closing the section named by `afterSectionId`, that drops a
      * menu of the other things the window can make, reported through
      * `onSelect` with the chosen item's ID.
@@ -2893,6 +2898,7 @@ export function Sidebar(props: SidebarProps) {
         "searchRow",
         "searchField",
         "composeBeforeSectionId",
+        "rowSize",
         "footer",
         "foldControlPlacement",
         "foldControlReveal",
@@ -4726,6 +4732,7 @@ export function Sidebar(props: SidebarProps) {
             data-actions-divider={local.actionsDivider ? "" : undefined}
             data-fold-control-reveal={local.foldControlReveal}
             data-happy-desktop-ui="sidebar"
+            data-row-size={local.rowSize === "roomy" ? "roomy" : undefined}
             data-scrolled={scrolled ? "" : undefined}
             onWheel={
                 local.onSpaceSwipe
