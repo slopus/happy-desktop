@@ -1181,6 +1181,8 @@ export interface AppHappyAgentSession {
     readonly sidebarLayout?: () =>
         | import("happy-desktop-state").HappyAgentSidebarLayoutStore
         | undefined;
+    /** Whether the server draws the new sidebar; undefined until its health has been heard. */
+    readonly sidebarLayoutOffered?: () => boolean | undefined;
     /** Sharing a Happy Space or an automaton with people, on a server that can. */
     readonly shares?: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account. */
@@ -5447,6 +5449,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const sidebarLayoutShown = sidebarLayoutEntries
         ? sidebarLayoutView(sidebarLayout, sidebarLayoutEntries)
         : undefined;
+    // Until a Happy Cloud server has said which sidebar it draws, and the new
+    // one has read its layout, the sidebar holds its body empty: drawing the
+    // old sidebar, or a default Home, first would only move under the reader
+    // when the real one arrives.
+    const sidebarHolding =
+        active?.happyCloud === true &&
+        (!active.session ||
+            (active.session.sidebarLayoutOffered !== undefined &&
+                active.session.sidebarLayoutOffered() === undefined) ||
+            (sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone &&
+                sidebarLayout.status === "loading"));
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
     const sidebarShares = active?.session?.shares?.();
@@ -5811,8 +5824,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     };
     const sidebar = (
         <Sidebar
-            actions={pinned}
-            {...(sidebarLayoutShown
+            actions={sidebarHolding ? [] : pinned}
+            {...(sidebarLayoutShown && !sidebarHolding
                 ? {
                       itemDragAcrossSections: true,
                       onSpaceSwipe: sidebarLayoutStore.spaceStep,
@@ -5900,8 +5913,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       },
                   }
                 : {})}
-            {...(sidebarSearchRow ? { searchRow: sidebarSearchRow } : {})}
-            {...(sidebarSearchField ? { searchField: sidebarSearchField } : {})}
+            {...(sidebarSearchRow && !sidebarHolding ? { searchRow: sidebarSearchRow } : {})}
+            {...(sidebarSearchField && !sidebarHolding ? { searchField: sidebarSearchField } : {})}
             // New thread stands over the recents it makes, under a hairline.
             {...(sidebarLayoutShown
                 ? {
@@ -5909,7 +5922,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                       rowSize: "roomy" as const,
                   }
                 : {})}
-            {...(sidebarTaskCreateHappyAgent
+            {...(sidebarTaskCreateHappyAgent && !sidebarHolding
                 ? {
                       composeActive: props.taskCreateOpen === true,
                       composeLabel: "New thread",
@@ -6330,7 +6343,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             onItemCollapseToggle={(id: string) => {
                 if (props.sidebarCollapse) sidebarCollapseStore.rowCollapseToggle(id);
             }}
-            sections={sidebarSections}
+            sections={sidebarHolding ? [] : sidebarSections}
         />
     );
 

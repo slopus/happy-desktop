@@ -85,10 +85,19 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
     const [settling, setSettling] = useState(false);
     const suppressClick = useRef(false);
     // Where each tile stood last frame, so a tile that moves because a row was
-    // carried in, or out again, glides to its new cell instead of jumping.
+    // carried in, or out again, glides to its new cell instead of jumping. Only
+    // a change of order glides: a grid that is resized, or laid out for the
+    // first time, has its tiles stand where they now are.
     const lastBoxes = useRef(new Map<string, DOMRect>());
+    const lastOrder = useRef("");
     // eslint-disable-next-line happy-react/no-layout-effect -- a tile pushed to a new cell by another arriving must be measured after layout and animated before paint; the animations end on their own
     useLayoutEffect(() => {
+        const order = [
+            ...props.items.map((item) => item.id),
+            ...(props.carriedId ? [`>${props.carriedId}`] : []),
+        ].join("\n");
+        const reordered = lastOrder.current !== "" && order !== lastOrder.current;
+        lastOrder.current = order;
         const last = lastBoxes.current;
         const next = new Map<string, DOMRect>();
         for (const [id, node] of tileNodes.current) {
@@ -103,7 +112,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             );
             const was = last.get(id);
             next.set(id, now);
-            if (!was || drag || node.hasAttribute("data-held") || reducedMotionGet()) continue;
+            if (!was || !reordered || drag || node.hasAttribute("data-held") || reducedMotionGet())
+                continue;
             const dx = was.left - now.left;
             const dy = was.top - now.top;
             if (dx === 0 && dy === 0) continue;

@@ -618,6 +618,11 @@ export interface HappyAgentWorkspaceClient {
      */
     sidebarLayout(): HappyAgentSidebarLayoutStore | undefined;
     /**
+     * Whether this server draws the new sidebar (`sidebarLayout()`); undefined
+     * until its health has been heard, when neither sidebar is known to be right.
+     */
+    sidebarLayoutOffered(): boolean | undefined;
+    /**
      * Sharing a Happy Space or an automaton with people on the server;
      * undefined without `capabilities.shares`.
      */
@@ -2535,6 +2540,14 @@ export function happyAgentWorkspaceClientCreate(
                 idCreate: () => globalThis.crypto.randomUUID(),
             });
             return sidebarLayoutStore;
+        },
+        sidebarLayoutOffered() {
+            const health = deps.connection.sync.health();
+            if (!health) return undefined;
+            return (
+                deps.cloudRequest !== undefined &&
+                happyAgentHealthCapability(health, "sidebarLayout")
+            );
         },
         shares() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");

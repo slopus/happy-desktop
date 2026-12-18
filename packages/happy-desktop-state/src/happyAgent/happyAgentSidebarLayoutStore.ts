@@ -433,6 +433,18 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     };
 
     const shownSpace = (): HappyAgentSidebarSpace => snapshot.space;
+    /**
+     * Takes `item` out of where it stands with `op`, and the widget it leaves
+     * with it when it was that widget's last item, as pinning into a kind of
+     * widget the space lacks makes one.
+     */
+    const itemLeave = (item: HappyAgentSidebarItemKey, op: HappyAgentSidebarOp): void => {
+        const left = shownSpace().widgets.find((widget) => widget.items.includes(item));
+        if (!enqueue(op) || !left) return;
+        const after = shownSpace().widgets.find((widget) => widget.id === left.id);
+        if (after && after.items.length === 0)
+            enqueue({ kind: "widgetRemove", spaceId: shownSpace().id, widgetId: left.id });
+    };
     const activate = (id: string): void => {
         if (spaceChosen === id) return;
         spaceChosen = id;
@@ -519,13 +531,19 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
             enqueue({ kind: "itemMove", spaceId: space.id, item, widgetId });
         },
         itemUnpin(item) {
-            enqueue({ kind: "itemMove", spaceId: shownSpace().id, item, widgetId: null });
+            itemLeave(item, { kind: "itemMove", spaceId: shownSpace().id, item, widgetId: null });
         },
         itemRemove(item) {
-            enqueue({ kind: "itemRemove", spaceId: shownSpace().id, item });
+            itemLeave(item, { kind: "itemRemove", spaceId: shownSpace().id, item });
         },
         itemMove(item, widgetId, afterItem) {
-            enqueue({ kind: "itemMove", spaceId: shownSpace().id, item, widgetId, afterItem });
+            itemLeave(item, {
+                kind: "itemMove",
+                spaceId: shownSpace().id,
+                item,
+                widgetId,
+                afterItem,
+            });
         },
         itemOpened(item) {
             enqueue({ kind: "itemOpen", spaceId: shownSpace().id, item });
