@@ -214,6 +214,7 @@ export function appCloudOnboardingChatMessages(
 ): CloudOnboardingChatMessage[] {
     const steps = happyCloudOnboardingChatSteps({
         gates: flow.gates,
+        doneBefore: kept.stepsDoneBefore,
         ...(flow.current ? { currentId: flow.current.id } : {}),
         pairsHere,
     });

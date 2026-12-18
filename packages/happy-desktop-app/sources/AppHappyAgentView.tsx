@@ -978,14 +978,14 @@ export interface AppHappyAgentSetup {
     /** The team's own providers, which onboarding's AI step adds a custom one to. */
     readonly providers?: () => import("happy-desktop-state").HappyAgentProvidersStore;
     /**
-     * The onboarding chat this server was made in, as it stood when it was
-     * completed: the server's setup goes on in it. Absent for a server whose
-     * setup was not started in the chat here.
+     * The onboarding chat this server was made in, read from the account:
+     * the server's setup goes on in it. Absent where there is no account to
+     * read it from.
      */
-    readonly onboardingChat?: () => AppCloudOnboardingChatKept | undefined;
+    readonly onboardingChat?: AppCloudOnboardingChat;
 }
 
-/** A completed onboarding chat's transcript, kept for the setup that goes on in it. */
+/** A server's onboarding chat: its transcript, for the setup that goes on in it. */
 export interface AppCloudOnboardingChatKept {
     readonly messages: readonly {
         readonly id: string;
@@ -993,6 +993,20 @@ export interface AppCloudOnboardingChatKept {
         readonly text: string;
     }[];
     readonly avatar?: import("happy-desktop-state").HappyCloudOnboardingChatAvatar;
+    /** The gates already done before the chat, which it leaves out. */
+    readonly stepsDoneBefore: readonly string[];
+}
+
+/**
+ * Whether a server's setup goes on in its onboarding chat: `loading` until
+ * the account answered, `none` for a server without one.
+ */
+export interface AppCloudOnboardingChat {
+    get():
+        | { readonly kind: "loading" }
+        | { readonly kind: "none" }
+        | { readonly kind: "ready"; readonly chat: AppCloudOnboardingChatKept };
+    subscribe(listener: () => void): () => void;
 }
 
 export interface AppHappyAgentSession {

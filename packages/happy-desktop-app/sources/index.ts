@@ -5,6 +5,7 @@ export {
     type AppHappyAgentDirectorySnapshot,
     type AppHappyAgentDirectoryStore,
     type AppHappyAgentEntry,
+    type AppCloudOnboardingChat,
     type AppCloudOnboardingChatKept,
     type AppHappyAgentSetup,
     type AppHappyAgentAccess,

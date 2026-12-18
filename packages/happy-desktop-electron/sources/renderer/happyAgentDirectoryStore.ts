@@ -1537,6 +1537,7 @@ export function happyAgentDirectoryStoreCreate(
                           name: cloudName,
                           forget: cloudServerForgetOf(happyAgent.entry.remoteId),
                       },
+                      cloudAccount: bridge.happyCloud,
                   }
                 : {}),
             happyAgentHttpUrl,

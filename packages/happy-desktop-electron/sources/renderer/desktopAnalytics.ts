@@ -158,7 +158,7 @@ import type {
     DesktopCloudConnectSurface,
 } from "./desktopCloudConnectStore";
 import type { DesktopWaysStore } from "./desktopWaysStore";
-import { desktopCloudOnboardingChatKept } from "./desktopCloudOnboardingChatKept";
+import { desktopCloudOnboardingChatAvatar } from "./desktopCloudOnboardingChatKept";
 import type {
     DesktopCloudInviteJoinFailure,
     DesktopCloudInviteReport,
@@ -3441,7 +3441,7 @@ export function desktopAnalyticsCreate(options: {
                 // finished reader sends again on a start is neither.
                 if (walk.startedAt === undefined && !first) return;
                 // A server made in the onboarding chat says whose face it showed.
-                const interviewAvatar = desktopCloudOnboardingChatKept(happyAgentId)?.avatar;
+                const interviewAvatar = desktopCloudOnboardingChatAvatar(happyAgentId);
                 track(happyAgentId, "onboarding_completed", {
                     part: walk.organization ? "organization" : "person",
                     ...(interviewAvatar ? { interview_avatar: interviewAvatar } : {}),

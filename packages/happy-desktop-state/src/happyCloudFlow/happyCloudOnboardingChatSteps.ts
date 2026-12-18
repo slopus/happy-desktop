@@ -118,8 +118,9 @@ export function happyCloudOnboardingChatStepOrder(
 
 /**
  * The setup part of the chat, from the server's gates: every step before the
- * one on screen is done or skipped, as the server says, and says so; the step
- * on screen is `currentId`, or else the first the server still has open.
+ * one on screen is done or skipped, as the server says, and says so, except
+ * one done before the chat began; the step on screen is `currentId`, or else
+ * the first the server still has open.
  */
 export function happyCloudOnboardingChatSteps(input: {
     readonly gates: readonly HappyAgentOnboardingGate[];
@@ -127,7 +128,10 @@ export function happyCloudOnboardingChatSteps(input: {
     readonly currentId?: string;
     /** This device can pair itself as the reader's computer. */
     readonly pairsHere: boolean;
+    /** Gates already done before the chat began: the chat leaves them out. */
+    readonly doneBefore?: readonly string[];
 }): HappyCloudOnboardingChatSteps {
+    const before = new Set(input.doneBefore);
     const messages: HappyCloudOnboardingChatStepMessage[] = [];
     const lead = (gate: HappyAgentOnboardingGate, here: boolean) => {
         if (gate.kind === "unknown") return;
@@ -142,6 +146,7 @@ export function happyCloudOnboardingChatSteps(input: {
     };
     for (const gate of happyCloudOnboardingChatStepOrder(input.gates)) {
         const passed = !gate.blocking && (gate.status === "done" || gate.status === "skipped");
+        if (gate.id !== input.currentId && gate.status === "done" && before.has(gate.id)) continue;
         if (gate.id === input.currentId || !passed) {
             const here = gate.kind !== "computer" || input.pairsHere;
             lead(gate, here);

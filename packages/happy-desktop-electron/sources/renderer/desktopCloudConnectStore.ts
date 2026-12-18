@@ -757,10 +757,7 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
                 chatServerKnow(output.server, false);
                 // The server's setup goes on in this chat once it is connected.
-                desktopCloudOnboardingChatKeep(
-                    happyCloudConnectionId(output.server.name),
-                    store.get(),
-                );
+                desktopCloudOnboardingChatKeep(output.server.name, store.get());
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });

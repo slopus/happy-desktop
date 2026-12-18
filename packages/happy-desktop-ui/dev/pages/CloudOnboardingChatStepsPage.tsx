@@ -20,9 +20,8 @@ import type {
 import type { CloudOnboardingView } from "../../src/CloudOnboardingScreen";
 import { ThemeScope } from "../../src/ThemeScope";
 import {
-    CHAT_BAKERY,
-    CHAT_CLAUDE,
-    CHAT_LEAD,
+    CHAT_V3,
+    CHAT_V3_LEAD as CHAT_LEAD,
     type ChatTranscript,
 } from "../cloudOnboardingChatTranscripts";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -30,6 +29,8 @@ import { ComponentPage, FullScreenSpecimen } from "../kit";
 export const componentNumber = "C-409";
 
 const WINDOW = { height: 760, width: 1100 } as const;
+/** A window tall enough for a whole conversation and the card under it. */
+const TALL = { height: 2600, width: 1100 } as const;
 const noop = () => undefined;
 
 function frame(children: ReactNode) {
@@ -264,6 +265,10 @@ const HANDLERS = {
 } as const;
 
 interface Specimen {
+    /** The capture's file name, without the appearance. */
+    readonly name: string;
+    /** Tall enough for the whole conversation, as a fresh device opens it. */
+    readonly tall?: true;
     readonly label: string;
     readonly detail: string;
     readonly chat: Chat;
@@ -282,6 +287,7 @@ const at = (moment: ReturnType<typeof chatAt>, step?: CloudOnboardingChatStepPro
 
 const SPECIMENS: readonly Specimen[] = [
     {
+        name: "opening",
         label: "a Opening",
         detail: "chat-lead · the agent's first message and its options",
         modes: ["light", "dark"],
@@ -294,17 +300,19 @@ const SPECIMENS: readonly Specimen[] = [
         },
     },
     {
+        name: "typed-reply",
         label: "b Typed reply",
         detail: "chat-lead · Priya typed her own answer; the agent answered it and offers the next step",
         chat: {
             ...HANDLERS,
             avatar,
-            messages: messages(CHAT_LEAD, 7),
+            messages: messages(CHAT_LEAD, 9),
             working: false,
-            input: inputAfter(CHAT_LEAD, 7),
+            input: inputAfter(CHAT_LEAD, 9),
         },
     },
     {
+        name: "complete",
         label: "c Complete",
         detail: "chat-lead · onboarding_complete: Complete under the agent's last message",
         chat: {
@@ -317,17 +325,20 @@ const SPECIMENS: readonly Specimen[] = [
         },
     },
     {
+        name: "pair-computer",
         label: "d Pair computer",
         detail: "after Complete · gates: computer open, AI open · the computer first, on Desktop: Use this Mac, Advanced, Later",
         modes: ["light", "dark"],
         chat: at(OPENING, computerStep({})),
     },
     {
+        name: "pairing",
         label: "e Pairing",
         detail: "Use this Mac tapped · the app sets this Mac up and joins it",
         chat: at(OPENING, computerStep({ progress: { kind: "working", label: "Joining" } })),
     },
     {
+        name: "pairing-by-command",
         label: "e2 Pairing by command",
         detail: "Advanced · another machine: the one-time command, the machine joining under it",
         chat: at(
@@ -347,6 +358,7 @@ const SPECIMENS: readonly Specimen[] = [
         ),
     },
     {
+        name: "paired-import-ai",
         label: "f Paired, import AI",
         detail: "gates: computer done · Paired, said from the server's computer; the AI step finds Claude Code and Codex signed in on this Mac, one Import each",
         modes: ["light", "dark"],
@@ -356,6 +368,7 @@ const SPECIMENS: readonly Specimen[] = [
         }),
     },
     {
+        name: "looking-for-ai",
         label: "f2 Looking",
         detail: "the AI step comes on screen · the look at this Mac, started as the card comes",
         chat: at(PAIRED, {
@@ -364,6 +377,7 @@ const SPECIMENS: readonly Specimen[] = [
         }),
     },
     {
+        name: "imported",
         label: "g Imported",
         detail: "Import on Claude Code tapped · the account the agents run on; the step moves on by itself",
         chat: at(PAIRED, {
@@ -385,6 +399,7 @@ const SPECIMENS: readonly Specimen[] = [
         }),
     },
     {
+        name: "landing-chief",
         label: "h Landing",
         detail: "gates: both done · Happy's last line and the dots while the server completes; the next frame is the Chief of Staff's chat",
         modes: ["light", "dark"],
@@ -394,11 +409,13 @@ const SPECIMENS: readonly Specimen[] = [
         },
     },
     {
+        name: "pairing-skipped",
         label: "i Pairing skipped",
         detail: "gates: computer skipped (the server's skip) · nothing to import: Connect ChatGPT, then Use something else, Later",
         chat: at(SKIPPED_PAIRING, aiStep({})),
     },
     {
+        name: "chatgpt-signing-in",
         label: "i2 Signing in",
         detail: "Connect ChatGPT tapped · ChatGPT's own sign-in in the browser; the card waits, with Cancel",
         chat: at(
@@ -414,6 +431,7 @@ const SPECIMENS: readonly Specimen[] = [
         ),
     },
     {
+        name: "something-else",
         label: "i3 Something else",
         detail: "Use something else · the other providers, each opening its own form",
         chat: at(SKIPPED_PAIRING, {
@@ -422,8 +440,10 @@ const SPECIMENS: readonly Specimen[] = [
         }),
     },
     {
+        name: "second-device",
         label: "j Same chat, second device",
-        detail: "opened fresh at f (a restart, or another Desktop): rebuilt from the same gates, nothing typed out again, the same step on screen",
+        tall: true,
+        detail: "opened fresh at f (a restart, a cleared profile, another Desktop): the conversation read from the account, the steps rebuilt from the same gates, the same step on screen",
         // The gates as a second read of GET /v0/onboarding brings them.
         chat: at(chatAt(CHAT_LEAD, JSON.parse(JSON.stringify(gates("done", "open"))) as Gate[]), {
             ...aiStep({}),
@@ -431,6 +451,7 @@ const SPECIMENS: readonly Specimen[] = [
         }),
     },
     {
+        name: "on-a-phone",
         label: "k On a phone",
         detail: "the model for a device that can't pair · the computer step says where it's done (mobile draws its own card later)",
         chat: (() => {
@@ -438,61 +459,55 @@ const SPECIMENS: readonly Specimen[] = [
             return { ...at(phone), working: false };
         })(),
     },
-    {
-        label: "Bakery",
-        detail: "chat-bakery · Rosa's whole conversation, then the computer step",
-        chat: at(chatAt(CHAT_BAKERY, gates("open", "open")), {
-            ...computerStep({}),
-            serverLabel: "lima-bakery",
-        }),
-    },
-    {
-        label: "Skeptic",
-        detail: "chat-claude · Dan looks around first: the steps are still offered, each with Later",
-        chat: {
-            ...at(chatAt(CHAT_CLAUDE, gates("open", "open")), {
+    ...CHAT_V3.map(
+        (chat): Specimen => ({
+            name: `v3-${chat.persona}`,
+            tall: true,
+            label: `v3 ${chat.persona}`,
+            detail: `chat-v3-${chat.persona} · the whole conversation, then the step that follows it: the computer`,
+            chat: at(chatAt(chat, gates("open", "open")), {
                 ...computerStep({}),
-                serverLabel: "dan-okafor",
+                serverLabel: chat.server,
             }),
-            avatar: "happy",
-        },
-    },
+        }),
+    ),
 ];
 
 export function CloudOnboardingChatStepsPage() {
+    const flow = SPECIMENS.filter((specimen) => !specimen.name.startsWith("v3-"));
+    let count = 0;
     const specimens = SPECIMENS.flatMap((specimen) =>
-        (specimen.modes ?? ["light"]).map((mode) => ({ ...specimen, mode })),
+        (specimen.modes ?? ["light"]).map((mode) => {
+            // The flow is numbered in its order; each full chat is named for its persona.
+            const screen = flow.includes(specimen)
+                ? `final-${String(++count).padStart(2, "0")}-${specimen.name}-${mode}`
+                : specimen.name;
+            return { ...specimen, mode, screen };
+        }),
     );
     return (
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The whole onboarding in the onboarding chat: the conversation, then every setup gate the server still asks for, as cards in the dock, in the server's order."
+            summary="The whole onboarding in the onboarding chat: the conversation, then every setup gate the server still asks for, as cards in the dock, in one fixed order derived from the server's gates."
             title="CloudOnboardingChatStep"
         >
-            {specimens.map((specimen, index) => {
-                const number = String(index + 1).padStart(2, "0");
-                const slug = specimen.label.toLowerCase().replace(/[^a-z0-9]+/gu, "-");
-                return (
-                    <FullScreenSpecimen
-                        detail={`${specimen.mode} · ${specimen.detail}`}
-                        key={`${specimen.mode}-${specimen.label}`}
-                        label={`${specimen.label} · ${specimen.mode}`}
-                        number={number}
-                        screen={`${number}-${slug}-${specimen.mode}`}
-                        window={WINDOW}
-                    >
-                        {frame(
-                            <ThemeScope mode={specimen.mode}>
-                                <CloudOnboardingChat
-                                    appearance={specimen.mode}
-                                    {...specimen.chat}
-                                />
-                            </ThemeScope>,
-                        )}
-                    </FullScreenSpecimen>
-                );
-            })}
+            {specimens.map((specimen, index) => (
+                <FullScreenSpecimen
+                    detail={`${specimen.mode} · ${specimen.detail}`}
+                    key={specimen.screen}
+                    label={`${specimen.label} · ${specimen.mode}`}
+                    number={String(index + 1).padStart(2, "0")}
+                    screen={specimen.screen}
+                    window={specimen.tall ? TALL : WINDOW}
+                >
+                    {frame(
+                        <ThemeScope mode={specimen.mode}>
+                            <CloudOnboardingChat appearance={specimen.mode} {...specimen.chat} />
+                        </ThemeScope>,
+                    )}
+                </FullScreenSpecimen>
+            ))}
         </ComponentPage>
     );
 }

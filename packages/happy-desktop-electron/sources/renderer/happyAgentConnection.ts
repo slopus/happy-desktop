@@ -76,7 +76,8 @@ import { desktopViewPreferencesPersistence } from "./desktopViewPreferences";
 import { desktopWelcomePersistence } from "./desktopWelcome";
 import { desktopModelUsesPersistence } from "./desktopModelUses";
 import { desktopOnboardingState, desktopOnboardingStateUpdate } from "./desktopOnboardingState";
-import { desktopCloudOnboardingChatKept } from "./desktopCloudOnboardingChatKept";
+import type { DesktopHappyCloud } from "../shared/desktopContract";
+import { desktopCloudOnboardingChatCreate } from "./desktopCloudOnboardingChatKept";
 import {
     desktopCloudServerCreated,
     desktopCloudServerCreatedUpdate,
@@ -527,6 +528,15 @@ export function happyAgentConnectionOpen(input: {
     readonly thisComputerHost?: HappyAgentThisComputerHost;
     /** Drops this Happy Cloud server from the window, after leaving or deleting it. */
     readonly cloudServer?: { readonly name: string; readonly forget: () => Promise<void> };
+    /**
+     * The account, for this Happy Cloud server's onboarding chat: its
+     * transcript is read from there, so setup goes on in the same chat on
+     * every device. Absent where the shell has no account.
+     */
+    readonly cloudAccount?: Pick<
+        DesktopHappyCloud,
+        "serversList" | "serversRead" | "onboardingChatCall"
+    >;
     /** Whether this is a Happy Cloud server, in the desktop or on the web. */
     readonly happyCloud?: boolean;
     /**
@@ -664,6 +674,16 @@ export function happyAgentConnectionOpen(input: {
               token: "happy-local-capability",
           })
         : undefined;
+    const onboardingChat =
+        input.cloudServer && input.cloudAccount
+            ? desktopCloudOnboardingChatCreate({
+                  happyAgentId: input.happyAgentId,
+                  serverName: input.cloudServer.name,
+                  cloud: input.cloudAccount,
+              })
+            : undefined;
+    /** Setup goes on in the server's chat: steps and the landing move on by themselves. */
+    const inChat = (): boolean => onboardingChat?.get().kind === "ready";
     const cachedOnboarding = desktopOnboardingState(input.happyAgentId);
     const onboardingStore = happyAgentOnboardingStoreCreate(directClient, agentConnection.sync, {
         setupActive: input.happyAgentId !== "local" && welcome.get().welcomeAcknowledged,
@@ -681,10 +701,8 @@ export function happyAgentConnectionOpen(input: {
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   plugins: () => client.plugins(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
-                  chiefStartsBySelf: () =>
-                      desktopCloudOnboardingChatKept(input.happyAgentId) !== undefined,
-                  stepsMoveOnBySelf: () =>
-                      desktopCloudOnboardingChatKept(input.happyAgentId) !== undefined,
+                  chiefStartsBySelf: inChat,
+                  stepsMoveOnBySelf: inChat,
                   ...(input.deps.cloudObserve
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }
                       : {}),
@@ -875,6 +893,12 @@ export function happyAgentConnectionOpen(input: {
     });
     // Observing Cloud onboarding reads the computer store, which needs this client.
     const onboarding = cloudObserve?.onboarding(onboardingPaired) ?? onboardingPaired;
+    const onboardingChatFollow = onboardingChat?.follow(onboarding);
+    // A chat read after setup finished still lands in the Chief of Staff's conversation.
+    const onboardingChatLand = onboardingChat?.subscribe(() => {
+        const intro = onboarding.get().chiefIntro;
+        if (inChat() && intro && !intro.starting && !intro.error) onboarding.chiefStart();
+    });
     // Keep account authentication subscribed for this connection's lifetime so
     // browser callbacks are handled even when Settings is closed or reloading.
     const cloudStore = configObserved("cloud", client.cloud());
@@ -894,7 +918,7 @@ export function happyAgentConnectionOpen(input: {
                         plugins: () => configObserved("plugins", client.plugins()),
                         payments: () => configObserved("payments", client.payments()),
                         providers: () => configObserved("providers", client.providers()),
-                        onboardingChat: () => desktopCloudOnboardingChatKept(input.happyAgentId),
+                        ...(onboardingChat ? { onboardingChat } : {}),
                     }
                   : {}),
           }
@@ -1210,6 +1234,9 @@ export function happyAgentConnectionOpen(input: {
             }
             for (const unsubscribe of accountKeepWarm) unsubscribe();
             window.removeEventListener("focus", onboardingFocusRead);
+            onboardingChatFollow?.();
+            onboardingChatLand?.();
+            onboardingChat?.[Symbol.dispose]();
             onboarding[Symbol.dispose]();
             client[Symbol.dispose]();
             mobileConnector[Symbol.dispose]();

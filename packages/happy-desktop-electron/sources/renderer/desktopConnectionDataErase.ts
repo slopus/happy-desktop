@@ -1,4 +1,7 @@
-import { desktopCloudOnboardingChatKeptKey } from "./desktopCloudOnboardingChatKept";
+import {
+    desktopCloudOnboardingChatBeforeKey,
+    desktopCloudOnboardingChatKeptKey,
+} from "./desktopCloudOnboardingChatKept";
 import { desktopCloudServerCreatedKey } from "./desktopCloudServerCreated";
 import { desktopOnboardingStateKey } from "./desktopOnboardingState";
 
@@ -13,6 +16,7 @@ export function desktopConnectionStorageKeys(happyAgentId: string): readonly str
         `happy.onboarding.mobile.v1:${happyAgentId}`,
         desktopCloudServerCreatedKey(happyAgentId),
         desktopCloudOnboardingChatKeptKey(happyAgentId),
+        desktopCloudOnboardingChatBeforeKey(happyAgentId),
     ];
 }
 

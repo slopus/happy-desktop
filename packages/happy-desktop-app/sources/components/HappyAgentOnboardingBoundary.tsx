@@ -24,11 +24,15 @@ import {
     type LocalOnboardingView,
 } from "happy-desktop-ui";
 import { happyAgentWelcomeSlides } from "../onboarding/happyAgentWelcomeSlides";
-import type { AppCloudOnboardingChatKept } from "../AppHappyAgentView";
+import type { AppCloudOnboardingChat } from "../AppHappyAgentView";
 import { AppCloudOnboarding, appCloudOnboardingChatMessages } from "./AppCloudOnboarding";
 import { useAppMobilePairingOptions } from "./AppMobilePairing";
 
 const noop = () => undefined;
+const CHAT_NONE: AppCloudOnboardingChat = {
+    get: () => ({ kind: "none" }),
+    subscribe: () => () => undefined,
+};
 
 export function HappyAgentOnboardingBoundary(props: {
     readonly store: HappyAgentOnboardingStore;
@@ -52,7 +56,7 @@ export function HappyAgentOnboardingBoundary(props: {
     readonly payments?: () => HappyAgentPaymentsStore | undefined;
     readonly providers?: () => HappyAgentProvidersStore;
     /** The onboarding chat this server was made in, which its setup goes on in. */
-    readonly onboardingChat?: () => AppCloudOnboardingChatKept | undefined;
+    readonly onboardingChat?: AppCloudOnboardingChat;
     readonly children: ReactNode;
 }) {
     const snapshot = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
@@ -76,6 +80,8 @@ export function HappyAgentOnboardingBoundary(props: {
         props.store.mobile.get,
         props.store.mobile.get,
     );
+    const chatStore = props.onboardingChat ?? CHAT_NONE;
+    const chatRead = useSyncExternalStore(chatStore.subscribe, chatStore.get, chatStore.get);
     const online = props.online;
     // The connector is read only while the phone step's code is on screen.
     const pairing =
@@ -94,8 +100,25 @@ export function HappyAgentOnboardingBoundary(props: {
     // Cloud member is in once their profile is saved; the server's own setup,
     // naming its Chief of Staff, happens in that bot's chat.
     if (!happyAgentOnboardingCovers(snapshot)) return props.children;
-    const chat = props.onboardingChat?.();
+    const chat = chatRead.kind === "ready" ? chatRead.chat : undefined;
     const intro = snapshot.chiefIntro;
+    // The account is asked for the server's chat: the sky and Happy typing
+    // until it answers, so a chat never shows as the setup pages first.
+    if (chatRead.kind === "loading" && (snapshot.flow || snapshot.chiefIntro))
+        return (
+            <SetupCover>
+                <CloudOnboardingChat
+                    appearance={appearance.mode}
+                    input={{ kind: "none" }}
+                    messages={[]}
+                    working
+                    onComplete={noop}
+                    onOptionPick={noop}
+                    onTextChange={noop}
+                    onTextSubmit={noop}
+                />
+            </SetupCover>
+        );
     // Setup in the chat ends in it: Happy writes while the server completes
     // and the Chief of Staff's first prompt goes, then its conversation opens.
     // An intro that failed to start falls back to the intro page, which says why.
