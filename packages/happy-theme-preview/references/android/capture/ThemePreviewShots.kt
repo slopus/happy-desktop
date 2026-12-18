@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -84,6 +86,42 @@ class ThemePreviewShots {
         val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
         val suffix = if (theme == "custom") library!!.id else theme
         File(dir, "$name-$suffix.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Geometry is the same in every theme: one layout dump per screen, for the mockup's numbers.
+        if (theme == "light") File(dir, "$name.layout.json").writeText(layout(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()))
+    }
+
+    /** Every semantics node's bounds in the root (px), with its words, tag and description, as JSON lines in an array. */
+    private fun layout(root: SemanticsNode): String {
+        val lines = ArrayList<String>()
+        fun quote(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\""
+        fun walk(node: SemanticsNode, depth: Int) {
+            val b = node.boundsInRoot
+            val config = node.config
+            val parts = mutableListOf("\"d\":$depth", "\"b\":[${b.left},${b.top},${b.right},${b.bottom}]")
+            for ((key, value) in config) {
+                if (key.name in SKIPPED) continue
+                val shown = when (value) {
+                    is List<*> -> value.joinToString(" ")
+                    is androidx.compose.ui.text.AnnotatedString -> value.text
+                    else -> value.toString()
+                }
+                parts += quote(key.name) + ":" + quote(shown.take(300))
+            }
+            config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult)?.action?.let { get ->
+                val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                if (get(results)) results.firstOrNull()?.let { r ->
+                    val style = r.layoutInput.style
+                    parts += "\"font\":" + quote("${style.fontSize} ${style.lineHeight} ${style.fontWeight} ${style.letterSpacing} ${style.fontFamily} ${style.color}")
+                    parts += "\"lines\":[" + (0 until r.lineCount).joinToString(",") { i ->
+                        "[${r.getLineLeft(i)},${r.getLineTop(i)},${r.getLineRight(i)},${r.getLineBottom(i)},${r.getLineBaseline(i)}]"
+                    } + "]"
+                }
+            }
+            lines += "{" + parts.joinToString(",") + "}"
+            for (child in node.children) walk(child, depth + 1)
+        }
+        walk(root, 0)
+        return "[\n" + lines.joinToString(",\n") + "\n]\n"
     }
 
     // Home: two bots and five tasks, nothing running (no shimmer), one unread.
@@ -173,5 +211,9 @@ class ThemePreviewShots {
 
     companion object {
         const val NOW = 1_755_400_000_000L
+        private val SKIPPED = setOf("OnClick", "OnLongClick", "GetTextLayoutResult", "SetText", "SetTextSubstitution", "ShowTextSubstitution", "ClearTextSubstitution",
+            "InsertTextAtCursor", "SetSelection", "CopyText", "CutText", "PasteText", "ScrollBy", "ScrollToIndex", "RequestFocus", "OnImeAction", "IndexForKey", "CustomActions",
+            "ScrollByOffset", "PageUp", "PageDown", "PageLeft", "PageRight", "Expand", "Collapse", "Dismiss", "OnAutofillText", "GetScrollViewportLength", "CollectionInfo",
+            "HorizontalScrollAxisRange", "VerticalScrollAxisRange", "SetProgress")
     }
 }
