@@ -38,7 +38,12 @@ import {
     messageMarkdownParse,
     type MessageMarkdownAst,
 } from "./messageMarkdownAst";
-import { messagePlainTextNormalize } from "./messagePlainText";
+import {
+    messagePlainTextBlocks,
+    messagePlainTextNormalize,
+    type MessagePlainTextBlock,
+} from "./messagePlainText";
+import { messageReferencesPlainText, type MessageReferences } from "./messageReferences";
 import { tableColumnWidths } from "./tableColumnWidths";
 
 /**
@@ -80,7 +85,8 @@ const TABLE_CELL_INLINE_PADDING = 24;
  * line (`.happy-message__table-code-line`), so `agent = "claude"` never wraps at
  * its spaces; longer code wraps like prose. */
 const TABLE_CODE_LINE = 185;
-/** `blockquote` — a 2px rule plus its 10px inset, taken off the measure. */
+/** `blockquote` — a 2px rule plus its 10px inset, taken off the measure; a
+ * person's `>` quote insets its text the same 12px. */
 const QUOTE_INSET = 12;
 /** `ul/ol` indent, and the extra leading between consecutive `li`. */
 const LIST_INDENT = 24;
@@ -1063,49 +1069,108 @@ function plainLineBoxes(line: string, measure: number, cache: MessageTextLayoutC
         cursor = range.end;
     }
 }
-/** Height of literal human text, including any grouped hover metadata. */
+/** A line that can start a person's quote, as `messagePlainTextBlocks` reads them. */
+const PLAIN_QUOTE_LINE = /^>(?: |$)/mu;
+/**
+ * The blocks a plain body paints: split as typed, then each Happy reference
+ * read as its words, as the renderer does, so a label never makes a quote.
+ */
+function plainTextBlocksPainted(
+    text: string,
+    references: MessageReferences | undefined,
+): readonly MessagePlainTextBlock[] {
+    const blocks = PLAIN_QUOTE_LINE.test(text)
+        ? messagePlainTextBlocks(text)
+        : [{ kind: "text" as const, text }];
+    return blocks.map((block) =>
+        /happy/iu.test(block.text)
+            ? { kind: block.kind, text: messageReferencesPlainText(block.text, references) }
+            : block,
+    );
+}
+/**
+ * Height of literal human text, including any grouped hover metadata; with a
+ * `lineLimit`, of only its first lines and the gaps between their blocks.
+ */
 export function plainTextHeight(
     source: string,
     measure: number,
     cache: MessageTextLayoutCache = sharedCache,
     trailingExtraWidth = 0,
+    references?: MessageReferences,
+    lineLimit = Infinity,
 ): number {
     const text = messagePlainTextNormalize(source);
     if (text.length === 0) return 0;
     const ready = cacheReady(cache);
+    // A body without a quote is one block, cached by its words without
+    // splitting it first.
+    const blocks = PLAIN_QUOTE_LINE.test(text)
+        ? plainTextBlocksPainted(text, references)
+        : undefined;
+    const painted = blocks
+        ? blocks.map((block) => `${block.kind}:${block.text}`).join("\0")
+        : /happy/iu.test(text)
+          ? messageReferencesPlainText(text, references)
+          : text;
     const fontKey = `${PLAIN_FONT}:plain-body`;
     let byText = ready.runHeights[fontKey];
     if (!byText) {
         byText = dictionaryCreate();
         ready.runHeights[fontKey] = byText;
     }
-    let byMeasure = byText[text];
+    let byMeasure = byText[painted];
     if (!byMeasure) {
         byMeasure = dictionaryCreate();
-        byText[text] = byMeasure;
+        byText[painted] = byMeasure;
     }
-    const key = `${String(measure)}:${String(trailingExtraWidth)}`;
+    const key = `${String(measure)}:${String(trailingExtraWidth)}:${String(lineLimit)}`;
     const hit = byMeasure[key];
     if (hit !== undefined) return hit;
+    /* Quotes wrap inside their inset, a block gap apart; the time rides the last block. */
+    const drawn = blocks ?? [{ kind: "text", text: painted }];
+    let height = 0;
+    let left = lineLimit;
+    for (const [index, block] of drawn.entries()) {
+        if (left <= 0) break;
+        const lines = Math.min(
+            left,
+            plainBlockLineCount(
+                block.text,
+                block.kind === "quote" ? measure - QUOTE_INSET : measure,
+                ready,
+                index === drawn.length - 1 ? trailingExtraWidth : 0,
+            ),
+        );
+        height += (index > 0 ? BLOCK_GAP : 0) + lines * PARAGRAPH_LINE;
+        left -= lines;
+    }
+    byMeasure[key] = height;
+    return height;
+}
+function plainBlockLineCount(
+    text: string,
+    measure: number,
+    cache: MessageTextLayoutCache,
+    trailingExtraWidth: number,
+): number {
     const lines = text.split("\n");
     /* A final newline terminates the last line; it creates another line box
        only if the grouped timestamp follows it. */
     if (text.endsWith("\n") && trailingExtraWidth === 0) lines.pop();
     let count = 0;
     for (const [index, line] of lines.entries()) {
-        const boxes = plainLineBoxes(line, measure, ready);
+        const boxes = plainLineBoxes(line, measure, cache);
         count += boxes.length;
         if (
             index === lines.length - 1 &&
             trailingExtraWidth > 0 &&
-            plainTextWidth(boxes.at(-1)!, ready) + trailingExtraWidth >
+            plainTextWidth(boxes.at(-1)!, cache) + trailingExtraWidth >
                 measure + INLINE_MEASURE_EPSILON
         )
             count += 1;
     }
-    const height = count * PARAGRAPH_LINE;
-    byMeasure[key] = height;
-    return height;
+    return count;
 }
 
 /**
@@ -1118,32 +1183,56 @@ export function plainTextBodyWidth(
     measure: number,
     cache: MessageTextLayoutCache = sharedCache,
     trailingExtraWidth = 0,
+    references?: MessageReferences,
 ): number | undefined {
     const text = messagePlainTextNormalize(source);
     if (text.length === 0) return undefined;
     const ready = cacheReady(cache);
+    const blocks = plainTextBlocksPainted(text, references);
+    let widest = 0;
+    for (const [index, block] of blocks.entries()) {
+        const inset = block.kind === "quote" ? QUOTE_INSET : 0;
+        widest = Math.max(
+            widest,
+            inset +
+                plainBlockWidth(
+                    block.text,
+                    measure - inset,
+                    ready,
+                    index === blocks.length - 1 ? trailingExtraWidth : 0,
+                ),
+        );
+    }
+    return Math.min(measure, widest);
+}
+function plainBlockWidth(
+    text: string,
+    measure: number,
+    cache: MessageTextLayoutCache,
+    trailingExtraWidth: number,
+): number {
     const lines = text.split("\n");
     if (text.endsWith("\n") && trailingExtraWidth === 0) lines.pop();
     let widest = 0;
     let last = 0;
     for (const line of lines)
-        for (const box of plainLineBoxes(line, measure, ready)) {
+        for (const box of plainLineBoxes(line, measure, cache)) {
             /* A line's closing spaces hang past its edge and take no width. */
-            last = plainTextWidth(box.replace(/[ \t]+$/u, ""), ready);
+            last = plainTextWidth(box.replace(/[ \t]+$/u, ""), cache);
             widest = Math.max(widest, last);
         }
     if (trailingExtraWidth > 0)
         widest = Math.max(
             widest,
             trailingRunFits(
-                plainTextWidth(plainLineBoxes(lines.at(-1) ?? "", measure, ready).at(-1)!, ready),
+                plainTextWidth(plainLineBoxes(lines.at(-1) ?? "", measure, cache).at(-1)!, cache),
                 trailingExtraWidth,
                 measure,
             )
                 ? last + trailingExtraWidth
                 : trailingExtraWidth,
         );
-    return Math.min(measure, widest);
+    return widest;
 }
 
 /** Height of one ordinary UI-font run at an explicit type ramp and measure. */

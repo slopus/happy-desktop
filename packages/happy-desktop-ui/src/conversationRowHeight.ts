@@ -57,7 +57,6 @@ import {
 } from "./messageTextLayout";
 import {
     messageReferencesNamed,
-    messageReferencesPlainText,
     messageReferencesResolve,
     messageReferencesSignature,
     messageNamedKey,
@@ -940,21 +939,32 @@ type MessageRowHeightInput = {
         readonly leads?: boolean;
     };
 };
-const MESSAGE_PREVIEW_HEIGHT = 10 * MESSAGE_PLAIN_LINE_HEIGHT;
+const MESSAGE_PREVIEW_LINES = 10;
+const MESSAGE_PREVIEW_HEIGHT = MESSAGE_PREVIEW_LINES * MESSAGE_PLAIN_LINE_HEIGHT;
 // Existing trace metadata control: 16px plus the plain body's 8px sibling gap.
 const MESSAGE_FOLD_CONTROL_HEIGHT = 24;
-function messagePlainBodyHeight(input: MessageRowHeightInput): number {
+/**
+ * A plain body's height, or with `preview` that of its first ten lines and
+ * the gaps between their blocks: the height a folded body is clipped to.
+ */
+function messagePlainBodyHeight(
+    input: MessageRowHeightInput,
+    measure = messageBodyMeasure(
+        input.width,
+        input.treatment,
+        input.time,
+        input.textCache,
+        input.people !== undefined,
+    ),
+    preview = false,
+): number {
     return plainTextHeight(
-        messageReferencesPlainText(input.body, input.references),
-        messageBodyMeasure(
-            input.width,
-            input.treatment,
-            input.time,
-            input.textCache,
-            input.people !== undefined,
-        ),
+        input.body,
+        measure,
         input.textCache,
         input.trailingExtraWidth,
+        input.references,
+        preview ? MESSAGE_PREVIEW_LINES : Infinity,
     );
 }
 /**
@@ -1018,20 +1028,18 @@ export function messageRowHeight(input: MessageRowHeightInput): number {
         input.people !== undefined,
     );
     if (input.bodyFormat === "plain") {
-        const full = messagePlainBodyHeight(input);
-        if (input.bodyExpanded === undefined || full <= MESSAGE_PREVIEW_HEIGHT)
+        const full = messagePlainBodyHeight(input, measure);
+        if (
+            input.bodyExpanded === undefined ||
+            full <= messagePlainBodyHeight(input, measure, true)
+        )
             return chrome + full;
-        const folded = plainTextHeight(
-            messageReferencesPlainText(input.body, input.references),
+        const folded = messagePlainBodyHeight(
+            input,
             messageFoldedBodyMeasure(input),
-            input.textCache,
-            input.trailingExtraWidth,
+            !input.bodyExpanded,
         );
-        return (
-            chrome +
-            (input.bodyExpanded ? folded : Math.min(folded, MESSAGE_PREVIEW_HEIGHT)) +
-            MESSAGE_FOLD_CONTROL_HEIGHT
-        );
+        return chrome + folded + MESSAGE_FOLD_CONTROL_HEIGHT;
     }
     /* Grouped incoming/agent rows glue their hover time to the final word with
        a no-break space. Include it in the text model: at a narrow width it can
@@ -1304,10 +1312,11 @@ function peerWordsWidth(
     const text =
         input.bodyFormat === "plain"
             ? plainTextBodyWidth(
-                  messageReferencesPlainText(input.body, input.references),
+                  input.body,
                   measure,
                   input.textCache,
                   input.trailingExtraWidth,
+                  input.references,
               )
             : markdownBodyWidth(
                   messageReferencesResolve(input.body, input.references, false),
@@ -1461,12 +1470,16 @@ export function conversationMessageCompactLayout(
         cache ? { text: cache } : undefined,
         people,
     );
-    const full =
-        input.bodyFormat === "plain"
-            ? messagePlainBodyHeight(input)
-            : messageMarkdownBodyHeight(input);
-    return full > MESSAGE_PREVIEW_HEIGHT
-        ? { previewHeight: MESSAGE_PREVIEW_HEIGHT, expanded: context.messageExpanded }
+    if (input.bodyFormat !== "plain")
+        return messageMarkdownBodyHeight(input) > MESSAGE_PREVIEW_HEIGHT
+            ? { previewHeight: MESSAGE_PREVIEW_HEIGHT, expanded: context.messageExpanded }
+            : undefined;
+    // Ten lines, and the gaps between the quotes and replies among them.
+    return messagePlainBodyHeight(input) > messagePlainBodyHeight(input, undefined, true)
+        ? {
+              previewHeight: messagePlainBodyHeight(input, messageFoldedBodyMeasure(input), true),
+              expanded: context.messageExpanded,
+          }
         : undefined;
 }
 
