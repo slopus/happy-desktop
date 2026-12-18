@@ -619,6 +619,7 @@ import {
     sidebarLayoutBlocksOf,
     sidebarLayoutMenuItems,
     sidebarLayoutMenuSelect,
+    sidebarLayoutAfterOf,
     sidebarLayoutPlaceOf,
     sidebarLayoutSectionIs,
     sidebarLayoutSpaceMenuItems,
@@ -3910,7 +3911,6 @@ function sidebarLayoutEntriesOf(
         if ((item.depth ?? 0) > 0) continue;
         if (item.id === FEED_ITEM) add("nav:activity", [item], false);
         else if (item.id === ARTIFACTS_ITEM) add("nav:artifacts", [item], false);
-        else if (item.id === AUTOMATA_ITEM) add("nav:automations", [item], false);
         else if (item.id === PIPELINES_ITEM) add("nav:pipelines", [item], false);
     }
     const bots = sidebarBots(happyAgent);
@@ -5142,15 +5142,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
               ]
             : [];
     const pinned = pinnedArrange(pinnedOffered, navigationOrder.order);
-    // Search heads the open sidebar, and opens the same palette as ⌘K.
-    const sidebarSearchRow = props.commandPalette
-        ? {
-              label: "Search",
-              shortcut: APP_SHORTCUTS.paletteOpen,
-              onOpen: () => commandPaletteStore.paletteOpen(),
-          }
-        : undefined;
-    // New task sits right under Search. It stays through an outage, where it
+    // New thread sits under Search (over the recents in the new sidebar). It stays through an outage, where it
     // leads to settings as the headings do, so the rows below never move.
     const sidebarTaskCreateHappyAgent =
         active?.session?.workspace &&
@@ -5414,11 +5406,50 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         : undefined;
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
-    /** An entry was opened from the sidebar: it joins this space's recents unless it stands somewhere. */
+    // In the new sidebar Search is a field at its top that filters the rows in
+    // place; ⌘K focuses it while the sidebar is open, and the palette is one
+    // Enter away for anything it cannot find. Entries taken out of the sidebar
+    // are found too, and opening one brings it back.
+    const sidebarSearchField =
+        props.commandPalette && sidebarLayoutShown
+            ? {
+                  placeholder: "Search",
+                  ...(sidebarVisibility.hidden ? {} : { shortcut: APP_SHORTCUTS.paletteOpen }),
+                  shortcutCaps: APP_SHORTCUTS.paletteOpen.caps,
+                  extraItems: sidebarLayout.space.hidden.flatMap((key) => {
+                      const row = sidebarLayoutEntries?.blocks.get(key)?.[0];
+                      return row ? [row] : [];
+                  }),
+                  onSearchEverywhere: (query: string) => windowSearch(query),
+              }
+            : undefined;
+    // Search heads the old sidebar, and opens the same palette as ⌘K.
+    const sidebarSearchRow =
+        props.commandPalette && !sidebarSearchField
+            ? {
+                  label: "Search",
+                  shortcut: APP_SHORTCUTS.paletteOpen,
+                  onOpen: () => commandPaletteStore.paletteOpen(),
+              }
+            : undefined;
+    /** The top-level rows the layout's own sections draw, which wear its ✕. */
+    const sidebarLayoutTopRows = new Set(
+        (sidebarLayoutShown?.sections ?? []).flatMap((section) =>
+            section.items.flatMap((item) => ((item.depth ?? 0) === 0 ? [item.id] : [])),
+        ),
+    );
+    /**
+     * An entry was opened: it joins this space's recents unless it stands
+     * somewhere, and one taken out of the sidebar comes back.
+     */
     const sidebarLayoutOpened = (rowId: string): void => {
         const key = sidebarLayoutKeyOf(rowId);
-        // What the server keeps in recents on its own is already there.
-        if (key && sidebarLayoutEntries && !sidebarLayoutEntries.listed.includes(key))
+        // What the server keeps in recents on its own is already there, unless hidden.
+        if (
+            key &&
+            sidebarLayoutEntries &&
+            (!sidebarLayoutEntries.listed.includes(key) || sidebarLayout.space.hidden.includes(key))
+        )
             sidebarLayoutStore.itemOpened(key);
     };
     const sidebarSectionsBase: SidebarSection[] =
@@ -5803,6 +5834,11 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   }
                 : {})}
             {...(sidebarSearchRow ? { searchRow: sidebarSearchRow } : {})}
+            {...(sidebarSearchField ? { searchField: sidebarSearchField } : {})}
+            // New thread stands over the recents it makes, under a hairline.
+            {...(sidebarLayoutShown
+                ? { composeBeforeSectionId: SIDEBAR_LAYOUT_RECENTS_SECTION }
+                : {})}
             {...(sidebarTaskCreateHappyAgent
                 ? {
                       composeActive: props.taskCreateOpen === true,
@@ -6032,6 +6068,18 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemAction={(id) => {
                 const layoutKey = sidebarLayoutKeyOf(id);
+                // A layout entry's ✕ only takes it out of the sidebar: the
+                // thread, channel or direct message itself is left alone.
+                if (layoutKey && sidebarLayoutTopRows.has(id)) {
+                    sidebarLayoutStore.itemRemove(layoutKey);
+                    if (layoutKey.startsWith("space:")) {
+                        const opened = navigation.opened.find(
+                            (item) => spaceRowId(item.spaceId) === id,
+                        );
+                        if (opened && spaces) spaces.shortcutRemove(opened.spaceId);
+                    }
+                    return;
+                }
                 if (layoutKey?.startsWith("space:")) sidebarLayoutStore.itemRemove(layoutKey);
                 const opened = navigation.opened.find((item) => spaceRowId(item.spaceId) === id);
                 if (opened && spaces) {
@@ -6108,11 +6156,17 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     }
                     const key = sidebarLayoutKeyOf(move.id);
                     const widgetId = sidebarLayoutPlaceOf(sectionId);
-                    if (!key || widgetId === undefined) return;
+                    if (!key || widgetId === undefined || !sidebarLayoutShown) return;
                     sidebarLayoutStore.itemMove(
                         key,
                         widgetId,
-                        move.afterId === null ? null : (sidebarLayoutKeyOf(move.afterId) ?? null),
+                        sidebarLayoutAfterOf(
+                            sidebarLayout,
+                            sidebarLayoutShown,
+                            sectionId,
+                            key,
+                            move.afterId,
+                        ),
                     );
                     return;
                 }
@@ -7461,7 +7515,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 A host that keeps no palette binds nothing: swallowing the chord
                 to do nothing with it is worse than leaving it to whatever else
                 the reader has bound Command-K to. */}
-                                                {props.commandPalette ? (
+                                                {props.commandPalette &&
+                                                !sidebarSearchField?.shortcut ? (
                                                     <WindowShortcuts
                                                         actions={[
                                                             {

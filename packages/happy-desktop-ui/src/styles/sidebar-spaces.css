@@ -5,10 +5,30 @@
 
 /* ---- Space strip ------------------------------------------------------- */
 
+/* The strip shares the one footer row with the window's controls: it takes the
+   free space, the controls keep theirs at the trailing edge. */
 .happy-sidebar__space-bar {
     display: flex;
-    flex: none;
-    border-top: 1px solid var(--divider);
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+}
+
+.happy-sidebar__footer[data-spaces] {
+    gap: 4px;
+    padding-left: var(--happy-panel-row-padding);
+}
+
+.happy-sidebar__footer-controls {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: center;
+    min-width: 0;
+}
+
+/* Beside the spaces there is no free space left for the controls to push into. */
+.happy-sidebar__footer-controls .happy-sidebar__spacer {
+    display: none;
 }
 
 .happy-sidebar-space-bar {
@@ -17,9 +37,7 @@
     align-items: center;
     gap: 4px;
     min-width: 0;
-    height: 36px;
-    padding: 0 calc(var(--happy-panel-inset) + 4px) 0
-        calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
+    height: 100%;
 }
 
 .happy-sidebar-space-bar__name,
@@ -90,11 +108,14 @@
     /* eslint-disable-next-line happy-layout/use-flex-layout -- a genuine two-dimensional grid: four equal tiles to a row, whose rows and columns both align */
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
-    padding: 2px var(--happy-panel-inset) 4px;
+    gap: 8px;
+    /* The rows that follow sit a section's gap below the tiles' own bottom
+       edge, not tucked under them. */
+    padding: 4px var(--happy-panel-inset) 8px;
 }
 
 .happy-sidebar-icon-grid__cell {
+    position: relative;
     display: flex;
     min-width: 0;
 }
@@ -106,10 +127,11 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    height: 40px;
+    /* Arc's tiles: a little taller than wide, with soft large corners. */
+    height: 64px;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--happy-sidebar-tile-radius, 14px);
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
     cursor: default;
@@ -136,6 +158,74 @@
     transition: none;
 }
 
+/* A tile whose agent is working carries the same sheen a working row's name does. */
+.happy-sidebar-icon-grid__sheen {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.happy-sidebar-icon-grid__sheen::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 300%;
+    background-image: linear-gradient(
+        110deg,
+        transparent 35%,
+        color-mix(in srgb, var(--text) 18%, transparent) 50%,
+        transparent 65%
+    );
+    will-change: transform;
+    animation: happy-sidebar-tile-working-sweep 1800ms linear infinite;
+}
+
+@keyframes happy-sidebar-tile-working-sweep {
+    from {
+        transform: translateX(calc(-200% / 3));
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+
+/* The tile's ✕ takes its entry out of the sidebar; it shows on hover only. */
+.happy-sidebar-icon-grid__remove {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--happy-radius-pill);
+    background: var(--groupped-background);
+    box-shadow: 0 1px 3px var(--shadow-subtle);
+    color: var(--text-secondary);
+    opacity: 0;
+    cursor: default;
+}
+
+.happy-sidebar-icon-grid__cell:hover .happy-sidebar-icon-grid__remove,
+.happy-sidebar-icon-grid__remove:focus-visible {
+    opacity: 1;
+}
+
+.happy-sidebar-icon-grid[data-dragging] .happy-sidebar-icon-grid__remove {
+    opacity: 0;
+}
+
+.happy-sidebar-icon-grid__remove:hover {
+    color: var(--text);
+}
+
 .happy-sidebar-icon-grid__unread {
     position: absolute;
     top: 6px;
@@ -155,10 +245,128 @@
     .happy-sidebar-icon-grid__tile {
         transition: none;
     }
+    .happy-sidebar-icon-grid__sheen {
+        box-shadow: inset 0 0 0 1px var(--text-secondary);
+    }
+    .happy-sidebar-icon-grid__sheen::before {
+        display: none;
+    }
 }
 
 .happy-sidebar-icon-grid__empty {
     padding: 6px calc(var(--happy-panel-inset) + var(--happy-panel-row-padding));
     color: var(--text-secondary);
     font-size: 12px;
+}
+
+/* ---- Search field ------------------------------------------------------ */
+
+/* Arc's address bar: a rounded, full-width field at the very top. */
+.happy-sidebar__search {
+    display: flex;
+    flex: none;
+    margin-bottom: 8px;
+}
+
+.happy-sidebar-search {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 36px;
+    /* The chord's cap sits as far from the field's right edge as from its top
+       and bottom, so its corners run parallel to the field's. */
+    padding: 0 9px 0 var(--happy-panel-row-padding);
+    border-radius: var(--happy-sidebar-tile-radius, 14px);
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: var(--text-secondary);
+    cursor: text;
+}
+
+.happy-sidebar-search:hover {
+    background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.happy-sidebar-search:focus-within {
+    background: var(--groupped-background);
+    box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.happy-sidebar-search__icon {
+    flex: none;
+}
+
+.happy-sidebar-search__input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    outline: none;
+}
+
+.happy-sidebar-search__input::placeholder {
+    color: var(--text-secondary);
+}
+
+.happy-sidebar-search__shortcut {
+    flex: none;
+    border-radius: calc(var(--happy-sidebar-tile-radius, 14px) - 9px);
+}
+
+.happy-sidebar__search-results {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.happy-sidebar__search-empty {
+    padding: 6px var(--happy-panel-row-padding);
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+/* ---- Browsing --------------------------------------------------------- */
+
+/* The rows a search stands in front of: laid out as if this box were not
+   there, and kept mounted while hidden. */
+.happy-sidebar__browse {
+    display: contents;
+}
+
+.happy-sidebar__browse[hidden] {
+    display: none;
+}
+
+.happy-sidebar__search-tooltip + .happy-sidebar__browse > .happy-sidebar__compose:first-child {
+    margin-top: 2px;
+}
+
+/* An empty section draws nothing and holds no gap open. */
+.happy-sidebar__section[data-empty] {
+    margin-top: 0;
+}
+
+/* New thread over the recents, under a hairline, as Arc keeps New Tab. */
+.happy-sidebar__compose-divider {
+    flex: none;
+    height: 1px;
+    margin: 12px var(--happy-panel-row-padding) 6px;
+    background: var(--divider);
+}
+
+.happy-sidebar__compose-slot {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+}
+
+.happy-sidebar__compose-slot + .happy-sidebar__section {
+    margin-top: 2px;
 }

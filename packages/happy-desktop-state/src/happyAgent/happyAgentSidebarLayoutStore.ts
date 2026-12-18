@@ -66,7 +66,7 @@ export interface HappyAgentSidebarLayoutStore {
         widgetId: string | null,
         afterKey: HappyAgentSidebarItemKey | null,
     ): void;
-    /** An item was opened: it joins the top of the recents unless it already stands in the space. */
+    /** An item was opened: it joins the top of the recents unless it already stands in the space; one hidden there is shown again. */
     itemOpened(key: HappyAgentSidebarItemKey): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
@@ -98,6 +98,7 @@ const LAYOUT_LOADING: HappyAgentSidebarLayout = {
                 },
             ],
             recents: [],
+            hidden: [],
         },
     ],
 };

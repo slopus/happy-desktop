@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Sidebar, type SidebarItem, type SidebarSection } from "../../src/Sidebar";
 import { SidebarIconGrid } from "../../src/SidebarIconGrid";
 import { SidebarSpaceBar, type SidebarSpaceBarSpace } from "../../src/SidebarSpaceBar";
+import { SidebarBugReport } from "../../src/SidebarBugReport";
 import { SidebarFooter } from "../../src/SidebarFooter";
 import { commandShortcut } from "../../src/keyboardShortcut";
 import { ComponentPage, Specimen } from "../kit";
@@ -16,23 +17,43 @@ const icons: SidebarItem[] = [
         label: "Chief of Staff",
         initials: "CS",
         placeholderSeed: "chief",
+        status: "working",
     },
     { id: "release", kind: "agent", label: "Release coordinator", placeholderSeed: "release" },
     { id: "general", kind: "project", label: "general", icon: "hash", unread: true },
-    { id: "qa", kind: "agent", label: "QA tester", placeholderSeed: "qa" },
+    { id: "qa", kind: "agent", label: "QA tester", placeholderSeed: "qa", status: "working" },
     { id: "growth", kind: "agent", label: "Growth seeker", placeholderSeed: "growth", badge: 2 },
 ];
 
 const pinned: SidebarItem[] = [
     { icon: "feed", tint: "red", id: "activity", kind: "project", label: "Activity" },
     { icon: "doc", tint: "purple", id: "artifacts", kind: "project", label: "Artifacts" },
-    { icon: "zap", tint: "orange", id: "automations", kind: "project", label: "Automations" },
+    {
+        id: "task-pinned",
+        kind: "project",
+        label: "Release checklist",
+        placeholderSeed: "tp",
+        changeStats: { added: 42, deleted: 7 },
+    },
 ];
 
 const recents: SidebarItem[] = [
-    { id: "task-1", kind: "agent", label: "Ship the sidebar spaces", placeholderSeed: "t1" },
+    {
+        id: "task-1",
+        kind: "project",
+        label: "Ship the sidebar spaces",
+        placeholderSeed: "t1",
+        status: "working",
+        changeStats: { added: 318, deleted: 96 },
+    },
     { id: "dm-anna", kind: "project", label: "Anna", initials: "A", unread: true },
-    { id: "task-2", kind: "agent", label: "Fix flaky login test", placeholderSeed: "t2" },
+    {
+        id: "task-2",
+        kind: "project",
+        label: "Fix flaky login test",
+        placeholderSeed: "t2",
+        changeStats: { added: 12, deleted: 3 },
+    },
     { id: "random", kind: "project", label: "random", icon: "hash" },
     { id: "space-1", kind: "project", label: "Launch dashboard", icon: "space", tint: "indigo" },
 ];
@@ -43,54 +64,115 @@ const spaces: SidebarSpaceBarSpace[] = [
     { id: "fun", name: "Side projects" },
 ];
 
-function moveIn(items: readonly SidebarItem[], id: string, afterId: string | null) {
-    const moved = items.find((item) => item.id === id);
-    if (!moved) return [...items];
-    const rest = items.filter((item) => item.id !== id);
+/** Every entry wears the control that takes it out of the sidebar. */
+const removable = (item: SidebarItem): SidebarItem => ({
+    ...item,
+    action: { icon: "close", label: "Remove from sidebar", reveal: "hover" },
+});
+
+function moveIn(items: readonly SidebarItem[], moved: SidebarItem, afterId: string | null) {
+    const rest = items.filter((item) => item.id !== moved.id);
     const at = afterId === null ? 0 : rest.findIndex((item) => item.id === afterId) + 1;
     return [...rest.slice(0, at), moved, ...rest.slice(at)];
 }
 
+type Lists = Readonly<Record<"icons" | "pinned" | "later" | "recents", readonly SidebarItem[]>>;
+
 function SpacesSidebar(props: { readonly spaceId: string }) {
     const [active, setActive] = useState(props.spaceId);
-    const [grid, setGrid] = useState(icons);
-    const [list, setList] = useState(pinned);
-    const [recent, setRecent] = useState(recents);
+    const [lists, setLists] = useState<Lists>({
+        icons,
+        pinned,
+        later: [],
+        recents,
+    });
+    const [hidden, setHidden] = useState<readonly SidebarItem[]>([]);
+    const [drafts, setDrafts] = useState(0);
     const sections: SidebarSection[] = [
-        { id: "icons", layout: "icons", acceptsDrops: false, items: grid },
-        { id: "pinned", acceptsDrops: true, items: list },
-        { id: "recents", acceptsDrops: true, items: recent },
+        { id: "icons", layout: "icons", acceptsDrops: false, items: lists.icons.map(removable) },
+        { id: "pinned", acceptsDrops: true, items: lists.pinned.map(removable) },
+        // An empty pinned list: drawn as nothing, still a place to drop a row.
+        { id: "later", acceptsDrops: true, items: lists.later.map(removable) },
+        { id: "recents", acceptsDrops: true, items: lists.recents.map(removable) },
     ];
+    const take = (id: string): SidebarItem | undefined =>
+        [...lists.icons, ...lists.pinned, ...lists.later, ...lists.recents, ...hidden].find(
+            (item) => item.id === id,
+        );
+    const without = (id: string): Lists => ({
+        icons: lists.icons.filter((item) => item.id !== id),
+        pinned: lists.pinned.filter((item) => item.id !== id),
+        later: lists.later.filter((item) => item.id !== id),
+        recents: lists.recents.filter((item) => item.id !== id),
+    });
     return (
         <Sidebar
             activeItemId="task-1"
             brand={false}
+            composeBeforeSectionId="recents"
             composeLabel="New thread"
             composeShortcut={commandShortcut("n")}
-            footer={<SidebarFooter onSettingsOpen={noop} />}
-            itemDragAcrossSections
-            onCompose={noop}
-            searchRow={{ label: "Search", onOpen: noop, shortcut: commandShortcut("k") }}
-            onItemReorder={(sectionId, move) => {
-                const all = [...grid, ...list, ...recent];
-                const moved = all.find((item) => item.id === move.id);
-                if (!moved) return;
-                const without = (items: SidebarItem[]) => items.filter((i) => i.id !== move.id);
-                if (sectionId === "icons") setGrid(moveIn(grid, move.id, move.afterId));
-                else {
-                    setGrid(without(grid));
-                    const place = (items: SidebarItem[]) =>
-                        moveIn([...without(items), moved], move.id, move.afterId);
-                    if (sectionId === "pinned") {
-                        setList(place(list));
-                        setRecent(without(recent));
-                    } else {
-                        setRecent(place(recent));
-                        setList(without(list));
+            footer={
+                <SidebarFooter
+                    bugReport={
+                        <SidebarBugReport
+                            discordUrl="https://discord.gg/happy"
+                            onLinkOpen={noop}
+                            onReport={async () => undefined}
+                            xPostUrl="https://x.com/happy"
+                        />
                     }
-                }
+                    onSettingsOpen={noop}
+                    theme={{ appearance: "light", mode: "system", onModeSelect: noop }}
+                />
+            }
+            itemDragAcrossSections
+            onCompose={() => {
+                // A new thread, draft first, lands on top of the recents.
+                const id = `draft-${String(drafts + 1)}`;
+                setDrafts(drafts + 1);
+                setLists({
+                    ...lists,
+                    recents: [
+                        {
+                            id,
+                            kind: "project",
+                            label: "New thread",
+                            placeholderSeed: id,
+                            meta: "Draft",
+                            trailingWidth: 32,
+                        },
+                        ...lists.recents,
+                    ],
+                });
             }}
-            onItemSelect={noop}
+            onItemAction={(id) => {
+                const item = take(id);
+                if (!item) return;
+                setLists(without(id));
+                setHidden([...hidden.filter((entry) => entry.id !== id), item]);
+            }}
+            searchField={{
+                placeholder: "Search",
+                shortcut: commandShortcut("k"),
+                extraItems: hidden,
+                onSearchEverywhere: noop,
+            }}
+            onItemReorder={(sectionId, move) => {
+                const moved = take(move.id);
+                if (!moved) return;
+                const key = sectionId as keyof Lists;
+                const next = without(move.id);
+                setHidden(hidden.filter((entry) => entry.id !== move.id));
+                setLists({ ...next, [key]: moveIn(next[key], moved, move.afterId) });
+            }}
+            onItemSelect={(id) => {
+                // Opening an entry taken out of the sidebar brings it back on top.
+                const item = hidden.find((entry) => entry.id === id);
+                if (!item) return;
+                setHidden(hidden.filter((entry) => entry.id !== id));
+                setLists({ ...lists, recents: [item, ...lists.recents] });
+            }}
             onSpaceSwipe={(direction) => {
                 const index = spaces.findIndex((entry) => entry.id === active);
                 const next = spaces[index + direction];
@@ -122,11 +204,11 @@ export function SidebarSpacesPage() {
         <ComponentPage
             number={componentNumber}
             title="Sidebar spaces"
-            summary="Several sidebars a person swipes between: pinned widgets — rows, or icon-only tiles four to a row — above an unlabelled list of recents, and a strip of spaces at the foot."
+            summary="Several sidebars a person swipes between: a search field, pinned widgets — rows, or icon-only tiles four to a row — then New thread over an unlabelled list of recents, and one footer holding the strip of spaces and the window’s controls."
         >
             <Specimen
                 label="Spaces"
-                detail="Drag rows between the pinned list and recents, drag tiles among themselves, click a dot or swipe sideways to switch space."
+                detail="Drag rows between the pinned list and recents, drag tiles among themselves, type in Search to filter in place, remove an entry with its ✕, click a dot or swipe sideways to switch space."
                 number="01"
                 stage="surface"
             >
@@ -139,7 +221,7 @@ export function SidebarSpacesPage() {
                                 display: "flex",
                                 flexDirection: "column",
                                 width: 288,
-                                height: 560,
+                                height: 640,
                             }}
                         >
                             <SpacesSidebar spaceId={id} />

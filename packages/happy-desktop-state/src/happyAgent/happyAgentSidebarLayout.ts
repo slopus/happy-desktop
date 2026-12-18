@@ -66,6 +66,12 @@ export interface HappyAgentSidebarSpace {
     readonly name: string;
     readonly widgets: readonly HappyAgentSidebarWidget[];
     readonly recents: readonly HappyAgentSidebarItemKey[];
+    /**
+     * Items the member took out of this space. They stand nowhere in it, and
+     * one the server lists on its own (a bot, task or channel) is not drawn
+     * either, until it is opened, moved or raised again.
+     */
+    readonly hidden: readonly HappyAgentSidebarItemKey[];
 }
 
 /** The member's whole layout, in the server's order, and the revision it was read at. */
@@ -147,6 +153,13 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
         list.push({ item, orderKey: entry.orderKey });
         placed.set(place, list);
     }
+    const hidden = new Map<string, HappyAgentSidebarItemKey[]>();
+    for (const candidate of Array.isArray(record.hidden) ? record.hidden : []) {
+        const entry = recordOf(candidate);
+        const item = happyAgentSidebarItemKeyRead(entry?.item);
+        if (!entry || item === undefined || typeof entry.spaceId !== "string") continue;
+        hidden.set(entry.spaceId, [...(hidden.get(entry.spaceId) ?? []), item]);
+    }
     const itemsOf = (spaceId: string, widgetId: string | null) =>
         (placed.get(`${spaceId}\u0000${widgetId ?? ""}`) ?? []).sort(byKey).map((e) => e.item);
     return {
@@ -160,6 +173,7 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
                 items: itemsOf(space.id, widget.id),
             })),
             recents: itemsOf(space.id, null),
+            hidden: hidden.get(space.id) ?? [],
         })),
     };
 }
@@ -253,6 +267,16 @@ function spaceOut(
     };
 }
 
+/** The space with an item it had hidden shown again; the same space when it was not hidden. */
+function spaceUnhidden(
+    space: HappyAgentSidebarSpace,
+    item: HappyAgentSidebarItemKey,
+): HappyAgentSidebarSpace {
+    return space.hidden.includes(item)
+        ? { ...space, hidden: space.hidden.filter((entry) => entry !== item) }
+        : space;
+}
+
 /**
  * The layout with one change laid over it, as the server will make it. A
  * change that could not be made there leaves the layout as it was.
@@ -286,6 +310,7 @@ export function happyAgentSidebarOpApply(
                 ],
                 // Its implicit items arrive with the server's answer.
                 recents: [],
+                hidden: [],
             };
             return { ...layout, spaces: [...spaces, space] };
         }
@@ -351,7 +376,8 @@ export function happyAgentSidebarOpApply(
                 if (op.widgetId !== null && !target) return undefined;
                 const list = target ? target.items : space.recents;
                 const there = list.includes(op.item);
-                if (op.afterItem === undefined && there) return undefined;
+                if (op.afterItem === undefined && there && !space.hidden.includes(op.item))
+                    return undefined;
                 if (target && !there && target.items.length >= HAPPY_AGENT_SIDEBAR_LIMITS.pinned)
                     return undefined;
                 const placed =
@@ -361,7 +387,7 @@ export function happyAgentSidebarOpApply(
                             : [op.item, ...list]
                         : placeAfter(list, op.item, op.afterItem, sameKey);
                 if (!placed) return undefined;
-                const out = spaceOut(space, op.item);
+                const out = spaceUnhidden(spaceOut(space, op.item), op.item);
                 return target
                     ? {
                           ...out,
@@ -372,16 +398,21 @@ export function happyAgentSidebarOpApply(
                     : { ...out, recents: placed };
             });
         case "itemRemove":
+            // Taken out and kept out: an item the server lists on its own would
+            // otherwise be drawn again at once.
             return spaceChange(op.spaceId, (space) =>
-                space.recents.includes(op.item) || happyAgentSidebarWidgetOf(space, op.item)
-                    ? spaceOut(space, op.item)
-                    : undefined,
+                space.hidden.includes(op.item)
+                    ? undefined
+                    : { ...spaceOut(space, op.item), hidden: [...space.hidden, op.item] },
             );
         case "itemOpen":
             return spaceChange(op.spaceId, (space) =>
                 space.recents.includes(op.item) || happyAgentSidebarWidgetOf(space, op.item)
                     ? undefined
-                    : { ...space, recents: [op.item, ...space.recents] },
+                    : {
+                          ...spaceUnhidden(space, op.item),
+                          recents: [op.item, ...space.recents],
+                      },
             );
     }
 }

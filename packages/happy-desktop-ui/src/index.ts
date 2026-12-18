@@ -478,6 +478,12 @@ export {
 } from "./SidebarFooter";
 export { SidebarIconGrid, type SidebarIconGridProps } from "./SidebarIconGrid";
 export {
+    SidebarSearchField,
+    sidebarSearchResults,
+    type SidebarSearchFieldConfig,
+    type SidebarSearchFieldProps,
+} from "./SidebarSearchField";
+export {
     SidebarSpaceBar,
     type SidebarSpaceBarProps,
     type SidebarSpaceBarSpace,
