@@ -1,12 +1,35 @@
-import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    HappyAgentApiError,
+    userIdsSchema,
+    type HappyAgentClient,
+} from "@slopus/happy-agent-client";
+import { Value } from "@sinclair/typebox/value";
 import { happyAgentImageUrl } from "../utils/happyAgentImageUrl.js";
+
+/** What a person reads as once the server has said nobody has their ID any more. */
+export const USER_DELETED_NAME = "DELETED";
 
 /** The only user data copied into transcripts. Transport revisions stay private. */
 export interface UserProfile {
     readonly id: string;
+    /** Their name; `USER_DELETED_NAME` when `deleted`. */
     readonly name: string;
     /** The photo's full-size address, with the ThumbHash that stands in until it loads. */
     readonly avatar: { readonly url: string; readonly thumbhash: string } | null;
+    /**
+     * The server answered the lookup without them: nobody has this ID. Only an
+     * answer says so. A lookup that failed says nothing about who someone is.
+     */
+    readonly deleted: boolean;
+}
+
+/**
+ * Whether the user lookup may be asked about `id`. The lookup refuses a whole
+ * batch for one ID it does not accept, so such an ID is never sent with others:
+ * it names nobody.
+ */
+export function userIdLookupable(id: string): boolean {
+    return Value.Check(userIdsSchema, [id]);
 }
 
 interface UserRecord {
@@ -52,13 +75,19 @@ export function userProfilesCreate(options: {
         const previous = profiles.get(profile.id);
         if (
             previous?.name === profile.name &&
+            previous.deleted === profile.deleted &&
             previous.avatar?.thumbhash === profile.avatar?.thumbhash
         )
             return;
         profiles.set(profile.id, profile);
         options.changed(profile.id);
     };
-    const deleted = (id: string): UserProfile => ({ id, name: "DELETED", avatar: null });
+    const deleted = (id: string): UserProfile => ({
+        id,
+        name: USER_DELETED_NAME,
+        avatar: null,
+        deleted: true,
+    });
 
     async function fetchBatch(ids: readonly string[]): Promise<void> {
         try {
@@ -88,6 +117,7 @@ export function userProfilesCreate(options: {
                                             ),
                                             thumbhash: user.photo.thumbhash,
                                         },
+                              deleted: false,
                           }
                         : deleted(id),
                 );
@@ -101,9 +131,9 @@ export function userProfilesCreate(options: {
                 const record = records.get(id)!;
                 if (record.stale) continue;
                 record.failures += 1;
-                // Keep a known identity through brief outages. Unknown identities
-                // still resolve before a message is published, and recover later.
-                if (unavailable || !profiles.has(id) || record.failures >= 3) publish(deleted(id));
+                // A failed read says nothing about who someone is: a known identity
+                // is kept, and an unknown one stays unread, never deleted, until a
+                // read answers. A server without the lookup is not asked again.
                 if (unavailable) continue;
                 record.retryAt =
                     Date.now() + Math.min(1_000 * 2 ** Math.min(record.failures - 1, 5), 30_000);
@@ -123,7 +153,13 @@ export function userProfilesCreate(options: {
                 record = { stale: true, failures: 0 };
                 records.set(id, record);
             }
-            if (!record.pending && record.stale) missing.push(id);
+            if (record.pending || !record.stale) continue;
+            if (userIdLookupable(id)) missing.push(id);
+            else {
+                // Sent with others it would fail every read in its batch.
+                record.stale = false;
+                publish(deleted(id));
+            }
         }
         for (let offset = 0; offset < missing.length; offset += 100) {
             const batch = missing.slice(offset, offset + 100);

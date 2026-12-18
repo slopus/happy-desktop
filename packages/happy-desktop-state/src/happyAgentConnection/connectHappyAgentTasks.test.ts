@@ -79,37 +79,37 @@ it("gives a team task its owner's name and photo route, read through getUsers", 
     const daemon = fakeHappyAgentDaemonCreate();
     daemon.profileSet({ userId: "usr_me", name: "Me" });
     daemon.userSeed({
-        id: "usr_ann",
+        id: "usrann",
         name: "Ann Lee",
         photo: { thumbhash: "ann-hash" },
         updatedAt: 1,
         version: "u1",
     });
-    daemon.userSeed({ id: "usr_bo", name: "Bo", photo: null, updatedAt: 1, version: "u1" });
-    daemon.taskSeed({ id: "task_ann", ownerUserId: "usr_ann", joinedKey: "5" });
-    daemon.taskSeed({ id: "task_bo", ownerUserId: "usr_bo", joinedKey: "6" });
+    daemon.userSeed({ id: "usrbo", name: "Bo", photo: null, updatedAt: 1, version: "u1" });
+    daemon.taskSeed({ id: "task_ann", ownerUserId: "usrann", joinedKey: "5" });
+    daemon.taskSeed({ id: "task_bo", ownerUserId: "usrbo", joinedKey: "6" });
     daemon.taskSeed({ id: "task_nobody", ownerUserId: null, joinedKey: "7" });
     const { watch } = harnessOpen(daemon);
 
     await vi.waitFor(() =>
         expect(taskIn(watch.tasks, "task_ann")?.owner).toEqual({
-            userId: "usr_ann",
+            userId: "usrann",
             name: "Ann Lee",
             avatar: {
-                url: "http://happy-agent.test/v0/users/usr_ann/photo?v=ann-hash",
+                url: "http://happy-agent.test/v0/users/usrann/photo?v=ann-hash",
                 thumbhash: "ann-hash",
             },
         }),
     );
     // A member without a photo is named, and their initials stand in.
     await vi.waitFor(() =>
-        expect(taskIn(watch.tasks, "task_bo")?.owner).toEqual({ userId: "usr_bo", name: "Bo" }),
+        expect(taskIn(watch.tasks, "task_bo")?.owner).toEqual({ userId: "usrbo", name: "Bo" }),
     );
     // Team mode with nobody identified: no face at all, so the row falls back
     // to the generated mark rather than borrowing the viewer's.
     expect(taskIn(watch.tasks, "task_nobody")?.owner).toEqual({});
     expect(daemon.calls.find((call) => call.method === "getUsers")?.args[0]).toEqual(
-        expect.arrayContaining(["usr_ann", "usr_bo"]),
+        expect.arrayContaining(["usrann", "usrbo"]),
     );
 });
 

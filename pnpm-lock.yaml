@@ -6,7 +6,7 @@ settings:
 
 patchedDependencies:
   '@slopus/happy-agent-client@0.0.192':
-    hash: 25e1760ea97ee7611a4d224715f85f1619053edc3f887f4c7e723bfa5cd2e513
+    hash: 55b0d58250212192c970c823e6ed7c41d72d7d1e058fcd946326470b48ff73e0
     path: patches/@slopus__happy-agent-client@0.0.192.patch
   dmg-builder@26.15.3:
     hash: 11ffba544ba41d1f7803f89510ef59ae6cd159061bc3f1526e84e0c7e9d66bd7

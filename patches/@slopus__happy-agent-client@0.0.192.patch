@@ -683,6 +683,28 @@ index 9566503a0b13443bd033e4baf789a7bfd7d2370b..ff90056499569b83efce58c0e68a2653
      /** Omitted, the daemon derives a unique folder name from `name`, or from `task` without one. */
      folderName: Type.Optional(taskFolderNameSchema),
      /** The retry key: repeating it returns the existing task unchanged. */
+diff --git a/dist/protocol/users.js b/dist/protocol/users.js
+index e52308f017bddb72f54c33213a1bb5b5052ff07b..c7b4707ba2259989caceb3edad70e0453ec26770 100644
+--- a/dist/protocol/users.js
++++ b/dist/protocol/users.js
+@@ -3,8 +3,15 @@ import { Nullable, resourceVersionSchema, timestampSchema } from "./common.js";
+ import { profilePhotoSchema } from "./profile.js";
+ import { userIdSchema } from "./userId.js";
+ export { userIdSchema } from "./userId.js";
+-/** The bounded batch accepted by the team-user lookup, in caller order. */
+-export const userIdsSchema = Type.Array(userIdSchema, { maxItems: 100 });
++/**
++ * The bounded batch accepted by the team-user lookup, in caller order: members' IDs and external
++ * users' (`ext_…`), as happy-cluster's lookup accepts them. One ID refused here fails its batch.
++ */
++export const userIdsSchema = Type.Array(Type.String({
++    minLength: 2,
++    maxLength: 96,
++    pattern: "^(?:[a-z][a-z0-9]*|ext_[a-z0-9]{1,64})$",
++}), { maxItems: 100 });
+ /**
+  * `"member"` for an organization member who signs in; `"guest"` for a person who reaches an
+  * exported bot from an outside chat service and has no credentials.
 diff --git a/dist/protocol/workspaces.d.ts b/dist/protocol/workspaces.d.ts
 index e53a62d91197b9ecd5aac588af1b32a7f4d2f963..4c3f7aab38bcbbc7b7b4c8e0fdb290bb3129fe03 100644
 --- a/dist/protocol/workspaces.d.ts

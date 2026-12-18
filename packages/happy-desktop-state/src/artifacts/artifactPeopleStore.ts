@@ -1,5 +1,6 @@
 import type { HappyAgentClient } from "@slopus/happy-agent-client";
 import type { HappyAgentTeamRoster } from "../happyAgentConnection/types.js";
+import { USER_DELETED_NAME, userIdLookupable } from "../happyAgentConnection/userProfiles.js";
 import type { HappyAgentArtifact, HappyAgentArtifactAuthor } from "./artifactTypes.js";
 
 /** The daemon's bound on one user lookup. */
@@ -12,6 +13,7 @@ const BATCH_LIMIT = 100;
  * no user ids at all, and this stays empty there.
  */
 export interface HappyAgentArtifactPeopleStore {
+    /** Names by user ID; `USER_DELETED_NAME` for one the server says nobody has. */
     get(): ReadonlyMap<string, string>;
     subscribe(listener: () => void): () => void;
     /** Reads one person's name if it is not known yet, such as one a message mentions. */
@@ -58,30 +60,40 @@ export function happyAgentArtifactPeopleCreate(
 ): HappyAgentArtifactPeople {
     const listeners = new Set<() => void>();
     const controller = new AbortController();
-    /** Ids asked for, answered or not, so a name nobody can read is asked for once. */
+    /** Ids answered or being read, so each is asked for once while its read stands. */
     const asked = new Set<string>();
     let names: ReadonlyMap<string, string> = new Map();
+    const namesSet = (read: ReadonlyMap<string, string>): void => {
+        if (controller.signal.aborted || read.size === 0) return;
+        names = new Map([...names, ...read]);
+        for (const listener of listeners) listener();
+    };
     const namesRead = (userIds: readonly string[]): void => {
         if (controller.signal.aborted) return;
         const ids: string[] = [];
+        // An ID the lookup refuses names nobody, and would fail its whole batch.
+        const nobody = new Map<string, string>();
         for (const userId of userIds) {
             if (asked.has(userId)) continue;
             asked.add(userId);
-            ids.push(userId);
+            if (userIdLookupable(userId)) ids.push(userId);
+            else nobody.set(userId, USER_DELETED_NAME);
         }
+        namesSet(nobody);
         for (let start = 0; start < ids.length; start += BATCH_LIMIT) {
             const batch = ids.slice(start, start + BATCH_LIMIT);
             void client.getUsers(batch, { signal: controller.signal }).then(
                 (response) => {
-                    if (controller.signal.aborted || response.users.length === 0) return;
-                    const next = new Map(names);
-                    for (const user of response.users) next.set(user.id, user.name);
-                    names = next;
-                    for (const listener of listeners) listener();
+                    // The lookup names everyone it holds, members or not, so
+                    // one it leaves out is nobody any more.
+                    const read = new Map(batch.map((id) => [id, USER_DELETED_NAME]));
+                    for (const user of response.users) read.set(user.id, user.name);
+                    namesSet(read);
                 },
                 () => {
-                    // A name that cannot be read leaves the author credited as
-                    // "a person"; asking again on every list would not help.
+                    // A failed read says nothing about who they are: the next
+                    // request for one of them asks again.
+                    for (const id of batch) asked.delete(id);
                 },
             );
         }

@@ -13,7 +13,13 @@ export type HappyAgentAgentTitle =
           /** Epoch milliseconds of its last change. */
           readonly updatedAt: number;
       }
-    /** No agent has this id on this Happy Agent, or this reader cannot see it. */
+    /**
+     * There is such an agent, and its conversation is not this reader's to
+     * see: someone's private conversation with a bot, or one the server's
+     * policies keep from them. Only its existence is known, never its title.
+     */
+    | { readonly type: "private" }
+    /** No agent has this id on this Happy Agent, or this reader may not learn of it. */
     | { readonly type: "missing" };
 
 /** Every agent asked for and read so far, by id; an absent one is still being read. */
@@ -46,6 +52,13 @@ export function happyAgentAgentTitleOfWorkspace(
     for (const [id, agent] of titles)
         if (agent.type === "ready" && agent.workspaceId === workspaceId) return { ...agent, id };
     return undefined;
+}
+
+/** The server says the agent is there and its conversation is not the reader's to see. */
+function noAccess(error: unknown): boolean {
+    return (
+        error instanceof HappyAgentApiError && error.status === 403 && error.code === "no_access"
+    );
 }
 
 function notFound(error: unknown): boolean {
@@ -84,7 +97,8 @@ export function happyAgentAgentTitlesStoreCreate(deps: {
                     updatedAt: agent.updatedAt,
                 }),
             (error: unknown) => {
-                if (notFound(error)) agentSet(agentId, { type: "missing" });
+                if (noAccess(error)) agentSet(agentId, { type: "private" });
+                else if (notFound(error)) agentSet(agentId, { type: "missing" });
                 else wanted.delete(agentId);
             },
         );
