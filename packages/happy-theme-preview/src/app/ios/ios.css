@@ -1,0 +1,329 @@
+/* The iOS replica. One CSS pixel is one point of an iPhone 17 Pro (402 × 874).
+   Frames, baselines and colours are set inline from the app's numbers
+   (IosScreens.tsx); this sheet holds the faces and what the inline styles
+   cannot say: glass, shadows, and the glyphs iOS draws from SF Symbols. */
+
+/* The app's bundled IBM Plex (happy-ios Sources/HappyUI/Resources/Fonts),
+   SIL Open Font License 1.1, in fonts/OFL-IBMPlex.txt. Figtree is Desktop's
+   own "happy Figtree", the same file the app bundles. */
+@font-face {
+    font-family: "ios Plex Sans";
+    font-weight: 400;
+    font-display: block;
+    src: url("./fonts/IBMPlexSans-Regular.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "ios Plex Sans";
+    font-weight: 600;
+    font-display: block;
+    src: url("./fonts/IBMPlexSans-SemiBold.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "ios Plex Mono";
+    font-weight: 400;
+    font-display: block;
+    src: url("./fonts/IBMPlexMono-Regular.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "ios Plex Mono";
+    font-weight: 600;
+    font-display: block;
+    src: url("./fonts/IBMPlexMono-SemiBold.ttf") format("truetype");
+}
+
+.ios-set {
+    display: flex;
+    gap: 20px;
+}
+
+.ios-bezel {
+    background: #0b0b0c;
+    border-radius: 64px;
+    box-shadow: 0 0 0 1px #3a3a3c;
+    padding: 10px;
+}
+
+.ios-bezel > .ios {
+    border-radius: 54px;
+}
+
+.ios {
+    -webkit-font-smoothing: antialiased;
+    font-kerning: normal;
+    font-synthesis: none;
+    height: 874px;
+    overflow: hidden;
+    position: relative;
+    width: 402px;
+}
+
+.ios--home,
+.ios--chat {
+    background: var(--ios-surface);
+}
+
+.ios--appearance {
+    background: var(--ios-settingsGround);
+}
+
+.ios-t {
+    position: absolute;
+    white-space: pre;
+}
+
+.ios-t b {
+    font-weight: 700;
+}
+
+.ios-link {
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+.ios-b,
+.ios-g {
+    position: absolute;
+}
+
+.ios-g {
+    display: flex;
+}
+
+.ios-project {
+    background: linear-gradient(135deg, rgb(107 92 242), rgb(242 97 158));
+    color: #fff;
+    font-family: system-ui, sans-serif;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 30px;
+    overflow: hidden;
+    text-align: center;
+}
+
+/* MARK: Status bar: SF Pro and iOS's own icons, masked by `compare`. */
+
+.ios-status__icons {
+    align-items: center;
+    display: flex;
+    gap: 7px;
+    left: 300px;
+    position: absolute;
+    top: 19px;
+}
+
+.ios-status__bars {
+    align-items: flex-end;
+    display: flex;
+    gap: 1.5px;
+    height: 12px;
+}
+
+.ios-status__bars i {
+    background: var(--ios-text);
+    border-radius: 1px;
+    width: 3px;
+}
+
+.ios-status__bars i:nth-child(1) {
+    height: 4px;
+}
+
+.ios-status__bars i:nth-child(2) {
+    height: 6px;
+}
+
+.ios-status__bars i:nth-child(3) {
+    height: 9px;
+}
+
+.ios-status__bars i:nth-child(4) {
+    height: 12px;
+}
+
+.ios-status__battery {
+    background: #34c759;
+    border-radius: 4px;
+    height: 13px;
+    margin-left: 30px;
+    width: 25px;
+}
+
+/* MARK: Glass. iOS 26 refracts and tints what is under its glass; here it is
+   the ground lifted toward white (dark) or pressed a breath darker (light),
+   ringed by a device-pixel rim, as measured off the references. */
+
+.ios-glass {
+    background: color-mix(in srgb, var(--ios-surface) 97.5%, #000);
+    box-shadow:
+        0 0 0 calc(1px / 3) rgb(0 0 0 / 0.17),
+        0 6px 14px rgb(0 0 0 / 0.025);
+}
+
+.ios[data-base="dark"] .ios-glass {
+    background: color-mix(in srgb, var(--ios-surface) 87%, #fff);
+    box-shadow:
+        0 0 0 calc(1px / 3) rgb(0 0 0 / 0.3),
+        inset 0 calc(1px / 3) 0 rgb(255 255 255 / 0.12);
+}
+
+.ios-glass--capsule {
+    background: linear-gradient(
+        color-mix(in srgb, var(--ios-surface) 98.8%, #000),
+        var(--ios-surface) 45%,
+        color-mix(in srgb, var(--ios-surface) 99.5%, #000)
+    );
+    box-shadow:
+        0 0 0 calc(1px / 3) rgb(0 0 0 / 0.09),
+        0 6px 14px rgb(0 0 0 / 0.03);
+}
+
+.ios[data-base="dark"] .ios-glass--capsule {
+    background: linear-gradient(
+        color-mix(in srgb, var(--ios-surface) 85%, #fff),
+        color-mix(in srgb, var(--ios-surface) 84.5%, #fff) 70%,
+        color-mix(in srgb, var(--ios-surface) 83.5%, #fff)
+    );
+    box-shadow:
+        0 0 0 calc(1px / 3) rgb(0 0 0 / 0.3),
+        inset 0 calc(1px / 3) 0 rgb(255 255 255 / 0.25);
+}
+
+.ios-glass--dock {
+    background: var(--ios-groupedCard);
+}
+
+.ios[data-base="dark"] .ios-glass--dock {
+    background: color-mix(in srgb, var(--ios-groupedCard) 88%, #fff);
+}
+
+.ios[data-base="dark"] .ios-t--vibrant {
+    color: rgb(from var(--ios-t-ink) calc(r + 38) calc(g + 38) calc(b + 38)) !important;
+}
+
+.ios-dock-search {
+    overflow: hidden;
+}
+
+/* The search field's glow, measured along its middle: strongest under the
+   magnifier, gone 127 points in. */
+.ios-dock-glow {
+    --glow: 220 140 255;
+    background: linear-gradient(
+        to right,
+        rgb(var(--glow) / 0.2) 19px,
+        rgb(var(--glow) / 0.09) 46px,
+        rgb(var(--glow) / 0.05) 67px,
+        rgb(var(--glow) / 0.02) 100px,
+        transparent 127px
+    );
+    inset: 0;
+    position: absolute;
+}
+
+.ios[data-base="dark"] .ios-dock-glow {
+    --glow: 170 110 220;
+}
+
+.ios-dock-compose {
+    box-shadow: 0 0 0 calc(1px / 3) rgb(0 0 0 / 0.17);
+}
+
+/* The bar's SF Symbols: line.3.horizontal (21 × 11.33) and chevron.backward
+   (12.67 × 17.33), drawn as their strokes. */
+
+.ios-menu-glyph,
+.ios-menu-glyph::before,
+.ios-menu-glyph::after {
+    background: var(--ios-barGlyph);
+    border-radius: 1px;
+    height: 1.67px;
+    left: 11px;
+    position: absolute;
+    top: 21.37px;
+    width: 21.67px;
+}
+
+.ios-menu-glyph::before,
+.ios-menu-glyph::after {
+    content: "";
+    left: 0;
+    top: -4.9px;
+}
+
+.ios-menu-glyph::after {
+    top: 5px;
+}
+
+.ios-back-glyph {
+    border-bottom: 2.4px solid var(--ios-barGlyph);
+    border-left: 2.4px solid var(--ios-barGlyph);
+    border-radius: 1px;
+    height: 11.5px;
+    left: 19.5px;
+    position: absolute;
+    top: 16.25px;
+    transform: rotate(45deg);
+    transform-origin: center;
+    width: 11.5px;
+}
+
+/* MARK: Chat */
+
+.ios-bubble {
+    box-shadow: 0 1px 0.5px var(--ios-bubbleDepth);
+}
+
+.ios[data-base="dark"] .ios-bubble {
+    box-shadow: 0 1px 0 var(--ios-bubbleDepth);
+}
+
+/* The two delivery ticks, 11 × 9 each, 6 apart. */
+.ios-ticks {
+    height: 9px;
+    position: absolute;
+    width: 17px;
+}
+
+.ios-ticks::before,
+.ios-ticks::after {
+    border-bottom: 1.2px solid var(--ios-ownBubbleMeta);
+    border-right: 1.2px solid var(--ios-ownBubbleMeta);
+    content: "";
+    height: 8px;
+    position: absolute;
+    top: -1px;
+    transform: rotate(40deg) skewX(-8deg);
+    width: 4px;
+}
+
+.ios-ticks::before {
+    left: 3px;
+}
+
+.ios-ticks::after {
+    left: 9px;
+}
+
+.ios-composer {
+    background: var(--ios-composerFrostedOverlay);
+    box-shadow:
+        inset 0 0 0 calc(1px / 3) var(--ios-composerRim),
+        0 2px 8px rgb(0 0 0 / 0.08);
+}
+
+.ios[data-base="dark"] .ios-composer {
+    box-shadow:
+        inset 0 0 0 calc(1px / 3) var(--ios-composerRim),
+        0 6px 16px rgb(0 0 0 / 0.22);
+}
+
+/* MARK: Settings */
+
+.ios-switch-thumb {
+    box-shadow:
+        0 3px 8px rgb(0 0 0 / 0.15),
+        0 3px 1px rgb(0 0 0 / 0.06);
+}

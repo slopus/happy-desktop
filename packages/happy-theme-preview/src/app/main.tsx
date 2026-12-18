@@ -6,6 +6,8 @@ import androidMap from "../../maps/theme-map.android.json";
 import { previewBuild, type PreviewInput } from "../core/previewInput";
 import { themeMapRead } from "../core/themeMap";
 import { App } from "./App";
+import { ScreenOnly, type ScreenRequest } from "./ScreenOnly";
+import "./ios/ios.css";
 import "./preview.css";
 import "./phone.css";
 
@@ -13,6 +15,8 @@ declare global {
     interface Window {
         /** Set by `shot` before the page loads. */
         __HAPPY_THEME_PREVIEW__?: PreviewInput;
+        /** Set by `compare`: one phone screen alone. */
+        __HAPPY_THEME_PREVIEW_SCREEN__?: ScreenRequest;
     }
 }
 
@@ -32,7 +36,14 @@ function standaloneInput(): PreviewInput {
     return build.input;
 }
 
-createRoot(document.getElementById("root")!).render(<App input={input} standalone={standalone} />);
+const screen = window.__HAPPY_THEME_PREVIEW_SCREEN__;
+createRoot(document.getElementById("root")!).render(
+    screen ? (
+        <ScreenOnly input={input} request={screen} />
+    ) : (
+        <App input={input} standalone={standalone} />
+    ),
+);
 
 // `shot` waits for this: fonts loaded and two frames painted.
 void document.fonts.ready.then(() =>

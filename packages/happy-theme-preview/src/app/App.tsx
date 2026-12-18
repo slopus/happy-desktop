@@ -5,6 +5,7 @@ import type { PanelInput, PreviewInput } from "../core/previewInput";
 import { mockupRolesWithoutToken } from "../core/themeMap";
 import type { Theme } from "../core/themeValidate";
 import { DesktopPanel } from "./DesktopPanel";
+import { IosPanel } from "./ios/IosScreens";
 import { PastePanel } from "./PastePanel";
 import { PhonePanel } from "./PhonePanel";
 
@@ -43,12 +44,10 @@ export function App(props: { input: PreviewInput; standalone: boolean }) {
                             platform="iPhone"
                             detail={mapDetail(input.maps.ios)}
                         />
-                        <PhonePanel
-                            map={input.maps.ios}
-                            platform="ios"
-                            theme={input.panels.ios.theme}
-                        />
+                        <IosPanel map={input.maps.ios} theme={input.panels.ios.theme} />
                     </section>
+                </div>
+                <div className="preview__row">
                     <section className="preview__panel">
                         <PanelLabel
                             input={input.panels.android}
