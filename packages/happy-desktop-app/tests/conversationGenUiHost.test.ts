@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { HappyAgentSessionId } from "happy-desktop-state";
+import { UserError, type HappyAgentSessionId } from "happy-desktop-state";
 import { conversationGenUiHostCreate } from "../sources/conversationGenUiHost";
 
 it("sends to the origin conversation, never the current selection", async () => {
@@ -28,8 +28,11 @@ it("disables sends when read-only and rejects offline sends without losing the e
         });
         expect(host.actionsSupported.has("message")).toBe(writable);
         const sent = host.onAction("button", { type: "message", text: "Go" });
-        if (writable) await expect(sent).rejects.toThrow("offline");
-        else await sent;
+        if (writable) {
+            await expect(sent).rejects.toThrow(
+                new UserError("Happy isn't connected right now. Try again once it reconnects."),
+            );
+        } else await sent;
     }
     expect(messageSend).not.toHaveBeenCalled();
 });
