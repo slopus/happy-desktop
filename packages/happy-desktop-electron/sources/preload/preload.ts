@@ -116,6 +116,9 @@ const bridge: HappyDesktopBridge = {
                       ipcRenderer.invoke(desktopIpc.happyCloudServerJoin, name, code),
                   serverConnect: (serverId: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudServerConnect, serverId),
+                  // This shell supports the onboarding chat: serverConnect keeps
+                  // the account session while the server's onboarding chat is open.
+                  onboardingChat: true,
                   imageRead: (serverId: string) =>
                       ipcRenderer.invoke(desktopIpc.happyCloudImageRead, serverId),
                   serverRemove: (name: string) =>

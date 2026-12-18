@@ -199,9 +199,17 @@ export interface DesktopHappyCloud {
      * Signs in to a server the account was seen to belong to, by its ID, with
      * tokens the accounts service issues; lists it as a connection of this
      * app and answers its connection ID. It spends the account's pass: the
-     * next server needs a new sign-in.
+     * next server needs a new sign-in. A server whose onboarding chat is open
+     * keeps it, on a shell with `onboardingChat`.
      */
     serverConnect(serverId: string): Promise<DesktopServerSignInResult<string>>;
+    /**
+     * This shell supports the onboarding chat: `serverConnect` keeps the
+     * account session while the server's onboarding chat is open. Absent on a
+     * shell from before, which spends it there too; the window then treats
+     * the chat as off and shows the usual onboarding screens.
+     */
+    readonly onboardingChat?: true;
     /** A listed server's picture as a `data:` URL, or `undefined` when it can't be read. */
     imageRead(serverId: string): Promise<string | undefined>;
     /** Revokes the server's sign-in at Happy Cloud and takes it off this app's list. */
