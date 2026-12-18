@@ -1,6 +1,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import {
     HAPPY_AGENT_AUTOMATON_INSTRUCTIONS_MAX_BYTES,
+    HAPPY_AGENT_CANVAS_BASE_ID,
     HAPPY_AGENT_GEN_UI_FORM_EMPTY,
     happyAgentAutomatonIdRead,
     happyAgentAutomatonLocation,
@@ -437,10 +438,26 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             activity,
         ]),
     );
+    // An activity's card leaves the canvas once it has ended, and with it
+    // every arrow to or from it: completed, or no longer among its tree's
+    // open ones once their first read has answered.
+    const activitiesRead = activities.availability === "available" && !activities.loading;
+    const canvasWidgets = canvas.widgets.filter((widget) => {
+        if (widget.content.kind !== "activity") return true;
+        const activity = activityById.get(widget.content.activityId);
+        return activity ? activity.state !== "completed" : !activitiesRead;
+    });
+    const canvasWidgetIds = new Set<string>([
+        HAPPY_AGENT_CANVAS_BASE_ID,
+        ...canvasWidgets.map((widget) => widget.id),
+    ]);
+    const canvasArrows = canvas.arrows.filter(
+        (arrow) => canvasWidgetIds.has(arrow.from.widget) && canvasWidgetIds.has(arrow.to.widget),
+    );
     // Its forms are answered here, from the canvas's own store, as a chat's are from its call's.
     const canvasForms = props.automata.canvas(automaton.id);
     const canvasWidgetsOf = (links: HappyAgentAutomatonLinks | undefined) =>
-        canvas.widgets.map((widget): HappyAgentAutomatonCanvasWidgetView => {
+        canvasWidgets.map((widget): HappyAgentAutomatonCanvasWidgetView => {
             const content = widget.content;
             const body = ((): HappyAgentAutomatonCanvasWidgetBody => {
                 if (content.kind === "genui") {
@@ -567,7 +584,7 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
                 onInstructionsOpen={() => list.settingsOpen(automaton.id)}
                 canvas={{
                     widgets: canvasWidgetsOf(links),
-                    arrows: canvas.arrows,
+                    arrows: canvasArrows,
                     onWidgetMove: (widgetId, x, y) => {
                         if (props.online())
                             canvasForms.widgetMove(widgetId as HappyAgentCanvasWidgetId, x, y);
