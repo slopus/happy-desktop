@@ -1741,6 +1741,8 @@ export function happyAgentRouterHappyLinkOpen(
                             groupId: read.workspaceId as HappyAgentGroupId,
                             sessionId: reference.id as HappyAgentSessionId,
                         });
+                    // There, and not the reader's: the conversation on screen says so.
+                    else if (read.type === "private") session.workspace.agentNoAccessShow();
                     return true;
                 };
                 if (open()) return;

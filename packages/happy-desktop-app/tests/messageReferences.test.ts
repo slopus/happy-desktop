@@ -15,8 +15,8 @@ import {
  * What a mention of a person, and a link to an agent the reader's list does
  * not hold, read as in a message: a member by their current name whether or
  * not the team the reader holds lists them, someone the server no longer has
- * as deleted, and an agent that is there but not the reader's to see as a
- * private conversation, never as deleted.
+ * as deleted, and an agent that is there but not the reader's to see as one
+ * they don't have access to, never as deleted; opening it says so.
  */
 
 const STEVE = "nqdby4bwjb281zc9gaf4e1kz";
@@ -28,6 +28,7 @@ function referencesWith(options: {
     readonly agents: HappyAgentAgentTitlesSnapshot;
 }) {
     const requested: string[] = [];
+    const noAccess: string[] = [];
     const people: HappyAgentArtifactPeopleStore = {
         get: () => options.names,
         subscribe: () => () => undefined,
@@ -48,8 +49,9 @@ function referencesWith(options: {
         people,
         agentTitles,
         onGroupOpen: () => undefined,
+        onAgentNoAccess: () => noAccess.push("shown"),
     });
-    return { references, requested };
+    return { references, requested, noAccess };
 }
 
 it("names a member the reader shares nothing with once read, and a deleted one as deleted", () => {
@@ -74,8 +76,8 @@ it("names a member the reader shares nothing with once read, and a deleted one a
     });
 });
 
-it("says an agent the reader may not see is a private conversation", () => {
-    const { references } = referencesWith({
+it("says an agent the reader may not see is one they don't have access to", () => {
+    const { references, noAccess } = referencesWith({
         names: new Map(),
         agents: new Map([
             ["privateagent", { type: "private" }],
@@ -92,13 +94,17 @@ it("says an agent the reader may not see is a private conversation", () => {
         ]),
     });
     expect(references.view({ kind: "agent", id: "privateagent" })).toEqual({
-        type: "text",
-        label: "Private conversation",
+        type: "link",
+        label: "an agent you don’t have access to",
+        busy: false,
     });
     expect(
         messageReferencesPlainText(
             "See [](happy://agents/privateagent) and [](happy://agents/theirs).",
             references,
         ),
-    ).toBe("See Private conversation and Cutting Through the Hype.");
+    ).toBe("See an agent you don’t have access to and Cutting Through the Hype.");
+    // Opening it opens nothing, and says why.
+    references.open({ kind: "agent", id: "privateagent" });
+    expect(noAccess).toEqual(["shown"]);
 });

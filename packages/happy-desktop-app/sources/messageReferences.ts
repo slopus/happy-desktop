@@ -303,8 +303,16 @@ const AGENT_READING: MessageReferenceView = {
     reading: true,
 };
 
-/** What an agent whose conversation the reader may not see reads as. */
-const AGENT_PRIVATE: MessageReferenceView = { type: "text", label: "Private conversation" };
+/**
+ * What an agent whose conversation the reader may not see reads as, in the
+ * middle of a sentence. It is never called deleted, since it is there, and
+ * opening it says why it does not open.
+ */
+const AGENT_NO_ACCESS: MessageReferenceView = {
+    type: "link",
+    label: "an agent you don’t have access to",
+    busy: false,
+};
 
 /**
  * An agent the list does not hold, such as an archived subtask, read from the
@@ -325,7 +333,7 @@ function agentFetchedView(
     }
     if (agent.type === "missing") return inert(reference);
     // It is there, and not the reader's to open: said so, never as deleted.
-    if (agent.type === "private") return AGENT_PRIVATE;
+    if (agent.type === "private") return AGENT_NO_ACCESS;
     return { type: "link", label: agent.title || "Untitled agent", busy: false };
 }
 
@@ -387,6 +395,8 @@ export function messageReferencesCreate(input: {
     readonly agentTitles?: HappyAgentAgentTitlesStore;
     /** Opens a person's profile from a mention of them; absent, a mention opens nothing. */
     readonly onUserOpen?: (userId: string) => void;
+    /** Says the agent a link names is not the reader's to see, as opening one does. */
+    readonly onAgentNoAccess?: () => void;
 }): MessageReferences {
     const peopleNames = input.people?.get();
     const agentTitles = input.agentTitles?.get();
@@ -468,6 +478,7 @@ export function messageReferencesCreate(input: {
             const read = reference.kind === "agent" ? agentTitles?.get(reference.id) : undefined;
             if (read?.type === "ready")
                 input.onGroupOpen?.(read.workspaceId as HappyAgentGroupId, reference.id);
+            else if (read?.type === "private") input.onAgentNoAccess?.();
         },
     };
 }
