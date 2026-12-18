@@ -453,9 +453,11 @@ export function happyAgentSkillsStoreCreate(
     };
 }
 
+const SKILLS_UNSUPPORTED: HappyAgentSkillsSnapshot = { support: "unsupported", skills: [] };
+
 /** A store for a host without skills: never supported, never read. */
 export const happyAgentSkillsStoreNone: HappyAgentSkillsStore = {
-    get: () => ({ support: "unsupported", skills: [] }),
+    get: () => SKILLS_UNSUPPORTED,
     subscribe: () => () => undefined,
     skillOpen: () => undefined,
     skillClose: () => undefined,
