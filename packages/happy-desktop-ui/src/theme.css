@@ -267,6 +267,9 @@
        text on it passes 4.5:1, the same in every appearance and on the phones. */
     --happy-messaging-own-background: #006ee6;
     --happy-messaging-own-text: #ffffff;
+    /* An own message's ticks once someone else read it: the one ink on the own
+       bubble that is not its text, bright enough to tell from the quiet ticks. */
+    --happy-messaging-own-read: #8ff5c4;
     /* The wallpaper a transcript among people lies on, where every message is a
        bubble: its ground, the ink of the doodles tiled over it, and the fill of
    someone else's bubble on it. The same on the phones. */
@@ -777,6 +780,10 @@
            text on it passes 4.5:1, the same in every appearance and on the phones. */
         --happy-messaging-own-background: #006ee6;
         --happy-messaging-own-text: #ffffff;
+        --happy-messaging-own-read: #8ff5c4;
+        /* An own message's ticks once someone else read it: the one ink on the own
+       bubble that is not its text, bright enough to tell from the quiet ticks. */
+        --happy-messaging-own-read: #8ff5c4;
         /* The wallpaper a transcript among people lies on, where every message is a
            bubble: its ground, the ink of the doodles tiled over it, and the fill of
    someone else's bubble on it. The same on the phones. */
@@ -1042,6 +1049,9 @@
        text on it passes 4.5:1, the same in every appearance and on the phones. */
     --happy-messaging-own-background: #006ee6;
     --happy-messaging-own-text: #ffffff;
+    /* An own message's ticks once someone else read it: the one ink on the own
+       bubble that is not its text, bright enough to tell from the quiet ticks. */
+    --happy-messaging-own-read: #8ff5c4;
     /* The wallpaper a transcript among people lies on, where every message is a
        bubble: its ground, the ink of the doodles tiled over it, and the fill of
    someone else's bubble on it. The same on the phones. */

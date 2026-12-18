@@ -1,10 +1,17 @@
 import type { HappyAgentPerson } from "happy-desktop-state";
-import { namesOf } from "./seenBy";
 
 /*
  * Typing (docs/sidebar-folders-mentions-presence.md, 6): who else is writing
  * in a conversation now, said in one line over its composer.
  */
+
+/** "Alex", "Alex and Mia", "Alex, Mia and 2 others". */
+function namesOf(names: readonly string[]): string {
+    if (names.length <= 1) return names[0] ?? "";
+    if (names.length === 2) return `${names[0]!} and ${names[1]!}`;
+    if (names.length === 3) return `${names[0]!}, ${names[1]!} and ${names[2]!}`;
+    return `${names[0]!}, ${names[1]!} and ${String(names.length - 2)} others`;
+}
 
 /**
  * "Mia is typing…", "Mia and Alex are typing…": everyone typing but the

@@ -58,64 +58,6 @@
     left: auto;
 }
 
-/* Who read up to this message: faces stacked upward in the trailing padding,
-   level with the last line, laid over the row so they take no room. The stack
-   stays inside the row: a short row shows the faces that fit, the rest behind
-   the newest one's edge. */
-.happy-message__readers {
-    position: absolute;
-    top: 4px;
-    right: 3px;
-    bottom: 6px;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    overflow: hidden;
-    z-index: 1;
-}
-
-/* A pinned message of the reader's own wears its pin in the same gutter, by
-   its first line; the faces take the one face's room above it. */
-.happy-message[data-own][data-pinned] .happy-message__readers {
-    top: 2px;
-    bottom: auto;
-    height: 14px;
-}
-
-.happy-message__readers-faces {
-    display: flex;
-    flex: none;
-    flex-direction: column-reverse;
-    align-items: center;
-}
-
-.happy-message__reader.happy-avatar {
-    width: 14px;
-    height: 14px;
-    min-width: 14px;
-    font-size: 7px;
-    box-shadow: 0 0 0 1.5px var(--surface);
-}
-
-.happy-message__reader + .happy-message__reader {
-    margin-bottom: -8px;
-}
-
-/* "Seen by …" under the newest message, in the room the list keeps after it. */
-.happy-message__seen {
-    position: absolute;
-    top: 100%;
-    right: 20px;
-    max-width: calc(100% - 40px);
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 11px;
-    line-height: 16px;
-    color: var(--text-secondary);
-    pointer-events: none;
-}
-
 /* Consecutive (grouped) messages tighten into one turn: symmetric, smaller
    vertical padding than a fresh author group, so a run of follow-ups reads as
    one block and the single line of body text stays centered in its hover row. */
@@ -864,6 +806,38 @@
 
 .happy-message[data-peer][data-own]:not([data-agent]) .happy-message__peer-time {
     color: color-mix(in srgb, var(--user-message-text) 75%, transparent);
+}
+
+.happy-message__peer-time {
+    display: inline-flex;
+    align-items: center;
+}
+
+/* An own message's ticks after its time: a 16px box 3px after it, the room
+   `.happy-message__receipt-room` keeps in the words (`MESSAGE_RECEIPT_WIDTH`),
+   so the words never move whatever the ticks say. Quiet as the time while sent
+   or read only by the agent, bright once a person read it. */
+.happy-message__receipt,
+.happy-message__receipt-room {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    margin-left: 3px;
+}
+
+.happy-message__receipt {
+    pointer-events: auto;
+}
+
+.happy-message__receipt[data-receipt-state="people"] {
+    color: var(--happy-messaging-own-read);
+}
+
+.happy-message__receipt-tooltip .happy-tooltip__bubble {
+    white-space: pre-line;
 }
 
 /* A message of only a recording keeps its time on it as a picture does, so

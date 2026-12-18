@@ -402,7 +402,9 @@ export {
     type MessageListLegacyScrollPosition,
     type MessageListScrollPosition,
     type MessageProps,
-    type MessageReader,
+    MESSAGE_RECEIPT_WIDTH,
+    type MessageReceipt,
+    type MessageReceiptState,
     type MessageReaction,
     type MessageSegment,
     SystemNotice,
@@ -555,6 +557,7 @@ export { filePathMatches } from "./fileTreeSearch";
 export { fileEntriesSort, fileNameCompare, filePathCompare } from "./fileTreeSort";
 export {
     ConversationView,
+    type ConversationReceipts,
     type ConversationViewProps,
     type ConversationLeadingHeader,
 } from "./ConversationView";

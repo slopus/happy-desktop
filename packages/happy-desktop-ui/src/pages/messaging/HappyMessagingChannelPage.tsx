@@ -94,8 +94,8 @@ export interface HappyMessagingChannelPageProps {
     onReactionSet?: (messageId: HappyMessagingMessageId, emoji: string, on: boolean) => void;
     /** The channel's pinned messages, each marked on its row. */
     pinnedMessageIds?: ReadonlySet<string>;
-    /** Who read how far, by message; see `ConversationViewProps.readMarks`. */
-    readMarks?: ConversationViewProps["readMarks"];
+    /** The ticks of the reader's own messages; see `ConversationViewProps.receipts`. */
+    receipts?: ConversationViewProps["receipts"];
     /** Who else is writing here, as one sentence over the composer; see `ConversationDock`. */
     typing?: string;
     /** Lets the reader pin a message for the channel, or unpin it. */
@@ -412,7 +412,7 @@ export function HappyMessagingChannelPage(props: HappyMessagingChannelPageProps)
                                       props.onMessageLinkCopy?.(entry.message.id),
                               }
                             : {})}
-                        {...(props.readMarks ? { readMarks: props.readMarks } : {})}
+                        {...(props.receipts ? { receipts: props.receipts } : {})}
                         {...(props.pinnedMessageIds
                             ? { pinnedMessageIds: props.pinnedMessageIds }
                             : {})}

@@ -88,10 +88,10 @@ import {
 } from "../pins/messagePinsStore.js";
 import { happyInboxStoreCreate, type HappyInboxStore } from "../inbox/inboxStore.js";
 import {
-    happySeenStoreCreate,
-    type HappySeenConversation,
-    type HappySeenStore,
-} from "../seen/seenStore.js";
+    happyReceiptsStoreCreate,
+    type HappyReceiptsConversation,
+    type HappyReceiptsStore,
+} from "../receipts/receiptsStore.js";
 import {
     happyTypingStoreCreate,
     type HappyTypingConversation,
@@ -101,6 +101,10 @@ import {
     happyAgentSidebarSettingsStoreCreate,
     type HappyAgentSidebarSettingsStore,
 } from "./happyAgentSidebarSettingsStore.js";
+import {
+    happyAgentReceiptsSettingsStoreCreate,
+    type HappyAgentReceiptsSettingsStore,
+} from "./happyAgentReceiptsSettingsStore.js";
 import { happyAgentCloudTeamUsageAllowed } from "./happyAgentCloudTeamUsage.js";
 import {
     happyAgentSurfaceSettingsStoreCreate,
@@ -600,6 +604,8 @@ export interface HappyAgentWorkspaceClient {
     taskSettings(): HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, such as hiding subtasks. */
     sidebarSettings(): HappyAgentSidebarSettingsStore;
+    /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
+    receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
     messagePins(conversation: HappyMessagePinsConversation): HappyMessagePinsStore | undefined;
     /**
@@ -615,10 +621,10 @@ export interface HappyAgentWorkspaceClient {
      */
     botConversationEnsure(botId: string): Promise<string | undefined>;
     /**
-     * Who has seen one conversation and how far each read, on a server that
-     * says `capabilities.conversationReads`.
+     * The read receipts of the reader's own messages in one conversation, on a
+     * server that says `capabilities.readReceipts`.
      */
-    seenBy(conversation: HappySeenConversation): HappySeenStore | undefined;
+    receipts(conversation: HappyReceiptsConversation): HappyReceiptsStore | undefined;
     /** Who is typing in one conversation, on a server that says `capabilities.typing`. */
     typing(conversation: HappyTypingConversation): HappyTypingStore | undefined;
     /** The authenticated person's Surface autojoin preference, materialized on first access. */
@@ -1347,11 +1353,12 @@ export function happyAgentWorkspaceClientCreate(
     let voiceSettingsStore: HappyAgentVoiceSettingsStore | undefined;
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
+    let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
     const messagePinsId = cuid2Create(Date.now);
     let activityInboxStore: HappyInboxStore | undefined;
-    const seenStores = new Map<string, HappySeenStore>();
+    const receiptsStores = new Map<string, HappyReceiptsStore>();
     const typingStores = new Map<string, HappyTypingStore>();
     let surfaceSettingsStore: HappyAgentSurfaceSettingsStore | undefined;
     let instructionsStore: HappyAgentInstructionsStore | undefined;
@@ -2432,22 +2439,27 @@ export function happyAgentWorkspaceClientCreate(
                 idCreate: messagePinsId,
             }));
         },
-        seenBy(conversation) {
+        receipts(conversation) {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             const request = deps.cloudRequest;
             if (
                 !request ||
-                !happyAgentHealthCapability(deps.connection.sync.health(), "conversationReads")
+                !happyAgentHealthCapability(deps.connection.sync.health(), "readReceipts")
             )
                 return undefined;
             const key =
                 conversation.kind === "agent"
                     ? `agent:${conversation.agentId}`
                     : `channel:${conversation.channelId}`;
-            let store = seenStores.get(key);
+            let store = receiptsStores.get(key);
             if (store === undefined) {
-                store = happySeenStoreCreate({ conversation, request, sync: deps.connection.sync });
-                seenStores.set(key, store);
+                store = happyReceiptsStoreCreate({
+                    conversation,
+                    request,
+                    sync: deps.connection.sync,
+                    idCreate: messagePinsId,
+                });
+                receiptsStores.set(key, store);
             }
             return store;
         },
@@ -2478,6 +2490,14 @@ export function happyAgentWorkspaceClientCreate(
                 sync: deps.connection.sync,
             });
             return sidebarSettingsStore;
+        },
+        receiptsSettings() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            receiptsSettingsStore ??= happyAgentReceiptsSettingsStoreCreate({
+                client: deps.client,
+                sync: deps.connection.sync,
+            });
+            return receiptsSettingsStore;
         },
         surfaceSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
@@ -2779,10 +2799,12 @@ export function happyAgentWorkspaceClientCreate(
             taskSettingsStore = undefined;
             sidebarSettingsStore?.[Symbol.dispose]();
             sidebarSettingsStore = undefined;
+            receiptsSettingsStore?.[Symbol.dispose]();
+            receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();
             messagePinsStores.clear();
-            for (const store of seenStores.values()) store[Symbol.dispose]();
-            seenStores.clear();
+            for (const store of receiptsStores.values()) store[Symbol.dispose]();
+            receiptsStores.clear();
             for (const store of typingStores.values()) store[Symbol.dispose]();
             typingStores.clear();
             activityInboxStore?.[Symbol.dispose]();

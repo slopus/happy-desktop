@@ -4,6 +4,7 @@ import { FormRow } from "../../FormRow";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
+import { Switch } from "../../Switch";
 import { HappyAgentSettingsSection } from "./HappyAgentSettingsShell";
 
 export type HappyAgentOnboardingRequirementChoice = "off" | "optional" | "required";
@@ -28,6 +29,18 @@ export interface HappyAgentTaskAutoArchiveRow {
     readonly saving: boolean;
 }
 
+/** The server's read receipts, as Administration shows them. */
+export interface HappyAgentReceiptsServerRow {
+    readonly enabled: boolean;
+    /** Days read times are kept; 0 keeps none. */
+    readonly readTimesDays: number;
+    /** A conversation with more members keeps no read times. */
+    readonly smallGroupMaxMembers: number;
+    /** Whether the reader may change them; otherwise they are shown disabled. */
+    readonly editable: boolean;
+    readonly saving: boolean;
+}
+
 export interface HappyAgentOnboardingSettingsProps {
     readonly loading: boolean;
     readonly error?: string;
@@ -40,6 +53,50 @@ export interface HappyAgentOnboardingSettingsProps {
         requirement: HappyAgentOnboardingRequirementChoice,
     ): void;
     onTaskAutoArchiveChange?(minutes: number): void;
+    /** Absent where the server has no read receipt settings. */
+    readonly receipts?: HappyAgentReceiptsServerRow;
+    onReceiptsEnabledChange?(enabled: boolean): void;
+    onReceiptsReadTimesDaysChange?(days: number): void;
+    onReceiptsSmallGroupChange?(members: number): void;
+}
+
+/** How long read times are kept; a value set some other way is listed beside them. */
+const READ_TIMES_PRESETS: readonly { readonly days: number; readonly label: string }[] = [
+    { days: 0, label: "Don't keep" },
+    { days: 7, label: "7 days" },
+    { days: 30, label: "30 days (default)" },
+    { days: 90, label: "90 days" },
+    { days: 365, label: "1 year" },
+];
+
+/** Up to how many members a conversation keeps read times. */
+const SMALL_GROUP_PRESETS: readonly { readonly members: number; readonly label: string }[] = [
+    { members: 10, label: "10 members" },
+    { members: 25, label: "25 members" },
+    { members: 50, label: "50 members" },
+    { members: 100, label: "100 members (default)" },
+    { members: 500, label: "500 members" },
+    { members: 1000, label: "1,000 members" },
+];
+
+function readTimesOptions(days: number) {
+    const options = READ_TIMES_PRESETS.map((preset) => ({
+        value: String(preset.days),
+        label: preset.label,
+    }));
+    return READ_TIMES_PRESETS.some((preset) => preset.days === days)
+        ? options
+        : [...options, { value: String(days), label: plural(days, "day") }];
+}
+
+function smallGroupOptions(members: number) {
+    const options = SMALL_GROUP_PRESETS.map((preset) => ({
+        value: String(preset.members),
+        label: preset.label,
+    }));
+    return SMALL_GROUP_PRESETS.some((preset) => preset.members === members)
+        ? options
+        : [...options, { value: String(members), label: plural(members, "member") }];
 }
 
 const CHOICES = [
@@ -193,6 +250,70 @@ export function HappyAgentOnboardingSettings(props: HappyAgentOnboardingSettings
                         description="Tasks everyone has left are archived after this long without activity."
                         htmlFor="happy-agent-settings-task-auto-archive"
                         label="Archive left tasks after"
+                    />
+                </HappyAgentSettingsSection>
+            ) : null}
+            {props.receipts ? (
+                <HappyAgentSettingsSection title="Read receipts">
+                    <FormRow
+                        control={
+                            <Box className="happy-agent-settings__pending">
+                                {props.receipts.saving ? <Spinner size={14} /> : null}
+                                <Switch
+                                    aria-label="Read receipts"
+                                    checked={props.receipts.enabled}
+                                    disabled={!props.receipts.editable}
+                                    id="happy-agent-settings-receipts-enabled"
+                                    onChange={(enabled) => props.onReceiptsEnabledChange?.(enabled)}
+                                    size="small"
+                                />
+                            </Box>
+                        }
+                        description="Show people when their messages were read, by the agent or by others. Off, every message shows one tick."
+                        htmlFor="happy-agent-settings-receipts-enabled"
+                        label="Read receipts"
+                    />
+                    <FormRow
+                        control={
+                            <Box width={220}>
+                                <Select
+                                    aria-label="Keep read times"
+                                    disabled={!props.receipts.editable || !props.receipts.enabled}
+                                    fullWidth
+                                    id="happy-agent-settings-receipts-read-times"
+                                    onValueChange={(value) =>
+                                        props.onReceiptsReadTimesDaysChange?.(Number(value))
+                                    }
+                                    options={readTimesOptions(props.receipts.readTimesDays)}
+                                    size="small"
+                                    value={String(props.receipts.readTimesDays)}
+                                />
+                            </Box>
+                        }
+                        description="How long the time someone read a message is kept. Older reads still count; only their time goes."
+                        htmlFor="happy-agent-settings-receipts-read-times"
+                        label="Keep read times"
+                    />
+                    <FormRow
+                        control={
+                            <Box width={220}>
+                                <Select
+                                    aria-label="Read times in conversations up to"
+                                    disabled={!props.receipts.editable || !props.receipts.enabled}
+                                    fullWidth
+                                    id="happy-agent-settings-receipts-small-group"
+                                    onValueChange={(value) =>
+                                        props.onReceiptsSmallGroupChange?.(Number(value))
+                                    }
+                                    options={smallGroupOptions(props.receipts.smallGroupMaxMembers)}
+                                    size="small"
+                                    value={String(props.receipts.smallGroupMaxMembers)}
+                                />
+                            </Box>
+                        }
+                        description="Larger conversations show who read a message, but not when."
+                        htmlFor="happy-agent-settings-receipts-small-group"
+                        label="Read times in conversations up to"
                     />
                 </HappyAgentSettingsSection>
             ) : null}

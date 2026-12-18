@@ -96,7 +96,9 @@ export type HappyCloudEventType =
     | "messaging.seen.updated"
     | "conversation.typing"
     | "inbox.created"
-    | "inbox.updated";
+    | "inbox.updated"
+    | "receipts.updated"
+    | "receipts.reset";
 
 /**
  * Events the daemon sends that the published protocol package does not name

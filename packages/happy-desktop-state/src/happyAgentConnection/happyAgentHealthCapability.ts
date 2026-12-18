@@ -35,6 +35,7 @@ export type HappyAgentHealthCapabilityName =
     | "computeApprovalActions"
     | "calls"
     | "conversationMentions"
+    | "readReceipts"
     | "messageWindow"
     | "reactions"
     | "hideSubtasksSetting"

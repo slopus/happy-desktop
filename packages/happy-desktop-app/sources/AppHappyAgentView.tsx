@@ -563,7 +563,7 @@ import {
 } from "./views/HappyAgentToolMediaPreview";
 import { BlueprintView } from "./views/BlueprintView";
 import { ChannelPinnedMessagesSlot, PinnedMessagesSlot } from "./views/PinnedMessagesSlot";
-import { seenReadMarks } from "./views/seenBy";
+import { conversationReceiptsOf, ReceiptsSlot, useReceipts } from "./views/receipts";
 import { typingSentence } from "./views/typingSentence";
 import {
     HappyAgentSpacesSurface,
@@ -1141,14 +1141,16 @@ export interface AppHappyAgentSession {
     readonly taskSettings?: () => import("happy-desktop-state").HappyAgentTaskSettingsStore;
     /** The reader's sidebar preferences kept with their account, on a server that keeps them. */
     readonly sidebarSettings?: () => import("happy-desktop-state").HappyAgentSidebarSettingsStore;
+    /** Whether the reader shares their read receipts, kept with their account. */
+    readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages, on a server that keeps them. */
     readonly messagePins?: (
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
     ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
-    /** Who has seen a channel and how far each read, where the server keeps reads. */
-    readonly seenBy?: (
-        conversation: import("happy-desktop-state").HappySeenConversation,
-    ) => import("happy-desktop-state").HappySeenStore | undefined;
+    /** The read receipts of the reader's own messages in a channel, where the server keeps them. */
+    readonly receipts?: (
+        conversation: import("happy-desktop-state").HappyReceiptsConversation,
+    ) => import("happy-desktop-state").HappyReceiptsStore | undefined;
     /** The reader's inbox, Activity's "For you", where the server keeps one. */
     readonly activityInbox?: () => import("happy-desktop-state").HappyInboxStore | undefined;
     /** The reader's own conversation with a bot, made if they have none yet. */
@@ -3560,8 +3562,6 @@ function taskSidebarItems(
     ];
 }
 
-const SEEN_NONE: import("happy-desktop-state").HappySeenSnapshot = { status: "loading", reads: [] };
-const seenNone = () => SEEN_NONE;
 const TYPING_NONE: import("happy-desktop-state").HappyTypingSnapshot = { typists: [] };
 const typingNone = () => TYPING_NONE;
 const SIDEBAR_SETTINGS_NONE: HappyAgentSidebarSettingsSnapshot = { status: "unsupported" };
@@ -5954,18 +5954,25 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 : "Messaging";
             const channelPins = active?.session?.messagePins?.({ kind: "channel", channelId: id });
             const channelViewers = active?.session?.viewers;
-            const channelSeen = active?.session?.seenBy?.({ kind: "channel", channelId: id });
+            const channelReceipts = active?.session?.receipts?.({ kind: "channel", channelId: id });
             const channelTyping = active?.session?.typing?.({ kind: "channel", channelId: id });
             const frame = (content: ReactNode) => (
                 <HappyMessagingPane
-                    {...(channelViewers && store
+                    {...((channelViewers || channelReceipts) && store
                         ? {
                               viewers: (
-                                  <HappyAgentViewersSlot
-                                      compact
-                                      target={{ type: "channel", id }}
-                                      viewers={channelViewers}
-                                  />
+                                  <>
+                                      {channelReceipts ? (
+                                          <ReceiptsSlot store={channelReceipts} />
+                                      ) : null}
+                                      {channelViewers ? (
+                                          <HappyAgentViewersSlot
+                                              compact
+                                              target={{ type: "channel", id }}
+                                              viewers={channelViewers}
+                                          />
+                                      ) : null}
+                                  </>
                               ),
                           }
                         : {})}
@@ -6049,9 +6056,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : {})}
                     {...(active?.session?.reactionsSupported?.() ? { reactions: true } : {})}
                     {...(channelPins ? { pins: channelPins } : {})}
-                    {...(channelSeen ? { seen: channelSeen } : {})}
+                    {...(channelReceipts ? { receipts: channelReceipts } : {})}
                     {...(channelTyping ? { typing: channelTyping } : {})}
-                    {...(active?.session?.clock ? { clock: active.session.clock } : {})}
                     key={id}
                     store={store}
                     owner={messaging.owner}
@@ -12396,6 +12402,10 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
     // way back, still being archived, or archived for good.
     const archiveStatus = workspace.archiveStatus;
     const taskPinsStore = chatPinsStore;
+    const taskReceiptsStore =
+        props.chatId === undefined
+            ? undefined
+            : props.workspace.receipts(props.chatId as HappyAgentSessionId);
     const taskHeaderPeople = (
         <>
             {activityStore !== undefined ? (
@@ -12409,6 +12419,9 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                     label={HAPPY_AGENT_ARCHIVE_STATUS_LABELS[archiveStatus]}
                     variant={archiveStatus === "archived" ? "neutral" : "warning"}
                 />
+            ) : null}
+            {taskReceiptsStore !== undefined && mainConversationShown ? (
+                <ReceiptsSlot store={taskReceiptsStore} />
             ) : null}
             {props.chatId !== undefined && mainConversationShown ? (
                 <HappyAgentViewersSlot
@@ -12845,13 +12858,18 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                         taskPanes === undefined &&
                                         props.chatId !== undefined &&
                                         mainConversationShown ? (
-                                            <HappyAgentViewersSlot
-                                                target={{
-                                                    type: "agent",
-                                                    id: props.chatId,
-                                                }}
-                                                viewers={props.viewers}
-                                            />
+                                            <>
+                                                {taskReceiptsStore !== undefined ? (
+                                                    <ReceiptsSlot store={taskReceiptsStore} />
+                                                ) : null}
+                                                <HappyAgentViewersSlot
+                                                    target={{
+                                                        type: "agent",
+                                                        id: props.chatId,
+                                                    }}
+                                                    viewers={props.viewers}
+                                                />
+                                            </>
                                         ) : undefined
                                     }
                                     // One document needs no strip: the band floats over the
@@ -15072,13 +15090,9 @@ function HappyAgentConversationSurface(props: {
         pinsStore?.get ?? pinsNone,
         pinsStore?.get ?? pinsNone,
     );
-    // Who else has read the conversation, and how far.
-    const seenStore = workspace.seenBy(conversation.conversationId as HappyAgentSessionId);
-    const seen = useSyncExternalStore(
-        seenStore?.subscribe ?? PINS_SUBSCRIBE_NONE,
-        seenStore?.get ?? seenNone,
-        seenStore?.get ?? seenNone,
-    );
+    // Whether the reader's own messages were read, by the agent or by people.
+    const receiptsStore = workspace.receipts(conversation.conversationId as HappyAgentSessionId);
+    const receipts = useReceipts(receiptsStore);
     const automatonChat = conversation.transcriptDisplay === "automatonReplies";
     const automatonReplyPending = props.automatonReplyPending ?? null;
     // The Happy Cloud account the chat runs on, which its model pill shows and moves.
@@ -15584,20 +15598,14 @@ function HappyAgentConversationSurface(props: {
                               ),
                       }
                     : {})}
-                {...(seen.reads.length > 0
+                {...(receiptsStore
                     ? {
-                          readMarks: seenReadMarks(
-                              seen.reads,
-                              undefined,
-                              (userId) => peopleStore?.person(userId),
-                              (userId) => {
-                                  const name = peopleStore?.get().get(userId);
-                                  // Read once it is asked for; the mark shows it when it arrives.
-                                  if (name === undefined) peopleStore?.userNameRequest(userId);
-                                  return name;
-                              },
-                              props.now,
-                          ),
+                          receipts: conversationReceiptsOf(receiptsStore, receipts, (userId) => {
+                              const name = peopleStore?.get().get(userId);
+                              // Read once it is asked for; the hover says it when it arrives.
+                              if (name === undefined) peopleStore?.userNameRequest(userId);
+                              return name;
+                          }),
                       }
                     : {})}
                 {...(pinsStore

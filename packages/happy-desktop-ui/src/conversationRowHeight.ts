@@ -11,7 +11,7 @@ import {
 } from "happy-desktop-state";
 import { toolCheckoutFailureLines } from "./toolCheckoutFailures";
 import { happyCallEntryCardHeight } from "./happyCallGeometry";
-import { UNREAD_DIVIDER_HEIGHT } from "./Message";
+import { MESSAGE_RECEIPT_WIDTH, UNREAD_DIVIDER_HEIGHT } from "./Message";
 import { CONVERSATION_VIDEO_WIDTH, conversationVideoAspect } from "./ConversationInlineVideo";
 import {
     CONVERSATION_DELETED_MESSAGE,
@@ -1140,7 +1140,7 @@ function conversationMessageHeightInput(
             people !== undefined
                 ? timeOnCard
                     ? 0
-                    : peopleTrailingTimeWidth(time, cache?.text)
+                    : peopleTrailingTimeWidth(time, cache?.text, own)
                 : grouped && !own
                   ? groupedTrailingMetaWidth(
                         time,
@@ -1397,6 +1397,7 @@ export function conversationMessageLinkPreviewLayout(
         trailingWidth: peopleTrailingTimeWidth(
             conversationMessageTime(message) ?? "",
             input.textCache,
+            message.sender.id === context.viewerId,
         ),
     });
 }
@@ -1511,11 +1512,18 @@ export function* conversationRowHeightPrepare(
 
 /**
  * Width of the run a bubble among people keeps clear after its last word for
- * its time: `.happy-message__hover-meta` with the time in the UI font.
+ * its time: `.happy-message__hover-meta` with the time in the UI font, and on
+ * the reader's own bubble the room its ticks keep after it.
  */
-function peopleTrailingTimeWidth(time: string, cache: MessageTextLayoutCache | undefined): number {
+function peopleTrailingTimeWidth(
+    time: string,
+    cache: MessageTextLayoutCache | undefined,
+    own: boolean,
+): number {
     if (!time) return 0;
-    return PEOPLE_TIME_GAP + uiTextNaturalWidth(time, 11, cache);
+    return (
+        PEOPLE_TIME_GAP + uiTextNaturalWidth(time, 11, cache) + (own ? MESSAGE_RECEIPT_WIDTH : 0)
+    );
 }
 
 /**

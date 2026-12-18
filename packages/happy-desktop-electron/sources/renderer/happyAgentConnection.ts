@@ -263,9 +263,10 @@ export interface HappyAgentSession {
     readonly messagePins: (
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
     ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
-    readonly seenBy: (
-        conversation: import("happy-desktop-state").HappySeenConversation,
-    ) => import("happy-desktop-state").HappySeenStore | undefined;
+    readonly receipts: (
+        conversation: import("happy-desktop-state").HappyReceiptsConversation,
+    ) => import("happy-desktop-state").HappyReceiptsStore | undefined;
+    readonly receiptsSettings: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     readonly typing: (
         conversation: import("happy-desktop-state").HappyTypingConversation,
     ) => import("happy-desktop-state").HappyTypingStore | undefined;
@@ -1083,7 +1084,8 @@ export function happyAgentConnectionOpen(input: {
                     reactionsSupported: () => client.reactionsSupported(),
                     sidebarSettings: () => client.sidebarSettings(),
                     messagePins: (conversation) => client.messagePins(conversation),
-                    seenBy: (conversation) => client.seenBy(conversation),
+                    receipts: (conversation) => client.receipts(conversation),
+                    receiptsSettings: () => client.receiptsSettings(),
                     typing: (conversation) => client.typing(conversation),
                     activityInbox: () => client.activityInbox(),
                     botConversationEnsure: (botId) => client.botConversationEnsure(botId),

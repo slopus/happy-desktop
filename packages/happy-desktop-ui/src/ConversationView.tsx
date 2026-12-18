@@ -41,7 +41,7 @@ import {
     type AgentWaitStatus,
     type AgentWorkingPhase,
 } from "./AgentWorkingStatus";
-import type { MessageReader } from "./Message";
+import type { MessageReceiptState } from "./Message";
 import {
     authorAvatar,
     ConversationEntryView,
@@ -144,6 +144,18 @@ export type ConversationLeadingHeader = {
      * takes the place of what the block offered there.
      */
     readonly lift: (width: number) => number;
+};
+
+/** The ticks of the reader's own messages, as `ConversationView` draws them. */
+export type ConversationReceipts = {
+    /** Each own message's state the owner knows, by message ID. */
+    readonly states: ReadonlyMap<string, Exclude<MessageReceiptState, "sending">>;
+    /** What hovering a message's ticks says, while known. */
+    readonly labelOf: (messageId: string) => string | undefined;
+    /** Told a message's ticks are drawn; the function it returns, that they went. */
+    readonly onShown: (messageId: string) => () => void;
+    /** Told a message's ticks were pointed at. */
+    readonly onOpen: (messageId: string) => void;
 };
 
 export type ConversationViewProps = {
@@ -368,14 +380,11 @@ export type ConversationViewProps = {
     /** Lets the reader pin messages; see `ConversationEntryViewProps.onPinSet`. */
     onPinSet?: ConversationEntryViewProps["onPinSet"];
     /**
-     * Who read how far, by the message each read up to: their faces stand on
-     * that message's last row, with what the faces' tooltip says, and under
-     * the newest message, those who read all of it are named, "Seen by …".
+     * The ticks after the time of the reader's own messages: each one's state
+     * by message ID (one the owner has no state for reads `sent`), what its
+     * hover says, and who is told it is drawn and pointed at.
      */
-    readMarks?: ReadonlyMap<
-        string,
-        { readonly readers: readonly MessageReader[]; readonly label: string }
-    >;
+    receipts?: ConversationReceipts;
 
     /** Opens a person's profile from their name, face, or service line, by user ID. */
     onPersonOpen?: ConversationEntryViewProps["onPersonOpen"];
@@ -838,37 +847,34 @@ export function ConversationView(props: ConversationViewProps) {
             pinMarks.add(entryKey(entry));
         }
     }
-    /* The last row of each message others read up to, which wears their faces,
-       and the newest message's last row, which says who has seen it. */
-    const readMarkRows = new Map<string, string>();
-    let newestMessageRow: string | undefined;
-    let newestMessageId: string | undefined;
-    for (const entry of steering.transcript) {
-        if (entry.kind !== "message") continue;
-        const messageId = entry.messageId ?? entry.message.id;
-        newestMessageRow = entryKey(entry);
-        newestMessageId = messageId;
-        if (props.readMarks?.has(messageId)) readMarkRows.set(messageId, newestMessageRow);
-    }
-    /* The label goes in the room the list keeps after its last row, so only a
-       newest message that is that last row says it: a tool row, a gap or a
-       queued message after it would be covered. */
-    const lastListEntry = listEntries[listEntries.length - 1];
-    const newestSeen =
-        newestMessageId === undefined ||
-        lastListEntry === undefined ||
-        entryKey(lastListEntry) !== newestMessageRow
-            ? undefined
-            : props.readMarks?.get(newestMessageId)?.label;
-    const readMarkOf = (
+    /* The reader's own committed messages wear ticks; a message still being
+       sent has no ID the server knows, so only its clock is drawn. Each row is
+       handed plain values and the owner's own functions, so a row whose ticks
+       did not change is not drawn again. */
+    const receipts = props.receipts;
+    const receiptOf = (
         entry: ConversationEntry,
-    ): { readers?: readonly MessageReader[]; readersLabel?: string } => {
-        if (entry.kind !== "message") return {};
+    ): Pick<
+        ConversationEntryViewProps,
+        "receiptState" | "receiptLabel" | "onReceiptShown" | "onReceiptOpen"
+    > => {
+        if (
+            receipts === undefined ||
+            entry.kind !== "message" ||
+            entry.message.sender === undefined ||
+            entry.message.sender.id !== props.viewerId ||
+            entry.delivery === "sending" ||
+            entry.delivery === "failed"
+        )
+            return {};
         const messageId = entry.messageId ?? entry.message.id;
-        const mark = props.readMarks?.get(messageId);
-        return mark !== undefined && readMarkRows.get(messageId) === entryKey(entry)
-            ? { readers: mark.readers, readersLabel: mark.label }
-            : {};
+        const label = receipts.labelOf(messageId);
+        return {
+            receiptState: receipts.states.get(messageId) ?? "sent",
+            ...(label === undefined ? {} : { receiptLabel: label }),
+            onReceiptShown: receipts.onShown,
+            onReceiptOpen: receipts.onOpen,
+        };
     };
     /* What a row draws because of a reply's layouts: the pictures a call gave
        up to one, or the layouts a reply draws. */
@@ -1567,12 +1573,7 @@ export function ConversationView(props: ConversationViewProps) {
                                     props.pinnedMessageIds?.has(entry.messageId ?? entry.message.id)
                                         ? { pinned: true, pinMarked: pinMarks.has(entryKey(entry)) }
                                         : {})}
-                                    {...readMarkOf(entry)}
-                                    {...(newestSeen !== undefined &&
-                                    !statusVisible &&
-                                    entryKey(entry) === newestMessageRow
-                                        ? { seenLabel: newestSeen }
-                                        : {})}
+                                    {...receiptOf(entry)}
                                     {...(props.onMessageLinkCopy
                                         ? { onMessageLinkCopy: props.onMessageLinkCopy }
                                         : {})}

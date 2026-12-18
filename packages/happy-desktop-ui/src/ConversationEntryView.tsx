@@ -72,7 +72,7 @@ import {
     UnreadDivider,
     type MessageImage,
     type MessagePeer,
-    type MessageReader,
+    type MessageReceiptState,
 } from "./Message";
 import { personNameTone } from "./personHue";
 import { ContextMenu } from "./ContextMenu";
@@ -208,11 +208,14 @@ export type ConversationEntryViewProps = {
     pinned?: boolean;
     /** This row is the first of its message's, which wears the pin mark. */
     pinMarked?: boolean;
-    /** Who read the conversation up to this row's message and no further; see `MessageProps.readers`. */
-    readers?: readonly MessageReader[];
-    readersLabel?: string;
-    /** "Seen by …", under the newest message only. */
-    seenLabel?: string;
+    /** The state the reader's own message's ticks say; see `MessageProps.receipt`. */
+    receiptState?: Exclude<MessageReceiptState, "sending">;
+    /** What hovering its ticks says. */
+    receiptLabel?: string;
+    /** Told its ticks are drawn, by message ID; returns what is told they went. */
+    onReceiptShown?: (messageId: string) => () => void;
+    /** Told its ticks were pointed at, by message ID. */
+    onReceiptOpen?: (messageId: string) => void;
     /** Opens a person's profile, by user ID: a human author's name or face, or a service line's subject. */
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
@@ -842,6 +845,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
     ];
     const author = message.sender;
     const own = author !== undefined && author.id === props.viewerId;
+    const receiptMessageId = entry.messageId ?? message.id;
     const images = imagesOf(message.attachments);
     const linked = message.attachments.filter(
         (attachment): attachment is ConversationLinkedAttachment =>
@@ -950,15 +954,22 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
         <>
             <Message
                 {...(props.pinned === true && props.pinMarked === true ? { pinned: true } : {})}
-                {...(props.readers && props.readers.length > 0
-                    ? {
-                          readers: props.readers,
-                          ...(props.readersLabel === undefined
-                              ? {}
-                              : { readersLabel: props.readersLabel }),
-                      }
-                    : {})}
-                {...(props.seenLabel === undefined ? {} : { seenLabel: props.seenLabel })}
+                {...(props.receiptState === undefined
+                    ? {}
+                    : {
+                          receipt: {
+                              state: props.receiptState,
+                              ...(props.receiptLabel === undefined
+                                  ? {}
+                                  : { label: props.receiptLabel }),
+                              ...(props.onReceiptShown
+                                  ? { onShown: () => props.onReceiptShown!(receiptMessageId) }
+                                  : {}),
+                              ...(props.onReceiptOpen
+                                  ? { onOpen: () => props.onReceiptOpen!(receiptMessageId) }
+                                  : {}),
+                          },
+                      })}
                 agent={author?.kind === "agent"}
                 agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}

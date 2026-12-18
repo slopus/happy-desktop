@@ -38,7 +38,7 @@ export const HAPPY_AGENT_SURFACE_AUTO_JOIN_PROTOCOL_VERSION = 31;
  */
 export function happyAgentAutoJoinSettingsCreate(
     source: HappyAgentUserSettingsSource,
-    key: "tasks.autoJoin" | "surfaces.autoJoin" | "sidebar.hideSubtasks",
+    key: "tasks.autoJoin" | "surfaces.autoJoin" | "sidebar.hideSubtasks" | "receipts.send",
 ): HappyAgentAutoJoinSettingsStore {
     const driver = happyAgentUserSettingsCreate<boolean>({
         empty: true,
@@ -65,8 +65,11 @@ export function happyAgentAutoJoinSettingsCreate(
                 ? "supported"
                 : health === undefined
                   ? "checking"
-                  : key === "sidebar.hideSubtasks"
-                    ? happyAgentHealthCapability(health, "hideSubtasksSetting")
+                  : key === "sidebar.hideSubtasks" || key === "receipts.send"
+                    ? happyAgentHealthCapability(
+                          health,
+                          key === "receipts.send" ? "readReceipts" : "hideSubtasksSetting",
+                      )
                         ? "supported"
                         : "unsupported"
                     : protocol === undefined

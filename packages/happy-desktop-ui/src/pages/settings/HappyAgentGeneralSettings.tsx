@@ -79,6 +79,9 @@ export type HappyAgentGeneralSettingsProps = {
     /** Whether subtasks are left out of the sidebar; kept with the reader's account. */
     subtasksHidden?: boolean;
     onSubtasksHiddenChange?: (hidden: boolean) => void;
+    /** Whether others see what the reader read; kept with the reader's account. */
+    sendReceipts?: boolean;
+    onSendReceiptsChange?: (send: boolean) => void;
     /** "Show in status bar" switches; absent where the host keeps no such choice. */
     statusBar?: {
         themeShown: boolean;
@@ -323,6 +326,24 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
                     />
                 ) : null}
             </HappyAgentSettingsSection>
+            {props.onSendReceiptsChange ? (
+                <HappyAgentSettingsSection title="Privacy">
+                    <FormRow
+                        control={
+                            <Switch
+                                aria-label="Send read receipts"
+                                checked={props.sendReceipts === true}
+                                id="happy-agent-settings-send-receipts"
+                                onChange={props.onSendReceiptsChange}
+                                size="small"
+                            />
+                        }
+                        description="Let others see when you have read their messages. Turned off, nobody sees what you read; you still see who read yours. Saved to your account."
+                        htmlFor="happy-agent-settings-send-receipts"
+                        label="Send read receipts"
+                    />
+                </HappyAgentSettingsSection>
+            ) : null}
             {props.keepAwake && props.onKeepAwakeChange ? (
                 <HappyAgentSettingsSection title="Keep awake">
                     <FormRow

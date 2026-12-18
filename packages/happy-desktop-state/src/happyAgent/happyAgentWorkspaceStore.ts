@@ -1,5 +1,5 @@
 import type { HappyMessagePinsStore } from "../pins/messagePinsStore.js";
-import type { HappySeenStore } from "../seen/seenStore.js";
+import type { HappyReceiptsStore } from "../receipts/receiptsStore.js";
 import type { HappyTypingStore } from "../typing/typingStore.js";
 import type { ConversationAuthor } from "../conversation/conversationAuthor.js";
 import type {
@@ -2529,8 +2529,8 @@ export interface HappyAgentWorkspaceStore {
     reactionFailureDismiss(conversationId: HappyAgentSessionId): void;
     /** A conversation's pinned messages, on a server that keeps them. */
     messagePins(conversationId: HappyAgentSessionId): HappyMessagePinsStore | undefined;
-    /** Who has seen a conversation and how far each read, where the server keeps reads. */
-    seenBy(conversationId: HappyAgentSessionId): HappySeenStore | undefined;
+    /** The read receipts of the reader's own messages in a conversation, where the server keeps them. */
+    receipts(conversationId: HappyAgentSessionId): HappyReceiptsStore | undefined;
     /** Who is typing in a conversation, and the reader's own typing, where the server relays it. */
     typing(conversationId: HappyAgentSessionId): HappyTypingStore | undefined;
     /** Puts the reader's own reaction with this emoji on a message of the open conversation, or takes it off. */
@@ -11482,9 +11482,9 @@ export function happyAgentWorkspaceStoreCreate(
             if (disposed) return undefined;
             return client.messagePins({ kind: "agent", agentId: conversationId });
         },
-        seenBy(conversationId) {
+        receipts(conversationId) {
             if (disposed) return undefined;
-            return client.seenBy({ kind: "agent", agentId: conversationId });
+            return client.receipts({ kind: "agent", agentId: conversationId });
         },
         typing(conversationId) {
             if (disposed) return undefined;

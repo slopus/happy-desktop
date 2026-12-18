@@ -26,6 +26,7 @@ import { happyLogoBlackUrl } from "./assets";
 import { AutomatedTag } from "./AutomatedTag";
 import { ReactionChip } from "./Badge";
 import { Tooltip } from "./Tooltip";
+import { Ionicon } from "./vectorIcons/VectorIcon";
 import { Button } from "./Button";
 import { Icon, type IconName } from "./Icon";
 import {
@@ -221,34 +222,42 @@ export type MessagePeer = {
      */
     readonly leads?: boolean;
 };
-/** Someone who read a conversation up to a message, as its read mark shows them. */
-export type MessageReader = {
-    readonly id: string;
-    /** Their name, which the mark's tooltip says. */
-    readonly name: string;
-    readonly imageUrl?: string;
-    /** The ID whose placeholder their face wears without a picture. */
-    readonly placeholderSeed?: string;
+/**
+ * Where the reader's own message stands, as its ticks say after its time:
+ * `sending` a clock, `sent` one tick, `agent` two quiet ticks (its agent took
+ * it in), `people` two accent ticks (someone else read it).
+ */
+export type MessageReceiptState = "sending" | "sent" | "agent" | "people";
+
+/** The ticks of the reader's own message among people. */
+export type MessageReceipt = {
+    readonly state: MessageReceiptState;
+    /** What hovering the ticks says, a line each; absent, they offer no hover. */
+    readonly label?: string;
+    /**
+     * Told when the ticks are drawn, so their state is asked for while they are
+     * on screen; the function it returns is told when they go.
+     */
+    readonly onShown?: () => () => void;
+    /** The ticks were pointed at: who read the message is asked for again. */
+    readonly onOpen?: () => void;
 };
 
-/** At most this many faces stand on one read mark; the rest are counted in its tooltip. */
-const MESSAGE_READERS_SHOWN = 3;
+/**
+ * The room the ticks keep after the time in every own bubble among people,
+ * whatever they say, so a message being read never moves a line:
+ * `.happy-message__receipt`'s leading margin and its box.
+ */
+export const MESSAGE_RECEIPT_WIDTH = 19;
 
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
     /**
-     * Who read the conversation up to this message and no further: small
-     * faces in the row's trailing padding, over its last line, taking no room.
+     * The reader's own message's ticks among people. Without it a committed
+     * own bubble shows one tick, and one being sent a clock.
      */
-    readers?: readonly MessageReader[];
-    /** What the faces' tooltip says, "Seen by Alex · 5 min ago". */
-    readersLabel?: string;
-    /**
-     * Said under the row, in the room the list keeps after its newest
-     * message, as "Seen by Alex · 5 min ago": for the newest message only.
-     */
-    seenLabel?: string;
+    receipt?: MessageReceipt;
     /** Pinned in its conversation: a mark over the row's corner that takes no room. */
     pinned?: boolean;
     /**
@@ -571,9 +580,7 @@ export function Message(props: MessageProps) {
         "onReactionSelect",
         "onReactionAdd",
         "pinned",
-        "readers",
-        "readersLabel",
-        "seenLabel",
+        "receipt",
         "own",
         "ownActions",
         "peer",
@@ -716,6 +723,15 @@ export function Message(props: MessageProps) {
        lower end. The run after the last word only keeps room for it there,
        and `peerTime` below paints it against the bubble's trailing edge. */
     const peerMode = local.peer !== undefined && !local.agent;
+    /* The reader's own bubble among people says after its time how far it
+       got: what it says changes, the room it keeps never does. */
+    const receiptShown = peerMode && local.own === true;
+    const receiptState = (): MessageReceiptState | undefined =>
+        deliveryState() === "failed"
+            ? undefined
+            : deliveryState() === "sending"
+              ? "sending"
+              : (local.receipt?.state ?? "sent");
     const renderIncomingHoverMeta = (placement: "header" | "inline", leadingSeparator = false) =>
         (!local.own || peerMode) && (local.metaAccessory || local.time) ? (
             <span
@@ -750,6 +766,9 @@ export function Message(props: MessageProps) {
                 {local.time ? (
                     <span className="happy-message__time" data-happy-desktop-ui="message-time">
                         <span data-happy-desktop-ui="message-time-label">{local.time}</span>
+                        {receiptShown ? (
+                            <span aria-hidden="true" className="happy-message__receipt-room" />
+                        ) : null}
                     </span>
                 ) : null}
             </span>
@@ -764,6 +783,9 @@ export function Message(props: MessageProps) {
         peerMode && local.time ? (
             <span className="happy-message__peer-time" data-happy-desktop-ui="message-peer-time">
                 {local.time}
+                {receiptShown ? (
+                    <MessageReceiptTicks receipt={local.receipt} state={receiptState()} />
+                ) : null}
             </span>
         ) : null;
     const bodyNode =
@@ -994,37 +1016,6 @@ export function Message(props: MessageProps) {
             }
             style={local.style}
         >
-            {local.readers && local.readers.length > 0 ? (
-                // In the row's trailing padding, over its last line, so a read
-                // moving on never moves a line.
-                <span className="happy-message__readers">
-                    <Tooltip label={local.readersLabel ?? ""} placement="top">
-                        <span
-                            aria-label={local.readersLabel}
-                            className="happy-message__readers-faces"
-                            data-happy-desktop-ui="message-readers"
-                            role="img"
-                        >
-                            {local.readers.slice(0, MESSAGE_READERS_SHOWN).map((reader) => (
-                                <Avatar
-                                    className="happy-message__reader"
-                                    initials={reader.name.slice(0, 1).toUpperCase()}
-                                    key={reader.id}
-                                    size="xs"
-                                    {...(reader.imageUrl === undefined
-                                        ? { placeholderSeed: reader.placeholderSeed ?? reader.id }
-                                        : { imageUrl: reader.imageUrl })}
-                                />
-                            ))}
-                        </span>
-                    </Tooltip>
-                </span>
-            ) : null}
-            {local.seenLabel === undefined ? null : (
-                <span className="happy-message__seen" data-happy-desktop-ui="message-seen">
-                    {local.seenLabel}
-                </span>
-            )}
             {local.pinned ? (
                 // Set in the row's leading padding, so being pinned never moves a line.
                 <span
@@ -4746,5 +4737,53 @@ export function SystemNotice(props: {
                 )}
             </span>
         </div>
+    );
+}
+
+const MESSAGE_RECEIPT_WORDS: Readonly<Record<MessageReceiptState, string>> = {
+    sending: "Sending",
+    sent: "Sent",
+    agent: "Read by the agent",
+    people: "Read",
+};
+
+/**
+ * The ticks after an own bubble's time. Drawn, they say the message is on
+ * screen; pointed at, they ask who read it and say so in their tooltip.
+ */
+function MessageReceiptTicks(props: {
+    readonly state: MessageReceiptState | undefined;
+    readonly receipt: MessageReceipt | undefined;
+}) {
+    const { state, receipt } = props;
+    const onShown = receipt?.onShown;
+    const ticks = (
+        <span
+            aria-label={state === undefined ? undefined : MESSAGE_RECEIPT_WORDS[state]}
+            className="happy-message__receipt"
+            data-happy-desktop-ui="message-receipt"
+            data-receipt-state={state}
+            onPointerEnter={receipt?.onOpen}
+            ref={onShown ? () => onShown() : undefined}
+            role={state === undefined ? undefined : "img"}
+        >
+            {state === undefined ? null : state === "sending" ? (
+                <Ionicon name="time-outline" size={12} />
+            ) : (
+                <Ionicon name={state === "sent" ? "checkmark" : "checkmark-done"} size={16} />
+            )}
+        </span>
+    );
+    return receipt?.label === undefined || state === undefined || state === "sending" ? (
+        ticks
+    ) : (
+        <Tooltip
+            align="end"
+            className="happy-message__receipt-tooltip"
+            label={receipt.label}
+            placement="top"
+        >
+            {ticks}
+        </Tooltip>
     );
 }
