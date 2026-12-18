@@ -5,6 +5,7 @@ import {
     use,
     useCallback,
     useEffectEvent,
+    useId,
     useLayoutEffect,
     useRef,
     useState,
@@ -45,6 +46,12 @@ import { useDevicePixelRatio } from "./devicePixelRatio";
 import { SidebarSectionContext, SidebarSectionTail } from "./SidebarSectionDetails";
 import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
 import { SidebarIconGrid } from "./SidebarIconGrid";
+import {
+    SidebarSearchField,
+    sidebarSearchResults,
+    type SidebarSearchFieldConfig,
+} from "./SidebarSearchField";
+import { WindowShortcuts } from "./WindowShortcuts";
 /** One control on a row: its glyph, what it does, and when it shows. */
 export type SidebarItemAction = {
     icon: IconName;
@@ -561,6 +568,17 @@ export type SidebarProps = Omit<HTMLAttributes<HTMLElement>, "style"> & {
     /** A row above the compose row that opens the window's search. */
     searchRow?: { label: string; shortcut?: KeyboardShortcut; onOpen: () => void };
     /**
+     * Draws the compose row just above this section, under a hairline, instead
+     * of at the top: the way Arc keeps its New Tab row over the tabs it makes.
+     */
+    composeBeforeSectionId?: string;
+    /**
+     * A search field at the top in place of `searchRow`: typing filters the
+     * sidebar's own rows in place, the arrows walk the matches, Enter opens
+     * one through `onItemSelect`, and Escape clears it.
+     */
+    searchField?: SidebarSearchFieldConfig;
+    /**
      * A quiet row closing the section named by `afterSectionId`, that drops a
      * menu of the other things the window can make, reported through
      * `onSelect` with the chosen item's ID.
@@ -924,10 +942,11 @@ const SIDEBAR_ACTIVE_ROW = '[data-happy-desktop-ui="sidebar-item"][data-active]'
  * any of it is on screen, there is none, or it is folded away.
  */
 function activeRowAway(viewport: HTMLElement): "up" | "down" | undefined {
-    const row = viewport.querySelector<HTMLElement>(SIDEBAR_ACTIVE_ROW);
-    if (!row) return undefined;
-    const box = row.getBoundingClientRect();
-    if (box.height === 0) return undefined;
+    // The first one laid out: rows behind a search's results take no room.
+    const box = [...viewport.querySelectorAll<HTMLElement>(SIDEBAR_ACTIVE_ROW)]
+        .map((row) => row.getBoundingClientRect())
+        .find((rect) => rect.height > 0);
+    if (!box) return undefined;
     const view = viewport.getBoundingClientRect();
     if (box.bottom <= view.top) return "up";
     if (box.top >= view.bottom) return "down";
@@ -2872,6 +2891,8 @@ export function Sidebar(props: SidebarProps) {
         "composeTooltip",
         "createRow",
         "searchRow",
+        "searchField",
+        "composeBeforeSectionId",
         "footer",
         "foldControlPlacement",
         "foldControlReveal",
@@ -3236,6 +3257,8 @@ export function Sidebar(props: SidebarProps) {
         readonly rootId: string;
         readonly sectionId: string;
         readonly base: number;
+        /** The carried row's own top in the destination tree, before any drag shift. */
+        readonly top: number;
     }>();
     // Only the destination changes across sections. Every tree paints the same
     // production drag: one measured unit, opaque backing and shadow.
@@ -3254,14 +3277,19 @@ export function Sidebar(props: SidebarProps) {
         if (index < 0) return undefined;
         const { units } = dragUnitsOf(items, index);
         const from = units.findIndex((unit) => unit.includes(index));
+        const offset =
+            previewOffset?.rootId === drag.peers[drag.from] &&
+            previewOffset.sectionId === target.sectionId
+                ? previewOffset
+                : undefined;
+        // The lift was measured in the source tree. In the destination it is
+        // fitted to where the carried row stands there, or the shadow would
+        // hang at the source's offset over unrelated rows.
+        const { surface, ...rest } = drag;
         return {
-            ...drag,
-            deltaY:
-                drag.deltaY +
-                (previewOffset?.rootId === drag.peers[drag.from] &&
-                previewOffset.sectionId === target.sectionId
-                    ? previewOffset.base
-                    : 0),
+            ...rest,
+            ...(surface && offset ? { surface: { top: offset.top, height: surface.height } } : {}),
+            deltaY: drag.deltaY + (offset?.base ?? 0),
             from,
             to: from,
             units,
@@ -3308,19 +3336,25 @@ export function Sidebar(props: SidebarProps) {
                 // back into the next render at fractional pointer positions.
                 const top = node.style.top;
                 node.style.top = "0px";
-                const base = heldTop - node.getBoundingClientRect().top;
+                const unshifted = node.getBoundingClientRect().top;
+                const base = heldTop - unshifted;
+                const treeTop = node.parentElement?.getBoundingClientRect().top ?? unshifted;
                 node.style.top = top;
+                const rowTop = unshifted - treeTop;
                 if (
                     previewOffset?.rootId !== rootId ||
                     previewOffset.sectionId !== sectionId ||
-                    previewOffset.base !== base
+                    previewOffset.base !== base ||
+                    previewOffset.top !== rowTop
                 )
-                    setPreviewOffset({ rootId, sectionId, base });
+                    setPreviewOffset({ rootId, sectionId, base, top: rowTop });
             }
         }
         for (const [id, node] of previewNodes()) {
             const heldTop = previewHeldTops.current.get(id);
-            if (across && heldTop !== undefined) {
+            // The carried rows track the hand in every section, their own
+            // included: only the rows they pass glide.
+            if (heldTop !== undefined && (across || current?.drag.moved)) {
                 node.getAnimations().forEach((animation) => animation.cancel());
                 continue;
             }
@@ -3387,6 +3421,63 @@ export function Sidebar(props: SidebarProps) {
     const [announceSlot, setAnnounceSlot] = useState(0);
     // Whether rows sit under the header; the header then fades into the list.
     const [scrolled, setScrolled] = useState(false);
+    // The search field's own words and which match the arrows have reached.
+    const [searchQuery, setSearchQuery] = useState("");
+    const [searchHighlight, setSearchHighlight] = useState(0);
+    const searchInput = useRef<HTMLInputElement>(null);
+    const searchResultsId = useId();
+    const searchResults = local.searchField
+        ? sidebarSearchResults(
+              [
+                  ...(local.actions ? [local.actions] : []),
+                  ...stableSections.map((section) => section.items),
+                  ...(local.searchField.extraItems ? [local.searchField.extraItems] : []),
+              ],
+              searchQuery,
+          )
+        : [];
+    const searching = local.searchField !== undefined && searchQuery.trim() !== "";
+    const searchEverywhere = searching ? local.searchField?.onSearchEverywhere : undefined;
+    const searchChoices = searchResults.length + (searchEverywhere ? 1 : 0);
+    const searchAt = Math.min(searchHighlight, Math.max(0, searchChoices - 1));
+    const searchClear = (): void => {
+        setSearchQuery("");
+        setSearchHighlight(0);
+        searchArrowRefresh();
+    };
+    // The rows come and go behind the results: the arrow to the active row is
+    // read again once the frame that shows them is laid out.
+    const searchArrowRefresh = (): void => {
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                if (bodyViewport.current) activeArrowShow(bodyViewport.current);
+            }),
+        );
+    };
+    const searchChoose = (index: number): void => {
+        const item = searchResults[index];
+        const query = searchQuery;
+        searchClear();
+        searchInput.current?.blur();
+        if (item) local.onItemSelect(item.id);
+        else if (searchEverywhere) searchEverywhere(query);
+    };
+    const searchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>): void => {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (searchChoices === 0) return;
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            setSearchHighlight((searchAt + step + searchChoices) % searchChoices);
+        } else if (event.key === "Enter") {
+            event.preventDefault();
+            if (searchChoices > 0) searchChoose(searchAt);
+        } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            searchClear();
+            event.currentTarget.blur();
+        }
+    };
     /*
      * A working spinner turns on the compositor, but every one still running
      * makes each main-thread style pass refresh its dots: with a couple of
@@ -3697,12 +3788,15 @@ export function Sidebar(props: SidebarProps) {
             const head = element.querySelector<HTMLElement>(
                 '[data-happy-desktop-ui="sidebar-section-head"]',
             );
+            // An empty section without a heading lands where it would begin.
             const end =
                 previousBottom !== undefined
                     ? previousBottom + 1
                     : head
                       ? head.getBoundingClientRect().bottom - origin + 2
-                      : undefined;
+                      : element.dataset.empty !== undefined
+                        ? element.getBoundingClientRect().top - origin
+                        : undefined;
             if (end !== undefined) slots.push({ sectionId: section.id, afterId, y: end });
         }
         return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
@@ -4355,7 +4449,9 @@ export function Sidebar(props: SidebarProps) {
             !root ||
             typeof root.getAnimations !== "function" ||
             dragRef.current ||
-            flipRef.current
+            flipRef.current ||
+            // Rows behind a search's results take no room: none glides from there.
+            searching
         ) {
             restTops.current = undefined;
             return;
@@ -4452,6 +4548,27 @@ export function Sidebar(props: SidebarProps) {
     // New closes the section it is told to follow, as the next sibling of that
     // section's box rather than inside it, so a drag among the section's rows
     // never measures it.
+    const composeRowElement = local.onCompose ? (
+        <SidebarRow
+            active={local.composeActive === true}
+            className="happy-sidebar__compose"
+            item={{
+                icon: "plus",
+                id: "new-chat",
+                kind: "action",
+                label: local.composeLabel ?? "Create",
+            }}
+            onSelect={local.onCompose}
+            shortcut={local.composeShortcut}
+            shortcutActive={local.composeShortcut !== undefined}
+            shortcutAlwaysVisible={local.composeShortcut !== undefined}
+            tooltip={local.composeTooltip}
+        />
+    ) : null;
+    // Above the section it names, when the sidebar draws that section.
+    const composePlaced =
+        local.composeBeforeSectionId !== undefined &&
+        sections.some((section) => section.id === local.composeBeforeSectionId);
     const createRowElement = local.createRow ? (
         <SidebarRow
             key="sidebar-create-row"
@@ -4831,7 +4948,47 @@ export function Sidebar(props: SidebarProps) {
                             {local.bodyLeading}
                         </div>
                     ) : null}
-                    {local.searchRow ? (
+                    {local.searchField ? (
+                        <div
+                            className="happy-sidebar__search"
+                            data-happy-desktop-ui="sidebar-search"
+                        >
+                            <SidebarSearchField
+                                activeDescendant={
+                                    searching && searchChoices > 0
+                                        ? `${searchResultsId}-${String(searchAt)}`
+                                        : undefined
+                                }
+                                inputRef={searchInput}
+                                onChange={(value) => {
+                                    setSearchQuery(value);
+                                    setSearchHighlight(0);
+                                    searchArrowRefresh();
+                                }}
+                                onKeyDown={searchKeyDown}
+                                placeholder={local.searchField.placeholder}
+                                resultsId={searchResultsId}
+                                shortcutCaps={
+                                    local.searchField.shortcut?.caps ??
+                                    local.searchField.shortcutCaps
+                                }
+                                value={searchQuery}
+                            />
+                            {local.searchField.shortcut ? (
+                                <WindowShortcuts
+                                    actions={[
+                                        {
+                                            run: () => {
+                                                searchInput.current?.focus();
+                                                searchInput.current?.select();
+                                            },
+                                            shortcut: local.searchField.shortcut,
+                                        },
+                                    ]}
+                                />
+                            ) : null}
+                        </div>
+                    ) : local.searchRow ? (
                         <Tooltip
                             align="start"
                             className="happy-sidebar__search-tooltip"
@@ -4855,270 +5012,275 @@ export function Sidebar(props: SidebarProps) {
                             />
                         </Tooltip>
                     ) : null}
-                    {local.onCompose ? (
-                        <SidebarRow
-                            active={local.composeActive === true}
-                            className="happy-sidebar__compose"
-                            item={{
-                                icon: "plus",
-                                id: "new-chat",
-                                kind: "action",
-                                label: local.composeLabel ?? "Create",
-                            }}
-                            onSelect={local.onCompose}
-                            shortcut={local.composeShortcut}
-                            shortcutActive={local.composeShortcut !== undefined}
-                            shortcutAlwaysVisible={local.composeShortcut !== undefined}
-                            tooltip={local.composeTooltip}
-                        />
+                    {searching ? (
+                        <div
+                            aria-label="Search results"
+                            className="happy-sidebar__search-results"
+                            data-happy-desktop-ui="sidebar-search-results"
+                            id={searchResultsId}
+                            role="listbox"
+                        >
+                            {searchResults.map((item, index) => (
+                                <div
+                                    aria-selected={index === searchAt}
+                                    id={`${searchResultsId}-${String(index)}`}
+                                    key={item.id}
+                                    role="option"
+                                    tabIndex={-1}
+                                    // The field keeps focus while a result is pointed at.
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseEnter={() => setSearchHighlight(index)}
+                                >
+                                    <SidebarRow
+                                        active={index === searchAt}
+                                        item={{
+                                            ...item,
+                                            action: undefined,
+                                            secondaryAction: undefined,
+                                            collapsed: undefined,
+                                        }}
+                                        onSelect={() => searchChoose(index)}
+                                    />
+                                </div>
+                            ))}
+                            {searchEverywhere ? (
+                                <div
+                                    aria-selected={searchAt === searchResults.length}
+                                    id={`${searchResultsId}-${String(searchResults.length)}`}
+                                    role="option"
+                                    tabIndex={-1}
+                                    onMouseDown={(event) => event.preventDefault()}
+                                    onMouseEnter={() => setSearchHighlight(searchResults.length)}
+                                >
+                                    <SidebarRow
+                                        active={searchAt === searchResults.length}
+                                        className="happy-sidebar__compose"
+                                        item={{
+                                            icon: "search",
+                                            id: "search-everywhere",
+                                            kind: "action",
+                                            label: `Search everywhere for “${searchQuery.trim()}”`,
+                                        }}
+                                        onSelect={() => searchChoose(searchResults.length)}
+                                    />
+                                </div>
+                            ) : null}
+                            {searchChoices === 0 ? (
+                                <div
+                                    className="happy-sidebar__search-empty"
+                                    data-happy-desktop-ui="sidebar-search-empty"
+                                >
+                                    No matches
+                                </div>
+                            ) : null}
+                        </div>
                     ) : null}
-                    {actions.length > 0 ? (
-                        /* The pinned rows are wrapped rather than left loose in
+                    {/* While a search is on, the rows stay mounted but out of
+                        sight, so nothing loses its place, focus or measurements. */}
+                    <div
+                        className="happy-sidebar__browse"
+                        data-happy-desktop-ui="sidebar-browse"
+                        hidden={searching}
+                    >
+                        {local.onCompose && !composePlaced ? composeRowElement : null}
+                        {actions.length > 0 ? (
+                            /* The pinned rows are wrapped rather than left loose in
                            the body, because a drag measures the rows laid out
                            beside the one it started on: sharing a parent with the
                            compose row and every section would have it measuring
                            the whole sidebar. */
-                        <div
-                            className={[
-                                "happy-sidebar__actions",
-                                actionsTree ? "happy-sidebar__tree" : undefined,
-                            ]
-                                .filter(Boolean)
-                                .join(" ")}
-                            data-happy-desktop-ui="sidebar-actions"
-                            data-reordering={dragOf(ACTIONS_LIST) ? "" : undefined}
-                        >
-                            {actionRows.map(({ foldable, folded, item: action }, index) => {
-                                const drag = dragOf(ACTIONS_LIST);
-                                const dragging = drag?.moved === true;
-                                return (
-                                    <SidebarRow
-                                        active={local.activeItemId === action.id}
-                                        folded={folded}
-                                        foldControlPlacement={local.foldControlPlacement}
-                                        // A nested row is drawn as a section's is.
-                                        className={
-                                            (action.depth ?? 0) > 0
-                                                ? undefined
-                                                : "happy-sidebar__compose"
-                                        }
-                                        dragging={
-                                            (dragging && drag.from === index) ||
-                                            rowKey(ACTIONS_LIST, action.id) === dropped?.key
-                                        }
-                                        grabbed={dragging && drag.from === index}
-                                        item={action}
-                                        key={action.id}
-                                        nodeRef={(node) => {
-                                            const key = rowKey(ACTIONS_LIST, action.id);
-                                            if (node) rowNodes.set(key, node);
-                                            else rowNodes.delete(key);
-                                        }}
-                                        onContextMenu={openItemMenu}
-                                        onCollapseToggle={
-                                            local.onItemCollapseToggle && foldable
-                                                ? () => local.onItemCollapseToggle?.(action.id)
-                                                : undefined
-                                        }
-                                        onKeyDown={
-                                            local.onActionReorder
-                                                ? (event) =>
-                                                      moveByKey(event, ACTIONS_LIST, actions, index)
-                                                : undefined
-                                        }
-                                        onPointerDown={
-                                            local.onActionReorder
-                                                ? (event) =>
-                                                      dragStart(event, ACTIONS_LIST, actions, index)
-                                                : undefined
-                                        }
-                                        onPointerCancel={
-                                            local.onActionReorder ? dragCancel : undefined
-                                        }
-                                        onPointerMove={local.onActionReorder ? dragMove : undefined}
-                                        onPointerUp={
-                                            local.onActionReorder
-                                                ? (event) => dragEnd(event, actions)
-                                                : undefined
-                                        }
-                                        onSelect={(id) => {
-                                            if (dragClick.current) {
-                                                dragClick.current = false;
-                                                return;
-                                            }
-                                            local.onItemSelect(id);
-                                        }}
-                                        reorderable={local.onActionReorder !== undefined}
-                                        shift={dragging ? rowDragShift(drag, index) : undefined}
-                                    />
-                                );
-                            })}
-                        </div>
-                    ) : null}
-                    {local.bodyAccessory ? (
-                        <div
-                            className="happy-sidebar__body-accessory"
-                            data-happy-desktop-ui="sidebar-body-accessory"
-                        >
-                            {local.bodyAccessory}
-                        </div>
-                    ) : null}
-                    {sections.flatMap((section) => {
-                        // The rows as they stand on screen. Everything below —
-                        // the tree elbows, a drag's units, a keyboard move —
-                        // is stated against these rather than against the rows
-                        // the caller gave, so a row folded away can neither be
-                        // dragged past nor counted as a neighbour of anything.
-                        const shown = section.collapsed
-                            ? []
-                            : sectionRows(section, local.activeItemId);
-                        const tailCount = section.tail
-                            ? Math.max(
-                                  0,
-                                  rootCount(visibleRows(section.items)) -
-                                      (section.tail.expanded
-                                          ? section.tail.visibleCount
-                                          : rootCount(shown)),
-                              )
-                            : 0;
-                        const shownItems = shown.map((row) => row.item);
-                        const sectionDrag = sectionDragOf(section.id, shownItems);
-                        // The lift belongs to the live gesture while there is one
-                        // — from the moment a row is touched, so the shadow has a
-                        // node to come up in — and to the fading remains of the
-                        // last one after that. It is one element either way, so
-                        // the same node carries the shadow in and back out again.
-                        const sectionLift = sectionDrag ?? liftFadeOf(section.id);
-                        // Who paints the lift in this tree. The surface owns it
-                        // for the whole of a carried move, including the travel
-                        // after the shadow has gone out: a row that took its own
-                        // lift back at that point would light up again once, on
-                        // its way to a place it is already nearly standing in.
-                        const surfaceLift =
-                            sectionLift !== undefined ||
-                            (dropped?.carried === true && dropped.listId === section.id);
-                        const carriedItemIds =
-                            sectionDrag?.moved === true
-                                ? sectionDrag.units[sectionDrag.from]!.map(
-                                      (index) => shownItems[index]!.id,
-                                  )
-                                : dropped?.carried === true && dropped.listId === section.id
-                                  ? dropped.itemIds
-                                  : [];
-                        const sectionElement = (
-                            <section
-                                className="happy-sidebar__section"
-                                key={section.id}
-                                data-happy-desktop-ui="sidebar-section"
-                                data-reordering={sectionDrag ? "" : undefined}
-                                data-carrying={
-                                    sectionDrag?.moved ||
-                                    (dropped?.carried && dropped.listId === section.id)
-                                        ? ""
-                                        : undefined
-                                }
-                                data-section-id={section.id}
+                            <div
+                                className={[
+                                    "happy-sidebar__actions",
+                                    actionsTree ? "happy-sidebar__tree" : undefined,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                data-happy-desktop-ui="sidebar-actions"
+                                data-reordering={dragOf(ACTIONS_LIST) ? "" : undefined}
                             >
-                                {section.label && local.foldControlPlacement === "trailing" ? (
-                                    /* The heading in the rows' lanes: its name and what
+                                {actionRows.map(({ foldable, folded, item: action }, index) => {
+                                    const drag = dragOf(ACTIONS_LIST);
+                                    const dragging = drag?.moved === true;
+                                    return (
+                                        <SidebarRow
+                                            active={local.activeItemId === action.id}
+                                            folded={folded}
+                                            foldControlPlacement={local.foldControlPlacement}
+                                            // A nested row is drawn as a section's is.
+                                            className={
+                                                (action.depth ?? 0) > 0
+                                                    ? undefined
+                                                    : "happy-sidebar__compose"
+                                            }
+                                            dragging={
+                                                (dragging && drag.from === index) ||
+                                                rowKey(ACTIONS_LIST, action.id) === dropped?.key
+                                            }
+                                            grabbed={dragging && drag.from === index}
+                                            item={action}
+                                            key={action.id}
+                                            nodeRef={(node) => {
+                                                const key = rowKey(ACTIONS_LIST, action.id);
+                                                if (node) rowNodes.set(key, node);
+                                                else rowNodes.delete(key);
+                                            }}
+                                            onContextMenu={openItemMenu}
+                                            onCollapseToggle={
+                                                local.onItemCollapseToggle && foldable
+                                                    ? () => local.onItemCollapseToggle?.(action.id)
+                                                    : undefined
+                                            }
+                                            onKeyDown={
+                                                local.onActionReorder
+                                                    ? (event) =>
+                                                          moveByKey(
+                                                              event,
+                                                              ACTIONS_LIST,
+                                                              actions,
+                                                              index,
+                                                          )
+                                                    : undefined
+                                            }
+                                            onPointerDown={
+                                                local.onActionReorder
+                                                    ? (event) =>
+                                                          dragStart(
+                                                              event,
+                                                              ACTIONS_LIST,
+                                                              actions,
+                                                              index,
+                                                          )
+                                                    : undefined
+                                            }
+                                            onPointerCancel={
+                                                local.onActionReorder ? dragCancel : undefined
+                                            }
+                                            onPointerMove={
+                                                local.onActionReorder ? dragMove : undefined
+                                            }
+                                            onPointerUp={
+                                                local.onActionReorder
+                                                    ? (event) => dragEnd(event, actions)
+                                                    : undefined
+                                            }
+                                            onSelect={(id) => {
+                                                if (dragClick.current) {
+                                                    dragClick.current = false;
+                                                    return;
+                                                }
+                                                local.onItemSelect(id);
+                                            }}
+                                            reorderable={local.onActionReorder !== undefined}
+                                            shift={dragging ? rowDragShift(drag, index) : undefined}
+                                        />
+                                    );
+                                })}
+                            </div>
+                        ) : null}
+                        {local.bodyAccessory ? (
+                            <div
+                                className="happy-sidebar__body-accessory"
+                                data-happy-desktop-ui="sidebar-body-accessory"
+                            >
+                                {local.bodyAccessory}
+                            </div>
+                        ) : null}
+                        {sections.flatMap((section) => {
+                            // The rows as they stand on screen. Everything below —
+                            // the tree elbows, a drag's units, a keyboard move —
+                            // is stated against these rather than against the rows
+                            // the caller gave, so a row folded away can neither be
+                            // dragged past nor counted as a neighbour of anything.
+                            const shown = section.collapsed
+                                ? []
+                                : sectionRows(section, local.activeItemId);
+                            const tailCount = section.tail
+                                ? Math.max(
+                                      0,
+                                      rootCount(visibleRows(section.items)) -
+                                          (section.tail.expanded
+                                              ? section.tail.visibleCount
+                                              : rootCount(shown)),
+                                  )
+                                : 0;
+                            const shownItems = shown.map((row) => row.item);
+                            const sectionDrag = sectionDragOf(section.id, shownItems);
+                            // The lift belongs to the live gesture while there is one
+                            // — from the moment a row is touched, so the shadow has a
+                            // node to come up in — and to the fading remains of the
+                            // last one after that. It is one element either way, so
+                            // the same node carries the shadow in and back out again.
+                            const sectionLift = sectionDrag ?? liftFadeOf(section.id);
+                            // Who paints the lift in this tree. The surface owns it
+                            // for the whole of a carried move, including the travel
+                            // after the shadow has gone out: a row that took its own
+                            // lift back at that point would light up again once, on
+                            // its way to a place it is already nearly standing in.
+                            const surfaceLift =
+                                sectionLift !== undefined ||
+                                (dropped?.carried === true && dropped.listId === section.id);
+                            const carriedItemIds =
+                                sectionDrag?.moved === true
+                                    ? sectionDrag.units[sectionDrag.from]!.map(
+                                          (index) => shownItems[index]!.id,
+                                      )
+                                    : dropped?.carried === true && dropped.listId === section.id
+                                      ? dropped.itemIds
+                                      : [];
+                            // A section with nothing to show draws nothing: no
+                            // placeholder and no gap. It stays mounted, empty, so a
+                            // carried row can still be dropped into it.
+                            const empty =
+                                section.items.length === 0 &&
+                                !section.label &&
+                                !section.headingOnly &&
+                                !section.emptyAction &&
+                                !section.empty &&
+                                !section.tail &&
+                                !section.context &&
+                                !section.recentFocus &&
+                                section.error === undefined;
+                            const sectionElement = (
+                                <section
+                                    className="happy-sidebar__section"
+                                    key={section.id}
+                                    data-empty={empty ? "" : undefined}
+                                    data-happy-desktop-ui="sidebar-section"
+                                    data-reordering={sectionDrag ? "" : undefined}
+                                    data-carrying={
+                                        sectionDrag?.moved ||
+                                        (dropped?.carried && dropped.listId === section.id)
+                                            ? ""
+                                            : undefined
+                                    }
+                                    data-section-id={section.id}
+                                >
+                                    {section.label && local.foldControlPlacement === "trailing" ? (
+                                        /* The heading in the rows' lanes: its name and what
                                        is waiting inside, then its controls with the fold
                                        last, on the column every row's chevron uses. Both
                                        controls only show while the pointer is on it. */
-                                    <div
-                                        className="happy-sidebar__section-head"
-                                        data-happy-desktop-ui="sidebar-section-head"
-                                        data-lanes=""
-                                        data-collapsed={section.collapsed ? "" : undefined}
-                                    >
-                                        <button
-                                            className="happy-sidebar__section-disclosure"
-                                            data-happy-desktop-ui="sidebar-section-disclosure"
-                                            aria-expanded={
-                                                section.collapsed === undefined
-                                                    ? undefined
-                                                    : !section.collapsed
-                                            }
-                                            aria-label={
-                                                section.collapsed === undefined
-                                                    ? undefined
-                                                    : `${section.collapsed ? "Expand" : "Collapse"} ${section.label}`
-                                            }
-                                            disabled={section.collapsed === undefined}
-                                            onClick={() =>
-                                                local.onSectionCollapseToggle?.(section.id)
-                                            }
-                                            type="button"
+                                        <div
+                                            className="happy-sidebar__section-head"
+                                            data-happy-desktop-ui="sidebar-section-head"
+                                            data-lanes=""
+                                            data-collapsed={section.collapsed ? "" : undefined}
                                         >
-                                            <span
-                                                className="happy-sidebar__section-label"
-                                                data-happy-desktop-ui="sidebar-section-label"
-                                            >
-                                                {section.label}
-                                            </span>
-                                            {section.attentionCount ? (
-                                                <span
-                                                    className="happy-sidebar__section-attention"
-                                                    aria-label={`${section.attentionCount} waiting on you`}
-                                                    data-happy-desktop-ui="sidebar-section-attention"
-                                                    role="status"
-                                                >
-                                                    <Icon name="question" size={12} />
-                                                    {section.attentionCount}
-                                                </span>
-                                            ) : null}
-                                        </button>
-                                        <span
-                                            className="happy-sidebar__section-actions"
-                                            data-happy-desktop-ui="sidebar-section-actions"
-                                            style={{ columnGap: SIDEBAR_CONTROL_GAP }}
-                                        >
-                                            <SidebarSectionActions
-                                                onAction={(sectionId, source) =>
-                                                    local.onSectionAction?.(sectionId, source)
-                                                }
-                                                onMenu={(source, items, x, y) =>
-                                                    sectionMenuOpen(section, source, items, x, y)
-                                                }
-                                                section={section}
-                                            />
-                                            {section.collapsed !== undefined ? (
-                                                // The heading itself is the disclosure for
-                                                // the keyboard; this is its pointer target.
-                                                <button
-                                                    aria-hidden="true"
-                                                    className="happy-sidebar__section-action"
-                                                    data-happy-desktop-ui="sidebar-section-fold"
-                                                    data-reveal="always"
-                                                    onClick={() =>
-                                                        local.onSectionCollapseToggle?.(section.id)
-                                                    }
-                                                    tabIndex={-1}
-                                                    type="button"
-                                                >
-                                                    <Icon
-                                                        name={
-                                                            section.collapsed
-                                                                ? "chevron-right"
-                                                                : "chevron-down"
-                                                        }
-                                                        size={12}
-                                                    />
-                                                </button>
-                                            ) : null}
-                                        </span>
-                                    </div>
-                                ) : section.label ? (
-                                    <div
-                                        className="happy-sidebar__section-head"
-                                        data-happy-desktop-ui="sidebar-section-head"
-                                        data-collapsed={section.collapsed ? "" : undefined}
-                                    >
-                                        {section.headingDisclosure ? (
                                             <button
                                                 className="happy-sidebar__section-disclosure"
                                                 data-happy-desktop-ui="sidebar-section-disclosure"
-                                                aria-expanded={!section.collapsed}
-                                                aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
+                                                aria-expanded={
+                                                    section.collapsed === undefined
+                                                        ? undefined
+                                                        : !section.collapsed
+                                                }
+                                                aria-label={
+                                                    section.collapsed === undefined
+                                                        ? undefined
+                                                        : `${section.collapsed ? "Expand" : "Collapse"} ${section.label}`
+                                                }
+                                                disabled={section.collapsed === undefined}
                                                 onClick={() =>
                                                     local.onSectionCollapseToggle?.(section.id)
                                                 }
@@ -5130,91 +5292,18 @@ export function Sidebar(props: SidebarProps) {
                                                 >
                                                     {section.label}
                                                 </span>
-                                                <span
-                                                    className="happy-sidebar__section-fold"
-                                                    aria-hidden="true"
-                                                >
-                                                    <Icon
-                                                        name={
-                                                            section.collapsed
-                                                                ? "chevron-right"
-                                                                : "chevron-down"
-                                                        }
-                                                        size={12}
-                                                    />
-                                                </span>
-                                            </button>
-                                        ) : (
-                                            <span
-                                                className="happy-sidebar__section-label"
-                                                data-happy-desktop-ui="sidebar-section-label"
-                                            >
-                                                {section.label}
-                                            </span>
-                                        )}
-                                        {section.voiceFocus ? (
-                                            <span
-                                                aria-label="Voice focus inside"
-                                                className="happy-sidebar__section-voice"
-                                                data-happy-desktop-ui="sidebar-section-voice"
-                                                role="img"
-                                            >
-                                                <Icon name="mic" size={12} />
-                                            </span>
-                                        ) : null}
-                                        {section.headingDisclosure || section.attentionCount ? (
-                                            <span className="happy-sidebar__section-trailing">
-                                                <span className="happy-sidebar__section-marks">
+                                                {section.attentionCount ? (
                                                     <span
                                                         className="happy-sidebar__section-attention"
-                                                        aria-label={
-                                                            section.attentionCount
-                                                                ? `${section.attentionCount} waiting on you`
-                                                                : undefined
-                                                        }
-                                                        aria-hidden={!section.attentionCount}
-                                                        role={
-                                                            section.attentionCount
-                                                                ? "status"
-                                                                : undefined
-                                                        }
-                                                        style={{
-                                                            visibility: section.attentionCount
-                                                                ? "visible"
-                                                                : "hidden",
-                                                        }}
+                                                        aria-label={`${section.attentionCount} waiting on you`}
+                                                        data-happy-desktop-ui="sidebar-section-attention"
+                                                        role="status"
                                                     >
                                                         <Icon name="question" size={12} />
-                                                        {section.attentionCount ?? 0}
+                                                        {section.attentionCount}
                                                     </span>
-                                                </span>
-                                            </span>
-                                        ) : null}
-                                        {!section.headingDisclosure &&
-                                        section.collapsed !== undefined ? (
-                                            <button
-                                                aria-expanded={!section.collapsed}
-                                                aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
-                                                className="happy-sidebar__section-fold"
-                                                onClick={() =>
-                                                    local.onSectionCollapseToggle?.(section.id)
-                                                }
-                                                type="button"
-                                            >
-                                                <Icon
-                                                    name={
-                                                        section.collapsed
-                                                            ? "chevron-right"
-                                                            : "chevron-down"
-                                                    }
-                                                    size={12}
-                                                />
+                                                ) : null}
                                             </button>
-                                        ) : null}
-                                        {section.action || section.secondaryAction ? (
-                                            // The controls share one lane, a row's
-                                            // control gap apart, and the lane rather
-                                            // than either control hangs into the padding.
                                             <span
                                                 className="happy-sidebar__section-actions"
                                                 data-happy-desktop-ui="sidebar-section-actions"
@@ -5235,239 +5324,433 @@ export function Sidebar(props: SidebarProps) {
                                                     }
                                                     section={section}
                                                 />
+                                                {section.collapsed !== undefined ? (
+                                                    // The heading itself is the disclosure for
+                                                    // the keyboard; this is its pointer target.
+                                                    <button
+                                                        aria-hidden="true"
+                                                        className="happy-sidebar__section-action"
+                                                        data-happy-desktop-ui="sidebar-section-fold"
+                                                        data-reveal="always"
+                                                        onClick={() =>
+                                                            local.onSectionCollapseToggle?.(
+                                                                section.id,
+                                                            )
+                                                        }
+                                                        tabIndex={-1}
+                                                        type="button"
+                                                    >
+                                                        <Icon
+                                                            name={
+                                                                section.collapsed
+                                                                    ? "chevron-right"
+                                                                    : "chevron-down"
+                                                            }
+                                                            size={12}
+                                                        />
+                                                    </button>
+                                                ) : null}
                                             </span>
-                                        ) : null}
-                                    </div>
-                                ) : null}
-                                {section.context ? (
-                                    <SidebarSectionContext text={section.context} />
-                                ) : null}
-                                {section.recentFocus ? (
-                                    <SidebarSectionContext
-                                        text={section.recentFocus}
-                                        reserveTwoLines
-                                    />
-                                ) : null}
-                                {section.error !== undefined ? (
-                                    <p
-                                        className="happy-sidebar__section-error"
-                                        data-happy-desktop-ui="sidebar-section-error"
-                                        role="status"
-                                    >
-                                        {section.error}
-                                    </p>
-                                ) : null}
-                                {!section.headingOnly &&
-                                !section.collapsed &&
-                                section.layout === "icons" ? (
-                                    <SidebarIconGrid
-                                        activeItemId={local.activeItemId}
-                                        items={section.items}
-                                        onContextMenu={openItemMenu}
-                                        onReorder={
-                                            local.onItemReorder
-                                                ? (move) => local.onItemReorder?.(section.id, move)
-                                                : undefined
-                                        }
-                                        onSelect={local.onItemSelect}
-                                    />
-                                ) : null}
-                                {!section.headingOnly &&
-                                !section.collapsed &&
-                                section.layout !== "icons" ? (
-                                    <div
-                                        className="happy-sidebar__tree"
-                                        data-connector-dragging={surfaceLift ? "" : undefined}
-                                        data-happy-desktop-ui="sidebar-tree"
-                                    >
-                                        {sectionLift ? (
-                                            <SidebarDragSurface
-                                                carried={sectionDrag?.moved === true}
-                                                drag={sectionLift}
-                                            />
-                                        ) : null}
-                                        {carriedItemIds.length > 0 ? (
-                                            <span
-                                                aria-hidden="true"
-                                                className="happy-sidebar__tree-carried-surface"
-                                                data-happy-desktop-ui="sidebar-tree-carried-surface"
-                                                ref={(node) => {
-                                                    if (node)
-                                                        carriedSurfaceNodes.set(section.id, node);
-                                                    else carriedSurfaceNodes.delete(section.id);
-                                                }}
-                                            />
-                                        ) : null}
-                                        <SidebarTreeGeometry
-                                            carriedItemIds={carriedItemIds}
-                                            drag={
-                                                sectionDrag?.moved === true
-                                                    ? sectionDrag
+                                        </div>
+                                    ) : section.label ? (
+                                        <div
+                                            className="happy-sidebar__section-head"
+                                            data-happy-desktop-ui="sidebar-section-head"
+                                            data-collapsed={section.collapsed ? "" : undefined}
+                                        >
+                                            {section.headingDisclosure ? (
+                                                <button
+                                                    className="happy-sidebar__section-disclosure"
+                                                    data-happy-desktop-ui="sidebar-section-disclosure"
+                                                    aria-expanded={!section.collapsed}
+                                                    aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
+                                                    onClick={() =>
+                                                        local.onSectionCollapseToggle?.(section.id)
+                                                    }
+                                                    type="button"
+                                                >
+                                                    <span
+                                                        className="happy-sidebar__section-label"
+                                                        data-happy-desktop-ui="sidebar-section-label"
+                                                    >
+                                                        {section.label}
+                                                    </span>
+                                                    <span
+                                                        className="happy-sidebar__section-fold"
+                                                        aria-hidden="true"
+                                                    >
+                                                        <Icon
+                                                            name={
+                                                                section.collapsed
+                                                                    ? "chevron-right"
+                                                                    : "chevron-down"
+                                                            }
+                                                            size={12}
+                                                        />
+                                                    </span>
+                                                </button>
+                                            ) : (
+                                                <span
+                                                    className="happy-sidebar__section-label"
+                                                    data-happy-desktop-ui="sidebar-section-label"
+                                                >
+                                                    {section.label}
+                                                </span>
+                                            )}
+                                            {section.voiceFocus ? (
+                                                <span
+                                                    aria-label="Voice focus inside"
+                                                    className="happy-sidebar__section-voice"
+                                                    data-happy-desktop-ui="sidebar-section-voice"
+                                                    role="img"
+                                                >
+                                                    <Icon name="mic" size={12} />
+                                                </span>
+                                            ) : null}
+                                            {section.headingDisclosure || section.attentionCount ? (
+                                                <span className="happy-sidebar__section-trailing">
+                                                    <span className="happy-sidebar__section-marks">
+                                                        <span
+                                                            className="happy-sidebar__section-attention"
+                                                            aria-label={
+                                                                section.attentionCount
+                                                                    ? `${section.attentionCount} waiting on you`
+                                                                    : undefined
+                                                            }
+                                                            aria-hidden={!section.attentionCount}
+                                                            role={
+                                                                section.attentionCount
+                                                                    ? "status"
+                                                                    : undefined
+                                                            }
+                                                            style={{
+                                                                visibility: section.attentionCount
+                                                                    ? "visible"
+                                                                    : "hidden",
+                                                            }}
+                                                        >
+                                                            <Icon name="question" size={12} />
+                                                            {section.attentionCount ?? 0}
+                                                        </span>
+                                                    </span>
+                                                </span>
+                                            ) : null}
+                                            {!section.headingDisclosure &&
+                                            section.collapsed !== undefined ? (
+                                                <button
+                                                    aria-expanded={!section.collapsed}
+                                                    aria-label={`${section.collapsed ? "Expand" : "Collapse"} ${section.label}`}
+                                                    className="happy-sidebar__section-fold"
+                                                    onClick={() =>
+                                                        local.onSectionCollapseToggle?.(section.id)
+                                                    }
+                                                    type="button"
+                                                >
+                                                    <Icon
+                                                        name={
+                                                            section.collapsed
+                                                                ? "chevron-right"
+                                                                : "chevron-down"
+                                                        }
+                                                        size={12}
+                                                    />
+                                                </button>
+                                            ) : null}
+                                            {section.action || section.secondaryAction ? (
+                                                // The controls share one lane, a row's
+                                                // control gap apart, and the lane rather
+                                                // than either control hangs into the padding.
+                                                <span
+                                                    className="happy-sidebar__section-actions"
+                                                    data-happy-desktop-ui="sidebar-section-actions"
+                                                    style={{ columnGap: SIDEBAR_CONTROL_GAP }}
+                                                >
+                                                    <SidebarSectionActions
+                                                        onAction={(sectionId, source) =>
+                                                            local.onSectionAction?.(
+                                                                sectionId,
+                                                                source,
+                                                            )
+                                                        }
+                                                        onMenu={(source, items, x, y) =>
+                                                            sectionMenuOpen(
+                                                                section,
+                                                                source,
+                                                                items,
+                                                                x,
+                                                                y,
+                                                            )
+                                                        }
+                                                        section={section}
+                                                    />
+                                                </span>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
+                                    {section.context ? (
+                                        <SidebarSectionContext text={section.context} />
+                                    ) : null}
+                                    {section.recentFocus ? (
+                                        <SidebarSectionContext
+                                            text={section.recentFocus}
+                                            reserveTwoLines
+                                        />
+                                    ) : null}
+                                    {section.error !== undefined ? (
+                                        <p
+                                            className="happy-sidebar__section-error"
+                                            data-happy-desktop-ui="sidebar-section-error"
+                                            role="status"
+                                        >
+                                            {section.error}
+                                        </p>
+                                    ) : null}
+                                    {!section.headingOnly &&
+                                    !section.collapsed &&
+                                    section.layout === "icons" ? (
+                                        <SidebarIconGrid
+                                            activeItemId={local.activeItemId}
+                                            items={section.items}
+                                            onContextMenu={openItemMenu}
+                                            {...(local.onItemAction
+                                                ? { onAction: local.onItemAction }
+                                                : {})}
+                                            onReorder={
+                                                local.onItemReorder
+                                                    ? (move) =>
+                                                          local.onItemReorder?.(section.id, move)
                                                     : undefined
                                             }
-                                            items={shownItems}
+                                            onSelect={local.onItemSelect}
                                         />
-                                        {shown.map(({ foldable, folded, item }, index) => {
-                                            const reorderable =
-                                                local.onItemReorder !== undefined &&
-                                                item.reorderable !== false;
-                                            const drag = sectionDrag;
-                                            const dragging = drag?.moved === true;
-                                            const shortcut = shortcutByRow.get(
-                                                rowKey(section.id, item.id),
-                                            );
-                                            // While a drag is live the row's position
-                                            // is read from that drag's own units, which
-                                            // are the top-level blocks or one row's
-                                            // children depending on where it started.
-                                            const unitIndex = dragging
-                                                ? drag.units.findIndex((unit) =>
-                                                      unit.includes(index),
-                                                  )
-                                                : -1;
-                                            const key = rowKey(section.id, item.id);
-                                            rowTargets.set(key, {
-                                                index,
-                                                item,
-                                                items: shownItems,
-                                                listId: section.id,
-                                            });
-                                            const held = dragging && unitIndex === drag.from;
-                                            return (
-                                                <SidebarListRow
-                                                    handlers={rowHandlers}
-                                                    rowId={key}
-                                                    renameInitialValue={
-                                                        renaming?.id === item.id
-                                                            ? renaming.initialValue
-                                                            : undefined
-                                                    }
-                                                    canAction={
-                                                        local.onItemAction !== undefined &&
-                                                        item.action !== undefined
-                                                    }
-                                                    canCollapse={
-                                                        local.onItemCollapseToggle !== undefined &&
-                                                        foldable &&
-                                                        (item.kind === "section" ||
-                                                            local.itemFoldControls !== false)
-                                                    }
-                                                    expandable={
-                                                        foldable && item.collapsed !== undefined
-                                                    }
-                                                    folded={folded}
-                                                    canRename={local.itemRename !== undefined}
-                                                    tabStop={
-                                                        local.keyboardNavigation
-                                                            ? item.id === tabStop
-                                                            : undefined
-                                                    }
-                                                    canSecondaryAction={
-                                                        local.onItemSecondaryAction !== undefined &&
-                                                        item.secondaryAction !== undefined
-                                                    }
-                                                    active={item.id === local.activeItemId}
-                                                    activityPlacement={local.activityPlacement}
-                                                    foldControlPlacement={
-                                                        local.foldControlPlacement
-                                                    }
-                                                    dragging={
-                                                        held ||
-                                                        (dropped?.listId === section.id &&
-                                                            (dropped.carried
-                                                                ? dropped.itemIds.includes(item.id)
-                                                                : key === dropped.key))
-                                                    }
-                                                    grabbed={held}
-                                                    key={item.id}
-                                                    item={item}
-                                                    reorderable={reorderable}
-                                                    shortcutActive={
-                                                        item.shortcut !== undefined ||
-                                                        numberShortcuts
-                                                    }
-                                                    shortcut={item.shortcut ?? shortcut}
-                                                    shortcutAlwaysVisible={
-                                                        item.shortcut !== undefined
-                                                    }
-                                                    shift={
-                                                        dragging && !drag?.across && unitIndex >= 0
-                                                            ? rowDragShift(drag, index)
-                                                            : undefined
-                                                    }
+                                    ) : null}
+                                    {!section.headingOnly &&
+                                    !section.collapsed &&
+                                    section.layout !== "icons" ? (
+                                        <div
+                                            className="happy-sidebar__tree"
+                                            data-connector-dragging={surfaceLift ? "" : undefined}
+                                            data-happy-desktop-ui="sidebar-tree"
+                                        >
+                                            {sectionLift ? (
+                                                <SidebarDragSurface
+                                                    carried={sectionDrag?.moved === true}
+                                                    drag={sectionLift}
                                                 />
-                                            );
-                                        })}
-                                    </div>
-                                ) : null}
-                                {!section.headingOnly &&
-                                !section.collapsed &&
-                                section.tail &&
-                                tailCount > 0 ? (
-                                    <SidebarSectionTail
-                                        expanded={section.tail.expanded}
-                                        hiddenCount={tailCount}
-                                        sectionLabel={section.label ?? section.id}
-                                        onToggle={() => local.onSectionTailToggle?.(section.id)}
-                                    />
-                                ) : null}
-                                {!section.headingOnly &&
-                                !section.collapsed &&
-                                section.items.length === 0 &&
-                                section.emptyAction ? (
-                                    <SidebarRow
-                                        active={false}
-                                        className="happy-sidebar__create"
-                                        disabled={section.emptyAction.disabled}
-                                        item={{
-                                            icon: section.emptyAction.icon ?? "plus",
-                                            id: "empty",
-                                            kind: "action",
-                                            label: section.emptyAction.label,
-                                        }}
-                                        onSelect={() =>
-                                            local.onSectionAction?.(section.id, "empty")
-                                        }
-                                    />
-                                ) : null}
-                                {!section.headingOnly &&
-                                !section.collapsed &&
-                                (section.items.length === 0 ? section.empty : undefined)
-                                    ? ((empty) => (
-                                          <div
-                                              className="happy-sidebar__empty"
-                                              data-happy-desktop-ui="sidebar-section-empty"
-                                          >
-                                              <span
-                                                  className="happy-sidebar__empty-description"
-                                                  data-happy-desktop-ui="sidebar-section-empty-description"
+                                            ) : null}
+                                            {carriedItemIds.length > 0 ? (
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="happy-sidebar__tree-carried-surface"
+                                                    data-happy-desktop-ui="sidebar-tree-carried-surface"
+                                                    ref={(node) => {
+                                                        if (node)
+                                                            carriedSurfaceNodes.set(
+                                                                section.id,
+                                                                node,
+                                                            );
+                                                        else carriedSurfaceNodes.delete(section.id);
+                                                    }}
+                                                />
+                                            ) : null}
+                                            <SidebarTreeGeometry
+                                                carriedItemIds={carriedItemIds}
+                                                drag={
+                                                    sectionDrag?.moved === true
+                                                        ? sectionDrag
+                                                        : undefined
+                                                }
+                                                items={shownItems}
+                                            />
+                                            {shown.map(({ foldable, folded, item }, index) => {
+                                                const reorderable =
+                                                    local.onItemReorder !== undefined &&
+                                                    item.reorderable !== false;
+                                                const drag = sectionDrag;
+                                                const dragging = drag?.moved === true;
+                                                const shortcut = shortcutByRow.get(
+                                                    rowKey(section.id, item.id),
+                                                );
+                                                // While a drag is live the row's position
+                                                // is read from that drag's own units, which
+                                                // are the top-level blocks or one row's
+                                                // children depending on where it started.
+                                                const unitIndex = dragging
+                                                    ? drag.units.findIndex((unit) =>
+                                                          unit.includes(index),
+                                                      )
+                                                    : -1;
+                                                const key = rowKey(section.id, item.id);
+                                                rowTargets.set(key, {
+                                                    index,
+                                                    item,
+                                                    items: shownItems,
+                                                    listId: section.id,
+                                                });
+                                                const held = dragging && unitIndex === drag.from;
+                                                return (
+                                                    <SidebarListRow
+                                                        handlers={rowHandlers}
+                                                        rowId={key}
+                                                        renameInitialValue={
+                                                            renaming?.id === item.id
+                                                                ? renaming.initialValue
+                                                                : undefined
+                                                        }
+                                                        canAction={
+                                                            local.onItemAction !== undefined &&
+                                                            item.action !== undefined
+                                                        }
+                                                        canCollapse={
+                                                            local.onItemCollapseToggle !==
+                                                                undefined &&
+                                                            foldable &&
+                                                            (item.kind === "section" ||
+                                                                local.itemFoldControls !== false)
+                                                        }
+                                                        expandable={
+                                                            foldable && item.collapsed !== undefined
+                                                        }
+                                                        folded={folded}
+                                                        canRename={local.itemRename !== undefined}
+                                                        tabStop={
+                                                            local.keyboardNavigation
+                                                                ? item.id === tabStop
+                                                                : undefined
+                                                        }
+                                                        canSecondaryAction={
+                                                            local.onItemSecondaryAction !==
+                                                                undefined &&
+                                                            item.secondaryAction !== undefined
+                                                        }
+                                                        active={item.id === local.activeItemId}
+                                                        activityPlacement={local.activityPlacement}
+                                                        foldControlPlacement={
+                                                            local.foldControlPlacement
+                                                        }
+                                                        dragging={
+                                                            held ||
+                                                            (dropped?.listId === section.id &&
+                                                                (dropped.carried
+                                                                    ? dropped.itemIds.includes(
+                                                                          item.id,
+                                                                      )
+                                                                    : key === dropped.key))
+                                                        }
+                                                        grabbed={held}
+                                                        key={item.id}
+                                                        item={item}
+                                                        reorderable={reorderable}
+                                                        shortcutActive={
+                                                            item.shortcut !== undefined ||
+                                                            numberShortcuts
+                                                        }
+                                                        shortcut={item.shortcut ?? shortcut}
+                                                        shortcutAlwaysVisible={
+                                                            item.shortcut !== undefined
+                                                        }
+                                                        shift={
+                                                            dragging &&
+                                                            !drag?.across &&
+                                                            unitIndex >= 0
+                                                                ? rowDragShift(drag, index)
+                                                                : undefined
+                                                        }
+                                                    />
+                                                );
+                                            })}
+                                        </div>
+                                    ) : null}
+                                    {!section.headingOnly &&
+                                    !section.collapsed &&
+                                    section.tail &&
+                                    tailCount > 0 ? (
+                                        <SidebarSectionTail
+                                            expanded={section.tail.expanded}
+                                            hiddenCount={tailCount}
+                                            sectionLabel={section.label ?? section.id}
+                                            onToggle={() => local.onSectionTailToggle?.(section.id)}
+                                        />
+                                    ) : null}
+                                    {!section.headingOnly &&
+                                    !section.collapsed &&
+                                    section.items.length === 0 &&
+                                    section.emptyAction ? (
+                                        <SidebarRow
+                                            active={false}
+                                            className="happy-sidebar__create"
+                                            disabled={section.emptyAction.disabled}
+                                            item={{
+                                                icon: section.emptyAction.icon ?? "plus",
+                                                id: "empty",
+                                                kind: "action",
+                                                label: section.emptyAction.label,
+                                            }}
+                                            onSelect={() =>
+                                                local.onSectionAction?.(section.id, "empty")
+                                            }
+                                        />
+                                    ) : null}
+                                    {!section.headingOnly &&
+                                    !section.collapsed &&
+                                    (section.items.length === 0 ? section.empty : undefined)
+                                        ? ((empty) => (
+                                              <div
+                                                  className="happy-sidebar__empty"
+                                                  data-happy-desktop-ui="sidebar-section-empty"
                                               >
-                                                  {empty.description}
-                                              </span>
-                                              {empty.actionLabel === undefined ? null : (
-                                                  <Button
-                                                      className="happy-sidebar__empty-action"
-                                                      onClick={() =>
-                                                          local.onSectionAction?.(
-                                                              section.id,
-                                                              "empty",
-                                                          )
-                                                      }
-                                                      size="small"
-                                                      variant="ghost"
+                                                  <span
+                                                      className="happy-sidebar__empty-description"
+                                                      data-happy-desktop-ui="sidebar-section-empty-description"
                                                   >
-                                                      {empty.actionLabel}
-                                                  </Button>
-                                              )}
-                                          </div>
-                                      ))((section.items.length === 0 ? section.empty : undefined)!)
-                                    : null}
-                            </section>
-                        );
-                        return section.id === local.createRow?.afterSectionId
-                            ? [sectionElement, createRowElement]
-                            : [sectionElement];
-                    })}
+                                                      {empty.description}
+                                                  </span>
+                                                  {empty.actionLabel === undefined ? null : (
+                                                      <Button
+                                                          className="happy-sidebar__empty-action"
+                                                          onClick={() =>
+                                                              local.onSectionAction?.(
+                                                                  section.id,
+                                                                  "empty",
+                                                              )
+                                                          }
+                                                          size="small"
+                                                          variant="ghost"
+                                                      >
+                                                          {empty.actionLabel}
+                                                      </Button>
+                                                  )}
+                                              </div>
+                                          ))(
+                                              (section.items.length === 0
+                                                  ? section.empty
+                                                  : undefined)!,
+                                          )
+                                        : null}
+                                </section>
+                            );
+                            const before =
+                                composePlaced && section.id === local.composeBeforeSectionId
+                                    ? [
+                                          <div
+                                              aria-hidden="true"
+                                              className="happy-sidebar__compose-divider"
+                                              data-happy-desktop-ui="sidebar-compose-divider"
+                                              key="compose-divider"
+                                          />,
+                                          <div
+                                              className="happy-sidebar__compose-slot"
+                                              key="compose-slot"
+                                          >
+                                              {composeRowElement}
+                                          </div>,
+                                      ]
+                                    : [];
+                            return section.id === local.createRow?.afterSectionId
+                                ? [...before, sectionElement, createRowElement]
+                                : [...before, sectionElement];
+                        })}
+                    </div>
                 </div>
             </ScrollArea>
             {/* A row moved by keyboard travels without the reader's caret leaving
@@ -5523,17 +5806,27 @@ export function Sidebar(props: SidebarProps) {
                     ) : null}
                 </section>
             ) : null}
-            {local.spaceBar ? (
-                <div
-                    className="happy-sidebar__space-bar"
-                    data-happy-desktop-ui="sidebar-space-bar-slot"
+            {/* One footer: the strip of spaces and the window's own controls
+                share its row rather than stacking two bars. */}
+            {local.spaceBar || local.footer ? (
+                <footer
+                    className="happy-sidebar__footer"
+                    data-happy-desktop-ui="sidebar-footer"
+                    data-spaces={local.spaceBar ? "" : undefined}
                 >
-                    {local.spaceBar}
-                </div>
-            ) : null}
-            {local.footer ? (
-                <footer className="happy-sidebar__footer" data-happy-desktop-ui="sidebar-footer">
-                    {local.footer}
+                    {local.spaceBar ? (
+                        <div
+                            className="happy-sidebar__space-bar"
+                            data-happy-desktop-ui="sidebar-space-bar-slot"
+                        >
+                            {local.spaceBar}
+                        </div>
+                    ) : null}
+                    {local.footer && local.spaceBar ? (
+                        <div className="happy-sidebar__footer-controls">{local.footer}</div>
+                    ) : (
+                        local.footer
+                    )}
                 </footer>
             ) : null}
             {itemMenu ? (

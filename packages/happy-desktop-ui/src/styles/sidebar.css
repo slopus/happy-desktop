@@ -13,6 +13,8 @@
 .happy-sidebar {
     --happy-surface-header-height: 56px;
     --happy-surface-footer-height: 40px;
+    /* Arc's soft corners, shared by the pinned tiles and the search field. */
+    --happy-sidebar-tile-radius: 14px;
     --happy-sidebar-floor: 226px;
     /* The window's device pixel, set by the sidebar from devicePixelRatio,
        and the corner badges' sizes counted in it; see the badges below. The

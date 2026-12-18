@@ -14,8 +14,8 @@ export interface SidebarLayoutEntries {
     /**
      * The entries the server keeps in recents on its own: bots, tasks,
      * channels and direct messages, in that order. One the server has not
-     * placed yet, such as a bot made a moment ago, is drawn at the bottom of
-     * the recents until it has.
+     * placed yet, such as a thread or draft made a moment ago, is drawn at the
+     * top of the recents until it has, where the server will put it.
      */
     readonly listed: readonly HappyAgentSidebarItemKey[];
 }
@@ -60,11 +60,21 @@ export function sidebarLayoutBlocksOf(items: readonly SidebarItem[]): SidebarIte
     return blocks;
 }
 
-/** A row as it stands in the layout: draggable everywhere, its own action kept. */
+/** The control every entry of the layout wears: it leaves the sidebar, and nothing else. */
+export const SIDEBAR_LAYOUT_REMOVE_LABEL = "Remove from sidebar";
+
+/**
+ * A row as it stands in the layout: draggable everywhere, and its control the
+ * one that takes it out of the sidebar. Leaving a thread, discarding a draft
+ * or hiding a channel stay in the row's menu; the ✕ only hides the entry here.
+ */
 function rowArranged(item: SidebarItem): SidebarItem {
     if ((item.depth ?? 0) > 0) return item;
     const { reorderable: _fixed, ...rest } = item;
-    return rest;
+    return {
+        ...rest,
+        action: { icon: "close", label: SIDEBAR_LAYOUT_REMOVE_LABEL, reveal: "hover" },
+    };
 }
 
 /**
@@ -90,24 +100,24 @@ export function sidebarLayoutView(
                 layout: "icons",
                 acceptsDrops: false,
                 items: blocks.map((block) => rowArranged(block[0]!)),
-                empty: { description: "Pin entries here with Pin as icon." },
             };
+        // An empty widget draws nothing: no placeholder, no gap. It is still a
+        // place a carried row can land while a drag is on.
         return {
             id,
             acceptsDrops: true,
             items: blocks.flatMap((block) => block.map(rowArranged)),
-            empty: {
-                description: "Drag entries here to pin them.",
-                actionLabel: "Remove",
-            },
         };
     });
     const pinned = new Set(layout.space.widgets.flatMap((widget) => widget.items));
+    const hidden = new Set(layout.space.hidden);
     const placed = layout.space.recents.filter((key) => entries.blocks.has(key));
     const known = new Set(placed);
+    // What the server has not placed yet is new: it goes on top, as the
+    // server will put it once it answers.
     const recentsShown = [
+        ...entries.listed.filter((key) => !pinned.has(key) && !known.has(key) && !hidden.has(key)),
         ...placed,
-        ...entries.listed.filter((key) => !pinned.has(key) && !known.has(key)),
     ];
     sections.push({
         id: SIDEBAR_LAYOUT_RECENTS_SECTION,
@@ -121,6 +131,40 @@ const MENU_PIN = "layout:pin";
 const MENU_PIN_ICON = "layout:pin-icon";
 const MENU_UNPIN = "layout:unpin";
 const MENU_REMOVE = "layout:remove";
+
+/**
+ * Where a row dropped after `afterId` in a section lands, said against what the
+ * layout holds there: the nearest row above it the layout has placed, skipping
+ * the moved one and any the server has not placed yet, or first for `null`.
+ * Naming an unplaced row would be refused by the server.
+ */
+export function sidebarLayoutAfterOf(
+    layout: HappyAgentSidebarLayoutSnapshot,
+    view: SidebarLayoutView,
+    sectionId: string,
+    movedKey: HappyAgentSidebarItemKey,
+    afterId: string | null,
+): HappyAgentSidebarItemKey | null {
+    if (afterId === null) return null;
+    const widgetId = sidebarLayoutWidgetOfSection(sectionId);
+    const held =
+        sectionId === SIDEBAR_LAYOUT_RECENTS_SECTION
+            ? layout.space.recents
+            : (layout.space.widgets.find((widget) => widget.id === widgetId)?.items ?? []);
+    const section = view.sections.find((entry) => entry.id === sectionId);
+    if (!section) return null;
+    const keys: HappyAgentSidebarItemKey[] = [];
+    for (const item of section.items) {
+        const key = view.keyOfRow.get(item.id);
+        if (key && keys.at(-1) !== key) keys.push(key);
+    }
+    const afterKey = view.keyOfRow.get(afterId);
+    for (let at = afterKey === undefined ? -1 : keys.indexOf(afterKey); at >= 0; at -= 1) {
+        const key = keys[at]!;
+        if (key !== movedKey && held.includes(key)) return key;
+    }
+    return null;
+}
 
 /** What a row's menu offers about where it stands: pinning, unpinning, removing. */
 export function sidebarLayoutMenuItems(
@@ -137,9 +181,9 @@ export function sidebarLayoutMenuItems(
                   { kind: "item", id: MENU_PIN, label: "Pin", icon: "pin" },
                   { kind: "item", id: MENU_PIN_ICON, label: "Pin as icon", icon: "pin" },
               ] as const)),
-        // An entry listed on its own cannot leave recents; one that is there
-        // because it was opened, or pinned, can leave the sidebar.
-        ...(!listed && (widget || layout.space.recents.includes(key))
+        // Every entry can leave the sidebar; one the server lists on its own
+        // stays out until it is opened or something new happens in it.
+        ...(listed || widget || layout.space.recents.includes(key)
             ? ([
                   {
                       kind: "item",

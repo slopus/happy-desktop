@@ -1,5 +1,6 @@
 import { useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Avatar } from "./Avatar";
+import { Icon } from "./Icon";
 import type { SidebarItem, SidebarReorder } from "./Sidebar";
 
 export interface SidebarIconGridProps {
@@ -10,6 +11,8 @@ export interface SidebarIconGridProps {
     readonly onContextMenu?: (item: SidebarItem, event: MouseEvent<HTMLElement>) => void;
     /** Enables dragging tiles into another order, reported once on release. */
     readonly onReorder?: (move: SidebarReorder) => void;
+    /** A tile's own control, offered where its entry has an `action`: its ✕ on hover. */
+    readonly onAction?: (id: string) => void;
     /** An empty grid's one line, saying how to fill it. */
     readonly emptyLabel?: string;
 }
@@ -150,7 +153,10 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                     <div className="happy-sidebar-icon-grid__cell" key={item.id} role="listitem">
                         <button
                             aria-current={item.id === props.activeItemId ? "page" : undefined}
-                            aria-label={item.label}
+                            aria-busy={item.status === "working" ? true : undefined}
+                            aria-label={
+                                item.status === "working" ? `${item.label} is working` : item.label
+                            }
                             className="happy-sidebar-icon-grid__tile"
                             data-active={item.id === props.activeItemId ? "" : undefined}
                             data-held={held ? "" : undefined}
@@ -191,6 +197,13 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                         : "human"
                                 }
                             />
+                            {item.status === "working" ? (
+                                <span
+                                    aria-hidden="true"
+                                    className="happy-sidebar-icon-grid__sheen"
+                                    data-happy-desktop-ui="sidebar-icon-grid-working"
+                                />
+                            ) : null}
                             {unread ? (
                                 <span
                                     aria-hidden="true"
@@ -201,6 +214,19 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 />
                             ) : null}
                         </button>
+                        {item.action && props.onAction ? (
+                            <button
+                                aria-label={`${item.action.label}: ${item.label}`}
+                                className="happy-sidebar-icon-grid__remove"
+                                data-happy-desktop-ui="sidebar-icon-grid-action"
+                                onClick={() => props.onAction?.(item.id)}
+                                onPointerDown={(event) => event.stopPropagation()}
+                                title={item.action.label}
+                                type="button"
+                            >
+                                <Icon name={item.action.icon} size={12} />
+                            </button>
+                        ) : null}
                     </div>
                 );
             })}
