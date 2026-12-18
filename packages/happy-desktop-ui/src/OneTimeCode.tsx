@@ -1,5 +1,5 @@
 import { CopyButton } from "./CopyButton";
-import { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCode";
+import { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCodeFormat";
 import { WaitRing } from "./WaitRing";
 
 export interface OneTimeCodeProps {

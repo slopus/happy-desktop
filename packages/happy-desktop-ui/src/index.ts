@@ -691,7 +691,7 @@ export { PoolDial, type PoolDialProps, type PoolDialSize } from "./PoolDial";
 export { CloudPoolSummary, type CloudPoolSummaryProps } from "./CloudPoolSummary";
 export { WaitRing, type WaitRingProps, waitFinishDateLabel, waitRemainingLabel } from "./WaitRing";
 export { OneTimeCode, type OneTimeCodeProps } from "./OneTimeCode";
-export { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCode";
+export { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "./oneTimeCodeFormat";
 export { WorkspaceLifecycleLane, type WorkspaceLifecycleLaneProps } from "./WorkspaceLifecycleLane";
 export {
     WorkspaceLifecycleNotice,

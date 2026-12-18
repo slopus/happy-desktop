@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { page } from "vitest/browser";
 import "../../styles.css";
 import { createRenderer } from "../../testing";
-import { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "../../oneTimeCode";
+import { oneTimeCodeGroups, oneTimeCodeSecondsLeft } from "../../oneTimeCodeFormat";
 import {
     HappyAgentClusterSecretCreateDialog,
     HappyAgentClusterSecretEditDialog,
