@@ -14,13 +14,13 @@ import {
 
 /*
  * `happyCloudFlowStep` replayed against every trace the Lean model wrote: the
- * 36 named scenarios and the 200 random traces of `cloud_flow.json`. After
+ * 38 named scenarios and the 200 random traces of `cloud_flow.json`. After
  * every event the effects and the whole flow must be the model's, exactly.
  *
  * `cloud_flow.json` is a byte-for-byte copy of
  * `packages/happy-cloud-flow/vectors/cloud_flow.json` in the `happy`
- * repository, taken from its `onboarding-chat-flow` branch
- * (2026-12-17). It MUST be copied again, and `VECTORS_SHA256` below updated,
+ * repository, taken from its `main` branch at `c2cc5953`
+ * (2026-12-18). It MUST be copied again, and `VECTORS_SHA256` below updated,
  * whenever the model changes; it is never edited here, and the formatter
  * leaves it alone (`.oxfmtrc.json`). A client that disagrees with the vectors
  * is wrong: fix `happyCloudFlow.ts`, never the vectors or this test.
@@ -29,7 +29,7 @@ import {
  * server 17 is "s17", name 7 is "n7", pass 40 is "p40".
  */
 
-const VECTORS_SHA256 = "f324a6609cd7ec37d4231ab0fff1fb8ced4443ce83fc6b5a72f0b10e59b2f385";
+const VECTORS_SHA256 = "e2cfb7f2b673da0da400669d17226b8a6cf18f72957b464555e628540780e291";
 
 type Json = null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 type JsonObject = { readonly [key: string]: Json };
@@ -263,7 +263,7 @@ it("replays the vectors the model wrote, unchanged since they were copied", asyn
     expect(Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")).toBe(
         VECTORS_SHA256,
     );
-    expect(vectors.scenarios).toHaveLength(36);
+    expect(vectors.scenarios).toHaveLength(38);
     expect(vectors.random).toHaveLength(200);
     for (const trace of vectors.random) expect(trace).toHaveLength(50);
 });

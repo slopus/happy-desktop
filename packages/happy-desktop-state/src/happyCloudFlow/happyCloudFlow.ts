@@ -232,7 +232,13 @@ export function happyCloudFlowStep(flow: HappyCloudFlow, event: HappyCloudFlowEv
             return connect(homeRenamed(screen.home, screen.server, event.server), event.server);
         case "createTapped":
             if (screen.kind !== "list") return stay;
-            return go({ kind: "naming", home: screen.home, problem: undefined });
+            // With the account's chat on, + opens a new chat; otherwise the name form.
+            return screen.home.chat === true
+                ? issue(
+                      { kind: "creatingChat", home: screen.home, ticket },
+                      { type: "createChat", ticket },
+                  )
+                : go({ kind: "naming", home: screen.home, problem: undefined });
         case "submitted": {
             if (screen.kind !== "naming") return stay;
             const { name } = event;
