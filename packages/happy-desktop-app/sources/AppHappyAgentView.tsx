@@ -5834,7 +5834,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             {...(sidebarSearchField ? { searchField: sidebarSearchField } : {})}
             // New thread stands over the recents it makes, under a hairline.
             {...(sidebarLayoutShown
-                ? { composeBeforeSectionId: SIDEBAR_LAYOUT_RECENTS_SECTION }
+                ? {
+                      composeBeforeSectionId: SIDEBAR_LAYOUT_RECENTS_SECTION,
+                      rowSize: "roomy" as const,
+                  }
                 : {})}
             {...(sidebarTaskCreateHappyAgent
                 ? {

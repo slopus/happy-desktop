@@ -108,7 +108,7 @@
     /* eslint-disable-next-line happy-layout/use-flex-layout -- a genuine two-dimensional grid: four equal tiles to a row, whose rows and columns both align */
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 8px;
+    gap: 6px;
     /* The rows that follow sit a section's gap below the tiles' own bottom
        edge, not tucked under them. */
     padding: 4px var(--happy-panel-inset) 8px;
@@ -127,11 +127,10 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    /* Arc's tiles: a little taller than wide, with soft large corners. */
-    height: 64px;
+    height: 40px;
     padding: 0;
     border: 0;
-    border-radius: var(--happy-sidebar-tile-radius, 14px);
+    border-radius: 10px;
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
     cursor: default;
@@ -274,11 +273,11 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    height: 36px;
-    /* The chord's cap sits as far from the field's right edge as from its top
-       and bottom, so its corners run parallel to the field's. */
-    padding: 0 9px 0 var(--happy-panel-row-padding);
-    border-radius: var(--happy-sidebar-tile-radius, 14px);
+    height: 38px;
+    /* The chord's cap stands a corner's radius clear of the field's right
+       edge, top and bottom, beside the curve rather than in it. */
+    padding: 0 var(--happy-sidebar-row-radius) 0 var(--happy-panel-row-padding);
+    border-radius: var(--happy-sidebar-row-radius);
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
     cursor: text;
@@ -316,7 +315,6 @@
 
 .happy-sidebar-search__shortcut {
     flex: none;
-    border-radius: calc(var(--happy-sidebar-tile-radius, 14px) - 9px);
 }
 
 .happy-sidebar__search-results {
@@ -369,4 +367,24 @@
 
 .happy-sidebar__compose-slot + .happy-sidebar__section {
     margin-top: 2px;
+}
+
+/* ---- Roomy rows -------------------------------------------------------- */
+
+/* Arc's rows: 40px tall, a soft pill behind the hovered and open one. Every
+   lane in the row is centred, so faces, counts and the ✕ stay on its middle. */
+.happy-sidebar[data-row-size="roomy"] {
+    /* As far as a 20px face stands from the row's top and bottom, so the face
+       sits beside the curve rather than in it. */
+    --happy-sidebar-row-radius: 10px;
+}
+
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__item {
+    height: 40px;
+    border-radius: var(--happy-sidebar-row-radius);
+}
+
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__tree-drag-surface,
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__tree-carried-surface {
+    border-radius: var(--happy-sidebar-row-radius);
 }

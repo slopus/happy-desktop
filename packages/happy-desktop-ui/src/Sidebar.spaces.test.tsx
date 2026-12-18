@@ -57,6 +57,7 @@ function mount() {
                 activeItemId=""
                 brand={false}
                 composeBeforeSectionId="recents"
+                rowSize="roomy"
                 composeLabel="New thread"
                 composeShortcut={commandShortcut("n")}
                 footer={<SidebarFooter onSettingsOpen={() => {}} />}
@@ -291,12 +292,27 @@ it("draws an empty section as nothing, one footer, and New thread over the recen
     expect(
         first.getBoundingClientRect().top - tiles.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(12);
-    // Arc's tiles: taller than wide, soft corners.
-    const box = tile.getBoundingClientRect();
-    expect(box.height).toBeGreaterThan(box.width);
-    expect(Number.parseFloat(getComputedStyle(tile).borderTopLeftRadius)).toBeGreaterThanOrEqual(
-        14,
-    );
+    // Tiles keep their size and corners.
+    expect(tile.getBoundingClientRect().height).toBe(40);
+    expect(getComputedStyle(tile).borderTopLeftRadius).toBe("10px");
+    // Rows are Arc's: 40px tall with a 10px pill, the search field's corners
+    // too, and every lane centred on the row's middle.
+    for (const id of ["p1", "draft", "new-chat"]) {
+        const item = root.querySelector<HTMLElement>(`[data-item-id="${id}"]`)!;
+        const bounds = item.getBoundingClientRect();
+        expect(bounds.height, id).toBe(40);
+        expect(getComputedStyle(item).borderTopLeftRadius, id).toBe("10px");
+        const middle = bounds.top + bounds.height / 2;
+        for (const lane of item.querySelectorAll<HTMLElement>(
+            '[data-happy-desktop-ui="avatar"], [data-happy-desktop-ui="sidebar-item-label"], [data-happy-desktop-ui="sidebar-item-action"]',
+        )) {
+            const box = lane.getBoundingClientRect();
+            if (box.height > 0)
+                expect(Math.abs(box.top + box.height / 2 - middle), id).toBeLessThan(1);
+        }
+    }
+    const field = root.querySelector('[data-happy-desktop-ui="sidebar-search-field"]')!;
+    expect(getComputedStyle(field).borderTopLeftRadius).toBe("10px");
 });
 
 it("shimmers a working tile, and offers every entry its ✕", async () => {
@@ -359,5 +375,5 @@ it("searches the sidebar in place from its field", async () => {
     expect(root.querySelector('[data-happy-desktop-ui="sidebar-search-empty"]')).not.toBeNull();
     await userEvent.keyboard("{Escape}");
     expect(input.value).toBe("");
-    expect(root.querySelector('[data-item-id="p1"]')!.getBoundingClientRect().height).toBe(32);
+    expect(root.querySelector('[data-item-id="p1"]')!.getBoundingClientRect().height).toBe(40);
 });

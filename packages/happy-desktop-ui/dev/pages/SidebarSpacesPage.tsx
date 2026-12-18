@@ -110,6 +110,7 @@ function SpacesSidebar(props: { readonly spaceId: string }) {
             activeItemId="task-1"
             brand={false}
             composeBeforeSectionId="recents"
+            rowSize="roomy"
             composeLabel="New thread"
             composeShortcut={commandShortcut("n")}
             footer={
