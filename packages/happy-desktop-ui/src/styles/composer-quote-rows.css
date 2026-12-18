@@ -1,0 +1,150 @@
+.happy-composer-quote-rows,
+.happy-composer-quote-rows * {
+    box-sizing: border-box;
+}
+
+/* Past three rows the strip scrolls, its height set from the rows as drawn
+ * (`ComposerQuoteRows`), so the draft under it always keeps its lines. The
+ * gutter is kept whether or not it scrolls, so a fourth quote moves nothing. */
+.happy-composer-quote-rows {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    line-height: 18px;
+    font-synthesis: none;
+}
+
+.happy-composer-quote-rows__list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 0;
+}
+
+.happy-composer-quote-rows__row {
+    position: relative;
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+    height: 32px;
+    min-width: 0;
+    padding-right: 4px;
+    background: var(--surface-high);
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-sm);
+}
+
+/* Its passage in the transcript is under the pointer. */
+.happy-composer-quote-rows__row[data-passage-hover] {
+    border-color: var(--text-link);
+}
+
+.happy-composer-quote-rows__open {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 8px;
+    height: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 4px 0 8px;
+    background: transparent;
+    border: none;
+    border-radius: inherit;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    appearance: none;
+}
+
+.happy-composer-quote-rows__open:disabled {
+    cursor: default;
+}
+
+/* Drawn inside the row, where the strip's scrolling cannot cut it off. */
+.happy-composer-quote-rows__open:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: -2px;
+}
+
+.happy-composer-quote-rows__icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-secondary);
+}
+
+.happy-composer-quote-rows__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+}
+
+/* The passage only says which words a reply is about, so it is muted; the
+ * reply is what the reader wrote the quote for, so it reads in full colour. */
+.happy-composer-quote-rows__text,
+.happy-composer-quote-rows__reply {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.happy-composer-quote-rows__text {
+    color: var(--text-secondary);
+}
+
+.happy-composer-quote-rows__text[data-code] {
+    font-family: var(--happy-font-mono);
+    font-size: 12px;
+}
+
+/* A quote with a reply takes two lines, the passage small over the reply,
+ * 6px over and under in 46px; one without stays a single 32px line. */
+.happy-composer-quote-rows__row[data-replied] {
+    height: 48px;
+}
+
+.happy-composer-quote-rows__row[data-replied] .happy-composer-quote-rows__open {
+    align-items: flex-start;
+    padding-block: 6px;
+}
+
+.happy-composer-quote-rows__row[data-replied] .happy-composer-quote-rows__text {
+    font-size: 12px;
+    line-height: 16px;
+}
+
+/* While a quote's passage is scrolled out of view, the way to it takes the
+ * place of the quote glyph, centred on it, so nothing else in the row moves. */
+.happy-composer-quote-rows__row[data-away] .happy-composer-quote-rows__icon {
+    visibility: hidden;
+}
+
+/* Absolute, because it lies over the glyph it stands in for rather than beside
+ * it: in the row's flow it would push the passage and the reply sideways. */
+.happy-composer-quote-rows__row .happy-composer-quote-rows__source {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    bottom: 0;
+    left: 2px;
+    margin-block: auto;
+}
+
+/* With a reply, the glyph sits on the passage's line, 6px down. */
+.happy-composer-quote-rows__row[data-replied] .happy-composer-quote-rows__source {
+    bottom: auto;
+}

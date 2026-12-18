@@ -15,6 +15,7 @@ import {
 import { useMessageListRowWidth } from "./messageListRowWidth";
 import type { FileLinkOpenHandler, FileOpenHandler } from "./fileReference";
 import type { LinkOpenHandler, LinkOpenPlacement } from "./MessageMarkdown";
+import type { QuoteSources } from "./quoteSources";
 import type { MessageReferences } from "./messageReferences";
 import { thumbhashDataUrl } from "./thumbhashDataUrl";
 import type {
@@ -220,6 +221,8 @@ export type ConversationEntryViewProps = {
     onPersonOpen?: ((userId: string) => void) | undefined;
     /** Opens this entry's tool call in an owner-provided preview surface. */
     onToolSelect?: (entryId: string, tool: ConversationToolCall) => void;
+    /** The view keeping quoted passages; a message's words can be quoted under it. */
+    quoteSources?: QuoteSources;
     /** Opens one file this entry's tool call presented, by its media position. */
     onToolMediaOpen?: (entryId: string, tool: ConversationToolCall, index: number) => void;
     /**
@@ -973,6 +976,9 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                           },
                       })}
                 agent={author?.kind === "agent"}
+                {...(props.quoteSources
+                    ? { quoteSource: { sources: props.quoteSources, messageId: receiptMessageId } }
+                    : {})}
                 agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}

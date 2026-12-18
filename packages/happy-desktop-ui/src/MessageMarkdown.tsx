@@ -753,7 +753,9 @@ const MarkdownPre = ({
             style={markdownCodeLinesStyle(fence?.text ?? "")}
         >
             <ScrollArea axes="horizontal" viewportClassName="happy-message__code-block-viewport">
-                <pre {...props}>{children}</pre>
+                <pre {...props} data-language={fence?.label}>
+                    {children}
+                </pre>
             </ScrollArea>
             <CopyButton
                 className="happy-message__code-copy"

@@ -37,6 +37,7 @@ import {
 } from "./mediaLayout";
 import { MediaFlow } from "./MediaFlow";
 import type { PersonNameTone } from "./personHue";
+import type { QuoteSources } from "./quoteSources";
 import {
     MESSAGE_PLAIN_FOLD_LABELS,
     messagePlainTextNormalize,
@@ -257,6 +258,8 @@ export const MESSAGE_RECEIPT_WIDTH = 19;
 export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     /** Author is an agent → accent AGENT badge next to the name. */
     agent?: boolean;
+    /** The message whose words a reader may quote, and the view that keeps their passages. */
+    quoteSource?: { readonly sources: QuoteSources; readonly messageId: string };
     /**
      * The reader's own message's ticks among people. Without it a committed
      * own bubble shows one tick, and one being sent a clock.
@@ -584,6 +587,7 @@ export function Message(props: MessageProps) {
         "onReactionSelect",
         "onReactionAdd",
         "pinned",
+        "quoteSource",
         "receipt",
         "own",
         "ownActions",
@@ -831,9 +835,13 @@ export function Message(props: MessageProps) {
                           }
                 }
                 data-happy-desktop-ui="message-body"
+                // The words of a message are what a reader may quote; the
+                // tool calls and headers around them are not.
+                data-happy-quote-source={local.quoteSource?.messageId}
                 ref={(element) => {
                     body.current = element;
                     linkPreviewHostShown(element);
+                    local.quoteSource?.sources.bodyDrawn(local.quoteSource.messageId, element);
                 }}
             >
                 {ownAutomatedLine}
@@ -1476,7 +1484,7 @@ function messageListWheelPixels(event: WheelEvent, element: HTMLElement): number
     return event.deltaY;
 }
 /** Which way a key scrolls the transcript: 1 down, -1 up, 0 not at all. */
-function messageListKeyDirection(event: KeyboardEvent): number {
+export function messageListKeyDirection(event: KeyboardEvent): number {
     if (event.altKey || event.ctrlKey || event.metaKey) return 0;
     switch (event.key) {
         case "ArrowDown":

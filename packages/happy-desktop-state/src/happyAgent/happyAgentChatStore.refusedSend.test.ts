@@ -3,8 +3,11 @@ import { afterEach, expect, it, vi } from "vitest";
 import { connectHappyAgent } from "../happyAgentConnection/connectHappyAgent.js";
 import type { HappyAgentConnection } from "../happyAgentConnection/types.js";
 import { fakeHappyAgentDaemonCreate, fakeRun } from "../testing/fakeHappyAgentDaemon.js";
-import type { UserError } from "../types.js";
-import { happyAgentChatStoreCreate, type HappyAgentChatStore } from "./happyAgentChatStore.js";
+import {
+    happyAgentChatStoreCreate,
+    type HappyAgentChatStore,
+    type HappyAgentMessageSettlement,
+} from "./happyAgentChatStore.js";
 import { happyAgentModelCatalogProject } from "./happyAgentProject.js";
 import type { HappyAgentSessionId } from "./happyAgentTypes.js";
 
@@ -106,9 +109,10 @@ it("removes a send a draining daemon refused, hands it back, and keeps a resend 
         "sendMessage",
         new HappyAgentApiError(503, "Happy Agent is draining.", "draining", null),
     );
-    const refused = vi.fn<(error: UserError) => void>();
+    const refused = vi.fn<(outcome: HappyAgentMessageSettlement) => void>();
     await store.messageSend("Racing the drain", [], refused);
     await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(1));
+    expect(refused.mock.calls[0]?.[0].kind).toBe("refused");
     // The refused row is gone rather than left behind as a ghost.
     expect(rows(store, "Racing the drain")).toEqual([]);
     expect(daemon.callCount("sendMessage")).toBe(1);

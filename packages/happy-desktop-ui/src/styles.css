@@ -39,6 +39,8 @@
 @import "./styles/composer.css";
 @import "./styles/composer-attachment-remove.css";
 @import "./styles/composer-attachment-previews.css";
+@import "./styles/quote-reply.css";
+@import "./styles/composer-quote-rows.css";
 @import "./styles/composer-model-control.css";
 @import "./styles/composer-dock.css";
 @import "./styles/text-field.css";

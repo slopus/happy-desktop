@@ -1,8 +1,12 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
-import type {
-    ComposerMentionSubject,
-    ComposerSnapshot,
-    HappyAgentAttachmentCompression,
+import { useContext, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+    COMPOSER_QUOTE_MAX_LENGTH,
+    composerQuoteOf,
+    composerQuoteRefusal,
+    type ComposerMentionSubject,
+    type ComposerMessageQuote,
+    type ComposerSnapshot,
+    type HappyAgentAttachmentCompression,
 } from "happy-desktop-state";
 import { Banner } from "./Banner";
 import { Button } from "./Button";
@@ -20,6 +24,14 @@ import type { ImageViewerLoadedImage } from "./ImageViewer";
 import { ModalOverlay } from "./ModalOverlay";
 import { surfaceTypeIcon, surfaceTypeLabel } from "./pages/surfaces/surfacePresentation";
 import { reviewCommentPlace } from "./ReviewComment";
+import { QuoteReplyPopover } from "./QuoteReplyPopover";
+import {
+    QUOTE_SELECTION_HIGHLIGHT,
+    quoteAnchorOf,
+    quoteHighlightLayer,
+    QuoteSourcesContext,
+    type QuoteEditorRequest,
+} from "./quoteSources";
 import { WindowOverlay } from "./WindowOverlay";
 
 export type ConversationDockProps = {
@@ -81,6 +93,13 @@ export type ConversationDockProps = {
     onSubagentsAbort?: () => void;
     onCommandInvoke?: (commandId: string) => void;
     onComposerAttachmentRemove?: (attachmentId: string) => void;
+    /**
+     * Quotes a passage of the transcript above, with the reader's reply to it,
+     * into the draft; without it nothing there can be quoted.
+     */
+    onComposerQuoteAdd?: (quote: ComposerMessageQuote) => void;
+    /** Rewrites the reply to one of the draft's quotes; without it quotes cannot be edited. */
+    onComposerQuoteCommentUpdate?: (quoteId: string, comment: string) => void;
     onComposerAttachmentsSelect?: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     onComposerFocusChange?: (focused: boolean) => void;
     onComposerMentionSelect?: (mention: Mentionable) => void;
@@ -106,7 +125,9 @@ function attachmentPreviewsOf(
     composer: ComposerSnapshot,
     compressions: ReadonlyMap<string, HappyAgentAttachmentCompression> | undefined,
 ): ComposerAttachmentPreview[] {
-    return composer.attachments.map((attachment) => {
+    // Quotes are not previewed: they are drawn as rows of their own.
+    return composer.attachments.flatMap((attachment) => {
+        if (attachment.kind === "messageQuote") return [];
         // Notes have no bytes and nothing to look at: what the reader needs to
         // see is that they are still going with this message, and how many.
         if (attachment.kind === "reviewComments")
@@ -229,6 +250,18 @@ export function ConversationDock(props: ConversationDockProps) {
         readonly loadedImage?: ImageViewerLoadedImage;
     } | null>(null);
     const previewAttachmentId = preview?.id;
+    const quoteSources = useContext(QuoteSourcesContext);
+    // The one reply editor of this conversation, for a passage being quoted or
+    // a quote waiting in the draft, and where its passage was when it opened
+    // if out of view. A reply typed into it holds it open.
+    const [quoteEditor, setQuoteEditor] = useState<
+        (QuoteEditorRequest & { readonly away?: "above" | "below" }) | null
+    >(null);
+    const quoteEditorDirty = useRef(false);
+    const quoteField = useRef<HTMLTextAreaElement | null>(null);
+    // Where the caret was when the editor opened, given back when it closes.
+    const quoteOpener = useRef<HTMLElement | null>(null);
+    const dockRoot = useRef<HTMLDivElement | null>(null);
     // Open from a click on the disabled composer until the pointer leaves the dock.
     const [noteOpen, setNoteOpen] = useState(false);
     const disabledNote = props.disabled ? props.disabledNote : undefined;
@@ -281,6 +314,8 @@ export function ConversationDock(props: ConversationDockProps) {
         props.onComposerAttachmentRemove?.(attachmentId);
     };
     const composerSend = () => {
+        // A reply being written to a quote is not left behind by a send.
+        if (quoteEditorHeld()) return;
         setPreview(null);
         props.onComposerSend();
     };
@@ -297,6 +332,64 @@ export function ConversationDock(props: ConversationDockProps) {
     };
     const attachmentRemoveEnabled =
         !props.disabled && props.onComposerAttachmentRemove !== undefined;
+    const quotes = composer.attachments.filter((attachment) => attachment.kind === "messageQuote");
+    const quoteRefusal = composerQuoteRefusal(composer);
+    // A draft being sent is not edited under it, so its editor closes too, as
+    // it does once its quote is removed or sent.
+    const quoteEditEnabled =
+        !props.disabled &&
+        composer.submission.status !== "pending" &&
+        props.onComposerQuoteCommentUpdate !== undefined;
+    const editedQuote =
+        quoteEditEnabled && quoteEditor?.kind === "edit"
+            ? quotes.find((quote) => quote.id === quoteEditor.quoteId)
+            : undefined;
+    const quoteAdding =
+        quoteEditor?.kind === "add" && !props.disabled && props.onComposerQuoteAdd !== undefined
+            ? quoteEditor
+            : undefined;
+    /** Whether an unsaved reply holds the editor, which then takes the caret back. */
+    const quoteEditorHeld = (): boolean => {
+        if (!quoteEditorDirty.current || (!editedQuote && !quoteAdding)) return false;
+        quoteField.current?.focus();
+        return true;
+    };
+    const quoteEditorOpen = (asked: QuoteEditorRequest) => {
+        if (quoteEditorHeld()) return;
+        // A passage quoted already opens its waiting reply rather than a second one.
+        const waiting =
+            asked.kind === "add"
+                ? composerQuoteOf(composer.attachments, asked.capture.source)
+                : undefined;
+        const request: QuoteEditorRequest = waiting
+            ? { kind: "edit", quoteId: waiting.id, anchor: asked.anchor, side: "below" }
+            : asked;
+        const active = document.activeElement;
+        quoteOpener.current =
+            active instanceof HTMLElement && active !== document.body ? active : null;
+        quoteEditorDirty.current = false;
+        const where = request.kind === "edit" ? quoteSources?.where(request.quoteId) : undefined;
+        setQuoteEditor(
+            where === "above" || where === "below" ? { ...request, away: where } : request,
+        );
+    };
+    // A press elsewhere leaves the caret where it went; any other close hands
+    // it back to where it was, or to the draft.
+    const quoteEditorClose = (refocus: boolean) => {
+        quoteEditorDirty.current = false;
+        setQuoteEditor(null);
+        if (!refocus) return;
+        const opener = quoteOpener.current?.isConnected ? quoteOpener.current : undefined;
+        (
+            opener ??
+            dockRoot.current?.querySelector<HTMLElement>(
+                '[data-happy-desktop-ui="composer-textarea"]',
+            )
+        )?.focus();
+    };
+    const quoteRemove = (quoteId: string) => {
+        if (!quoteEditorHeld()) attachmentRemove(quoteId);
+    };
     const mediaOverlay = previewAttachment ? (
         <ModalOverlay onDismiss={() => setPreview(null)} placement="fill">
             <Lightbox
@@ -347,6 +440,7 @@ export function ConversationDock(props: ConversationDockProps) {
             className={["happy-conversation__dock", props.className].filter(Boolean).join(" ")}
             data-happy-desktop-ui="conversation-dock"
             data-testid={props["data-testid"]}
+            ref={dockRoot}
             style={props.style}
         >
             {composer.submission.status === "failed" ? (
@@ -445,6 +539,14 @@ export function ConversationDock(props: ConversationDockProps) {
                     onStop={props.onAbort}
                     onSubagentsStop={props.onSubagentsAbort}
                     onValueChange={props.onComposerValueChange}
+                    quotes={quotes}
+                    {...(quoteEditEnabled
+                        ? {
+                              onQuoteEdit: (quoteId: string, anchor: DOMRect) =>
+                                  quoteEditorOpen({ kind: "edit", quoteId, anchor, side: "above" }),
+                          }
+                        : {})}
+                    {...(attachmentRemoveEnabled ? { onQuoteRemove: quoteRemove } : {})}
                     pending={composer.submission.status === "pending"}
                     placeholder={props.composerPlaceholder ?? "Message the agent…"}
                     running={props.running}
@@ -453,6 +555,132 @@ export function ConversationDock(props: ConversationDockProps) {
                     submitDisabled={props.submitDisabled === true}
                     value={composer.text}
                 />
+                {/* The passages of the quotes waiting here stay marked in the
+                    transcript until they are sent or removed, and the
+                    transcript opens this dock's one reply editor. */}
+                <span
+                    hidden
+                    ref={() =>
+                        quoteSources?.dockAttach({
+                            quotes,
+                            refusal: quoteRefusal,
+                            ...(props.disabled ? {} : { open: quoteEditorOpen }),
+                            scrolled: (byReader) => {
+                                if (quoteEditor?.kind !== "add" && quoteEditor?.side !== "below")
+                                    return;
+                                // The reader takes it away only while nothing is
+                                // typed into it; otherwise it goes with its passage.
+                                if (byReader) {
+                                    if (!quoteEditorDirty.current) quoteEditorClose(false);
+                                    return;
+                                }
+                                setQuoteEditor((open) => {
+                                    const anchor =
+                                        open?.kind === "add"
+                                            ? quoteAnchorOf(open.range)
+                                            : open && quoteSources?.anchorOf(open.quoteId);
+                                    return open &&
+                                        anchor &&
+                                        (anchor.top !== open.anchor.top ||
+                                            anchor.left !== open.anchor.left)
+                                        ? { ...open, anchor }
+                                        : open;
+                                });
+                            },
+                        })
+                    }
+                />
+                {/* Inside the column, so where there is no overlay lane to hang
+                    it on its fixed box is not stretched as the column's rows are. */}
+                {quoteAdding ? (
+                    <>
+                        <span
+                            hidden
+                            ref={() => {
+                                const layer = quoteHighlightLayer(QUOTE_SELECTION_HIGHLIGHT);
+                                layer?.add(quoteAdding.range);
+                                return () => void layer?.delete(quoteAdding.range);
+                            }}
+                        />
+                        <QuoteReplyPopover
+                            anchor={quoteAdding.anchor}
+                            fieldRef={(field) => {
+                                quoteField.current = field;
+                            }}
+                            mode="add"
+                            {...((notice) => (notice ? { notice } : {}))(
+                                quoteRefusal ??
+                                    (quoteAdding.capture.clipped
+                                        ? `Only the first ${COMPOSER_QUOTE_MAX_LENGTH.toLocaleString()} characters are quoted.`
+                                        : undefined),
+                            )}
+                            onCancel={() => quoteEditorClose(true)}
+                            onDirtyChange={(dirty) => {
+                                quoteEditorDirty.current = dirty;
+                            }}
+                            onOutside={() => quoteEditorClose(false)}
+                            onSubmit={(comment) => {
+                                // The notice says why the draft takes nothing now.
+                                if (quoteRefusal !== undefined) return;
+                                const { clipped: _clipped, ...capture } = quoteAdding.capture;
+                                props.onComposerQuoteAdd?.({
+                                    id: `quote:${crypto.randomUUID()}`,
+                                    ...capture,
+                                    ...(comment.trim().length > 0 ? { comment } : {}),
+                                });
+                                document.getSelection()?.removeAllRanges();
+                                quoteEditorClose(true);
+                            }}
+                            side="below"
+                        />
+                    </>
+                ) : null}
+                {editedQuote && quoteEditor?.kind === "edit" ? (
+                    <>
+                        <span
+                            hidden
+                            ref={() => {
+                                quoteSources?.focus("editor", editedQuote.id);
+                                return () => quoteSources?.focus("editor", undefined);
+                            }}
+                        />
+                        <QuoteReplyPopover
+                            anchor={quoteEditor.anchor}
+                            excerpt={editedQuote.text}
+                            fieldRef={(field) => {
+                                quoteField.current = field;
+                            }}
+                            initialComment={editedQuote.comment ?? ""}
+                            // A different quote is a different editor, never this one refilled.
+                            key={editedQuote.id}
+                            mode="edit"
+                            onCancel={() => quoteEditorClose(true)}
+                            onDelete={() => {
+                                attachmentRemove(editedQuote.id);
+                                quoteEditorClose(true);
+                            }}
+                            onDirtyChange={(dirty) => {
+                                quoteEditorDirty.current = dirty;
+                            }}
+                            onOutside={() => quoteEditorClose(false)}
+                            onSubmit={(comment) => {
+                                props.onComposerQuoteCommentUpdate?.(editedQuote.id, comment);
+                                quoteEditorClose(true);
+                            }}
+                            {...(quoteEditor.away
+                                ? {
+                                      onReveal: () => {
+                                          quoteSources?.reveal(editedQuote.id);
+                                          const { away: _away, ...shown } = quoteEditor;
+                                          setQuoteEditor(shown);
+                                      },
+                                      revealSide: quoteEditor.away,
+                                  }
+                                : {})}
+                            side={quoteEditor.side}
+                        />
+                    </>
+                ) : null}
             </div>
             {mediaOverlay ? <WindowOverlay>{mediaOverlay}</WindowOverlay> : null}
         </div>
