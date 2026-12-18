@@ -514,7 +514,8 @@ it("fails an ask that never answers at its limit, and Try again asks again", asy
     await vi.advanceTimersByTimeAsync(45_000);
     expect(w.store.get()).toEqual({
         kind: "failed",
-        message: "Happy couldn't connect to Happy Cloud. Check your internet connection and try again.",
+        message:
+            "Happy couldn't connect to Happy Cloud. Check your internet connection and try again.",
     });
     w.store.connectConfirm();
     await settle();
