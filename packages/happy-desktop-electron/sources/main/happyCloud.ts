@@ -747,8 +747,10 @@ export function happyCloudCreate(input: {
             );
             if ("ok" in issued) return issued;
             // The account's pass exists only to be traded for a server's own
-            // sign-in; it is never kept or reused after that.
-            void signOut(HAPPY_CLOUD_ACCOUNT_ID);
+            // sign-in; it is never kept or reused after that. A server whose
+            // onboarding chat is still open is the exception: the chat reads
+            // and writes with the account's pass until it is completed.
+            if (!server.onboardingChatOpen) void signOut(HAPPY_CLOUD_ACCOUNT_ID);
             return serverHold(server.name, issued);
         },
         serverTokenHold(name, token) {
