@@ -1189,6 +1189,44 @@
     overflow-wrap: anywhere;
 }
 
+/* A person's `>` lines, a quote between their own words: the body's block gap,
+   and a 12px inset holding a soft bar, mirrored by `BLOCK_GAP` and
+   `QUOTE_INSET` in `messageTextLayout.ts`. */
+.happy-message__plain-blocks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.happy-message__plain-blocks > * {
+    margin: 0;
+}
+
+.happy-message__plain-blocks > blockquote {
+    position: relative;
+    padding-inline-start: 12px;
+    color: var(--text-secondary);
+}
+
+.happy-message__plain-blocks > blockquote::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    inset-block: 2px;
+    width: 2px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+/* On the reader's own tint the words keep full contrast; only the bar is muted. */
+.happy-message[data-own] .happy-message__plain-blocks > blockquote {
+    color: var(--user-message-text);
+}
+
+.happy-message[data-own] .happy-message__plain-blocks > blockquote::before {
+    background: color-mix(in srgb, var(--user-message-text) 45%, transparent);
+}
+
 .happy-message__body[data-body-fold] {
     display: flex;
     flex-direction: column;

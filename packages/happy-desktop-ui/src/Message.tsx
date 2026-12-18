@@ -40,6 +40,7 @@ import type { PersonNameTone } from "./personHue";
 import type { QuoteSources } from "./quoteSources";
 import {
     MESSAGE_PLAIN_FOLD_LABELS,
+    messagePlainTextBlocks,
     messagePlainTextNormalize,
     type MessageBodyFormat,
 } from "./messagePlainText";
@@ -493,7 +494,7 @@ const GUTTER_MARK_PIXELS = 12;
 /**
  * Literal text with the same 16px/24px body type as agent paragraphs. A Happy
  * reference in it reads as what it names, as a link when it can be opened;
- * everything else is exactly as typed.
+ * everything else is exactly as typed, except that `>` lines read as quotes.
  */
 function renderMessagePlainText(
     source: string,
@@ -504,46 +505,79 @@ function renderMessagePlainText(
 ): ReactNode {
     const text = messagePlainTextNormalize(source);
     if (text.length === 0) return null;
+    const blocks = messagePlainTextBlocks(text);
+    const trailingRun =
+        trailing === null || trailing === undefined ? null : (
+            <>
+                {trailingFree ? "\u200b" : "\u00a0"}
+                {trailing}
+            </>
+        );
+    if (blocks.length === 1 && blocks[0]!.kind === "text")
+        return (
+            <p className="happy-message__plain-text" data-happy-desktop-ui="message-plain-text">
+                {renderMessagePlainRuns(text, references)}
+                {trailingRun}
+            </p>
+        );
+    /* The hover time rides the last block, whether a reply or a bare quote. */
     return (
-        <p className="happy-message__plain-text" data-happy-desktop-ui="message-plain-text">
-            {!/happy/iu.test(text)
-                ? text
-                : messagePlainTextSegments(text, references).map((segment, index) =>
-                      segment.type === "text" ? (
-                          // The runs of one body never move, so their order is their identity.
-                          <Fragment key={index}>{segment.text}</Fragment>
-                      ) : segment.type === "link" ? (
-                          <a
-                              className="happy-message__md-link"
-                              data-happy-desktop-ui="message-md-link"
-                              href={segment.href}
-                              key={index}
-                              rel="noopener noreferrer nofollow"
-                              target="_blank"
-                          >
-                              {segment.label}
-                          </a>
-                      ) : references === undefined ? (
-                          <Fragment key={index}>{segment.label}</Fragment>
-                      ) : (
-                          <MessageReferenceLink
-                              href={segment.href}
-                              key={index}
-                              reference={segment.reference}
-                              references={references}
-                          >
-                              {segment.label}
-                          </MessageReferenceLink>
-                      ),
-                  )}
-            {trailing === null || trailing === undefined ? null : (
-                <>
-                    {trailingFree ? "\u200b" : "\u00a0"}
-                    {trailing}
-                </>
-            )}
-        </p>
+        <div
+            className="happy-message__plain-text happy-message__plain-blocks"
+            data-happy-desktop-ui="message-plain-text"
+        >
+            {blocks.map((block, index) => {
+                const runs = (
+                    <>
+                        {renderMessagePlainRuns(block.text, references)}
+                        {index === blocks.length - 1 ? trailingRun : null}
+                    </>
+                );
+                // The blocks of one body never move, so their order is their identity.
+                return block.kind === "quote" ? (
+                    <blockquote key={index}>{runs}</blockquote>
+                ) : (
+                    <p key={index}>{runs}</p>
+                );
+            })}
+        </div>
     );
+}
+
+function renderMessagePlainRuns(
+    text: string,
+    references: MessageReferences | undefined,
+): ReactNode {
+    return !/happy/iu.test(text)
+        ? text
+        : messagePlainTextSegments(text, references).map((segment, index) =>
+              segment.type === "text" ? (
+                  // The runs of one body never move, so their order is their identity.
+                  <Fragment key={index}>{segment.text}</Fragment>
+              ) : segment.type === "link" ? (
+                  <a
+                      className="happy-message__md-link"
+                      data-happy-desktop-ui="message-md-link"
+                      href={segment.href}
+                      key={index}
+                      rel="noopener noreferrer nofollow"
+                      target="_blank"
+                  >
+                      {segment.label}
+                  </a>
+              ) : references === undefined ? (
+                  <Fragment key={index}>{segment.label}</Fragment>
+              ) : (
+                  <MessageReferenceLink
+                      href={segment.href}
+                      key={index}
+                      reference={segment.reference}
+                      references={references}
+                  >
+                      {segment.label}
+                  </MessageReferenceLink>
+              ),
+          );
 }
 
 export function Message(props: MessageProps) {
