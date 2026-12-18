@@ -1,5 +1,14 @@
 import { HappyAgentApiError, type HappyAgentClient } from "@slopus/happy-agent-client";
+import {
+    happyAgentCloudChatGptSetupOpen,
+    type HappyAgentCloudProvidersStore,
+} from "./happyAgentCloudProvidersStore.js";
 import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
+import {
+    happyCloudInterviewCreate,
+    type HappyCloudInterview,
+} from "../happyCloudFlow/happyCloudInterview.js";
+import type { HappyCloudSetupAction } from "../happyCloudFlow/happyCloudOnboardingChatApi.js";
 import {
     plan,
     start as initialFlow,
@@ -19,6 +28,7 @@ import type { HappyAgentThisComputerStore } from "./happyAgentThisComputer.js";
 import {
     happyAgentOnboardingGateStance,
     happyAgentOnboardingGatesComputerFirst,
+    happyAgentOnboardingGatesForAction,
     happyAgentOnboardingGatesRead,
     happyAgentOnboardingChiefStarted,
     happyAgentOnboardingCompletion,
@@ -94,6 +104,7 @@ export interface HappyAgentOnboardingProviders {
 
 export interface HappyAgentOnboardingState {
     readonly completed: boolean;
+    readonly interview?: { readonly completed: boolean };
     readonly desktopHandoff?: HappyAgentOnboardingDesktopHandoff;
     readonly steps: {
         readonly profile: { readonly done: boolean };
@@ -184,6 +195,8 @@ export type HappyAgentOnboardingPluginDialog =
 
 export interface HappyAgentOnboardingSnapshot {
     readonly state?: HappyAgentOnboardingState;
+    /** Present only after a fresh server answer grants access to this creator's chat. */
+    readonly interview?: HappyCloudInterview;
     readonly invites: HappyAgentOnboardingInvites;
     /** The plugin the plugins gate is installing or signing in. */
     readonly pluginConnecting?: string;
@@ -240,6 +253,8 @@ export interface HappyAgentOnboardingStore {
     onboardingCompleteOwed(owed: boolean): void;
     /** The selected connection owns the window, including its setup cover. */
     onboardingShow(shown: boolean, joined?: boolean): void;
+    /** A suggested setup step chosen when completing this server's interview. */
+    setupActionSelect(action: HappyCloudSetupAction): void;
     gateContinue(gateId: string): void;
     inviteEmailUpdate(value: string): void;
     /** Emails an invite to the typed address; a server without email makes a link instead. */
@@ -354,6 +369,8 @@ export function happyAgentOnboardingStoreCreate(
         readonly thisComputer?: () => HappyAgentThisComputerStore | undefined;
         /** The server's plugins, which the plugins gate installs. */
         readonly plugins?: () => HappyAgentPluginsStore | undefined;
+        /** The same provider catalog and sign-in flow as the AI step. */
+        readonly cloudProviders?: () => HappyAgentCloudProvidersStore | undefined;
         /**
          * The onboarding the server last answered, kept by the window, so the
          * first frame already shows the reader's step, or none once finished.
@@ -433,6 +450,10 @@ export function happyAgentOnboardingStoreCreate(
     /** The top-up step was on screen still open: credit landing moves it on. */
     let topUpOpen: string | undefined;
     let walk = initialFlow;
+    let interview: ReturnType<typeof happyCloudInterviewCreate> | undefined;
+    let setupAction: HappyCloudSetupAction | undefined;
+    let dialogRequested = false;
+    let catalogUnsubscribe: (() => void) | undefined;
     let gatePending: string | undefined;
     let discoveryUnsubscribe: (() => void) | undefined;
     let gateError: { gate: string; message: string } | undefined;
@@ -466,6 +487,10 @@ export function happyAgentOnboardingStoreCreate(
     }
     function signInWait() {
         signInRequired = true;
+        interview?.dispose();
+        interview = undefined;
+        setupAction = undefined;
+        dialogRequested = false;
         revision++;
         reading?.abort();
         authorization.abort();
@@ -492,18 +517,36 @@ export function happyAgentOnboardingStoreCreate(
         return true;
     }
 
-    function read(state: HappyAgentOnboardingState, cached = false) {
-        const gates = happyAgentOnboardingGatesRead(state);
+    function read(state: HappyAgentOnboardingState, cached = false, selecting = false) {
+        let gates = happyAgentOnboardingGatesRead(state);
+        if (gates && options.thisComputer) gates = happyAgentOnboardingGatesComputerFirst(gates);
+        let reselect = false;
+        if (state.desktopHandoff && state.desktopHandoff.state !== "none") {
+            setupAction = undefined;
+            dialogRequested = false;
+        } else if (gates && setupAction && !cached) {
+            const step = setupAction === "github" ? "plugins" : "inference";
+            const ordered = happyAgentOnboardingGatesForAction(
+                gates,
+                setupAction,
+                !selecting && (walk.pinned === step || walk.passed.has(step)),
+            );
+            if (ordered === gates) {
+                setupAction = undefined;
+                dialogRequested = false;
+            } else {
+                reselect = selecting || !!walk.answer?.cached;
+                gates = ordered;
+            }
+        }
         const retry = handoffRetry === "ready";
         if (retry) handoffRetry = undefined;
         send({
             type: "read",
             cached,
             retry,
-            gates:
-                gates && options.thisComputer
-                    ? happyAgentOnboardingGatesComputerFirst(gates)
-                    : gates,
+            reselect,
+            gates,
             ...happyAgentOnboardingSummaryRead(state),
         });
         if (walk.handoff !== "submitted") {
@@ -572,7 +615,13 @@ export function happyAgentOnboardingStoreCreate(
         if (walk.covered && walk.answer && walk.screen.kind !== "landing")
             send({ type: "settled" });
         const flow = flowOf();
-        const { flow: _previous, chiefIntro: _intro, pluginDialog, ...rest } = next;
+        const {
+            flow: _previous,
+            chiefIntro: _intro,
+            interview: _history,
+            pluginDialog,
+            ...rest
+        } = next;
         const chiefIntro = chiefIntroOf(next.state);
         // GitHub sent the person back connected: the dialog that sent them there is done.
         const gate = flow?.current;
@@ -583,6 +632,7 @@ export function happyAgentOnboardingStoreCreate(
             gate.plugins.some((entry) => entry.id === HAPPY_AGENT_PLUGIN_GITHUB && entry.active);
         snapshot = {
             ...rest,
+            ...(interview ? { interview: interview.store } : {}),
             covered: walk.covered,
             ...(flow ? { flow } : {}),
             ...(chiefIntro ? { chiefIntro } : {}),
@@ -590,6 +640,7 @@ export function happyAgentOnboardingStoreCreate(
         };
         poll();
         for (const listener of listeners) listener();
+        connectionFollow();
         completeOwedSynchronize();
         computer.gateUpdate(
             flow?.gates.find((gate) => gate.kind === "computer"),
@@ -799,11 +850,21 @@ export function happyAgentOnboardingStoreCreate(
             return;
         sessionBinding = binding;
         signInRequired = false;
+        if (state.interview?.completed === true && options.cloudRequest) {
+            interview ??= happyCloudInterviewCreate(options.cloudRequest);
+        } else {
+            interview?.dispose();
+            interview = undefined;
+        }
         const changed = !deepEqual(snapshot.state, state);
         if (changed || walk.answer?.cached || handoffRetry === "ready") {
             read(state);
             if (changed) options.onStateChange?.(state);
-        } else if (snapshot.available && !snapshot.error) {
+        } else if (
+            snapshot.available &&
+            !snapshot.error &&
+            snapshot.interview === interview?.store
+        ) {
             poll();
             return;
         }
@@ -1257,6 +1318,9 @@ export function happyAgentOnboardingStoreCreate(
             });
     };
     const stop = (): void => {
+        catalogStop();
+        interview?.dispose();
+        interview = undefined;
         controller?.abort();
         controller = undefined;
         if (walk.screen.kind === "finishing") {
@@ -1284,7 +1348,8 @@ export function happyAgentOnboardingStoreCreate(
             clearTimeout(handoffRetry);
             handoffRetry = "ready";
         }
-        snapshot = { ...snapshot, available: false, pending: false };
+        const { interview: _history, ...rest } = snapshot;
+        snapshot = { ...rest, available: false, pending: false };
         mobileUnsubscribe?.();
         mobileUnsubscribe = undefined;
         if (retry) clearTimeout(retry);
@@ -1356,6 +1421,101 @@ export function happyAgentOnboardingStoreCreate(
                 refresh();
             });
     };
+    function githubDialogOpen() {
+        dialogRequested = false;
+        const form = pluginBrowserSignIn(HAPPY_AGENT_PLUGIN_GITHUB)
+            ? undefined
+            : pluginFormFor(HAPPY_AGENT_PLUGIN_GITHUB);
+        publish({
+            ...snapshot,
+            pluginDialog: { kind: "github", waiting: false, ...(form ? { form } : {}) },
+        });
+    }
+    function catalogStop() {
+        catalogUnsubscribe?.();
+        catalogUnsubscribe = undefined;
+    }
+    // Open the selected dialog once, after admission, profile and the live
+    // gate's own permissions. Cancel the observer when the step leaves view.
+    function connectionFollow() {
+        const flow = snapshot.flow;
+        const gate = flow?.current;
+        if (
+            !dialogRequested ||
+            walk.top === "other" ||
+            flow?.screen !== "walking" ||
+            (flow.stance && flow.stance !== "act") ||
+            walk.answer?.cached ||
+            signInRequired ||
+            disposed ||
+            !gate ||
+            gate.kind !== (setupAction === "github" ? "plugins" : "inference")
+        ) {
+            catalogStop();
+            return;
+        }
+        if (!gate.canComplete || gate.status !== "open") {
+            dialogRequested = false;
+            catalogStop();
+            return;
+        }
+        if (gate.kind === "inference") {
+            const providers = options.cloudProviders?.();
+            if (!providers) return;
+            catalogUnsubscribe ??= providers.subscribe(connectionFollow);
+            const catalog = providers.get();
+            // Permissions, providers and supported sign-ins arrive independently.
+            if (
+                !catalog.add &&
+                !catalog.error &&
+                (catalog.loading || !catalog.permissionsKnown || !catalog.signIns.has("codex"))
+            )
+                return;
+            dialogRequested = false;
+            catalogStop();
+            if (!catalog.add && !catalog.error && (catalog.teamAllowed || catalog.privateAllowed))
+                happyAgentCloudChatGptSetupOpen(
+                    providers,
+                    catalog.teamAllowed ? "team" : "private",
+                );
+            return;
+        }
+        const plugins = options.plugins?.();
+        if (
+            !plugins ||
+            !gate.plugins.some(
+                (entry) =>
+                    entry.id === HAPPY_AGENT_PLUGIN_GITHUB && !entry.active && !entry.defaultOn,
+            )
+        ) {
+            dialogRequested = false;
+            catalogStop();
+            return;
+        }
+        catalogUnsubscribe ??= plugins.subscribe(connectionFollow);
+        const catalog = plugins.get();
+        if (catalog.loading) return;
+        dialogRequested = false;
+        catalogStop();
+        if (
+            !snapshot.pluginDialog &&
+            catalog.plugins.some(
+                (entry) =>
+                    entry.id === HAPPY_AGENT_PLUGIN_GITHUB &&
+                    entry.kind === "integration" &&
+                    entry.authMethods.some(
+                        (method) => method.type === "oauth" || method.type === "fields",
+                    ),
+            ) &&
+            !catalog.installations.some(
+                (entry) =>
+                    entry.pluginId === HAPPY_AGENT_PLUGIN_GITHUB &&
+                    entry.available &&
+                    entry.status === "active",
+            )
+        )
+            githubDialogOpen();
+    }
     return {
         mobile,
         computer,
@@ -1388,6 +1548,17 @@ export function happyAgentOnboardingStoreCreate(
             publish(snapshot);
             void land();
         },
+        setupActionSelect(action) {
+            if (disposed || replaced || signInRequired || !options.cloudRequest) return;
+            catalogStop();
+            setupAction = action;
+            dialogRequested = action === "github" || action === "chatgpt";
+            if (snapshot.state && !walk.answer?.cached) {
+                read(snapshot.state, false, true);
+                publish(snapshot);
+            }
+            refresh();
+        },
         gateContinue,
         inviteEmailUpdate(value) {
             const { error: _cleared, ...invites } = snapshot.invites;
@@ -1408,13 +1579,7 @@ export function happyAgentOnboardingStoreCreate(
                 return;
             }
             // Without the App, the token is the only way in, so its form is the dialog.
-            const form = pluginBrowserSignIn(HAPPY_AGENT_PLUGIN_GITHUB)
-                ? undefined
-                : pluginFormFor(HAPPY_AGENT_PLUGIN_GITHUB);
-            publish({
-                ...snapshot,
-                pluginDialog: { kind: "github", waiting: false, ...(form ? { form } : {}) },
-            });
+            githubDialogOpen();
         },
         pluginDialogClose() {
             if (!snapshot.pluginDialog) return;

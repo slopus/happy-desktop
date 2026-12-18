@@ -82,3 +82,40 @@ it("copies locally without sending a message", async () => {
         vi.unstubAllGlobals();
     }
 });
+
+it.each([true, false])(
+    "routes connection cards through available settings and plugin controls (available: %s)",
+    async (available) => {
+        const pluginOpen = vi.fn();
+        const settingsOpen = vi.fn();
+        const linkOpen = vi.fn();
+        const messageSend = vi.fn(async () => {});
+        const host = conversationGenUiHostCreate({
+            workspace: { messageSend },
+            conversationId: "origin" as HappyAgentSessionId,
+            writable: true,
+            online: () => true,
+            linkOpen,
+            ...(available ? { pluginOpen } : {}),
+            settingsLinks: {
+                has: (page) =>
+                    available && ["providers/add", "providers/add/openai"].includes(page),
+                open: settingsOpen,
+            },
+        });
+        const provider = { type: "open", url: "happy://settings/providers/add" } as const;
+        const chatgpt = { type: "open", url: "happy://settings/providers/add/openai" } as const;
+        expect(host.actionAvailable?.(chatgpt)).toBe(available);
+        expect(host.actionAvailable?.(provider)).toBe(available);
+        expect(host.actionsSupported.has("plugin")).toBe(available);
+        await host.onAction("connection", { type: "plugin", plugin: { id: "github" } });
+        await host.onAction("connection-2", provider);
+        await host.onAction("connection-3", chatgpt);
+        expect(pluginOpen.mock.calls).toEqual(available ? [["github"]] : []);
+        expect(settingsOpen.mock.calls).toEqual(
+            available ? [["providers/add"], ["providers/add/openai"]] : [],
+        );
+        expect(linkOpen).not.toHaveBeenCalled();
+        expect(messageSend).not.toHaveBeenCalled();
+    },
+);

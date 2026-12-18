@@ -25,6 +25,8 @@ export type OnboardingEvent =
           cached?: boolean;
           /** First fresh answer after a failed completion's backoff. */
           retry?: boolean;
+          /** An explicit chat choice arrived after bootstrap had already picked a step. */
+          reselect?: boolean;
       }
     | { type: "leave"; gate: string }
     | { type: "completed"; ticket: number; agent?: string }
@@ -195,7 +197,10 @@ export function step(flow: OnboardingFlow, event: OnboardingEvent): Next {
                     answer: event,
                     handoff: undefined,
                     screen: flow.handoff && screen.kind === "walking" ? { kind: "away" } : screen,
-                    pinned: flow.handoff ? undefined : pinned,
+                    pinned:
+                        flow.handoff || (event.reselect && pinned !== "profile")
+                            ? undefined
+                            : pinned,
                 });
             // Ownership can move to the paired desktop if a new blocker
             // appears. Never inherit a pin or an obligation from disk.

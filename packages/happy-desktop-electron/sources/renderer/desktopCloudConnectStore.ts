@@ -18,6 +18,7 @@ import {
     type HappyCloudOnboardingChatPendingKeeper,
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStore,
+    type HappyCloudSetupAction,
     type HappyCloudDeviceSignInState,
     type ServerAccess,
     type ServerSessionsStore,
@@ -172,7 +173,7 @@ export interface DesktopCloudConnectServers {
         created?: { readonly picture?: HappyAgentAvatarImage },
     ): Promise<Done>;
     /** `open`: shows the server, which is in this app and connected. */
-    open(connectionId: string, joined?: boolean): void;
+    open(connectionId: string, joined?: boolean, action?: HappyCloudSetupAction): void;
     /** A kept server whose own sign-in ended: shown as itself, with its "Sign in again". */
     signInShow?(connectionId: string): void;
 }
@@ -361,6 +362,9 @@ export function desktopCloudConnectStoreCreate(input: {
         | { readonly server: string; readonly store: HappyCloudOnboardingChatStore }
         | undefined;
     let chatShown: (() => void) | undefined;
+    // A shortcut only for the server just named, while this same admission
+    // attempt connects it or waits for its reservation to be admitted.
+    let chatSetup: { server: string; action: HappyCloudSetupAction } | undefined;
     const chatHost = cloud.onboardingChatCall
         ? { call: cloud.onboardingChatCall.bind(cloud) }
         : undefined;
@@ -730,6 +734,9 @@ export function desktopCloudConnectStoreCreate(input: {
                 if (chat?.store !== store) return;
                 if (output.type === "sessionExpired") return void send({ type: "sessionEnded" });
                 chatServerKnow(output.server, false);
+                chatSetup = output.action
+                    ? { server: output.server.name, action: output.action }
+                    : undefined;
                 send({ type: "chatCompleted", server: output.server.name });
             },
         });
@@ -931,7 +938,10 @@ export function desktopCloudConnectStoreCreate(input: {
             case "open": {
                 const joined = fresh.has(effect.server) || made?.server === effect.server;
                 joinedReport(effect.server);
-                return input.servers.open(happyCloudConnectionId(effect.server), joined);
+                const id = happyCloudConnectionId(effect.server);
+                if (chatSetup?.server === effect.server)
+                    return input.servers.open(id, joined, chatSetup.action);
+                return input.servers.open(id, joined);
             }
             case "signOut": {
                 made = undefined;
@@ -1055,6 +1065,12 @@ export function desktopCloudConnectStoreCreate(input: {
         const taken = event.type === "answer" && happyCloudFlowWaits(before) === event.ticket;
         const [next, effects] = happyCloudFlowStep(flow, event);
         flow = next;
+        if (
+            !("server" in next.screen) ||
+            next.screen.server !== chatSetup?.server ||
+            next.screen.kind === "banned"
+        )
+            chatSetup = undefined;
         if (next.screen !== before) replacement = undefined;
         if (!("home" in next.screen) || next.screen.kind === "list") acquiredClear();
         const words = taken ? answer?.words : undefined;
@@ -1107,6 +1123,7 @@ export function desktopCloudConnectStoreCreate(input: {
         chatFollow(next.screen);
         for (const effect of effects) run(effect);
         if (next.screen.kind === "closed" || next.screen.kind === "entered") {
+            chatSetup = undefined;
             if (!quiet) deviceAccount = undefined;
             if (made) fresh.delete(made.server);
             made = undefined;

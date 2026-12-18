@@ -1,3 +1,12 @@
+import type { ConversationGenUiDocument } from "../conversation/conversationEntry.js";
+import {
+    happyCloudOnboardingQuestionRead,
+    type HappyCloudOnboardingQuestion,
+} from "./happyCloudOnboardingQuestion.js";
+import {
+    genUiConnectionDocumentRead,
+    type GenUiConnection,
+} from "../conversation/genUiConnection.js";
 /*
  * Happy Cloud's onboarding chat, as the account API serves it: the one typed
  * module that knows its wire shapes. The shell holds the account's bearer and
@@ -7,6 +16,9 @@
 
 /** Where a server's onboarding chat stands. */
 export type HappyCloudOnboardingChatStatus = "working" | "waiting" | "completable" | "completed";
+
+/** The only setup destinations a finished interview can offer. */
+export type HappyCloudSetupAction = GenUiConnection;
 
 /** One message of the transcript. It never changes once sent. */
 export interface HappyCloudOnboardingChatItem {
@@ -28,7 +40,11 @@ export interface HappyCloudOnboardingChatOption {
 export type HappyCloudOnboardingChatInput =
     | { readonly kind: "none" }
     | { readonly kind: "text"; readonly placeholder: string | null }
-    | { readonly kind: "options"; readonly options: readonly HappyCloudOnboardingChatOption[] };
+    | {
+          readonly kind: "options";
+          readonly options: readonly HappyCloudOnboardingChatOption[];
+          readonly question?: HappyCloudOnboardingQuestion;
+      };
 
 /** The server the chat belongs to, under its current name. */
 export interface HappyCloudOnboardingChatServer {
@@ -45,8 +61,11 @@ export interface HappyCloudOnboardingChatRead {
     readonly input: HappyCloudOnboardingChatInput;
     /** The agent item `input` answers, and an answer's idempotency key; `null` when none is asked. */
     readonly awaiting: string | null;
+    /** A separate, explicit invitation to type alongside choices or an offer. */
+    readonly textReplyTo?: string;
     readonly server: HappyCloudOnboardingChatServer;
     readonly cursor: string;
+    readonly setupUi?: ConversationGenUiDocument;
 }
 
 /** What became of an answer: taken as `item`, or no longer asked for. */
@@ -170,6 +189,21 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     };
 }
 
+/** The account chat and the creator's read-only history use the same items. */
+export function happyCloudOnboardingChatItemsRead(
+    body: unknown,
+): readonly HappyCloudOnboardingChatItem[] | undefined {
+    const items = objectOf(body)?.items;
+    if (!Array.isArray(items)) return undefined;
+    const seen = new Set<string>();
+    return items.flatMap((value) => {
+        const item = itemRead(value);
+        if (!item || !item.id || seen.has(item.id)) return [];
+        seen.add(item.id);
+        return [item];
+    });
+}
+
 function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
     const input = objectOf(value);
     switch (input?.kind) {
@@ -210,16 +244,31 @@ export function happyCloudOnboardingChatReadParse(
     const cursor = stringOf(json?.cursor);
     const input = inputRead(json?.input);
     if (!json || !status || !server || cursor === undefined || !input) return undefined;
-    if (!Array.isArray(json.items)) return undefined;
-    const items = json.items.flatMap((value) => {
-        const item = itemRead(value);
-        return item ? [item] : [];
-    });
+    const items = happyCloudOnboardingChatItemsRead(json);
+    if (!items) return undefined;
+    const setupUi =
+        status === "completable" ? genUiConnectionDocumentRead(json.setup_ui) : undefined;
+    const question =
+        status === "waiting" && awaiting && input.kind === "options"
+            ? happyCloudOnboardingQuestionRead(json.question_ui, awaiting, input.options)
+            : undefined;
+    const textReplyTo = stringOf(json.text_reply_to);
+    const acceptsText =
+        textReplyTo &&
+        ((status === "waiting" && input.kind === "options" && awaiting === textReplyTo) ||
+            (status === "completable" && input.kind === "none" && awaiting === null));
     // `input` counts only while the agent waits for it.
     return {
         status,
         items,
-        input: status === "waiting" ? input : { kind: "none" },
+        ...(setupUi ? { setupUi } : {}),
+        ...(acceptsText ? { textReplyTo } : {}),
+        input:
+            status !== "waiting"
+                ? { kind: "none" }
+                : question && input.kind === "options"
+                  ? { ...input, question }
+                  : input,
         awaiting: status === "waiting" ? awaiting : null,
         server,
         cursor,

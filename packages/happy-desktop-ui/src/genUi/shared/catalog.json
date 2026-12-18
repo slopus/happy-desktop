@@ -1343,9 +1343,16 @@
                 },
                 "role": {
                     "type": {
-                        "enum": ["plain", "item", "tile"]
+                        "enum": [
+                            "plain",
+                            "item",
+                            "tile",
+                            "connect_github",
+                            "connect_inference",
+                            "connect_chatgpt"
+                        ]
                     },
-                    "description": "What is being pressed, so the platform can give a list row or a card its full-area highlight.",
+                    "description": "What is being pressed, so the platform can give a list row or a card its full-area highlight. Connection roles use the matching native setup row and fixed destination only.",
                     "default": "plain"
                 },
                 "group": {

@@ -675,6 +675,7 @@ export function happyAgentConnectionOpen(input: {
                   onSessionChanged: input.deps.sessionChanged,
                   ...(input.thisComputerHost ? { thisComputer: () => client.thisComputer() } : {}),
                   plugins: () => client.plugins(),
+                  cloudProviders: () => client.cloudProviders(),
                   creator: () => desktopCloudServerCreated(input.happyAgentId),
                   ...(input.deps.cloudObserve
                       ? { onCompleted: input.deps.cloudObserve.onboardingCompleted }

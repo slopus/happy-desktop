@@ -1,5 +1,6 @@
 import {
     happyAgentCloudConnectionName,
+    happyAgentCloudChatGptSetupOpen,
     happyAgentInferenceDiscoveryName,
 } from "happy-desktop-state";
 import type {
@@ -124,12 +125,10 @@ function providerOpen(
     to: "team" | "private",
     onboarding: boolean,
 ): void {
+    if (onboarding && provider === "chatgpt" && way === "plan")
+        return happyAgentCloudChatGptSetupOpen(store, to);
     store.addOpen({ flow: providerFlow(provider, way), to });
-    if (
-        way === "plan" &&
-        (provider !== "chatgpt" || !onboarding || store.get().browserSignIns.has("codex"))
-    )
-        store.signInStart();
+    if (way === "plan") store.signInStart();
 }
 
 /**

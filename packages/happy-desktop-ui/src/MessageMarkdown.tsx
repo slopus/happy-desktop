@@ -289,11 +289,15 @@ function remarkInlineLayouts() {
         }
     };
 }
+/** Account interview messages may use ordinary Markdown typography, but never
+ * interactive links, image sources, diagrams, inline layouts or other embeds. */
+export const ExternalMarkdownContext = createContext(false);
 function SizedMarkdown({ children }: { children: string }) {
     const cache = useContext(MarkdownLayoutCacheContext);
+    const external = useContext(ExternalMarkdownContext);
     return (
         <MemoMarkdown
-            components={markdownComponents}
+            components={external ? externalMarkdownComponents : markdownComponents}
             urlTransform={messageUrlTransform}
             remarkPlugins={[
                 ...MESSAGE_MARKDOWN_REMARK_PLUGINS,
@@ -1042,6 +1046,17 @@ const markdownComponents: Components = {
     h4: headingOverride("h4"),
     h5: headingOverride("h5"),
     h6: headingOverride("h6"),
+};
+const externalMarkdownComponents: Components = {
+    ...markdownComponents,
+    a: ({ children }) => <>{children}</>,
+    img: ({ alt }) => <>{alt}</>,
+    div: ({ children }) => <>{children}</>,
+    span: ({ children }) => <>{children}</>,
+    sup: ({ children }) => <sup>{children}</sup>,
+    pre: ({ children }) => <pre className="happy-message__code-block">{children}</pre>,
+    blockquote: ({ children }) => <blockquote>{children}</blockquote>,
+    input: ({ checked }) => <>{checked ? "☑" : "☐"}</>,
 };
 /**
  * Keeps every Happy address a link carries, well-formed or not, so the link

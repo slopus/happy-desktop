@@ -1263,6 +1263,15 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
     width: 100%;
     min-width: 0;
 }
+.gen-ui-message__measure[data-connection-actions] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.gen-ui-message__measure[data-connection-actions] .gen-ui {
+    container-type: normal;
+}
 
 /* ---- Forms ---------------------------------------------------------------------- */
 
@@ -1591,4 +1600,14 @@ button.gen-ui-press[data-role="tile"]:hover:not(:disabled) .gen-ui-image {
 
 .gen-ui-form-note[data-tone="danger"] {
     color: var(--text-destructive);
+}
+
+.gen-ui-connect.happy-button {
+    align-self: flex-start;
+    width: fit-content;
+}
+.gen-ui-connect .happy-button__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }

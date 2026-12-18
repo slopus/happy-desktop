@@ -341,7 +341,7 @@ const RESERVED = {
     waitlist: { ...STEVE, joined: true },
 };
 
-function world() {
+function world(chat?: NonNullable<DesktopHappyCloud["onboardingChatCall"]>) {
     vi.useFakeTimers();
     const list = held<[], Result<"serversList">>();
     const account = held<[], Result<"accountRead">>();
@@ -358,6 +358,20 @@ function world() {
     const cloud = {
         ...cloudCreate(async () => ({ ok: true, value: undefined })),
         serversList: list.fn,
+        ...(chat
+            ? {
+                  onboardingChatCall: chat,
+                  serversRead: async () => {
+                      const listed = await list.fn();
+                      return listed.ok
+                          ? {
+                                ok: true as const,
+                                value: { servers: listed.value, onboardingChat: true },
+                            }
+                          : listed;
+                  },
+              }
+            : {}),
         accountRead: account.fn,
         availability: async () => ({ ok: true as const, value: { available: true as const } }),
         serverCreate: create.fn,
@@ -455,6 +469,209 @@ it("creates a server, connects it, and opens it once it is entered", async () =>
     expect(w.open.mock.calls).toEqual([["cloud-acme", true]]);
     expect(w.keep.waiting).toEqual([]);
 });
+
+it("retries free text at an offer with the original anchor and keeps normal completion after a worker failure", async () => {
+    const offer = {
+        server: { ...ACME, name: "new-temp" },
+        status: "completable",
+        input: { kind: "none" },
+        awaiting: null,
+        text_reply_to: "offer",
+        cursor: "a",
+        items: [{ id: "offer", role: "agent", text: "You may connect ChatGPT now." }],
+    };
+    const result = (body: object) => ({ ok: true as const, value: { status: 200, body } });
+    let messages = 0;
+    const call = vi.fn<NonNullable<DesktopHappyCloud["onboardingChatCall"]>>(async (request) => {
+        switch (request.kind) {
+            case "create":
+                return result({ server: offer.server });
+            case "read":
+                return request.after ? new Promise(() => undefined) : result(offer);
+            case "message":
+                if (++messages === 1) return { ok: false, code: "unreachable", message: "Dropped" };
+                return result({
+                    ...offer,
+                    cursor: "b",
+                    text_reply_to: undefined,
+                    answer: { outcome: "accepted", reply_to: "offer" },
+                    items: [{ id: "mine", role: "user", text: "Can I connect later?" }],
+                });
+            case "complete":
+                return result({ server: ACME });
+        }
+    });
+    const w = world(call);
+    await w.opened([]);
+    const chat = w.store.chat()!;
+    expect(chat.get().textReplyTo).toBe("offer");
+    chat.textUpdate("  Can I connect later?  ");
+    chat.textSubmit("offer");
+    chat.completeTap(undefined, "offer");
+    await settle();
+    expect(chat.get().pending?.replyTo).toBe("offer");
+    await vi.advanceTimersByTimeAsync(5_000);
+    const sent = call.mock.calls.filter(([request]) => request.kind === "message");
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toEqual([
+        {
+            kind: "message",
+            serverId: ACME.id,
+            replyTo: "offer",
+            content: { text: "Can I connect later?" },
+            after: "a",
+        },
+    ]);
+    expect(sent[1]).toEqual(sent[0]);
+    expect(chat.get().textReplyTo).toBeUndefined();
+    expect(chat.get().pending).toBeUndefined();
+    chat.textUpdate("Do not send");
+    chat.textSubmit("offer");
+    chat.completeTap(undefined, "offer");
+    expect(call.mock.calls.some(([request]) => request.kind === "complete")).toBe(false);
+    chat.completeTap();
+    await settle();
+    expect(messages).toBe(2);
+    expect(call.mock.calls.filter(([request]) => request.kind === "complete")).toHaveLength(1);
+});
+
+it.each(["github", "inference", "chatgpt", undefined] as const)(
+    "finishes a new account's interview once and waits for admission before opening %s",
+    async (choice) => {
+        const temporary = { ...ACME, name: "new-temp" };
+        const setup_ui = {
+            genuiRender: 1,
+            compiler: "1.0.0",
+            root: "stack",
+            elements: {
+                stack: {
+                    type: "box",
+                    props: { gap: "blocks" },
+                    children: [choice === "github" ? "code" : "ai"],
+                },
+                code: {
+                    type: "press",
+                    props: {
+                        role: "connect_github",
+                        action: { type: "plugin", plugin: { id: "github" } },
+                    },
+                },
+                ai: {
+                    type: "press",
+                    props: {
+                        role: choice === "chatgpt" ? "connect_chatgpt" : "connect_inference",
+                        action: {
+                            type: "open",
+                            url:
+                                choice === "chatgpt"
+                                    ? "happy://settings/providers/add/openai"
+                                    : "happy://settings/providers/add",
+                        },
+                    },
+                },
+            },
+        };
+        let messages = 0;
+        const result = (body: object) => ({ ok: true as const, value: { status: 200, body } });
+        const server = { server: temporary, cursor: "last", input: { kind: "none" } };
+        const call = vi.fn<NonNullable<DesktopHappyCloud["onboardingChatCall"]>>(
+            async (request) => {
+                switch (request.kind) {
+                    case "create":
+                        return result({ server: temporary });
+                    case "read":
+                        if (request.after) return new Promise(() => undefined);
+                        if (!choice) return result({ ...server, status: "completable", items: [] });
+                        return result({
+                            ...server,
+                            status: "waiting",
+                            awaiting: "q1",
+                            input: { kind: "text" },
+                            items: [{ id: "q1", role: "agent", text: "What will you build?" }],
+                            setup_ui,
+                        });
+                    case "message":
+                        // The service took the answer but the first response was lost.
+                        if (choice === "inference" && ++messages === 1)
+                            return {
+                                ok: false,
+                                code: "unreachable",
+                                message: "Connection dropped",
+                            };
+                        return result({
+                            ...server,
+                            status: "completable",
+                            cursor: "done",
+                            answer: { outcome: "accepted", reply_to: "q1" },
+                            items: [
+                                { id: "u1", role: "user", text: "A rocket" },
+                                { id: "q2", role: "agent", text: "All set" },
+                            ],
+                            setup_ui,
+                        });
+                    case "complete":
+                        return result({ server: ACME });
+                }
+            },
+        );
+        const w = world(call);
+        await w.opened([]);
+        const chat = w.store.chat()!;
+        if (choice) {
+            expect(chat.get().setupUi).toBeUndefined();
+            chat.completeTap();
+            expect(chat.get().completing).toBe(false);
+            chat.textUpdate(" A rocket ");
+            chat.textSubmit("q1");
+            await settle();
+            if (choice === "inference") {
+                expect(chat.get().pending?.replyTo).toBe("q1");
+                await vi.advanceTimersByTimeAsync(5_000);
+                const sent = call.mock.calls.filter(([request]) => request.kind === "message");
+                expect(sent).toHaveLength(2);
+                expect(sent[0]).toEqual(sent[1]);
+            }
+            expect(call).toHaveBeenCalledWith({
+                kind: "message",
+                serverId: ACME.id,
+                replyTo: "q1",
+                content: { text: "A rocket" },
+                after: "last",
+            });
+            expect(chat.get().setupUi?.elements.root?.children).toEqual([choice]);
+            chat.completeTap(choice === "github" ? "chatgpt" : "github");
+            expect(chat.get().completing).toBe(false);
+        } else {
+            chat.completeTap("github");
+            expect(chat.get().completing).toBe(false);
+        }
+        chat.completeTap(choice);
+        chat.completeTap();
+        await settle();
+        expect(call.mock.calls.filter(([request]) => request.kind === "complete")).toEqual([
+            [{ kind: "complete", serverId: ACME.id }],
+        ]);
+        await w.connected();
+        if (choice === "github") {
+            w.ask.next().answer({ ok: true, access: "waitlisted" });
+            await settle();
+            w.keep.next().answer({ ok: true });
+            await settle();
+            expect(w.open).not.toHaveBeenCalled();
+            expect(w.enter.waiting).toEqual([]);
+            await vi.advanceTimersByTimeAsync(5_000);
+        }
+        w.ask.next().answer({ ok: true, access: "active" });
+        await settle();
+        expect(w.open).not.toHaveBeenCalled();
+        w.enter.next().answer({ ok: true });
+        await settle();
+        // A waitlisted membership was already reported when kept.
+        expect(w.open.mock.calls).toEqual([
+            choice ? ["cloud-acme", choice !== "github", choice] : ["cloud-acme", true],
+        ]);
+    },
+);
 
 it("shows You're on the waitlist only once the sign-in is saved, asks again every five seconds, and opens the server once let in", async () => {
     const w = world();

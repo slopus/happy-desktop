@@ -1,3 +1,4 @@
+import { genUiConnectionTarget } from "happy-desktop-state";
 /*
  * Gen UI render documents: what the daemon compiles a model's Gen UI document
  * into, and the only form a client draws. A render document is a flat map of
@@ -400,7 +401,13 @@ export type GenUiPress = Keyed & {
     /** Absent: the child is drawn, not tappable. */
     readonly action?: GenUiAction;
     /** What is pressed: `item` and `tile` highlight their whole area. */
-    readonly role: "plain" | "item" | "tile";
+    readonly role:
+        | "plain"
+        | "item"
+        | "tile"
+        | "connect_github"
+        | "connect_inference"
+        | "connect_chatgpt";
     readonly group?: string;
     readonly children: readonly GenUiRenderNode[];
 };
@@ -1207,6 +1214,24 @@ function element(walk: Walk, key: string, source: Json | undefined): GenUiRender
             };
         }
         case "press": {
+            const connection = genUiConnectionTarget(props.role, props.action);
+            if (
+                props.role === "connect_github" ||
+                props.role === "connect_inference" ||
+                props.role === "connect_chatgpt"
+            ) {
+                const run = action(props.action);
+                if (!connection || !run) return undefined;
+                // Keep the compiler's fallback text in the parsed document. The
+                // native row supplies its identity and never mounts these children.
+                return {
+                    key,
+                    type: "press",
+                    role: props.role,
+                    action: run,
+                    children: children().filter((child) => child.type === "text"),
+                };
+            }
             const run = action(props.action);
             const group = text(props.group);
             return {

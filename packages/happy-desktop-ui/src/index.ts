@@ -1931,3 +1931,5 @@ export {
     type SpaceManagementProps,
     type HappyAgentSpaceViewerProps,
 } from "./pages/spaces/HappyAgentSpaceViewer";
+
+export * from "./AgentConversation";

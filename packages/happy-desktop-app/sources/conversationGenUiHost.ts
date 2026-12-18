@@ -1,5 +1,7 @@
 import {
     UserError,
+    GEN_UI_PROVIDER_ADD,
+    GEN_UI_CHATGPT_ADD,
     happyAgentSpaceLinkParse,
     parseHappyUrl,
     type HappyAgentGenUiActionResult,
@@ -97,6 +99,15 @@ export function conversationGenUiHostCreate(input: {
     if (input.computeApprovals) supported.push("compute_approval");
     return {
         actionsSupported: new Set(supported),
+        actionAvailable: (action) => {
+            if (action.type !== "open") return true;
+            if (action.url === GEN_UI_CHATGPT_ADD)
+                return input.settingsLinks?.has("providers/add/openai") === true;
+            return (
+                action.url !== GEN_UI_PROVIDER_ADD ||
+                input.settingsLinks?.has("providers/add") === true
+            );
+        },
         ...(input.clusterSecrets && input.writable ? { clusterSecrets: input.clusterSecrets } : {}),
         ...(input.computeApprovals ? { computeApprovals: input.computeApprovals } : {}),
         ...(input.teamComputers ? { teamComputers: input.teamComputers } : {}),

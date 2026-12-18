@@ -6,7 +6,7 @@
  * machine owner and the active agent directly.
  */
 export interface ConversationAuthor {
-    readonly agentRole?: "default";
+    readonly agentRole?: "default" | "external";
     readonly id: string;
     readonly userId?: string;
     readonly avatar?: { readonly thumbhash: string };

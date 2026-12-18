@@ -1,4 +1,9 @@
 import {
+    composerSourceOf,
+    composerStoreCreate,
+    type ComposerSource,
+} from "../modules/composer/composerState.js";
+import {
     HAPPY_CLOUD_ONBOARDING_CHAT_WAIT_MAX,
     happyCloudOnboardingChatComplete,
     happyCloudOnboardingChatRead,
@@ -11,6 +16,7 @@ import {
     type HappyCloudOnboardingChatResult,
     type HappyCloudOnboardingChatServer,
     type HappyCloudOnboardingChatStatus,
+    type HappyCloudSetupAction,
 } from "./happyCloudOnboardingChatApi.js";
 
 /** An answer on its way: to which agent item, what it says, and how it reads in its bubble. */
@@ -43,8 +49,11 @@ export interface HappyCloudOnboardingChatSnapshot {
     readonly input: HappyCloudOnboardingChatInput;
     /** The agent item `input` belongs to, which an answer replies to; `null` when none is asked. */
     readonly awaiting: string | null;
-    /** What is typed into the text field. */
-    readonly text: string;
+    /** The currently offered free-form alternative, validated against the full transcript. */
+    readonly textReplyTo?: string;
+    /** Suggestions for this final answer. Completing without choosing one is always valid. */
+    readonly setupUi?: HappyCloudOnboardingChatRead["setupUi"];
+    readonly selectedAction?: HappyCloudSetupAction;
     /** The person's answer on its way, drawn as theirs until the transcript has it. */
     readonly pending?: { readonly replyTo: string; readonly text: string };
     /** Complete was tapped and the server's real name is being settled. */
@@ -62,7 +71,11 @@ export interface HappyCloudOnboardingChatSnapshot {
 
 export type HappyCloudOnboardingChatOutput =
     /** Over: the server, under its real name, is connected as any server is. */
-    | { readonly type: "chatCompleted"; readonly server: HappyCloudOnboardingChatServer }
+    | {
+          readonly type: "chatCompleted";
+          readonly server: HappyCloudOnboardingChatServer;
+          readonly action?: HappyCloudSetupAction;
+      }
     /** The account's session is over. */
     | { readonly type: "sessionExpired" };
 
@@ -74,17 +87,19 @@ export type HappyCloudOnboardingChatOutput =
  * waits in its keeper.
  */
 export interface HappyCloudOnboardingChatStore {
+    readonly composer: ComposerSource;
     get(): HappyCloudOnboardingChatSnapshot;
     subscribe(listener: () => void): () => void;
     /** The chat's screen came on, or went off, screen. */
     presenceUpdate(present: boolean): void;
+    focusUpdate(focused: boolean): void;
     textUpdate(value: string): void;
-    /** Answers with what is typed, while the agent waits for text. */
-    textSubmit(): void;
+    /** Send only against the question or offer the person actually saw. */
+    textSubmit(replyTo: string): void;
     /** Answers with an option the agent offers. */
-    optionPick(optionId: string): void;
+    optionPick(replyTo: string, optionId: string): void;
     /** Completes a completable chat. */
-    completeTap(): void;
+    completeTap(action?: HappyCloudSetupAction, textReplyTo?: string): void;
 }
 
 /** Tries that fail in a row before the chat says so. */
@@ -121,6 +136,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         },
     };
     const serverId = input.server.id;
+    const composer = composerStoreCreate(`onboarding:${serverId}`);
     const listeners = new Set<() => void>();
     // Where the chat was last read up to, the answer on its way, whether the
     // screen shows, and the work under way, which aborting lets go.
@@ -139,7 +155,6 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         items: [],
         input: { kind: "none" },
         awaiting: null,
-        text: "",
         ...(pending ? { pending: { replyTo: pending.replyTo, text: pending.text } } : {}),
         completing: false,
     };
@@ -174,12 +189,23 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             seen.add(item.id);
             return true;
         });
+        const items = fresh.length === 0 ? snapshot.items : [...snapshot.items, ...fresh];
+        // A long-poll may contain no items at all. Validate the offered anchor
+        // after merging, never by guessing an ID from an incremental response.
+        let textReplyTo = read.textReplyTo;
+        if (textReplyTo) {
+            let index = items.length - 1;
+            while (index >= 0 && items[index]?.role !== "agent") index--;
+            if (items[index]?.id !== textReplyTo) textReplyTo = undefined;
+        }
         return {
             ...snapshot,
             server: read.server,
             loaded: true,
             status: read.status,
-            items: fresh.length === 0 ? snapshot.items : [...snapshot.items, ...fresh],
+            setupUi: read.setupUi,
+            items,
+            textReplyTo,
             // An answer on its way hides the input it answers.
             input: pending ? { kind: "none" } : read.input,
             awaiting: read.awaiting,
@@ -191,8 +217,19 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (over()) return;
         work?.abort();
         work = undefined;
-        set({ ...snapshot, server, completing: false, completed: server, input: { kind: "none" } });
-        output({ type: "chatCompleted", server });
+        set({
+            ...snapshot,
+            server,
+            completing: false,
+            completed: server,
+            input: { kind: "none" },
+            textReplyTo: undefined,
+        });
+        output({
+            type: "chatCompleted",
+            server,
+            ...(snapshot.selectedAction ? { action: snapshot.selectedAction } : {}),
+        });
     };
 
     /**
@@ -293,6 +330,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (sent.ok) {
             // Taken, or no longer asked for: the transcript shows what became of it.
             const { read, answer: outcome } = sent.value;
+            if (outcome.replyTo !== answer.replyTo) return { failed: "server" };
             pendingSet(undefined);
             const item = outcome.outcome === "accepted" ? outcome.item : undefined;
             const { pending: _pending, error: _error, ...merged } = merge(read, item);
@@ -306,10 +344,10 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if ("failed" in problem) return problem;
         // Final: the words go back where they were typed, and the chat reads on.
         pendingSet(undefined);
+        if ("text" in answer.content) composer.getState().textUpdate(answer.content.text);
         set({
             ...settled(),
             input: snapshot.awaiting === answer.replyTo ? lastInput : snapshot.input,
-            text: "text" in answer.content ? answer.content.text : snapshot.text,
             error: { message: problem.refused },
         });
         return "done";
@@ -326,19 +364,23 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         if (problem === "expired") return expired();
         if (problem === undefined) return "done";
         if ("failed" in problem) return problem;
-        set({ ...snapshot, completing: false, error: { message: problem.refused } });
+        const { selectedAction: _refused, ...rest } = snapshot;
+        set({ ...rest, completing: false, error: { message: problem.refused } });
         return "done";
     };
 
     /** An answer, as the person's own, on its way until it is answered. */
-    const answer = (content: HappyCloudOnboardingChatContent, text: string): void => {
-        const replyTo = snapshot.awaiting;
-        if (replyTo === null) return;
+    const answer = (
+        replyTo: string,
+        content: HappyCloudOnboardingChatContent,
+        text: string,
+    ): void => {
+        if (pending || snapshot.completing || over()) return;
         lastInput = snapshot.input;
         pendingSet({ replyTo, content, text });
+        if ("text" in content) composer.getState().textUpdate("");
         set({
             ...settled(),
-            text: "text" in content ? "" : snapshot.text,
             pending: { replyTo, text },
             input: { kind: "none" },
         });
@@ -347,6 +389,7 @@ export function happyCloudOnboardingChatStoreCreate(input: {
     };
 
     return {
+        composer: composerSourceOf(composer),
         get: () => snapshot,
         subscribe(listener) {
             listeners.add(listener);
@@ -361,25 +404,36 @@ export function happyCloudOnboardingChatStoreCreate(input: {
             work = undefined;
             if (snapshot.trouble) set(untroubled());
         },
-        textUpdate(value) {
-            if (snapshot.text === value) return;
-            set({ ...snapshot, text: value });
+        textUpdate: composer.getState().textUpdate,
+        focusUpdate: composer.getState().focusUpdate,
+        textSubmit(replyTo) {
+            const expected =
+                snapshot.input.kind === "text" ? snapshot.awaiting : snapshot.textReplyTo;
+            if (!replyTo || replyTo !== expected) return;
+            const text = composer.getState().text.trim();
+            if (text) answer(replyTo, { text }, text);
         },
-        textSubmit() {
-            const text = snapshot.text.trim();
-            if (snapshot.status !== "waiting" || snapshot.input.kind !== "text") return;
-            if (text === "" || pending || over()) return;
-            answer({ text }, text);
-        },
-        optionPick(optionId) {
-            if (snapshot.status !== "waiting" || snapshot.input.kind !== "options") return;
+        optionPick(replyTo, optionId) {
+            if (
+                replyTo !== snapshot.awaiting ||
+                snapshot.status !== "waiting" ||
+                snapshot.input.kind !== "options"
+            )
+                return;
             const option = snapshot.input.options.find((option) => option.id === optionId);
-            if (!option || pending || over()) return;
-            answer({ optionId }, option.label);
+            if (option) answer(replyTo, { optionId }, option.label);
         },
-        completeTap() {
-            if (snapshot.status !== "completable" || snapshot.completing || over()) return;
-            set({ ...settled(), completing: true });
+        completeTap(action, textReplyTo) {
+            if (
+                snapshot.status !== "completable" ||
+                pending ||
+                snapshot.completing ||
+                over() ||
+                textReplyTo !== snapshot.textReplyTo
+            )
+                return;
+            if (action && !snapshot.setupUi?.elements.root?.children?.includes(action)) return;
+            set({ ...settled(), completing: true, ...(action ? { selectedAction: action } : {}) });
             if (present) run(completeStep);
         },
     };

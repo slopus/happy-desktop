@@ -33,7 +33,11 @@ import type { GenUiActionHandler } from "./GenUiRenderView";
  * owner's `compute_approval`, through that call.
  */
 export interface GenUiMessageHost {
+    /** Optional local alternative to connecting. Never comes from the document. */
+    readonly connectionAlternative?: import("react").ReactNode;
     readonly actionsSupported: ReadonlySet<GenUiActionType>;
+    /** A supported action may still address an unavailable settings page. */
+    readonly actionAvailable?: (action: import("./genUiRender").GenUiAction) => boolean;
     readonly onAction: GenUiActionHandler;
     /** Opens and saves recorded cards' secret forms, where the server takes them. */
     readonly clusterSecrets?: GenUiClusterSecretHost;
@@ -124,6 +128,13 @@ export function GenUiMessage(props: {
     readonly fit: InlinePageFit;
 }) {
     const document = genUiMessageDocumentParse(props.document);
+    // Each native connection supplies its own button or row surface.
+    const connections =
+        document.root?.type === "box" &&
+        document.root.children.length > 0 &&
+        document.root.children.every(
+            (node) => node.type === "press" && node.role.startsWith("connect_"),
+        );
     const host = props.host;
     const files = new Map((props.images ?? []).map((image) => [image.file, image.url]));
     // A recorded card's actions go to the agent that made the call.
@@ -149,12 +160,19 @@ export function GenUiMessage(props: {
     };
     return (
         <div className="gen-ui-message" data-happy-desktop-ui="gen-ui-message">
-            <div className="gen-ui-message__measure" ref={measure}>
+            <div
+                className="gen-ui-message__measure"
+                ref={measure}
+                data-connection-actions={
+                    connections && host?.connectionAlternative ? "" : undefined
+                }
+            >
                 <GenUiCard
                     actionsSupported={supported}
+                    actionAvailable={host?.actionAvailable}
                     document={document}
                     fileUrl={(path) => files.get(path) ?? MISSING_FILE}
-                    framed
+                    framed={!connections}
                     {...(props.form ? { form: formHostOf(props.form, host?.forms) } : {})}
                     {...(source ? { source } : {})}
                     {...(source && host?.clusterSecrets
@@ -172,6 +190,7 @@ export function GenUiMessage(props: {
                         return host?.onAction(key, action);
                     }}
                 />
+                {connections ? host?.connectionAlternative : null}
             </div>
         </div>
     );

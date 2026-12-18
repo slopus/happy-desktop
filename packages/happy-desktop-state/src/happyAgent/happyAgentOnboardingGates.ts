@@ -1,3 +1,6 @@
+import type { HappyCloudSetupAction } from "../happyCloudFlow/happyCloudOnboardingChatApi.js";
+import { HAPPY_AGENT_PLUGIN_GITHUB } from "./happyAgentPluginJobs.js";
+
 /** Whose step a gate is: each member's own, or done once for the whole server. */
 export type HappyAgentOnboardingGateScope = "member" | "server";
 export type HappyAgentOnboardingGateRequirement = "optional" | "required";
@@ -298,6 +301,33 @@ export function happyAgentOnboardingGatesComputerFirst(
     const moved = gates.filter((_, index) => index !== computer);
     moved.splice(inference, 0, gates[computer]!);
     return moved;
+}
+
+/** A shortcut only changes which open step is first after the profile. All
+ * gates, including every blocker, still go through the ordinary walk. */
+export function happyAgentOnboardingGatesForAction(
+    gates: readonly HappyAgentOnboardingGate[],
+    action: HappyCloudSetupAction,
+    visited: boolean,
+): readonly HappyAgentOnboardingGate[] {
+    const target = gates.find(
+        (gate) =>
+            gate.kind === (action === "github" ? "plugins" : "inference") &&
+            (visited ||
+                (gate.canComplete &&
+                    gate.status === "open" &&
+                    (gate.kind === "inference" ||
+                        gate.plugins.some(
+                            (plugin) =>
+                                plugin.id === HAPPY_AGENT_PLUGIN_GITHUB &&
+                                !plugin.active &&
+                                !plugin.defaultOn,
+                        )))),
+    );
+    if (!target) return gates;
+    const ordered = gates.filter((gate) => gate !== target);
+    ordered.splice(ordered.findIndex((gate) => gate.kind === "profile") + 1, 0, target);
+    return ordered;
 }
 
 const HANDOFF_STATES = ["none", "pending", "waiting", "desktop", "paired", "complete"] as const;

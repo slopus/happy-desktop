@@ -2,12 +2,15 @@ import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { RouterProvider } from "@tanstack/react-router";
 import { expect, it, onTestFinished } from "vitest";
 import type {
+    HappyAgentAgentTitlesSnapshot,
+    HappyAgentAgentTitlesStore,
     HappyAgentClockStore,
     HappyAgentConnectionStore,
     HappyAgentHost,
     HappyAgentModelStore,
     HappyAgentPanelStore,
     HappyAgentWorkspaceStore,
+    HappyCloudInterview,
 } from "happy-desktop-state";
 import {
     appearanceStoreCreate,
@@ -21,6 +24,7 @@ import {
 import type {
     AppHappyAgentDirectorySnapshot,
     AppHappyAgentDirectoryStore,
+    AppHappyAgentSetup,
 } from "../../sources/AppHappyAgentView";
 import {
     happyAgentMemoryHistoryCreate,
@@ -63,11 +67,20 @@ const PROJECTS: AppHappyAgentDirectorySnapshot["happyAgents"][number]["projects"
 ] as unknown as AppHappyAgentDirectorySnapshot["happyAgents"][number]["projects"];
 
 function workspace(): HappyAgentWorkspaceStore {
+    const titles: HappyAgentAgentTitlesSnapshot = new Map();
+    const agentTitles: HappyAgentAgentTitlesStore = {
+        get: () => titles,
+        subscribe: () => () => undefined,
+        request: () => undefined,
+        [Symbol.dispose]: () => undefined,
+    };
     const snapshot = {
         list: {
             bots: [],
             tasks: [],
             taskDirectory: [],
+            tasksArchived: [],
+            archivedSessions: [],
             projects: { type: "ready" as const, value: PROJECTS },
         },
         conversation: { type: "unloaded" as const },
@@ -90,11 +103,13 @@ function workspace(): HappyAgentWorkspaceStore {
         get: () => PANEL_CLOSED,
         subscribe: () => () => undefined,
         panelToggle: () => undefined,
+        tabFind: () => undefined,
         conversationApply: () => undefined,
         [Symbol.dispose]: () => undefined,
     } as unknown as HappyAgentPanelStore;
     const known: Record<PropertyKey, unknown> = {
         get: () => snapshot,
+        agentTitles: () => agentTitles,
         deviceBridgeSupport: () => undefined,
         conversationsRetained: HAPPY_AGENT_RETAINED_CONVERSATIONS_NONE,
         panel,
@@ -106,13 +121,24 @@ function workspace(): HappyAgentWorkspaceStore {
     }) as unknown as HappyAgentWorkspaceStore;
 }
 
-function directory(): AppHappyAgentDirectoryStore {
+function directory(interview?: HappyCloudInterview): AppHappyAgentDirectoryStore {
     const snapshot: AppHappyAgentDirectorySnapshot = {
         happyAgents: [
             {
                 bots: [],
                 id: "local",
                 label: "This Mac",
+                ...(interview
+                    ? {
+                          happyCloud: true,
+                          setup: {
+                              onboarding: {
+                                  get: () => ({ interview }),
+                                  subscribe: () => () => undefined,
+                              },
+                          } as unknown as AppHappyAgentSetup,
+                      }
+                    : {}),
                 projects: PROJECTS,
                 projectsStatus: "ready",
                 session: {
@@ -143,13 +169,13 @@ function directory(): AppHappyAgentDirectoryStore {
 }
 
 /** A window at an address. */
-async function windowOpen(address: string) {
+async function windowOpen(address: string, interview?: HappyCloudInterview) {
     const router = happyAgentRouterCreate(happyAgentMemoryHistoryCreate(address));
     onTestFinished(() => router.history.destroy());
     const experiments = experimentsStoreCreate();
     const context: HappyAgentRouterContext = {
         appearance: appearanceStoreCreate({ mode: "light" }),
-        happyAgents: directory(),
+        happyAgents: directory(interview),
         settings: happyAgentSettingsStoreCreate(),
         experiments,
     };
@@ -177,8 +203,37 @@ async function windowOpen(address: string) {
             expect(scroll.scrollTop).toBe(120);
         };
     };
-    return { router, row, rows, scrolled };
+    return { router, row, rows, scrolled, view };
 }
+
+it("opens the creator's read-only Happy Team conversation under External and releases it when navigating back", async () => {
+    const snapshot = { items: [] } as const;
+    let viewers = 0;
+    const window = await windowOpen("/artifacts/local", {
+        get: () => snapshot,
+        subscribe() {
+            viewers++;
+            return () => {
+                viewers--;
+            };
+        },
+    });
+    await waitFor(() => expect(window.row("external-happy-team")).not.toBeNull());
+    expect(window.view.container.textContent).toContain("External");
+    expect(window.row("external-happy-team")!.textContent).toContain("Happy Team");
+    expect(viewers).toBe(0);
+    const kept = await window.scrolled();
+    fireEvent.click(window.row("external-happy-team")!);
+    await kept("/happy-team/local");
+    await waitFor(() => expect(viewers).toBe(1));
+    const transcript = window.view.getByTestId("cloud-onboarding-chat");
+    expect(
+        transcript.querySelector("textarea, .happy-cloud-chat__tail, .gen-ui-connect"),
+    ).toBeNull();
+    fireEvent.click(window.row("artifacts")!);
+    await kept("/artifacts/local");
+    await waitFor(() => expect(viewers).toBe(0));
+});
 
 it("keeps the sidebar's scroll element and its scroll wherever a click or an address leads", async () => {
     const window = await windowOpen("/chats/local/prj_one/ses_one");

@@ -297,7 +297,6 @@ const CHAT_STARTING: Omit<CloudOnboardingChatProps, "appearance"> = {
     onTextSubmit: noop,
     onOptionPick: noop,
     onComplete: noop,
-    onRetry: noop,
 };
 
 /** `m:ss`, the way a countdown reads. */

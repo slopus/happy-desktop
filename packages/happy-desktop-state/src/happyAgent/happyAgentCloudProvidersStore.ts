@@ -145,12 +145,24 @@ interface PluginProviderEditor {
     readonly error?: string;
 }
 
+/** The onboarding AI step's ChatGPT plan. Browser OAuth starts on selection.
+ * Device sign-in waits for confirmation before the short code clock starts. */
+export function happyAgentCloudChatGptSetupOpen(
+    store: HappyAgentCloudProvidersStore,
+    to: HappyAgentCloudScope,
+): void {
+    store.addOpen({ flow: { kind: "chatgpt" }, to });
+    if (store.get().browserSignIns.has("codex")) store.signInStart();
+}
+
 export interface HappyAgentCloudProvidersSnapshot {
     readonly pluginProviders: readonly HappyAgentCloudPluginProvider[];
     readonly pluginEditor: PluginProviderEditor | undefined;
     /** True until the first answer, so "nothing added" is never claimed early. */
     readonly loading: boolean;
     readonly connections: readonly HappyAgentCloudConnection[];
+    /** A permission response has arrived. Automatic sign-in must wait for it. */
+    readonly permissionsKnown?: boolean;
     /** Whether the reader may add to their own account. */
     readonly privateAllowed: boolean;
     /** Whether the reader may add for the whole team. */
@@ -638,6 +650,7 @@ export function happyAgentCloudProvidersStoreCreate(
                 if (disposed || ticket !== permissionsRequest) return;
                 store.setState(
                     {
+                        permissionsKnown: true,
                         privateAllowed: granted.has("providers.own"),
                         teamAllowed: granted.has("providers.manage"),
                         ...(!granted.has("providers.manage") ? { pluginEditor: undefined } : {}),

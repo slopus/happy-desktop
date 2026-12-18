@@ -37,7 +37,12 @@ export * from "./happyCloudInvite/happyCloudInviteStore.js";
 export * from "./happyCloudFlow/happyCloudFlow.js";
 export * from "./happyCloudFlow/happyCloudDeviceSignIn.js";
 export * from "./happyCloudFlow/happyCloudOnboardingChatApi.js";
+export type { HappyCloudOnboardingQuestion } from "./happyCloudFlow/happyCloudOnboardingQuestion.js";
 export * from "./happyCloudFlow/happyCloudOnboardingChatStore.js";
+export type {
+    HappyCloudInterview,
+    HappyCloudInterviewSnapshot,
+} from "./happyCloudFlow/happyCloudInterview.js";
 export * from "./happyLinks/happyShareLink.js";
 export * from "./happyLinks/happyCloudWebLink.js";
 export * from "./happyLinks/happyDirectPairingLink.js";
@@ -467,3 +472,5 @@ export {
 } from "./happyAgent/happyAgentAttachmentCompression.js";
 export * from "./happyAgent/happyAgentViewPreferences.js";
 export * from "./happyAgent/happyAgentScrollMemory.js";
+
+export * from "./conversation/genUiConnection.js";

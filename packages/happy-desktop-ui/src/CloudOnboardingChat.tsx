@@ -1,18 +1,35 @@
-import { useState } from "react";
-import Markdown, { type Components } from "react-markdown";
+import {
+    agentAuthor,
+    happyAgentOwnerAuthor,
+    genUiConnectionTarget,
+    type ComposerSource,
+    type ConversationAuthor,
+    type ConversationMessageEntry,
+    type HappyCloudSetupAction,
+    type HappyCloudOnboardingQuestion,
+    type ConversationGenUiDocument,
+    type ConversationEntry,
+} from "happy-desktop-state";
+import teamPhoto from "./assets/people/happy-team.jpg?inline";
 import { Button } from "./Button";
-import { OnboardingSky } from "./OnboardingSky";
-import { TextField } from "./TextField";
+import {
+    AgentWorkspace,
+    AgentConversationPane,
+    AgentConversation,
+    AgentConversationDock,
+} from "./AgentConversation";
+import { EmptyState } from "./EmptyState";
+import { ExternalMarkdownContext } from "./MessageMarkdown";
 import type { ThemeMode } from "./ThemeScope";
-import { WindowDragRegion } from "./TitleBar";
+import type { GenUiMessageHost } from "./genUi/GenUiMessage";
+import { genUiIconNames } from "./genUi/genUiRender";
+import { genUiMessageDocumentParse } from "./genUi/genUiMessageDocument";
 
-/** One message of the onboarding chat. */
 export interface CloudOnboardingChatMessage {
     readonly id: string;
     readonly role: "agent" | "user";
-    /** Markdown for the agent (paragraphs, bold, italic, links, lists); plain for the person. */
     readonly text: string;
-    /** The person's message on its way: drawn as theirs, quieter, until it is in. */
+    readonly createdAt?: string;
     readonly sending?: true;
 }
 
@@ -21,322 +38,269 @@ export interface CloudOnboardingChatOption {
     readonly label: string;
 }
 
-/** What may be answered under the transcript; `none` draws nothing at all. */
 export type CloudOnboardingChatInput =
     | { readonly kind: "none" }
-    | { readonly kind: "text"; readonly value: string; readonly placeholder?: string }
-    | { readonly kind: "options"; readonly options: readonly CloudOnboardingChatOption[] };
+    | { readonly kind: "text"; readonly composer: ComposerSource; readonly placeholder?: string }
+    | {
+          readonly kind: "options";
+          readonly options: readonly CloudOnboardingChatOption[];
+          readonly question?: HappyCloudOnboardingQuestion;
+      };
 
 export interface CloudOnboardingChatProps {
     readonly appearance: ThemeMode;
     readonly messages: readonly CloudOnboardingChatMessage[];
-    /** The agent is writing: the typing indicator under the last message. */
     readonly working: boolean;
     readonly input: CloudOnboardingChatInput;
-    /**
-     * The chat can be completed: Complete stands under the last agent
-     * message, and nothing else may be answered. `busy` once it was tapped.
-     */
-    readonly complete?: { readonly busy?: boolean };
-    /** What went wrong, inline; `retry` offers Try again. */
-    readonly error?: { readonly message: string; readonly retry?: boolean };
-    /**
-     * Tries keep failing and go on by themselves: a quiet line says whether
-     * the network is not answering or Happy Cloud answers with an error.
-     */
+    /** Free-form replies while answering a question or considering a setup offer. */
+    readonly replyComposer?: ComposerSource;
+    readonly complete?: {
+        readonly busy?: boolean;
+        readonly setupUi?: ConversationGenUiDocument;
+        readonly selected?: HappyCloudSetupAction;
+    };
+    readonly error?: { readonly message: string };
     readonly trouble?: "network" | "server";
-    /** Back to the account's servers, where there are others. */
     readonly back?: { onSelect(): void };
     onTextChange(value: string): void;
+    onFocusChange?(focused: boolean): void;
     onTextSubmit(): void;
     onOptionPick(id: string): void;
-    onComplete(): void;
-    /** Try again, where `error.retry` offers it. */
-    onRetry?(): void;
-    /** Opens a link from an agent message. Absent, links open in a new window. */
-    onLinkOpen?(url: string): void;
+    onComplete(action?: HappyCloudSetupAction): void;
 }
 
-/** The Markdown an agent message may use; anything else reads as its text. */
-const ALLOWED = ["p", "strong", "em", "a", "ul", "ol", "li", "br"];
-/** The same, with the words an arriving message is typed out in. */
-const ALLOWED_ARRIVING = [...ALLOWED, "span"];
-
-/** However long a message is, its last word starts within this long. */
-const TYPE_LONGEST = 1400;
-/** The word that starts halfway through that time. */
-const TYPE_HALF = 40;
-/** The bubble grows from the typing dots' size first; the words come after this. */
-const TYPE_AFTER = 160;
-
-interface HastNode {
-    type: string;
-    value?: string;
-    tagName?: string;
-    properties?: Record<string, unknown>;
-    children?: HastNode[];
+interface History {
+    readonly history: true;
+    readonly messages: readonly CloudOnboardingChatMessage[];
+    readonly loading: boolean;
+    readonly error?: { readonly message: string };
 }
 
-/**
- * Splits every text of an arriving message into its words, each a span that
- * comes in on its own turn: the first a few tens of milliseconds apart and the
- * rest ever closer, so a long message is not long in arriving.
- */
-function rehypeTyped() {
-    return (tree: HastNode) => {
-        let place = 0;
-        const split = (node: HastNode): HastNode[] => {
-            if (node.type !== "text") {
-                if (node.children) node.children = node.children.flatMap(split);
-                return [node];
-            }
-            return (node.value ?? "").split(/(\s+)/u).flatMap((part): HastNode[] => {
-                if (part === "") return [];
-                if (/^\s+$/u.test(part)) return [{ type: "text", value: part }];
-                const delay = TYPE_AFTER + (TYPE_LONGEST * place) / (place + TYPE_HALF);
-                place += 1;
-                return [
-                    {
-                        type: "element",
-                        tagName: "span",
-                        properties: {
-                            className: ["happy-cloud-chat__word"],
-                            style: `--happy-cloud-chat-delay: ${String(Math.round(delay))}ms`,
-                        },
-                        children: [{ type: "text", value: part }],
-                    },
-                ];
-            });
+const TEAM: ConversationAuthor = {
+    ...agentAuthor,
+    agentRole: "external",
+    imageUrl: teamPhoto,
+    displayName: "Happy Team",
+    username: "happy-team",
+};
+
+// A chat item never changes after delivery. Keep the same entry object for
+// subsequent long-poll responses, so the transcript can reuse its row layout.
+const entries = new WeakMap<CloudOnboardingChatMessage, ConversationMessageEntry>();
+function entryOf(item: CloudOnboardingChatMessage): ConversationMessageEntry {
+    const known = entries.get(item);
+    if (known) return known;
+    const entry: ConversationMessageEntry = {
+        kind: "message",
+        source: item.sending ? "local" : "server",
+        delivery: item.sending ? "sending" : "sent",
+        sentHere: item.sending,
+        message: {
+            id: item.id,
+            chatId: TEAM.id,
+            sender: item.role === "user" ? happyAgentOwnerAuthor : TEAM,
+            text: item.text,
+            createdAt: item.createdAt ?? "",
+            sequence: item.id,
+            changePts: item.id,
+            reactions: [],
+            attachments: [],
+        },
+    };
+    entries.set(item, entry);
+    return entry;
+}
+
+/** Each question has its own lifetime, even when the compiler reuses every key. */
+function inlineEntry(id: string, document: ConversationGenUiDocument): ConversationEntry {
+    return {
+        kind: "agentActivity",
+        id,
+        sequence: id,
+        activity: {
+            kind: "tool",
+            tool: {
+                toolCallId: id,
+                toolName: "gen_ui",
+                arguments: {},
+                status: "success",
+                failed: false,
+                presentation: { type: "gen_ui", document },
+            },
+        },
+    };
+}
+
+function supportedQuestion(question?: HappyCloudOnboardingQuestion) {
+    if (!question) return undefined;
+    const { document } = question;
+    if (
+        Object.values(document.elements).some(
+            (node) =>
+                node.type === "icon" && !genUiIconNames.some((name) => node.props.name === name),
+        )
+    )
+        return undefined;
+    return genUiMessageDocumentParse(document).root ? question : undefined;
+}
+
+const noop = () => undefined;
+/** C-405. Same single-agent pane, transcript and dock as a workspace task. */
+export function CloudOnboardingChat(props: CloudOnboardingChatProps | History) {
+    const live = "history" in props ? undefined : props;
+    const complete = live?.complete;
+    const input = live?.input;
+    const error =
+        props.error?.message ??
+        (live?.trouble === "network"
+            ? "Reconnecting…"
+            : live?.trouble === "server"
+              ? "Happy Cloud is having trouble. Retrying…"
+              : undefined);
+    const question =
+        !complete && !live?.working && input?.kind === "options"
+            ? supportedQuestion(input.question)
+            : undefined;
+    const document = complete?.setupUi;
+    const proceed =
+        live && complete ? (
+            <Button
+                variant="ghost"
+                trailingIcon={document ? undefined : "arrow-right"}
+                disabled={complete.busy}
+                loading={complete.busy && !complete.selected}
+                onClick={() => live.onComplete()}
+            >
+                {document ? "Skip for now" : "Continue"}
+            </Button>
+        ) : null;
+    const entries: ConversationEntry[] = props.messages.map(entryOf);
+    let genUi: GenUiMessageHost | undefined;
+    if (live && question) {
+        entries.push(inlineEntry(`onboarding:question:${question.replyTo}`, question.document));
+        genUi = {
+            actionsSupported: new Set(["message"]),
+            onAction(key, action) {
+                const option = question.rows.get(key);
+                if (option && action.type === "message" && action.text === option.label)
+                    live.onOptionPick(option.id);
+            },
         };
-        split(tree);
-    };
-}
-const TYPED_PLUGINS = [rehypeTyped];
-
-const linkSafe = (url: string): string => (/^(https?:|mailto:)/i.test(url) ? url : "");
-
-function AgentText(props: {
-    readonly text: string;
-    /** Arrived while the chat is watched: typed out a word at a time. */
-    readonly arriving: boolean;
-    onLinkOpen?(url: string): void;
-}) {
-    const components: Components = {
-        a: ({ href, children }) =>
-            href ? (
-                <a
-                    href={href}
-                    onClick={(event) => {
-                        if (!props.onLinkOpen) return;
-                        event.preventDefault();
-                        props.onLinkOpen(href);
-                    }}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                >
-                    {children}
-                </a>
-            ) : (
-                <>{children}</>
-            ),
-    };
-    return (
-        <Markdown
-            allowedElements={props.arriving ? ALLOWED_ARRIVING : ALLOWED}
-            {...(props.arriving ? { rehypePlugins: TYPED_PLUGINS } : {})}
-            components={components}
-            skipHtml
-            unwrapDisallowed
-            urlTransform={linkSafe}
-        >
-            {props.text}
-        </Markdown>
-    );
-}
-
-/**
- * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat, full window on
- * the onboarding sky: the agent's messages on the left, the person's on the
- * right, and under them exactly what the chat asks for. Options and Complete
- * hang under the last agent message; text is typed in the dock at the foot,
- * whose box is reserved whether or not it holds a field, so nothing moves when
- * it comes and goes. The transcript is anchored to its end: new messages
- * arrive at the bottom and push the old ones up, without script.
- *
- * The dock under the transcript holds one thing at a time, in one slot of
- * one height: the text field, the options, Complete, or three dots typing
- * while the agent writes. The message the agent then sends grows out of a
- * small bubble, its words typed in after it; messages already there when the chat came on
- * screen are simply there.
- */
-export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
-    const { messages, input } = props;
-    // What was there as the chat came on screen; anything later arrives.
-    const [present] = useState(() => new Set(messages.map((message) => message.id)));
-    // Options and Complete are only ever asked after the agent spoke last, so
-    // they hang under the last message, which is its.
-    // The one thing the person can do now, in the dock's one slot: what the
-    // agent asks, or that it is writing. Only the slot's contents change.
-    const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
-        ? "complete"
-        : input.kind !== "none"
-          ? input.kind
-          : props.working
-            ? "typing"
-            : "none";
-    return (
-        <div
-            className="happy-cloud-chat"
-            data-appearance={props.appearance}
-            data-backdrop="sky"
-            data-happy-desktop-ui="cloud-onboarding-chat"
-            data-testid="cloud-onboarding-chat"
-        >
-            <OnboardingSky appearance={props.appearance} />
-            <WindowDragRegion />
-            <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
-                {/* The scrollport is reversed, so it starts and stays at its end. */}
-                <div className="happy-cloud-chat__column" role="log" aria-label="Onboarding chat">
-                    {messages.map((message) => (
-                        <div
-                            className="happy-cloud-chat__row"
-                            data-role={message.role}
-                            data-sending={message.sending ? "" : undefined}
-                            key={message.id}
-                        >
-                            <div
-                                className="happy-cloud-chat__bubble"
-                                data-arriving={
-                                    message.role === "agent" && !present.has(message.id)
-                                        ? ""
-                                        : undefined
-                                }
-                                data-happy-desktop-ui="cloud-chat-bubble"
-                            >
-                                {message.role === "agent" ? (
-                                    <AgentText
-                                        arriving={!present.has(message.id)}
-                                        text={message.text}
-                                        {...(props.onLinkOpen
-                                            ? { onLinkOpen: props.onLinkOpen }
-                                            : {})}
-                                    />
-                                ) : (
-                                    <p>{message.text}</p>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                    {props.error ? (
-                        <div className="happy-cloud-chat__error" role="alert">
-                            <p>{props.error.message}</p>
-                            {props.error.retry ? (
-                                <Button onClick={props.onRetry} size="small" variant="secondary">
-                                    Try again
-                                </Button>
-                            ) : null}
-                        </div>
-                    ) : null}
-                    {props.trouble && !props.error ? (
-                        <p className="happy-cloud-chat__reconnecting" role="status">
-                            {props.trouble === "network"
-                                ? "Reconnecting…"
-                                : "Happy Cloud is having trouble. Retrying…"}
-                        </p>
-                    ) : null}
-                </div>
-            </div>
-            <div className="happy-cloud-chat__dock" data-happy-desktop-ui="cloud-chat-dock">
-                <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
-                    {slot === "typing" ? (
-                        <div
-                            aria-label="Happy is typing"
-                            className="happy-cloud-chat__typing"
-                            role="status"
-                        >
-                            <span />
-                            <span />
-                            <span />
-                        </div>
-                    ) : null}
-                    {input.kind === "options" && slot === "options" ? (
-                        <div
-                            className="happy-cloud-chat__options"
-                            role="group"
-                            aria-label="Answers"
-                        >
-                            {input.options.map((option) => (
-                                <Button
-                                    className="happy-cloud-chat__option"
-                                    key={option.id}
-                                    onClick={() => props.onOptionPick(option.id)}
-                                    size="large"
-                                    variant="secondary"
-                                >
-                                    {option.label}
-                                </Button>
-                            ))}
-                        </div>
-                    ) : null}
-                    {props.complete && slot === "complete" ? (
-                        <Button
-                            autoFocus
-                            className="happy-cloud-chat__complete"
-                            loading={props.complete.busy}
-                            onClick={props.onComplete}
-                            size="large"
-                            variant="primary"
-                            width={240}
-                        >
-                            Complete
-                        </Button>
-                    ) : null}
-                    {input.kind === "text" && slot === "text" ? (
-                        <form
-                            className="happy-cloud-chat__compose"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                props.onTextSubmit();
-                            }}
-                        >
-                            <TextField
-                                aria-label="Your answer"
-                                autoFocus
-                                className="happy-cloud-chat__field"
-                                focusOnType
-                                fullWidth
-                                onSubmit={props.onTextSubmit}
-                                onValueChange={props.onTextChange}
-                                placeholder={input.placeholder ?? "Type your answer"}
-                                size="large"
-                                value={input.value}
-                            />
-                            <Button
-                                aria-label="Send"
-                                className="happy-cloud-chat__send"
-                                disabled={input.value.trim() === ""}
-                                icon="arrow-up"
-                                iconOnly
-                                size="large"
-                                type="submit"
-                                variant="secondary"
-                            />
-                        </form>
-                    ) : null}
-                </div>
-            </div>
-            {props.back ? (
-                <div className="happy-cloud-chat__back">
+    } else if (live && document) {
+        entries.push(inlineEntry("onboarding:connections", document));
+        genUi = {
+            connectionAlternative: proceed,
+            actionsSupported: new Set(complete.busy ? [] : ["plugin", "open"]),
+            actionAvailable: (action) =>
+                document.elements[document.root]?.children?.some(
+                    (key) =>
+                        genUiConnectionTarget(document.elements[key]?.props.role, action) === key,
+                ) === true,
+            onAction(key, action) {
+                if (complete.busy) return;
+                const role = document.elements[key]?.props.role;
+                const target = genUiConnectionTarget(role, action);
+                if (
+                    target &&
+                    key === target &&
+                    document.elements[document.root]?.children?.includes(key)
+                )
+                    live.onComplete(target);
+            },
+        };
+    }
+    const controls =
+        live && !live.working && input?.kind === "options" && !complete && !question ? (
+            <div className="happy-cloud-chat__options" role="group" aria-label="Answers">
+                {input.options.map((option) => (
                     <Button
+                        key={option.id}
+                        onClick={() => live.onOptionPick(option.id)}
+                        variant="secondary"
+                    >
+                        {option.label}
+                    </Button>
+                ))}
+            </div>
+        ) : !document ? (
+            proceed
+        ) : null;
+    const text = !complete && input?.kind === "text" ? input : undefined;
+    const composer = text?.composer ?? live?.replyComposer;
+    const dock =
+        live && composer ? (
+            <AgentConversationDock
+                composer={composer}
+                {...(text ? { composerFocusKey: composer.get().scopeId } : {})}
+                composerFocusOnType
+                composerAboveControl={controls}
+                {...(error ? { notice: [error] } : {})}
+                {...(text?.placeholder ? { composerPlaceholder: text.placeholder } : {})}
+                onComposerFocusChange={live.onFocusChange}
+                onComposerValueChange={live.onTextChange}
+                onComposerSend={live.onTextSubmit}
+            />
+        ) : controls || error ? (
+            <div className="happy-cloud-chat__tail">
+                {controls}
+                {error ? (
+                    <span className="happy-system-notice__text" role="status">
+                        {error}
+                    </span>
+                ) : null}
+            </div>
+        ) : null;
+    return (
+        <ExternalMarkdownContext value={true}>
+            <div
+                className="happy-cloud-chat"
+                data-happy-desktop-ui="cloud-onboarding-chat"
+                data-testid="cloud-onboarding-chat"
+            >
+                {live?.back ? (
+                    <Button
+                        className="happy-cloud-chat__back"
                         icon="arrow-left"
-                        onClick={props.back.onSelect}
-                        size="medium"
+                        onClick={live.back.onSelect}
                         variant="ghost"
                     >
                         Back
                     </Button>
-                </div>
-            ) : null}
-        </div>
+                ) : null}
+                <AgentWorkspace
+                    controlsAppearance="capsule"
+                    main={
+                        <AgentConversationPane activeId={TEAM.id} tabs={[]} onSelect={noop}>
+                            <AgentConversation
+                                agentAuthor={TEAM}
+                                viewerId={happyAgentOwnerAuthor.id}
+                                conversationId={TEAM.id}
+                                entries={entries}
+                                genUi={genUi}
+                                dock={dock}
+                                loading={
+                                    "history" in props
+                                        ? props.loading
+                                        : !complete && !props.messages.length && !error
+                                }
+                                emptyContent={
+                                    <EmptyState
+                                        icon="chat"
+                                        title={
+                                            error ??
+                                            (complete ? "Ready to continue" : "No messages")
+                                        }
+                                        size="panel"
+                                    />
+                                }
+                                running={live?.working}
+                                workingPhase="thinking"
+                                liftSendId={props.messages.find((item) => item.sending)?.id}
+                            />
+                        </AgentConversationPane>
+                    }
+                />
+            </div>
+        </ExternalMarkdownContext>
     );
 }

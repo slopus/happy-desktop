@@ -1,8 +1,14 @@
+import { happyCloudOnboardingChatReadParse } from "happy-desktop-state";
+import { opening, followUp } from "../signupQuestions";
+import connections from "../assets/genui/22-chatgpt.render.json";
+import { genUiConnectionDocumentRead } from "happy-desktop-state";
+import { composerSourceOf, composerStoreCreate } from "happy-desktop-state";
 import type { ReactNode } from "react";
 import { CloudConnectScreen, type CloudConnectScreenProps } from "../../src/CloudConnectScreen";
-import type {
-    CloudOnboardingChatMessage,
-    CloudOnboardingChatProps,
+import {
+    CloudOnboardingChat,
+    type CloudOnboardingChatMessage,
+    type CloudOnboardingChatProps,
 } from "../../src/CloudOnboardingChat";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -11,6 +17,7 @@ export const componentNumber = "C-405";
 
 const WINDOW = { height: 760, width: 1100 } as const;
 const noop = () => undefined;
+const draft = (text: string) => composerSourceOf(composerStoreCreate("onboarding", { text }));
 
 /** Contains the fixed window inside its window-sized viewport. */
 function frame(children: ReactNode) {
@@ -38,18 +45,18 @@ const TEAM: CloudOnboardingChatMessage = { id: "u1", role: "user", text: "Acme R
 const WORK: CloudOnboardingChatMessage = {
     id: "a2",
     role: "agent",
-    text: "Nice to meet *Acme Robotics*. What will your agents mostly work on?",
+    text: "Nice to meet **Acme Robotics**. What will your agents mostly work on?",
 };
 const PICKED: CloudOnboardingChatMessage = { id: "u2", role: "user", text: "Code" };
 const NAME: CloudOnboardingChatMessage = {
     id: "a3",
     role: "agent",
-    text: "Great. I'd name your server **@acme-robotics**. It will live at [acme-robotics.happy.engineering](https://acme-robotics.happy.engineering) and you can:\n\n- invite your team\n- connect your computers\n- pick the AI your agents use",
+    text: "Great. I'd name your server @acme-robotics. It will live at acme-robotics.happy.engineering and you can:\n\n- invite your team\n- connect your computers\n- pick the AI your agents use",
 };
 const DONE: CloudOnboardingChatMessage = {
     id: "a4",
     role: "agent",
-    text: "All set. Your server **@acme-robotics** is ready. Press Complete to open it.",
+    text: "Your server **@acme-robotics** is ready. You can connect your tools now or finish setup first.",
 };
 
 type Chat = Omit<CloudOnboardingChatProps, "appearance">;
@@ -58,14 +65,38 @@ const HANDLERS = {
     onTextSubmit: noop,
     onOptionPick: noop,
     onComplete: noop,
-    onRetry: noop,
 } as const;
+
+const sample = (response: typeof opening | typeof followUp): Chat => {
+    const read = happyCloudOnboardingChatReadParse({
+        ...response,
+        text_reply_to: response.awaiting,
+        server: { id: "preview", name: "new-preview" },
+    })!;
+    return {
+        ...HANDLERS,
+        messages: read.items,
+        ...(read.textReplyTo ? { replyComposer: draft("") } : {}),
+        working: false,
+        input: read.input.kind === "options" ? read.input : { kind: "none" },
+    };
+};
+const answers: readonly CloudOnboardingChatMessage[] = [
+    ...sample(followUp).messages,
+    { id: "3", role: "user", text: "Just an idea" },
+    {
+        id: "4",
+        role: "agent",
+        text: "Happy can use ChatGPT to turn your idea into a first version you can try on your phone.",
+    },
+];
 
 const SPECIMENS: readonly {
     readonly label: string;
     readonly detail: string;
     /** Absent: the chat starting, before its first read. */
     readonly chat?: Chat;
+    readonly history?: boolean;
 }[] = [
     {
         label: "Starting",
@@ -83,7 +114,7 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "", placeholder: "Your team's name" },
+            input: { kind: "text", composer: draft(""), placeholder: "Your team's name" },
         },
     },
     {
@@ -106,7 +137,7 @@ const SPECIMENS: readonly {
     },
     {
         label: "Input none",
-        detail: "waiting with input none · no field, no options, the dock's box still held",
+        detail: "waiting with input none · no field or options",
         chat: {
             ...HANDLERS,
             messages: [HELLO, TEAM, WORK, PICKED, NAME],
@@ -124,6 +155,33 @@ const SPECIMENS: readonly {
             input: { kind: "none" },
             complete: {},
         },
+    },
+    {
+        label: "Opening question",
+        detail: "An account chat with a compiled list of five choices",
+        chat: sample(opening),
+    },
+    {
+        label: "Follow up",
+        detail: "The next question reuses the compiler keys with new option IDs",
+        chat: sample(followUp),
+    },
+    {
+        label: "Connect ChatGPT",
+        detail: "The selected setup connection and Skip for now",
+        chat: {
+            ...HANDLERS,
+            messages: answers,
+            replyComposer: draft(""),
+            working: false,
+            input: { kind: "none" },
+            complete: { setupUi: genUiConnectionDocumentRead(connections) },
+        },
+    },
+    {
+        label: "History",
+        detail: "External → Happy Team · the same transcript, read-only",
+        history: true,
     },
     {
         label: "Completing",
@@ -165,7 +223,7 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "text", composer: draft("Acme Robotics") },
             error: { message: "That's more than this chat takes. Try a shorter answer." },
         },
     },
@@ -176,7 +234,7 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "text", composer: draft("Acme Robotics") },
         },
     },
     {
@@ -186,7 +244,7 @@ const SPECIMENS: readonly {
             ...HANDLERS,
             messages: [HELLO],
             working: false,
-            input: { kind: "text", value: "Acme Robotics" },
+            input: { kind: "text", composer: draft("Acme Robotics") },
             back: { onSelect: noop },
         },
     },
@@ -200,7 +258,7 @@ export function CloudOnboardingChatPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="Happy Cloud's onboarding chat, in the Cloud connect screen on the onboarding sky: the agent's messages, the person's, and exactly the input the chat asks for."
+            summary="Happy Cloud's onboarding chat, in the Cloud connect screen using the workspace transcript and composer, with a read-only history."
             title="CloudOnboardingChat"
         >
             {specimens.map((specimen, index) => {
@@ -241,7 +299,15 @@ export function CloudOnboardingChatPage() {
                     >
                         {frame(
                             <ThemeScope mode={specimen.mode}>
-                                <CloudConnectScreen {...props} />
+                                {specimen.history ? (
+                                    <CloudOnboardingChat
+                                        history
+                                        loading={false}
+                                        messages={answers}
+                                    />
+                                ) : (
+                                    <CloudConnectScreen {...props} />
+                                )}
                             </ThemeScope>,
                         )}
                     </FullScreenSpecimen>

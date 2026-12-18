@@ -234,6 +234,7 @@ export function GenUiCard(props: {
     readonly source?: HappyAgentGenUiSource;
     readonly onAction?: GenUiActionHandler;
     readonly actionsSupported?: GenUiRenderViewProps["actionsSupported"];
+    readonly actionAvailable?: GenUiRenderViewProps["actionAvailable"];
     readonly secrets?: GenUiSecretHost;
     readonly clusterSecrets?: GenUiClusterSecretHost;
     readonly plugins?: GenUiPluginHost;
@@ -379,6 +380,7 @@ export function GenUiCard(props: {
             <GenUiRenderView
                 {...(supported ? { actionsSupported: supported } : {})}
                 document={shown}
+                actionAvailable={props.actionAvailable}
                 fileUrl={props.fileUrl}
                 {...(props.framed ? { framed: true } : {})}
                 {...(props.form ? { form: props.form } : {})}

@@ -377,7 +377,11 @@ import {
     ComposerFooterBar,
     ComposerModelControl,
     type ComposerModelUsageWatch,
-    ConversationDock,
+    AgentConversationDock,
+    AgentConversation,
+    AgentWorkspace,
+    AgentConversationPane,
+    CloudOnboardingChat,
     PaneHeader,
     type PaneHeaderChrome,
     type ConversationDockProps,
@@ -1558,6 +1562,8 @@ export interface AppHappyAgentViewProps {
     feedOpen?: boolean;
     /** Addresses that feed. */
     onFeedOpen?(): void;
+    happyTeamOpen?: boolean;
+    onHappyTeamOpen?(happyAgentId: string): void;
     /** The shared Surface the URL opens, on the addressed Happy Agent. */
     surfaceId?: string;
     messagingChannelId?: string;
@@ -4294,6 +4300,35 @@ const PIPELINES_ITEM = "pipelines";
  * looked at yet.
  */
 const FEED_ITEM = "feed";
+const HAPPY_TEAM_ITEM = "external-happy-team";
+const EXTERNAL_SECTION: SidebarSection = {
+    id: "external",
+    label: "External",
+    acceptsDrops: false,
+    items: [
+        {
+            id: HAPPY_TEAM_ITEM,
+            kind: "project",
+            icon: "chat",
+            label: "Happy Team",
+            reorderable: false,
+        },
+    ],
+};
+
+function HappyTeamHistory(props: {
+    readonly store: import("happy-desktop-state").HappyCloudInterview;
+}) {
+    const chat = useSyncExternalStore(props.store.subscribe, props.store.get, props.store.get);
+    return (
+        <CloudOnboardingChat
+            history
+            loading={!chat.items && !chat.error}
+            messages={chat.items ?? []}
+            {...(chat.error ? { error: { message: chat.error } } : {})}
+        />
+    );
+}
 
 /** A subscription to nothing, for a hook whose store is absent. */
 const SUBSCRIBE_NONE = (): (() => void) => () => undefined;
@@ -4599,6 +4634,15 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         directory.happyAgents[0] ??
         undefined;
     const viewerId = happyAgentOwnerAuthor.id;
+    const onboarding =
+        active?.happyCloud && active.id === props.happyAgentId && !active.signIn && !active.access
+            ? active.setup?.onboarding
+            : undefined;
+    const interview = useSyncExternalStore(
+        onboarding?.subscribe ?? SUBSCRIBE_NONE,
+        () => onboarding?.get().interview,
+        () => undefined,
+    );
     const activeAvailability = active ? happyAgentEntryAvailability(active) : undefined;
     const addressedProject =
         active && props.groupId ? rowOwnerFind(active.projects, props.groupId)?.project : undefined;
@@ -5232,6 +5276,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             pipelinesAvailable,
         ),
         ...messagingSections(messaging),
+        ...(interview && props.onHappyTeamOpen ? [EXTERNAL_SECTION] : []),
         ...sectionsVoiceFocused(
             happyAgentSections(
                 directory,
@@ -5299,33 +5344,35 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 addressedProject?.id,
             )}
             activeItemId={
-                props.messagingChannelId !== undefined
-                    ? messagingRowId(props.messagingChannelId)
-                    : experimental.inbox && props.inboxOpen
-                      ? INBOX_ITEM
-                      : props.automatonId !== undefined
-                        ? automatonRowId(props.automatonId)
-                        : props.spacesOpen && spaces
-                          ? props.spaceId
-                              ? spaceRowId(props.spaceId)
-                              : ARTIFACTS_ITEM
-                          : props.artifactsOpen
-                            ? ARTIFACTS_ITEM
-                            : props.pipelinesOpen && pipelinesAvailable
-                              ? PIPELINES_ITEM
-                              : props.feedOpen
-                                ? FEED_ITEM
-                                : props.surfaceId === undefined && props.groupId
-                                  ? happyAgentItemId(
-                                        props.happyAgentId,
-                                        activeRowId(
-                                            active?.bots ?? [],
-                                            active === undefined ? [] : tasksShown(active),
-                                            props.groupId,
-                                            props.chatId,
-                                        ),
-                                    )
-                                  : ""
+                props.happyTeamOpen
+                    ? HAPPY_TEAM_ITEM
+                    : props.messagingChannelId !== undefined
+                      ? messagingRowId(props.messagingChannelId)
+                      : experimental.inbox && props.inboxOpen
+                        ? INBOX_ITEM
+                        : props.automatonId !== undefined
+                          ? automatonRowId(props.automatonId)
+                          : props.spacesOpen && spaces
+                            ? props.spaceId
+                                ? spaceRowId(props.spaceId)
+                                : ARTIFACTS_ITEM
+                            : props.artifactsOpen
+                              ? ARTIFACTS_ITEM
+                              : props.pipelinesOpen && pipelinesAvailable
+                                ? PIPELINES_ITEM
+                                : props.feedOpen
+                                  ? FEED_ITEM
+                                  : props.surfaceId === undefined && props.groupId
+                                    ? happyAgentItemId(
+                                          props.happyAgentId,
+                                          activeRowId(
+                                              active?.bots ?? [],
+                                              active === undefined ? [] : tasksShown(active),
+                                              props.groupId,
+                                              props.chatId,
+                                          ),
+                                      )
+                                    : ""
             }
             // The integrated band holds the toggle and search in this lane, so
             // the product mark stands down.
@@ -5605,6 +5652,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             // Once every remembered tab is gone, its first session is what the
             // group still has to show.
             onItemSelect={(id) => {
+                if (id === HAPPY_TEAM_ITEM && active && interview)
+                    return props.onHappyTeamOpen?.(active.id);
                 const entry = messagingEntryOf(id);
                 if (entry) {
                     messagingChannelOpen(entry.channel.id);
@@ -5947,6 +5996,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     // surface that answers on one route and not another is not a window-level
     // surface at all.
     const routeContent = (): ReactNode => {
+        if (props.happyTeamOpen)
+            return interview ? (
+                <HappyTeamHistory key={active?.id} store={interview} />
+            ) : (
+                <EmptyState icon="chat" title="This chat isn’t available." />
+            );
         if (props.messagingChannelId !== undefined) {
             const id = props.messagingChannelId as HappyMessagingChannelId;
             const store = active?.session?.messagingChannel?.(id);
@@ -7066,6 +7121,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                                                             props.userProfileId,
                                                             props.inboxOpen,
                                                             props.feedOpen,
+                                                            props.happyTeamOpen,
                                                             props.artifactsOpen,
                                                             props.spacesOpen,
                                                             props.spaceId,
@@ -12499,7 +12555,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
             fileReveal={fileReveal}
             peekLinks={peekLinks}
         >
-            <TaskLayout
+            <AgentWorkspace
                 peek={peekSheet}
                 // Another task or subtask is another workspace: nothing glides
                 // between two of them. The side pane's own state follows the
@@ -12507,9 +12563,6 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                 // after the switch is still the switch, not a change inside
                 // the workspace: its owner is part of the scope.
                 motionScope={`${taskOwnAgentId ?? openGroup?.id ?? ""}:${panel.taskSide?.owner ?? ""}`}
-                // A chat narrower than this yields to the pane. The activity card
-                // overlays the chat and never changes the width it needs.
-                mainReadableWidth={420}
                 // A task's chat runs under the band, so its header controls
                 // stand in pills: who else is here and its link over the
                 // chat's column, the side pane's toggle in main's corner.
@@ -12844,7 +12897,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     phase={openGroupPhase}
                                 />
                             ) : (
-                                <TabbedPane
+                                <AgentConversationPane
                                     actions={
                                         /* A tab is a session, so adding one starts it
                                    directly in the addressed project or worktree.
@@ -12893,16 +12946,11 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                     // content, and without a second tab it goes, giving
                                     // that document the full height without moving it.
                                     // A task's main is its own chat alone, with no strip.
-                                    barOverlay
                                     barHidden={taskPanes !== undefined || groupTabs.length <= 1}
                                     // A chat runs to the pane's top edge with the strip
                                     // or without it, so a second tab arriving over it
                                     // moves none of its rows.
                                     barFloat={taskPanes !== undefined || mainConversationShown}
-                                    tabSizing="content"
-                                    closePresentation="overlay"
-                                    overflowFade
-                                    size="medium"
                                     closeLabel="Close tab"
                                     closeShortcut={APP_SHORTCUTS.tabClose}
                                     onClose={tabCloseRequest}
@@ -13177,7 +13225,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             }
                                         />
                                     </TransferZone>
-                                </TabbedPane>
+                                </AgentConversationPane>
                             )}
                         </>
                     ) : (
@@ -13897,23 +13945,12 @@ function HappyAgentComposerDock(
     },
 ) {
     const { attachmentCompressions: compressionsStore, ...dockProps } = props;
-    const composer = useSyncExternalStore(
-        props.composer.subscribe,
-        props.composer.get,
-        props.composer.get,
-    );
     const attachmentCompressions = useSyncExternalStore(
         compressionsStore.subscribe,
         compressionsStore.get,
         compressionsStore.get,
     );
-    return (
-        <ConversationDock
-            {...dockProps}
-            attachmentCompressions={attachmentCompressions}
-            composer={composer}
-        />
-    );
+    return <AgentConversationDock {...dockProps} attachmentCompressions={attachmentCompressions} />;
 }
 
 /**
@@ -15321,7 +15358,7 @@ function HappyAgentConversationSurface(props: {
     });
     return (
         <ConversationFileActionsContext value={conversationFileActions(workspace)}>
-            <ConversationView
+            <AgentConversation
                 {...linkPreviews}
                 references={references}
                 {...(props.onPersonOpen ? { onPersonOpen: props.onPersonOpen } : {})}
@@ -15749,8 +15786,6 @@ function HappyAgentConversationSurface(props: {
                 onRequestSelectionChange={(requestId, answers) =>
                     workspace.requestSelectionUpdate(requestId, answers)
                 }
-                activityTreatment="focused"
-                motion="calm-typed"
                 {...(automatonChat
                     ? // An automaton's agent never stops, so its line says only
                       // that a person's message waits for its reply.

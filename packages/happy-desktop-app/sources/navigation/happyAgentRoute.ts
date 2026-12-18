@@ -46,6 +46,7 @@ export type HappyAgentRoute =
     | { readonly kind: "bugReportCreate"; readonly happyAgentId: string }
     /** One machine's feed for the reader: what happened there, newest change first. */
     | { readonly kind: "feed"; readonly happyAgentId: string }
+    | { readonly kind: "happyTeam"; readonly happyAgentId: string }
     | {
           readonly kind: "file";
           readonly happyAgentId: string;
@@ -142,6 +143,8 @@ export function happyAgentRoutePath(route: HappyAgentRoute): string {
             return `/bug-reports/new/${part(route.happyAgentId)}`;
         case "feed":
             return `/feed/${part(route.happyAgentId)}`;
+        case "happyTeam":
+            return `/happy-team/${part(route.happyAgentId)}`;
         case "file": {
             const parent = route.chatId ? `/${part(route.chatId)}` : "";
             return `/chats/${part(route.happyAgentId)}/${part(route.groupId)}${parent}/file/${part(route.fileKind)}/${part(route.path)}`;
@@ -288,6 +291,10 @@ export function happyAgentRoutePathParse(pathname: string): HappyAgentRoute | un
                     : undefined;
             }
             return undefined;
+        case "happy-team":
+            return first !== undefined && segments.length === 2
+                ? { kind: "happyTeam", happyAgentId: first }
+                : undefined;
         case "feed":
             return first !== undefined && segments.length === 2
                 ? { kind: "feed", happyAgentId: first }
@@ -423,6 +430,10 @@ export function happyAgentRouteParse(value: unknown): HappyAgentRoute | undefine
         case "bugReportCreate": {
             const happyAgentId = fieldOf(record, "happyAgentId");
             return happyAgentId ? { kind: "bugReportCreate", happyAgentId } : undefined;
+        }
+        case "happyTeam": {
+            const happyAgentId = fieldOf(record, "happyAgentId");
+            return happyAgentId ? { kind: "happyTeam", happyAgentId } : undefined;
         }
         case "feed": {
             const happyAgentId = fieldOf(record, "happyAgentId");

@@ -960,6 +960,7 @@ export function ConversationEntryView(props: ConversationEntryViewProps) {
                     : {})}
                 {...(props.seenLabel === undefined ? {} : { seenLabel: props.seenLabel })}
                 agent={author?.kind === "agent"}
+                showAgentPhoto={author?.agentRole === "external"}
                 agentBubble={author?.kind === "agent" && props.agentMessages === "bubbles"}
                 author={author?.displayName ?? "Unknown"}
                 {...(author ? authorAvatar(author) : {})}

@@ -335,6 +335,8 @@ export type MessageProps = Omit<HTMLAttributes<HTMLDivElement>, "style"> & {
     placeholderSeed?: string;
     /** The conversation's own agent, which wears the Happy logo while it has no picture. */
     brandAvatar?: boolean;
+    /** External agents can show their photo in the standard sender slot. */
+    showAgentPhoto?: boolean;
     /**
      * An agent's message drawn as a bubble, as a person's incoming one is,
      * under the agent's name and face: an automaton's replies.
@@ -553,6 +555,7 @@ export function Message(props: MessageProps) {
         "imageUrl",
         "placeholderSeed",
         "brandAvatar",
+        "showAgentPhoto",
         "agentBubble",
         "arrival",
         "imageMark",
@@ -1058,7 +1061,8 @@ export function Message(props: MessageProps) {
                             </span>
                         )
                     ) : null
-                ) : showIncomingIdentity() && !local.agent ? (
+                ) : showIncomingIdentity() &&
+                  (!local.agent || (local.showAgentPhoto && local.imageUrl)) ? (
                     renderDanglingAvatar()
                 ) : null}
             </div>

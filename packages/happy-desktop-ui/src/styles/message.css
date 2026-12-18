@@ -353,6 +353,14 @@
     height: 12px;
 }
 
+/* A sender photo can use the whole gutter without moving the text column. */
+.happy-message[data-agent] .happy-message__avatar-dangling .happy-avatar {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-inline-end: 10px;
+}
+
 .happy-message__image-mark {
     display: block;
     width: 16px;

@@ -1,3 +1,5 @@
+import { AssistantMark } from "../AssistantMark";
+import { Ionicon } from "../vectorIcons/VectorIcon";
 import {
     Children,
     createContext,
@@ -72,6 +74,7 @@ export type GenUiRenderViewProps = {
     readonly onAction?: GenUiActionHandler;
     /** Which kinds of action the host can run; the others are drawn unavailable. */
     readonly actionsSupported?: ReadonlySet<GenUiActionType>;
+    readonly actionAvailable?: (action: GenUiAction) => boolean;
     /**
      * Elements whose action the host has finished for good, such as a secret
      * form that was saved: drawn done and never offered again.
@@ -862,6 +865,41 @@ function ActivePress(props: { node: GenUiPress; action: GenUiAction }) {
         props.action,
         node.group,
     );
+    if (
+        node.role === "connect_chatgpt" ||
+        node.role === "connect_github" ||
+        node.role === "connect_inference"
+    ) {
+        const chatgpt = node.role === "connect_chatgpt";
+        const github = node.role === "connect_github";
+        const label = chatgpt
+            ? "Connect ChatGPT"
+            : github
+              ? "Connect GitHub"
+              : "Connect AI accounts";
+        return (
+            <Button
+                className="gen-ui-connect"
+                data-gen-ui-key={node.key}
+                data-role={node.role}
+                size="large"
+                aria-label={label}
+                title={supported ? failure?.message : NOT_SUPPORTED}
+                disabled={disabled}
+                aria-busy={press === "pending"}
+                onClick={run}
+            >
+                {chatgpt ? (
+                    <AssistantMark name="openai" size={20} />
+                ) : github ? (
+                    <Ionicon name="logo-github" size={20} />
+                ) : (
+                    <GenUiIcon name="sparkles" size={20} />
+                )}
+                {label}
+            </Button>
+        );
+    }
     /* The same done mark a button has: for a moment after the action ran, and for good once chosen. */
     const marked = press === "done" || chosen || result?.type === "success";
     return (
@@ -1145,7 +1183,8 @@ export function GenUiRenderView(props: GenUiRenderViewProps) {
             }
             await onAction?.(elementKey, action);
         },
-        supported: (action) => supported.has(action.type),
+        supported: (action) =>
+            supported.has(action.type) && props.actionAvailable?.(action) !== false,
         fileUrl: props.fileUrl,
         still: props.still ?? false,
         compact,

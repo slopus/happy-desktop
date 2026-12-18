@@ -119,6 +119,7 @@ import {
     happyAgentOnboardingCovers,
     type HappyCloudOnboardingChatSnapshot,
     type HappyCloudOnboardingChatStore,
+    type HappyCloudSetupAction,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -2075,12 +2076,11 @@ function desktopCloudChatProps(
     store: HappyCloudOnboardingChatStore,
     chat: HappyCloudOnboardingChatSnapshot,
     back: (() => void) | undefined,
-    externalOpen: ((url: string) => void) | undefined,
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
     return {
         messages: [
-            ...chat.items.map((item) => ({ id: item.id, role: item.role, text: item.text })),
+            ...chat.items,
             ...(chat.pending
                 ? [
                       {
@@ -2101,21 +2101,35 @@ function desktopCloudChatProps(
             chat.input.kind === "text"
                 ? {
                       kind: "text",
-                      value: chat.text,
+                      composer: store.composer,
                       ...(chat.input.placeholder === null
                           ? {}
                           : { placeholder: chat.input.placeholder }),
                   }
                 : chat.input,
-        ...(chat.status === "completable" || over ? { complete: { busy: over } } : {}),
+        ...(chat.textReplyTo && !chat.pending && !over ? { replyComposer: store.composer } : {}),
+        ...(chat.status === "completable" && !chat.pending && !chat.completed
+            ? {
+                  complete: {
+                      busy: over,
+                      setupUi: chat.setupUi,
+                      selected: chat.selectedAction,
+                  },
+              }
+            : {}),
         ...(chat.error ? { error: { message: chat.error.message } } : {}),
         ...(chat.trouble ? { trouble: chat.trouble } : {}),
         ...(back ? { back: { onSelect: back } } : {}),
-        ...(externalOpen ? { onLinkOpen: externalOpen } : {}),
         onTextChange: store.textUpdate,
-        onTextSubmit: store.textSubmit,
-        onOptionPick: store.optionPick,
-        onComplete: store.completeTap,
+        onFocusChange: store.focusUpdate,
+        onTextSubmit: () => {
+            const anchor = chat.input.kind === "text" ? chat.awaiting : chat.textReplyTo;
+            if (anchor) store.textSubmit(anchor);
+        },
+        onOptionPick: (id) => {
+            if (chat.awaiting) store.optionPick(chat.awaiting, id);
+        },
+        onComplete: (action) => store.completeTap(action, chat.textReplyTo),
     };
 }
 /**
@@ -2181,7 +2195,6 @@ function DesktopCloudConnect(props: {
                           chatStore,
                           chat,
                           view.back ? props.store.chatBack : undefined,
-                          props.externalOpen,
                       ),
                   }
                 : {})}
@@ -2815,7 +2828,11 @@ if (cloudWebJoinOpened) {
             happyAgents.get().happyAgents.some((entry) => entry.remoteId === connectionId);
         // How long the window may take to hear that a server's sign-in ended.
         const CLOUD_SERVER_LEFT_WAIT_MS = 5_000;
-        const cloudServerOpen = (connectionId: string, joined?: boolean): void => {
+        const cloudServerOpen = (
+            connectionId: string,
+            joined?: boolean,
+            action?: HappyCloudSetupAction,
+        ): void => {
             const entry = happyAgents
                 .get()
                 .happyAgents.find((candidate) => candidate.remoteId === connectionId);
@@ -2826,6 +2843,8 @@ if (cloudWebJoinOpened) {
                 desktopBootSkip();
                 welcome.welcomeAcknowledge();
             }
+            if (action && !entry.access && !entry.signIn)
+                entry.setup?.onboarding.setupActionSelect(action);
             happyAgents.happyAgentActivate(entry.id, joined);
         };
         /**

@@ -637,6 +637,11 @@ const feedRoute = createRoute({
     path: "/feed/$happyAgentId",
 });
 
+const happyTeamRoute = createRoute({
+    getParentRoute: () => workspaceRoute,
+    path: "/happy-team/$happyAgentId",
+});
+
 /**
  * One person's profile on a Happy Cloud server. The server is in the address
  * because the person is one of its members.
@@ -903,6 +908,7 @@ const routeTree = rootRoute.addChildren([
         pipelineRunRoute,
         automatonRoute,
         feedRoute,
+        happyTeamRoute,
         userProfileRoute,
         messagingChannelRoute,
         surfaceRoute.addChildren([surfaceChatRoute]),
@@ -1022,6 +1028,7 @@ function HappyAgentWorkspaceLayout() {
         blueprint: matched.has(blueprintRoute.id),
         botCreate: matched.has(botCreateRoute.id),
         feed: matched.has(feedRoute.id),
+        happyTeam: matched.has(happyTeamRoute.id),
         inbox: matched.has(inboxRoute.id),
         pipelines:
             matched.has(pipelinesRoute.id) ||
@@ -1099,6 +1106,10 @@ function HappyAgentWorkspaceLayout() {
             }
             artifactsOpen={shows.artifacts}
             feedOpen={shows.feed}
+            happyTeamOpen={shows.happyTeam}
+            onHappyTeamOpen={(happyAgentId) =>
+                void navigate({ to: "/happy-team/$happyAgentId", params: { happyAgentId } })
+            }
             onPluginOpen={(pluginId) =>
                 void navigate({ params: { pluginId }, to: "/settings/plugins/$pluginId" })
             }
