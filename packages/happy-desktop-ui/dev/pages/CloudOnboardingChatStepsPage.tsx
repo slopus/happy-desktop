@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import {
     CloudOnboardingChat,
     type CloudOnboardingChatAvatar,
-    type CloudOnboardingChatInput,
     type CloudOnboardingChatMessage,
     type CloudOnboardingChatProps,
 } from "../../src/CloudOnboardingChat";
@@ -64,24 +63,6 @@ function rows(chatgpt?: string): CloudOnboardingProviderRow[] {
     ];
 }
 
-const PROVIDER_DIALOG = {
-    provider: "chatgpt",
-    ways: ["plan", "key"],
-    way: "plan",
-    team: "tallyhq",
-    saveTo: "team",
-    saveToSwitchable: false,
-    regionEditable: false,
-    onWaySelect: noop,
-    onSaveToChange: noop,
-    onClose: noop,
-    onSignInStart: noop,
-    onSignInCodeSubmit: noop,
-    onSetupTokenSubmit: noop,
-    onApiKeySubmit: noop,
-    onAwsKeysSubmit: noop,
-} as const;
-
 function aiStep(view: Partial<Extract<CloudOnboardingView, { kind: "inference" }>>) {
     return {
         id: "inference",
@@ -119,12 +100,6 @@ function computerStep(
     };
 }
 
-const COMMAND = {
-    kind: "ready",
-    unix: "curl -fsSL https://tallyhq.happy.engineering/join/7Q2K-9XWM | sh",
-    windows: "irm https://tallyhq.happy.engineering/join/7Q2K-9XWM.ps1 | iex",
-} as const;
-
 const FOUND = (
     claude: CloudOnboardingDiscoveredItem["state"],
     codex: CloudOnboardingDiscoveredItem["state"],
@@ -161,7 +136,6 @@ const FOUND = (
     { id: "bedrock", accounts: [], onOpen: noop },
     { id: "custom", accounts: [], onOpen: noop },
 ];
-
 
 const READY = { kind: "ready", busy: false, onImport: noop } as const;
 
