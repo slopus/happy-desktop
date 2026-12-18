@@ -294,6 +294,7 @@ export interface CloudConnectScreenProps {
 const noop = (): void => undefined;
 /** The chat before it has anything to show: the agent typing, nothing to answer. */
 const CHAT_STARTING: Omit<CloudOnboardingChatProps, "appearance"> = {
+    loaded: false,
     messages: [],
     working: true,
     input: { kind: "none" },

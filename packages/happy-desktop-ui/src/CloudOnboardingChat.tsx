@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import { Button } from "./Button";
 import { OnboardingSky } from "./OnboardingSky";
@@ -29,6 +29,12 @@ export type CloudOnboardingChatInput =
 
 export interface CloudOnboardingChatProps {
     readonly appearance: ThemeMode;
+    /**
+     * The chat has been read once. Until then nothing is drawn in the
+     * transcript; what it then shows was already there, and is not typed out.
+     * Absent, it has been.
+     */
+    readonly loaded?: boolean;
     readonly messages: readonly CloudOnboardingChatMessage[];
     /** The agent is writing: the typing indicator under the last message. */
     readonly working: boolean;
@@ -115,66 +121,229 @@ const TYPED_PLUGINS = [rehypeTyped];
 
 const linkSafe = (url: string): string => (/^(https?:|mailto:)/i.test(url) ? url : "");
 
+/** How an agent message's links open, for its one link component. */
+const LinkOpen = createContext<((url: string) => void) | undefined>(undefined);
+
+/**
+ * A link in an agent message. One component for every render: a new one each
+ * time would remount the link and type its words in again.
+ */
+function AgentLink(props: { readonly href?: string; readonly children?: ReactNode }) {
+    const open = useContext(LinkOpen);
+    if (!props.href) return <>{props.children}</>;
+    return (
+        <a
+            href={props.href}
+            onClick={(event) => {
+                if (!open) return;
+                event.preventDefault();
+                open(props.href!);
+            }}
+            rel="noreferrer noopener"
+            target="_blank"
+        >
+            {props.children}
+        </a>
+    );
+}
+const AGENT_COMPONENTS: Components = { a: AgentLink };
+
 function AgentText(props: {
     readonly text: string;
     /** Arrived while the chat is watched: typed out a word at a time. */
     readonly arriving: boolean;
     onLinkOpen?(url: string): void;
 }) {
-    const components: Components = {
-        a: ({ href, children }) =>
-            href ? (
-                <a
-                    href={href}
-                    onClick={(event) => {
-                        if (!props.onLinkOpen) return;
-                        event.preventDefault();
-                        props.onLinkOpen(href);
-                    }}
-                    rel="noreferrer noopener"
-                    target="_blank"
-                >
-                    {children}
-                </a>
-            ) : (
-                <>{children}</>
-            ),
-    };
     return (
-        <Markdown
-            allowedElements={props.arriving ? ALLOWED_ARRIVING : ALLOWED}
-            {...(props.arriving ? { rehypePlugins: TYPED_PLUGINS } : {})}
-            components={components}
-            skipHtml
-            unwrapDisallowed
-            urlTransform={linkSafe}
-        >
-            {props.text}
-        </Markdown>
+        <LinkOpen.Provider value={props.onLinkOpen}>
+            <Markdown
+                allowedElements={props.arriving ? ALLOWED_ARRIVING : ALLOWED}
+                {...(props.arriving ? { rehypePlugins: TYPED_PLUGINS } : {})}
+                components={AGENT_COMPONENTS}
+                skipHtml
+                unwrapDisallowed
+                urlTransform={linkSafe}
+            >
+                {props.text}
+            </Markdown>
+        </LinkOpen.Provider>
     );
 }
+
+/** How long every change of height glides, and how: one curve for all, so glides that start together add up to one. */
+const GLIDE_MS = 280;
+const GLIDE_EASING = "cubic-bezier(0.2, 0, 0, 1)";
+/** The most lines the answer field grows to before it scrolls. */
+const FIELD_LINES_MAX = 5;
+
+/** Boxes that have been drawn once: one that starts closed starts closed only the first time. */
+const glideSeen = new WeakSet<HTMLElement>();
+
+/**
+ * Makes `outer` follow its one child's height by gliding: whenever the child's
+ * height changes, `outer` keeps the height it shows and glides to the new one,
+ * so everything above or below it moves in one glide, never a step. It starts
+ * closed when `from` is `closed`, and closes when `leaving`, then calls `gone`.
+ */
+function glideAttach(
+    outer: HTMLDivElement,
+    from: "closed" | "open",
+    leaving: boolean,
+    gone: (() => void) | undefined,
+): () => void {
+    const inner = outer.firstElementChild as HTMLElement | null;
+    if (!inner) return () => undefined;
+    if (!glideSeen.has(outer)) {
+        glideSeen.add(outer);
+        if (from === "closed") {
+            outer.style.height = "0px";
+            outer.dataset.gliding = "";
+        }
+    }
+    const follow = () => {
+        const target = leaving ? 0 : inner.getBoundingClientRect().height;
+        const held = outer.style.height;
+        if (held !== "" && Math.abs(parseFloat(held) - target) < 0.5) return;
+        const shown = outer.getBoundingClientRect().height;
+        for (const running of outer.getAnimations()) if (running.id === "glide") running.cancel();
+        outer.style.height = `${String(target)}px`;
+        if (Math.abs(shown - target) < 0.5) {
+            if (leaving) return gone?.();
+            delete outer.dataset.gliding;
+            return;
+        }
+        outer.dataset.gliding = "";
+        const glide = outer.animate(
+            [{ height: `${String(shown)}px` }, { height: `${String(target)}px` }],
+            { duration: GLIDE_MS, easing: GLIDE_EASING },
+        );
+        glide.id = "glide";
+        glide.onfinish = () => {
+            // One that went stays clipped to nothing until it is taken away.
+            if (leaving) return gone?.();
+            delete outer.dataset.gliding;
+        };
+    };
+    const observer = new ResizeObserver(follow);
+    observer.observe(inner);
+    return () => observer.disconnect();
+}
+
+/** A box whose height only ever glides; see `glideAttach`. */
+function Glide(props: {
+    readonly className: string;
+    readonly from: "closed" | "open";
+    readonly leaving?: boolean;
+    readonly gone?: () => void;
+    readonly children: ReactNode;
+    readonly [data: `data-${string}`]: string | undefined;
+}) {
+    const { className, from, leaving, gone, children, ...data } = props;
+    return (
+        <div
+            className={`happy-cloud-chat__glide ${className}`}
+            data-leaving={leaving ? "" : undefined}
+            {...data}
+            ref={(outer) => (outer ? glideAttach(outer, from, leaving === true, gone) : undefined)}
+        >
+            <div className="happy-cloud-chat__glide-inner">{children}</div>
+        </div>
+    );
+}
+
+/** One entry of the transcript: a message, or the line under it saying what went wrong. */
+type Entry =
+    | {
+          readonly key: string;
+          readonly kind: "message";
+          readonly message: CloudOnboardingChatMessage;
+      }
+    | {
+          readonly key: "error";
+          readonly kind: "error";
+          readonly error: NonNullable<CloudOnboardingChatProps["error"]>;
+      }
+    | { readonly key: "trouble"; readonly kind: "trouble"; readonly trouble: "network" | "server" };
+
+/** An entry that went, closing where it stood: after `after`, or first. */
+interface Leaving {
+    readonly entry: Entry;
+    readonly after: string | null;
+}
+
+const keysOf = (entries: readonly Entry[]): string => entries.map((entry) => entry.key).join("\n");
 
 /**
  * C-405 CloudOnboardingChat — Happy Cloud's onboarding chat, full window on
  * the onboarding sky: the agent's messages on the left, the person's on the
- * right, and under them exactly what the chat asks for. Options and Complete
- * hang under the last agent message; text is typed in the dock at the foot,
- * whose box is reserved whether or not it holds a field, so nothing moves when
- * it comes and goes. The transcript is anchored to its end: new messages
- * arrive at the bottom and push the old ones up, without script.
+ * right, and under them, in the dock, exactly what the chat asks for: the
+ * answer field, the options, Complete, or three dots while the agent writes.
  *
- * The dock under the transcript holds one thing at a time, in one slot of
- * one height: the text field, the options, Complete, or three dots typing
- * while the agent writes. The message the agent then sends grows out of a
- * small bubble, its words typed in after it; messages already there when the chat came on
- * screen are simply there.
+ * Nothing jumps. Every message, hint and the dock is a box whose height only
+ * ever glides, and all glide on one curve: a message that comes opens its
+ * room, one that goes closes it, and the dock glides to the height of what it
+ * holds, so whatever stands above or below moves in one glide or not at all.
+ *
+ * Where it sits: the transcript and the dock are one column. While it is short
+ * it hangs from a baseline lifted off the window's foot by half of whatever
+ * the window has over 640px, so on a large window it sits near the middle and
+ * on a small one at the foot; new messages push the older ones up. Once it
+ * reaches the top, the dock comes down towards the foot as it grows, and the
+ * messages stay where they are; once it fills the window it scrolls, anchored
+ * to its end.
  */
 export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     const { messages, input } = props;
-    // What was there as the chat came on screen; anything later arrives.
-    const [present] = useState(() => new Set(messages.map((message) => message.id)));
-    // Options and Complete are only ever asked after the agent spoke last, so
-    // they hang under the last message, which is its.
+    const loaded = props.loaded ?? true;
+    // Whether the chat had been read as it came on screen: if not, what the
+    // first read shows opens as one glide.
+    const [loadedAtMount] = useState(loaded);
+    // What was there once the chat was first read; anything later arrives.
+    const [present, setPresent] = useState<ReadonlySet<string> | null>(() =>
+        loaded ? new Set(messages.map((message) => message.id)) : null,
+    );
+    if (present === null && loaded) setPresent(new Set(messages.map((message) => message.id)));
+    const entries: Entry[] = [
+        ...(loaded
+            ? messages.map((message): Entry => ({ key: message.id, kind: "message", message }))
+            : []),
+        ...(props.error
+            ? [{ key: "error" as const, kind: "error" as const, error: props.error }]
+            : []),
+        ...(props.trouble && !props.error
+            ? [{ key: "trouble" as const, kind: "trouble" as const, trouble: props.trouble }]
+            : []),
+    ];
+    // Entries that went stay, closing, until their room is gone.
+    const [last, setLast] = useState<readonly Entry[]>(entries);
+    const [leaving, setLeaving] = useState<readonly Leaving[]>([]);
+    if (keysOf(last) !== keysOf(entries)) {
+        const now = new Set(entries.map((entry) => entry.key));
+        const gone = last.flatMap((entry, index): Leaving[] =>
+            now.has(entry.key) ? [] : [{ entry, after: last[index - 1]?.key ?? null }],
+        );
+        setLast(entries);
+        setLeaving([
+            ...leaving.filter(
+                ({ entry }) => !now.has(entry.key) && !gone.some((g) => g.entry.key === entry.key),
+            ),
+            ...gone,
+        ]);
+    }
+    const shown: { readonly entry: Entry; readonly leaving: boolean }[] = entries.map((entry) => ({
+        entry,
+        leaving: false,
+    }));
+    for (const went of leaving) {
+        if (shown.some(({ entry }) => entry.key === went.entry.key)) continue;
+        const at =
+            went.after === null ? -1 : shown.findIndex(({ entry }) => entry.key === went.after);
+        shown.splice(at + 1, 0, { entry: went.entry, leaving: true });
+    }
+    const goneAt = (key: string) => () =>
+        setLeaving((current) => current.filter(({ entry }) => entry.key !== key));
+    const arriving = (id: string) => present !== null && !present.has(id);
+
     // The one thing the person can do now, in the dock's one slot: what the
     // agent asks, or that it is writing. Only the slot's contents change.
     const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
@@ -184,6 +353,10 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
           : props.working
             ? "typing"
             : "none";
+    const lines =
+        input.kind === "text"
+            ? Math.min(FIELD_LINES_MAX, Math.max(1, input.value.split("\n").length))
+            : 1;
     return (
         <div
             className="happy-cloud-chat"
@@ -195,134 +368,179 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             <OnboardingSky appearance={props.appearance} />
             <WindowDragRegion />
             <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
-                {/* The scrollport is reversed, so it starts and stays at its end. */}
-                <div className="happy-cloud-chat__column" role="log" aria-label="Onboarding chat">
-                    {messages.map((message) => (
-                        <div
-                            className="happy-cloud-chat__row"
-                            data-role={message.role}
-                            data-sending={message.sending ? "" : undefined}
-                            key={message.id}
-                        >
-                            <div
-                                className="happy-cloud-chat__bubble"
-                                data-arriving={
-                                    message.role === "agent" && !present.has(message.id)
-                                        ? ""
-                                        : undefined
-                                }
-                                data-happy-desktop-ui="cloud-chat-bubble"
-                            >
-                                {message.role === "agent" ? (
-                                    <AgentText
-                                        arriving={!present.has(message.id)}
-                                        text={message.text}
-                                        {...(props.onLinkOpen
-                                            ? { onLinkOpen: props.onLinkOpen }
-                                            : {})}
-                                    />
-                                ) : (
-                                    <p>{message.text}</p>
-                                )}
-                            </div>
-                        </div>
-                    ))}
-                    {props.error ? (
-                        <div className="happy-cloud-chat__error" role="alert">
-                            <p>{props.error.message}</p>
-                            {props.error.retry ? (
-                                <Button onClick={props.onRetry} size="small" variant="secondary">
-                                    Try again
+                {/* The scrollport is reversed, so once full it stays at its end. */}
+                <div className="happy-cloud-chat__stage">
+                    <div
+                        className="happy-cloud-chat__column"
+                        role="log"
+                        aria-label="Onboarding chat"
+                    >
+                        {shown.map(({ entry, leaving: going }) => {
+                            const from =
+                                entry.kind === "message"
+                                    ? arriving(entry.message.id) || !loadedAtMount
+                                        ? "closed"
+                                        : "open"
+                                    : "closed";
+                            const common = {
+                                "data-entry": entry.key,
+                                from,
+                                leaving: going,
+                                gone: goneAt(entry.key),
+                            } as const;
+                            if (entry.kind === "error")
+                                return (
+                                    <Glide
+                                        className="happy-cloud-chat__entry"
+                                        key={entry.key}
+                                        {...common}
+                                    >
+                                        <div className="happy-cloud-chat__error" role="alert">
+                                            <p>{entry.error.message}</p>
+                                            {entry.error.retry ? (
+                                                <Button
+                                                    onClick={props.onRetry}
+                                                    size="small"
+                                                    variant="secondary"
+                                                >
+                                                    Try again
+                                                </Button>
+                                            ) : null}
+                                        </div>
+                                    </Glide>
+                                );
+                            if (entry.kind === "trouble")
+                                return (
+                                    <Glide
+                                        className="happy-cloud-chat__entry"
+                                        key={entry.key}
+                                        {...common}
+                                    >
+                                        <p className="happy-cloud-chat__reconnecting" role="status">
+                                            {entry.trouble === "network"
+                                                ? "Reconnecting…"
+                                                : "Happy Cloud is having trouble. Retrying…"}
+                                        </p>
+                                    </Glide>
+                                );
+                            const { message } = entry;
+                            const typed = message.role === "agent" && arriving(message.id);
+                            return (
+                                <Glide
+                                    className="happy-cloud-chat__entry"
+                                    data-arriving={arriving(message.id) ? "" : undefined}
+                                    data-role={message.role}
+                                    data-sending={message.sending ? "" : undefined}
+                                    key={entry.key}
+                                    {...common}
+                                >
+                                    <div className="happy-cloud-chat__row">
+                                        <div
+                                            className="happy-cloud-chat__bubble"
+                                            data-happy-desktop-ui="cloud-chat-bubble"
+                                        >
+                                            {message.role === "agent" ? (
+                                                <AgentText
+                                                    arriving={typed}
+                                                    text={message.text}
+                                                    {...(props.onLinkOpen
+                                                        ? { onLinkOpen: props.onLinkOpen }
+                                                        : {})}
+                                                />
+                                            ) : (
+                                                <p>{message.text}</p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </Glide>
+                            );
+                        })}
+                    </div>
+                    <Glide
+                        className="happy-cloud-chat__dock"
+                        data-happy-desktop-ui="cloud-chat-dock"
+                        from="open"
+                    >
+                        <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
+                            {slot === "typing" ? (
+                                <div
+                                    aria-label="Happy is typing"
+                                    className="happy-cloud-chat__typing"
+                                    role="status"
+                                >
+                                    <span />
+                                    <span />
+                                    <span />
+                                </div>
+                            ) : null}
+                            {input.kind === "options" && slot === "options" ? (
+                                <div
+                                    className="happy-cloud-chat__options"
+                                    role="group"
+                                    aria-label="Answers"
+                                >
+                                    {input.options.map((option) => (
+                                        <Button
+                                            className="happy-cloud-chat__option"
+                                            key={option.id}
+                                            onClick={() => props.onOptionPick(option.id)}
+                                            size="large"
+                                            variant="secondary"
+                                        >
+                                            {option.label}
+                                        </Button>
+                                    ))}
+                                </div>
+                            ) : null}
+                            {props.complete && slot === "complete" ? (
+                                <Button
+                                    autoFocus
+                                    className="happy-cloud-chat__complete"
+                                    loading={props.complete.busy}
+                                    onClick={props.onComplete}
+                                    size="large"
+                                    variant="primary"
+                                    width={240}
+                                >
+                                    Complete
                                 </Button>
                             ) : null}
-                        </div>
-                    ) : null}
-                    {props.trouble && !props.error ? (
-                        <p className="happy-cloud-chat__reconnecting" role="status">
-                            {props.trouble === "network"
-                                ? "Reconnecting…"
-                                : "Happy Cloud is having trouble. Retrying…"}
-                        </p>
-                    ) : null}
-                </div>
-            </div>
-            <div className="happy-cloud-chat__dock" data-happy-desktop-ui="cloud-chat-dock">
-                <div className="happy-cloud-chat__slot" data-slot={slot} key={slot}>
-                    {slot === "typing" ? (
-                        <div
-                            aria-label="Happy is typing"
-                            className="happy-cloud-chat__typing"
-                            role="status"
-                        >
-                            <span />
-                            <span />
-                            <span />
-                        </div>
-                    ) : null}
-                    {input.kind === "options" && slot === "options" ? (
-                        <div
-                            className="happy-cloud-chat__options"
-                            role="group"
-                            aria-label="Answers"
-                        >
-                            {input.options.map((option) => (
-                                <Button
-                                    className="happy-cloud-chat__option"
-                                    key={option.id}
-                                    onClick={() => props.onOptionPick(option.id)}
-                                    size="large"
-                                    variant="secondary"
+                            {input.kind === "text" && slot === "text" ? (
+                                <form
+                                    className="happy-cloud-chat__compose"
+                                    onSubmit={(event) => {
+                                        event.preventDefault();
+                                        props.onTextSubmit();
+                                    }}
                                 >
-                                    {option.label}
-                                </Button>
-                            ))}
+                                    <TextField
+                                        aria-label="Your answer"
+                                        autoFocus
+                                        className="happy-cloud-chat__field"
+                                        focusOnType
+                                        fullWidth
+                                        multiline
+                                        onSubmit={props.onTextSubmit}
+                                        onValueChange={props.onTextChange}
+                                        placeholder={input.placeholder ?? "Type your answer"}
+                                        rows={lines}
+                                        size="large"
+                                        value={input.value}
+                                    />
+                                    <Button
+                                        aria-label="Send"
+                                        className="happy-cloud-chat__send"
+                                        disabled={input.value.trim() === ""}
+                                        icon="arrow-up"
+                                        iconOnly
+                                        size="large"
+                                        type="submit"
+                                        variant="secondary"
+                                    />
+                                </form>
+                            ) : null}
                         </div>
-                    ) : null}
-                    {props.complete && slot === "complete" ? (
-                        <Button
-                            autoFocus
-                            className="happy-cloud-chat__complete"
-                            loading={props.complete.busy}
-                            onClick={props.onComplete}
-                            size="large"
-                            variant="primary"
-                            width={240}
-                        >
-                            Complete
-                        </Button>
-                    ) : null}
-                    {input.kind === "text" && slot === "text" ? (
-                        <form
-                            className="happy-cloud-chat__compose"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                props.onTextSubmit();
-                            }}
-                        >
-                            <TextField
-                                aria-label="Your answer"
-                                autoFocus
-                                className="happy-cloud-chat__field"
-                                focusOnType
-                                fullWidth
-                                onSubmit={props.onTextSubmit}
-                                onValueChange={props.onTextChange}
-                                placeholder={input.placeholder ?? "Type your answer"}
-                                size="large"
-                                value={input.value}
-                            />
-                            <Button
-                                aria-label="Send"
-                                className="happy-cloud-chat__send"
-                                disabled={input.value.trim() === ""}
-                                icon="arrow-up"
-                                iconOnly
-                                size="large"
-                                type="submit"
-                                variant="secondary"
-                            />
-                        </form>
-                    ) : null}
+                    </Glide>
                 </div>
             </div>
             {props.back ? (

@@ -28,7 +28,10 @@ export type TextFieldProps = {
     onValueChange?: (value: string) => void;
     /** Fires when the field loses focus, for commit-on-blur controls. */
     onBlur?: () => void;
-    /** Fires on Enter in a single-line field, for commit-on-submit controls. */
+    /**
+     * Fires on Enter, for commit-on-submit controls. In a multiline field
+     * Shift+Enter still starts a new line.
+     */
     onSubmit?: () => void;
     label?: string;
     /** Drawn after the label on its line, such as a status badge. */
@@ -195,6 +198,7 @@ export function TextField(props: TextFieldProps) {
                             aria-label={local["aria-label"]}
                             aria-describedby={describedBy()}
                             aria-invalid={invalid() ? "true" : undefined}
+                            autoFocus={local.autoFocus}
                             className="happy-text-field__input"
                             data-happy-desktop-ui="text-field-input"
                             data-scrollbar-axes="vertical"
@@ -204,6 +208,12 @@ export function TextField(props: TextFieldProps) {
                             name={local.name}
                             onBlur={() => local.onBlur?.()}
                             onInput={(event) => local.onValueChange?.(event.currentTarget.value)}
+                            onKeyDown={(event) => {
+                                if (event.key !== "Enter" || local.onSubmit === undefined) return;
+                                if (event.shiftKey || event.nativeEvent.isComposing) return;
+                                event.preventDefault();
+                                local.onSubmit();
+                            }}
                             placeholder={local.placeholder}
                             readOnly={local.readOnly}
                             ref={textareaAttach}

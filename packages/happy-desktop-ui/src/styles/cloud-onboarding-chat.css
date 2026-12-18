@@ -23,39 +23,84 @@
 }
 
 .happy-cloud-chat__scroll {
-    position: relative;
+    position: absolute;
+    inset: 0;
     mask-image: linear-gradient(to bottom, transparent, black 24px);
     display: flex;
-    flex: 1 1 auto;
     flex-direction: column-reverse;
-    /* Reversed, so the newest message sits right above the input and the
-       chat grows upward from there, staying at its end as it outgrows the
-       window. */
-    min-height: 0;
+    /* Reversed, so once the conversation fills the window it scrolls and
+       stays at its end, the newest message right above the dock. */
     overflow-x: hidden;
     overflow-y: auto;
 }
 
-.happy-cloud-chat__column {
+/*
+ * The conversation: messages, then the dock. Until it fills the window it is
+ * at least as tall as the window less a lift of half of what the window has
+ * over 640px, and the auto margin under it holds it up by that lift; its
+ * messages hang down to the dock. Grown past that, the lift is what gives,
+ * then the window scrolls.
+ */
+.happy-cloud-chat__stage {
     box-sizing: border-box;
     display: flex;
+    flex: 0 0 auto;
     flex-direction: column;
-    gap: 12px;
+    justify-content: flex-end;
     width: 100%;
     max-width: 640px;
-    margin: 0 auto;
-    padding: 72px 24px 16px;
+    min-height: min(100%, calc(50% + 320px));
+    margin: 0 auto auto;
+    padding: 72px 24px 0;
+}
+
+.happy-cloud-chat__column {
+    display: flex;
+    flex-direction: column;
+}
+
+/* A box whose height only glides: what it holds stands at its foot, and
+   while it glides, whatever does not fit yet is clipped under the room kept
+   above it, so that room never fills in a step. */
+.happy-cloud-chat__glide {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-width: 0;
+}
+
+.happy-cloud-chat__glide[data-gliding] {
+    clip-path: inset(var(--happy-cloud-chat-glide-room, 0px) -48px -48px);
+}
+
+.happy-cloud-chat__glide-inner {
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.happy-cloud-chat__glide[data-leaving] {
+    pointer-events: none;
+}
+
+/* The space between messages is each one's own, so it comes and goes with it. */
+.happy-cloud-chat__entry {
+    --happy-cloud-chat-glide-room: 12px;
+}
+
+.happy-cloud-chat__entry > .happy-cloud-chat__glide-inner {
+    padding-top: var(--happy-cloud-chat-glide-room);
 }
 
 .happy-cloud-chat__row {
     display: flex;
 }
 
-.happy-cloud-chat__row[data-role="agent"] {
+.happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__row {
     justify-content: flex-start;
 }
 
-.happy-cloud-chat__row[data-role="user"] {
+.happy-cloud-chat__entry[data-role="user"] .happy-cloud-chat__row {
     justify-content: flex-end;
 }
 
@@ -69,7 +114,7 @@
     overflow-wrap: anywhere;
 }
 
-.happy-cloud-chat__row[data-role="agent"] .happy-cloud-chat__bubble {
+.happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__bubble {
     border: 1px solid var(--onboarding-panel-edge);
     border-bottom-left-radius: 8px;
     background: var(--onboarding-panel);
@@ -77,14 +122,16 @@
     color: var(--onboarding-foreground);
 }
 
-.happy-cloud-chat__row[data-role="user"] .happy-cloud-chat__bubble {
+.happy-cloud-chat__entry[data-role="user"] .happy-cloud-chat__bubble {
+    /* The lines the person typed stay lines. */
+    white-space: pre-wrap;
     border-bottom-right-radius: 8px;
     background: var(--onboarding-tag);
     color: var(--onboarding-tag-label);
 }
 
 /* On its way: the same bubble in the same place, only quieter. */
-.happy-cloud-chat__row[data-sending] .happy-cloud-chat__bubble {
+.happy-cloud-chat__entry[data-sending] .happy-cloud-chat__bubble {
     opacity: 0.6;
 }
 
@@ -166,20 +213,25 @@
 }
 
 /*
- * A message that arrives takes the typing bubble's place and grows out of its
- * size to its own, so the dots read as becoming it; its words type in after.
+ * A message that arrives comes up out of the dock as its room opens: the
+ * agent's from where the dots were, the person's from the field.
  */
-.happy-cloud-chat__bubble[data-arriving] {
-    overflow: hidden;
-    interpolate-size: allow-keywords;
-    animation: happy-cloud-chat-grow 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+.happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__bubble {
+    animation: happy-cloud-chat-arrive 280ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
-@keyframes happy-cloud-chat-grow {
+.happy-cloud-chat__entry[data-role="agent"] .happy-cloud-chat__bubble {
+    transform-origin: bottom left;
+}
+
+.happy-cloud-chat__entry[data-role="user"] .happy-cloud-chat__bubble {
+    transform-origin: bottom right;
+}
+
+@keyframes happy-cloud-chat-arrive {
     from {
-        width: 72px;
-        height: 46px;
         opacity: 0;
+        transform: scale(0.6);
     }
 }
 
@@ -196,7 +248,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .happy-cloud-chat__typing > span,
-    .happy-cloud-chat__bubble[data-arriving],
+    .happy-cloud-chat__entry[data-arriving] .happy-cloud-chat__bubble,
     .happy-cloud-chat__word,
     .happy-cloud-chat__slot {
         animation: none;
@@ -207,8 +259,8 @@
     }
 }
 
-/* The dock's one slot: whatever it holds is 44px high and centred in it,
-   and a change of what it holds only crossfades. */
+/* The dock's one slot: at least 44px high, whatever it holds centred in it;
+   a change of what it holds fades in, and the dock glides to its height. */
 .happy-cloud-chat__slot {
     display: flex;
     flex: 1 1 auto;
@@ -254,7 +306,7 @@
 
 /* Quiet, on the person's side, under the answer that is still on its way. */
 .happy-cloud-chat__reconnecting {
-    margin: -4px 0 0;
+    margin: 0;
     color: var(--onboarding-muted);
     font-size: 12px;
     line-height: 16px;
@@ -265,24 +317,20 @@
     margin: 0;
 }
 
-/* Held at one height, field or not, so the transcript never moves for it. */
+/* The dock: its slot with room above it and a wide margin under it. */
 .happy-cloud-chat__dock {
-    position: relative;
-    box-sizing: border-box;
+    --happy-cloud-chat-glide-room: 16px;
+}
+
+.happy-cloud-chat__dock > .happy-cloud-chat__glide-inner {
     display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    width: 100%;
-    max-width: 640px;
-    min-height: 140px;
-    margin: 0 auto;
-    padding: 16px 24px 80px;
+    padding: var(--happy-cloud-chat-glide-room) 0 80px;
 }
 
 .happy-cloud-chat__compose {
     display: flex;
     flex: 1 1 auto;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
     min-width: 0;
     margin: 0;
@@ -316,9 +364,10 @@
     color: var(--onboarding-foreground);
 }
 
+/* One line is 44px, as every other thing the dock holds; more lines grow it. */
 .happy-cloud-chat .happy-text-field__control {
-    border-radius: var(--happy-radius-pill);
-    padding: 0 20px;
+    border-radius: 22px;
+    padding: 11px 20px;
 }
 
 .happy-cloud-chat .happy-text-field__control:focus-within {

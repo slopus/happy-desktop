@@ -36,7 +36,11 @@ injects name batches mid-drag and after the drop, and checks every element's
 box on every frame. A shorter run in the real app is the gym's `sidebar-drag`
 workload (`happy-desktop-gym/sources/electron/sidebarDragChaos.ts`). Any surface
 that rearranges content proves the same property the same way: per-frame boxes,
-not end states.
+not end states. Happy Cloud's onboarding chat does, in
+`packages/happy-desktop-ui/src/CloudOnboardingChat.chaos.test.tsx`: every
+message, hint and its dock is a box whose height only glides, on one curve, so
+whatever stands above or below moves in one glide or not at all. The gym's
+`gym:electron:onboarding-chat` records it in the real app and checks the same.
 
 ## Architecture and ownership
 

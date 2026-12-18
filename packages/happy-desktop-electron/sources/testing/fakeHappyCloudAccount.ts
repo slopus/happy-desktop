@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud";
+import { HAPPY_CLOUD_API_URL } from "../shared/happyCloud.js";
 
 /**
  * Happy Cloud's account API as the shell meets it, for tests: account
@@ -53,6 +53,29 @@ export interface FakeHappyCloudAccount {
     chatAnswerFailAfterTaking: number;
     /** User items leave out `reply_to`, as the API did before it named it. */
     chatReplyToHidden: boolean;
+    /**
+     * What the chat's agent says and asks, one turn per answer; after the
+     * last it says it is done and the chat can be completed. By default one
+     * turn, asking for the team's name.
+     */
+    chatTurns: readonly FakeHappyCloudAccountChatTurn[];
+    /**
+     * How long the agent works on an answer before it speaks, in
+     * milliseconds. Above 0 the agent works in the background, and a read
+     * that asks to wait does, until the chat changes or its wait is up.
+     */
+    chatReplyDelayMs: number;
+}
+
+/** One turn of the fake onboarding chat: what the agent says, and the answer it asks for. */
+export interface FakeHappyCloudAccountChatTurn {
+    readonly text: string;
+    readonly input:
+        | { readonly kind: "text"; readonly placeholder?: string }
+        | {
+              readonly kind: "options";
+              readonly options: readonly { readonly id: string; readonly label: string }[];
+          };
 }
 
 export interface FakeHappyCloudAccountRequest {
@@ -125,6 +148,8 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
             }[];
             answered: Map<string, number>;
             status: "working" | "waiting" | "completable" | "completed";
+            /** The turn the agent is on. */
+            turn: number;
         }
     >();
     /** An item as the API sends it: without `reply_to` while it is hidden. */
@@ -139,10 +164,11 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         const server = servers.get(serverId)!;
         const from = after === null ? 0 : Number(after);
         const asking = chat.status === "waiting";
+        const input = fake.chatTurns[chat.turn]?.input;
         return {
             status: chat.status,
             items: chat.items.slice(Number.isFinite(from) ? from : 0).map((item) => itemView(item)),
-            input: asking ? { kind: "text", placeholder: "Your team's name" } : { kind: "none" },
+            input: asking && input ? input : { kind: "none" },
             awaiting: asking ? chat.items[chat.items.length - 1]!.id : null,
             server: serverView(server),
             cursor: String(chat.items.length),
@@ -271,7 +297,13 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
             const server = { id, name: `new-${"a".repeat(25)}${String(chats.size + 2)}` };
             servers.set(id, server);
             membersOf(id).add(email);
-            chats.set(id, { creator: email, items: [], answered: new Map(), status: "working" });
+            chats.set(id, {
+                creator: email,
+                items: [],
+                answered: new Map(),
+                status: "working",
+                turn: 0,
+            });
             return Response.json({ server: serverView(server) }, { status: 201 });
         }
         const chatPath = /^\/v1\/servers\/([^/]+)\/onboarding-chat(\/messages|\/complete)?$/u.exec(
@@ -289,7 +321,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     chat.items.push({
                         id: `${serverId}-1`,
                         role: "agent",
-                        text: "What's your team called?",
+                        text: fake.chatTurns[0]?.text ?? "What's your team called?",
                         option_id: null,
                         reply_to: null,
                         created_at: at,
@@ -327,24 +359,38 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                 const optionId = typeof body.option_id === "string" ? body.option_id : null;
                 if (typeof body.text !== "string" && optionId === null)
                     return Response.json({ error: "invalid_answer" }, { status: 422 });
-                chat.answered.set(replyTo, chat.items.length);
+                const asked = fake.chatTurns[chat.turn]?.input;
+                const picked =
+                    asked?.kind === "options"
+                        ? asked.options.find((option) => option.id === optionId)?.label
+                        : undefined;
+                const taken = chat.items.length;
+                chat.answered.set(replyTo, taken);
                 chat.items.push({
                     id: `${serverId}-${String(chat.items.length + 1)}`,
                     role: "user",
-                    text: typeof body.text === "string" ? body.text : String(optionId),
+                    text: typeof body.text === "string" ? body.text : (picked ?? String(optionId)),
                     option_id: optionId,
                     reply_to: replyTo,
                     created_at: at,
                 });
-                chat.items.push({
-                    id: `${serverId}-${String(chat.items.length + 1)}`,
-                    role: "agent",
-                    text: "All set. Press Complete.",
-                    option_id: null,
-                    reply_to: null,
-                    created_at: at,
-                });
-                chat.status = "completable";
+                const reply = () => {
+                    const next = fake.chatTurns[chat.turn + 1];
+                    chat.items.push({
+                        id: `${serverId}-${String(chat.items.length + 1)}`,
+                        role: "agent",
+                        text: next?.text ?? "All set. Press Complete.",
+                        option_id: null,
+                        reply_to: null,
+                        created_at: at,
+                    });
+                    chat.turn += 1;
+                    chat.status = next ? "waiting" : "completable";
+                };
+                if (fake.chatReplyDelayMs > 0) {
+                    chat.status = "working";
+                    setTimeout(reply, fake.chatReplyDelayMs);
+                } else reply();
                 if (fake.chatAnswerFailAfterTaking > 0) {
                     fake.chatAnswerFailAfterTaking -= 1;
                     return Response.json({ error: "internal" }, { status: 503 });
@@ -354,7 +400,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
                     answer: {
                         reply_to: replyTo,
                         outcome: "accepted",
-                        item: itemView(chat.items[chat.items.length - 2]!),
+                        item: itemView(chat.items[taken]!),
                     },
                 });
             }
@@ -388,6 +434,25 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         return Response.json({ code: "not_found", error: "Not found." }, { status: 404 });
     };
 
+    /**
+     * While the agent works in the background, a read that asks to wait for
+     * news does: until the chat has more than the reader has seen, or its
+     * status changes, or its wait is up.
+     */
+    const chatChangeWait = async (request: FakeHappyCloudAccountRequest) => {
+        if (fake.chatReplyDelayMs <= 0 || request.method !== "GET") return;
+        const match = /^\/v1\/servers\/([^/]+)\/onboarding-chat$/u.exec(request.path);
+        const chat = match ? chats.get(decodeURIComponent(match[1] ?? "")) : undefined;
+        const query = new URL(request.url).searchParams;
+        const wait = Number(query.get("wait") ?? 0);
+        if (!chat || !(wait > 0)) return;
+        const seen = Number(query.get("after") ?? 0);
+        const status = chat.status;
+        const until = Date.now() + wait * 1000;
+        while (Date.now() < until && chat.items.length <= seen && chat.status === status)
+            await new Promise((resolve) => setTimeout(resolve, 50));
+    };
+
     const fake: FakeHappyCloudAccount = {
         requests,
         offline: false,
@@ -396,6 +461,13 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         chatName: "acme",
         chatAnswerFailAfterTaking: 0,
         chatReplyToHidden: false,
+        chatTurns: [
+            {
+                text: "What's your team called?",
+                input: { kind: "text", placeholder: "Your team's name" },
+            },
+        ],
+        chatReplyDelayMs: 0,
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
             const url = new URL(input instanceof Request ? input.url : input.toString());
             if (url.origin !== origin)
@@ -412,6 +484,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
             };
             requests.push(request);
             if (fake.offline) throw new TypeError("fetch failed");
+            await chatChangeWait(request);
             if (fake.failing)
                 return Response.json({ code: "internal", error: "Try again." }, { status: 500 });
             return answer(request);

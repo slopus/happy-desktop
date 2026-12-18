@@ -2107,6 +2107,7 @@ function desktopCloudChatProps(
             ? chat.pending
             : undefined;
     return {
+        loaded: chat.loaded,
         messages: [
             ...chat.items.map((item) => ({
                 id:
