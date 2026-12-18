@@ -212,6 +212,7 @@ export function WelcomeDeck(props: WelcomeDeckProps) {
             <div
                 className="happy-welcome-deck__stage"
                 data-happy-desktop-ui="welcome-stage"
+                data-awaiting-code={scanner && !pages ? "" : undefined}
                 onClick={props.onArtPress}
             >
                 {pages ? (
