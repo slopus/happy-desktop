@@ -1,0 +1,228 @@
+{
+    "version": 1,
+    "platform": "ios",
+    "placeholder": true,
+    "description": "Placeholder until happy-ios exports its own: token values from packages/happy-ios/Sources/HappyLayout (Tokens/*.swift, DesignTokens.swift), roles guessed by the preview harness.",
+    "roles": {
+        "groupped-background": {
+            "tokens": [
+                {
+                    "name": "Palette.background",
+                    "light": "#f5f5f5",
+                    "dark": "#1e1e1e"
+                },
+                {
+                    "name": "Palette.settingsGround",
+                    "light": "#efeff4",
+                    "dark": "#000000"
+                }
+            ]
+        },
+        "text-secondary": {
+            "tokens": [
+                {
+                    "name": "Palette.rowText",
+                    "light": "#49454f",
+                    "dark": "#cac4d0"
+                },
+                {
+                    "name": "Palette.settingsSecondary",
+                    "light": "#8e8e93",
+                    "dark": "#98989f"
+                }
+            ]
+        },
+        "text": {
+            "tokens": [
+                {
+                    "name": "Palette.rowTextActive",
+                    "light": "#000000",
+                    "dark": "#ffffff"
+                },
+                {
+                    "name": "Palette.text",
+                    "light": "#000000",
+                    "dark": "#ffffff"
+                },
+                {
+                    "name": "Palette.settingsText",
+                    "light": "#000000",
+                    "dark": "#ffffff"
+                }
+            ]
+        },
+        "surface-selected": {
+            "tokens": ["Palette.rowSelected"],
+            "light": "#eaeaea",
+            "dark": "#2c2c2e"
+        },
+        "groupped-section-title": {
+            "tokens": ["Palette.groupedSectionTitle"],
+            "light": "#8e8e93",
+            "dark": "#8e8e93"
+        },
+        "groupped-chevron": {
+            "tokens": ["Palette.groupedChevron"],
+            "light": "#c7c7cc",
+            "dark": "#505050"
+        },
+        "divider": {
+            "tokens": [
+                {
+                    "name": "Palette.divider",
+                    "light": "#eaeaea",
+                    "dark": "#292929"
+                },
+                {
+                    "name": "Palette.settingsSeparator",
+                    "light": "#c8c7cc",
+                    "dark": "#38383a"
+                }
+            ]
+        },
+        "text-link": {
+            "tokens": ["Palette.textLink"],
+            "light": "#2baccc",
+            "dark": "#2baccc"
+        },
+        "status-connected": {
+            "tokens": ["Palette.statusConnected"],
+            "light": "#34c759",
+            "dark": "#34c759"
+        },
+        "header-background": {
+            "tokens": ["Palette.headerBackground"],
+            "light": "#ffffff",
+            "dark": "#000000"
+        },
+        "header-tint": {
+            "tokens": ["Palette.headerTint"],
+            "light": "#18171c",
+            "dark": "#ffffff"
+        },
+        "surface": {
+            "tokens": [
+                {
+                    "name": "Palette.surface",
+                    "light": "#ffffff",
+                    "dark": "#161616"
+                },
+                {
+                    "name": "Palette.settingsCard",
+                    "light": "#ffffff",
+                    "dark": "#1c1c1e"
+                }
+            ]
+        },
+        "surface-high": {
+            "tokens": ["Palette.surfaceHigh"],
+            "light": "#f8f8f8",
+            "dark": "#1e1e1e"
+        },
+        "agent-event-text": {
+            "tokens": ["Palette.agentEventText"],
+            "light": "#666666",
+            "dark": "#8e8e93"
+        },
+        "user-message-background": {
+            "tokens": ["Palette.userBubble"],
+            "light": "#f0eee6",
+            "dark": "#2c2c2e"
+        },
+        "user-message-text": {
+            "tokens": ["Palette.userMessageText"],
+            "light": "#000000",
+            "dark": "#ffffff"
+        },
+        "input-background": {
+            "tokens": ["Palette.inputBackground"],
+            "light": "#f5f5f5",
+            "dark": "#1e1e1e"
+        },
+        "input-text": {
+            "tokens": ["Palette.inputText"],
+            "light": "#000000",
+            "dark": "#ffffff"
+        },
+        "input-placeholder": {
+            "tokens": ["Palette.inputPlaceholder"],
+            "light": "#999999",
+            "dark": "#8e8e93"
+        },
+        "composer-send-background": {
+            "tokens": ["Palette.composerSendFill"],
+            "light": "#000000",
+            "dark": "#000000"
+        },
+        "composer-send-icon": {
+            "tokens": ["Palette.composerSendIcon"],
+            "light": "#ffffff",
+            "dark": "#ffffff"
+        },
+        "button-primary-background": {
+            "tokens": ["Palette.primaryButton"],
+            "light": "#000000",
+            "dark": "#000000"
+        },
+        "button-primary-tint": {
+            "tokens": ["Palette.primaryButtonInk"],
+            "light": "#ffffff",
+            "dark": "#ffffff"
+        },
+        "text-destructive": {
+            "tokens": ["Palette.settingsDestructive"],
+            "light": "#ff3b30",
+            "dark": "#ff453a"
+        },
+        "syntax-keyword": {
+            "tokens": ["Palette.syntaxKeyword"],
+            "light": "#1d4ed8",
+            "dark": "#569cd6"
+        },
+        "syntax-string": {
+            "tokens": ["Palette.syntaxString"],
+            "light": "#059669",
+            "dark": "#ce9178"
+        },
+        "syntax-comment": {
+            "tokens": ["Palette.syntaxComment"],
+            "light": "#6b7280",
+            "dark": "#6a9955"
+        },
+        "syntax-default": {
+            "tokens": ["Palette.syntaxDefault"],
+            "light": "#374151",
+            "dark": "#d4d4d4"
+        },
+        "diff-added-bg": {
+            "tokens": ["Palette.diffRowAdded"],
+            "light": "#e6ffec",
+            "dark": "#12261e"
+        },
+        "diff-removed-bg": {
+            "tokens": ["Palette.diffRowRemoved"],
+            "light": "#ffebe9",
+            "dark": "#25171c"
+        },
+        "diff-added-text": {
+            "tokens": ["Palette.diffText"],
+            "light": "#1f2328",
+            "dark": "#e6edf3"
+        },
+        "diff-context-text": {
+            "tokens": ["Palette.diffSectionText"],
+            "light": "#6e7781",
+            "dark": "#8b949e"
+        },
+        "diff-added-border": {
+            "tokens": ["Palette.diffMarkerAdded"],
+            "light": "#1a7f37",
+            "dark": "#3fb950"
+        },
+        "diff-removed-border": {
+            "tokens": ["Palette.diffMarkerRemoved"],
+            "light": "#cf222e",
+            "dark": "#f85149"
+        }
+    }
+}

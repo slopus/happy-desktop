@@ -1,0 +1,118 @@
+{
+    "version": 1,
+    "platform": "android",
+    "placeholder": true,
+    "description": "Placeholder until happy-android exports its own: token values from HappyColors.kt (LightColors, DarkColors), roles guessed by the preview harness. Chat, diff and syntax colors are not ported to HappyColors yet, so their elements take the role defaults.",
+    "roles": {
+        "groupped-background": {
+            "tokens": ["grouped.background"],
+            "light": "#f5f5f5",
+            "dark": "#000000"
+        },
+        "text-secondary": {
+            "tokens": ["textSecondary"],
+            "light": "#49454f",
+            "dark": "#cac4d0"
+        },
+        "text": {
+            "tokens": ["text"],
+            "light": "#000000",
+            "dark": "#ffffff"
+        },
+        "surface-selected": {
+            "tokens": ["surfaceSelected"],
+            "light": "#eaeaea",
+            "dark": "#242424"
+        },
+        "groupped-section-title": {
+            "tokens": ["grouped.sectionTitle"],
+            "light": "#49454f",
+            "dark": "#cac4d0"
+        },
+        "groupped-chevron": {
+            "tokens": ["grouped.chevron"],
+            "light": "#49454f",
+            "dark": "#cac4d0"
+        },
+        "divider": {
+            "tokens": ["divider"],
+            "light": "#eaeaea",
+            "dark": "#2a2a2a"
+        },
+        "text-link": {
+            "tokens": ["textLink"],
+            "light": "#2baccc",
+            "dark": "#2baccc"
+        },
+        "status-connected": {
+            "tokens": ["status.connected"],
+            "light": "#34c759",
+            "dark": "#34c759"
+        },
+        "header-background": {
+            "tokens": ["header.background"],
+            "light": "#ffffff",
+            "dark": "#000000"
+        },
+        "header-tint": {
+            "tokens": ["header.tint"],
+            "light": "#18171c",
+            "dark": "#ffffff"
+        },
+        "surface": {
+            "tokens": ["surface"],
+            "light": "#ffffff",
+            "dark": "#161616"
+        },
+        "surface-high": {
+            "tokens": ["surfaceHigh"],
+            "light": "#f8f8f8",
+            "dark": "#1e1e1e"
+        },
+        "input-background": {
+            "tokens": ["input.background"],
+            "light": "#f5f5f5",
+            "dark": "#1e1e1e"
+        },
+        "input-text": {
+            "tokens": ["input.text"],
+            "light": "#000000",
+            "dark": "#ffffff"
+        },
+        "input-placeholder": {
+            "tokens": ["input.placeholder"],
+            "light": "#999999",
+            "dark": "#8e8e93"
+        },
+        "button-primary-background": {
+            "tokens": ["button.primaryBackground"],
+            "light": "#000000",
+            "dark": "#000000"
+        },
+        "button-primary-tint": {
+            "tokens": ["button.primaryTint"],
+            "light": "#ffffff",
+            "dark": "#ffffff"
+        },
+        "switch-track-active": {
+            "tokens": ["switch.trackActive"],
+            "light": "#1976d2",
+            "dark": "#1976d2"
+        },
+        "switch-track-inactive": {
+            "tokens": ["switch.trackInactive"],
+            "light": "#dddddd",
+            "dark": "#363636"
+        },
+        "switch-thumb-active": {
+            "tokens": ["switch.thumbActive"],
+            "light": "#ffffff",
+            "dark": "#ffffff"
+        },
+        "text-destructive": {
+            "tokens": ["textDestructive"],
+            "light": "#f44336",
+            "dark": "#f48fb1"
+        }
+    }
+}
