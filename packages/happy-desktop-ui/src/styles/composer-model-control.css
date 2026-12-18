@@ -359,11 +359,6 @@
     cursor: pointer;
 }
 
-.happy-composer-model-control__row:disabled {
-    cursor: default;
-    opacity: 0.48;
-}
-
 /* The lightning of a model the account can run Ultrafast, in the quiet ink
  * of what the row says beside its name. */
 .happy-composer-model-control__speed {

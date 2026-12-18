@@ -33,7 +33,6 @@ export type ComposerModelChoice = {
      * list only: quick picks and the pill name it bare.
      */
     ultrafast?: boolean;
-    disabled?: boolean;
 };
 export type ComposerModelUsageWindow = {
     /** Short window name, such as "Week" or "Session". */
@@ -781,10 +780,7 @@ export function composerModelAccountModel(
     account: ComposerModelAccount,
     model: string | undefined,
 ): ComposerModelChoice | undefined {
-    return (
-        account.models.find((candidate) => candidate.id === model && !candidate.disabled) ??
-        account.models.find((candidate) => !candidate.disabled)
-    );
+    return account.models.find((candidate) => candidate.id === model) ?? account.models[0];
 }
 
 /** One window under the account list: its name, when it starts over, and what is left. */
@@ -1284,7 +1280,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             .find((service) => service.id === pick.service)
             ?.accounts.find((account) => account.id === pick.account)
             ?.models.find((candidate) => candidate.id === pick.model);
-        if (model === undefined || model.disabled) return [];
+        if (model === undefined) return [];
         const effort = model.efforts.find((candidate) => candidate.id === pick.effort);
         if (model.efforts.length > 0 && effort === undefined) return [];
         const key = rowKey(pick.service, pick.account, pick.model);
@@ -1325,7 +1321,7 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     /** Moves a row to an effort, which also makes its model the selected one. */
     const effortPick = (row: Row, index: number) => {
         const effort = row.model.efforts[index];
-        if (effort === undefined || row.model.disabled) return;
+        if (effort === undefined) return;
         setRemembered((current) => new Map(current).set(row.key, effort.id));
         if (row.selected && effort.id === selection?.effort) return;
         select({
@@ -1355,7 +1351,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
         close();
     };
     const modelPick = (row: Row) => {
-        if (row.model.disabled) return;
         if (!row.selected)
             select({
                 service: row.service,
@@ -1510,7 +1505,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
             data-happy-desktop-ui="composer-model-control-row"
             data-menu-item="model"
             data-selected={row.selected ? "" : undefined}
-            disabled={row.model.disabled}
             key={row.key}
             onClick={() => modelPick(row)}
             type="button"
@@ -1558,8 +1552,8 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
 
     /**
      * One of a Happy Cloud provider's accounts, on the same branch, as a
-     * choice: the chat starts on it. One signed out or paused cannot be
-     * started on and says why in place of its gauge.
+     * choice: the chat starts on it. Every account stays a choice, even one
+     * signed out or paused, which says so in place of its gauge.
      */
     const renderChoiceMember = (
         service: ComposerModelService,
@@ -1569,7 +1563,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
     ) => {
         const usage = liveUsage?.accounts.get(member.id);
         const key = memberKey(pool.id, member.id);
-        const unusable = usage?.signedOut === true || usage?.paused === true;
         return (
             <button
                 aria-checked={checked}
@@ -1578,7 +1571,6 @@ export function ComposerModelControl(props: ComposerModelControlProps) {
                 data-choice=""
                 data-menu-item="account"
                 data-shown={key === accountHover ? "" : undefined}
-                disabled={unusable}
                 key={member.id}
                 onClick={() => memberApply(service, pool, member.id)}
                 onFocus={() => setAccountHover(key)}

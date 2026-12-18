@@ -948,7 +948,7 @@ export function ComposerModelControlPage() {
                         accountNotice={UNAVAILABLE_NOTICE}
                         preview={{ accountNoticeOpen: true }}
                         selection={ON_UNAVAILABLE}
-                        selectionModel={{ ...GROK_MODELS[0]!, disabled: true }}
+                        selectionModel={GROK_MODELS[0]!}
                         services={HIDDEN_SERVICES}
                     />
                 </Anchor>
@@ -981,7 +981,7 @@ export function ComposerModelControlPage() {
                         }}
                         preview={{ accountNoticeOpen: true }}
                         selection={{ ...ON_UNAVAILABLE, account: "operator:openai" }}
-                        selectionModel={{ ...GROK_MODELS[0]!, disabled: true }}
+                        selectionModel={GROK_MODELS[0]!}
                         services={HIDDEN_SERVICES}
                     />
                 </Anchor>

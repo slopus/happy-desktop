@@ -753,7 +753,7 @@ it("lists the picker's accounts besides the selected one, and prefers the unspen
         ["codex", "codex", "gpt-6.1-sol"],
         ["grok", "grok", "grok-4.7"],
     ]);
-    // An account without the selected model continues on its top model; one with none enabled is no target.
+    // An account without the selected model continues on its top model.
     const services: readonly ComposerModelService[] = [
         {
             ...SERVICES[0]!,
@@ -763,11 +763,6 @@ it("lists the picker's accounts besides the selected one, and prefers the unspen
                     id: "claude_sonnet",
                     label: "claude_sonnet",
                     models: [model("sonnet-5", "Sonnet 5")],
-                },
-                {
-                    id: "claude_off",
-                    label: "claude_off",
-                    models: [{ ...OPUS, disabled: true }],
                 },
             ],
         },

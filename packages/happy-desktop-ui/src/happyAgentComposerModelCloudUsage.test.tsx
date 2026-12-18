@@ -334,15 +334,8 @@ it("starts on any account by default, every account a choice saying what its wee
         Array.from({ length: 6 }, () => "menuitemradio"),
     );
     expect(members.every((member) => member.getAttribute("aria-checked") === "false")).toBe(true);
-    // A signed-out or paused account cannot be started on.
-    expect(members.map((member) => (member as HTMLButtonElement).disabled)).toEqual([
-        false,
-        false,
-        false,
-        true,
-        true,
-        false,
-    ]);
+    // Every account stays a choice, signed out or paused ones included.
+    expect(members.some((member) => (member as HTMLButtonElement).disabled)).toBe(false);
 
     // Below the list, the pool's average, with the next reset among its counted accounts.
     const details = query(panel, "usage-details")!;

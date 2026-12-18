@@ -289,7 +289,6 @@ export function HappyAgentSessionControls(props: HappyAgentSessionControlsProps)
         kind: "item",
         id: `${option.providerId}${MODEL_ID_SEP}${option.modelId}`,
         label: option.name,
-        disabled: option.disabled,
         icon: option.current ? "check" : undefined,
     }));
 

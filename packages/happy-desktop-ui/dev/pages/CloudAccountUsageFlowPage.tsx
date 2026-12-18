@@ -954,7 +954,7 @@ export function CloudAccountUsageFlowPage() {
                 {() => <CloudPicker hover="claude-kirill" usage={PICKER_USAGE_AFTER} />}
             </Screens>
             <Screens
-                detail="The pool's own row is Any account, the default: the chat starts on whichever account the cloud picks. Each account under it is a choice too, with its gauge; one signed out or paused cannot be picked. The footer shows the pool's average"
+                detail="The pool's own row is Any account, the default: the chat starts on whichever account the cloud picks. Each account under it is a choice too, with its gauge, even one signed out or paused. The footer shows the pool's average"
                 label="Cloud picker, any account"
                 step="r3-1-any-account"
             >

@@ -139,9 +139,7 @@ it("marks an unavailable selection red and asks the Chief of Staff from its popo
         request: "Troubleshooting: account unavailable (claude_extra)\n\nPlease help.",
         onAsk,
     };
-    const view = render(() => (
-        <Fixture notice={notice} selectionModel={{ ...OPUS, disabled: true }} />
-    ));
+    const view = render(() => <Fixture notice={notice} selectionModel={OPUS} />);
     await view.ready();
     const mark = view.$('[data-happy-desktop-ui="composer-model-control-notice"]');
     expect(mark.element.tagName).toBe("BUTTON");

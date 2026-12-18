@@ -73,7 +73,6 @@ function choiceOf(option: HappyAgentModelOption): ComposerModelChoice {
         })),
         effort: option.rememberedEffort ?? option.defaultEffort,
         ...(option.ultrafast ? { ultrafast: true } : {}),
-        disabled: option.disabled,
     };
 }
 
@@ -256,8 +255,7 @@ export function happyAgentComposerModelControlProps(
     const ask = handlers.onChiefOfStaffAsk;
     const optionOf = (providerId: string, modelId: string) =>
         menus.modelOptions.find(
-            (option) =>
-                option.providerId === providerId && option.modelId === modelId && !option.disabled,
+            (option) => option.providerId === providerId && option.modelId === modelId,
         );
     const quickPicks =
         handlers.uses === undefined

@@ -169,7 +169,7 @@ it("keeps a local selection in its service's section when its account is hidden,
     const gone = localProps(on("claude_removed", OPUS.id));
     expect(gone.accountNotice?.kind).toBe("unavailable");
     expect(gone.selection?.account).toBe("claude_removed");
-    expect(gone.selectionModel).toMatchObject({ id: OPUS.id, disabled: true });
+    expect(gone.selectionModel).toMatchObject({ id: OPUS.id });
 });
 
 it("places a local Happy Agent's quick picks in their service's section", () => {
