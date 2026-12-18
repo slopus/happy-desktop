@@ -4900,11 +4900,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
     const subtaskRows = (happyAgentId: string): SubtaskRows =>
         happyAgentId === subtasksHiddenOn ? "hidden" : subtaskUnreadShown ? "unread" : "shown";
     // The new sidebar: the addressed server's spaces, each with its own pins
-    // and recents, kept with the reader's account. The old one stays a switch
-    // away in Settings › Experiments, and reads none of this.
+    // and recents, kept with the reader's account. A server without it keeps
+    // the old one, which reads none of this.
     const sidebarLayoutStore: HappyAgentSidebarLayoutStore =
-        (experimental.sidebarSpaces && active ? active.session?.sidebarLayout?.() : undefined) ??
-        happyAgentSidebarLayoutStoreNone;
+        active?.session?.sidebarLayout?.() ?? happyAgentSidebarLayoutStoreNone;
     const sidebarLayout = useSyncExternalStore(
         sidebarLayoutStore.subscribe,
         sidebarLayoutStore.get,
