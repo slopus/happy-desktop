@@ -11864,7 +11864,7 @@ function HappyAgentWorkspaceSurface(props: HappyAgentWorkspaceSurfaceProps) {
                                             tone="warning"
                                         >
                                             Its conversation belongs to someone else, or the
-                                            server's policies keep it from you.
+                                            server’s policies keep it from you.
                                         </Banner>
                                     ),
                                 }
