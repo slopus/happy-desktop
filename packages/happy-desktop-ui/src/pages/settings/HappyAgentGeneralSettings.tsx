@@ -13,7 +13,7 @@ import { HappyAgentSessionControls } from "../../HappyAgentSessionControls";
 import { SegmentedControl } from "../../SegmentedControl";
 import { Select } from "../../Select";
 import { Spinner } from "../../Spinner";
-import { SIDEBAR_THEME_OPTIONS } from "../../SidebarFooter";
+import { sidebarThemeOptions, type SidebarThemeOption } from "../../SidebarFooter";
 import { SIDEBAR_KEEP_AWAKE_OPTIONS, type SidebarKeepAwakeMode } from "../../SidebarKeepAwakeMenu";
 import { Switch } from "../../Switch";
 import { HappyAgentProductAnalyticsSettings } from "./HappyAgentProductAnalyticsSettings";
@@ -23,7 +23,12 @@ import {
     type HappyAgentVersionsSettingsProps,
 } from "./HappyAgentVersionsSettings";
 
-export type HappyAgentAppearanceChoice = "system" | "light" | "dark" | "midnight" | "custom";
+export type HappyAgentAppearanceChoice =
+    | "system"
+    | "light"
+    | "dark"
+    | "midnight"
+    | `custom:${string}`;
 export type HappyAgentScrollbarVisibilityChoice = "always" | "automatic";
 /** Where a clicked web link opens: the side panel's browser tab, or the machine's browser. */
 export type HappyAgentLinkOpenPlacementChoice = "panel" | "browser";
@@ -31,6 +36,16 @@ export type HappyAgentLinkOpenPlacementChoice = "panel" | "browser";
 export type HappyAgentGeneralSettingsProps = {
     appearance: HappyAgentAppearanceChoice;
     appearanceModes?: readonly HappyAgentAppearanceChoice[];
+    /** The person's saved themes on this server, offered by name after the built-in ones. */
+    appearanceThemes?: readonly SidebarThemeOption[];
+    /** Says which setting decides the theme when it is not the default one. */
+    appearanceSource?: string;
+    /**
+     * Whether the theme is kept for this device alone; absent where the app
+     * cannot be told apart from the person's other devices.
+     */
+    appearanceDeviceOnly?: boolean;
+    onAppearanceDeviceOnlyChange?: (deviceOnly: boolean) => void;
     scrollbarVisibility: HappyAgentScrollbarVisibilityChoice;
     linkOpenPlacement: HappyAgentLinkOpenPlacementChoice;
     /**
@@ -131,8 +146,6 @@ export type HappyAgentGeneralSettingsProps = {
     onPermissionModeChange: (mode: HappyAgentPermissionMode) => void;
 };
 
-const appearanceSegments = SIDEBAR_THEME_OPTIONS.map(({ mode, label }) => ({ value: mode, label }));
-
 const keepAwakeOptions = SIDEBAR_KEEP_AWAKE_OPTIONS.map(({ mode, label }) => ({
     value: mode,
     label,
@@ -195,6 +208,7 @@ const linkOpenSegments = [
  * already decide which models exist.
  */
 export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps) {
+    const appearanceOptions = sidebarThemeOptions(props.appearanceModes, props.appearanceThemes);
     return (
         <>
             {props.error ? (
@@ -210,19 +224,54 @@ export function HappyAgentGeneralSettings(props: HappyAgentGeneralSettingsProps)
             <HappyAgentSettingsSection title="Appearance">
                 <FormRow
                     control={
-                        <SegmentedControl
-                            onChange={(value) =>
-                                props.onAppearanceChange(value as HappyAgentAppearanceChoice)
-                            }
-                            segments={appearanceSegments.filter(
-                                (option) => props.appearanceModes?.includes(option.value) ?? true,
-                            )}
-                            size="small"
-                            value={props.appearance}
-                        />
+                        props.appearanceThemes !== undefined &&
+                        props.appearanceThemes.length > 0 ? (
+                            <Select
+                                aria-label="Theme"
+                                onValueChange={(value) =>
+                                    props.onAppearanceChange(value as HappyAgentAppearanceChoice)
+                                }
+                                options={appearanceOptions.map(({ mode, label }) => ({
+                                    value: mode,
+                                    label,
+                                }))}
+                                size="small"
+                                value={props.appearance}
+                            />
+                        ) : (
+                            <SegmentedControl
+                                onChange={(value) =>
+                                    props.onAppearanceChange(value as HappyAgentAppearanceChoice)
+                                }
+                                segments={appearanceOptions.map(({ mode, label }) => ({
+                                    value: mode,
+                                    label,
+                                }))}
+                                size="small"
+                                value={props.appearance}
+                            />
+                        )
                     }
+                    {...(props.appearanceSource ? { description: props.appearanceSource } : {})}
                     label="Theme"
                 />
+                {props.appearanceDeviceOnly !== undefined &&
+                props.onAppearanceDeviceOnlyChange !== undefined ? (
+                    <FormRow
+                        control={
+                            <Switch
+                                aria-label="Only on this device"
+                                checked={props.appearanceDeviceOnly}
+                                id="happy-agent-settings-theme-device-only"
+                                onChange={props.onAppearanceDeviceOnlyChange}
+                                size="small"
+                            />
+                        }
+                        description="Your other devices keep their own theme"
+                        htmlFor="happy-agent-settings-theme-device-only"
+                        label="Only on this device"
+                    />
+                ) : null}
                 {props.statusBar
                     ? statusBarRow(
                           "theme",

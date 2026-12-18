@@ -6,6 +6,7 @@ import {
 } from "happy-desktop-state";
 import { ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
+import { HappyAgentGeneralSettings } from "../../src/pages/settings/HappyAgentGeneralSettings";
 import { ThemeScope } from "../../src/ThemeScope";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
 import { conversationEntries } from "./happyAgentChatFixtures";
@@ -16,7 +17,7 @@ export const componentNumber = "P-025";
 const noop = () => undefined;
 const themes = ["dark", "midnight", "custom"] as const;
 
-/** A sample config.customTheme an agent might write: a warm, low-contrast dark. */
+/** A sample saved theme an agent might make: a warm, low-contrast dark. */
 const customTheme: CustomTheme = {
     base: "midnight",
     colors: {
@@ -54,7 +55,10 @@ const COMPOSER: ComposerSnapshot = {
 
 function TranscriptWindow(props: { readonly theme: (typeof themes)[number] }) {
     return (
-        <ThemeScope customTheme={customTheme} mode={props.theme}>
+        <ThemeScope
+            customTheme={customTheme}
+            mode={props.theme === "custom" ? "custom:warm" : props.theme}
+        >
             <div
                 style={{
                     background: "var(--surface)",
@@ -94,6 +98,46 @@ export function ThemeMidnightPage() {
             title="Midnight theme"
             summary="The same conversation in the dark, midnight, and a sample custom appearance, side by side, for choosing the deeper palette."
         >
+            <FullScreenSpecimen
+                number="02"
+                label="Settings · saved themes"
+                detail="A saved theme chosen for Desktop over a Light default, kept only on this device"
+                screen={`02-settings-saved-themes-${String(windowSize.width)}x${String(windowSize.height)}`}
+                window={windowSize}
+            >
+                <ThemeScope customTheme={customTheme} mode="custom:warm">
+                    <div
+                        style={{
+                            background: "var(--groupped-background)",
+                            height: "100%",
+                            overflow: "auto",
+                            width: "100%",
+                        }}
+                    >
+                        <div style={{ display: "flex", flexDirection: "column", padding: 24 }}>
+                            <HappyAgentGeneralSettings
+                                appearance="custom:warm"
+                                appearanceDeviceOnly
+                                appearanceSource="Desktop uses Warm; the default is Light"
+                                appearanceThemes={[
+                                    { mode: "custom:warm", label: "Warm" },
+                                    { mode: "custom:gruvbox-dark", label: "Gruvbox Dark" },
+                                ]}
+                                linkOpenPlacement="panel"
+                                newSessionStart="default"
+                                onAppearanceChange={noop}
+                                onAppearanceDeviceOnlyChange={noop}
+                                onLinkOpenPlacementChange={noop}
+                                onPermissionModeChange={noop}
+                                onScrollbarVisibilityChange={noop}
+                                onTitleShimmerChange={noop}
+                                scrollbarVisibility="automatic"
+                                titleShimmerEnabled={false}
+                            />
+                        </div>
+                    </div>
+                </ThemeScope>
+            </FullScreenSpecimen>
             {themes.map((theme) => (
                 <FullScreenSpecimen
                     key={`transcript-${theme}`}

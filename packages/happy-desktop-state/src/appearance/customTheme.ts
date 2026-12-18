@@ -1,12 +1,13 @@
 /**
- * The custom theme: the fourth appearance, which the person — or an agent acting
- * for them — shapes by hand. It is one of the three built-in palettes taken as a
- * base, with any of its colour roles replaced.
+ * A theme as the window renders it: one of the three built-in palettes taken
+ * as a base, with any of its colour roles replaced. Saved themes from the
+ * person's library (`themeLibrary.ts`) render as one.
  *
- * The object lives in `~/.happy/desktop/config.json` as `customTheme`. The host parses it
- * with `customThemeParse` and delivers the result to the window, which applies it
- * without a restart. Every role named here is a colour property of
- * `happy-desktop-ui/src/theme.css`; keep the two in step when a role is added.
+ * Older builds kept one hand-made theme in `~/.happy/desktop/config.json` as
+ * `customTheme`; the host still parses it with `customThemeParse`, and the
+ * window saves it once to each server's library. Every role named here is a
+ * colour property of `happy-desktop-ui/src/theme.css` and a role of
+ * `happy-theme-v1.json`; `scripts/themeRolesCheck.mts` keeps them in step.
  */
 export type ThemePalette = "dark" | "light" | "midnight";
 

@@ -141,15 +141,24 @@ export interface WelcomeScreenProps {
  * still gets the promise of what happens next, which "Theme" never gave them.
  */
 const APPEARANCE_CYCLE: Record<
-    HappyAgentAppearanceChoice,
+    "dark" | "light" | "midnight" | "system",
     { readonly next: HappyAgentAppearanceChoice; readonly label: string }
 > = {
     system: { next: "light", label: "Appearance follows the system. Switch to light." },
     light: { next: "dark", label: "Appearance is light. Switch to dark." },
     dark: { next: "system", label: "Appearance is dark. Switch to following the system." },
     midnight: { next: "system", label: "Appearance is midnight. Switch to following the system." },
-    custom: { next: "system", label: "Appearance is custom. Switch to following the system." },
 };
+
+/** A saved theme is one of the person's own, which the cycle leaves for following the system. */
+function appearanceCycleOf(appearance: HappyAgentAppearanceChoice) {
+    return appearance.startsWith("custom:")
+        ? {
+              next: "system" as const,
+              label: "Appearance is your theme. Switch to following the system.",
+          }
+        : APPEARANCE_CYCLE[appearance as keyof typeof APPEARANCE_CYCLE];
+}
 
 /**
  * C-250 WelcomeScreen — the first thing a new reader sees: one centred column of
@@ -427,11 +436,11 @@ export function WelcomeAppearanceButton(props: {
 }) {
     return (
         <Button
-            aria-label={APPEARANCE_CYCLE[props.appearance].label}
+            aria-label={appearanceCycleOf(props.appearance).label}
             className={props.className}
             data-appearance={props.appearance}
             iconOnly
-            onClick={() => props.onAppearanceChange(APPEARANCE_CYCLE[props.appearance].next)}
+            onClick={() => props.onAppearanceChange(appearanceCycleOf(props.appearance).next)}
             size={props.size}
             variant="ghost"
         >

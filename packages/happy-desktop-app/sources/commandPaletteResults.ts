@@ -395,6 +395,8 @@ export interface CommandPaletteInput extends CommandPaletteContext {
     readonly artifacts?: readonly HappyAgentArtifact[];
     readonly themeMode: ThemeMode;
     readonly themeModes?: readonly ThemeMode[];
+    /** The person's saved themes, offered after the built-in ones. */
+    readonly themes?: readonly { readonly mode: ThemeMode; readonly label: string }[];
     readonly scrollbarVisibility: ScrollbarVisibility;
     readonly linkOpenPlacement: HappyAgentLinkOpenPlacement;
     readonly titleShimmerEnabled: boolean;
@@ -409,7 +411,6 @@ const THEME_SEGMENTS: readonly { readonly value: ThemeMode; readonly label: stri
     { value: "light", label: "Light" },
     { value: "dark", label: "Dark" },
     { value: "midnight", label: "Midnight" },
-    { value: "custom", label: "Custom" },
 ];
 
 const SCROLLBAR_SEGMENTS: readonly {
@@ -1250,9 +1251,10 @@ function artifactRows(input: CommandPaletteInput): Ranked[] {
 
 /** The four settings the palette answers in place, as their own settings rows. */
 function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
-    const themeSegments = THEME_SEGMENTS.filter(
-        (segment) => input.themeModes?.includes(segment.value) ?? true,
-    );
+    const themeSegments = [
+        ...THEME_SEGMENTS.filter((segment) => input.themeModes?.includes(segment.value) ?? true),
+        ...(input.themes ?? []).map((theme) => ({ value: theme.mode, label: theme.label })),
+    ];
     const themeIndex = themeSegments.findIndex((segment) => segment.value === input.themeMode);
     const scrollbarIndex = SCROLLBAR_SEGMENTS.findIndex(
         (segment) => segment.value === input.scrollbarVisibility,

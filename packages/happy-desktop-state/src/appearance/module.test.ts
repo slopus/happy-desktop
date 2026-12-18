@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { appearanceStoreCreate } from "./appearanceStore.js";
-import { customThemeEmpty } from "./customTheme.js";
 
 /** A controllable stand-in for the platform appearance and its change events. */
 function platform(initial: "dark" | "light" = "light") {
@@ -33,7 +32,7 @@ describe("appearance store", () => {
             mode: "system",
             appearance: "light",
             palette: "light",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -44,7 +43,7 @@ describe("appearance store", () => {
             mode: "system",
             appearance: "dark",
             palette: "dark",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -67,7 +66,7 @@ describe("appearance store", () => {
             mode: "light",
             appearance: "light",
             palette: "light",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -78,7 +77,7 @@ describe("appearance store", () => {
             mode: "dark",
             appearance: "dark",
             palette: "dark",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -105,7 +104,7 @@ describe("appearance store", () => {
             mode: "dark",
             appearance: "dark",
             palette: "dark",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -118,7 +117,7 @@ describe("appearance store", () => {
             mode: "system",
             appearance: "light",
             palette: "light",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,
@@ -159,7 +158,7 @@ describe("appearance store", () => {
             mode: "dark",
             appearance: "dark",
             palette: "dark",
-            customTheme: customThemeEmpty,
+            themes: [],
             scrollbarVisibility: "automatic",
             avatarsAnimated: true,
             toolCallsGrouped: false,

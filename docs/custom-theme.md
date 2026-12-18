@@ -1,87 +1,78 @@
-# Custom theme
+# Custom themes
 
-Happy Desktop has five appearance choices: System, Light, Dark, Midnight, and
-Custom. Custom is the one a person shapes by hand, usually by asking an agent
-("make it warmer", "darker sidebar", "teal accents"). The agent edits one file
-and the window repaints within a moment. No reload or restart is needed.
+Happy Desktop shows System, Light, Dark and Midnight, plus each theme the
+person saved on the server they are using. Saved themes are Happy Theme v1, the
+same themes Happy on iOS and Android show. They are usually made by an agent
+("make it warmer", "darker sidebar", "teal accents"). The window repaints as
+soon as the server reports the change, with no reload or restart.
 
-## The file
+The contract is happy-cluster's `docs/themes/README.md`. Its role list with
+each role's light and dark default is `happy-theme-v1.json`, copied byte for
+byte to `packages/happy-desktop-state/src/appearance/happy-theme-v1.json`.
 
-Edit `~/.happy/desktop/config.json`. Read it first and merge these fields into
-the existing object; do not replace unrelated preferences:
+## Where themes live
 
-```json
-{
-    "version": 1,
-    "appearance": "custom",
-    "customTheme": {
-        "base": "midnight",
-        "colors": {
-            "groupped-background": "#1d1a17",
-            "surface": "#25211d",
-            "text": "#ebdbb2",
-            "text-secondary": "#a89984",
-            "text-link": "#d79921"
-        }
-    }
-}
-```
+Themes are the person's own user settings on each server, so switching servers
+switches the theme too. Agents change them with the `personal_*_theme` tools,
+not by editing files:
 
-- `version` is the desktop config version, currently `1`. There is no theme version.
-- `appearance` is `"system"`, `"light"`, `"dark"`, `"midnight"`, or `"custom"`.
-- `base` is `"light"`, `"dark"`, or `"midnight"`. Every role not listed in
-  `customTheme.colors` comes from this palette, as does the light or dark color scheme of
-  the window, browser tabs, and previews.
-- `colors` maps role names to hex colours: `#rgb`, `#rgba`, `#rrggbb`, or
-  `#rrggbbaa`. It may be empty or omitted.
-- An omitted base defaults to Midnight; omitted colors default to an empty map.
-- Unknown fields are ignored by the app but preserved on disk, including on app writes.
-- Unknown roles and non-hex values are ignored individually; valid roles still apply.
-- `permission-*`, `box-error-*`, and `box-warning-*` are not overridable: theme
-  edits must not disguise permission choices or warnings.
-- Invalid field types (including `"colors": null`) retain that field's last good
-  value while running, or its default on startup. Other fields still apply.
+- `ui.themes` is the library, `{ "version": 1, "themes": [Theme, …] }`, with at
+  most 24 themes. A theme is
+  `{ "id": "gruvbox-dark", "name": "Gruvbox Dark", "base": "dark", "colors": { "surface": "#282828" } }`.
+  `base` is `"light"` or `"dark"`. Every role not in `colors` takes that base's
+  default, and the base also sets the color scheme of the window, browser tabs
+  and previews. `colors` maps roles to `#rgb`, `#rgba`, `#rrggbb` or
+  `#rrggbbaa`.
+- `ui.theme` is the default for every device: `"system"`, `"light"`, `"dark"`
+  or `"custom:<id>"`.
+- `ui.theme.overrides` holds more specific choices of the same form:
+  `platforms.desktop` for this app, `platforms.web` for the Cloud web app, and
+  `devices["i-<installId>"]` for one installation. Desktop names its install ID
+  as `deviceId` when it signs in, and the server lists it under that key.
 
-The theme is only shown while Custom is selected (Settings → General → Theme,
-the theme menu in the status bar, or the command palette). An agent can set
-`"appearance": "custom"` in the same edit. Every accepted config change, not
-only the theme, reaches the running app live. Older native shells and browser
-development without the live config bridge hide Midnight and Custom.
+The window resolves the most specific level first: its own device entry, then
+its platform (on the web app, `web` and then `desktop`), then `ui.theme`, then
+System. A level that is invalid or names a theme missing from the library is
+skipped. The app reads tolerantly. It ignores an unknown role or a bad color on
+its own and skips a theme with a bad id or base, so an older app still reads a
+newer library. `permission-*`, `box-error-*` and `box-warning-*` are not roles,
+so a theme cannot disguise permission choices or warnings.
 
-## Checking a write
+## Picking one
 
-After writing, wait about a second and read `~/.happy/desktop/config.error.txt`
-if present. It names every ignored field or role and explains each fallback;
-the desktop debug log receives the same diagnostics. The sidecar is removed
-once the config is clean. A sidecar keeps feedback next to the edited file
-without adding diagnostic fields to the user's preferences.
+Settings → General → Theme, the theme menu in the status bar and the command
+palette list System, Light, Dark and Midnight, then each saved theme by name.
+A pick is written to the level that decides this device's theme: its device
+entry if it has one, else the platform entry that applies, else `ui.theme`.
+When a platform or device choice overrides the default, the Theme row says so.
+On a build whose host reports an install ID, "Only on this device" moves the
+choice into this device's entry, or removes it from there. The Cloud web app
+has no install ID and no device level.
 
-Malformed JSON or a non-object root retains the last accepted config (defaults
-on startup). The app never rewrites a file merely because it read something
-odd, and refuses app writes while the document cannot be safely merged.
-Correct the source document, not the sidecar.
+Midnight is Desktop's own deeper Dark. Picking it writes `dark`, and a server
+choice of `dark` keeps Midnight showing.
 
-App writes reread the on-disk object, merge only the preferences actually
-changed, and atomically rename a temporary file. Agents should likewise reread
-before editing, preserve unrelated and unknown fields, and use atomic rename.
-Do not write a separate `theme.json`.
+## The old local custom theme
 
-The app detects and retries edits made while it prepares its temporary file.
-Ordinary filesystem rename has no compare-and-swap: an uncoordinated writer
-can still race the final check and rename. Serialize agent edits to this file;
-do not run multiple writers continuously against it.
+Older builds kept one hand-made theme as `customTheme` in
+`~/.happy/desktop/config.json`. On first run with a non-empty one, the app
+saves it once to each server's library as id `custom`, named "Custom", and
+leaves the local field alone. A Midnight base becomes `"dark"`, with
+Midnight's colours that differ from Dark written into `colors`. If that theme
+was selected, it is selected on the server too. The config's `appearance` now
+holds a saved theme's scheme, `"light"` or `"dark"`. An older `"custom"` there
+means the saved theme `custom`.
 
-Already-shipped older builds still reject unknown fields and new appearance
-values; this cannot be fixed retroactively. Use a native build with live config
-support before adding these fields. New builds parse preferences independently
-and preserve unknown fields instead of resetting the document.
+The window frame the host paints around the page, and the Windows title bar,
+use the base palette's colours, not a saved theme's.
 
 ## Roles worth knowing
 
-The full list is `THEME_COLOR_ROLES` in
-`packages/happy-desktop-state/src/appearance/customTheme.ts`. Each role is a CSS
-variable in `packages/happy-desktop-ui/src/theme.css` (for example `surface` is
-`--surface`). The ones that shape the overall look:
+The full list is `happy-theme-v1.json`, which `THEME_COLOR_ROLES` in
+`packages/happy-desktop-state/src/appearance/customTheme.ts` must match
+(`pnpm lint` in that package checks it). Each role is a CSS variable in
+`packages/happy-desktop-ui/src/theme.css` (for example `surface` is `--surface`),
+as `theme-map.desktop.json` beside it lists. The ones that shape the overall look:
 
 | Role                                               | What it paints                                       |
 | -------------------------------------------------- | ---------------------------------------------------- |

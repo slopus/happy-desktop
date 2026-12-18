@@ -3,7 +3,8 @@
     "ignorePatterns": [
         "packages/happy-desktop-ui/src/assets/animations/*.json",
         "packages/happy-desktop-analytics/catalog.json",
-        "packages/happy-desktop-state/src/happyCloudFlow/cloud_flow.json"
+        "packages/happy-desktop-state/src/happyCloudFlow/cloud_flow.json",
+        "packages/happy-desktop-state/src/appearance/happy-theme-v1.json"
     ],
     "tabWidth": 4,
     "useTabs": false
