@@ -566,6 +566,12 @@ function useProviderAddForm(
                         >
                             Open Claude
                         </Button>
+                        <CopyButton
+                            caption="Copy link"
+                            copiedCaption="Copied"
+                            label="Copy sign-in link"
+                            text={props.signIn!.url}
+                        />
                     </Box>
                     <TextField
                         autoComplete="off"
@@ -603,6 +609,12 @@ function useProviderAddForm(
                         >
                             Open ChatGPT
                         </Button>
+                        <CopyButton
+                            caption="Copy link"
+                            copiedCaption="Copied"
+                            label="Copy sign-in link"
+                            text={props.signIn!.url}
+                        />
                         <Box className="happy-agent-provider-add__waiting">
                             <Spinner size={14} />
                             <span>Waiting for you to finish…</span>
@@ -666,6 +678,12 @@ function useProviderAddForm(
                     >
                         Open OpenAI
                     </Button>
+                    <CopyButton
+                        caption="Copy link"
+                        copiedCaption="Copied"
+                        label="Copy sign-in link"
+                        text={props.signIn!.url}
+                    />
                     <Box className="happy-agent-provider-add__waiting">
                         <Spinner size={14} />
                         <span>Waiting for you to finish…</span>

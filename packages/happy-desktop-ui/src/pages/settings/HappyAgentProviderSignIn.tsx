@@ -333,6 +333,12 @@ export function happyAgentProviderSignInStep(
                                     label="Copy code"
                                     text={flow.userCode}
                                 />
+                                <CopyButton
+                                    caption="Copy link"
+                                    copiedCaption="Copied"
+                                    label="Copy sign-in link"
+                                    text={flow.url}
+                                />
                             </Box>
                             <Box className="happy-agent-provider-sign-in__line happy-agent-provider-sign-in__hint">
                                 <Spinner size={14} />
@@ -365,6 +371,12 @@ export function happyAgentProviderSignInStep(
                                 >
                                     Open {vendor}
                                 </Button>
+                                <CopyButton
+                                    caption="Copy link"
+                                    copiedCaption="Copied"
+                                    label="Copy sign-in link"
+                                    text={flow.url}
+                                />
                             </Box>
                             <TextField
                                 aria-label={`Code from ${vendor}`}
@@ -384,6 +396,14 @@ export function happyAgentProviderSignInStep(
                                     ? `Finish signing in to ${vendor} in the browser that opened on this computer.`
                                     : `Sign in to ${vendor} in the browser on this computer.`}
                             </span>
+                            <Box className="happy-agent-provider-sign-in__line">
+                                <CopyButton
+                                    caption="Copy link"
+                                    copiedCaption="Copied"
+                                    label="Copy sign-in link"
+                                    text={flow.url}
+                                />
+                            </Box>
                             <Box className="happy-agent-provider-sign-in__line happy-agent-provider-sign-in__hint">
                                 <Spinner size={14} />
                                 <span>Waiting for you to finish…</span>

@@ -859,6 +859,12 @@
     text-underline-offset: 3px;
 }
 
+/* The sign-in link, for a browser other than the one Happy opens. */
+.happy-device-setup__copy-link {
+    display: flex;
+    justify-content: center;
+}
+
 .happy-device-setup__status {
     text-align: center;
     text-wrap: balance;

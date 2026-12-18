@@ -442,6 +442,14 @@ function providerForm(
                         >
                             {`Open ${vendor.site}`}
                         </Button>
+                        {signIn ? (
+                            <CopyButton
+                                caption="Copy link"
+                                copiedCaption="Copied"
+                                label="Copy sign-in link"
+                                text={signIn.url}
+                            />
+                        ) : null}
                     </div>
                 </Step>
                 <Step n={2} title="Come back here">
@@ -487,6 +495,14 @@ function providerForm(
                         >
                             Open ChatGPT
                         </Button>
+                        {signIn ? (
+                            <CopyButton
+                                caption="Copy link"
+                                copiedCaption="Copied"
+                                label="Copy sign-in link"
+                                text={signIn.url}
+                            />
+                        ) : null}
                         {props.onSignInCodeInstead ? (
                             <Button
                                 disabled={locked}
@@ -573,6 +589,14 @@ function providerForm(
                         >
                             Copy code and open OpenAI
                         </Button>
+                        {props.signIn ? (
+                            <CopyButton
+                                caption="Copy link"
+                                copiedCaption="Copied"
+                                label="Copy sign-in link"
+                                text={props.signIn.url}
+                            />
+                        ) : null}
                     </div>
                 </Step>
                 <Step n={3} title="Come back here">
@@ -612,6 +636,14 @@ function providerForm(
                         >
                             Open Claude
                         </Button>
+                        {props.signIn ? (
+                            <CopyButton
+                                caption="Copy link"
+                                copiedCaption="Copied"
+                                label="Copy sign-in link"
+                                text={props.signIn.url}
+                            />
+                        ) : null}
                     </div>
                 </Step>
                 <Step n={2} title="Paste the code Claude shows">

@@ -136,6 +136,14 @@ export function ChatGptDeviceSetup(props: {
                             onCopy={() => setCopyFailed(false)}
                         />
                     </div>
+                    <div className="happy-device-setup__copy-link">
+                        <CopyButton
+                            caption="Copy link"
+                            copiedCaption="Copied"
+                            label="Copy sign-in link"
+                            text={signIn.url}
+                        />
+                    </div>
                     <span className="happy-device-setup__status" role="status">
                         {copyFailed
                             ? "Copy didn’t work. Type the code above on OpenAI’s site."
