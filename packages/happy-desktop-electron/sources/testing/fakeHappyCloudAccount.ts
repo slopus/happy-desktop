@@ -141,9 +141,7 @@ export function fakeHappyCloudAccountCreate(): FakeHappyCloudAccount {
         const asking = chat.status === "waiting";
         return {
             status: chat.status,
-            items: chat.items
-                .slice(Number.isFinite(from) ? from : 0)
-                .map((item) => itemView(item)),
+            items: chat.items.slice(Number.isFinite(from) ? from : 0).map((item) => itemView(item)),
             input: asking ? { kind: "text", placeholder: "Your team's name" } : { kind: "none" },
             awaiting: asking ? chat.items[chat.items.length - 1]!.id : null,
             server: serverView(server),

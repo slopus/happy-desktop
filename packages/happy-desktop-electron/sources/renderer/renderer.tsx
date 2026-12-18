@@ -2090,7 +2090,10 @@ function desktopCloudChatProps(
     return {
         messages: [
             ...chat.items.map((item) => ({
-                id: item.role === "user" && item.replyTo !== null ? `answer-${item.replyTo}` : item.id,
+                id:
+                    item.role === "user" && item.replyTo !== null
+                        ? `answer-${item.replyTo}`
+                        : item.id,
                 role: item.role,
                 text: item.text,
             })),
