@@ -273,5 +273,17 @@
       "simulatorAppearance": "dark",
       "deterministic": true
     }
-  ]
+  ],
+  "viewDumps": {
+    "dir": "views/",
+    "flag": "-dumpViews <name>",
+    "files": [
+      "views/views-home-light.json",
+      "views/views-chat-light.json",
+      "views/views-appearance-light.json",
+      "views/views-chat-gruvbox-dark.json"
+    ],
+    "note": "See notes.md › View dumps for the format.",
+    "appCommit": "eb177e823a5812635aeb6f2a5466f5e68cd2060f"
+  }
 }
