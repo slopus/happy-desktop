@@ -1,18 +1,25 @@
 import { useSyncExternalStore } from "react";
-import type {
-    HappyAgentSpaces,
-    HappyAgentTeamRoster,
-    HappyAgentChiefOfStaffRequest,
-    HappyAgentSpaceViewerStore,
-    SpaceNavigation,
+import {
+    happyAgentShareSpaceItem,
+    type HappyAgentSharesStore,
+    type HappyAgentViewers,
+    type HappyAgentSpaces,
+    type HappyAgentTeamRoster,
+    type HappyAgentChiefOfStaffRequest,
+    type HappyAgentSpaceViewerStore,
+    type SpaceNavigation,
 } from "happy-desktop-state";
 import {
+    Button,
+    CopyButton,
+    Icon,
     HappyAgentSpaceFrame,
     type SidebarSection,
     HappyAgentSpacesPage,
     HappyAgentSpaceViewer,
     SpaceManagement,
 } from "happy-desktop-ui";
+import { HappyAgentViewersSlot } from "./HappyAgentViewersSlot";
 
 export function spaceRowId(id: string): string {
     return `space:${id}`;
@@ -59,6 +66,10 @@ export interface SpacesProps {
     readonly onCatalogOpen: () => void;
     readonly onLibraryOpen: () => void;
     readonly onAsk: (request: HappyAgentChiefOfStaffRequest) => void;
+    /** Sharing with people on the server, whose dialog the window draws; absent without `capabilities.shares`. */
+    readonly shares?: HappyAgentSharesStore;
+    /** Who else views what this window views; a Space on screen is one of those. */
+    readonly viewers?: HappyAgentViewers;
 }
 
 export function HappyAgentSpacesSurface(props: SpacesProps) {
@@ -85,6 +96,12 @@ function SpaceCatalog(props: SpacesProps) {
                 onLoadMore={store.spacesMore}
                 onErrorDismiss={store.errorDismiss}
                 onCreate={() => props.onAsk({ kind: "spaceCreate" })}
+                {...(props.shares
+                    ? {
+                          onShare: (id: string, title: string) =>
+                              props.shares?.shareOpen(happyAgentShareSpaceItem(id), title),
+                      }
+                    : {})}
                 onHelp={() =>
                     props.onAsk({
                         kind: "spaceIssue",
@@ -147,6 +164,16 @@ function Management(
             onMemoryPromptChange={store.memoryPromptUpdate}
             onMemoryAccessChange={store.memoryAccessUpdate}
             onErrorDismiss={store.errorDismiss}
+            {...(props.shares && viewer.space?.canShare === true
+                ? {
+                      onShare: () => {
+                          const space = viewer.space;
+                          if (!space) return;
+                          props.onClose();
+                          props.shares?.shareOpen(happyAgentShareSpaceItem(space.id), space.title);
+                      },
+                  }
+                : {})}
         />
     );
 }
@@ -154,8 +181,47 @@ function Management(
 function SpaceViewer(props: SpacesProps & { store: HappyAgentSpaceViewerStore }) {
     const { store } = props;
     const viewer = useSyncExternalStore(store.subscribe, store.get, store.get);
+    const space = viewer.space;
+    const shares = props.shares;
+    const link = space
+        ? `happy://spaces/${space.id}${props.preview ? "?preview=true" : ""}`
+        : undefined;
     return (
-        <HappyAgentSpaceViewer viewer={viewer}>
+        <HappyAgentSpaceViewer
+            viewer={viewer}
+            trailing={
+                <>
+                    {/* Being on screen is what says the reader views it, and marks a share of it seen. */}
+                    {props.spaceId ? (
+                        <HappyAgentViewersSlot
+                            compact
+                            target={{ type: "space", id: props.spaceId }}
+                            viewers={props.viewers}
+                        />
+                    ) : null}
+                    {link ? (
+                        <CopyButton
+                            glyph={(copied) => <Icon name={copied ? "check" : "link"} size={14} />}
+                            label="Copy Space link"
+                            text={link}
+                        />
+                    ) : null}
+                    {shares && space?.canShare === true ? (
+                        <Button
+                            disabled={!props.online}
+                            icon="users"
+                            onClick={() =>
+                                shares.shareOpen(happyAgentShareSpaceItem(space.id), space.title)
+                            }
+                            size="small"
+                            variant="ghost"
+                        >
+                            Share…
+                        </Button>
+                    ) : null}
+                </>
+            }
+        >
             {viewer.page && (
                 <HappyAgentSpaceFrame
                     key={`${props.serverUrl}:${props.spaceId}:${props.preview}:${viewer.page.number}`}

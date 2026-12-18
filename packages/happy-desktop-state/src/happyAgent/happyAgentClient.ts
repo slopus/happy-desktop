@@ -1,3 +1,7 @@
+import {
+    happyAgentSharesStoreCreate,
+    type HappyAgentSharesStore,
+} from "./happyAgentSharesStore.js";
 import { UserError } from "../types.js";
 import type { HappyAgentProviderCredentialsApi } from "./happyAgentProviderCredentials.js";
 import type {
@@ -613,6 +617,11 @@ export interface HappyAgentWorkspaceClient {
      * undefined without `capabilities.sidebarLayout`.
      */
     sidebarLayout(): HappyAgentSidebarLayoutStore | undefined;
+    /**
+     * Sharing a Happy Space or an automaton with people on the server;
+     * undefined without `capabilities.shares`.
+     */
+    shares(): HappyAgentSharesStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account (`receipts.send`). */
     receiptsSettings(): HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages; absent on a server without pins. */
@@ -1363,6 +1372,7 @@ export function happyAgentWorkspaceClientCreate(
     let taskSettingsStore: HappyAgentTaskSettingsStore | undefined;
     let sidebarSettingsStore: HappyAgentSidebarSettingsStore | undefined;
     let sidebarLayoutStore: HappyAgentSidebarLayoutStore | undefined;
+    let sharesStore: HappyAgentSharesStore | undefined;
     let receiptsSettingsStore: HappyAgentReceiptsSettingsStore | undefined;
     /** Each conversation's pins, by kind and ID; each opens nothing until shown. */
     const messagePinsStores = new Map<string, HappyMessagePinsStore>();
@@ -1791,10 +1801,13 @@ export function happyAgentWorkspaceClientCreate(
                 // Who views something is kept as long as the thing itself is:
                 // a chat while its store is in the recent-chat cache above, so
                 // going back to a chat shows its header as it was left, and a
-                // Surface for the life of the connection, as its own stores are.
+                // Surface, a Space or an automaton for the life of the
+                // connection, as their own stores are.
                 kept: (target) =>
                     target.type === "surface" ||
                     target.type === "channel" ||
+                    target.type === "space" ||
+                    target.type === "automaton" ||
                     chats.has(target.id as HappyAgentSessionId),
             }));
         },
@@ -2516,6 +2529,17 @@ export function happyAgentWorkspaceClientCreate(
             });
             return sidebarLayoutStore;
         },
+        shares() {
+            if (disposed) throw new Error("The Happy Agent client is disposed.");
+            const request = deps.cloudRequest;
+            if (!request || !happyAgentHealthCapability(deps.connection.sync.health(), "shares"))
+                return undefined;
+            sharesStore ??= happyAgentSharesStoreCreate({
+                request,
+                idCreate: () => globalThis.crypto.randomUUID(),
+            });
+            return sharesStore;
+        },
         receiptsSettings() {
             if (disposed) throw new Error("The Happy Agent client is disposed.");
             receiptsSettingsStore ??= happyAgentReceiptsSettingsStoreCreate({
@@ -2826,6 +2850,8 @@ export function happyAgentWorkspaceClientCreate(
             sidebarSettingsStore = undefined;
             sidebarLayoutStore?.[Symbol.dispose]();
             sidebarLayoutStore = undefined;
+            sharesStore?.[Symbol.dispose]();
+            sharesStore = undefined;
             receiptsSettingsStore?.[Symbol.dispose]();
             receiptsSettingsStore = undefined;
             for (const store of messagePinsStores.values()) store[Symbol.dispose]();

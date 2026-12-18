@@ -114,7 +114,14 @@ const UNAVAILABLE: HappyAgentTargetViewersSnapshot = { status: "unavailable" };
 
 /** An answer may echo a target of a type a newer client sent; this one names none. */
 function targetKnown(target: ViewerRequestTarget): target is HappyAgentViewerTarget {
-    return target.type === "agent" || target.type === "surface" || target.type === "channel";
+    return (
+        target.type === "agent" ||
+        target.type === "surface" ||
+        target.type === "artifact" ||
+        target.type === "channel" ||
+        target.type === "space" ||
+        target.type === "automaton"
+    );
 }
 
 function notFound(error: unknown): boolean {
@@ -327,7 +334,7 @@ export function happyAgentViewersCreate(deps: HappyAgentViewersDeps): HappyAgent
 
     const requestOf = (targets: HappyAgentViewerTarget[]): PutViewersRequest => {
         const deviceKind = presenceKind();
-        // A channel goes as a target of a type the protocol package does not name yet.
+        // A channel, a Space or an automaton goes as a target of a type the protocol package does not name yet.
         const sent = targets as PutViewersRequest["targets"];
         if (deviceKind === undefined) return { targets: sent };
         return active()

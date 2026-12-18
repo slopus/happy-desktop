@@ -11,14 +11,17 @@ export const VIEWERS_LIMIT = 50;
  */
 export type HappyAgentViewerTier = "here" | "recent" | "seen";
 
-/** What a person can be viewing: an agent session or a Surface. */
 /**
- * What a window views: an agent session, a Surface, an artifact, or a channel
- * on a server whose viewers take channels (API.md, "Seen by").
+ * What a window views: an agent session, a Surface, an artifact, a channel on
+ * a server whose viewers take channels (API.md, "Seen by"), or a Happy Space
+ * or an automaton on one whose viewers take those. A server that does not
+ * answers them with nobody.
  */
 export type HappyAgentViewerTarget =
     | ViewerTarget
-    | { readonly type: "channel"; readonly id: string };
+    | { readonly type: "channel"; readonly id: string }
+    | { readonly type: "space"; readonly id: string }
+    | { readonly type: "automaton"; readonly id: string };
 
 /** One target's key, the same for every object naming it. */
 export type HappyAgentViewerTargetKey = `${HappyAgentViewerTarget["type"]}:${string}`;

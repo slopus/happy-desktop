@@ -132,6 +132,11 @@ export interface HappyAgentAutomatonPageProps {
     canvasError?: string;
     /** The widgets and arrows its agent placed on the canvas, around its card. */
     canvas?: HappyAgentAutomatonCanvasLayerProps;
+    /**
+     * Controls over the canvas's top band, in a pill beside the chat's toggle:
+     * who else is here, and Share. Absent, the band carries none.
+     */
+    headerControls?: ReactNode;
     /** Whether the chat panel is open; it stays mounted while folded away. */
     chatOpen: boolean;
     onChatOpenChange: (open: boolean) => void;
@@ -400,6 +405,12 @@ export function HappyAgentAutomatonPage(props: HappyAgentAutomatonPageProps) {
                 </div>
             }
             sideCollapsed={!props.chatOpen}
+            {...(props.headerControls
+                ? {
+                      controlsAppearance: "capsule" as const,
+                      mainControls: { label: "People and sharing", content: props.headerControls },
+                  }
+                : {})}
             {...(props.style ? { style: props.style } : {})}
         />
     );

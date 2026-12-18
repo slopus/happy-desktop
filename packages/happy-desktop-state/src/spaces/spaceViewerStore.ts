@@ -91,7 +91,8 @@ export function spaceViewerStoreCreate(
         readonly response: SpaceResponse;
         readonly sync: HappyAgentSync;
         readonly management: boolean;
-        titleRead(title: string): void;
+        /** The Space as last read, for what the shortcuts show of it. */
+        detailRead(space: HappyAgentSpace): void;
         removed(): void;
     },
     id: string,
@@ -113,7 +114,7 @@ export function spaceViewerStoreCreate(
         async (signal) => {
             const info = spaceRead(await request("GET", path, undefined, undefined, signal), id);
             if (signal.aborted) return;
-            deps.titleRead(info.title);
+            deps.detailRead(info);
             const number = preview ? info.draftVersion : info.publishedVersion;
             if (number === null && !deps.management) {
                 state.setState({

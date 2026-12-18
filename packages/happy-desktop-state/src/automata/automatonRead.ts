@@ -215,6 +215,7 @@ export function happyAgentAutomatonRead(
         createdAt: automaton.createdAt,
         updatedAt: automaton.updatedAt,
         archivedAt: isNumber(automaton.archivedAt) ? automaton.archivedAt : null,
+        canShare: automaton.canShare === true,
     };
 }
 

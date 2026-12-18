@@ -7,6 +7,9 @@ import {
     happyAgentAutomatonLocation,
     happyAgentAutomatonMenus,
     happyAgentAutomatonReplyPending,
+    happyAgentShareAutomatonItem,
+    type HappyAgentSharesStore,
+    type HappyAgentViewers,
     type HappyAgentActivities,
     type HappyAgentActivitiesAgentSnapshot,
     type HappyAgentAutomata,
@@ -26,6 +29,7 @@ import {
     type HappyAgentWorkspaceStore,
 } from "happy-desktop-state";
 import {
+    Button,
     ComposerModelControl,
     EmptyState,
     HappyAgentAutomatonPage,
@@ -46,6 +50,7 @@ import {
 import { activityCardOf } from "../activityPresentation";
 import { ownerInitials } from "../agentFaces";
 import { reactFrameSubscribe } from "../reactFrameSubscribe";
+import { HappyAgentViewersSlot } from "./HappyAgentViewersSlot";
 
 /**
  * Each canvas widget's body as last drawn, by its content, with what else it
@@ -313,6 +318,10 @@ export interface HappyAgentAutomatonSurfaceProps {
     readonly activities?: HappyAgentActivities | undefined;
     /** Whether the server can take a change now. */
     readonly online: () => boolean;
+    /** Who else views what this window views; the automaton on screen is one of those. */
+    readonly viewers?: HappyAgentViewers | undefined;
+    /** Sharing with people on the server, whose dialog the window draws; absent without `capabilities.shares`. */
+    readonly shares?: HappyAgentSharesStore | undefined;
     /** Opens one of its agents' conversations, from an activity card's header. */
     readonly onAgentOpen?: (location: HappyAgentSessionLocation) => void;
     /**
@@ -594,10 +603,39 @@ export function HappyAgentAutomatonSurface(props: HappyAgentAutomatonSurfaceProp
             {...(settings.error ? { error: settings.error.message } : {})}
         />
     ) : null;
+    const shares = props.shares;
+    // Being on screen is what says the reader views it, and marks a share of it seen.
+    const headerControls =
+        props.viewers || (shares && automaton.canShare) ? (
+            <>
+                <HappyAgentViewersSlot
+                    compact
+                    target={{ type: "automaton", id: automaton.id }}
+                    viewers={props.viewers}
+                />
+                {shares && automaton.canShare ? (
+                    <Button
+                        disabled={!props.online()}
+                        icon="users"
+                        onClick={() =>
+                            shares.shareOpen(
+                                happyAgentShareAutomatonItem(automaton.id),
+                                automaton.name,
+                            )
+                        }
+                        size="small"
+                        variant="ghost"
+                    >
+                        Share…
+                    </Button>
+                ) : null}
+            </>
+        ) : undefined;
     const pageOf = (links: HappyAgentAutomatonLinks | undefined) => (
         <>
             {settingsDialog}
             <HappyAgentAutomatonPage
+                {...(headerControls ? { headerControls } : {})}
                 onInstructionsOpen={() => list.settingsOpen(automaton.id)}
                 canvas={{
                     widgets: canvasWidgetsOf(links),

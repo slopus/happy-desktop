@@ -25,6 +25,7 @@ import {
     type HappyInboxEntry,
     happyAgentSidebarLayoutStoreNone,
     type HappyAgentSidebarItemKey,
+    type HappyAgentShareItem,
     type HappyAgentSidebarLayoutStore,
 } from "happy-desktop-state";
 import {
@@ -598,6 +599,7 @@ import { HappyAgentFeedSurface } from "./views/HappyAgentFeedSurface";
 import { HappyAgentActivityGroupsSurface } from "./views/HappyAgentActivityGroupsSurface";
 import { HappyAgentActivityHeaderStatusSurface } from "./views/HappyAgentActivityHeaderStatusSurface";
 import { HappyAgentViewersSlot } from "./views/HappyAgentViewersSlot";
+import { HappyAgentShareSurface } from "./views/HappyAgentShareSurface";
 import { AppComputeMachineDialogs } from "./views/AppComputeSettings";
 import { AppRepositoryDialog } from "./views/AppRepositoriesSettings";
 import { botFace, ownerInitials, taskFace } from "./agentFaces";
@@ -619,6 +621,8 @@ import {
     sidebarLayoutBlocksOf,
     sidebarLayoutMenuItems,
     sidebarLayoutMenuSelect,
+    sidebarLayoutEntriesShared,
+    SIDEBAR_LAYOUT_MENU_SHARE,
     sidebarLayoutAfterOf,
     sidebarLayoutPlaceOf,
     sidebarLayoutSectionIs,
@@ -1176,6 +1180,8 @@ export interface AppHappyAgentSession {
     readonly sidebarLayout?: () =>
         | import("happy-desktop-state").HappyAgentSidebarLayoutStore
         | undefined;
+    /** Sharing a Happy Space or an automaton with people, on a server that can. */
+    readonly shares?: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
     /** Whether the reader shares their read receipts, kept with their account. */
     readonly receiptsSettings?: () => import("happy-desktop-state").HappyAgentReceiptsSettingsStore;
     /** One conversation's pinned messages, on a server that keeps them. */
@@ -4919,10 +4925,14 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   online: active.status === "connected",
                   onSpaceOpen: (id, preview) => {
                       // A Space opened anywhere joins the top of this space's
-                      // recents, unless it already stands in it.
+                      // recents, unless it already stands in it, and a share
+                      // of it is no longer new.
                       if (sidebarLayoutShown) sidebarLayoutStore.itemOpened(`space:${id}`);
+                      sidebarLayoutStore.itemSeen(`space:${id}`);
                       props.onSpaceOpen?.(active.id, id, preview);
                   },
+                  ...(active.session.shares?.() ? { shares: active.session.shares() } : {}),
+                  ...(active.session.viewers ? { viewers: active.session.viewers } : {}),
                   onCatalogOpen: () => props.onSpacesOpen?.(active.id),
                   onLibraryOpen: () => props.onArtifactsOpen?.(),
                   onAsk: (request) => active.session?.workspace.chiefOfStaffDraftAppend(request),
@@ -5383,22 +5393,29 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         automata,
         false,
     );
+    const sidebarTeam = active?.session?.team?.();
     const sidebarLayoutEntries =
         sidebarLayoutStore !== happyAgentSidebarLayoutStoreNone && active
-            ? sidebarLayoutEntriesOf(
-                  active,
-                  titleShimmerEnabled,
-                  projectsVisibility,
-                  attention,
-                  subtaskRows(active.id),
-                  sidebarLayoutTop,
-                  messaging,
-                  automata,
-                  navigation,
-                  [
-                      ...sidebarLayout.space.widgets.flatMap((widget) => widget.items),
-                      ...sidebarLayout.space.recents,
-                  ],
+            ? sidebarLayoutEntriesShared(
+                  sidebarLayoutEntriesOf(
+                      active,
+                      titleShimmerEnabled,
+                      projectsVisibility,
+                      attention,
+                      subtaskRows(active.id),
+                      sidebarLayoutTop,
+                      messaging,
+                      automata,
+                      navigation,
+                      [
+                          ...sidebarLayout.space.widgets.flatMap((widget) => widget.items),
+                          ...sidebarLayout.space.recents,
+                      ],
+                  ),
+                  sidebarLayout.shared,
+                  (userId) =>
+                      sidebarTeam?.members.find((member) => member.id === userId)?.name ??
+                      "Someone",
               )
             : undefined;
     const sidebarLayoutShown = sidebarLayoutEntries
@@ -5406,6 +5423,31 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         : undefined;
     const sidebarLayoutKeyOf = (rowId: string): HappyAgentSidebarItemKey | undefined =>
         sidebarLayoutShown?.keyOfRow.get(rowId);
+    const sidebarShares = active?.session?.shares?.();
+    /**
+     * Opens the Share dialog for an entry the reader may share: an automaton
+     * that says so, or a Happy Space opened here that did. Undefined otherwise.
+     */
+    const sidebarShareOf = (key: HappyAgentSidebarItemKey): (() => void) | undefined => {
+        if (!sidebarShares) return undefined;
+        if (key.startsWith("automaton:")) {
+            const automaton = automata.automata.find((entry) => `automaton:${entry.id}` === key);
+            return automaton?.canShare
+                ? () => sidebarShares.shareOpen(key as HappyAgentShareItem, automaton.name)
+                : undefined;
+        }
+        if (key.startsWith("space:")) {
+            const spaceId = key.slice("space:".length);
+            return navigation.shareable.has(spaceId)
+                ? () =>
+                      sidebarShares.shareOpen(
+                          key as HappyAgentShareItem,
+                          navigation.titles.get(spaceId) || "Space",
+                      )
+                : undefined;
+        }
+        return undefined;
+    };
     // In the new sidebar Search is a field at its top that filters the rows in
     // place; ⌘K focuses it while the sidebar is open, and the palette is one
     // Enter away for anything it cannot find. Entries taken out of the sidebar
@@ -5451,6 +5493,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             (!sidebarLayoutEntries.listed.includes(key) || sidebarLayout.space.hidden.includes(key))
         )
             sidebarLayoutStore.itemOpened(key);
+        // Opening what someone shared is seeing it.
+        if (key) sidebarLayoutStore.itemSeen(key);
     };
     const sidebarSectionsBase: SidebarSection[] =
         sidebarLayoutShown && active
@@ -5921,7 +5965,12 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 const layoutKey = sidebarLayoutKeyOf(item.id);
                 const layoutItems =
                     layoutKey && sidebarLayoutEntries && (item.depth ?? 0) === 0
-                        ? sidebarLayoutMenuItems(sidebarLayout, sidebarLayoutEntries, layoutKey)
+                        ? sidebarLayoutMenuItems(
+                              sidebarLayout,
+                              sidebarLayoutEntries,
+                              layoutKey,
+                              sidebarShareOf(layoutKey) !== undefined,
+                          )
                         : [];
                 const own = rowMenuItemsOf(item);
                 return layoutItems.length === 0
@@ -6013,6 +6062,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             }}
             onItemMenuSelect={(item, actionId) => {
                 const layoutKey = sidebarLayoutKeyOf(item.id);
+                if (layoutKey && actionId === SIDEBAR_LAYOUT_MENU_SHARE) {
+                    sidebarShareOf(layoutKey)?.();
+                    return;
+                }
                 if (layoutKey && sidebarLayoutMenuSelect(sidebarLayoutStore, layoutKey, actionId))
                     return;
                 rowMenuSelect(item, actionId);
@@ -6278,6 +6331,10 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         ...(active?.session?.clock ? { clock: active.session.clock } : {}),
         surfaceCatalog: surfaceCatalogStore,
         messaging,
+        ...(automata.availability === "available" && props.onAutomatonOpen
+            ? { automata: automata.automata }
+            : {}),
+        ...(spaces && props.onSpaceOpen ? { spaces: navigation } : {}),
         onMessagingChannelOpen: (channelId, messageId) => {
             messagingChannelOpen(channelId);
             // A message found in it opens the channel at that message.
@@ -6736,6 +6793,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     key={props.automatonId}
                     automata={serverAutomata}
                     team={session.team?.()}
+                    viewers={session.viewers}
+                    shares={session.shares?.()}
                     automatonId={props.automatonId}
                     // Its page has no pane beside its chat and canvas: what a
                     // link in either names opens over the window, in the window's peek.
@@ -7625,6 +7684,13 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 nobody has asked for, and its own subscriptions — the workspace
                 above all — start and end with it. Like every ModalOverlay, its
                 dim covers the whole window, the connection rail included. */}
+                                                {/* One Share dialog for the window, whichever row, header or menu opened it. */}
+                                                {sidebarShares ? (
+                                                    <HappyAgentShareSurface
+                                                        shares={sidebarShares}
+                                                        team={sidebarTeam ?? { members: [] }}
+                                                    />
+                                                ) : null}
                                                 <ModalOverlayPresence open={commandPaletteOpen}>
                                                     {active?.session?.workspace ? (
                                                         <HappyAgentCommandPaletteSurface
@@ -7702,6 +7768,10 @@ interface HappyAgentPaletteSubject {
     messageReveal?: boolean;
     /** Opens a bot the reader has never talked to, making their conversation with it. */
     onBotOpen?(botId: string): void;
+    /** The machine's automata as its list holds them, which a typed query finds by name. */
+    automata?: readonly import("happy-desktop-state").HappyAgentAutomaton[];
+    /** The Happy Spaces this window opened, which a typed query finds by title. */
+    spaces?: import("happy-desktop-state").SpaceNavigation;
 }
 
 /** The window acts the palette can commit to. */
@@ -7997,6 +8067,25 @@ function HappyAgentCommandPalette(
             : {}),
         ...(artifactCatalog.availability === "available"
             ? { artifacts: artifactCatalog.artifacts }
+            : {}),
+        ...(props.automata
+            ? {
+                  automata: props.automata.map((automaton) => ({
+                      id: automaton.id,
+                      name: automaton.name,
+                      archived: automaton.archivedAt !== null,
+                      updatedAt: automaton.updatedAt,
+                  })),
+              }
+            : {}),
+        ...(props.spaces
+            ? {
+                  spaces: props.spaces.opened.map((entry) => ({
+                      id: entry.spaceId,
+                      title: props.spaces?.titles.get(entry.spaceId) || "Space",
+                      preview: entry.preview,
+                  })),
+              }
             : {}),
         query: palette.query,
         scrollbarVisibility: appearance.scrollbarVisibility,
@@ -9381,6 +9470,7 @@ type GenUiMachineForms = Omit<GenUiMessageForms, "writable">;
 const EMPTY_SPACE_NAVIGATION: import("happy-desktop-state").SpaceNavigation = {
     opened: [],
     titles: new Map(),
+    shareable: new Set(),
 };
 const spaceNavigationNone = () => EMPTY_SPACE_NAVIGATION;
 const spaceSubscribeNone = () => () => undefined;

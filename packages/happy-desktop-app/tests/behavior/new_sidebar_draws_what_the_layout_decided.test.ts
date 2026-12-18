@@ -32,7 +32,7 @@ const space = (patch: Partial<HappyAgentSidebarSpace>): HappyAgentSidebarLayoutS
         hidden: [],
         ...patch,
     };
-    return { status: "ready", spaces: [shown], space: shown };
+    return { status: "ready", spaces: [shown], space: shown, shared: new Map() };
 };
 
 const row = (id: string, extra: Partial<SidebarItem> = {}): SidebarItem => ({

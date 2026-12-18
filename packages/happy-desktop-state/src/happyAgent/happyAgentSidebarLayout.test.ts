@@ -13,6 +13,7 @@ import {
 
 const layout: HappyAgentSidebarLayout = {
     revision: 3,
+    shared: new Map(),
     spaces: [
         {
             id: "home",

@@ -1,6 +1,7 @@
 import {
     happyAgentSidebarWidgetOf,
     type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarShared,
     type HappyAgentSidebarLayoutSnapshot,
 } from "happy-desktop-state";
 import type { MenuItem, SidebarItem, SidebarSection } from "happy-desktop-ui";
@@ -27,6 +28,39 @@ export interface SidebarLayoutView {
     readonly recentsShown: readonly HappyAgentSidebarItemKey[];
     /** The entry a row belongs to: its own, or the one it is nested under. */
     readonly keyOfRow: ReadonlyMap<string, HappyAgentSidebarItemKey>;
+}
+
+/**
+ * The entries with what people shared with the reader marked on their rows:
+ * one not opened since wears the unread dot, and each says who shared it, with
+ * their note, in its mark. A row's own mark, such as an automaton's lock,
+ * stands once the share has been seen.
+ */
+export function sidebarLayoutEntriesShared(
+    entries: SidebarLayoutEntries,
+    shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
+    nameOf: (userId: string) => string,
+): SidebarLayoutEntries {
+    if (shared.size === 0) return entries;
+    const blocks = new Map(entries.blocks);
+    for (const [key, share] of shared) {
+        const block = blocks.get(key);
+        const row = block?.[0];
+        if (!block || !row) continue;
+        const mark = {
+            icon: "users" as const,
+            label: `Shared by ${nameOf(share.byUserId)}`,
+            ...(share.message ? { detail: share.message } : {}),
+        };
+        blocks.set(key, [
+            {
+                ...row,
+                ...(share.new ? { unread: true, mark } : { mark: row.mark ?? mark }),
+            },
+            ...block.slice(1),
+        ]);
+    }
+    return { ...entries, blocks };
 }
 
 const SECTION_PREFIX = "layout:";
@@ -131,6 +165,8 @@ const MENU_PIN = "layout:pin";
 const MENU_PIN_ICON = "layout:pin-icon";
 const MENU_UNPIN = "layout:unpin";
 const MENU_REMOVE = "layout:remove";
+/** Opens the Share dialog for the row's Happy Space or automaton. */
+export const SIDEBAR_LAYOUT_MENU_SHARE = "layout:share";
 
 /**
  * Where a row dropped after `afterId` in a section lands, said against what the
@@ -171,10 +207,18 @@ export function sidebarLayoutMenuItems(
     layout: HappyAgentSidebarLayoutSnapshot,
     entries: SidebarLayoutEntries,
     key: HappyAgentSidebarItemKey,
+    /** Whether the reader may share what the row stands for, which offers Share… first. */
+    shareable = false,
 ): MenuItem[] {
     const widget = happyAgentSidebarWidgetOf(layout.space, key);
     const listed = entries.listed.includes(key);
     return [
+        ...(shareable
+            ? ([
+                  { kind: "item", id: SIDEBAR_LAYOUT_MENU_SHARE, label: "Share…", icon: "users" },
+                  { kind: "separator" },
+              ] as const)
+            : []),
         ...(widget
             ? ([{ kind: "item", id: MENU_UNPIN, label: "Unpin", icon: "pin" }] as const)
             : ([

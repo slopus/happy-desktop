@@ -21,6 +21,8 @@ const space = Type.Object({
     updatedAt: Type.Integer(),
     joined: Type.Optional(Type.Boolean()),
     sharing: Type.Optional(sharing),
+    /** Whether the reader may share it with other people (`POST /v0/shares`); absent, they may not. */
+    canShare: Type.Optional(Type.Boolean()),
     forkedFrom: Type.Union([
         Type.Object({ spaceId: Type.String(), version: revision }),
         Type.Null(),

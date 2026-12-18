@@ -9,7 +9,9 @@ import {
     happyAgentSidebarLayoutRead,
     happyAgentSidebarOpApply,
     happyAgentSidebarOpRequest,
+    happyAgentSidebarSharesSeen,
     type HappyAgentSidebarItemKey,
+    type HappyAgentSidebarShared,
     type HappyAgentSidebarLayout,
     type HappyAgentSidebarOp,
     type HappyAgentSidebarSpace,
@@ -27,6 +29,11 @@ export interface HappyAgentSidebarLayoutSnapshot {
     readonly spaces: readonly HappyAgentSidebarSpace[];
     /** The space this window shows: its own choice, never kept anywhere. */
     readonly space: HappyAgentSidebarSpace;
+    /**
+     * What people shared with the reader, by item, with the ones the reader
+     * opened here no longer new. Keeps its identity while nothing in it changes.
+     */
+    readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
     /** The last change the server refused or could not be reached for. */
     readonly failure?: UserError;
 }
@@ -68,6 +75,12 @@ export interface HappyAgentSidebarLayoutStore {
     ): void;
     /** An item was opened: it joins the top of the recents unless it already stands in the space; one hidden there is shown again. */
     itemOpened(key: HappyAgentSidebarItemKey): void;
+    /**
+     * A shared item is on screen: it stops being new at once, and the server
+     * is told (`POST /v0/shares/seen`) unless it already knew. Nothing for an
+     * item nobody shared, or one already seen.
+     */
+    itemSeen(key: HappyAgentSidebarItemKey): void;
     failureDismiss(): void;
     [Symbol.dispose](): void;
 }
@@ -84,8 +97,11 @@ const LOCAL_PREFIX = "local-";
 const noop = () => undefined;
 
 /** What is drawn before the server has answered: the Home every member starts with. */
+const SHARED_NONE: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared> = new Map();
+
 const LAYOUT_LOADING: HappyAgentSidebarLayout = {
     revision: -1,
+    shared: SHARED_NONE,
     spaces: [
         {
             id: "home",
@@ -163,6 +179,22 @@ function opUnnamed(op: HappyAgentSidebarOp): boolean {
 const spacesSame = (left: HappyAgentSidebarSpace, right: HappyAgentSidebarSpace): boolean =>
     JSON.stringify(left) === JSON.stringify(right);
 
+const sharedSame = (
+    left: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
+    right: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>,
+): boolean =>
+    left.size === right.size &&
+    [...left].every(([item, share]) => {
+        const other = right.get(item);
+        return (
+            other !== undefined &&
+            other.byUserId === share.byUserId &&
+            other.at === share.at &&
+            other.message === share.message &&
+            other.new === share.new
+        );
+    });
+
 /**
  * The constructor opens nothing. The first subscriber follows
  * `sidebar.updated` and reads `GET /v0/sidebar`, again whenever an event names
@@ -190,23 +222,31 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
     /** What the server named the things made here, by the ID they were shown under. */
     const named = new Map<string, string>();
     const idOf = (id: string): string => named.get(id) ?? id;
+    /** The shares the reader opened here, by item and when each was made. */
+    const seen = new Map<HappyAgentSidebarItemKey, number>();
 
     const layoutShown = (): HappyAgentSidebarLayout =>
-        queue.reduce(
-            (layout, { op }) => happyAgentSidebarOpApply(layout, op),
-            confirmed ?? LAYOUT_LOADING,
+        happyAgentSidebarSharesSeen(
+            queue.reduce(
+                (layout, { op }) => happyAgentSidebarOpApply(layout, op),
+                confirmed ?? LAYOUT_LOADING,
+            ),
+            seen,
         );
 
     let snapshot: HappyAgentSidebarLayoutSnapshot = {
         status: "loading",
         spaces: LAYOUT_LOADING.spaces,
         space: LAYOUT_LOADING.spaces[0]!,
+        shared: SHARED_NONE,
     };
 
     /** Recomputes the snapshot; spaces that did not change keep their identity, so nothing showing them redraws. */
     const publish = (): void => {
         const before = new Map(snapshot.spaces.map((space) => [space.id, space]));
-        const kept = layoutShown().spaces.map((space) => {
+        const shown = layoutShown();
+        const shared = sharedSame(snapshot.shared, shown.shared) ? snapshot.shared : shown.shared;
+        const kept = shown.spaces.map((space) => {
             const was = before.get(space.id);
             return was && spacesSame(was, space) ? was : space;
         });
@@ -220,11 +260,12 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         if (
             spaces === snapshot.spaces &&
             space === snapshot.space &&
+            shared === snapshot.shared &&
             status === snapshot.status &&
             failure === snapshot.failure
         )
             return;
-        snapshot = { status, spaces, space, ...(failure ? { failure } : {}) };
+        snapshot = { status, spaces, space, shared, ...(failure ? { failure } : {}) };
         for (const listener of listeners) listener();
     };
 
@@ -365,6 +406,20 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         }
     };
 
+    /** Tells the server a share was seen, under one mutation ID for all its attempts. */
+    const seenSend = async (item: HappyAgentSidebarItemKey): Promise<void> => {
+        const body = { item, mutationId: deps.idCreate() };
+        for (let attempt = 0; attempt < RETRIES && !life.signal.aborted; attempt += 1) {
+            try {
+                await request("POST", "v0/shares/seen", body);
+                return;
+            } catch (caught) {
+                if (caught instanceof HappyCloudRequestRefusal) return;
+                await pause(500 * 2 ** attempt, life.signal);
+            }
+        }
+    };
+
     const shownSpace = (): HappyAgentSidebarSpace => snapshot.space;
     const activate = (id: string): void => {
         if (spaceChosen === id) return;
@@ -463,6 +518,14 @@ export function happyAgentSidebarLayoutStoreCreate(deps: {
         itemOpened(item) {
             enqueue({ kind: "itemOpen", spaceId: shownSpace().id, item });
         },
+        itemSeen(item) {
+            if (life.signal.aborted) return;
+            const share = snapshot.shared.get(item);
+            if (!share?.new) return;
+            seen.set(item, share.at);
+            publish();
+            void seenSend(item);
+        },
         failureDismiss() {
             if (failure === undefined) return;
             failure = undefined;
@@ -484,6 +547,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         status: "loading",
         spaces: LAYOUT_LOADING.spaces,
         space: LAYOUT_LOADING.spaces[0]!,
+        shared: SHARED_NONE,
     };
     return {
         get: () => snapshot,
@@ -502,6 +566,7 @@ export const happyAgentSidebarLayoutStoreNone: HappyAgentSidebarLayoutStore = ((
         itemRemove: noop,
         itemMove: noop,
         itemOpened: noop,
+        itemSeen: noop,
         failureDismiss: noop,
         [Symbol.dispose]: noop,
     };

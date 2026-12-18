@@ -8,7 +8,7 @@ import type { HappyAgentSync } from "../happyAgentConnection/happyAgentSync.js";
 import type { SpaceResponse } from "./spaceApp.js";
 import { spaceCatalogStoreCreate, type HappyAgentSpaceCatalogStore } from "./spaceCatalogStore.js";
 import { spaceFollowCreate } from "./spaceFollow.js";
-import { spacePath, spaceRead } from "./spaceRead.js";
+import { spacePath, spaceRead, type HappyAgentSpace } from "./spaceRead.js";
 import { spaceViewerStoreCreate, type HappyAgentSpaceViewerStore } from "./spaceViewerStore.js";
 
 export interface SpaceTransport {
@@ -19,6 +19,8 @@ export interface SpaceNavigation {
     /** Only Spaces opened full-page on this connection. Membership is unrelated. */
     readonly opened: readonly HappyAgentSpaceLink[];
     readonly titles: ReadonlyMap<string, string>;
+    /** The opened Spaces the reader may share (`canShare`), as last read. */
+    readonly shareable: ReadonlySet<string>;
 }
 export interface HappyAgentSpaces {
     get(): SpaceNavigation;
@@ -38,14 +40,32 @@ export function happyAgentSpacesCreate(
 ): HappyAgentSpaces {
     let catalog: HappyAgentSpaceCatalogStore | undefined;
     const viewers = new Map<string, HappyAgentSpaceViewerStore>();
-    const state = createStore<SpaceNavigation>()(() => ({ opened: [], titles: new Map() }));
+    const state = createStore<SpaceNavigation>()(() => ({
+        opened: [],
+        titles: new Map(),
+        shareable: new Set(),
+    }));
+    /** Keeps what a read said of an opened Space: its title, and whether it can be shared. */
+    const detailKeep = (id: string, space: HappyAgentSpace): void => {
+        const { opened, titles, shareable } = state.getState();
+        if (!opened.some((entry) => entry.spaceId === id)) return;
+        const canShare = space.canShare === true;
+        if (titles.get(id) === space.title && shareable.has(id) === canShare) return;
+        const nextShareable = new Set(shareable);
+        if (canShare) nextShareable.add(id);
+        else nextShareable.delete(id);
+        state.setState({ titles: new Map(titles).set(id, space.title), shareable: nextShareable });
+    };
     const shortcutRemove = (id: string) => {
-        const { opened, titles } = state.getState();
+        const { opened, titles, shareable } = state.getState();
         if (!opened.some((entry) => entry.spaceId === id)) return;
         const nextTitles = new Map(titles);
         nextTitles.delete(id);
+        const nextShareable = new Set(shareable);
+        nextShareable.delete(id);
         state.setState({
             titles: nextTitles,
+            shareable: nextShareable,
             opened: opened.filter((entry) => entry.spaceId !== id),
         });
     };
@@ -67,10 +87,7 @@ export function happyAgentSpacesCreate(
                         signal,
                     );
                     if (signal.aborted || !state.getState().opened.includes(item)) continue;
-                    const { title } = spaceRead(answer, id);
-                    const { titles } = state.getState();
-                    if (titles.get(id) !== title)
-                        state.setState({ titles: new Map(titles).set(id, title) });
+                    detailKeep(id, spaceRead(answer, id));
                 } catch (error) {
                     if (signal.aborted || !state.getState().opened.includes(item)) continue;
                     if (
@@ -108,15 +125,8 @@ export function happyAgentSpacesCreate(
                     ...transport,
                     sync,
                     management,
-                    titleRead(title) {
-                        if (management) return;
-                        const { opened, titles } = state.getState();
-                        if (
-                            !opened.some((entry) => entry.spaceId === id) ||
-                            titles.get(id) === title
-                        )
-                            return;
-                        state.setState({ titles: new Map(titles).set(id, title) });
+                    detailRead(space) {
+                        if (!management) detailKeep(id, space);
                     },
                     removed: () => shortcutRemove(id),
                 },
@@ -131,7 +141,7 @@ export function happyAgentSpacesCreate(
             catalog?.[Symbol.dispose]();
             for (const store of viewers.values()) store[Symbol.dispose]();
             viewers.clear();
-            state.setState({ opened: [], titles: new Map() });
+            state.setState({ opened: [], titles: new Map(), shareable: new Set() });
         },
     };
 }

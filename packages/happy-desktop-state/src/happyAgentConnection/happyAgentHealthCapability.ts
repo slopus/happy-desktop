@@ -44,7 +44,8 @@ export type HappyAgentHealthCapabilityName =
     | "conversationReads"
     | "typing"
     | "inbox"
-    | "sidebarLayout";
+    | "sidebarLayout"
+    | "shares";
 
 /** Whether this daemon said it can; a daemon that has not said, or has not answered yet, cannot. */
 export function happyAgentHealthCapability(

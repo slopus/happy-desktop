@@ -74,10 +74,64 @@ export interface HappyAgentSidebarSpace {
     readonly hidden: readonly HappyAgentSidebarItemKey[];
 }
 
+/**
+ * Someone shared an entry's item with the reader (`POST /v0/shares`), which
+ * raised it in their recents: who, when, their note, and whether the reader
+ * has not opened it since.
+ */
+export interface HappyAgentSidebarShared {
+    readonly byUserId: string;
+    readonly at: number;
+    readonly message: string | null;
+    readonly new: boolean;
+}
+
 /** The member's whole layout, in the server's order, and the revision it was read at. */
 export interface HappyAgentSidebarLayout {
     readonly spaces: readonly HappyAgentSidebarSpace[];
     readonly revision: number;
+    /**
+     * The items someone shared with the reader, wherever they stand; the
+     * newest share of an item when several entries carry one.
+     */
+    readonly shared: ReadonlyMap<HappyAgentSidebarItemKey, HappyAgentSidebarShared>;
+}
+
+/**
+ * The layout with the reader's opening of shared items laid over it: a share
+ * they opened, by when it was made, is no longer new. A newer share of the
+ * same item stays new.
+ */
+export function happyAgentSidebarSharesSeen(
+    layout: HappyAgentSidebarLayout,
+    seen: ReadonlyMap<HappyAgentSidebarItemKey, number>,
+): HappyAgentSidebarLayout {
+    let shared: Map<HappyAgentSidebarItemKey, HappyAgentSidebarShared> | undefined;
+    for (const [item, at] of seen) {
+        const share = layout.shared.get(item);
+        if (!share?.new || share.at !== at) continue;
+        shared ??= new Map(layout.shared);
+        shared.set(item, { ...share, new: false });
+    }
+    return shared ? { ...layout, shared } : layout;
+}
+
+/** The `shared` an entry carries, as far as it can be read. */
+function sharedRead(value: unknown): HappyAgentSidebarShared | undefined {
+    const shared = recordOf(value);
+    if (
+        typeof shared?.byUserId !== "string" ||
+        typeof shared.at !== "number" ||
+        typeof shared.new !== "boolean" ||
+        (shared.message !== null && typeof shared.message !== "string")
+    )
+        return undefined;
+    return {
+        byUserId: shared.byUserId,
+        at: shared.at,
+        message: shared.message,
+        new: shared.new,
+    };
 }
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
@@ -135,9 +189,13 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
     }
     spaces.sort(byKey);
     const placed = new Map<string, { item: HappyAgentSidebarItemKey; orderKey: string }[]>();
+    const shared = new Map<HappyAgentSidebarItemKey, HappyAgentSidebarShared>();
     for (const candidate of record.entries) {
         const entry = recordOf(candidate);
         const item = happyAgentSidebarItemKeyRead(entry?.item);
+        const share = item === undefined ? undefined : sharedRead(entry?.shared);
+        if (item !== undefined && share !== undefined && (shared.get(item)?.at ?? -1) < share.at)
+            shared.set(item, share);
         if (
             !entry ||
             item === undefined ||
@@ -164,6 +222,7 @@ export function happyAgentSidebarLayoutRead(value: unknown): HappyAgentSidebarLa
         (placed.get(`${spaceId}\u0000${widgetId ?? ""}`) ?? []).sort(byKey).map((e) => e.item);
     return {
         revision: record.revision,
+        shared,
         spaces: spaces.map((space) => ({
             id: space.id,
             name: space.name,

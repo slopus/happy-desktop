@@ -34,6 +34,11 @@ export interface SpaceManagementProps {
     readonly onMemoryPromptChange: (open: boolean) => void;
     readonly onMemoryAccessChange: (access: "write" | null) => void;
     readonly onErrorDismiss: () => void;
+    /**
+     * Opens the Share dialog, which sends the Space to people's sidebars.
+     * Absent where the reader may not share it or the server cannot.
+     */
+    readonly onShare?: () => void;
 }
 
 function SharingPeople({
@@ -102,7 +107,7 @@ function SharingPeople({
 
 const dialogs = {
     fork: { title: "Fork Space", action: "Create fork", icon: "branch" },
-    share: { title: "Share Space", action: "Save changes", icon: "users" },
+    share: { title: "Who can see it", action: "Save changes", icon: "lock" },
     publish: { title: "Publish draft?", action: "Publish", icon: "arrow-up" },
     discard: { title: "Discard draft?", action: "Discard draft", icon: "trash" },
     delete: { title: "Delete Space?", action: "Delete Space", icon: "trash" },
@@ -376,15 +381,26 @@ export function SpaceManagement(props: SpaceManagementProps) {
                                     </div>
                                 )}
                                 <div className="happy-space-dialog__tools">
-                                    {space.sharing && (
+                                    {props.onShare && (
                                         <Button
                                             size="small"
                                             icon="users"
                                             variant="secondary"
                                             disabled={disabled}
+                                            onClick={props.onShare}
+                                        >
+                                            Share…
+                                        </Button>
+                                    )}
+                                    {space.sharing && (
+                                        <Button
+                                            size="small"
+                                            icon="lock"
+                                            variant="secondary"
+                                            disabled={disabled}
                                             onClick={() => props.onDialogOpen("share")}
                                         >
-                                            Share Space
+                                            Who can see it
                                         </Button>
                                     )}
                                     {version && (
@@ -445,13 +461,15 @@ export function SpaceManagement(props: SpaceManagementProps) {
 export interface HappyAgentSpaceViewerProps {
     readonly viewer: SpaceViewerSnapshot;
     readonly children?: ReactNode;
+    /** Controls at the header's trailing edge, such as who else is here and Share. */
+    readonly trailing?: ReactNode;
 }
 
 /**
  * A running Space is a page like any other: the shell's sidebar and its toggle
  * stay, the header names the Space, and the app fills everything under it.
  */
-export function HappyAgentSpaceViewer({ viewer, children }: HappyAgentSpaceViewerProps) {
+export function HappyAgentSpaceViewer({ viewer, children, trailing }: HappyAgentSpaceViewerProps) {
     const version = viewer.page?.number;
     return (
         <div
@@ -465,6 +483,7 @@ export function HappyAgentSpaceViewer({ viewer, children }: HappyAgentSpaceViewe
                 {...(viewer.preview
                     ? { subtitle: version ? `Draft preview · v${version}` : "Draft preview" }
                     : {})}
+                {...(trailing ? { trailing } : {})}
             />
             {viewer.page ? (
                 children

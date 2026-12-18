@@ -263,6 +263,7 @@ export interface HappyAgentSession {
     readonly sidebarLayout: () =>
         | import("happy-desktop-state").HappyAgentSidebarLayoutStore
         | undefined;
+    readonly shares: () => import("happy-desktop-state").HappyAgentSharesStore | undefined;
     readonly messagePins: (
         conversation: import("happy-desktop-state").HappyMessagePinsConversation,
     ) => import("happy-desktop-state").HappyMessagePinsStore | undefined;
@@ -1143,6 +1144,7 @@ export function happyAgentConnectionOpen(input: {
                     reactionsSupported: () => client.reactionsSupported(),
                     sidebarSettings: () => client.sidebarSettings(),
                     sidebarLayout: () => client.sidebarLayout(),
+                    shares: () => client.shares(),
                     messagePins: (conversation) => client.messagePins(conversation),
                     receipts: (conversation) => client.receipts(conversation),
                     receiptsSettings: () => client.receiptsSettings(),

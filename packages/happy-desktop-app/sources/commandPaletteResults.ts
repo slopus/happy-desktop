@@ -393,6 +393,19 @@ export interface CommandPaletteInput extends CommandPaletteContext {
     readonly messaging?: HappyMessagingSnapshot;
     /** The artifacts the palette's own catalog has read, newest first. */
     readonly artifacts?: readonly HappyAgentArtifact[];
+    /** The automata the machine lists, archived ones included; absent where it keeps none. */
+    readonly automata?: readonly {
+        readonly id: string;
+        readonly name: string;
+        readonly archived: boolean;
+        readonly updatedAt: number;
+    }[];
+    /** The Happy Spaces this window opened, with the titles it read; absent without Spaces. */
+    readonly spaces?: readonly {
+        readonly id: string;
+        readonly title: string;
+        readonly preview: boolean;
+    }[];
     readonly themeMode: ThemeMode;
     readonly themeModes?: readonly ThemeMode[];
     /** The person's saved themes, offered after the built-in ones. */
@@ -1249,6 +1262,66 @@ function artifactRows(input: CommandPaletteInput): Ranked[] {
     return rows;
 }
 
+/**
+ * What a typed query finds by name among the automata and the Happy Spaces
+ * this window already holds, under the keys the Happy Agent's search gives
+ * them, so one it finds too is offered once.
+ */
+function automatonAndSpaceRows(input: CommandPaletteInput): Ranked[] {
+    const query = input.query.trim().toLowerCase();
+    const rows: Ranked[] = [];
+    for (const automaton of input.automata ?? []) {
+        const meta = automaton.archived ? "Automaton · Archived" : "Automaton";
+        const rank = rowRank(query, automaton.name, meta);
+        if (rank === undefined) continue;
+        rows.push({
+            rank,
+            key: `automaton:${automaton.id}`,
+            tier: automaton.archived ? 1 : 0,
+            updatedAt: automaton.updatedAt,
+            row: {
+                kind: "command",
+                id: `automaton:${automaton.id}`,
+                title: automaton.name,
+                meta,
+                glyph: {
+                    kind: "avatar",
+                    initials: initialsOf(automaton.name),
+                    placeholderSeed: automaton.id,
+                },
+                command: {
+                    kind: "automatonOpen",
+                    happyAgentId: input.happyAgentId,
+                    automatonId: automaton.id,
+                },
+            },
+        });
+    }
+    for (const space of input.spaces ?? []) {
+        const rank = rowRank(query, space.title, "Space");
+        if (rank === undefined) continue;
+        rows.push({
+            rank,
+            key: `space:${space.id}`,
+            updatedAt: 0,
+            row: {
+                kind: "command",
+                id: `space:${space.id}`,
+                title: space.title,
+                meta: "Space",
+                glyph: { kind: "icon", name: "space" },
+                command: {
+                    kind: "spaceOpen",
+                    happyAgentId: input.happyAgentId,
+                    spaceId: space.id,
+                    preview: space.preview,
+                },
+            },
+        });
+    }
+    return rows;
+}
+
 /** The four settings the palette answers in place, as their own settings rows. */
 function settingRows(input: CommandPaletteInput): CommandPaletteSettingRow[] {
     const themeSegments = [
@@ -1605,6 +1678,7 @@ function localFound(input: CommandPaletteInput, offers: readonly WorkOffer[]): R
         ...work,
         ...tabRows(input),
         ...artifactRows(input),
+        ...automatonAndSpaceRows(input),
         ...surfaceRows(input),
         ...messagingRows(input),
     ]

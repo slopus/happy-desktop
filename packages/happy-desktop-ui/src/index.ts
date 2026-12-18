@@ -1962,3 +1962,7 @@ export {
     type SpaceManagementProps,
     type HappyAgentSpaceViewerProps,
 } from "./pages/spaces/HappyAgentSpaceViewer";
+export {
+    HappyAgentShareDialog,
+    type HappyAgentShareDialogProps,
+} from "./pages/shares/HappyAgentShareDialog";

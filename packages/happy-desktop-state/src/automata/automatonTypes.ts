@@ -94,6 +94,8 @@ export interface HappyAgentAutomaton {
     readonly updatedAt: number;
     /** `null` while it is in use. */
     readonly archivedAt: number | null;
+    /** Whether the reader may share it with other people (`POST /v0/shares`); false when the server does not say. */
+    readonly canShare: boolean;
 }
 
 /** The most UTF-8 bytes an automaton's instructions may take. */

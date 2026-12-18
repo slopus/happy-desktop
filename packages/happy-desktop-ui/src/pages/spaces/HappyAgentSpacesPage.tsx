@@ -30,6 +30,11 @@ export interface HappyAgentSpacesPageProps {
     readonly onErrorDismiss: () => void;
     readonly onCreate?: () => void;
     readonly onHelp?: () => void;
+    /**
+     * Opens the Share dialog for a Space the reader may share. Absent, no row
+     * offers it.
+     */
+    readonly onShare?: (id: string, title: string) => void;
 }
 
 const ROW_HEIGHT = 60;
@@ -222,6 +227,20 @@ export function HappyAgentSpacesPage(props: HappyAgentSpacesPageProps) {
                                                 >
                                                     {space.joined ? "Joined" : "Join"}
                                                 </Button>
+                                            )}
+                                            {props.onShare && space.canShare === true && (
+                                                <Button
+                                                    size="small"
+                                                    variant="ghost"
+                                                    icon="users"
+                                                    iconOnly
+                                                    aria-label={`Share ${space.title}`}
+                                                    title="Share…"
+                                                    disabled={!props.online}
+                                                    onClick={() =>
+                                                        props.onShare?.(space.id, space.title)
+                                                    }
+                                                />
                                             )}
                                             <Button
                                                 size="small"
