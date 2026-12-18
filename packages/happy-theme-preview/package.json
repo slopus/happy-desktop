@@ -8,13 +8,13 @@
         "shot": "tsx cli/shot.ts",
         "dev": "tsx cli/dev.ts",
         "build": "tsx cli/build.ts",
-        "compare": "tsx cli/compare.ts",
         "check:resolve": "tsx src/core/themeResolve.check.ts",
         "typecheck": "tsc --project tsconfig.json",
-        "format": "oxfmt --write . '!happy-theme-v1.json'",
-        "format:check": "oxfmt --check . '!happy-theme-v1.json'",
+        "format": "oxfmt --write . '!happy-theme-v1.json' '!references/android/layout' '!references/ios'",
+        "format:check": "oxfmt --check . '!happy-theme-v1.json' '!references/android/layout' '!references/ios'",
         "lint": "oxlint .",
-        "clean": "rm -rf dist"
+        "clean": "rm -rf dist",
+        "compare": "tsx cli/compare.ts"
     },
     "dependencies": {
         "happy-desktop-state": "workspace:*",
@@ -32,7 +32,7 @@
         "babel-plugin-react-compiler": "1.0.0",
         "pixelmatch": "^7.2.0",
         "playwright": "^1.61.1",
-        "pngjs": "7.0.0",
+        "pngjs": "^7.0.0",
         "tsx": "^4.21.0",
         "typescript": "^7.0.2",
         "vite": "^8.1.4"

@@ -62,19 +62,6 @@ export function IosScreen(props: { screen: IosScreenName; theme: Theme; map: The
     );
 }
 
-/** The panel in the preview frame: the three screens side by side, on their bezels. */
-export function IosPanel(props: { theme: Theme; map: ThemeMap }) {
-    return (
-        <div className="ios-set" data-panel="ios">
-            {IOS_SCREENS.map((screen) => (
-                <div className="ios-bezel" key={screen}>
-                    <IosScreen map={props.map} screen={screen} theme={props.theme} />
-                </div>
-            ))}
-        </div>
-    );
-}
-
 // MARK: Primitives
 
 /**
@@ -90,7 +77,10 @@ function at(x: number, y: number): CSSProperties {
     return {
         left,
         top,
-        transform: dx > 1e-6 || dy > 1e-6 ? `translate(${dx.toFixed(4)}px, ${dy.toFixed(4)}px)` : undefined,
+        transform:
+            dx > 1e-6 || dy > 1e-6
+                ? `translate(${dx.toFixed(4)}px, ${dy.toFixed(4)}px)`
+                : undefined,
     };
 }
 
@@ -160,8 +150,7 @@ function B(props: {
     // A hairline is a whole CSS pixel scaled down: a box under one pixel tall
     // would be snapped up to one.
     const hairline = props.h < 1;
-    if (hairline)
-        place.transform = `${place.transform ?? ""} scaleY(${props.h.toFixed(4)})`.trim();
+    if (hairline) place.transform = `${place.transform ?? ""} scaleY(${props.h.toFixed(4)})`.trim();
     return (
         <span
             className={["ios-b", props.className].filter(Boolean).join(" ")}
@@ -220,7 +209,14 @@ function StatusBar() {
 /** One of the bar's round glass buttons (iOS 26's `UIBarButtonItem`). */
 function GlassButton(props: { x: number; y: number; size: number; children?: ReactNode }) {
     return (
-        <B className="ios-glass" h={props.size} radius={props.size / 2} w={props.size} x={props.x} y={props.y}>
+        <B
+            className="ios-glass"
+            h={props.size}
+            radius={props.size / 2}
+            w={props.size}
+            x={props.x}
+            y={props.y}
+        >
             {props.children}
         </B>
     );
@@ -268,14 +264,33 @@ function Home() {
                             size={18}
                         />
                     ) : null}
-                    <B fill="Palette.groupedCard" h={section.rows.length * ROW} radius={26} w={370} x={16} y={card} />
+                    <B
+                        fill="Palette.groupedCard"
+                        h={section.rows.length * ROW}
+                        radius={26}
+                        w={370}
+                        x={16}
+                        y={card}
+                    />
                     {section.rows.map((row, index) => (
-                        <HomeRow key={row.label} last={index === section.rows.length - 1} row={row} y={card + index * ROW} />
+                        <HomeRow
+                            key={row.label}
+                            last={index === section.rows.length - 1}
+                            row={row}
+                            y={card + index * ROW}
+                        />
                     ))}
                 </div>
             ))}
             <B className="ios-dock-fade" h={126} w={402} x={0} y={748} />
-            <B className="ios-glass ios-glass--dock ios-dock-search" h={48} radius={24} w={226} x={28} y={798}>
+            <B
+                className="ios-glass ios-glass--dock ios-dock-search"
+                h={48}
+                radius={24}
+                w={226}
+                x={28}
+                y={798}
+            >
                 <span className="ios-dock-glow" />
             </B>
             <G color="UIKit.dockGlyph" cx={50.33} cy={821.67} name="search" size={22} />
@@ -284,13 +299,26 @@ function Home() {
             </T>
             <B className="ios-glass ios-glass--dock" h={48} radius={24} w={48} x={266} y={798} />
             <G color="UIKit.dockGlyph" cx={290} cy={822} name="mic" size={22} />
-            <B fill="Palette.roundButtonFill" h={48} radius={24} w={48} x={326} y={798} className="ios-dock-compose" />
+            <B
+                fill="Palette.roundButtonFill"
+                h={48}
+                radius={24}
+                w={48}
+                x={326}
+                y={798}
+                className="ios-dock-compose"
+            />
             <G color="Palette.roundButtonText" cx={350} cy={822} name="create-outline" size={22} />
             <GlassButton size={44} x={16} y={62}>
                 <span className="ios-menu-glyph" />
             </GlassButton>
             <B className="ios-glass" h={44} radius={22} w={241} x={80.33} y={62} />
-            <img alt="" className="ios-b" src={computer} style={{ borderRadius: 14, height: 28, width: 28, ...at(88.33, 70) }} />
+            <img
+                alt=""
+                className="ios-b"
+                src={computer}
+                style={{ borderRadius: 14, height: 28, width: 28, ...at(88.33, 70) }}
+            />
             <T base={90.33} color="Palette.headerTint" face="plex" size={16} weight={600} x={124}>
                 {IOS_COMPUTER}
             </T>
@@ -329,8 +357,12 @@ function HomeRow(props: { row: IosHomeRow; y: number; last: boolean }) {
                 {row.label}
             </T>
             {row.working ? <Braille x={359} y={y + 17} /> : null}
-            {row.question ? <G color="Palette.rowText" cx={363} cy={y + 24.13} name="help-circle" size={16} /> : null}
-            {props.last ? null : <B fill="Palette.groupedSeparator" h={1 / 3} w={312} x={74} y={y + 47 + 2 / 3} />}
+            {row.question ? (
+                <G color="Palette.rowText" cx={363} cy={y + 24.13} name="help-circle" size={16} />
+            ) : null}
+            {props.last ? null : (
+                <B fill="Palette.groupedSeparator" h={1 / 3} w={312} x={74} y={y + 47 + 2 / 3} />
+            )}
         </>
     );
 }
@@ -369,7 +401,15 @@ function Chat() {
     return (
         <>
             {/* The person's message: ChatBox 16, the bubble's depth a 1-point shadow. */}
-            <B className="ios-bubble" fill="Palette.ownBubble" h={52.33} radius={16} w={323} x={67} y={369} />
+            <B
+                className="ios-bubble"
+                fill="Palette.ownBubble"
+                h={52.33}
+                radius={16}
+                w={323}
+                x={67}
+                y={369}
+            />
             <T base={391.81} color="Palette.ownBubbleText" size={16} x={77.67}>
                 {IOS_CHAT.user}
             </T>
@@ -406,7 +446,13 @@ function Chat() {
             <T base={589.69} color="Palette.syntaxComment" face="plexMono" size={14} x={32}>
                 {IOS_CHAT.code[1]}
             </T>
-            <G color="Palette.textSecondary" cx={23} cy={633.33} name="document-outline" size={12} />
+            <G
+                color="Palette.textSecondary"
+                cx={23}
+                cy={633.33}
+                name="document-outline"
+                size={12}
+            />
             <T base={640.69} color="Palette.textSecondary" size={14} weight={500} x={36}>
                 Edit
             </T>
@@ -447,10 +493,29 @@ function Chat() {
                 <span className="ios-back-glyph" />
             </GlassButton>
             <B className="ios-glass ios-glass--capsule" h={44} radius={22} w={178} x={112} y={62} />
-            <T vibrant align="center" base={82.71} color="Palette.headerTint" face="plex" size={17} weight={600} width={147} x={128}>
+            <T
+                vibrant
+                align="center"
+                base={82.71}
+                color="Palette.headerTint"
+                face="plex"
+                size={17}
+                weight={600}
+                width={147}
+                x={128}
+            >
                 {IOS_CHAT.title}
             </T>
-            <T vibrant align="center" base={100.88} color="Palette.textSecondary" face="plex" size={13} width={142} x={130}>
+            <T
+                vibrant
+                align="center"
+                base={100.88}
+                color="Palette.textSecondary"
+                face="plex"
+                size={13}
+                width={142}
+                x={130}
+            >
                 {IOS_CHAT.subtitle}
             </T>
             <GlassButton size={44} x={342} y={62} />
@@ -463,7 +528,9 @@ function Chat() {
 
 function Appearance(props: { theme: Theme }) {
     const builtIn = props.theme.id === "light" || props.theme.id === "dark";
-    const choices = builtIn ? ["Adaptive", "Light", "Dark"] : ["Adaptive", "Light", "Dark", props.theme.name];
+    const choices = builtIn
+        ? ["Adaptive", "Light", "Dark"]
+        : ["Adaptive", "Light", "Dark", props.theme.name];
     const chosen = builtIn ? "Adaptive" : props.theme.name;
     // The first card, then each toggle's card with its footer.
     let y = 124 + choices.length * 52 + 24;
@@ -472,29 +539,55 @@ function Appearance(props: { theme: Theme }) {
         y += 52;
         const lines = toggle.footer ?? [];
         const height = Math.ceil(lines.length * 15.6);
-        const footer = lines.length > 0 ? { top: y + 8, inset: (height - lines.length * 15.6) / 2, lines } : undefined;
+        const footer =
+            lines.length > 0
+                ? { top: y + 8, inset: (height - lines.length * 15.6) / 2, lines }
+                : undefined;
         if (footer) y += 8 + height;
         y += 24;
         return { toggle, top, footer };
     });
     return (
         <>
-            <B fill="Palette.settingsCard" h={choices.length * 52} radius={26} w={370} x={16} y={124} />
+            <B
+                fill="Palette.settingsCard"
+                h={choices.length * 52}
+                radius={26}
+                w={370}
+                x={16}
+                y={124}
+            />
             {choices.map((choice, index) => {
                 const top = 124 + index * 52;
                 return (
                     <div key={choice}>
                         {/* A UILabel 22 tall, 15 down the row: Figtree 17 centred in it. */}
-                        <T base={top + 15 + 0.8 + 16.15} color="Palette.settingsText" size={17} x={32}>
+                        <T
+                            base={top + 15 + 0.8 + 16.15}
+                            color="Palette.settingsText"
+                            size={17}
+                            x={32}
+                        >
                             {choice}
                         </T>
                         {choice === chosen ? (
-                            <T base={top + 15 + 0.8 + 16.15} color="Palette.settingsSecondary" size={17} x={357}>
+                            <T
+                                base={top + 15 + 0.8 + 16.15}
+                                color="Palette.settingsSecondary"
+                                size={17}
+                                x={357}
+                            >
                                 ✓
                             </T>
                         ) : null}
                         {index < choices.length - 1 ? (
-                            <B fill="Palette.settingsSeparator" h={1 / 3} w={354} x={32} y={top + 51 + 2 / 3} />
+                            <B
+                                fill="Palette.settingsSeparator"
+                                h={1 / 3}
+                                w={354}
+                                x={32}
+                                y={top + 51 + 2 / 3}
+                            />
                         ) : null}
                     </div>
                 );
@@ -503,7 +596,13 @@ function Appearance(props: { theme: Theme }) {
                 <div key={toggle.title}>
                     <B fill="Palette.settingsCard" h={52} radius={26} w={370} x={16} y={top} />
                     <B fill={toggle.tile} h={30} radius={8} w={30} x={32} y={top + 11} />
-                    <G color="Palette.settingsGlyph" cx={47} cy={top + 26} name={toggle.glyph} size={20} />
+                    <G
+                        color="Palette.settingsGlyph"
+                        cx={47}
+                        cy={top + 26}
+                        name={toggle.glyph}
+                        size={20}
+                    />
                     <T base={top + 15 + 0.8 + 16.15} color="Palette.settingsText" size={17} x={78}>
                         {toggle.title}
                     </T>
@@ -543,7 +642,14 @@ function Appearance(props: { theme: Theme }) {
             <GlassButton size={44} x={16} y={62}>
                 <span className="ios-back-glyph" />
             </GlassButton>
-            <T base={90.71} color="Palette.headerTint" face="plex" size={17} weight={600} x={153.33}>
+            <T
+                base={90.71}
+                color="Palette.headerTint"
+                face="plex"
+                size={17}
+                weight={600}
+                x={153.33}
+            >
                 Appearance
             </T>
         </>

@@ -1,0 +1,87 @@
+/* The Android screens, one CSS pixel per dp. The faces are the ones the
+   reference rendering draws with (Robolectric's Android fonts, Apache 2.0):
+   Roboto for the system sans, Droid Sans Mono for the system monospace. */
+
+@font-face {
+    font-family: "android Roboto";
+    font-weight: 400;
+    src: url("./fonts/Roboto-Regular.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "android Roboto";
+    font-weight: 500;
+    src: url("./fonts/Roboto-Medium.ttf") format("truetype");
+}
+
+@font-face {
+    font-family: "android Mono";
+    src: url("./fonts/DroidSansMono.ttf") format("truetype");
+}
+
+.a-screen {
+    font-family: "android Roboto";
+    /* Unhinted outlines at fractional advances, as Android lays text out. */
+    text-rendering: geometricPrecision;
+    height: 891px;
+    overflow: hidden;
+    position: relative;
+    width: 411px;
+}
+
+.a-ground {
+    inset: 0;
+    position: absolute;
+}
+
+.a-abs {
+    display: block;
+    position: absolute;
+}
+
+.a-round {
+    border-radius: 50%;
+}
+
+.a-words {
+    left: 0;
+    position: absolute;
+    top: 0;
+    white-space: nowrap;
+}
+
+.a-words--mono {
+    font-family: "android Mono";
+    white-space: pre;
+}
+
+.a-link {
+    text-decoration: underline;
+}
+
+.a-glyph {
+    align-items: center;
+    display: flex;
+    font-family: "happy Ionicons";
+    justify-content: center;
+    position: absolute;
+}
+
+/* In the preview frame: three phones of the reference's size, drawn at 70%. */
+.android-set {
+    display: flex;
+    gap: 16px;
+}
+
+.android-device {
+    background: #0b0b0c;
+    border-radius: 30px;
+    box-shadow: 0 0 0 1px #3a3a3c;
+    padding: 7px;
+}
+
+.android-device__screen {
+    border-radius: 22px;
+    overflow: hidden;
+    zoom: 0.7;
+}

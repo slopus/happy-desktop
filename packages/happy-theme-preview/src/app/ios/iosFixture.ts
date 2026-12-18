@@ -21,39 +21,35 @@ export const IOS_HOME: readonly {
     /** The heading's "+": bots and tasks can be made here. */
     readonly add?: boolean;
     readonly rows: readonly IosHomeRow[];
-}[] =
-    [
-        {
-            title: "Bots",
-            add: true,
-            rows: [
-                { label: "Happy", avatar: "happy", working: true },
-                { label: "Triage new issues", working: true },
-                { label: "Weekly digest" },
-                { label: "Research Assistant", avatar: "research", working: true },
-                { label: "Release Bot", avatar: "release", question: true },
-            ],
-        },
-        {
-            title: "Tasks",
-            add: true,
-            rows: [
-                { label: "Landing page copy", avatar: "landing", unread: true },
-                { label: "Fix login crash", avatar: "crash", working: true },
-                { label: "Reproduce on iOS 26" },
-                { label: "Write the regression test", working: true },
-                { label: "Quarterly report", avatar: "report" },
-                { label: "Onboarding emails", avatar: "onboarding" },
-            ],
-        },
-        {
-            title: "Projects",
-            rows: [
-                { label: "happy", avatar: "project" },
-                { label: "Root chat" },
-            ],
-        },
-    ];
+}[] = [
+    {
+        title: "Bots",
+        add: true,
+        rows: [
+            { label: "Happy", avatar: "happy", working: true },
+            { label: "Triage new issues", working: true },
+            { label: "Weekly digest" },
+            { label: "Research Assistant", avatar: "research", working: true },
+            { label: "Release Bot", avatar: "release", question: true },
+        ],
+    },
+    {
+        title: "Tasks",
+        add: true,
+        rows: [
+            { label: "Landing page copy", avatar: "landing", unread: true },
+            { label: "Fix login crash", avatar: "crash", working: true },
+            { label: "Reproduce on iOS 26" },
+            { label: "Write the regression test", working: true },
+            { label: "Quarterly report", avatar: "report" },
+            { label: "Onboarding emails", avatar: "onboarding" },
+        ],
+    },
+    {
+        title: "Projects",
+        rows: [{ label: "happy", avatar: "project" }, { label: "Root chat" }],
+    },
+];
 
 export const IOS_CHAT = {
     title: "Landing page copy",
@@ -72,8 +68,17 @@ export const IOS_CHAT = {
 
 export const IOS_APPEARANCE: readonly {
     readonly title: string;
-    readonly glyph: "folder-outline" | "flash-outline" | "layers-outline" | "bulb-outline" | "git-branch-outline";
-    readonly tile: "Palette.settingsTileOrange" | "Palette.settingsTileIndigo" | "Palette.settingsTilePurple" | "Palette.settingsTileBlue";
+    readonly glyph:
+        | "folder-outline"
+        | "flash-outline"
+        | "layers-outline"
+        | "bulb-outline"
+        | "git-branch-outline";
+    readonly tile:
+        | "Palette.settingsTileOrange"
+        | "Palette.settingsTileIndigo"
+        | "Palette.settingsTilePurple"
+        | "Palette.settingsTileBlue";
     readonly on?: boolean;
     /** The footer as the app wraps it at 338 points (references/ios). */
     readonly footer?: readonly string[];
@@ -83,7 +88,10 @@ export const IOS_APPEARANCE: readonly {
         title: "Shimmer in Low Power Mode",
         glyph: "flash-outline",
         tile: "Palette.settingsTileOrange",
-        footer: ["Running work keeps its shimmer while Low Power Mode is", "on. Uses more battery."],
+        footer: [
+            "Running work keeps its shimmer while Low Power Mode is",
+            "on. Uses more battery.",
+        ],
     },
     {
         title: "Group tool calls",
