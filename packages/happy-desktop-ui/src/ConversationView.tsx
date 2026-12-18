@@ -42,6 +42,8 @@ import {
     type AgentWorkingPhase,
 } from "./AgentWorkingStatus";
 import type { MessageReceiptState } from "./Message";
+import { MessageQuoteSelection } from "./MessageQuoteSelection";
+import { QuoteSourcesContext, quoteSourcesCreate } from "./quoteSources";
 import {
     authorAvatar,
     ConversationEntryView,
@@ -710,6 +712,8 @@ function failureRowContext(failure: ConversationEntryFailureProps): Conversation
 }
 
 export function ConversationView(props: ConversationViewProps) {
+    // The passages quoted out of this transcript into its dock's draft.
+    const [quoteSources] = useState(quoteSourcesCreate);
     /* The switch target picked on each failure card. Picking only changes the
        target; it is this view's own UI state, keyed like row expansion so it
        never leaks into another conversation. */
@@ -1593,6 +1597,7 @@ export function ConversationView(props: ConversationViewProps) {
                                             : undefined
                                     }
                                     onToolSelect={props.onToolSelect}
+                                    quoteSources={quoteSources}
                                     {...(props.onToolMediaOpen
                                         ? { onToolMediaOpen: props.onToolMediaOpen }
                                         : {})}
@@ -1648,9 +1653,12 @@ export function ConversationView(props: ConversationViewProps) {
                 </MarkdownLayoutCacheContext.Provider>
             )}
 
-            {props.dock}
+            <QuoteSourcesContext.Provider value={quoteSources}>
+                {props.dock}
+            </QuoteSourcesContext.Provider>
 
             {props.overlay ? <WindowOverlay>{props.overlay}</WindowOverlay> : null}
+            <MessageQuoteSelection sources={quoteSources} />
         </section>
     );
 }

@@ -55,6 +55,7 @@ export * from "./modules/composer/composerState.js";
 export * from "./modules/terminal/terminalState.js";
 export * from "./onboarding/welcomeStore.js";
 export * from "./onboarding/happyMobileOnboardingStore.js";
+export { happyAgentMessageTextOf } from "./happyAgent/happyAgentComposerAttachment.js";
 export * from "./happyAgent/happyAgentChatStore.js";
 export * from "./happyAgent/happyAgentClient.js";
 export * from "./happyAgent/happyAgentConversationRetention.js";

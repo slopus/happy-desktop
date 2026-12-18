@@ -67,3 +67,36 @@ describe("composerState refused submissions", () => {
         expect(store.getState().text).toBe("Something newer");
     });
 });
+
+describe("composerState quotes", () => {
+    const commands = [{ id: "agents", label: "/agents" }];
+    const quote = { id: "q1", text: "A passage" };
+
+    it("reads a draft with quotes as a message, never a command or shell run", () => {
+        const output: ComposerOutput[] = [];
+        const store = composerStoreCreate("session-a", {
+            capabilities: { shellMode: true, commands, mentions: false },
+            output: (event) => output.push(event),
+        });
+        store.getState().textUpdate("/agents");
+        expect(store.getState().commandQuery).toBe("agents");
+        store.getState().quoteAdd(quote);
+        expect(store.getState().commandQuery).toBeUndefined();
+        store.getState().textUpdate("!ls");
+        expect(store.getState().shellCommand).toBeUndefined();
+        store.getState().textSubmit();
+        expect(output.at(-1)?.type).toBe("textSubmitted");
+    });
+
+    it("leaves a pending draft's quotes as they were sent", () => {
+        const store = composerStoreCreate("session-a");
+        store.getState().quoteAdd(quote);
+        store.getState().textSubmit();
+        const revision = store.getState().revision;
+        store.getState().quoteAdd({ id: "q2", text: "Another" });
+        store.getState().quoteCommentUpdate("q1", "Late reply");
+        expect(store.getState().submission.status).toBe("pending");
+        store.getState().composerInput({ type: "submissionConfirmed", revision });
+        expect(store.getState().attachments).toEqual([]);
+    });
+});

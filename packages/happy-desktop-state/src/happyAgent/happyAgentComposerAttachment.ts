@@ -1,4 +1,9 @@
-import type { ComposerAttachment } from "../modules/composer/composerState.js";
+import {
+    COMPOSER_QUOTE_MAX_COUNT,
+    composerQuoteTextClip,
+    type ComposerAttachment,
+    type ComposerMessageQuote,
+} from "../modules/composer/composerState.js";
 import type { HappyAgentImageInput } from "./happyAgentTypes.js";
 
 /**
@@ -156,7 +161,8 @@ export async function happyAgentWorkspaceAttachmentData(
 export function happyAgentComposerAttachmentPreviewRenew(
     attachment: ComposerAttachment,
 ): ComposerAttachment {
-    if (attachment.kind === "reviewComments") return attachment;
+    if (attachment.kind === "reviewComments" || attachment.kind === "messageQuote")
+        return attachment;
     const { previewUrl: _released, ...rest } = attachment;
     const previewUrl = mediaPreviewUrl(attachment.file);
     return previewUrl === undefined ? rest : { ...rest, previewUrl };
@@ -164,7 +170,7 @@ export function happyAgentComposerAttachmentPreviewRenew(
 
 /** Releases the browser resource held by one media preview, when it has one. */
 export function happyAgentComposerAttachmentPreviewRelease(attachment: ComposerAttachment): void {
-    if (attachment.kind === "reviewComments") return;
+    if (attachment.kind === "reviewComments" || attachment.kind === "messageQuote") return;
     if (attachment.previewUrl && typeof URL.revokeObjectURL === "function")
         URL.revokeObjectURL(attachment.previewUrl);
 }
@@ -220,6 +226,52 @@ export function happyAgentCommentsTextAppend(
     });
     const request = `Please address these review comments:\n\n${lines.join("\n")}`;
     return text.trim().length === 0 ? request : `${text}\n\n${request}`;
+}
+
+/**
+ * The words a draft sends: its quotes, each as a Markdown blockquote followed
+ * by the reply to that passage, then what the reader typed, then their review
+ * notes. Plain Markdown is what every agent on every route already reads, so
+ * a local conversation and a Happy Cloud one receive the same words.
+ *
+ * A reply always stands a blank line below its quote: without one, CommonMark
+ * reads the reply as a lazy continuation of the quote. A passage taken from a
+ * code block is fenced inside the quote, so its indentation reaches the agent
+ * intact.
+ */
+export function happyAgentMessageTextOf(
+    text: string,
+    attachments: readonly ComposerAttachment[],
+): string {
+    const quotes = attachments
+        .filter((attachment) => attachment.kind === "messageQuote")
+        .slice(0, COMPOSER_QUOTE_MAX_COUNT);
+    const blocks = quotes.flatMap((quote) => {
+        const block = quoteBlock(quote);
+        if (block === undefined) return [];
+        const comment = quote.comment?.replace(/\r\n?/gu, "\n").trim() ?? "";
+        return [comment.length === 0 ? block : `${block}\n\n${comment}`];
+    });
+    const quoted = blocks.join("\n\n");
+    const body =
+        blocks.length === 0 ? text : text.trim().length === 0 ? quoted : `${quoted}\n\n${text}`;
+    return happyAgentCommentsTextAppend(body, attachments);
+}
+
+/** One quote's passage as a blockquote, or nothing when it has no words left. */
+function quoteBlock(quote: ComposerMessageQuote): string | undefined {
+    const passage = composerQuoteTextClip(quote.text, quote.codeBlock);
+    if (passage.length === 0) return undefined;
+    let lines = passage.split("\n");
+    if (quote.codeBlock) {
+        // A fence longer than any run of backticks in the code cannot be
+        // closed by the code itself.
+        const longest = Math.max(0, ...(passage.match(/`+/gu) ?? []).map((run) => run.length));
+        const fence = "`".repeat(Math.max(3, longest + 1));
+        const language = quote.language?.replace(/[^\w#+.-]/gu, "") ?? "";
+        lines = [`${fence}${language}`, ...lines, fence];
+    }
+    return lines.map((line) => (line.length === 0 ? ">" : `> ${line}`)).join("\n");
 }
 
 /** Encodes the inline images of a draft, in draft order, only during submission. */

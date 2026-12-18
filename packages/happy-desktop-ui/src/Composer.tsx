@@ -25,6 +25,7 @@ import {
     type ComposerAttachmentPreview,
     type ComposerAttachmentPreviewsProps,
 } from "./ComposerAttachmentPreviews";
+import { ComposerQuoteRows, type ComposerQuoteRowsProps } from "./ComposerQuoteRows";
 import {
     composerDraftEdit,
     composerDraftMarkdown,
@@ -351,6 +352,12 @@ export type ComposerProps = {
     onAttachmentsSelect?: (files: File[], origin: ComposerAttachmentsOrigin) => void;
     /** Opens one of the draft's media previews in the full-window viewer. */
     onAttachmentPreviewOpen?: ComposerAttachmentPreviewsProps["onOpen"];
+    /** Passages quoted from the transcript, drawn as rows above the draft. */
+    quotes?: ComposerQuoteRowsProps["quotes"];
+    /** Opens the reply editor for one of the draft's quotes. */
+    onQuoteEdit?: ComposerQuoteRowsProps["onEdit"];
+    /** Drops one of the draft's quotes. */
+    onQuoteRemove?: ComposerQuoteRowsProps["onRemove"];
     onContextRemove?: (id: string) => void;
     /** Tries a draft attachment that failed again. */
     onAttachmentRetry?: (id: string) => void;
@@ -1452,6 +1459,19 @@ export function Composer(props: ComposerProps) {
             ref={composerEl}
         >
             <div className="happy-composer__surface" data-happy-desktop-ui="composer-surface">
+                {(props.quotes?.length ?? 0) > 0 ? (
+                    <div
+                        className="happy-composer__attachments"
+                        data-happy-desktop-ui="composer-quote-strip"
+                    >
+                        <ComposerQuoteRows
+                            onEdit={props.onQuoteEdit}
+                            onRemove={props.onQuoteRemove}
+                            quotes={props.quotes ?? []}
+                            readOnly={busy}
+                        />
+                    </div>
+                ) : null}
                 {(props.attachmentPreviews?.length ?? 0) > 0 ? (
                     <div
                         className="happy-composer__attachments"

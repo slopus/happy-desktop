@@ -2,6 +2,8 @@ import {
     ComposerAttachmentPreviews,
     type ComposerAttachmentPreview,
 } from "../../src/ComposerAttachmentPreviews";
+import { ComposerQuoteRows } from "../../src/ComposerQuoteRows";
+import { WAITING_QUOTES } from "./QuoteReplyPage";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
 import { videoClipWide } from "./videoClips";
 
@@ -110,7 +112,7 @@ export function ComposerAttachmentPreviewsPage() {
     return (
         <ComponentPage
             number={componentNumber}
-            summary="Compact square previews for image, video, and ordinary files waiting in a composer draft, a pill for the review notes waiting with it, progress over a large video being made smaller, and a removable and read-only treatment."
+            summary="Compact square previews for image, video, and ordinary files waiting in a composer draft, a pill for the review notes waiting with it, progress over a large video being made smaller, a removable and read-only treatment, and the passages quoted from the transcript, as rows above the draft."
             title="Composer attachment previews"
         >
             <Specimen
@@ -160,6 +162,16 @@ export function ComposerAttachmentPreviewsPage() {
                 stage="surface"
             >
                 <ComposerAttachmentPreviews items={waitingItems} onOpen={noop} onRemove={noop} />
+            </Specimen>
+            <Specimen
+                detail="48px row with a reply: 12px passage over 13px reply · 32px row without · scrolls past three rows"
+                label="Quotes"
+                number="06"
+                stage="surface"
+            >
+                <div style={{ display: "flex", width: "520px" }}>
+                    <ComposerQuoteRows onEdit={noop} onRemove={noop} quotes={WAITING_QUOTES} />
+                </div>
             </Specimen>
         </ComponentPage>
     );

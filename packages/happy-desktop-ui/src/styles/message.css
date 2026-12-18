@@ -384,6 +384,10 @@
     vertical-align: baseline;
     opacity: 0;
     transition: opacity 100ms ease;
+    /* The time after the words is not part of them: a selection run to the end
+       of a message, to copy or quote it, leaves it out. */
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 .happy-message__hover-meta[data-placement="header"] {

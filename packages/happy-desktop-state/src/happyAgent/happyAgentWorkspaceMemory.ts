@@ -1,4 +1,10 @@
 import type { HappyAgentArtifactId } from "../artifacts/artifactTypes.js";
+import {
+    COMPOSER_QUOTE_MAX_COUNT,
+    composerQuoteTextClip,
+    type ComposerMessageQuote,
+    type ComposerQuoteSource,
+} from "../modules/composer/composerState.js";
 import type { HappyAgentFileTabKind } from "./happyAgentWorkspaceStore.js";
 import type {
     HappyAgentBrowserNetworkId,
@@ -180,6 +186,20 @@ export interface HappyAgentWorkspaceMemoryDocument {
      * reader's on this machine alone; nothing of it reaches the server.
      */
     readonly taskLayouts?: readonly HappyAgentTaskLayoutMemory[];
+    /**
+     * Quotes waiting in unsent drafts, by the conversation or group the draft
+     * writes into, least recently changed first. They are small words, unlike
+     * a draft's files, so a window that closes or crashes mid-thought gets
+     * them back.
+     */
+    readonly quoteDrafts?: readonly HappyAgentQuoteDraftMemory[];
+}
+
+/** The quotes one unsent draft holds. */
+export interface HappyAgentQuoteDraftMemory {
+    /** The conversation or group the draft writes into. */
+    readonly draftId: string;
+    readonly quotes: readonly ComposerMessageQuote[];
 }
 
 /**
@@ -242,6 +262,10 @@ export interface HappyAgentWorkspaceMemoryStore {
     taskLayoutRead(agentId: HappyAgentSessionId): HappyAgentTaskLayout | undefined;
     /** Records a window's layout; `null`, the plain chat, forgets it. */
     taskLayoutWrite(agentId: HappyAgentSessionId, layout: HappyAgentTaskLayout | null): void;
+    /** The quotes an unsent draft held when it was last changed, if it held any. */
+    quoteDraftRead(draftId: string): readonly ComposerMessageQuote[] | undefined;
+    /** Records a draft's quotes; none forgets the draft. */
+    quoteDraftWrite(draftId: string, quotes: readonly ComposerMessageQuote[]): void;
 }
 
 const FILE_KINDS: readonly HappyAgentFileTabKind[] = ["file", "diff", "document", "media"];
@@ -257,6 +281,33 @@ const SURFACE_CHATS_SHOWN_LIMIT = 500;
 const SURFACES_EXPANDED_LIMIT = 500;
 /** Windows whose layout is remembered; the one left longest ago is forgotten first. */
 const TASK_LAYOUTS_LIMIT = 500;
+/** Drafts whose quotes are remembered; the one changed longest ago is forgotten first. */
+const QUOTE_DRAFTS_LIMIT = 100;
+
+/** Reads one stored quote, rejecting anything that is not the shape we wrote. */
+function quoteParse(value: unknown): ComposerMessageQuote | undefined {
+    if (typeof value !== "object" || value === null) return undefined;
+    const record = value as Record<string, unknown>;
+    if (typeof record.id !== "string" || typeof record.text !== "string") return undefined;
+    const codeBlock = record.codeBlock === true;
+    const text = composerQuoteTextClip(record.text, codeBlock);
+    if (text.length === 0) return undefined;
+    const source = record.source as Partial<ComposerQuoteSource> | null | undefined;
+    return {
+        id: record.id,
+        text,
+        ...(typeof record.comment === "string" && record.comment.length > 0
+            ? { comment: record.comment }
+            : {}),
+        ...(codeBlock ? { codeBlock } : {}),
+        ...(codeBlock && typeof record.language === "string" ? { language: record.language } : {}),
+        ...(typeof source?.messageId === "string" &&
+        Number.isInteger(source.start) &&
+        Number.isInteger(source.end)
+            ? { source: { messageId: source.messageId, start: source.start!, end: source.end! } }
+            : {}),
+    };
+}
 
 /** The distinct non-empty strings of a stored list, newest `limit` kept. */
 function storedKeysParse(value: unknown, limit: number): readonly string[] {
@@ -540,6 +591,8 @@ export function happyAgentWorkspaceMemoryStoreCreate(
     let surfacesExpanded: readonly string[] = [];
     /** By window, least recently changed first, as `taskLayouts` is kept. */
     const taskLayouts = new Map<string, HappyAgentTaskLayout>();
+    /** By draft, least recently changed first, as `quoteDrafts` is kept. */
+    const quoteDrafts = new Map<string, readonly ComposerMessageQuote[]>();
     const stored = (() => {
         try {
             return persistence?.read();
@@ -582,6 +635,19 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             taskLayouts.delete(agentId);
             if (layout !== undefined) taskLayouts.set(agentId, layout);
         }
+        for (const entry of Array.isArray(document.quoteDrafts)
+            ? document.quoteDrafts.slice(-QUOTE_DRAFTS_LIMIT)
+            : []) {
+            const draftId = (entry as Partial<HappyAgentQuoteDraftMemory> | null)?.draftId;
+            const quotes = (entry as Partial<HappyAgentQuoteDraftMemory> | null)?.quotes;
+            if (typeof draftId !== "string" || draftId.length === 0 || !Array.isArray(quotes))
+                continue;
+            const parsed = quotes
+                .flatMap((quote) => quoteParse(quote) ?? [])
+                .slice(0, COMPOSER_QUOTE_MAX_COUNT);
+            quoteDrafts.delete(draftId);
+            if (parsed.length > 0) quoteDrafts.set(draftId, parsed);
+        }
     }
 
     const flush = (): void => {
@@ -598,6 +664,14 @@ export function happyAgentWorkspaceMemoryStoreCreate(
                           taskLayouts: [...taskLayouts].map(([agentId, layout]) => ({
                               agentId,
                               layout,
+                          })),
+                      }),
+                ...(quoteDrafts.size === 0
+                    ? {}
+                    : {
+                          quoteDrafts: [...quoteDrafts].map(([draftId, quotes]) => ({
+                              draftId,
+                              quotes,
                           })),
                       }),
             });
@@ -718,6 +792,16 @@ export function happyAgentWorkspaceMemoryStoreCreate(
             if (layout !== null) taskLayouts.set(agentId, layout);
             for (const forgotten of [...taskLayouts.keys()].slice(0, -TASK_LAYOUTS_LIMIT))
                 taskLayouts.delete(forgotten);
+            flush();
+        },
+        quoteDraftRead: (draftId) => quoteDrafts.get(draftId),
+        quoteDraftWrite(draftId, quotes) {
+            if (quotes.length === 0 && !quoteDrafts.has(draftId)) return;
+            quoteDrafts.delete(draftId);
+            if (quotes.length > 0)
+                quoteDrafts.set(draftId, quotes.slice(0, COMPOSER_QUOTE_MAX_COUNT));
+            for (const forgotten of [...quoteDrafts.keys()].slice(0, -QUOTE_DRAFTS_LIMIT))
+                quoteDrafts.delete(forgotten);
             flush();
         },
     };

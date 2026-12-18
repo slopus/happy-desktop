@@ -108,7 +108,7 @@ export function findInPagePaint(matches: readonly Range[], current: number | und
  * first. Scrolling the match's element instead would centre a whole long
  * paragraph or code block and could leave the match itself off screen.
  */
-function revealRange(range: Range): void {
+export function revealRange(range: Range): void {
     for (
         let element = range.startContainer.parentElement;
         element !== null;

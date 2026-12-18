@@ -73,6 +73,91 @@ export interface ComposerReviewComment {
 }
 
 /**
+ * How long one quoted passage may be. A quote points at what the reader means;
+ * past this it is a paste, and it is cut at a word or line with an ellipsis.
+ */
+export const COMPOSER_QUOTE_MAX_LENGTH = 4000;
+
+/** How many passages one message may quote. */
+export const COMPOSER_QUOTE_MAX_COUNT = 10;
+
+/**
+ * Where a quoted passage sits: its message, and the character range of the
+ * message body's text it covers. It lets a window find the passage again when
+ * the message is drawn anew, once that range still reads as the quote.
+ */
+export interface ComposerQuoteSource {
+    readonly messageId: string;
+    readonly start: number;
+    readonly end: number;
+}
+
+/**
+ * A passage the reader picked out of a message in the transcript, and what
+ * they want to say about that passage in particular.
+ */
+export interface ComposerMessageQuote {
+    /** Client-minted; unique within this draft only. */
+    readonly id: string;
+    /** Trimmed, normalized plain-text snapshot captured at selection time. */
+    readonly text: string;
+    /** Optional reply paired directly with this quote. */
+    readonly comment?: string;
+    /** True when the entire selection came from inside one fenced code block. */
+    readonly codeBlock?: boolean;
+    /** The code block's language hint, such as `ts`, when it named one. */
+    readonly language?: string;
+    readonly source?: ComposerQuoteSource;
+}
+
+/**
+ * A passage as a quote carries it: line endings normalized, outer whitespace
+ * dropped, and anything past `COMPOSER_QUOTE_MAX_LENGTH` cut at the last word
+ * or line break near the limit, ending in an ellipsis. Code keeps the
+ * indentation of its first line; only the blank lines around it go.
+ */
+export function composerQuoteTextClip(text: string, codeBlock = false): string {
+    const unified = text.replace(/\r\n?/gu, "\n");
+    const normalized = codeBlock
+        ? unified.replace(/^(?:[ \t]*\n)+/u, "").trimEnd()
+        : unified.trim();
+    if (normalized.length <= COMPOSER_QUOTE_MAX_LENGTH) return normalized;
+    const head = normalized.slice(0, COMPOSER_QUOTE_MAX_LENGTH - 1);
+    const boundary = Math.max(head.lastIndexOf("\n"), head.lastIndexOf(" "));
+    // A boundary far back would throw away more than it tidies.
+    const cut = boundary >= COMPOSER_QUOTE_MAX_LENGTH * 0.8 ? head.slice(0, boundary) : head;
+    return `${cut.trimEnd()}…`;
+}
+
+/** The quote waiting in a draft for the same passage of the same message, if any. */
+export function composerQuoteOf(
+    attachments: readonly ComposerAttachment[],
+    source: ComposerQuoteSource | undefined,
+): ComposerMessageQuote | undefined {
+    if (source === undefined) return undefined;
+    return attachments.find(
+        (item): item is ComposerAttachment & { readonly kind: "messageQuote" } =>
+            item.kind === "messageQuote" &&
+            item.source?.messageId === source.messageId &&
+            item.source.start === source.start &&
+            item.source.end === source.end,
+    );
+}
+
+/**
+ * Why the draft takes no more quotes right now, in the words to show beside
+ * the Quote control, or nothing when it takes them.
+ */
+export function composerQuoteRefusal(snapshot: ComposerSnapshot): string | undefined {
+    if (snapshot.submission.status === "pending") return "Wait until this message is sent";
+    if (snapshot.voiceDraft) return "A voice draft is sent without quotes";
+    return snapshot.attachments.filter((attachment) => attachment.kind === "messageQuote").length >=
+        COMPOSER_QUOTE_MAX_COUNT
+        ? `A message can carry at most ${String(COMPOSER_QUOTE_MAX_COUNT)} quotes`
+        : undefined;
+}
+
+/**
  * A large video being re-encoded smaller before it is sent, from the moment it
  * was attached. The draft holds the work rather than how far it has got: that
  * changes many times a minute and has a store of its own, while a send needs
@@ -85,7 +170,7 @@ export interface ComposerAttachmentCompression {
     cancel(): void;
 }
 
-/** One local file, image, or set of review notes waiting with its draft. */
+/** One local file, image, set of review notes, or quote waiting with its draft. */
 export type ComposerAttachment =
     | {
           readonly kind: "inlineImage";
@@ -141,7 +226,9 @@ export type ComposerAttachment =
           /** Client-minted; unique within this draft only. */
           readonly id: string;
           readonly comments: readonly ComposerReviewComment[];
-      };
+      }
+    /** A passage quoted from the transcript, with the reader's reply to it. */
+    | (ComposerMessageQuote & { readonly kind: "messageQuote" });
 
 export type ComposerSubmission =
     | { readonly status: "idle" }
@@ -198,6 +285,12 @@ export type ComposerOutput =
           readonly attachmentId: string;
       }
     | {
+          readonly type: "quoteCommentUpdated";
+          readonly scopeId: string;
+          readonly quoteId: string;
+          readonly comment: string;
+      }
+    | {
           readonly type: "audienceUpdated";
           readonly scopeId: string;
           readonly audience: MessageAudience;
@@ -243,6 +336,11 @@ export type ComposerInput =
       }
     | { readonly type: "agentUsersReconciled"; readonly agentUserIds: readonly string[] }
     | { readonly type: "submissionConfirmed"; readonly revision: number }
+    /**
+     * A send carrying these quotes was handed over after the draft changed
+     * under it, so its confirmation cleared nothing: the quotes leave anyway.
+     */
+    | { readonly type: "quotesSent"; readonly quoteIds: readonly string[] }
     | { readonly type: "submissionFailed"; readonly revision: number; readonly error: UserError }
     /**
      * A send that had already left the composer was refused, so its words and
@@ -260,6 +358,13 @@ export interface ComposerState extends ComposerSnapshot {
     focusUpdate(focused: boolean): void;
     attachmentAdd(attachment: ComposerAttachment): void;
     attachmentRemove(attachmentId: string): void;
+    /**
+     * Quotes one more passage, as one more attachment. Ignored when it is
+     * empty, already held, or `composerQuoteRefusal` refuses it.
+     */
+    quoteAdd(quote: ComposerMessageQuote): void;
+    /** Replaces the reply to one quote; empty text leaves the quote standing on its own. */
+    quoteCommentUpdate(quoteId: string, comment: string): void;
     audienceUpdate(audience: MessageAudience): void;
     audienceToggle(): void;
     agentUserAdd(agentUserId: string): void;
@@ -389,18 +494,26 @@ function commandsEqual(
     );
 }
 
-/** The derived command/mention/shell reading of one draft under one capability set. */
+/**
+ * The derived command/mention/shell reading of one draft under its capability
+ * set. Generated voice text, and text sent with quotes, is a message: it opens
+ * no command picker and runs no shell command, whatever it starts with.
+ */
 function draftDerive(
     text: string,
-    capabilities: ComposerCapabilities,
+    draft: Pick<ComposerSnapshot, "capabilities" | "voiceDraft" | "attachments">,
 ): {
     commandQuery?: string;
     mentionQuery?: string;
     shellCommand?: string;
 } {
-    const commandQuery = commandQueryOf(text, capabilities.commands);
+    const { capabilities } = draft;
+    const message =
+        draft.voiceDraft === true ||
+        draft.attachments.some((attachment) => attachment.kind === "messageQuote");
+    const commandQuery = message ? undefined : commandQueryOf(text, capabilities.commands);
     const shellCommand =
-        capabilities.shellMode && text.trimStart().startsWith("!")
+        !message && capabilities.shellMode && text.trimStart().startsWith("!")
             ? text.trim().slice(1).trim()
             : undefined;
     const mentionQuery =
@@ -426,17 +539,15 @@ export function composerStoreCreate(
         agentUserIds: [...(options.agentUserIds ?? [])],
         capabilities: options.capabilities ?? composerCapabilitiesNone,
         mentionCandidates: [],
-        ...draftDerive(options.text ?? "", options.capabilities ?? composerCapabilitiesNone),
+        ...draftDerive(options.text ?? "", {
+            capabilities: options.capabilities ?? composerCapabilitiesNone,
+            attachments: options.attachments ?? [],
+        }),
 
         textUpdate(text): void {
             const previous = get();
             if (previous.text === text) return;
-            const derived = draftDerive(
-                text,
-                previous.voiceDraft && text.length > 0
-                    ? { ...previous.capabilities, commands: [], shellMode: false }
-                    : previous.capabilities,
-            );
+            const derived = draftDerive(text, previous);
             const mentionQueryChanged = derived.mentionQuery !== previous.mentionQuery;
             // A narrowed token keeps the candidates it already has until the
             // owner answers the new one. Emptying the list on every keystroke
@@ -467,10 +578,12 @@ export function composerStoreCreate(
             const previous = get();
             if (previous.attachments.some((item) => item.id === attachment.id)) return;
             const storedAttachment = { ...attachment };
+            const attachments = [...previous.attachments, storedAttachment];
             set({
-                attachments: [...previous.attachments, storedAttachment],
+                attachments,
                 revision: previous.revision + 1,
                 submission: { status: "idle" },
+                ...draftDerive(previous.text, { ...previous, attachments }),
             });
             output({ type: "attachmentAdded", scopeId, attachment: storedAttachment });
         },
@@ -478,12 +591,59 @@ export function composerStoreCreate(
         attachmentRemove(attachmentId): void {
             const previous = get();
             if (!previous.attachments.some((item) => item.id === attachmentId)) return;
+            const attachments = previous.attachments.filter((item) => item.id !== attachmentId);
             set({
-                attachments: previous.attachments.filter((item) => item.id !== attachmentId),
+                attachments,
+                revision: previous.revision + 1,
+                submission: { status: "idle" },
+                ...draftDerive(previous.text, { ...previous, attachments }),
+            });
+            output({ type: "attachmentRemoved", scopeId, attachmentId });
+        },
+
+        quoteAdd(quote): void {
+            const previous = get();
+            // A draft on its way out is not edited under it: its confirmation
+            // clears exactly what was sent, and a quote added now would go too.
+            if (composerQuoteRefusal(previous) !== undefined) return;
+            const text = composerQuoteTextClip(quote.text, quote.codeBlock);
+            const comment = quote.comment?.trim() ?? "";
+            if (
+                text.length === 0 ||
+                previous.attachments.some((item) => item.id === quote.id) ||
+                composerQuoteOf(previous.attachments, quote.source) !== undefined
+            )
+                return;
+            previous.attachmentAdd({
+                kind: "messageQuote",
+                id: quote.id,
+                text,
+                ...(comment.length > 0 ? { comment } : {}),
+                ...(quote.codeBlock ? { codeBlock: true } : {}),
+                ...(quote.codeBlock && quote.language ? { language: quote.language } : {}),
+                ...(quote.source ? { source: quote.source } : {}),
+            });
+        },
+
+        quoteCommentUpdate(quoteId, comment): void {
+            const previous = get();
+            const quote = previous.attachments.find((item) => item.id === quoteId);
+            const next = comment.trim();
+            if (
+                previous.submission.status === "pending" ||
+                quote?.kind !== "messageQuote" ||
+                (quote.comment ?? "") === next
+            )
+                return;
+            const { comment: _replaced, ...rest } = quote;
+            set({
+                attachments: previous.attachments.map((item) =>
+                    item === quote ? (next.length > 0 ? { ...rest, comment: next } : rest) : item,
+                ),
                 revision: previous.revision + 1,
                 submission: { status: "idle" },
             });
-            output({ type: "attachmentRemoved", scopeId, attachmentId });
+            output({ type: "quoteCommentUpdated", scopeId, quoteId, comment: next });
         },
 
         audienceUpdate(audience): void {
@@ -597,6 +757,8 @@ export function composerStoreCreate(
                 case "voiceTextAppended": {
                     if (snapshot.submission.status === "pending") return;
                     if (snapshot.text.length > 0 && !snapshot.voiceDraft) return;
+                    // Quotes are a reply typed by hand; a voice draft goes without them.
+                    if (snapshot.attachments.some((item) => item.kind === "messageQuote")) return;
                     const text = snapshot.text ? `${snapshot.text}\n\n${event.text}` : event.text;
                     set({
                         text,
@@ -604,11 +766,7 @@ export function composerStoreCreate(
                         revision: snapshot.revision + 1,
                         submission: { status: "idle" },
                         textUpdatedAt: now(),
-                        ...draftDerive(text, {
-                            ...snapshot.capabilities,
-                            commands: [],
-                            shellMode: false,
-                        }),
+                        ...draftDerive(text, { ...snapshot, voiceDraft: true }),
                     });
                     return;
                 }
@@ -619,7 +777,7 @@ export function composerStoreCreate(
                             text: event.text,
                             revision: snapshot.revision + 1,
                             submission: { status: "idle" },
-                            ...draftDerive(event.text, snapshot.capabilities),
+                            ...draftDerive(event.text, snapshot),
                         });
                     return;
                 case "commandsReconciled": {
@@ -628,12 +786,7 @@ export function composerStoreCreate(
                     const capabilities = { ...snapshot.capabilities, commands };
                     set({
                         capabilities,
-                        ...draftDerive(
-                            snapshot.text,
-                            snapshot.voiceDraft
-                                ? { ...capabilities, commands: [], shellMode: false }
-                                : capabilities,
-                        ),
+                        ...draftDerive(snapshot.text, { ...snapshot, capabilities }),
                     });
                     return;
                 }
@@ -676,6 +829,20 @@ export function composerStoreCreate(
                             mentionCandidates: [],
                         });
                     return;
+                case "quotesSent": {
+                    const sent = new Set(event.quoteIds);
+                    const attachments = snapshot.attachments.filter(
+                        (item) => item.kind !== "messageQuote" || !sent.has(item.id),
+                    );
+                    if (attachments.length === snapshot.attachments.length) return;
+                    set({
+                        attachments,
+                        revision: snapshot.revision + 1,
+                        submission: { status: "idle" },
+                        ...draftDerive(snapshot.text, { ...snapshot, attachments }),
+                    });
+                    return;
+                }
                 case "submissionReturned":
                     if (
                         snapshot.voiceDraft ||
@@ -690,7 +857,7 @@ export function composerStoreCreate(
                         revision: snapshot.revision + 1,
                         submission: { status: "idle" },
                         textUpdatedAt: now(),
-                        ...draftDerive(event.text, snapshot.capabilities),
+                        ...draftDerive(event.text, { ...snapshot, attachments: event.attachments }),
                     });
                     return;
                 case "submissionFailed":

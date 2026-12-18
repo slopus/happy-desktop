@@ -1,0 +1,205 @@
+/* Quoting a passage out of the transcript: the Quote control over a selection,
+ * the reply editor under it, and the mark that keeps the passage visible while
+ * the reply is written. Both float on the window's overlay lane, over the
+ * words they are about, with the floating drop of the other pills that hover
+ * over content; the editor stands off the transcript as a raised card: the
+ * card surface, which is lighter than the transcript in dark themes, and a rim
+ * drawn from the text colour. They leave the flow entirely, so nothing in the
+ * transcript moves when they come or go. */
+
+.happy-quote-pill,
+.happy-quote-pill *,
+.happy-quote-reply,
+.happy-quote-reply * {
+    box-sizing: border-box;
+}
+
+/* Placed by script beside the selection (`quoteOverlayPlace`). */
+.happy-quote-pill,
+.happy-quote-reply {
+    position: fixed;
+    z-index: var(--happy-z-overlay);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+    background: var(--gen-ui-card);
+    border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
+    box-shadow: 0 8px 24px var(--shadow-floating);
+    -webkit-app-region: no-drag;
+    app-region: no-drag;
+}
+
+/* The pill is the one action over the selection, so it is drawn in the
+ * inverse surface: dark on a light transcript, light on a dark one, standing
+ * out from the words it floats over. Its rim is kept clear so it is the same
+ * size when refused. */
+.happy-quote-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 28px;
+    margin: 0;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: var(--happy-radius-pill);
+    background: var(--surface-inverse);
+    color: var(--text-inverse);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    appearance: none;
+}
+
+/* Hovered, the face takes a little of its label's colour. */
+.happy-quote-pill:not([aria-disabled="true"]):hover {
+    background: color-mix(in srgb, var(--text-inverse) 12%, var(--surface-inverse));
+}
+
+.happy-quote-pill:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+/* Refused, it drops back to the raised card with muted words. */
+.happy-quote-pill[aria-disabled="true"] {
+    border-color: color-mix(in srgb, var(--text) 14%, transparent);
+    background: var(--gen-ui-card);
+    color: var(--text-secondary);
+    cursor: default;
+}
+
+.happy-quote-reply {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(360px, calc(100vw - 16px));
+    padding: 8px;
+    border-radius: var(--happy-radius-md);
+}
+
+.happy-quote-reply__excerpt {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 4px;
+    color: var(--text-secondary);
+}
+
+.happy-quote-reply__excerpt-icon {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 18px;
+}
+
+/* The passage is the reader's own selection, unbounded, so three lines of it
+ * show and the rest scrolls rather than setting the popover's height. */
+.happy-quote-reply__excerpt-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-height: 54px;
+    overflow-y: auto;
+    font-size: 12px;
+    line-height: 18px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* The field grows with the reply; the submit control stays on its last line. */
+.happy-quote-reply__field {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    min-width: 0;
+}
+
+/* Grows with the reply from one line to about seven, as the composer's draft
+ * does; an engine without `field-sizing` keeps the one-row box. */
+.happy-quote-reply__textarea {
+    flex: 1 1 auto;
+    field-sizing: content;
+    min-width: 0;
+    min-block-size: 28px;
+    max-block-size: 152px;
+    margin: 0;
+    /* A textarea scrolls past its height by itself; it keeps its own inset
+       because the text, not a wrapper, is what lines up with the frame. */
+    padding: 4px;
+    background: transparent;
+    border: none;
+    border-radius: var(--happy-radius-sm);
+    outline: none;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    resize: none;
+    /* Lines scrolled past either edge dissolve inside the field's inset rather
+       than being cut on it; at rest no text reaches the inset. */
+    -webkit-mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        black 6px,
+        black calc(100% - 6px),
+        transparent 100%
+    );
+    mask-image: linear-gradient(
+        to bottom,
+        transparent 0,
+        black 6px,
+        black calc(100% - 6px),
+        transparent 100%
+    );
+}
+
+.happy-quote-reply__textarea::placeholder {
+    color: var(--input-placeholder);
+}
+
+.happy-quote-reply__notice {
+    padding: 0 4px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 16px;
+}
+
+.happy-quote-reply__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.happy-quote-reply__action-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+::highlight(happy-quote-selection) {
+    background-color: color-mix(in srgb, var(--text-link) 24%, transparent);
+}
+
+/* Quotes waiting in the draft keep their passages softly marked in the
+ * transcript; pointing at one in the composer or at the passage itself, or
+ * editing its reply, marks its passage brighter (`quoteSources`). */
+::highlight(happy-quote-staged) {
+    background-color: color-mix(in srgb, var(--text-link) 14%, transparent);
+}
+
+::highlight(happy-quote-focus) {
+    background-color: color-mix(in srgb, var(--text-link) 30%, transparent);
+}
+
+/* A waiting passage opens its quote's editor on a click, so the pointer says
+ * so while it is over one; a highlight cannot set the cursor itself. */
+[data-happy-quote-passage-hover] [data-happy-quote-source],
+[data-happy-quote-passage-hover] [data-happy-quote-source] * {
+    cursor: pointer;
+}

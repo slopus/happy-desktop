@@ -73,6 +73,7 @@ import {
     composerStoreCreate,
     type ComposerAttachment,
     type ComposerCommand,
+    type ComposerMessageQuote,
     type ComposerReviewComment,
     type ComposerSnapshot,
     type ComposerSource,
@@ -116,13 +117,13 @@ import type {
 } from "./happyAgentChatStore.js";
 import {
     happyAgentAttachmentTextAppend,
-    happyAgentCommentsTextAppend,
     happyAgentComposerAttachmentCreate,
     happyAgentComposerAttachmentPreviewRelease,
     happyAgentComposerAttachmentPreviewRenew,
     HAPPY_AGENT_COMPOSER_FILE_MAX_BYTES,
     happyAgentComposerAttachmentsValidate,
     happyAgentImageInputsOf,
+    happyAgentMessageTextOf,
     happyAgentWorkspaceAttachmentData,
 } from "./happyAgentComposerAttachment.js";
 import {
@@ -1208,6 +1209,12 @@ export interface HappyAgentFileComments {
 
 const FILE_COMMENTS_IDLE: HappyAgentFileComments = { comments: [] };
 
+/** The notes a draft was sent with, by checkout and note. */
+interface FileCommentsSubmitted {
+    readonly groupId: HappyAgentGroupId | undefined;
+    readonly ids: ReadonlySet<HappyAgentCommentId>;
+}
+
 /**
  * Why a file a reference named could not be opened: the path as it was
  * written, and what the checkout said. Held until the reader puts it away or
@@ -2215,6 +2222,15 @@ export interface HappyAgentWorkspaceStore {
     composerAttachmentsAdd(files: readonly File[], origin: HappyAgentAttachmentsOrigin): void;
     /** Removes one attachment from the addressed draft. */
     composerAttachmentRemove(attachmentId: string): void;
+    /**
+     * Quotes a passage of the transcript into the addressed draft, with the
+     * reader's reply to it. Quotes are kept with the draft they wait in, and
+     * across a reload, until the message carrying them is sent. The id is the
+     * caller's, so the window that drew the passage can find it again by it.
+     */
+    composerQuoteAdd(quote: ComposerMessageQuote): void;
+    /** Rewrites the reply to one quote in the addressed draft. */
+    composerQuoteCommentUpdate(quoteId: string, comment: string): void;
 
     /*
      * How the next turn will be configured. Picking states an intent and sending
@@ -4317,19 +4333,50 @@ export function happyAgentWorkspaceStoreCreate(
     };
 
     /**
-     * The notes went with a message that was sent, so they are spent.
+     * The notes a draft is sent with: the checkout they are about and which
+     * ones, read when it is submitted, since the reader may write more or
+     * address another checkout before the send completes.
+     */
+    const fileCommentsSubmitted = (
+        attachments: readonly ComposerAttachment[],
+    ): FileCommentsSubmitted | undefined =>
+        attachments.some((attachment) => attachment.kind === "reviewComments")
+            ? {
+                  groupId: addressedGroupId,
+                  ids: new Set(fileComments.comments.map((comment) => comment.id)),
+              }
+            : undefined;
+
+    /**
+     * The notes went with a message that was sent, so they are spent; notes
+     * written since, or about another checkout, stay.
      *
      * The draft that carried them clears itself on confirmation, but a send
      * from a group opens the conversation it created before it returns, and
      * that new draft was built while the notes were still waiting. Projecting
      * again is what takes the spent chip back out of it.
      */
-    const fileCommentsSpend = (attachments: readonly ComposerAttachment[]): void => {
-        if (!attachments.some((attachment) => attachment.kind === "reviewComments")) return;
-        if (fileComments.comments.length === 0) return;
-        fileComments = { ...fileComments, comments: [] };
-        fileCommentsProject();
-        recompute();
+    const fileCommentsSpend = (submitted: FileCommentsSubmitted | undefined): void => {
+        if (submitted === undefined) return;
+        const unspent = (notes: HappyAgentFileComments): HappyAgentFileComments => ({
+            ...notes,
+            comments: notes.comments.filter((comment) => !submitted.ids.has(comment.id)),
+        });
+        if (submitted.groupId === addressedGroupId) {
+            if (!fileComments.comments.some((comment) => submitted.ids.has(comment.id))) return;
+            fileComments = unspent(fileComments);
+            fileCommentsProject();
+            recompute();
+            return;
+        }
+        // Put aside when the reader addressed another checkout mid-send.
+        if (submitted.groupId === undefined) return;
+        const held = fileCommentsHeld.get(submitted.groupId);
+        if (held === undefined) return;
+        const next = unspent(held);
+        if (next.comments.length === 0 && next.draft === undefined)
+            fileCommentsHeld.delete(submitted.groupId);
+        else fileCommentsHeld.set(submitted.groupId, next);
     };
 
     /**
@@ -6196,7 +6243,10 @@ export function happyAgentWorkspaceStoreCreate(
                     ),
                 );
             }
-            return { text: happyAgentCommentsTextAppend(text, attachments), files };
+            return {
+                text: happyAgentMessageTextOf(text, attachments),
+                files,
+            };
         }
         const paths: string[] = [];
         for (const attachment of attachments) {
@@ -6211,10 +6261,7 @@ export function happyAgentWorkspaceStoreCreate(
             paths.push(await attachmentReferenceOf(groupId, attachment));
         }
         return {
-            text: happyAgentAttachmentTextAppend(
-                happyAgentCommentsTextAppend(text, attachments),
-                paths,
-            ),
+            text: happyAgentAttachmentTextAppend(happyAgentMessageTextOf(text, attachments), paths),
             files: [],
         };
     };
@@ -6249,19 +6296,56 @@ export function happyAgentWorkspaceStoreCreate(
     // Retain the owning composer, not a mirrored draft. Never persisted or shared with another window.
     const voiceComposers = new Map<HappyAgentSessionId, ComposerStore>();
 
-    const attachmentsRemember = <Key>(
+    /** Quotes whose message has been handed over and is not yet accepted. */
+    const quotesSending = new Set<string>();
+
+    /**
+     * Remembers what a draft holds. Files stay for the window's life. Quotes
+     * are words rather than bytes, so the host's storage keeps them too, and
+     * a window that closes or crashes mid-thought gets them back; quotes on
+     * their way out stay written down until their message is accepted.
+     */
+    const attachmentsRemember = <Key extends string>(
         held: Map<Key, readonly ComposerAttachment[]>,
         key: Key,
         target: ComposerStore,
     ): void => {
-        // The notes are not held here. They belong to the checkout's review and
-        // are written into whichever draft is addressing it, so keeping a copy
-        // per conversation would hand the same notes to two drafts at once.
-        const attachments = target
-            .getState()
-            .attachments.filter((attachment) => attachment.kind !== "reviewComments");
-        if (attachments.length === 0) held.delete(key);
-        else held.set(key, attachments);
+        const files: ComposerAttachment[] = [];
+        const quotes = (client.memory.quoteDraftRead(key) ?? []).filter((quote) =>
+            quotesSending.has(quote.id),
+        );
+        for (const attachment of target.getState().attachments) {
+            if (attachment.kind === "messageQuote") {
+                const { kind: _kind, ...quote } = attachment;
+                if (!quotesSending.has(quote.id)) quotes.push(quote);
+            }
+            // The notes are not held here. They belong to the checkout's review and
+            // are written into whichever draft is addressing it, so keeping a copy
+            // per conversation would hand the same notes to two drafts at once.
+            else if (attachment.kind !== "reviewComments") files.push(attachment);
+        }
+        if (files.length === 0) held.delete(key);
+        else held.set(key, files);
+        client.memory.quoteDraftWrite(key, quotes);
+    };
+
+    /** What a draft starts holding: what it was last left holding. */
+    const attachmentsRecall = <Key extends string>(
+        held: Map<Key, readonly ComposerAttachment[]>,
+        key: Key,
+    ): readonly ComposerAttachment[] => [
+        ...(held.get(key) ?? []),
+        ...(client.memory.quoteDraftRead(key) ?? []).flatMap((quote) =>
+            quotesSending.has(quote.id) ? [] : [{ ...quote, kind: "messageQuote" as const }],
+        ),
+    ];
+
+    /** A sent message's quotes are forgotten once the host has it, or has refused it. */
+    const quotesSendSettle = (key: string, quoteIds: readonly string[]): void => {
+        for (const id of quoteIds) quotesSending.delete(id);
+        const record = client.memory.quoteDraftRead(key) ?? [];
+        const kept = record.filter((quote) => !quoteIds.includes(quote.id));
+        if (kept.length !== record.length) client.memory.quoteDraftWrite(key, kept);
     };
 
     /**
@@ -6544,7 +6628,7 @@ export function happyAgentWorkspaceStoreCreate(
             },
             ...(carriedText === undefined ? {} : { text: carriedText }),
             attachments: [
-                ...(conversationAttachments.get(conversationId) ?? []),
+                ...attachmentsRecall(conversationAttachments, conversationId),
                 ...fileCommentsAttachments(),
             ],
             output: (event) => {
@@ -6554,6 +6638,7 @@ export function happyAgentWorkspaceStoreCreate(
                         attachmentsRemember(conversationAttachments, conversationId, created);
                         return;
                     case "attachmentAdded":
+                    case "quoteCommentUpdated":
                         attachmentsRemember(conversationAttachments, conversationId, created);
                         return;
                     case "textUpdated":
@@ -6595,6 +6680,7 @@ export function happyAgentWorkspaceStoreCreate(
                             });
                             return;
                         }
+                        const notes = fileCommentsSubmitted(event.attachments);
                         const submission = composerSubmissions.get(conversationId) ?? {
                             composer: created,
                             pending: 0,
@@ -6626,7 +6712,7 @@ export function happyAgentWorkspaceStoreCreate(
                                             : undefined;
                                     const { text, files } = uploads
                                         ? {
-                                              text: happyAgentCommentsTextAppend(
+                                              text: happyAgentMessageTextOf(
                                                   event.text,
                                                   event.attachments,
                                               ),
@@ -6639,10 +6725,21 @@ export function happyAgentWorkspaceStoreCreate(
                                               event.attachments,
                                           );
                                     const steering = store.get().runStatus === "running";
-                                    await store.messageSend(
+                                    const quoteIds = event.attachments.flatMap((attachment) =>
+                                        attachment.kind === "messageQuote" ? [attachment.id] : [],
+                                    );
+                                    for (const id of quoteIds) quotesSending.add(id);
+                                    const sent = store.messageSend(
                                         text,
                                         images,
-                                        () => {
+                                        (outcome) => {
+                                            // A message not saved on this device
+                                            // fails its send below, which keeps its
+                                            // quotes; one discarded from the outbox
+                                            // stopped needing them when it was queued.
+                                            if (outcome.kind === "lost") return;
+                                            quotesSendSettle(conversationId, quoteIds);
+                                            if (outcome.kind === "accepted") return;
                                             // Refused after it left the composer,
                                             // as a send racing the start of a drain
                                             // is: the words come back, unless
@@ -6686,6 +6783,15 @@ export function happyAgentWorkspaceStoreCreate(
                                         files,
                                         ...(uploads ? ([uploads] as const) : []),
                                     );
+                                    await sent.catch((error: unknown) => {
+                                        for (const id of quoteIds) quotesSending.delete(id);
+                                        throw error;
+                                    });
+                                    // Happy Cloud keeps a queued message on this
+                                    // device until it is delivered, so its quotes
+                                    // need no copy of their own from here on.
+                                    if (client.happyCloud === true)
+                                        quotesSendSettle(conversationId, quoteIds);
                                     // Keep the persisted draft until every attachment
                                     // has arrived and this conversation accepts the send.
                                     // A draft edited during the upload owns its own text.
@@ -6705,7 +6811,17 @@ export function happyAgentWorkspaceStoreCreate(
                                         hasAttachment: event.attachments.length > 0,
                                         steering,
                                     });
-                                    fileCommentsSpend(event.attachments);
+                                    // Settled before the notes are spent: taking
+                                    // their chip out changes the draft, which a
+                                    // confirmation would then no longer clear.
+                                    created.getState().composerInput({
+                                        type: "submissionConfirmed",
+                                        revision: event.revision,
+                                    });
+                                    created
+                                        .getState()
+                                        .composerInput({ type: "quotesSent", quoteIds });
+                                    fileCommentsSpend(notes);
                                 }),
                             event.attachments,
                             () => {
@@ -7603,7 +7719,7 @@ export function happyAgentWorkspaceStoreCreate(
                 : undefined;
         const first = preparing
             ? {
-                  text: happyAgentCommentsTextAppend(message.text, message.attachments),
+                  text: happyAgentMessageTextOf(message.text, message.attachments),
                   images: message.attachments.length
                       ? await happyAgentImageInputsOf(message.attachments)
                       : [],
@@ -9408,7 +9524,7 @@ export function happyAgentWorkspaceStoreCreate(
                 capabilities: { shellMode: false, commands: [], mentions: true },
                 text: client.memory.groupRead(groupId)?.draft ?? "",
                 attachments: [
-                    ...(groupAttachments.get(groupId) ?? []),
+                    ...attachmentsRecall(groupAttachments, groupId),
                     ...fileCommentsAttachments(),
                 ],
                 output: (event) => {
@@ -9421,9 +9537,11 @@ export function happyAgentWorkspaceStoreCreate(
                             attachmentsRemember(groupAttachments, groupId, created);
                             return;
                         case "attachmentAdded":
+                        case "quoteCommentUpdated":
                             attachmentsRemember(groupAttachments, groupId, created);
                             return;
-                        case "textSubmitted":
+                        case "textSubmitted": {
+                            const notes = fileCommentsSubmitted(event.attachments);
                             groupSubmitting(
                                 event.revision,
                                 event.attachments,
@@ -9434,10 +9552,15 @@ export function happyAgentWorkspaceStoreCreate(
                                         event.attachments,
                                         selection,
                                     );
-                                    fileCommentsSpend(event.attachments);
+                                    created.getState().composerInput({
+                                        type: "submissionConfirmed",
+                                        revision: event.revision,
+                                    });
+                                    fileCommentsSpend(notes);
                                 },
                             );
                             return;
+                        }
                         case "commandInvoked": {
                             // Only a submitted draft starts a conversation: a
                             // skill picked from the menu is written into the
@@ -9650,9 +9773,10 @@ export function happyAgentWorkspaceStoreCreate(
                     await new Promise<void>((resolve, reject) => {
                         let refused = false;
                         void acquired.store
-                            .messageSend(text, undefined, (error) => {
+                            .messageSend(text, undefined, (outcome) => {
+                                if (outcome.kind !== "refused") return;
                                 refused = true;
-                                reject(error);
+                                reject(outcome.error);
                             })
                             .then(() => {
                                 if (!refused) resolve();
@@ -10598,6 +10722,9 @@ export function happyAgentWorkspaceStoreCreate(
             const target = groupComposer ?? composer;
             if (target) attachmentRemoveFrom(target, attachmentId);
         },
+        composerQuoteAdd: (quote) => (groupComposer ?? composer)?.getState().quoteAdd(quote),
+        composerQuoteCommentUpdate: (quoteId, comment) =>
+            (groupComposer ?? composer)?.getState().quoteCommentUpdate(quoteId, comment),
 
         sessionModelUpdate(input) {
             if (groupDraft) groupDraft.modelUpdate(input);
