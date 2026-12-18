@@ -473,6 +473,11 @@ export interface HappyAgentWorkspaceClient {
      */
     taskDraftsSupported(): boolean;
     /**
+     * Whether the server's health says tasks may be private: read by their
+     * owner alone, kept out of memory, and deletable or timed to delete.
+     */
+    privateTasksSupported(): boolean;
+    /**
      * Whether the server's health says it reads the messages around one
      * message, which taking the reader to a message and links to one need.
      */
@@ -2055,6 +2060,8 @@ export function happyAgentWorkspaceClientCreate(
         },
         taskDraftsSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "taskDrafts"),
+        privateTasksSupported: () =>
+            happyAgentHealthCapability(deps.connection.sync.health(), "privateTasks"),
         messageWindowSupported: () =>
             happyAgentHealthCapability(deps.connection.sync.health(), "messageWindow"),
         reactionsSupported: () =>

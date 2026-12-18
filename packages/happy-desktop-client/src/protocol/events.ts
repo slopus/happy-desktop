@@ -308,6 +308,15 @@ export const taskRemovedPayloadSchema = Type.Object({
 export type TaskRemovedPayload = Static<typeof taskRemovedPayloadSchema>;
 
 /**
+ * The owner deleted their private task for good, or its self-destruct timer ran out. Sent to the
+ * owner alone, on servers with `capabilities.privateTasks`; clients drop the task and close it.
+ */
+export const taskDeletedPayloadSchema = Type.Object({
+    taskId: cuid2Schema,
+});
+export type TaskDeletedPayload = Static<typeof taskDeletedPayloadSchema>;
+
+/**
  * The caller joined, moved, or left a task in their own list, or a membership changed in place,
  * such as being marked read. In team mode these reach only that member's connections.
  * `task.left` carries the removed membership.
@@ -859,6 +868,7 @@ export type HappyAgentEvent =
     | EventEnvelope<"task.created", TaskCreatedPayload>
     | EventEnvelope<"task.updated", TaskUpdatedPayload>
     | EventEnvelope<"task.removed", TaskRemovedPayload>
+    | EventEnvelope<"task.deleted", TaskDeletedPayload>
     | EventEnvelope<"task.joined", TaskMembershipPayload>
     | EventEnvelope<"task.reordered", TaskMembershipPayload>
     | EventEnvelope<"task.left", TaskMembershipPayload>

@@ -256,6 +256,12 @@ export const healthResponseSchema = Type.Object({
              * Stripe Checkout; offer payments only then. Happy Agent never reports it.
              */
             payments: Type.Optional(Type.Boolean()),
+            /**
+             * True when tasks may be private: `private` and `selfDestructAt` on tasks, the
+             * privacy fields of `POST` and `PATCH /v0/tasks`, `DELETE /v0/tasks/:taskId`, and
+             * `task.deleted`; offer private tasks only then.
+             */
+            privateTasks: Type.Optional(Type.Boolean()),
         }),
     ),
     /** Always `true`; a daemon that cannot answer does not answer. */

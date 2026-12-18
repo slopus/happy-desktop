@@ -62,7 +62,8 @@ import wandUrl from "./assets/animations/wand.json?url";
  * - `llama` — several models are being combined on one job.
  * - `magic-wand` — a piece of work is about to begin.
  * - `mirror-ball` — one session, channel, or moment a whole circle is in at once.
- * - `monkey-hear-no-evil` — nobody outside can listen to this.
+ * - `monkey-hear-no-evil` — nobody outside can listen to this, as over the
+ *   new-thread page of a private task.
  * - `open-hands` — a social invitation is waiting for a response.
  * - `owl` — we are looking, and there is nothing found yet (search).
  * - `party` — a group is celebrating a shared completion.

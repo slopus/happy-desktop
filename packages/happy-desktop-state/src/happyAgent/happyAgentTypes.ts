@@ -206,6 +206,19 @@ export interface HappyAgentTask {
      * Archiving a draft discards it.
      */
     readonly draft?: true;
+    /**
+     * Present while only its owner can ever read it, as the reader asked here
+     * ahead of the host. Final once it is published; it stays out of memory.
+     */
+    readonly private?: true;
+    /** When it deletes itself for good, in ms since the epoch; absent without a timer. */
+    readonly selfDestructAt?: number;
+    /**
+     * The timer the reader last chose for it here, while the host still
+     * agrees with it: which of the offered timers `selfDestructAt` came from.
+     * Absent when they have not chosen one in this window.
+     */
+    readonly selfDestructChoice?: HappyAgentTaskSelfDestruct;
     /** The reader's place in it; absent until they join. */
     readonly membership?: { readonly orderKey: string };
     /**
@@ -215,6 +228,20 @@ export interface HappyAgentTask {
      */
     readonly layout?: HappyAgentTaskLayout | null;
 }
+
+/** The self-destruct timers a private task offers: none, an hour, a day, a week, or thirty days. */
+export type HappyAgentTaskSelfDestruct = "off" | "1h" | "1d" | "7d" | "30d";
+
+/** How long after it is set each timer deletes its task; `null` is none. */
+export const HAPPY_AGENT_TASK_SELF_DESTRUCT_MS: Readonly<
+    Record<HappyAgentTaskSelfDestruct, number | null>
+> = {
+    off: null,
+    "1h": 60 * 60 * 1000,
+    "1d": 24 * 60 * 60 * 1000,
+    "7d": 7 * 24 * 60 * 60 * 1000,
+    "30d": 30 * 24 * 60 * 60 * 1000,
+};
 
 /**
  * The one repository checkout a Happy Cloud agent was started scoped to, with

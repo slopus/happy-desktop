@@ -208,7 +208,8 @@ actually needs, and each is used for that one meaning and nothing else:
   those.
 - 🙉 **hear-no-evil monkey** — _nobody outside can listen to this._ It belongs
   beside a promise about privacy that is actually kept, never beside a warning
-  that something is exposed.
+  that something is exposed. It heads the new-thread page while Private is on,
+  in the magic wand's place: a private task only its owner can ever read.
 - 👐 **open hands** — _a social invitation is waiting for a response._ It belongs
   to an incoming friend request, where accepting or declining is the next act.
 - 🎉 **party** — _a group is celebrating a shared completion._ It is the social

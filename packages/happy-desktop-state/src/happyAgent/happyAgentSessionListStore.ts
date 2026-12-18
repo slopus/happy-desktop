@@ -90,9 +90,11 @@ import type {
     HappyAgentSlashCommand,
     HappyAgentTask,
     HappyAgentTaskId,
+    HappyAgentTaskSelfDestruct,
     HappyAgentWorktree,
     HappyAgentWorktreeId,
 } from "./happyAgentTypes.js";
+import { HAPPY_AGENT_TASK_SELF_DESTRUCT_MS } from "./happyAgentTypes.js";
 
 /** How many outstanding Happy Agent mutations this surface can attribute a refusal to. */
 const PENDING_MUTATION_LIMIT = 256;
@@ -195,7 +197,16 @@ export interface HappyAgentSessionListSnapshot {
 
 /** A refused act on one task, and the host's reason. */
 export interface HappyAgentTaskFailure {
-    readonly action: "join" | "leave" | "reorder" | "archive" | "unarchive" | "rename" | "layout";
+    readonly action:
+        | "join"
+        | "leave"
+        | "reorder"
+        | "archive"
+        | "unarchive"
+        | "rename"
+        | "layout"
+        | "privacy"
+        | "delete";
     readonly error: UserError;
 }
 
@@ -494,6 +505,25 @@ export interface HappyAgentSessionListStore {
     /** Moves one joined task after `afterId` in the reader's list, or first when null. */
     taskReorder(taskId: HappyAgentTaskId, afterId: HappyAgentTaskId | null): Promise<void>;
     /**
+     * Makes the reader's own task private, or takes their unpublished draft
+     * back out of private. The row says so at once and keeps it through any
+     * read that predates the host's answer; a refusal puts the host's own
+     * back, with the reason in `taskFailures`.
+     */
+    taskPrivateUpdate(taskId: HappyAgentTaskId, isPrivate: boolean): void;
+    /**
+     * Sets the reader's private task to delete itself after one of the offered
+     * timers, or clears it with `off`. The row names the choice at once as
+     * `selfDestructChoice`; `selfDestructAt` is the host's answer.
+     */
+    taskSelfDestructUpdate(taskId: HappyAgentTaskId, choice: HappyAgentTaskSelfDestruct): void;
+    /**
+     * Deletes the reader's own private task for good, stopping its work. It
+     * goes from the reader's list at once and stays gone unless the host
+     * refuses. Answers the way `botArchive` does.
+     */
+    taskDelete(taskId: HappyAgentTaskId): Promise<boolean>;
+    /**
      * Archives a task for everyone. It goes from the reader's list at once; the
      * host decides who may, and its refusal brings the row back with the reason
      * in `taskFailures`. Answers the way `botArchive` does.
@@ -765,6 +795,9 @@ export interface HappyAgentSessionListDeps {
         | "switchModel"
         | "sessionModeSaveWait"
         | "unarchiveTask"
+        | "setTaskPrivate"
+        | "setTaskSelfDestruct"
+        | "deleteTask"
     > & {
         readonly projects: Pick<HappyAgentConnection["projects"], "archive" | "clone">;
     };
@@ -1122,6 +1155,25 @@ export function happyAgentSessionListStoreCreate(
      * no longer carries it as it was, or the archive is refused.
      */
     const taskArchives = new Map<HappyAgentTaskId, string>();
+    /** Private tasks deleted here, by the mutation deleting them, held out as an archive is. */
+    const taskDeletes = new Map<HappyAgentTaskId, string>();
+    /**
+     * Privacy the reader asked for here, by task, laid over the host's catalog
+     * until it agrees or the ask is refused.
+     */
+    const taskPrivacyIntents = new Map<
+        HappyAgentTaskId,
+        { readonly mutationId: string; readonly private: boolean }
+    >();
+    /**
+     * The self-destruct timer the reader last chose for each task here, and
+     * the mutation still carrying it. Once the host has answered, the choice
+     * stays only while the host's timer agrees with it being on or off.
+     */
+    const taskSelfDestructChoices = new Map<
+        HappyAgentTaskId,
+        { readonly mutationId: string | undefined; readonly choice: HappyAgentTaskSelfDestruct }
+    >();
     const botArchives = new Map<HappyAgentBotId, string>();
     const subtaskArchives = new Map<HappyAgentSessionId, string>();
     /** Who waits on each pending leave or archive: `true` once the catalog agrees, `false` if refused. */
@@ -1140,10 +1192,13 @@ export function happyAgentSessionListStoreCreate(
         });
     /** Forgets the pending leave or archive one mutation made, wherever it is held. */
     const removalForget = (mutationId: string): void => {
-        for (const pending of [taskLeaves, taskArchives, botArchives, subtaskArchives] as Map<
-            string,
-            string
-        >[])
+        for (const pending of [
+            taskLeaves,
+            taskArchives,
+            taskDeletes,
+            botArchives,
+            subtaskArchives,
+        ] as Map<string, string>[])
             for (const [id, held] of pending) if (held === mutationId) pending.delete(id);
     };
     /** Tasks the reader asked to join, by the mutation joining them. */
@@ -1961,6 +2016,35 @@ export function happyAgentSessionListStoreCreate(
         | undefined;
 
     /**
+     * The reader's tasks with the privacy they asked for here and the timer
+     * they last chose laid over the host's. A choice the host's timer no
+     * longer agrees with, once its answer is in, is let go.
+     */
+    const taskPrivacyApply = (tasks: readonly HappyAgentTask[]): readonly HappyAgentTask[] => {
+        if (taskPrivacyIntents.size === 0 && taskSelfDestructChoices.size === 0) return tasks;
+        return tasks.map((task) => {
+            const intent = taskPrivacyIntents.get(task.id);
+            let held = taskSelfDestructChoices.get(task.id);
+            if (
+                held !== undefined &&
+                held.mutationId === undefined &&
+                (held.choice === "off") !== (task.selfDestructAt === undefined)
+            ) {
+                taskSelfDestructChoices.delete(task.id);
+                held = undefined;
+            }
+            if (intent === undefined && held === undefined) return task;
+            const { private: _private, ...rest } = task;
+            const isPrivate = intent?.private ?? task.private === true;
+            return {
+                ...rest,
+                ...(isPrivate ? { private: true as const } : {}),
+                ...(held === undefined ? {} : { selfDestructChoice: held.choice }),
+            };
+        });
+    };
+
+    /**
      * The reader's list and the browsable directory, with this window's pending
      * leaves and moves laid over the host's catalog. Each pending act is settled
      * here the moment the catalog agrees with it, so it never outlives the
@@ -1990,6 +2074,34 @@ export function happyAgentSessionListStoreCreate(
                 taskMutations.delete(mutationId);
                 pendingMutationIds.delete(mutationId);
                 removalSettle(mutationId, true);
+            }
+        }
+        for (const [taskId, mutationId] of taskDeletes) {
+            if (!catalogTasks.some((candidate) => candidate.id === taskId)) {
+                taskDeletes.delete(taskId);
+                taskMutations.delete(mutationId);
+                pendingMutationIds.delete(mutationId);
+                removalSettle(mutationId, true);
+            }
+        }
+        for (const [taskId, intent] of taskPrivacyIntents) {
+            const task = catalogTasks.find((candidate) => candidate.id === taskId);
+            if (task === undefined || (task.private === true) === intent.private) {
+                taskPrivacyIntents.delete(taskId);
+                taskMutations.delete(intent.mutationId);
+                pendingMutationIds.delete(intent.mutationId);
+            }
+        }
+        for (const [taskId, held] of taskSelfDestructChoices) {
+            const task = catalogTasks.find((candidate) => candidate.id === taskId);
+            if (task === undefined) taskSelfDestructChoices.delete(taskId);
+            else if (
+                held.mutationId !== undefined &&
+                (held.choice === "off") === (task.selfDestructAt === undefined)
+            ) {
+                taskMutations.delete(held.mutationId);
+                pendingMutationIds.delete(held.mutationId);
+                taskSelfDestructChoices.set(taskId, { mutationId: undefined, choice: held.choice });
             }
         }
         for (const [taskId, mutationId] of taskJoins) {
@@ -2034,11 +2146,16 @@ export function happyAgentSessionListStoreCreate(
                 archived: happyAgentTasksArchived(catalogTasks),
             };
         }
-        const listed = taskCatalogLists.joined;
+        const listed = taskPrivacyApply(taskCatalogLists.joined);
         let joined = subtaskArchivesApply(
-            taskLeaves.size === 0 && taskArchives.size === 0
+            taskLeaves.size === 0 && taskArchives.size === 0 && taskDeletes.size === 0
                 ? listed
-                : listed.filter((task) => !taskLeaves.has(task.id) && !taskArchives.has(task.id)),
+                : listed.filter(
+                      (task) =>
+                          !taskLeaves.has(task.id) &&
+                          !taskArchives.has(task.id) &&
+                          !taskDeletes.has(task.id),
+                  ),
         );
         if (taskOrder !== undefined) {
             // Judged among the tasks the move arranged alone: one joined since
@@ -2679,6 +2796,14 @@ export function happyAgentSessionListStoreCreate(
                 taskLeaves.delete(refusedTask.taskId);
             if (taskArchives.get(refusedTask.taskId) === rejection.mutationId)
                 taskArchives.delete(refusedTask.taskId);
+            if (taskDeletes.get(refusedTask.taskId) === rejection.mutationId)
+                taskDeletes.delete(refusedTask.taskId);
+            if (taskPrivacyIntents.get(refusedTask.taskId)?.mutationId === rejection.mutationId)
+                taskPrivacyIntents.delete(refusedTask.taskId);
+            if (
+                taskSelfDestructChoices.get(refusedTask.taskId)?.mutationId === rejection.mutationId
+            )
+                taskSelfDestructChoices.delete(refusedTask.taskId);
             if (taskJoins.get(refusedTask.taskId) === rejection.mutationId)
                 taskJoins.delete(refusedTask.taskId);
             if (taskOrder?.mutationId === rejection.mutationId) taskOrder = undefined;
@@ -4046,6 +4171,58 @@ export function happyAgentSessionListStoreCreate(
                 const mutationId = connectMutationTrack(deps.connectActions.archiveTask(taskId));
                 taskMutations.set(mutationId, { taskId, action: "archive" });
                 taskArchives.set(taskId, mutationId);
+                return mutationId;
+            }),
+        taskPrivateUpdate: (taskId, isPrivate) => {
+            if (disposed) return;
+            const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+            if (task === undefined) return;
+            taskFailureWithdraw(taskId);
+            // Only a private task has a timer: one leaving private goes
+            // without it, cleared first so the host never sees the two apart.
+            if (
+                !isPrivate &&
+                (task.selfDestructAt !== undefined ||
+                    (taskSelfDestructChoices.get(taskId)?.choice ?? "off") !== "off")
+            ) {
+                const cleared = connectMutationTrack(
+                    deps.connectActions.setTaskSelfDestruct(taskId, null),
+                );
+                taskMutations.set(cleared, { taskId, action: "privacy" });
+                taskSelfDestructChoices.set(taskId, { mutationId: cleared, choice: "off" });
+            }
+            const mutationId = connectMutationTrack(
+                deps.connectActions.setTaskPrivate(taskId, isPrivate),
+            );
+            taskMutations.set(mutationId, { taskId, action: "privacy" });
+            taskPrivacyIntents.set(taskId, { mutationId, private: isPrivate });
+            publish();
+        },
+        taskSelfDestructUpdate: (taskId, choice) => {
+            if (disposed) return;
+            const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+            if (task === undefined) return;
+            taskFailureWithdraw(taskId);
+            const mutationId = connectMutationTrack(
+                deps.connectActions.setTaskSelfDestruct(
+                    taskId,
+                    HAPPY_AGENT_TASK_SELF_DESTRUCT_MS[choice],
+                ),
+            );
+            taskMutations.set(mutationId, { taskId, action: "privacy" });
+            taskSelfDestructChoices.set(taskId, { mutationId, choice });
+            publish();
+        },
+        taskDelete: (taskId) =>
+            removal(() => {
+                const pending = taskDeletes.get(taskId);
+                if (pending !== undefined) return pending;
+                const task = internal.getState().catalog.tasks.find((entry) => entry.id === taskId);
+                if (task === undefined) return true;
+                taskFailureWithdraw(taskId);
+                const mutationId = connectMutationTrack(deps.connectActions.deleteTask(taskId));
+                taskMutations.set(mutationId, { taskId, action: "delete" });
+                taskDeletes.set(taskId, mutationId);
                 return mutationId;
             }),
         taskUnarchive: (taskId) =>

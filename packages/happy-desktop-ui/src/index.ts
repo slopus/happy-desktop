@@ -624,7 +624,14 @@ export {
 export {
     HappyAgentCreateTaskPage,
     type HappyAgentCreateTaskPageProps,
+    type HappyAgentCreateTaskPrivacy,
 } from "./HappyAgentCreateTaskPage";
+export {
+    HappyAgentPrivateTaskBar,
+    type HappyAgentPrivateTaskBarProps,
+} from "./HappyAgentPrivateTaskBar";
+export { PrivateToggle, type PrivateToggleProps } from "./PrivateToggle";
+export { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 export {
     HappyAgentProjectCloneDialog,
     type HappyAgentProjectCloneDialogProps,

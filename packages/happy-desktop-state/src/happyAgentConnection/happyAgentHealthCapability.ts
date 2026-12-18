@@ -6,7 +6,7 @@ import type { HappyAgentHealth } from "./happyAgentSync.js";
  * views a target, whether the person is at a device, the team's handbook and its security pages, documents, todo
  * lists and calendars kept as artifacts, each person's activity in Settings › Usage, Gen UI forms,
  * the account's devices, agents' live activities, computer owners' decisions on
- * inline join cards, and voice calls in Happy Messaging.
+ * inline join cards, voice calls in Happy Messaging, and private tasks.
  */
 export type HappyAgentHealthCapabilityName =
     | "artifactCovers"
@@ -28,6 +28,7 @@ export type HappyAgentHealthCapabilityName =
     | "handbookSecurity"
     | "artifactImages"
     | "taskDrafts"
+    | "privateTasks"
     | "memberActivity"
     | "forms"
     | "accountDevices"

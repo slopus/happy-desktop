@@ -1,0 +1,55 @@
+/*
+ * C-410 PrivateToggle — a lock-style "Private" switch.
+ *
+ * A 28px pill: 14px lock, 6px gap, the word, 12px from either end. Off it is
+ * an outline on whatever it sits on; on it takes the selected fill and the
+ * full text colour. Only colours change, so nothing moves when it flips.
+ */
+
+.happy-private-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 28px;
+    margin: 0;
+    padding: 0 12px 0 10px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: var(--happy-font-ui);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    transition:
+        background-color 120ms ease,
+        border-color 120ms ease,
+        color 120ms ease;
+}
+
+.happy-private-toggle:hover:not(:disabled) {
+    background: var(--surface-ripple);
+    color: var(--text);
+}
+
+.happy-private-toggle[data-checked] {
+    border-color: var(--surface-selected);
+    background: var(--surface-selected);
+    color: var(--text);
+}
+
+.happy-private-toggle:focus-visible {
+    outline: 2px solid var(--radio-active);
+    outline-offset: 2px;
+}
+
+.happy-private-toggle:disabled {
+    cursor: not-allowed;
+    opacity: 0.48;
+}

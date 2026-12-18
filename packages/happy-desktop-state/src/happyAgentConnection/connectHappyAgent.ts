@@ -3314,6 +3314,24 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
         publishGroups();
     };
 
+    /**
+     * Lets go of a task the host deleted for good, with the caller's place in
+     * it: its row goes, which closes it wherever it is open.
+     */
+    const taskDrop = (taskId: string): void => {
+        const state = groupsStore.getState();
+        if (
+            !state.tasks.some((entry) => entry.id === taskId) &&
+            !state.taskMemberships.some((entry) => entry.taskId === taskId)
+        )
+            return;
+        groupsStore.setState((current) => ({
+            tasks: current.tasks.filter((entry) => entry.id !== taskId),
+            taskMemberships: current.taskMemberships.filter((entry) => entry.taskId !== taskId),
+        }));
+        publishGroups();
+    };
+
     // Reads of a changed configuration still out; until they land `config` is not current.
     let configReloads = 0;
 
@@ -3553,6 +3571,9 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
             }
             case "task.left":
                 taskMembershipRemove(event.payload.membership.taskId);
+                return;
+            case "task.deleted":
+                taskDrop(event.payload.taskId);
                 return;
             case "workspace.updated": {
                 const current = workspaceOf(event.payload.workspaceId);
@@ -5484,6 +5505,49 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     if (error instanceof HappyAgentApiError && error.status === 409) {
                         // The version moved under us; read the task again so a
                         // second try is made against what the host now holds.
+                        taskRefetch(taskId);
+                        throw new Error(
+                            `“${task.name}” changed while you were looking at it. Try again.`,
+                        );
+                    }
+                    throw error;
+                }
+            },
+            taskResponseAdopt,
+            undefined,
+            undefined,
+            `task:${taskId}`,
+        );
+    };
+
+    /**
+     * Changes a task's privacy or its self-destruct timer, guarded by the
+     * version this connection holds. The host's refusals are reworded here,
+     * because its own message names neither the task nor what to do next.
+     */
+    const taskPrivacyUpdate = (
+        taskId: string,
+        change: { readonly private: boolean } | { readonly selfDestructAfterMs: number | null },
+    ): string => {
+        const mutationId = nextId();
+        return mutation(
+            "update_task_privacy",
+            mutationId,
+            async () => {
+                const task = taskOf(taskId);
+                if (task === undefined) throw new Error("The task is not loaded.");
+                try {
+                    return await client.updateTaskPrivacy(
+                        taskId,
+                        { mutationId, ...change },
+                        { ifMatch: task.version, signal: deadlineSignal() },
+                    );
+                } catch (error) {
+                    if (error instanceof HappyAgentApiError && error.code === "private_is_final")
+                        throw new Error(`“${task.name}” is private for good once it has started.`);
+                    if (error instanceof HappyAgentApiError && error.status === 403)
+                        throw new Error(`Only the owner of “${task.name}” can change its privacy.`);
+                    if (error instanceof HappyAgentApiError && error.status === 409) {
                         taskRefetch(taskId);
                         throw new Error(
                             `“${task.name}” changed while you were looking at it. Try again.`,
@@ -7899,6 +7963,36 @@ export function connectHappyAgent(options: ConnectHappyAgentOptions): HappyAgent
                     }
                 },
                 taskResponseAdopt,
+                undefined,
+                undefined,
+                `task:${taskId}`,
+            );
+        },
+        setTaskPrivate(taskId, isPrivate) {
+            return taskPrivacyUpdate(taskId, { private: isPrivate });
+        },
+        setTaskSelfDestruct(taskId, afterMs) {
+            return taskPrivacyUpdate(taskId, { selfDestructAfterMs: afterMs });
+        },
+        deleteTask(taskId) {
+            const mutationId = nextId();
+            return mutation(
+                "delete_task",
+                mutationId,
+                async () => {
+                    const name = taskOf(taskId)?.name;
+                    const named = name === undefined ? "This task" : `“${name}”`;
+                    try {
+                        await client.deleteTask(taskId, { signal: deadlineSignal() });
+                    } catch (error) {
+                        if (error instanceof HappyAgentApiError && error.code === "not_private")
+                            throw new Error(`${named} isn’t private, so it can’t be deleted.`);
+                        if (error instanceof HappyAgentApiError && error.status === 403)
+                            throw new Error(`Only the owner of ${named} can delete it.`);
+                        throw error;
+                    }
+                },
+                () => taskDrop(taskId),
                 undefined,
                 undefined,
                 `task:${taskId}`,

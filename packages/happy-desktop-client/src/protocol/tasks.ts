@@ -60,6 +60,16 @@ export const taskSchema = Type.Object({
     id: cuid2Schema,
     name: taskNameSchema,
     /**
+     * Only its owner can ever read it, for good once published. Its agents keep it out of shared
+     * memory. Absent from servers without `capabilities.privateTasks`.
+     */
+    private: Type.Optional(Type.Boolean()),
+    /**
+     * When a private task is deleted for good, in ms since the epoch; `null` without a timer.
+     * Absent from servers without `capabilities.privateTasks`.
+     */
+    selfDestructAt: Type.Optional(Nullable(timestampSchema)),
+    /**
      * A generated label of at most 10 UTF-16 code units, absent until generated, after a rename,
      * and on older compatible daemons. Clients fall back to `name`.
      */
@@ -157,6 +167,10 @@ export const createTaskRequestSchema = Type.Object({
     mutationId: Type.Optional(mutationIdSchema),
     /** Omitted, the task is `New Task` until it names itself from its first message. */
     name: Type.Optional(taskNameSchema),
+    /** Makes it private from the start. Servers with `capabilities.privateTasks`. */
+    private: Type.Optional(Type.Boolean()),
+    /** Deletes a private task this long after it is made. Servers with `capabilities.privateTasks`. */
+    selfDestructAfterMs: Type.Optional(Type.Integer({ minimum: 1 })),
     workspaceId: Type.Optional(cuid2Schema),
 });
 export type CreateTaskRequest = Static<typeof createTaskRequestSchema>;
@@ -169,6 +183,20 @@ export const renameTaskRequestSchema = Type.Object({
     name: taskNameSchema,
 });
 export type RenameTaskRequest = Static<typeof renameTaskRequestSchema>;
+
+/**
+ * `PATCH /v0/tasks/:taskId` — the owner's privacy of a task, on servers with
+ * `capabilities.privateTasks`. `private: true` is final once the task is published; `false` is
+ * taken only while it is still an unpublished draft, and is otherwise refused `409
+ * private_is_final`. `selfDestructAfterMs` sets a private task's timer from now, or clears it with
+ * `null`.
+ */
+export const updateTaskPrivacyRequestSchema = Type.Object({
+    mutationId: Type.Optional(mutationIdSchema),
+    private: Type.Optional(Type.Boolean()),
+    selfDestructAfterMs: Type.Optional(Nullable(Type.Integer({ minimum: 1 }))),
+});
+export type UpdateTaskPrivacyRequest = Static<typeof updateTaskPrivacyRequestSchema>;
 
 /** `POST /v0/tasks/:taskId/join` */
 export const joinTaskRequestSchema = Type.Object({

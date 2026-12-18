@@ -1,7 +1,21 @@
 import type { CSSProperties } from "react";
 import { Banner } from "./Banner";
 import { LottieScene } from "./LottieScene";
+import { PrivateToggle } from "./PrivateToggle";
+import { SegmentedControl } from "./SegmentedControl";
+import { TASK_SELF_DESTRUCT_CHOICES, type TaskSelfDestructChoice } from "./taskSelfDestruct";
 import magicWandStill from "./assets/animations/stills/magic-wand-start.webp?inline";
+
+/** Whether the new thread is private, and its timer, where the server makes private tasks. */
+export type HappyAgentCreateTaskPrivacy = {
+    private: boolean;
+    /** The timer chosen for it; absent, none of them is drawn as chosen. */
+    selfDestruct?: TaskSelfDestructChoice;
+    onPrivateChange: (next: boolean) => void;
+    onSelfDestructChange: (choice: TaskSelfDestructChoice) => void;
+    /** Why neither can be changed right now, such as the Happy Agent being away. */
+    disabled?: boolean;
+};
 
 export type HappyAgentCreateTaskPageProps = {
     /**
@@ -13,6 +27,12 @@ export type HappyAgentCreateTaskPageProps = {
     error?: string;
     /** Why the task cannot currently be made on its Happy Agent. */
     submitDisabledReason?: string;
+    /**
+     * Offered where the server makes private tasks: the "Private" switch at
+     * the page's top right and, while it is on, the self-destruct timer under
+     * the lede. Absent, the page has neither.
+     */
+    privacy?: HappyAgentCreateTaskPrivacy;
     className?: string;
     "data-testid"?: string;
     style?: CSSProperties;
@@ -33,8 +53,13 @@ export type HappyAgentCreateTaskPageProps = {
  * A bug report is a task with its own draft, so the same panel heads it: the
  * crow in place of the magic wand, and a word on why reports matter.
  *
+ * Where the server makes private tasks, a "Private" switch stands at the top
+ * right. On, the hear-no-evil monkey takes the wand's place and plays once,
+ * the page says what private means, and the self-destruct timer shows under
+ * it. Its row is held either way, so the title does not move when it flips.
+ *
  * Props only, and every state is directly renderable: fresh, one the machine
- * refused, one whose Happy Agent is away, and a bug report.
+ * refused, one whose Happy Agent is away, a bug report, and a private thread.
  */
 const PURPOSES = {
     task: {
@@ -51,10 +76,25 @@ const PURPOSES = {
         title: "Create a bug report",
         lede: "Your report helps us reproduce what is different about your setup. Happy is young and changing fast, so bugs come before features.",
     },
+    private: {
+        scene: "monkey-hear-no-evil",
+        motion: {},
+        replayLabel: "Play the monkey again",
+        title: "Create a private thread",
+        lede: "Only you can read it. It stays out of memory, and you can set it to delete itself.",
+    },
 } as const;
 
 export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
-    const purpose = PURPOSES[props.purpose ?? "task"];
+    const privacy = props.privacy;
+    const purpose =
+        PURPOSES[
+            props.purpose === "bugReport"
+                ? "bugReport"
+                : privacy?.private === true
+                  ? "private"
+                  : "task"
+        ];
     return (
         <div
             className={["happy-agent-create-task", props.className].filter(Boolean).join(" ")}
@@ -62,6 +102,18 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
             data-testid={props["data-testid"]}
             style={props.style}
         >
+            {privacy ? (
+                <span
+                    className="happy-agent-create-task__corner"
+                    data-happy-desktop-ui="happy-agent-create-task-corner"
+                >
+                    <PrivateToggle
+                        checked={privacy.private}
+                        {...(privacy.disabled ? { disabled: true } : {})}
+                        onChange={privacy.onPrivateChange}
+                    />
+                </span>
+            ) : null}
             <header
                 className="happy-agent-create-task__header"
                 data-happy-desktop-ui="happy-agent-create-task-header"
@@ -73,8 +125,10 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                     {/* The magic wand is still on its first frame until a
                         pointer enters it: one whole play each time, then back
                         to that frame. The crow plays once as the bug report
-                        opens, then replays on click. */}
+                        opens, then replays on click. The monkey is a scene of
+                        its own, so turning Private on plays it once. */}
                     <LottieScene
+                        key={purpose.scene}
                         name={purpose.scene}
                         {...purpose.motion}
                         replayLabel={purpose.replayLabel}
@@ -94,6 +148,34 @@ export function HappyAgentCreateTaskPage(props: HappyAgentCreateTaskPageProps) {
                     {purpose.lede}
                 </p>
             </header>
+            {privacy ? (
+                // Held while Private is off, unseen and out of reach, so the
+                // column keeps its height and nothing above it moves.
+                <div
+                    aria-hidden={!privacy.private}
+                    className="happy-agent-create-task__timer"
+                    data-happy-desktop-ui="happy-agent-create-task-timer"
+                    data-shown={privacy.private ? "" : undefined}
+                    inert={!privacy.private}
+                >
+                    <span className="happy-agent-create-task__timer-label">
+                        Delete itself after
+                    </span>
+                    <SegmentedControl
+                        aria-label="Delete itself after"
+                        {...(privacy.disabled ? { disabled: true } : {})}
+                        onChange={(value) =>
+                            privacy.onSelfDestructChange(value as TaskSelfDestructChoice)
+                        }
+                        segments={TASK_SELF_DESTRUCT_CHOICES.map((choice) => ({
+                            value: choice.value,
+                            label: choice.label,
+                        }))}
+                        size="small"
+                        value={privacy.selfDestruct ?? ""}
+                    />
+                </div>
+            ) : null}
             {props.submitDisabledReason || props.error ? (
                 <div
                     className="happy-agent-create-task__status"

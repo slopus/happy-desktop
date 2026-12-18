@@ -962,6 +962,13 @@ export interface TaskGroup {
      * else and not started, until their first message to it publishes it.
      */
     draft?: true;
+    /**
+     * Present while only its owner can ever read it. Final once the task is
+     * published; its agents keep it out of shared memory.
+     */
+    private?: true;
+    /** When a private task deletes itself for good, in ms since the epoch; absent without a timer. */
+    selfDestructAt?: number;
     /** The caller's place in the task, present only while they have joined it. */
     membership?: { orderKey: string; joinedAt: number };
     /**
@@ -1052,7 +1059,9 @@ export type MutationAction =
     | "leave_task"
     | "reorder_task"
     | "archive_task"
-    | "unarchive_task";
+    | "unarchive_task"
+    | "update_task_privacy"
+    | "delete_task";
 
 export interface MutationRejectedDelta {
     action: string;
@@ -1573,6 +1582,22 @@ export interface HappyAgentConnection {
     ): TaskCreationRequest;
     /** Renames a task for everyone, guarded by its version; ends automatic naming. */
     renameTask(taskId: string, name: string): MutationId;
+    /**
+     * Makes the caller's own task private, for good once it is published, or
+     * takes an unpublished draft back out of private. A published task's
+     * `false` is refused, and reported as a rejected mutation.
+     */
+    setTaskPrivate(taskId: string, isPrivate: boolean): MutationId;
+    /**
+     * Sets the caller's private task to delete itself `afterMs` from now, or
+     * clears its timer with `null`. The host answers with when that is.
+     */
+    setTaskSelfDestruct(taskId: string, afterMs: number | null): MutationId;
+    /**
+     * Deletes the caller's own private task for good, stopping its work. The
+     * task leaves this connection once the host has deleted it.
+     */
+    deleteTask(taskId: string): MutationId;
     close(): void;
 }
 

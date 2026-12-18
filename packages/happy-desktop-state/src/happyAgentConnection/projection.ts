@@ -1277,6 +1277,8 @@ export function projectTasks(
                 ...(task.status === "archiving" ? { archiving: true as const } : {}),
                 canArchive: task.canArchive === true,
                 ...(task.draft === true ? { draft: true as const } : {}),
+                ...(task.private === true ? { private: true as const } : {}),
+                ...(task.selfDestructAt == null ? {} : { selfDestructAt: task.selfDestructAt }),
                 ...(membership === undefined
                     ? {}
                     : {

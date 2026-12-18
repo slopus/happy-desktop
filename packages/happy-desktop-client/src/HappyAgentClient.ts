@@ -103,6 +103,7 @@ import type {
     TaskListScope,
     TaskResponse,
     UnarchiveTaskRequest,
+    UpdateTaskPrivacyRequest,
 } from "./protocol/tasks.js";
 import type {
     CreateSurfaceRequest,
@@ -2154,6 +2155,36 @@ export class HappyAgentClient {
             path: `v0/tasks/${encodeURIComponent(taskId)}`,
             json: request,
             ifMatch: options.ifMatch,
+            signal: options.signal,
+        });
+    }
+
+    /**
+     * `PATCH /v0/tasks/:taskId` — the owner makes the task private, or takes an unpublished draft
+     * back out of private, and sets or clears a private task's self-destruct timer.
+     */
+    async updateTaskPrivacy(
+        taskId: Cuid2,
+        request: UpdateTaskPrivacyRequest,
+        options: VersionedRequestOptions,
+    ): Promise<TaskResponse> {
+        return await this.#json({
+            method: "PATCH",
+            path: `v0/tasks/${encodeURIComponent(taskId)}`,
+            json: request,
+            ifMatch: options.ifMatch,
+            signal: options.signal,
+        });
+    }
+
+    /**
+     * `DELETE /v0/tasks/:taskId` — the owner deletes their private task for good, stopping its
+     * work. Safe to repeat; a task that is not private is refused `409 not_private`.
+     */
+    async deleteTask(taskId: Cuid2, options: RequestOptions = {}): Promise<void> {
+        await this.#send({
+            method: "DELETE",
+            path: `v0/tasks/${encodeURIComponent(taskId)}`,
             signal: options.signal,
         });
     }

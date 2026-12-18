@@ -197,6 +197,8 @@
 @import "./styles/happy-agent-bot-settings.css";
 @import "./styles/happy-agent-create-bot.css";
 @import "./styles/happy-agent-create-task.css";
+@import "./styles/happy-agent-private-task-bar.css";
+@import "./styles/private-toggle.css";
 @import "./styles/happy-agent-project-clone-dialog.css";
 @import "./styles/happy-agent-task-browse-dialog.css";
 @import "./styles/cloud-sign-in-notice.css";

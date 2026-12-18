@@ -180,6 +180,7 @@ import type {
     HappyAgentBotId,
     HappyAgentTask,
     HappyAgentTaskId,
+    HappyAgentTaskSelfDestruct,
     HappyAgentGitChangedFile,
     HappyAgentGoal,
     HappyAgentGroupId,
@@ -987,6 +988,11 @@ export interface HappyAgentWorkspaceSnapshot {
      * task, opened at once, rather than the surface `taskCreate` is.
      */
     readonly taskDraftsSupported?: true;
+    /**
+     * Present while the server makes private tasks: a new thread may be made
+     * private, and a private task may be timed to delete itself or deleted.
+     */
+    readonly privateTasksSupported?: true;
     /** Present while the list of every task is open for the reader to join one. */
     readonly taskBrowseOpen?: true;
     /** Where adding a folder to this machine as a project stands. */
@@ -2394,6 +2400,23 @@ export interface HappyAgentWorkspaceStore {
      * whether the host took it.
      */
     taskRename(taskId: HappyAgentTaskId, name: string): Promise<boolean>;
+    /**
+     * Makes the reader's own task private, or takes their unpublished draft
+     * back out of private; see `HappyAgentSessionListStore.taskPrivateUpdate`.
+     * Does nothing on a server without private tasks.
+     */
+    taskPrivateUpdate(taskId: HappyAgentTaskId, isPrivate: boolean): void;
+    /**
+     * Sets or clears the reader's private task's self-destruct timer; see
+     * `HappyAgentSessionListStore.taskSelfDestructUpdate`.
+     */
+    taskSelfDestructUpdate(taskId: HappyAgentTaskId, choice: HappyAgentTaskSelfDestruct): void;
+    /**
+     * Deletes the reader's own private task for good. Its row goes at once,
+     * which closes it; a refusal brings it back with the reason in
+     * `taskFailures`. Resolves whether it was deleted.
+     */
+    taskDelete(taskId: HappyAgentTaskId): Promise<boolean>;
     /** Sets the reader's layout of a task's window; see `HappyAgentSessionListStore.taskLayoutUpdate`. */
     taskLayoutUpdate(taskId: HappyAgentTaskId, layout: HappyAgentTaskLayout | null): void;
     /** Sets the reader's layout of a subtask's window; see `HappyAgentSessionListStore.subtaskLayoutUpdate`. */
@@ -3473,6 +3496,7 @@ export function happyAgentWorkspaceStoreCreate(
         projectAdd,
         ...(projectClone ? { projectClone } : {}),
         ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
+        ...(client.privateTasksSupported() ? { privateTasksSupported: true as const } : {}),
     }));
 
     const notify = (): void => {
@@ -3991,6 +4015,7 @@ export function happyAgentWorkspaceStoreCreate(
         // The connection records health before it publishes anything that
         // follows from it, so every rebuild after a reconnect reads it fresh.
         const taskDraftsSupported = client.taskDraftsSupported() === true;
+        const privateTasksSupported = client.privateTasksSupported() === true;
         // Returning the previous snapshot keeps its identity and announces
         // nothing; a changed one replaces it wholesale and the store's own
         // subscription is what notifies.
@@ -4039,6 +4064,7 @@ export function happyAgentWorkspaceStoreCreate(
                 snapshot.botCreate === botCreate &&
                 snapshot.taskCreate === taskCreate &&
                 (snapshot.taskDraftsSupported === true) === taskDraftsSupported &&
+                (snapshot.privateTasksSupported === true) === privateTasksSupported &&
                 (snapshot.taskBrowseOpen === true) === taskBrowseOpen &&
                 snapshot.projectAdd === projectAdd &&
                 snapshot.projectClone === projectClone
@@ -4076,6 +4102,9 @@ export function happyAgentWorkspaceStoreCreate(
                           ...(botCreate ? { botCreate } : {}),
                           ...(taskCreate ? { taskCreate } : {}),
                           ...(taskDraftsSupported ? { taskDraftsSupported: true as const } : {}),
+                          ...(privateTasksSupported
+                              ? { privateTasksSupported: true as const }
+                              : {}),
                           ...(taskBrowseOpen ? { taskBrowseOpen: true as const } : {}),
                           ...(activeMainViewId ? { activeMainViewId } : {}),
                           ...(displayedMainViewId ? { displayedMainViewId } : {}),
@@ -8853,6 +8882,9 @@ export function happyAgentWorkspaceStoreCreate(
                     ...(botCreate ? { botCreate } : {}),
                     ...(taskCreate ? { taskCreate } : {}),
                     ...(client.taskDraftsSupported() ? { taskDraftsSupported: true as const } : {}),
+                    ...(client.privateTasksSupported()
+                        ? { privateTasksSupported: true as const }
+                        : {}),
                     ...(activeMainViewId ? { activeMainViewId } : {}),
                     ...(displayedMainViewId ? { displayedMainViewId } : {}),
                 },
@@ -10760,6 +10792,18 @@ export function happyAgentWorkspaceStoreCreate(
             recompute();
         },
         taskRename: (taskId, name) => list.taskRename(taskId, name),
+        taskPrivateUpdate: (taskId, isPrivate) => {
+            if (disposed || !client.privateTasksSupported()) return;
+            list.taskPrivateUpdate(taskId, isPrivate);
+        },
+        taskSelfDestructUpdate: (taskId, choice) => {
+            if (disposed || !client.privateTasksSupported()) return;
+            list.taskSelfDestructUpdate(taskId, choice);
+        },
+        taskDelete: (taskId) =>
+            disposed || !client.privateTasksSupported()
+                ? Promise.resolve(false)
+                : list.taskDelete(taskId),
         taskLayoutUpdate: (taskId, layout) => list.taskLayoutUpdate(taskId, layout),
         subtaskLayoutUpdate: (sessionId, layout) => list.subtaskLayoutUpdate(sessionId, layout),
         taskFileOpen(chatId, groupId, path, kind, selection) {

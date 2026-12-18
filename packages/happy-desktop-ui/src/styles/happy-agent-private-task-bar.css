@@ -1,0 +1,68 @@
+/*
+ * C-409 HappyAgentPrivateTaskBar — what an open private task is, above its
+ * transcript.
+ *
+ * One 40px row framed as a banner is: the lock, "Private" and a quiet word on
+ * what that means at the start; the timer and Delete, ghost controls, at the
+ * end. The frame keeps its words 12px from its start and its controls 6px
+ * from its end, where a ghost control's own 8px inset brings its ink about as
+ * far in, so the content sits the same distance from every edge.
+ */
+
+.happy-private-task-bar,
+.happy-private-task-bar * {
+    box-sizing: border-box;
+}
+
+.happy-private-task-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 40px;
+    padding: 6px 6px 6px 12px;
+    border: 1px solid var(--divider);
+    border-radius: var(--happy-radius-md);
+    background-color: var(--surface-high);
+    color: var(--text);
+    font-family: var(--happy-font-ui);
+    font-synthesis: none;
+}
+
+.happy-private-task-bar__mark {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+}
+
+.happy-private-task-bar__title {
+    flex: none;
+    font-weight: 600;
+}
+
+.happy-private-task-bar__detail {
+    overflow: hidden;
+    color: var(--text-secondary);
+    text-overflow: ellipsis;
+}
+
+.happy-private-task-bar__actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 4px;
+}
+
+.happy-private-task-bar__timer {
+    padding: 0 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 18px;
+    white-space: nowrap;
+}

@@ -1,9 +1,10 @@
 import type { ComposerSnapshot } from "happy-desktop-state";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ComposerModelControl } from "../../src/ComposerModelControl";
 import { ComposerFooterBar, ConversationDock } from "../../src/ConversationDock";
 import { ConversationView } from "../../src/ConversationView";
 import { HappyAgentCreateTaskPage } from "../../src/HappyAgentCreateTaskPage";
+import type { TaskSelfDestructChoice } from "../../src/taskSelfDestruct";
 import { HappyAgentSessionControls } from "../../src/HappyAgentSessionControls";
 import { happyAgentComposerModelControlProps } from "../../src/happyAgentComposerModelControl";
 import { ComponentPage, DimensionRule, Specimen } from "../kit";
@@ -120,6 +121,24 @@ export function taskCreationSpecimen(
     );
 }
 
+/** The page with its Private switch live, so flipping it plays the monkey once. */
+function PrivateSpecimen(props: { initial: boolean; selfDestruct?: TaskSelfDestructChoice }) {
+    const [isPrivate, setPrivate] = useState(props.initial);
+    const [selfDestruct, setSelfDestruct] = useState<TaskSelfDestructChoice>(
+        props.selfDestruct ?? "off",
+    );
+    return (
+        <HappyAgentCreateTaskPage
+            privacy={{
+                private: isPrivate,
+                selfDestruct,
+                onPrivateChange: setPrivate,
+                onSelfDestructChange: setSelfDestruct,
+            }}
+        />
+    );
+}
+
 export function HappyAgentCreateTaskBlueprintPage() {
     return (
         <ComponentPage
@@ -184,6 +203,47 @@ export function HappyAgentCreateTaskBlueprintPage() {
                         <HappyAgentCreateTaskPage purpose="bugReport" />,
                         BUG_REPORT_DRAFT,
                     ),
+                )}
+            </Specimen>
+            <Specimen
+                detail="where the server makes private tasks · the Private switch 16px from the page's top right · the timer's row held, unseen, so the title does not move when it flips"
+                label="Private offered, off"
+                number="06"
+                stage="app"
+            >
+                {region(taskCreationSpecimen(<PrivateSpecimen initial={false} />, ""))}
+            </Specimen>
+            <Specimen
+                detail="Private on · the hear-no-evil monkey in the wand's place, played once on the switch · its title and lede · the self-destruct timer under the lede"
+                label="Private thread"
+                number="07"
+                stage="app"
+            >
+                {region(taskCreationSpecimen(<PrivateSpecimen initial selfDestruct="1d" />, WORK))}
+                <DimensionRule label="timer: 12px label, 8px over a small 5-segment control · 24px under the lede" />
+            </Specimen>
+            <Specimen
+                detail="Private on in the 720×640 minimum window · its Happy Agent away, so neither can be changed"
+                label="Private, minimum, disabled"
+                number="08"
+                stage="app"
+            >
+                {region(
+                    taskCreationSpecimen(
+                        <HappyAgentCreateTaskPage
+                            privacy={{
+                                private: true,
+                                selfDestruct: "off",
+                                disabled: true,
+                                onPrivateChange: noop,
+                                onSelfDestructChange: noop,
+                            }}
+                            submitDisabledReason="Happy Agent is offline. The draft is preserved."
+                        />,
+                        "",
+                        true,
+                    ),
+                    MINIMUM_REGION,
                 )}
             </Specimen>
         </ComponentPage>
