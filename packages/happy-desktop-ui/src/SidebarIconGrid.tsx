@@ -6,7 +6,6 @@ import {
     type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Avatar } from "./Avatar";
-import { Icon } from "./Icon";
 import { reducedMotionGet } from "./reducedMotion";
 import type { SidebarItem, SidebarReorder } from "./Sidebar";
 
@@ -18,8 +17,6 @@ export interface SidebarIconGridProps {
     readonly onContextMenu?: (item: SidebarItem, event: MouseEvent<HTMLElement>) => void;
     /** Enables dragging tiles into another order, reported once on release. */
     readonly onReorder?: (move: SidebarReorder) => void;
-    /** A tile's own control, offered where its entry has an `action`: its ✕ on hover. */
-    readonly onAction?: (id: string) => void;
     /** An empty grid's one line, saying how to fill it. */
     readonly emptyLabel?: string;
     /**
@@ -269,19 +266,6 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
                                 />
                             ) : null}
                         </button>
-                        {item.action && props.onAction ? (
-                            <button
-                                aria-label={`${item.action.label}: ${item.label}`}
-                                className="happy-sidebar-icon-grid__remove"
-                                data-happy-desktop-ui="sidebar-icon-grid-action"
-                                onClick={() => props.onAction?.(item.id)}
-                                onPointerDown={(event) => event.stopPropagation()}
-                                title={item.action.label}
-                                type="button"
-                            >
-                                <Icon name={item.action.icon} size={12} />
-                            </button>
-                        ) : null}
                     </div>
                 );
             })}

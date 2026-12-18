@@ -315,7 +315,7 @@ it("draws an empty section as nothing, one footer, and New thread over the recen
     expect(getComputedStyle(field).borderTopLeftRadius).toBe("10px");
 });
 
-it("shimmers a working tile, and offers every entry its ✕", async () => {
+it("shimmers a working tile, and offers a row its ✕ but a tile none", async () => {
     const { state, view } = mount();
     await view.ready();
     const root = view.container;
@@ -325,16 +325,14 @@ it("shimmers a working tile, and offers every entry its ✕", async () => {
         working.querySelector('[data-happy-desktop-ui="sidebar-icon-grid-working"]'),
     ).not.toBeNull();
     expect(idle.querySelector('[data-happy-desktop-ui="sidebar-icon-grid-working"]')).toBeNull();
-    const tileRemove = idle.parentElement!.querySelector<HTMLElement>(
-        '[data-happy-desktop-ui="sidebar-icon-grid-action"]',
-    )!;
-    await userEvent.hover(idle);
-    expect(getComputedStyle(tileRemove).opacity).toBe("1");
-    await userEvent.click(tileRemove);
+    // A tile leaves the sidebar from its context menu, not a ✕ of its own.
+    expect(
+        idle.parentElement!.querySelector('[data-happy-desktop-ui="sidebar-icon-grid-action"]'),
+    ).toBeNull();
     const draft = root.querySelector<HTMLElement>('[data-item-id="draft"]')!;
     await userEvent.hover(draft);
     await userEvent.click(draft.querySelector('[data-happy-desktop-ui="sidebar-item-action"]')!);
-    expect(state.actions).toEqual(["tile-b", "draft"]);
+    expect(state.actions).toEqual(["draft"]);
     // The ✕ opened nothing.
     expect(state.selected).toEqual([]);
 });

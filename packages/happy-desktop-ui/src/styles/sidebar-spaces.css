@@ -193,39 +193,6 @@
     }
 }
 
-/* The tile's ✕ takes its entry out of the sidebar; it shows on hover only. */
-.happy-sidebar-icon-grid__remove {
-    position: absolute;
-    top: 4px;
-    left: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    border: 0;
-    border-radius: var(--happy-radius-pill);
-    background: var(--groupped-background);
-    box-shadow: 0 1px 3px var(--shadow-subtle);
-    color: var(--text-secondary);
-    opacity: 0;
-    cursor: default;
-}
-
-.happy-sidebar-icon-grid__cell:hover .happy-sidebar-icon-grid__remove,
-.happy-sidebar-icon-grid__remove:focus-visible {
-    opacity: 1;
-}
-
-.happy-sidebar-icon-grid[data-dragging] .happy-sidebar-icon-grid__remove {
-    opacity: 0;
-}
-
-.happy-sidebar-icon-grid__remove:hover {
-    color: var(--text);
-}
-
 .happy-sidebar-icon-grid__unread {
     position: absolute;
     top: 6px;

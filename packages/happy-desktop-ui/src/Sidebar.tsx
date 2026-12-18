@@ -5672,9 +5672,6 @@ export function Sidebar(props: SidebarProps) {
                                                 : {})}
                                             items={section.items}
                                             onContextMenu={openItemMenu}
-                                            {...(local.onItemAction
-                                                ? { onAction: local.onItemAction }
-                                                : {})}
                                             onReorder={
                                                 local.onItemReorder
                                                     ? (move) =>
