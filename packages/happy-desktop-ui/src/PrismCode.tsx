@@ -40,29 +40,35 @@ export function PrismCode({
                 const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
                 let animation = 0,
                     timer = 0;
-                const draw = () => {
+                const draw = (now: number) => {
                     cancelAnimationFrame(animation);
                     window.clearTimeout(timer);
                     if (document.hidden) return;
-                    const now = performance.now(),
-                        elapsed = now - display.ready;
+                    // Anchor motion to the display clock. Callback scheduling jitter
+                    // shouldn't alter a turn's angular velocity from frame to frame.
+                    const elapsed = Math.max(0, now - display.ready);
                     const moving =
                         display.wake === undefined
                             ? undefined
                             : Math.max(0, now - Math.max(display.ready + 1200, display.wake));
-                    scene.draw(elapsed, moving, motion.matches);
+                    // Freeze the entire pose, including the camera and reflections.
+                    // Resuming from that same pose avoids a jump after a long wait.
+                    scene.draw(Math.min(1200, elapsed) + (moving ?? 0), moving, motion.matches);
                     if (motion.matches) {
-                        if (moving !== undefined) timer = window.setTimeout(draw, 200);
-                    } else animation = requestAnimationFrame(draw);
+                        if (moving !== undefined) timer = window.setTimeout(resume, 200);
+                    } else if (elapsed < 1200 || moving !== undefined) {
+                        animation = requestAnimationFrame(draw);
+                    }
                 };
+                const resume = () => draw(performance.now());
                 canvas.addEventListener("webglcontextlost", onUnavailable);
-                motion.addEventListener("change", draw);
-                document.addEventListener("visibilitychange", draw);
-                draw();
+                motion.addEventListener("change", resume);
+                document.addEventListener("visibilitychange", resume);
+                resume();
                 return () => {
                     canvas.removeEventListener("webglcontextlost", onUnavailable);
-                    motion.removeEventListener("change", draw);
-                    document.removeEventListener("visibilitychange", draw);
+                    motion.removeEventListener("change", resume);
+                    document.removeEventListener("visibilitychange", resume);
                     cancelAnimationFrame(animation);
                     window.clearTimeout(timer);
                     scene.dispose();
