@@ -1523,6 +1523,17 @@ function happyAgentConnectGroupProject(
             : firstDelegationIndex >= 0
               ? firstDelegationIndex
               : lastActivityIndex;
+    /* A Space the turn published again and again is one result: folded, only
+       its last card stays, and the earlier ones are steps like any other. */
+    const spaceLast = new Map<string, number>();
+    entries.forEach((entry, index) => {
+        if (
+            entry.kind === "agentActivity" &&
+            entry.activity.kind === "tool" &&
+            entry.activity.tool.presentation?.type === "space"
+        )
+            spaceLast.set(entry.activity.tool.presentation.space.spaceId, index);
+    });
     const visibleCollapsed = entries.filter(
         (entry, index) =>
             entry.kind === "turnStatus" ||
@@ -1550,7 +1561,8 @@ function happyAgentConnectGroupProject(
                 (entry.activity.tool.presentation?.type === "media" ||
                     entry.activity.tool.presentation?.type === "gen_ui" ||
                     entry.activity.tool.presentation?.type === "artifact" ||
-                    entry.activity.tool.presentation?.type === "space" ||
+                    (entry.activity.tool.presentation?.type === "space" &&
+                        spaceLast.get(entry.activity.tool.presentation.space.spaceId) === index) ||
                     entry.activity.tool.presentation?.type === "page")) ||
             (entry.kind === "notice" && !noticeInformational(entry)),
     );
