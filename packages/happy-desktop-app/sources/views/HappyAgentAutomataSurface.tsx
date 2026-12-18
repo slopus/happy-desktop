@@ -75,8 +75,11 @@ function canvasBodyKept(
     return body;
 }
 
-/** The sidebar's Automata heading, one per window: it lists the addressed server's. */
-export const AUTOMATA_SECTION_ID = "automata";
+/**
+ * The sidebar's Automations row, under Artifacts, one per window: it stands for
+ * the addressed server's automata, which nest under it while one is open.
+ */
+export const AUTOMATA_ITEM = "automata";
 
 const AUTOMATON_ROW_PREFIX = "automaton:";
 
@@ -212,56 +215,62 @@ function automatonRowStatus(automaton: HappyAgentAutomaton): Pick<SidebarItem, "
 }
 
 /**
- * The Automata heading and its rows, under the bots, on a server that has
- * automata. The heading stays with none, offering to ask the Chief of Staff
- * for the first one; archived automata leave the list.
+ * The Automations row and, while one of them is open, the automata nested
+ * under it, on a server that has automata. Archived automata leave the list.
  */
-export function automataSections(
+export function automataSidebarItems(
     snapshot: HappyAgentAutomataSnapshot,
-    online: boolean,
+    /** Whether an automaton is open, which unfolds the list under the row. */
+    expanded: boolean,
     /** The team the connection holds, which names who may see a private one. */
     team?: HappyAgentTeamRoster,
-): SidebarSection[] {
+): SidebarItem[] {
     if (snapshot.availability !== "available") return [];
     return [
-        {
-            id: AUTOMATA_SECTION_ID,
-            label: "Automata",
-            acceptsDrops: false,
-            items: snapshot.automata
-                .filter((automaton) => automaton.archivedAt === null)
-                .map((automaton): SidebarItem => {
-                    const audience = automatonAudience(automaton, team);
-                    return {
-                        id: automatonRowId(automaton.id),
-                        // Drawn as a bot's row is, whose identity it shares.
-                        kind: "project",
-                        label: automaton.name,
-                        reorderable: false,
-                        ...automatonRowStatus(automaton),
-                        ...automatonFace(automaton),
-                        // One only some people see wears a lock.
-                        ...(audience
-                            ? {
-                                  mark: {
-                                      icon: "lock",
-                                      label: audience.label,
-                                      detail: audience.detail,
-                                  },
-                              }
-                            : {}),
-                    };
-                }),
-            // Only the Chief of Staff makes automata, so the heading has no +:
-            // an empty list asks it for the first one.
-            emptyAction: {
-                disabled: !online,
-                icon: "spark",
-                label: "Ask the Chief of Staff for one",
-            },
-        },
+        AUTOMATA_SIDEBAR_ITEM,
+        ...(expanded
+            ? automataShown(snapshot).map((automaton): SidebarItem => {
+                  const audience = automatonAudience(automaton, team);
+                  return {
+                      id: automatonRowId(automaton.id),
+                      // Drawn as a bot's row is, whose identity it shares.
+                      kind: "project",
+                      label: automaton.name,
+                      depth: 1,
+                      reorderable: false,
+                      ...automatonRowStatus(automaton),
+                      ...automatonFace(automaton),
+                      // One only some people see wears a lock.
+                      ...(audience
+                          ? {
+                                mark: {
+                                    icon: "lock",
+                                    label: audience.label,
+                                    detail: audience.detail,
+                                },
+                            }
+                          : {}),
+                  };
+              })
+            : []),
     ];
 }
+
+/** The automata the sidebar lists, in its order: every one not archived. */
+export function automataShown(
+    snapshot: HappyAgentAutomataSnapshot,
+): readonly HappyAgentAutomaton[] {
+    return snapshot.automata.filter((automaton) => automaton.archivedAt === null);
+}
+
+const AUTOMATA_SIDEBAR_ITEM: SidebarItem = {
+    icon: "zap",
+    tint: "orange",
+    id: AUTOMATA_ITEM,
+    kind: "project",
+    label: "Automations",
+    reorderable: false,
+};
 
 /**
  * Where what an automaton's chat and canvas link to opens: the page has no

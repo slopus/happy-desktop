@@ -579,8 +579,9 @@ import {
 import { HappyAgentPipelinesSurface } from "./views/HappyAgentPipelinesSurface";
 import {
     AUTOMATA_NONE,
-    AUTOMATA_SECTION_ID,
-    automataSections,
+    AUTOMATA_ITEM,
+    automataShown,
+    automataSidebarItems,
     automatonRowId,
     automatonRowParse,
     HappyAgentAutomatonSurface,
@@ -3415,10 +3416,6 @@ function happyAgentSections(
         readonly connectionId: string;
         readonly navigation: import("happy-desktop-state").SpaceNavigation;
     },
-    automata?: {
-        readonly connectionId: string;
-        readonly snapshot: import("happy-desktop-state").HappyAgentAutomataSnapshot;
-    },
 ): SidebarSection[] {
     return directory.happyAgents.flatMap((happyAgent) => {
         const bots = sidebarBots(happyAgent);
@@ -3440,14 +3437,6 @@ function happyAgentSections(
                           subtasks,
                       ),
                   ]
-                : []),
-            // A server's automata stand under its bots, which share their identity.
-            ...(automata?.connectionId === happyAgent.id
-                ? automataSections(
-                      automata.snapshot,
-                      happyAgent.status === "connected",
-                      happyAgent.session?.team?.(),
-                  )
                 : []),
             // The whole Bots block, including subtasks, precedes the open Spaces for this server.
             ...(spaces?.connectionId === happyAgent.id
@@ -3818,7 +3807,8 @@ function rowAgentLinkMenuItems(
 /**
  * The fixed destinations lead the sidebar, under no heading. Activity comes
  * before Artifacts, which holds documents, todo lists, calendars and Spaces. Then
- * Pipelines, where the server runs them. A machine's plugins are in Settings,
+ * Automations, where the server has automata, which unfold under it while one
+ * is open, and Pipelines, where the server runs them. A machine's plugins are in Settings,
  * not here. The reader's Surfaces have no rows:
  * they open from links, ⌘K, and where they are made. A refused join — one
  * that opening a Surface asked for — is stated under the group, until the
@@ -3831,6 +3821,8 @@ function happyAgentTopSection(
     feedUnread: number,
     activitiesLive: number,
     pipelinesAvailable: boolean,
+    automata: import("happy-desktop-state").HappyAgentAutomataSnapshot,
+    automatonOpen: boolean,
 ): SidebarSection {
     const failure = catalog.failure?.action === "join" ? catalog.failure : undefined;
     const refused =
@@ -3851,6 +3843,7 @@ function happyAgentTopSection(
                 ...(activitiesLive > 0 ? { meta: `${String(activitiesLive)} live` } : {}),
             },
             ARTIFACTS_SIDEBAR_ITEM,
+            ...automataSidebarItems(automata, automatonOpen, happyAgent?.session?.team?.()),
             ...(pipelinesAvailable && happyAgent?.session?.pipelines?.()
                 ? [PIPELINES_SIDEBAR_ITEM]
                 : []),
@@ -4729,7 +4722,7 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
         spaces?.get ?? spaceNavigationNone,
         spaces?.get ?? spaceNavigationNone,
     );
-    // The addressed server's automata, for the sidebar's Automata heading and
+    // The addressed server's automata, for the sidebar's Automations row and
     // an automaton's page.
     const automataStore = active?.session?.automata?.()?.list();
     const automata = useSyncExternalStore(
@@ -5230,6 +5223,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
             inboxUnread ?? feedUnread,
             activitiesLive,
             pipelinesAvailable,
+            automata,
+            props.automatonId !== undefined,
         ),
         ...messagingSections(messaging),
         ...sectionsVoiceFocused(
@@ -5253,7 +5248,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                         : sidebarCollapse.collapsed
                     : undefined,
                 active ? { connectionId: active.id, navigation } : undefined,
-                active ? { connectionId: active.id, snapshot: automata } : undefined,
             ),
             sidebarCollapse.collapsed,
             voiceFocus,
@@ -5396,14 +5390,6 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                     return;
                 }
                 if (sectionId === "messaging-dms") return messagingStore.dmCreateOpen();
-                // Only the Chief of Staff makes automata: an empty list's row
-                // writes the request into that conversation's draft and opens it.
-                if (sectionId === AUTOMATA_SECTION_ID) {
-                    void active?.session?.workspace
-                        .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
-                        .catch(() => undefined);
-                    return;
-                }
                 const section = happyAgentSectionParse(sectionId);
                 if (!section) return;
                 // Folding the list is this window's own record, whatever the
@@ -5636,6 +5622,19 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                 }
                 if (id === PIPELINES_ITEM) {
                     props.onPipelinesOpen?.(active?.id ?? props.happyAgentId);
+                    return;
+                }
+                // Automations opens the first automaton, which unfolds the
+                // rest under it. Only the Chief of Staff makes automata: with
+                // none, the row writes the request into that conversation's
+                // draft and opens it.
+                if (id === AUTOMATA_ITEM) {
+                    const first = automataShown(automata)[0];
+                    if (first) props.onAutomatonOpen?.(active?.id ?? props.happyAgentId, first.id);
+                    else
+                        void active?.session?.workspace
+                            .chiefOfStaffDraftAppend({ kind: "automatonCreate" })
+                            .catch(() => undefined);
                     return;
                 }
                 const automatonId = automatonRowParse(id);
