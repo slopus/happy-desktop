@@ -74,7 +74,9 @@ function encoderConfigOf(codec: string): CallAudioCodec | undefined {
                 codec: "mp4a.40.2",
                 sampleRate: SAMPLE_RATE,
                 numberOfChannels: 1,
-                bitrate: 64_000,
+                // Windows' Media Foundation encoder takes only 96, 128, 160 or 192 kbps
+                // and refuses any other once configured, after the codec was picked.
+                bitrate: 96_000,
                 // Raw access units; the AudioSpecificConfig rides the catalog.
                 aac: { format: "aac" },
             } as AudioEncoderConfig,
@@ -95,7 +97,7 @@ function encoderConfigOf(codec: string): CallAudioCodec | undefined {
 
 /**
  * The first of the session's codecs this browser can encode: AAC-LC where the
- * platform has an encoder for it (macOS), otherwise Opus.
+ * platform has an encoder for it (macOS, Windows), otherwise Opus.
  */
 export async function callAudioCodecPick(
     codecs: HappyCallCodecs,

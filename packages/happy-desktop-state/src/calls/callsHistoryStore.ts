@@ -190,10 +190,25 @@ export function happyCallsHistoryStoreCreate(
             });
     };
 
-    /** Reads every new call's recording once; events bring the rest. */
+    /** Whether a recording held may still change: not read yet, missing, or not settled. */
+    const recordingOpen = (callId: HappyCallId): boolean => {
+        const state = snapshot.recordings.get(callId);
+        return (
+            state === undefined ||
+            state.status === "missing" ||
+            (state.status === "loaded" &&
+                state.recording.status !== "ready" &&
+                state.recording.status !== "failed")
+        );
+    };
+
+    /**
+     * Reads the recording of every call read whose recording may still change.
+     * A `calls.recording.updated` hint lost, or one that came before its call
+     * was held, would otherwise leave it saving for good.
+     */
     const recordingsFollow = (calls: readonly HappyCall[]): void => {
-        for (const call of calls)
-            if (call.recording && !snapshot.recordings.has(call.id)) recordingRead(call.id);
+        for (const call of calls) if (call.recording && recordingOpen(call.id)) recordingRead(call.id);
     };
 
     const pageRead = async (
@@ -304,9 +319,8 @@ export function happyCallsHistoryStoreCreate(
                 else if (update.kind === "connected") {
                     if (dropped) {
                         headRead();
-                        for (const [callId, state] of snapshot.recordings)
-                            if (state.status !== "loaded" || state.recording.status !== "ready")
-                                recordingRead(callId);
+                        for (const callId of snapshot.recordings.keys())
+                            if (recordingOpen(callId)) recordingRead(callId);
                     }
                     dropped = false;
                 } else if (update.kind === "event") {
@@ -323,6 +337,8 @@ export function happyCallsHistoryStoreCreate(
                     } else if (event.type === "calls.recording.updated") {
                         if (snapshot.calls.some((call) => call.id === target.callId))
                             recordingRead(target.callId);
+                        // A call not held yet is read, and its recording with it, if it is this channel's.
+                        else callReadAgain(target.callId);
                     }
                 }
             }
