@@ -886,7 +886,9 @@ export {
 } from "./CloudOnboardingChat";
 export {
     CloudOnboardingChatStep,
+    type CloudOnboardingChatStepKind,
     type CloudOnboardingChatStepProps,
+    type CloudOnboardingChatStepResult,
 } from "./CloudOnboardingChatStep";
 export {
     CloudServerAccessScreen,

@@ -3,6 +3,10 @@ import {
     happyAgentOnboardingGatesComputerFirst,
     type HappyAgentOnboardingGate,
 } from "../happyAgent/happyAgentOnboardingGates.js";
+import type {
+    HappyCloudOnboardingChatInput,
+    HappyCloudOnboardingChatItem,
+} from "./happyCloudOnboardingChatApi.js";
 
 /*
  * The setup part of the onboarding chat: after its conversation, each of the
@@ -160,4 +164,50 @@ export function happyCloudOnboardingChatSteps(input: {
         });
     }
     return { messages };
+}
+
+/** How a step's card under an agent message stands, from the transcript alone. */
+export type HappyCloudOnboardingChatCard =
+    /** Still open: the card is live, from the connected server's own state. */
+    | { readonly gate: string; readonly state: "live" }
+    /** The agent asked for the same step again further down. */
+    | { readonly gate: string; readonly state: "superseded" }
+    /** The server's result for it: the card, finished, with the server's words. */
+    | { readonly gate: string; readonly state: "done" | "skipped"; readonly label: string };
+
+/**
+ * The step cards of an onboarding chat, by the agent item each stands under:
+ * an item that asked for a step, as the server marks it, or the one whose
+ * step input is open, or the one a step's result replies to. Every device
+ * reads the same transcript, so every device places the same cards.
+ */
+export function happyCloudOnboardingChatCards(chat: {
+    readonly items: readonly HappyCloudOnboardingChatItem[];
+    readonly awaiting: string | null;
+    readonly input: HappyCloudOnboardingChatInput;
+}): ReadonlyMap<string, HappyCloudOnboardingChatCard> {
+    const results = new Map<string, HappyCloudOnboardingChatItem>();
+    for (const item of chat.items)
+        if (item.step && item.replyTo !== null) results.set(item.replyTo, item);
+    const offers = chat.items.flatMap((item) => {
+        if (item.role !== "agent") return [];
+        const gate =
+            item.offers ??
+            (item.id === chat.awaiting && chat.input.kind === "step"
+                ? chat.input.step
+                : undefined) ??
+            results.get(item.id)?.step?.id;
+        return gate === undefined ? [] : [{ item, gate }];
+    });
+    const cards = new Map<string, HappyCloudOnboardingChatCard>();
+    offers.forEach(({ item, gate }, index) => {
+        const result = results.get(item.id)?.step;
+        if (result) {
+            cards.set(item.id, { gate, state: result.outcome, label: result.label });
+            return;
+        }
+        const again = offers.slice(index + 1).some((later) => later.gate === gate);
+        cards.set(item.id, { gate, state: again ? "superseded" : "live" });
+    });
+    return cards;
 }

@@ -19,10 +19,38 @@ import type { SetupPageAction, SetupPageSecondaryAction } from "./SetupPage";
  * the server's gates, drawn as a card in the chat's dock from the same view
  * the walkthrough's page draws it from.
  */
+/** The server's onboarding gates a card is drawn for, by kind. */
+export type CloudOnboardingChatStepKind =
+    | "profile"
+    | "computer"
+    | "mobileApp"
+    | "inference"
+    | "plugins"
+    | "teammates"
+    | "paymentMethod"
+    | "payment"
+    | "unknown";
+
+/** What became of a step, as the transcript says: the card's last state. */
+export interface CloudOnboardingChatStepResult {
+    readonly outcome: "done" | "skipped";
+    /** The server's words, such as "Paired Priya's MacBook Pro". */
+    readonly label: string;
+}
+
 export interface CloudOnboardingChatStepProps {
     /** The gate. The card keeps its place and state while it stays the same gate. */
     readonly id: string;
-    readonly view: CloudOnboardingView;
+    readonly kind: CloudOnboardingChatStepKind;
+    /**
+     * The step, live, from the connected server's stores; absent while the
+     * server is still connecting, when the card waits for it.
+     */
+    readonly view?: CloudOnboardingView;
+    /** Finished: the card says what became of it, in the same place. */
+    readonly result?: CloudOnboardingChatStepResult;
+    /** Asked again further down: this card points there. */
+    readonly superseded?: true;
     /** The server, as its rail tile names it. */
     readonly serverLabel?: string;
     /** The one thing the card asks for, such as Continue once the step is done. */
@@ -34,6 +62,19 @@ export interface CloudOnboardingChatStepProps {
     /** Why the action waits, said quietly under it. */
     readonly footnote?: string;
 }
+
+/** Each card's title, whatever state it is in. */
+const TITLES: Readonly<Record<CloudOnboardingChatStepKind, string>> = {
+    profile: "Create your profile",
+    computer: "Pair your computer",
+    mobileApp: "Get Happy on your phone",
+    inference: "Connect your AI",
+    plugins: "Connect your tools",
+    teammates: "Invite your team",
+    paymentMethod: "Add a card",
+    payment: "Add credit",
+    unknown: "Setup step",
+};
 
 type InferenceView = Extract<CloudOnboardingView, { readonly kind: "inference" }>;
 
@@ -51,6 +92,8 @@ function Card(props: {
     readonly status?: string;
     /** A short body: it and the actions share one row, the way out at its end. */
     readonly inline?: true;
+    /** Where the step stands: live unless said. */
+    readonly state?: "done" | "skipped" | "superseded" | "connecting";
 }) {
     const { action, secondary } = props;
     return (
@@ -59,6 +102,7 @@ function Card(props: {
             className="happy-cloud-chat__card"
             data-happy-desktop-ui="cloud-chat-step"
             data-inline={props.inline ? "" : undefined}
+            data-state={props.state}
             data-step={props.kind}
         >
             <div className="happy-cloud-chat__card-head">
@@ -99,9 +143,10 @@ function Card(props: {
                     </div>
                 ) : null}
             </div>
-            {props.status ? (
+            {props.status !== undefined ? (
+                // Kept while empty, so the card is as tall before the step works as while it does.
                 <p className="happy-cloud-chat__card-footnote" role="status">
-                    {props.status}
+                    {props.status || "\u00a0"}
                 </p>
             ) : null}
             {props.footnote && action?.disabled ? (
@@ -297,7 +342,54 @@ function AiCard(props: {
  * words and body; the AI gate leads with ChatGPT. Props only.
  */
 export function CloudOnboardingChatStep(props: CloudOnboardingChatStepProps) {
-    const { view } = props;
+    const { view, result } = props;
+    const title = TITLES[props.kind];
+    if (result)
+        return (
+            <Card
+                body={
+                    <p
+                        className="happy-cloud-chat__result"
+                        data-outcome={result.outcome}
+                        role="status"
+                    >
+                        {result.outcome === "done" ? <Icon name="check" size={14} /> : null}
+                        <span>
+                            {result.label || (result.outcome === "done" ? "Done" : "Skipped")}
+                        </span>
+                    </p>
+                }
+                inline
+                kind={props.kind}
+                state={result.outcome}
+                title={title}
+            />
+        );
+    if (props.superseded)
+        return (
+            <Card
+                body={<p className="happy-cloud-chat__result">Continued below</p>}
+                inline
+                kind={props.kind}
+                state="superseded"
+                title={title}
+            />
+        );
+    if (!view)
+        return (
+            <Card
+                body={
+                    <p className="happy-cloud-chat__waiting" role="status">
+                        <Spinner size={14} />
+                        Setting up your server…
+                    </p>
+                }
+                inline
+                kind={props.kind}
+                state="connecting"
+                title={title}
+            />
+        );
     if (view.kind === "inference") {
         const dialog = view.dialog;
         if (dialog && chatGptSigningIn(dialog)) return <SigningInCard dialog={dialog} />;
@@ -331,7 +423,9 @@ export function CloudOnboardingChatStep(props: CloudOnboardingChatStepProps) {
             body={page.body}
             copy={page.copy}
             {...(props.footnote ? { footnote: props.footnote } : {})}
-            {...(progress?.kind === "working" ? { status: `${progress.label}…` } : {})}
+            {...(view.kind === "computer" && view.setup === "app"
+                ? { status: progress?.kind === "working" ? `${progress.label}…` : "" }
+                : {})}
             {...(view.kind === "computer" && view.setup === "app" ? { inline: true as const } : {})}
             kind={view.kind}
             {...(secondary ? { secondary } : {})}

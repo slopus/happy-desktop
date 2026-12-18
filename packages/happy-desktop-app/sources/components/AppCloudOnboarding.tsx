@@ -691,28 +691,34 @@ export function AppCloudOnboarding(props: {
                     appearance={props.appearance}
                     {...(props.chat.avatar ? { avatar: props.chat.avatar } : {})}
                     input={{ kind: "none" }}
+                    // The step on screen is the card under Happy's line that leads to it.
                     messages={appCloudOnboardingChatMessages(
                         props.chat,
                         flow,
                         thisComputerStore !== undefined,
+                    ).map((message) =>
+                        finishing || pending || message.id !== `step-${gate.id}`
+                            ? message
+                            : {
+                                  ...message,
+                                  step: {
+                                      id: gate.id,
+                                      kind: gate.kind,
+                                      view: screen.view,
+                                      ...(props.serverLabel
+                                          ? { serverLabel: props.serverLabel }
+                                          : {}),
+                                      ...(screen.action ? { action: screen.action } : {}),
+                                      ...(later ? { later } : {}),
+                                      ...(screen.alternative
+                                          ? { alternative: screen.alternative }
+                                          : {}),
+                                      ...(screen.footnote ? { footnote: screen.footnote } : {}),
+                                  },
+                              },
                     )}
                     // Moving on: Happy is writing until the next step or the landing.
                     working={finishing || pending}
-                    {...(finishing || pending
-                        ? {}
-                        : {
-                              step: {
-                                  id: gate.id,
-                                  view: screen.view,
-                                  ...(props.serverLabel ? { serverLabel: props.serverLabel } : {}),
-                                  ...(screen.action ? { action: screen.action } : {}),
-                                  ...(later ? { later } : {}),
-                                  ...(screen.alternative
-                                      ? { alternative: screen.alternative }
-                                      : {}),
-                                  ...(screen.footnote ? { footnote: screen.footnote } : {}),
-                              },
-                          })}
                     onComplete={chatNoop}
                     onOptionPick={chatNoop}
                     onTextChange={chatNoop}

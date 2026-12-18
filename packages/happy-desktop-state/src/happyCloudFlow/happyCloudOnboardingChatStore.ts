@@ -414,7 +414,9 @@ export function happyCloudOnboardingChatStoreCreate(input: {
         },
         textSubmit() {
             const text = snapshot.text.trim();
-            if (snapshot.status !== "waiting" || snapshot.input.kind !== "text") return;
+            // Text answers what the agent asks, and may be typed beside a step's card.
+            if (snapshot.status !== "waiting") return;
+            if (snapshot.input.kind !== "text" && snapshot.input.kind !== "step") return;
             if (text === "" || pending || over()) return;
             answer({ text }, text);
         },

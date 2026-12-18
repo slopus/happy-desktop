@@ -21,6 +21,11 @@ export interface CloudOnboardingChatMessage {
     readonly text: string;
     /** The person's message on its way: drawn as theirs, quieter, until it is in. */
     readonly sending?: true;
+    /**
+     * A setup step the agent asked for with this message: its card under the
+     * words, in the agent's run, where it stays, live and then done or skipped.
+     */
+    readonly step?: CloudOnboardingChatStepProps;
 }
 
 export interface CloudOnboardingChatOption {
@@ -53,11 +58,6 @@ export interface CloudOnboardingChatProps {
      * message, and nothing else may be answered. `busy` once it was tapped.
      */
     readonly complete?: { readonly busy?: boolean };
-    /**
-     * A setup step the server asks for after the conversation, as a card in
-     * the dock; it takes the dock's slot over everything else.
-     */
-    readonly step?: CloudOnboardingChatStepProps;
     /** What went wrong, inline; `retry` offers Try again. */
     readonly error?: { readonly message: string; readonly retry?: boolean };
     /**
@@ -174,6 +174,72 @@ function AgentText(props: {
     );
 }
 
+/**
+ * Keeps an element at the tallest it has been while on screen, so nothing
+ * under or over it moves when what it holds gets shorter: a step's card going
+ * from live to done, or the dock's options giving way to the dots.
+ */
+function heightHold(node: HTMLElement | null): (() => void) | undefined {
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    let tallest = 0;
+    const observer = new ResizeObserver(() => {
+        const height = node.getBoundingClientRect().height;
+        if (height <= tallest) return;
+        tallest = height;
+        node.style.minHeight = `${String(height)}px`;
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+}
+
+/**
+ * Keeps what the transcript shows where it is when the dock's options give
+ * way: the dock keeps their room, and gives it up only as the transcript
+ * grows under it, the person's answer and then the agent's next message
+ * filling it. Nothing above them moves.
+ */
+function roomHold(root: HTMLElement | null): (() => void) | undefined {
+    if (!root || typeof ResizeObserver === "undefined") return undefined;
+    const column = root.querySelector<HTMLElement>(".happy-cloud-chat__column");
+    const dock = root.querySelector<HTMLElement>(".happy-cloud-chat__dock");
+    if (!column || !dock) return undefined;
+    let columnHeight = column.getBoundingClientRect().height;
+    let held = 0;
+    const own = (): number => {
+        const kept = dock.style.minHeight;
+        dock.style.minHeight = "";
+        const height = dock.getBoundingClientRect().height;
+        dock.style.minHeight = kept;
+        return height;
+    };
+    const settle = () => {
+        const grown = Math.max(0, column.getBoundingClientRect().height - columnHeight);
+        columnHeight = column.getBoundingClientRect().height;
+        const natural = own();
+        held = Math.max(natural, held - grown);
+        dock.style.minHeight = held > natural ? `${String(held)}px` : "";
+    };
+    const sizes = new ResizeObserver(settle);
+    sizes.observe(column);
+    sizes.observe(dock);
+    const contents = new MutationObserver(settle);
+    contents.observe(dock, { childList: true, subtree: true });
+    settle();
+    return () => {
+        sizes.disconnect();
+        contents.disconnect();
+    };
+}
+
+/** One row of the transcript: a bubble, or the card of the step a message asked for. */
+type Row =
+    | {
+          readonly key: string;
+          readonly role: "agent" | "user";
+          readonly message: CloudOnboardingChatMessage;
+      }
+    | { readonly key: string; readonly role: "agent"; readonly step: CloudOnboardingChatStepProps };
+
 /** The agent's face, beside the last of its messages in a row and its typing. */
 function AgentFace(props: { readonly avatar: CloudOnboardingChatAvatar | undefined }) {
     if (!props.avatar) return null;
@@ -211,15 +277,22 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
     // they hang under the last message, which is its.
     // The one thing the person can do now, in the dock's one slot: what the
     // agent asks, or that it is writing. Only the slot's contents change.
-    const slot: "step" | "typing" | "text" | "options" | "complete" | "none" = props.step
-        ? "step"
-        : props.complete
-          ? "complete"
-          : input.kind !== "none"
-            ? input.kind
-            : props.working
-              ? "typing"
-              : "none";
+    const slot: "typing" | "text" | "options" | "complete" | "none" = props.complete
+        ? "complete"
+        : input.kind !== "none"
+          ? input.kind
+          : props.working
+            ? "typing"
+            : "none";
+    // A message and the card of the step it asks for are rows of one run.
+    const rows: readonly Row[] = messages.flatMap((message): Row[] => [
+        ...(message.text !== "" || !message.step
+            ? [{ key: message.id, role: message.role, message }]
+            : []),
+        ...(message.step && message.role === "agent"
+            ? [{ key: `${message.id}:step`, role: "agent" as const, step: message.step }]
+            : []),
+    ]);
     return (
         <div
             className="happy-cloud-chat"
@@ -228,50 +301,69 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
             data-backdrop="sky"
             data-happy-desktop-ui="cloud-onboarding-chat"
             data-testid="cloud-onboarding-chat"
+            ref={roomHold}
         >
             <OnboardingSky appearance={props.appearance} />
             <WindowDragRegion />
             <div className="happy-cloud-chat__scroll" data-happy-desktop-ui="cloud-chat-scroll">
                 {/* The scrollport is reversed, so it starts and stays at its end. */}
                 <div className="happy-cloud-chat__column" role="log" aria-label="Onboarding chat">
-                    {messages.map((message, index) => (
-                        <div
-                            className="happy-cloud-chat__row"
-                            data-role={message.role}
-                            data-sending={message.sending ? "" : undefined}
-                            key={message.id}
-                        >
-                            {message.role === "agent" && props.avatar ? (
-                                // The face stands by the last of the agent's messages in a row.
-                                messages[index + 1]?.role === "agent" ? (
-                                    <span aria-hidden className="happy-cloud-chat__face" />
-                                ) : (
-                                    <AgentFace avatar={props.avatar} />
-                                )
-                            ) : null}
+                    {rows.map((row, index) => {
+                        // A run is one sender's rows in a row: they stand close,
+                        // their inner corners joined, the agent's face by its last.
+                        const opens = rows[index - 1]?.role !== row.role;
+                        const closes = rows[index + 1]?.role !== row.role;
+                        const id = "message" in row ? row.message.id : row.key;
+                        const arriving =
+                            row.role === "agent" && !present.has(id.replace(/:step$/u, ""));
+                        return (
                             <div
-                                className="happy-cloud-chat__bubble"
-                                data-arriving={
-                                    message.role === "agent" && !present.has(message.id)
-                                        ? ""
-                                        : undefined
+                                className="happy-cloud-chat__row"
+                                data-closes={closes ? "" : undefined}
+                                data-opens={opens ? "" : undefined}
+                                data-role={row.role}
+                                data-sending={
+                                    "message" in row && row.message.sending ? "" : undefined
                                 }
-                                data-happy-desktop-ui="cloud-chat-bubble"
+                                key={row.key}
                             >
-                                {message.role === "agent" ? (
-                                    <AgentText
-                                        arriving={!present.has(message.id)}
-                                        text={message.text}
-                                        {...(props.onLinkOpen
-                                            ? { onLinkOpen: props.onLinkOpen }
-                                            : {})}
-                                    />
+                                {row.role === "agent" && props.avatar ? (
+                                    closes ? (
+                                        <AgentFace avatar={props.avatar} />
+                                    ) : (
+                                        <span aria-hidden className="happy-cloud-chat__face" />
+                                    )
+                                ) : null}
+                                {"step" in row ? (
+                                    <div
+                                        className="happy-cloud-chat__card-hold"
+                                        data-arriving={arriving ? "" : undefined}
+                                        ref={heightHold}
+                                    >
+                                        <CloudOnboardingChatStep {...row.step} />
+                                    </div>
                                 ) : (
-                                    <p>{message.text}</p>
+                                    <div
+                                        className="happy-cloud-chat__bubble"
+                                        data-arriving={arriving ? "" : undefined}
+                                        data-happy-desktop-ui="cloud-chat-bubble"
+                                    >
+                                        {row.role === "agent" ? (
+                                            <AgentText
+                                                arriving={arriving}
+                                                text={row.message.text}
+                                                {...(props.onLinkOpen
+                                                    ? { onLinkOpen: props.onLinkOpen }
+                                                    : {})}
+                                            />
+                                        ) : (
+                                            <p>{row.message.text}</p>
+                                        )}
+                                    </div>
                                 )}
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                     {props.error ? (
                         <div className="happy-cloud-chat__error" role="alert">
                             <p>{props.error.message}</p>
@@ -306,9 +398,6 @@ export function CloudOnboardingChat(props: CloudOnboardingChatProps) {
                                 <span />
                             </div>
                         </>
-                    ) : null}
-                    {props.step && slot === "step" ? (
-                        <CloudOnboardingChatStep key={props.step.id} {...props.step} />
                     ) : null}
                     {input.kind === "options" && slot === "options" ? (
                         <div

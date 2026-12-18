@@ -19,6 +19,22 @@ export interface HappyCloudOnboardingChatItem {
     /** The agent item a user item answers; `null` for agent items, or where the server leaves it out. */
     readonly replyTo: string | null;
     readonly createdAt: string;
+    /**
+     * A user item the server wrote when the setup step its agent item asked
+     * for finished: drawn as that step's card, done or skipped, not as words.
+     */
+    readonly step?: HappyCloudOnboardingChatStepResult;
+    /** An agent item that asked for a setup step: the gate's ID, where the server says it. */
+    readonly offers?: string;
+}
+
+/** What became of a setup step the agent asked for, as the server says it. */
+export interface HappyCloudOnboardingChatStepResult {
+    /** The onboarding gate's ID. */
+    readonly id: string;
+    readonly outcome: "done" | "skipped";
+    /** The server's words for it, the item's text, such as "Paired Priya's MacBook Pro". */
+    readonly label: string;
 }
 
 export interface HappyCloudOnboardingChatOption {
@@ -30,7 +46,12 @@ export interface HappyCloudOnboardingChatOption {
 export type HappyCloudOnboardingChatInput =
     | { readonly kind: "none" }
     | { readonly kind: "text"; readonly placeholder: string | null }
-    | { readonly kind: "options"; readonly options: readonly HappyCloudOnboardingChatOption[] };
+    | { readonly kind: "options"; readonly options: readonly HappyCloudOnboardingChatOption[] }
+    /**
+     * A setup step, by its onboarding gate's ID: its card under the agent's
+     * message. The step's own actions finish it; text may still be typed.
+     */
+    | { readonly kind: "step"; readonly step: string; readonly placeholder: string | null };
 
 /** The server the chat belongs to, under its current name. */
 /**
@@ -171,6 +192,7 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
     const role = item?.role;
     if (id === undefined || text === undefined || (role !== "agent" && role !== "user"))
         return undefined;
+    const step = stepResultRead(item?.step);
     return {
         id,
         role,
@@ -178,7 +200,23 @@ function itemRead(value: unknown): HappyCloudOnboardingChatItem | undefined {
         optionId: stringOf(item?.option_id) ?? null,
         replyTo: stringOf(item?.reply_to) ?? null,
         createdAt: stringOf(item?.created_at) ?? "",
+        ...(step && role === "user" ? { step: { ...step, label: step.label || text } } : {}),
+        ...(role === "agent" && stepIdRead(item?.step) ? { offers: stepIdRead(item?.step)! } : {}),
     };
+}
+
+function stepIdRead(value: unknown): string | undefined {
+    const id = typeof value === "string" ? value : stringOf(objectOf(value)?.id);
+    return id === undefined || id === "" ? undefined : id;
+}
+
+function stepResultRead(value: unknown): HappyCloudOnboardingChatStepResult | undefined {
+    const step = objectOf(value);
+    const id = stringOf(step?.id);
+    const outcome = step?.outcome;
+    if (id === undefined || id === "" || (outcome !== "done" && outcome !== "skipped"))
+        return undefined;
+    return { id, outcome, label: stringOf(step?.label) ?? "" };
 }
 
 function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
@@ -197,6 +235,11 @@ function inputRead(value: unknown): HappyCloudOnboardingChatInput | undefined {
                 return id === undefined || label === undefined ? [] : [{ id, label }];
             });
             return { kind: "options", options };
+        }
+        case "step": {
+            const step = stringOf(input.step);
+            if (step === undefined || step === "") return undefined;
+            return { kind: "step", step, placeholder: stringOf(input.placeholder) ?? null };
         }
         default:
             return undefined;

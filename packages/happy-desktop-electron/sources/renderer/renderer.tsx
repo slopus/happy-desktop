@@ -121,6 +121,8 @@ import {
     happyAgentOnboardingCovers,
     type HappyCloudOnboardingChatSnapshot,
     type HappyCloudOnboardingChatStore,
+    happyCloudOnboardingChatCards,
+    type HappyCloudOnboardingChatCard,
 } from "happy-desktop-state";
 import {
     CodeHighlightWorkers,
@@ -160,6 +162,8 @@ import {
     type MenuItem,
     SetupRestartContext,
     type SetupRestart,
+    type CloudOnboardingChatStepKind,
+    type CloudOnboardingChatStepProps,
 } from "happy-desktop-ui";
 import {
     happyArtifactPartition,
@@ -2077,14 +2081,44 @@ function desktopCloudConnectInTab(view: CloudConnectView | undefined): boolean {
 const pictureSubscribeNone = () => () => undefined;
 const pictureNone = () => undefined;
 
+const CHAT_STEP_KINDS: readonly CloudOnboardingChatStepKind[] = [
+    "profile",
+    "computer",
+    "mobileApp",
+    "inference",
+    "plugins",
+    "teammates",
+    "paymentMethod",
+    "payment",
+];
+
+/**
+ * A step's card as the transcript places it: finished, pointing further down,
+ * or live from the connected server's stores, and waiting until they are there.
+ */
+function desktopCloudChatStep(
+    card: HappyCloudOnboardingChatCard,
+    stepLive: ((gate: string) => CloudOnboardingChatStepProps | undefined) | undefined,
+): CloudOnboardingChatStepProps {
+    const kind = CHAT_STEP_KINDS.find((kind) => kind === card.gate) ?? "unknown";
+    const base = { id: card.gate, kind } as const;
+    if (card.state === "superseded") return { ...base, superseded: true };
+    if (card.state !== "live")
+        return { ...base, result: { outcome: card.state, label: card.label } };
+    return stepLive?.(card.gate) ?? base;
+}
+
 /** The onboarding chat's snapshot as its screen draws it, with the store's actions. */
 function desktopCloudChatProps(
     store: HappyCloudOnboardingChatStore,
     chat: HappyCloudOnboardingChatSnapshot,
     back: (() => void) | undefined,
     externalOpen: ((url: string) => void) | undefined,
+    /** A live step's card, once the chat's server is connected. */
+    stepLive?: (gate: string) => CloudOnboardingChatStepProps | undefined,
 ): NonNullable<CloudConnectScreenProps["chat"]> {
     const over = chat.completing || chat.completed !== undefined;
+    const cards = happyCloudOnboardingChatCards(chat);
     // An answer and the item it becomes share one row, keyed by what it
     // answers, so the bubble on its way turns into the item in place.
     const pending =
@@ -2094,14 +2128,22 @@ function desktopCloudChatProps(
             : undefined;
     return {
         messages: [
-            ...chat.items.map((item) => ({
-                id:
-                    item.role === "user" && item.replyTo !== null
-                        ? `answer-${item.replyTo}`
-                        : item.id,
-                role: item.role,
-                text: item.text,
-            })),
+            // A step's result is no bubble: the card it finished says it, in place.
+            ...chat.items.flatMap((item) => {
+                if (item.step) return [];
+                const card = cards.get(item.id);
+                return [
+                    {
+                        id:
+                            item.role === "user" && item.replyTo !== null
+                                ? `answer-${item.replyTo}`
+                                : item.id,
+                        role: item.role,
+                        text: item.text,
+                        ...(card ? { step: desktopCloudChatStep(card, stepLive) } : {}),
+                    },
+                ];
+            }),
             ...(pending
                 ? [
                       {
@@ -2119,7 +2161,7 @@ function desktopCloudChatProps(
             !chat.error &&
             (!chat.loaded || chat.status === "working" || pending !== undefined),
         input:
-            chat.input.kind === "text"
+            chat.input.kind === "text" || chat.input.kind === "step"
                 ? {
                       kind: "text",
                       value: chat.text,

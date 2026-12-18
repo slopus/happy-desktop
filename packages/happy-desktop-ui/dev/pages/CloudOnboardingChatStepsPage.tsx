@@ -6,12 +6,11 @@ import {
     type CloudOnboardingChatMessage,
     type CloudOnboardingChatProps,
 } from "../../src/CloudOnboardingChat";
-import {
-    HAPPY_CLOUD_ONBOARDING_CHAT_LANDING,
-    happyCloudOnboardingChatSteps,
-    type HappyAgentOnboardingGate,
-} from "happy-desktop-state";
-import type { CloudOnboardingChatStepProps } from "../../src/CloudOnboardingChatStep";
+import { useState } from "react";
+import type {
+    CloudOnboardingChatStepKind,
+    CloudOnboardingChatStepProps,
+} from "../../src/CloudOnboardingChatStep";
 import type { CloudOnboardingComputerBodyProps } from "../../src/CloudOnboardingComputer";
 import type {
     CloudOnboardingDiscoveredItem,
@@ -20,8 +19,8 @@ import type {
 import type { CloudOnboardingView } from "../../src/CloudOnboardingScreen";
 import { ThemeScope } from "../../src/ThemeScope";
 import {
-    CHAT_V3,
-    CHAT_V3_LEAD as CHAT_LEAD,
+    CHAT_V4,
+    CHAT_V4_LEAD as CHAT_LEAD,
     type ChatTranscript,
 } from "../cloudOnboardingChatTranscripts";
 import { ComponentPage, FullScreenSpecimen } from "../kit";
@@ -48,32 +47,6 @@ function frame(children: ReactNode) {
         </div>
     );
 }
-
-/** The transcript's first `count` items, drawn as the chat draws them. */
-function messages(chat: ChatTranscript, count = chat.items.length): CloudOnboardingChatMessage[] {
-    return chat.items.slice(0, count).map((item, index) => ({
-        id: `m${String(index)}`,
-        role: item.role,
-        text: item.text,
-    }));
-}
-
-/** What the agent's last shown message asks for. */
-function inputAfter(chat: ChatTranscript, count: number): CloudOnboardingChatInput {
-    const last = chat.items[count - 1];
-    return last?.role === "agent" && last.options
-        ? {
-              kind: "options",
-              options: last.options.map((label) => ({ id: label, label })),
-          }
-        : { kind: "none" };
-}
-
-const agent = (id: string, text: string): CloudOnboardingChatMessage => ({
-    id,
-    role: "agent",
-    text,
-});
 
 function rows(chatgpt?: string): CloudOnboardingProviderRow[] {
     return [
@@ -111,7 +84,8 @@ const PROVIDER_DIALOG = {
 
 function aiStep(view: Partial<Extract<CloudOnboardingView, { kind: "inference" }>>) {
     return {
-        id: "gate-inference",
+        id: "inference",
+        kind: "inference",
         serverLabel: "tallyhq",
         view: { kind: "inference", rows: rows(), ...view },
         action: { label: "Continue", onSelect: noop },
@@ -124,7 +98,8 @@ function computerStep(
     action?: CloudOnboardingChatStepProps["action"],
 ): CloudOnboardingChatStepProps {
     return {
-        id: "gate-computer",
+        id: "computer",
+        kind: "computer",
         serverLabel: "tallyhq",
         view: {
             kind: "computer",
@@ -149,67 +124,6 @@ const COMMAND = {
     unix: "curl -fsSL https://tallyhq.happy.engineering/join/7Q2K-9XWM | sh",
     windows: "irm https://tallyhq.happy.engineering/join/7Q2K-9XWM.ps1 | iex",
 } as const;
-
-type Gate = HappyAgentOnboardingGate;
-const common = {
-    scope: "member",
-    requirement: "optional",
-    blocking: false,
-    canComplete: true,
-} as const;
-
-/** The server's gates as the account reads them at one moment of Priya's setup. */
-function gates(computer: Gate["status"], inference: Gate["status"]): Gate[] {
-    return [
-        {
-            ...common,
-            id: "inference",
-            kind: "inference",
-            status: inference,
-            connected: inference === "done" ? ["claude"] : [],
-            signedIn: inference === "done" ? ["claude"] : [],
-        },
-        {
-            ...common,
-            id: "computer",
-            kind: "computer",
-            status: computer,
-            own: computer === "done",
-            shared: false,
-            computers:
-                computer === "done"
-                    ? [
-                          {
-                              id: "c1",
-                              name: "Priya's MacBook Pro",
-                              access: "private",
-                              status: "online",
-                              os: "macos",
-                              runsWork: true,
-                          },
-                      ]
-                    : [],
-            owner: true,
-        },
-    ];
-}
-
-/**
- * The chat at one moment: the conversation, then the steps as the server's
- * gates say they stand, through the same function every device uses.
- */
-function chatAt(
-    chat: ChatTranscript,
-    at: readonly Gate[],
-    pairsHere = true,
-): { messages: CloudOnboardingChatMessage[]; current?: Gate; here: boolean } {
-    const steps = happyCloudOnboardingChatSteps({ gates: at, pairsHere });
-    return {
-        messages: [...messages(chat), ...steps.messages],
-        ...(steps.current ? { current: steps.current.gate } : {}),
-        here: steps.current?.here ?? true,
-    };
-}
 
 const FOUND = (
     claude: CloudOnboardingDiscoveredItem["state"],
@@ -248,12 +162,31 @@ const FOUND = (
     { id: "custom", accounts: [], onOpen: noop },
 ];
 
+
 const READY = { kind: "ready", busy: false, onImport: noop } as const;
 
-const OPENING = chatAt(CHAT_LEAD, gates("open", "open"));
-const PAIRED = chatAt(CHAT_LEAD, gates("done", "open"));
-const SKIPPED_PAIRING = chatAt(CHAT_LEAD, gates("skipped", "open"));
-const ALL_DONE = chatAt(CHAT_LEAD, gates("done", "done"));
+const PHONE: CloudOnboardingChatStepProps = {
+    id: "mobileApp",
+    kind: "mobileApp",
+    serverLabel: "tallyhq",
+    view: {
+        kind: "mobileApp",
+        appStoreUrl: "https://apps.apple.com/app/happy-coding/id6748571505",
+        playStoreUrl: "https://play.google.com/store/apps/details?id=com.slopus.happy",
+        registered: false,
+        email: "priya@tallyhq.io",
+    },
+    later: { onSelect: noop },
+};
+
+/** The live state of each step that is still open, by gate. */
+type Live = Partial<Record<string, CloudOnboardingChatStepProps>>;
+
+const LIVE: Live = {
+    computer: computerStep({}),
+    inference: { ...aiStep({}), view: { kind: "inference", rows: FOUND(READY, READY) } },
+    mobileApp: PHONE,
+};
 
 type Chat = Omit<CloudOnboardingChatProps, "appearance">;
 const HANDLERS = {
@@ -263,6 +196,54 @@ const HANDLERS = {
     onComplete: noop,
     onRetry: noop,
 } as const;
+const avatar: CloudOnboardingChatAvatar = "founder";
+
+/**
+ * The chat after the transcript's first `count` items, as the client draws a
+ * read of it: an agent item that asked for a step ends with that step's card,
+ * done or skipped once the server's result for it came, pointing further down
+ * when the agent asked for it again, and otherwise live; the result itself is
+ * no bubble. Under the last item, what it asks for.
+ */
+function chatAt(chat: ChatTranscript, count: number, live: Live = {}): Chat {
+    const shown = chat.items.slice(0, count);
+    const messages = shown.flatMap((item, index): CloudOnboardingChatMessage[] => {
+        if (item.kind === "step" && item.role === "user") return [];
+        const id = `m${String(index)}`;
+        if (item.role !== "agent" || !item.step) return [{ id, role: item.role, text: item.text }];
+        const after = shown.slice(index + 1);
+        const result = after.findIndex((next) => next.kind === "step" && next.step === item.step);
+        const again = after.findIndex((next) => next.role === "agent" && next.step === item.step);
+        const kind = item.step as CloudOnboardingChatStepKind;
+        const outcome = after[result];
+        const step: CloudOnboardingChatStepProps =
+            again !== -1 && (result === -1 || again < result)
+                ? { id: item.step, kind, superseded: true }
+                : outcome
+                  ? {
+                        id: item.step,
+                        kind,
+                        result: { outcome: outcome.outcome ?? "done", label: outcome.text },
+                    }
+                  : { id: item.step, kind, ...(live[item.step] ?? LIVE[item.step]) };
+        return [{ id, role: "agent", text: item.text, step }];
+    });
+    const last = shown.at(-1);
+    const open = last?.role === "agent" && last.step !== undefined;
+    return {
+        ...HANDLERS,
+        avatar,
+        messages,
+        working: last?.role === "user",
+        input:
+            last?.role === "agent" && last.options
+                ? { kind: "options", options: last.options.map((label) => ({ id: label, label })) }
+                : open
+                  ? { kind: "text", value: "", placeholder: "Or ask anything" }
+                  : { kind: "none" },
+        ...(last?.kind === "complete" ? { complete: {} } : {}),
+    };
+}
 
 interface Specimen {
     /** The capture's file name, without the appearance. */
@@ -275,211 +256,166 @@ interface Specimen {
     readonly modes?: readonly ("light" | "dark")[];
 }
 
-const avatar: CloudOnboardingChatAvatar = "founder";
-const at = (moment: ReturnType<typeof chatAt>, step?: CloudOnboardingChatStepProps): Chat => ({
-    ...HANDLERS,
-    avatar,
-    messages: moment.messages,
-    working: step === undefined,
-    input: { kind: "none" },
-    ...(step ? { step } : {}),
-});
+const ALL = CHAT_LEAD.items.length;
+const IMPORTING = {
+    ...aiStep({}),
+    view: {
+        kind: "inference",
+        rows: FOUND({ kind: "importing" }, READY),
+    },
+} satisfies CloudOnboardingChatStepProps;
 
-const SPECIMENS: readonly Specimen[] = [
+/** The lead's chat, moment by moment: each pair of neighbours is one transition. */
+const FLOW: readonly Specimen[] = [
     {
         name: "opening",
         label: "a Opening",
-        detail: "chat-lead · the agent's first message and its options",
+        detail: "chat-v4-lead · the agent's first message and its options",
         modes: ["light", "dark"],
-        chat: {
-            ...HANDLERS,
-            avatar,
-            messages: messages(CHAT_LEAD, 1),
-            working: false,
-            input: inputAfter(CHAT_LEAD, 1),
-        },
+        chat: chatAt(CHAT_LEAD, 1),
+    },
+    {
+        name: "tapped",
+        label: "b Tapped",
+        detail: "after a · the options give way to Priya's answer, the dots where they were; nothing above moves",
+        chat: chatAt(CHAT_LEAD, 2),
     },
     {
         name: "typed-reply",
-        label: "b Typed reply",
-        detail: "chat-lead · Priya typed her own answer; the agent answered it and offers the next step",
-        chat: {
-            ...HANDLERS,
-            avatar,
-            messages: messages(CHAT_LEAD, 9),
-            working: false,
-            input: inputAfter(CHAT_LEAD, 9),
-        },
+        label: "c Typed reply",
+        detail: "Priya typed her own answer to the options; Happy is writing",
+        chat: chatAt(CHAT_LEAD, 4),
     },
     {
-        name: "complete",
-        label: "c Complete",
-        detail: "chat-lead · onboarding_complete: Complete under the agent's last message",
-        chat: {
-            ...HANDLERS,
-            avatar,
-            messages: messages(CHAT_LEAD),
-            working: false,
-            input: { kind: "none" },
-            complete: {},
-        },
-    },
-    {
-        name: "pair-computer",
-        label: "d Pair computer",
-        detail: "after Complete · gates: computer open, AI open · the computer first, on Desktop: Use this Mac, Advanced, Later",
+        name: "pair-card",
+        label: "d Pair card",
+        detail: "the agent asks for the computer step mid-conversation: its card under its words, one run, one face; text may still be typed",
         modes: ["light", "dark"],
-        chat: at(OPENING, computerStep({})),
+        chat: chatAt(CHAT_LEAD, 5),
     },
     {
         name: "pairing",
         label: "e Pairing",
-        detail: "Use this Mac tapped · the app sets this Mac up and joins it",
-        chat: at(OPENING, computerStep({ progress: { kind: "working", label: "Joining" } })),
+        detail: "Use this Mac tapped · the card works in place",
+        chat: chatAt(CHAT_LEAD, 5, {
+            computer: computerStep({ progress: { kind: "working", label: "Joining" } }),
+        }),
     },
     {
-        name: "pairing-by-command",
-        label: "e2 Pairing by command",
-        detail: "Advanced · another machine: the one-time command, the machine joining under it",
-        chat: at(
-            OPENING,
-            computerStep(
-                {
-                    setup: "command",
-                    access: "private",
-                    command: COMMAND,
-                    computers: [
-                        { id: "c1", name: "priya-mbp", os: "mac", state: { kind: "joining" } },
-                    ],
-                    onLocal: noop,
-                },
-                { label: "Continue", disabled: true, onSelect: noop },
-            ),
-        ),
+        name: "paired",
+        label: "f Paired",
+        detail: "after e · the server's result came in a read: the same card, done in place, at the height it had; Happy writes on",
+        chat: chatAt(CHAT_LEAD, 6),
     },
     {
-        name: "paired-import-ai",
-        label: "f Paired, import AI",
-        detail: "gates: computer done · Paired, said from the server's computer; the AI step finds Claude Code and Codex signed in on this Mac, one Import each",
+        name: "import-ai",
+        label: "g Import AI",
+        detail: "the agent asks for the AI step: Claude Code and Codex found on this Mac, one Import each",
         modes: ["light", "dark"],
-        chat: at(PAIRED, {
-            ...aiStep({}),
-            view: { kind: "inference", rows: FOUND(READY, READY) },
-        }),
+        chat: chatAt(CHAT_LEAD, 7),
     },
     {
-        name: "looking-for-ai",
-        label: "f2 Looking",
-        detail: "the AI step comes on screen · the look at this Mac, started as the card comes",
-        chat: at(PAIRED, {
-            ...aiStep({}),
-            view: { kind: "inference", rows: rows(), discover: { kind: "searching" } },
-        }),
+        name: "importing",
+        label: "h Importing",
+        detail: "Import on Claude Code tapped · the row works in place",
+        chat: chatAt(CHAT_LEAD, 7, { inference: IMPORTING }),
     },
     {
         name: "imported",
-        label: "g Imported",
-        detail: "Import on Claude Code tapped · the account the agents run on; the step moves on by itself",
-        chat: at(PAIRED, {
-            ...aiStep({}),
-            view: {
-                kind: "inference",
-                rows: FOUND(
-                    {
-                        kind: "connected",
-                        account: {
-                            id: "acct-claude",
-                            label: "Claude Max (priya@tallyhq.io)",
-                            detail: "Claude Code",
-                        },
-                    },
-                    READY,
-                ),
-            },
-        }),
+        label: "i Imported",
+        detail: "after h · the card done in place: Imported Claude Max (Claude Code)",
+        chat: chatAt(CHAT_LEAD, 8),
     },
     {
-        name: "landing-chief",
-        label: "h Landing",
-        detail: "gates: both done · Happy's last line and the dots while the server completes; the next frame is the Chief of Staff's chat",
+        name: "phone-and-question",
+        label: "j A question beside a card",
+        detail: "the phone card stays live while Priya asks about GitLab and seats",
+        chat: chatAt(CHAT_LEAD, 10),
+    },
+    {
+        name: "answered",
+        label: "k Answered",
+        detail: "the agent answers and asks about the phone with options; the phone card above stays where it was",
+        chat: chatAt(CHAT_LEAD, 11),
+    },
+    {
+        name: "complete",
+        label: "l Complete",
+        detail: "the agent called onboarding_complete, which the server takes only with no required step pending: its send-off, then Complete, which opens the Chief of Staff",
         modes: ["light", "dark"],
-        chat: {
-            ...at(ALL_DONE),
-            messages: [...ALL_DONE.messages, agent("landing", HAPPY_CLOUD_ONBOARDING_CHAT_LANDING)],
-        },
-    },
-    {
-        name: "pairing-skipped",
-        label: "i Pairing skipped",
-        detail: "gates: computer skipped (the server's skip) · nothing to import: Connect ChatGPT, then Use something else, Later",
-        chat: at(SKIPPED_PAIRING, aiStep({})),
-    },
-    {
-        name: "chatgpt-signing-in",
-        label: "i2 Signing in",
-        detail: "Connect ChatGPT tapped · ChatGPT's own sign-in in the browser; the card waits, with Cancel",
-        chat: at(
-            SKIPPED_PAIRING,
-            aiStep({
-                dialog: {
-                    ...PROVIDER_DIALOG,
-                    planBrowser: true,
-                    phase: "waiting",
-                    signIn: { url: "https://auth.openai.com/oauth/authorize" },
-                },
-            }),
-        ),
-    },
-    {
-        name: "something-else",
-        label: "i3 Something else",
-        detail: "Use something else · the other providers, each opening its own form",
-        chat: at(SKIPPED_PAIRING, {
-            ...aiStep({}),
-            view: { kind: "inference", rows: rows().filter((row) => row.id !== "chatgpt") },
-        }),
+        chat: chatAt(CHAT_LEAD, ALL),
     },
     {
         name: "second-device",
-        label: "j Same chat, second device",
+        label: "m Same chat, second device",
         tall: true,
-        detail: "opened fresh at f (a restart, a cleared profile, another Desktop): the conversation read from the account, the steps rebuilt from the same gates, the same step on screen",
-        // The gates as a second read of GET /v0/onboarding brings them.
-        chat: at(chatAt(CHAT_LEAD, JSON.parse(JSON.stringify(gates("done", "open"))) as Gate[]), {
-            ...aiStep({}),
-            view: { kind: "inference", rows: FOUND(READY, READY) },
-        }),
+        detail: "opened fresh on another Desktop: the transcript read from the account places every card; each card's state is the server's",
+        chat: chatAt(CHAT_LEAD, 8),
     },
-    {
-        name: "on-a-phone",
-        label: "k On a phone",
-        detail: "the model for a device that can't pair · the computer step says where it's done (mobile draws its own card later)",
-        chat: (() => {
-            const phone = chatAt(CHAT_LEAD, gates("open", "open"), false);
-            return { ...at(phone), working: false };
-        })(),
-    },
-    ...CHAT_V3.map(
+];
+
+const SPECIMENS: readonly Specimen[] = [
+    ...FLOW,
+    ...CHAT_V4.map(
         (chat): Specimen => ({
-            name: `v3-${chat.persona}`,
+            name: `v4-${chat.persona}`,
             tall: true,
-            label: `v3 ${chat.persona}`,
-            detail: `chat-v3-${chat.persona} · the whole conversation, then the step that follows it: the computer`,
-            chat: at(chatAt(chat, gates("open", "open")), {
-                ...computerStep({}),
-                serverLabel: chat.server,
-            }),
+            label: `v4 ${chat.persona}`,
+            detail: `chat-v4-${chat.persona} · the whole chat: questions and step cards as the agent interleaved them`,
+            chat: chatAt(chat, chat.items.length),
         }),
     ),
 ];
 
+/** The transitions, for stepping through on one live chat: each with what it shows after. */
+const TRANSITIONS: readonly { readonly name: string; readonly chat: Chat }[] = [
+    { name: "opening", chat: chatAt(CHAT_LEAD, 1) },
+    { name: "tap-to-reply", chat: chatAt(CHAT_LEAD, 2) },
+    { name: "reply-arrives", chat: chatAt(CHAT_LEAD, 3) },
+    { name: "pair-card", chat: chatAt(CHAT_LEAD, 5) },
+    {
+        name: "pairing",
+        chat: chatAt(CHAT_LEAD, 5, {
+            computer: computerStep({ progress: { kind: "working", label: "Joining" } }),
+        }),
+    },
+    { name: "card-done", chat: chatAt(CHAT_LEAD, 6) },
+    { name: "poll-refresh", chat: chatAt(CHAT_LEAD, 6) },
+    { name: "ai-card", chat: chatAt(CHAT_LEAD, 7) },
+    { name: "importing", chat: chatAt(CHAT_LEAD, 7, { inference: IMPORTING }) },
+    { name: "imported", chat: chatAt(CHAT_LEAD, 8) },
+];
+
+/** One chat that steps through the transitions on Next, for frame captures. */
+function LiveChat() {
+    const [at, atSet] = useState(0);
+    const moment = TRANSITIONS[at]!;
+    return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <button
+                data-live-next={at + 1 < TRANSITIONS.length ? TRANSITIONS[at + 1]!.name : ""}
+                onClick={() => atSet((at + 1) % TRANSITIONS.length)}
+                type="button"
+            >
+                Next: {TRANSITIONS[(at + 1) % TRANSITIONS.length]!.name}
+            </button>
+            <div data-live-at={moment.name} data-screen="live" style={WINDOW}>
+                {frame(
+                    <ThemeScope mode="light">
+                        <CloudOnboardingChat appearance="light" {...moment.chat} />
+                    </ThemeScope>,
+                )}
+            </div>
+        </div>
+    );
+}
+
 export function CloudOnboardingChatStepsPage() {
-    const flow = SPECIMENS.filter((specimen) => !specimen.name.startsWith("v3-"));
     let count = 0;
     const specimens = SPECIMENS.flatMap((specimen) =>
         (specimen.modes ?? ["light"]).map((mode) => {
             // The flow is numbered in its order; each full chat is named for its persona.
-            const screen = flow.includes(specimen)
+            const screen = FLOW.includes(specimen)
                 ? `final-${String(++count).padStart(2, "0")}-${specimen.name}-${mode}`
                 : specimen.name;
             return { ...specimen, mode, screen };
@@ -489,9 +425,10 @@ export function CloudOnboardingChatStepsPage() {
         <ComponentPage
             contract="Props only"
             number={componentNumber}
-            summary="The whole onboarding in the onboarding chat: the conversation, then every setup gate the server still asks for, as cards in the dock, in one fixed order derived from the server's gates."
+            summary="One agent-driven onboarding chat that interleaves questions and setup: a step's card stands under the agent message that asked for it, live, then done or skipped in the same place."
             title="CloudOnboardingChatStep"
         >
+            <LiveChat />
             {specimens.map((specimen, index) => (
                 <FullScreenSpecimen
                     detail={`${specimen.mode} · ${specimen.detail}`}
