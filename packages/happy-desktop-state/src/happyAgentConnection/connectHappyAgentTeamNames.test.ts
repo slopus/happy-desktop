@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { userIdsSchema, type User } from "@slopus/happy-agent-client";
 import { Value } from "@sinclair/typebox/value";
+import { happyMessagingChannelTitle } from "../messaging/messagingTypes.js";
+import type { HappyMessagingChannel } from "../messaging/messagingTypes.js";
 import { fakeHappyAgentDaemonCreate } from "../testing/fakeHappyAgentDaemon.js";
 import { connectHappyAgent } from "./connectHappyAgent.js";
 import type { HappyAgentConnection } from "./types.js";
@@ -10,7 +12,8 @@ import type { HappyAgentConnection } from "./types.js";
  * connection reads about them. A task an external user owns is listed beside
  * members' tasks, so its `ext_…` owner is read in the same batch as theirs;
  * that batch once failed as a whole in the client, every member in it was
- * recorded as deleted, and a mention of them read "@DELETED".
+ * recorded as deleted, and a mention of them read "@DELETED", as did the
+ * sidebar row of a direct message with them, which reads the same roster.
  */
 
 const opened: HappyAgentConnection[] = [];
@@ -77,4 +80,13 @@ it("keeps every teammate's name when a task an external user owns is read with t
             [STEVE, "Steve"],
         ]),
     );
+    // A direct message with Ann is titled by the roster the messaging store reads.
+    const team = connection.team();
+    const roster = new Map(team.members.map((member) => [member.id, member]));
+    const dm = {
+        kind: "dm",
+        name: null,
+        dmUserIds: [VIEWER, ANN],
+    } as unknown as HappyMessagingChannel;
+    expect(happyMessagingChannelTitle(dm, roster, team.viewerId)).toBe("Ann");
 });
