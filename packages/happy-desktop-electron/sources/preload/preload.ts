@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
 import {
     appVersionArgument,
+    installIdArgument,
     buildIdentityArgument,
     debugMetricsArgument,
     doNotTrackArgument,
@@ -74,6 +75,9 @@ const appVersion = process.argv
     .find((value) => value.startsWith(appVersionArgument))
     ?.slice(appVersionArgument.length);
 const debugMetricsEnabled = process.argv.includes(debugMetricsArgument);
+const installId = process.argv
+    .find((value) => value.startsWith(installIdArgument))
+    ?.slice(installIdArgument.length);
 
 const bridge: HappyDesktopBridge = {
     liveWindowId: process.argv
@@ -91,6 +95,7 @@ const bridge: HappyDesktopBridge = {
         : {}),
     ...(identity ? { buildIdentity: identity } : {}),
     ...(appVersion ? { appVersion } : {}),
+    ...(installId ? { installId } : {}),
     ...(process.platform === "darwin"
         ? { trafficLightPosition: desktopMacosTrafficLightPosition }
         : {}),

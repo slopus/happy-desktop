@@ -733,6 +733,9 @@ export const buildIdentityArgument = "--happy-build-identity=";
 /** Launch argument prefix carrying the native app's version into the preload. */
 export const appVersionArgument = "--happy-app-version=";
 
+/** Launch argument prefix carrying this installation's ID into the preload. */
+export const installIdArgument = "--happy-install-id=";
+
 /** Launch argument saying this shell signs in to and talks to Happy Cloud itself. */
 export const happyCloudArgument = "--happy-cloud";
 
@@ -1178,6 +1181,12 @@ export interface HappyDesktopBridge {
      * Absent from shells older than this field.
      */
     readonly appVersion?: string;
+    /**
+     * This installation's ID, made once and kept by the shell. Its Happy Cloud
+     * sign-ins name it as `deviceId`, so a server lists this app as the device
+     * `i-<installId>`. Absent from shells older than this field.
+     */
+    readonly installId?: string;
     /**
      * This run was started with `DO_NOT_TRACK` set, so analytics stays off
      * for the window's whole life, whatever Settings says. Fixed at launch.

@@ -37,7 +37,7 @@ import {
     happyCloudCreate,
     happyCloudOnboardingChatCallRead,
 } from "./happyCloud";
-import { happyCloudDeviceCreate } from "./happyCloudDevice";
+import { happyCloudDeviceCreate, happyCloudInstallIdRead } from "./happyCloudDevice";
 import { happyCloudDeviceSignInCreate } from "./happyCloudDeviceSignIn";
 import { happyCloudPhonePairingCreate } from "./happyCloudPhonePairing";
 import { happyCloudVaultCreate } from "./happyCloudVault";
@@ -65,6 +65,7 @@ import {
 } from "./runtimeValidation";
 import {
     appVersionArgument,
+    installIdArgument,
     buildIdentityArgument,
     debugMetricsArgument,
     doNotTrackArgument,
@@ -514,8 +515,11 @@ const serverOAuthRedirect = new URL(serverOAuthRedirectUri);
  * stay in memory like every team server's; the servers the person added are
  * remembered in a file.
  */
-const cloudDevice = happyCloudDeviceCreate(app.getVersion(), (input, init) =>
-    net.fetch(input instanceof URL ? input.href : input, init),
+const installId = happyCloudInstallIdRead(join(app.getPath("userData"), "install-id"));
+const cloudDevice = happyCloudDeviceCreate(
+    app.getVersion(),
+    (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+    installId,
 );
 const happyCloud = happyCloudCreate({
     listPath: join(app.getPath("userData"), "happy-cloud-servers.json"),
@@ -1491,6 +1495,7 @@ function localWindowCreate(bounds?: DesktopWindowBounds) {
             additionalArguments: [
                 `${liveWindowArgument}${liveWindowId}`,
                 `${appVersionArgument}${app.getVersion()}`,
+                `${installIdArgument}${installId}`,
                 ...(buildIdentity
                     ? [`${buildIdentityArgument}${JSON.stringify(buildIdentity)}`]
                     : []),
