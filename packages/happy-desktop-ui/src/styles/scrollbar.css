@@ -102,6 +102,20 @@
     }
 }
 
+/* The sidebar scrolls with no bar at all (Steve, 2026-12-18): wheel, trackpad
+   and keyboard still scroll it, and its rows hold an even inset on both sides
+   with no lane to keep. */
+.happy-sidebar__body-viewport::-webkit-scrollbar {
+    display: none;
+    width: 0;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+    .happy-sidebar__body-viewport {
+        scrollbar-width: none;
+    }
+}
+
 /* A vertical scrollport keeps its gutter before it overflows, so content never
    rewraps when the bar arrives or leaves. Weightless, so a scrollport that is
    clipped in some state, rather than scrolled, can give the lane back. */

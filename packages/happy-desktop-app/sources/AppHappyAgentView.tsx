@@ -5484,11 +5484,8 @@ export function AppHappyAgentView(props: AppHappyAgentViewProps) {
                   placeholder: "Search",
                   ...(sidebarVisibility.hidden ? {} : { shortcut: APP_SHORTCUTS.paletteOpen }),
                   shortcutCaps: APP_SHORTCUTS.paletteOpen.caps,
-                  extraItems: sidebarLayout.space.hidden.flatMap((key) => {
-                      const row = sidebarLayoutEntries?.blocks.get(key)?.[0];
-                      return row ? [row] : [];
-                  }),
-                  onSearchEverywhere: (query: string) => windowSearch(query),
+                  // The field always searches everywhere: it opens the palette.
+                  onOpen: () => commandPaletteStore.paletteOpen(),
               }
             : undefined;
     // Search heads the old sidebar, and opens the same palette as ⌘K.

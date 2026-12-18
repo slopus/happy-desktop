@@ -48,6 +48,7 @@ import { sidebarSectionsReuser } from "./sidebarSectionsReuser";
 import { SidebarIconGrid } from "./SidebarIconGrid";
 import {
     SidebarSearchField,
+    SidebarSearchLauncher,
     sidebarSearchResults,
     type SidebarSearchFieldConfig,
 } from "./SidebarSearchField";
@@ -3823,6 +3824,47 @@ export function Sidebar(props: SidebarProps) {
         return { slots, ...(home ? { home } : {}), startY: pointerY - origin };
     };
 
+    // A pinned tile carried out of its grid lands between rows, as a carried
+    // row does: the line says where, and nothing moves until the drop.
+    const [tileDrop, tileDropSet] = useState<SidebarDropSlot>();
+    const tileCarry = (id: string, clientX: number, clientY: number): boolean => {
+        const grid = previewRoot.current?.querySelector<HTMLElement>(
+            `[data-happy-desktop-ui="sidebar-icon-grid"]:has([data-item-id="${CSS.escape(id)}"])`,
+        );
+        const bounds = grid?.getBoundingClientRect();
+        const inside =
+            bounds !== undefined &&
+            clientX >= bounds.left &&
+            clientX <= bounds.right &&
+            clientY >= bounds.top &&
+            clientY <= bounds.bottom;
+        const source = local.sections.find((section) =>
+            section.items.some((item) => item.id === id),
+        );
+        const across =
+            grid && !inside && source ? dropSlotsOf(grid, source.id, id, clientY) : undefined;
+        const target = across
+            ? dropSlotNearest(
+                  across.slots.filter(
+                      (slot) =>
+                          local.sections.find((section) => section.id === slot.sectionId)
+                              ?.layout !== "icons",
+                  ),
+                  across.startY,
+              )
+            : undefined;
+        if (target?.sectionId !== tileDrop?.sectionId || target?.afterId !== tileDrop?.afterId) {
+            if (target) haptic("selection");
+            tileDropSet(target);
+        }
+        return target !== undefined;
+    };
+    const tileCarryEnd = (id: string, commit: boolean): void => {
+        if (commit && tileDrop)
+            local.onItemReorder?.(tileDrop.sectionId, { id, afterId: tileDrop.afterId });
+        tileDropSet(undefined);
+    };
+
     const dragStart = (
         event: ReactPointerEvent<HTMLElement>,
         listId: SidebarListId,
@@ -4962,6 +5004,14 @@ export function Sidebar(props: SidebarProps) {
                         if (event.target === event.currentTarget) dragCancel(event);
                     }}
                 >
+                    {tileDrop ? (
+                        <span
+                            aria-hidden="true"
+                            className="happy-sidebar__drop-line"
+                            data-happy-desktop-ui="sidebar-drop-line"
+                            style={{ top: tileDrop.y }}
+                        />
+                    ) : null}
                     {local.bodyLeading ? (
                         <div
                             className="happy-sidebar__body-leading"
@@ -4975,35 +5025,52 @@ export function Sidebar(props: SidebarProps) {
                             className="happy-sidebar__search"
                             data-happy-desktop-ui="sidebar-search"
                         >
-                            <SidebarSearchField
-                                activeDescendant={
-                                    searching && searchChoices > 0
-                                        ? `${searchResultsId}-${String(searchAt)}`
-                                        : undefined
-                                }
-                                inputRef={searchInput}
-                                onChange={(value) => {
-                                    setSearchQuery(value);
-                                    setSearchHighlight(0);
-                                    searchArrowRefresh();
-                                }}
-                                onKeyDown={searchKeyDown}
-                                placeholder={local.searchField.placeholder}
-                                resultsId={searchResultsId}
-                                shortcutCaps={
-                                    local.searchField.shortcut?.caps ??
-                                    local.searchField.shortcutCaps
-                                }
-                                value={searchQuery}
-                            />
+                            {local.searchField.onOpen ? (
+                                <SidebarSearchLauncher
+                                    onOpen={local.searchField.onOpen}
+                                    placeholder={local.searchField.placeholder}
+                                    {...((local.searchField.shortcut?.caps ??
+                                    local.searchField.shortcutCaps)
+                                        ? {
+                                              shortcutCaps:
+                                                  local.searchField.shortcut?.caps ??
+                                                  local.searchField.shortcutCaps,
+                                          }
+                                        : {})}
+                                />
+                            ) : (
+                                <SidebarSearchField
+                                    activeDescendant={
+                                        searching && searchChoices > 0
+                                            ? `${searchResultsId}-${String(searchAt)}`
+                                            : undefined
+                                    }
+                                    inputRef={searchInput}
+                                    onChange={(value) => {
+                                        setSearchQuery(value);
+                                        setSearchHighlight(0);
+                                        searchArrowRefresh();
+                                    }}
+                                    onKeyDown={searchKeyDown}
+                                    placeholder={local.searchField.placeholder}
+                                    resultsId={searchResultsId}
+                                    shortcutCaps={
+                                        local.searchField.shortcut?.caps ??
+                                        local.searchField.shortcutCaps
+                                    }
+                                    value={searchQuery}
+                                />
+                            )}
                             {local.searchField.shortcut ? (
                                 <WindowShortcuts
                                     actions={[
                                         {
-                                            run: () => {
-                                                searchInput.current?.focus();
-                                                searchInput.current?.select();
-                                            },
+                                            run:
+                                                local.searchField.onOpen ??
+                                                (() => {
+                                                    searchInput.current?.focus();
+                                                    searchInput.current?.select();
+                                                }),
                                             shortcut: local.searchField.shortcut,
                                         },
                                     ]}
@@ -5543,6 +5610,12 @@ export function Sidebar(props: SidebarProps) {
                                                           local.onItemReorder?.(section.id, move)
                                                     : undefined
                                             }
+                                            {...(local.onItemReorder && local.itemDragAcrossSections
+                                                ? {
+                                                      onCarry: tileCarry,
+                                                      onCarryEnd: tileCarryEnd,
+                                                  }
+                                                : {})}
                                             onSelect={local.onItemSelect}
                                         />
                                     ) : null}

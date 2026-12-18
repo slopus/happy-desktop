@@ -203,6 +203,9 @@ scrollport keeps the browser's own bar, painted by the one shared rule in
 to draw a DOM thumb, position a thumb from scroll events or observers, or toggle
 scrollbar visibility from script. See `DESIGN.md` → "The scrollbar".
 
+Exception (authorized by Steve, 2026-12-18): the sidebar's body draws no
+scrollbar at all; `scrollbar.css` hides it with CSS, and it still scrolls.
+
 ## Icons
 
 Every icon is a font glyph from the two families Happy itself uses — Ionicons

@@ -14,6 +14,11 @@ export interface SidebarSearchFieldConfig {
     readonly extraItems?: readonly SidebarItem[];
     /** The last result: the same words searched through everything the window can find. */
     readonly onSearchEverywhere?: (query: string) => void;
+    /**
+     * Makes the field the window's own search rather than a filter over the
+     * sidebar: a click or the chord calls this, and nothing is typed here.
+     */
+    readonly onOpen?: () => void;
 }
 
 export interface SidebarSearchFieldProps {
@@ -36,7 +41,7 @@ export interface SidebarSearchFieldProps {
 export function SidebarSearchField({ inputRef, ...props }: SidebarSearchFieldProps) {
     return (
         <label className="happy-sidebar-search" data-happy-desktop-ui="sidebar-search-field">
-            <Icon className="happy-sidebar-search__icon" name="search" size={14} />
+            <Icon className="happy-sidebar-search__icon" name="search" size={16} />
             <input
                 aria-activedescendant={props.activeDescendant}
                 aria-autocomplete="list"
@@ -63,6 +68,36 @@ export function SidebarSearchField({ inputRef, ...props }: SidebarSearchFieldPro
                 />
             ) : null}
         </label>
+    );
+}
+
+/**
+ * The same field as a button that opens the window's search, for a sidebar
+ * whose search always looks everywhere.
+ */
+export function SidebarSearchLauncher(props: {
+    readonly placeholder: string;
+    readonly shortcutCaps?: string;
+    readonly onOpen: () => void;
+}) {
+    return (
+        <button
+            className="happy-sidebar-search"
+            data-happy-desktop-ui="sidebar-search-field"
+            data-launcher=""
+            onClick={props.onOpen}
+            type="button"
+        >
+            <Icon className="happy-sidebar-search__icon" name="search" size={16} />
+            <span className="happy-sidebar-search__placeholder">{props.placeholder}</span>
+            {props.shortcutCaps ? (
+                <KeyCap
+                    className="happy-sidebar-search__shortcut"
+                    decorative
+                    keys={props.shortcutCaps}
+                />
+            ) : null}
+        </button>
     );
 }
 

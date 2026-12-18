@@ -444,6 +444,9 @@ size between states or surfaces.
   is supported: Chromium stops honouring the pseudo-elements on any element that
   sets either. Only engines without them get the standard properties, from the
   same file.
+- The sidebar's body is the one exception (Steve, 2026-12-18): it scrolls with
+  no bar at all, hidden by the same file, and holds the panel inset on both
+  sides with no lane.
 - Pierre's code columns live in third-party shadow DOM, which page rules do not
   reach; the same file is inlined into their stylesheet, so they wear the
   identical bar.

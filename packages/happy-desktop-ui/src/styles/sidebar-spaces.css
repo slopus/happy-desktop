@@ -109,9 +109,10 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
-    /* The rows that follow sit a section's gap below the tiles' own bottom
-       edge, not tucked under them. */
-    padding: 4px var(--happy-panel-inset) 8px;
+    /* Edge to edge with the search field and the rows' pill above and below,
+       and a section's gap clear of each: the field's margin and this padding
+       above, the next section's margin below. */
+    padding: 4px 0 0;
 }
 
 .happy-sidebar-icon-grid__cell {
@@ -133,7 +134,7 @@
     border-radius: 10px;
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
-    cursor: default;
+    cursor: pointer;
     transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
     touch-action: none;
 }
@@ -271,12 +272,12 @@
     display: flex;
     flex: 1;
     align-items: center;
+    /* A row's own columns: the glass in the faces' 20px lane, the words where
+       the rows' names start, the chord's cap on the rows' trailing column. */
     gap: 8px;
     min-width: 0;
-    height: 38px;
-    /* The chord's cap stands a corner's radius clear of the field's right
-       edge, top and bottom, beside the curve rather than in it. */
-    padding: 0 var(--happy-sidebar-row-radius) 0 var(--happy-panel-row-padding);
+    height: 40px;
+    padding: 0 var(--happy-panel-row-padding) 0 var(--happy-sidebar-row-leading);
     border-radius: var(--happy-sidebar-row-radius);
     background: color-mix(in srgb, var(--text) 6%, transparent);
     color: var(--text-secondary);
@@ -292,8 +293,10 @@
     box-shadow: inset 0 0 0 1px var(--divider);
 }
 
+/* The 16px glass centred in the faces' 20px lane. */
 .happy-sidebar-search__icon {
     flex: none;
+    margin: 0 2px;
 }
 
 .happy-sidebar-search__input {
@@ -305,8 +308,23 @@
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     outline: none;
+}
+
+/* The launcher's words stand where the field's placeholder would. */
+.happy-sidebar-search[data-launcher] {
+    border: 0;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.happy-sidebar-search__placeholder {
+    flex: 1;
+    min-width: 0;
+    color: var(--text-secondary);
+    font-size: 14px;
 }
 
 .happy-sidebar-search__input::placeholder {
@@ -355,7 +373,8 @@
 .happy-sidebar__compose-divider {
     flex: none;
     height: 1px;
-    margin: 12px var(--happy-panel-row-padding) 6px;
+    /* Spans from the faces' lane to the rows' trailing column. */
+    margin: 12px var(--happy-panel-row-padding) 6px var(--happy-sidebar-row-leading);
     background: var(--divider);
 }
 
@@ -382,6 +401,17 @@
 .happy-sidebar[data-row-size="roomy"] .happy-sidebar__item {
     height: 40px;
     border-radius: var(--happy-sidebar-row-radius);
+}
+
+/* The cap's box, which shows, ends on the trailing column with the field's. */
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__item-shortcut {
+    margin-right: 0;
+}
+
+/* A taller row reads its name a size up. */
+.happy-sidebar[data-row-size="roomy"] .happy-sidebar__item-label {
+    font-size: 14px;
+    line-height: 18px;
 }
 
 .happy-sidebar[data-row-size="roomy"] .happy-sidebar__tree-drag-surface,

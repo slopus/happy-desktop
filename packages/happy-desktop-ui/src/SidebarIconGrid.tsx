@@ -15,6 +15,13 @@ export interface SidebarIconGridProps {
     readonly onAction?: (id: string) => void;
     /** An empty grid's one line, saying how to fill it. */
     readonly emptyLabel?: string;
+    /**
+     * A tile carried out of the grid, at the pointer's client position: true
+     * when the sidebar shows a place outside the grid where it would land.
+     */
+    readonly onCarry?: (id: string, clientX: number, clientY: number) => boolean;
+    /** The carry ended; `commit` lands the tile where `onCarry` last showed. */
+    readonly onCarryEnd?: (id: string, commit: boolean) => void;
 }
 
 /** How far the pointer travels before a press becomes a drag. */
@@ -29,6 +36,8 @@ interface GridDrag {
     /** Every tile's box when the drag began, by index: the slots tiles move between. */
     readonly slots: readonly DOMRect[];
     moved: boolean;
+    /** Over a landing place outside the grid, which `onCarry` showed. */
+    out: boolean;
     to: number;
     dx: number;
     dy: number;
@@ -83,6 +92,7 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             startY: event.clientY,
             slots,
             moved: false,
+            out: false,
             to: index,
             dx: 0,
             dy: 0,
@@ -94,12 +104,16 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
         const dy = event.clientY - drag.startY;
         if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
         const origin = drag.slots[drag.from]!;
-        const to = slotNearest(
-            drag.slots,
-            origin.x + origin.width / 2 + dx,
-            origin.y + origin.height / 2 + dy,
-        );
-        setDrag({ ...drag, moved: true, dx, dy, to });
+        // Out over the rows, the other tiles go back to their own slots.
+        const out = props.onCarry?.(drag.id, event.clientX, event.clientY) ?? false;
+        const to = out
+            ? drag.from
+            : slotNearest(
+                  drag.slots,
+                  origin.x + origin.width / 2 + dx,
+                  origin.y + origin.height / 2 + dy,
+              );
+        setDrag({ ...drag, moved: true, out, dx, dy, to });
     };
     const finish = (event: ReactPointerEvent<HTMLButtonElement>, commit: boolean) => {
         if (!drag || drag.pointerId !== event.pointerId) return;
@@ -107,7 +121,8 @@ export function SidebarIconGrid(props: SidebarIconGridProps) {
             event.currentTarget.releasePointerCapture(event.pointerId);
         if (drag.moved) {
             suppressClick.current = true;
-            if (commit && drag.to !== drag.from) {
+            if (props.onCarryEnd) props.onCarryEnd(drag.id, commit && drag.out);
+            if (commit && !drag.out && drag.to !== drag.from) {
                 const rest = props.items.filter((item) => item.id !== drag.id);
                 props.onReorder?.({
                     id: drag.id,
