@@ -116,10 +116,13 @@ export function MessageMediaItem(props: {
     onContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
     /** The message's time, as a pill over this picture's lower end. */
     time?: string;
+    /** What follows the time in its pill, such as an own message's ticks. */
+    timeTrailing?: ReactNode;
 }) {
     const time = props.time ? (
         <span className="happy-message__media-time" data-happy-desktop-ui="message-media-time">
             {props.time}
+            {props.timeTrailing}
         </span>
     ) : null;
     const content = props.image.url ? (
@@ -779,13 +782,14 @@ export function Message(props: MessageProps) {
     /* The room the words keep after their last one: none when the time sits on a card. */
     const bodyTrailingMeta =
         peerMode && local.linkPreview?.timeOnCard === true ? null : inlineIncomingHoverMeta;
+    const receiptTicks = receiptShown ? (
+        <MessageReceiptTicks receipt={local.receipt} state={receiptState()} />
+    ) : null;
     const peerTime =
         peerMode && local.time ? (
             <span className="happy-message__peer-time" data-happy-desktop-ui="message-peer-time">
                 {local.time}
-                {receiptShown ? (
-                    <MessageReceiptTicks receipt={local.receipt} state={receiptState()} />
-                ) : null}
+                {receiptTicks}
             </span>
         ) : null;
     const bodyNode =
@@ -1136,7 +1140,7 @@ export function Message(props: MessageProps) {
                                 bodyNode === null &&
                                 local.time &&
                                 position === shownImages.length - 1
-                                    ? { time: local.time }
+                                    ? { time: local.time, timeTrailing: receiptTicks }
                                     : {})}
                             />
                         )}
@@ -1157,6 +1161,7 @@ export function Message(props: MessageProps) {
                                 data-happy-desktop-ui="message-media-time"
                             >
                                 {local.time}
+                                {receiptTicks}
                             </span>
                         ) : null}
                     </div>

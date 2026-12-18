@@ -102,6 +102,8 @@ const ASK_MOST = 100;
 const HINT_INTERVAL_MS = 2_000;
 /** Rows mounting together are asked about together. */
 const SHOW_BATCH_MS = 30;
+/** A switch the server has not answered by then is given up, and the policy asked for again. */
+const SWITCH_DEADLINE_MS = 10_000;
 const EVENTS = [
     "receipts.updated",
     "receipts.reset",
@@ -229,12 +231,18 @@ export function happyReceiptsStoreCreate(deps: {
         reads: undefined,
         saving: false,
     };
+    /** The policy as the server last stated it. */
+    let confirmed: HappyReceiptsPolicy | undefined;
+    /** The conversation's switch as the reader set it, until the server answers. */
+    let switching: boolean | undefined;
     /** The reader's messages on screen, each with how many rows show it, newest shown last. */
     const shown = new Map<string, number>();
-    /** Shown and not asked about yet. */
+    /** Shown again and not asked about since. */
     const fresh = new Set<string>();
     let following: AbortController | undefined;
-    let asking = false;
+    /** The signal of the subscription now following; an ask belongs to one. */
+    let followSignal: AbortSignal | undefined;
+    let askingFor: AbortSignal | undefined;
     let askAll = false;
     let askedAt = 0;
     let showTimer: ReturnType<typeof setTimeout> | undefined;
@@ -248,8 +256,32 @@ export function happyReceiptsStoreCreate(deps: {
         for (const listener of listeners) listener();
     };
 
-    const policyPublish = (policy: HappyReceiptsPolicy): HappyReceiptsPolicy =>
-        policySame(snapshot.policy, policy) ? snapshot.policy! : policy;
+    /** The confirmed policy with the reader's unanswered switch laid over it, keeping its identity. */
+    const policyShown = (): HappyReceiptsPolicy | undefined => {
+        if (confirmed === undefined) return undefined;
+        const next =
+            switching === undefined || switching === confirmed.conversation
+                ? confirmed
+                : { ...confirmed, conversation: switching };
+        return policySame(snapshot.policy, next) ? snapshot.policy : next;
+    };
+
+    /**
+     * Takes a policy the server stated. Who may be named on a hover can have
+     * changed with it, so a hover's answer held or on its way is dropped.
+     */
+    const policyAdopt = (policy: HappyReceiptsPolicy): boolean => {
+        const changed = !policySame(confirmed, policy);
+        confirmed = policy;
+        if (changed) readsAsk += 1;
+        return changed;
+    };
+
+    /** Forgets who read what: a reset, a switch, or a refusal may have changed it. */
+    const readsDrop = (): void => {
+        readsAsk += 1;
+        if (snapshot.reads !== undefined) publish({ ...snapshot, reads: undefined });
+    };
 
     /** Lays answered states over what is held, keeping each unchanged one's identity. */
     const messagesPublish = (
@@ -259,7 +291,15 @@ export function happyReceiptsStoreCreate(deps: {
     ): void => {
         let changed = false;
         const messages = new Map(snapshot.messages);
+        // Rows that left are forgotten here rather than as they leave, so
+        // scrolling publishes nothing.
+        for (const id of messages.keys())
+            if (!shown.has(id)) {
+                messages.delete(id);
+                changed = true;
+            }
         for (const id of asked) {
+            if (!shown.has(id)) continue;
             const before = messages.get(id);
             const after = answered.get(id);
             if (after === undefined) {
@@ -272,8 +312,9 @@ export function happyReceiptsStoreCreate(deps: {
                 changed = true;
             }
         }
-        const kept = policyPublish(policy);
-        if (!changed && kept === snapshot.policy) return;
+        const policyChanged = policyAdopt(policy);
+        const kept = policyShown();
+        if (!changed && !policyChanged && kept === snapshot.policy) return;
         publish({
             ...snapshot,
             policy: kept,
@@ -282,7 +323,16 @@ export function happyReceiptsStoreCreate(deps: {
                     ? MESSAGES_NONE
                     : messages
                 : snapshot.messages,
+            ...(policyChanged ? { reads: undefined } : {}),
         });
+    };
+
+    /** The conversation is not the reader's to see: nothing about it is kept. */
+    const unseenPublish = (): void => {
+        confirmed = undefined;
+        switching = undefined;
+        readsAsk += 1;
+        publish({ policy: undefined, messages: MESSAGES_NONE, reads: undefined, saving: false });
     };
 
     /** One ask for `ids` (or none, for the policy alone). */
@@ -297,21 +347,30 @@ export function happyReceiptsStoreCreate(deps: {
                 try {
                     return receiptsRead(await request("GET", path, undefined, undefined, signal));
                 } catch (error) {
-                    if (unseen(error)) return null;
+                    if (unseen(error)) return "unseen" as const;
+                    // A server that wants message IDs refuses the policy alone: not
+                    // worth asking again, and it keeps no switch to offer.
+                    if (
+                        ids.length === 0 &&
+                        error instanceof HappyCloudRequestRefusal &&
+                        error.status === 400
+                    )
+                        return undefined;
                     throw error;
                 }
             },
             noop,
         );
-        if (signal.aborted || answer === undefined || answer === null) return;
-        messagesPublish(ids, answer.messages, answer.policy);
+        if (signal.aborted || answer === undefined) return;
+        if (answer === "unseen") unseenPublish();
+        else messagesPublish(ids, answer.messages, answer.policy);
     };
 
     /** Asks about every message on screen, or only the fresh ones, and again for every ask made meanwhile. */
     const ask = (): void => {
-        if (asking || following === undefined) return;
-        const signal = following.signal;
-        asking = true;
+        const signal = followSignal;
+        if (signal === undefined || signal.aborted || askingFor === signal) return;
+        askingFor = signal;
         void (async () => {
             try {
                 while (!signal.aborted && (askAll || fresh.size > 0)) {
@@ -326,7 +385,7 @@ export function happyReceiptsStoreCreate(deps: {
                         await askOnce(newest.slice(Math.max(0, at - ASK_MOST), at), signal);
                 }
             } finally {
-                asking = false;
+                if (askingFor === signal) askingFor = undefined;
             }
         })().catch(noop);
     };
@@ -354,6 +413,7 @@ export function happyReceiptsStoreCreate(deps: {
     const followLoop = async (signal: AbortSignal): Promise<void> => {
         let dropped = false;
         for await (const input of sync.follow({ signal, events: [...EVENTS] })) {
+            if (signal.aborted) return;
             if (input.kind === "bootstrap" || input.kind === "reconcile") {
                 dropped = false;
                 askAllNow();
@@ -374,10 +434,21 @@ export function happyReceiptsStoreCreate(deps: {
                         : payload?.channelId === conversation.channelId;
                 switch (event.type) {
                     case "receipts.reset":
+                        readsDrop();
                         askAllNow();
                         break;
                     case "receipts.updated":
-                        if (here) askAllNow();
+                        // An agent conversation's switch is its root's, which the
+                        // event names: a subtask cannot tell its root's ID from
+                        // here, so any agent conversation's switch asks again.
+                        if (
+                            conversation.kind === "agent"
+                                ? typeof payload?.agentId === "string"
+                                : here
+                        ) {
+                            readsDrop();
+                            askAllNow();
+                        }
                         break;
                     case "conversation.seen":
                     case "messaging.seen.updated":
@@ -407,6 +478,7 @@ export function happyReceiptsStoreCreate(deps: {
             if (following === undefined) {
                 following = new AbortController();
                 const signal = AbortSignal.any([following.signal, life.signal]);
+                followSignal = signal;
                 // Following answers at once with a bootstrap or a reconcile,
                 // which asks the first time.
                 void followLoop(signal).catch(noop);
@@ -416,6 +488,7 @@ export function happyReceiptsStoreCreate(deps: {
                 if (listeners.size > 0) return;
                 following?.abort();
                 following = undefined;
+                followSignal = undefined;
                 clearTimeout(hintTimer);
                 hintTimer = undefined;
             };
@@ -426,7 +499,9 @@ export function happyReceiptsStoreCreate(deps: {
             // A row shown again moves to the newest end.
             shown.delete(messageId);
             shown.set(messageId, count + 1);
-            if (count === 0 && !snapshot.messages.has(messageId)) {
+            // A row coming back keeps its last state on screen until the
+            // server says what it is now.
+            if (count === 0) {
                 fresh.add(messageId);
                 if (showTimer === undefined)
                     showTimer = setTimeout(() => {
@@ -449,6 +524,8 @@ export function happyReceiptsStoreCreate(deps: {
         messageReadsOpen(messageId) {
             if (life.signal.aborted || snapshot.policy?.enabled !== true) return;
             const ticket = ++readsAsk;
+            // The same message's last answer stays while the new one comes;
+            // anything that could make it wrong has already dropped it.
             if (snapshot.reads?.messageId !== messageId)
                 publish({ ...snapshot, reads: { messageId } });
             void (async () => {
@@ -463,6 +540,9 @@ export function happyReceiptsStoreCreate(deps: {
                         ),
                     );
                     if (ticket !== readsAsk || answer === undefined) return;
+                    // This answer was made under the policy it carries, so it
+                    // stands even when that policy is news.
+                    policyAdopt(answer.policy);
                     const receipt: HappyMessageReceipt = {
                         state: answer.reads.state,
                         agentAt: answer.reads.agent?.at ?? null,
@@ -475,7 +555,7 @@ export function happyReceiptsStoreCreate(deps: {
                             : new Map(snapshot.messages).set(messageId, receipt);
                     publish({
                         ...snapshot,
-                        policy: policyPublish(answer.policy),
+                        policy: policyShown(),
                         messages,
                         reads: { messageId, value: answer.reads },
                     });
@@ -491,31 +571,45 @@ export function happyReceiptsStoreCreate(deps: {
             if (life.signal.aborted || policy === undefined || !policy.canChange) return;
             if (policy.conversation === enabled && !snapshot.saving) return;
             const ticket = ++switchAsk;
+            switching = enabled;
             const { failure: _cleared, ...rest } = snapshot;
-            publish({ ...rest, policy: { ...policy, conversation: enabled }, saving: true });
+            publish({ ...rest, policy: policyShown(), saving: true });
             const mutationId = deps.idCreate();
+            const signal = AbortSignal.any([life.signal, AbortSignal.timeout(SWITCH_DEADLINE_MS)]);
             void (async () => {
                 try {
                     const answer = recordOf(
-                        await request("PUT", `${base}/receipts`, { enabled, mutationId }),
+                        await request(
+                            "PUT",
+                            `${base}/receipts`,
+                            { enabled, mutationId },
+                            undefined,
+                            signal,
+                        ),
                     );
+                    if (ticket !== switchAsk || life.signal.aborted) return;
+                    switching = undefined;
                     const next = policyRead(answer?.receipts);
-                    if (ticket !== switchAsk) return;
+                    const changed = next !== undefined && policyAdopt(next);
                     publish({
                         ...snapshot,
-                        ...(next ? { policy: policyPublish(next) } : {}),
+                        policy: policyShown(),
                         saving: false,
+                        ...(changed ? { reads: undefined } : {}),
                     });
-                    askAllNow();
                 } catch (error) {
-                    if (ticket !== switchAsk) return;
+                    if (ticket !== switchAsk || life.signal.aborted) return;
+                    // Whatever the server holds now, not the policy from before
+                    // the switch, is what the next ask brings back.
+                    switching = undefined;
                     publish({
                         ...snapshot,
-                        policy,
+                        policy: policyShown(),
                         saving: false,
                         failure: happyAgentUserError(error),
                     });
                 }
+                askAllNow();
             })().catch(noop);
         },
         failureDismiss() {
@@ -526,6 +620,7 @@ export function happyReceiptsStoreCreate(deps: {
         [Symbol.dispose]() {
             life.abort();
             following = undefined;
+            followSignal = undefined;
             clearTimeout(showTimer);
             clearTimeout(hintTimer);
             listeners.clear();
